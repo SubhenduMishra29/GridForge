@@ -21966,3 +21966,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - When no snapshot is supplied, preparation still rebuilds the Network topology first and then applies the same validation.
 - No sequence equivalent, impedance, grounding return or instrument stamp is inferred. SLD-51's explicit CT/PT/CVT refusal remains in force after snapshot validation.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-53 Fence phase-domain conductor projections to the Network's canonical topology snapshot (2026-12-18)
+- Added a shared Core validation boundary requiring a clean Network and exact supplied/canonical topology agreement by project identity, activation generation, topology revision, Bus IDs/adjacency, equipment attachments, conductive edges, instrument primary paths and islands.
+- Applied the boundary to both the SLD phase-domain conductor graph builder and the direct single-terminal Generator/Motor/Load conductor projection entry point. The latter can no longer be invoked with a stale or foreign snapshot merely because revision metadata matches.
+- Existing CT/PT/CVT fail-closed behavior remains unchanged. No instrument path, sequence equivalent, impedance or earth return is inferred.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
