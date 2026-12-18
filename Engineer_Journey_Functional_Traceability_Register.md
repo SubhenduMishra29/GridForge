@@ -2014,3 +2014,9 @@ This contribution is code hardening and integration against the latest fetched #
 - This prevents incomplete primary boundaries from being accepted during topology reconstruction. It is a defensive validation boundary, not stacked CT/PT/CVT insertion support.
 - Stacked series insertion remains NOT IMPLEMENTED pending a distinct Core electrical-node identity, terminal attachment/incidence semantics, traversal and solver projection, persistence, deletion and undo/redo.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+### SLD-45 Core intermediate physical-conductor node primitive (2026-12-18)
+- Added the explicit INTERMEDIATE_CONDUCTOR node kind to the phase-domain conductor graph. It has physical conductor identity/role but cannot claim a Bus, equipment terminal, or SLD endpoint identity. Existing explicit PhaseDomainConnection records provide its incident conductor relationships and impedance.
+- This creates a Core-owned representation for a non-Bus electrical intermediate node without reusing Junction as an electrical model or creating an ElectricalObject masquerading as a node.
+- Status: PRIMITIVE IMPLEMENTED; series-instrument incidence/cardinality, endpoint-to-node attachment mapping, CT/PT/CVT builder integration, topology/solver projection, transactional insertion, deletion dependencies, save/reopen and undo/redo remain NOT IMPLEMENTED / NOT ACCEPTED. The Application fail-closed guard remains.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
