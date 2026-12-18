@@ -110,3 +110,39 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
     assert ("element", object_id) in reconciled
     if equipment_type in {"LINE", "CABLE"}:
         assert ("connection", object_id) in reconciled
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "expected_instrumentation_delta", "expected_protection_delta"),
+    (
+        ("CURRENT_TRANSFORMER", 1, 0),
+        ("PT", 1, 0),
+        ("CVT", 1, 0),
+        ("RELAY", 0, 1),
+        ("BUS", 0, 0),
+    ),
+)
+def test_selection_delete_advances_equipment_freshness_without_false_topology_revision(
+    equipment_type, expected_instrumentation_delta, expected_protection_delta
+):
+    from core.application.commands.selection_commands import DeleteSelectionBatchCommand
+    from core.application.revision_service import RevisionService
+
+    child = create_equipment_delete_command(equipment_type, f"{equipment_type.lower()}-freshness")
+    batch = DeleteSelectionBatchCommand(
+        commands=(child,),
+        document_id="sld-document-1",
+    )
+    topology_mutation = RevisionService.is_topology_command(child)
+    service = RevisionService()
+    service.record_selection_batch(
+        batch,
+        has_core_mutation=True,
+        has_topology_mutation=topology_mutation,
+        topology_revision=0 if topology_mutation else None,
+    )
+
+    assert service.revision.model_revision == 1
+    assert service.revision.topology_revision == (0 if topology_mutation else 0)
+    assert service.revision.instrumentation_revision == expected_instrumentation_delta
+    assert service.revision.protection_equipment_revision == expected_protection_delta
