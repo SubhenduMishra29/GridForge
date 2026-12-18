@@ -260,6 +260,7 @@ class Application:
         self._control_scheduler_error: str | None = None
         self._control_scheduler_cycle_in_flight = False
         self._control_scheduler_cancel = Event()
+        self._control_scheduler_pause_requested = Event()
         self._control_scheduler_future_lock = RLock()
         self._control_scheduler_future: Future[ControlCycleResult | None] | None = None
         self._control_manual_cancel = Event()
@@ -6564,12 +6565,11 @@ class Application:
     @property
     def control_scheduler_state(self) -> str:
         """Return scheduler state without waiting for an active cycle."""
-        if (
-            self._control_scheduler_state == "running"
-            and self._control_scheduler_cancel.is_set()
-            and self._control_scheduler_cycle_in_flight
-        ):
-            return "stopping"
+        if self._control_scheduler_state == "running" and self._control_scheduler_cycle_in_flight:
+            if self._control_scheduler_cancel.is_set():
+                return "stopping"
+            if self._control_scheduler_pause_requested.is_set():
+                return "pausing"
         return self._control_scheduler_state
 
     @property
@@ -6618,28 +6618,35 @@ class Application:
             self._control_scheduler_remaining = 0.0
             self._control_scheduler_error = None
             self._control_scheduler_cancel.clear()
+            self._control_scheduler_pause_requested.clear()
             with self._control_scheduler_future_lock:
                 self._control_scheduler_future = None
             self._control_scheduler_state = "running"
             return self._control_scheduler_snapshot_unlocked()
 
     def pause_control_scheduler(self) -> Mapping[str, Any]:
-        with self._execution_lock:
-            if self._control_scheduler_state != "running":
-                raise RuntimeError("Only a running Control scheduler can be paused.")
-            due = self._control_scheduler_next_due
-            self._control_scheduler_remaining = (
-                max(0.0, due - monotonic()) if due is not None else 0.0
-            )
-            self._control_scheduler_next_due = None
-            self._control_scheduler_state = "paused"
-            return self._control_scheduler_snapshot_unlocked()
+        if self._control_scheduler_state != "running":
+            raise RuntimeError("Only a running Control scheduler can be paused.")
+        self._control_scheduler_pause_requested.set()
+        if self._control_scheduler_cycle_in_flight:
+            snapshot = dict(self._control_scheduler_snapshot_unlocked())
+            snapshot["state"] = "pausing"
+            return MappingProxyType(snapshot)
+        due = self._control_scheduler_next_due
+        self._control_scheduler_remaining = (
+            max(0.0, due - monotonic()) if due is not None else self._control_scheduler_period
+        )
+        self._control_scheduler_next_due = None
+        self._control_scheduler_state = "paused"
+        self._control_scheduler_pause_requested.clear()
+        return self._control_scheduler_snapshot_unlocked()
 
     def resume_control_scheduler(self) -> Mapping[str, Any]:
         with self._execution_lock:
             if self._control_scheduler_state != "paused":
                 raise RuntimeError("Only a paused Control scheduler can be resumed.")
             self._assert_control_scheduler_scope_unlocked()
+            self._control_scheduler_pause_requested.clear()
             self._control_scheduler_next_due = monotonic() + self._control_scheduler_remaining
             self._control_scheduler_remaining = 0.0
             self._control_scheduler_state = "running"
@@ -6664,6 +6671,7 @@ class Application:
     def stop_control_scheduler(self) -> Mapping[str, Any]:
         """Request a non-blocking stop for scheduled or manual Control execution."""
         self._control_scheduler_cancel.set()
+        self._control_scheduler_pause_requested.clear()
         self._control_manual_cancel.set()
         # If no scheduler cycle currently owns execution, stopping can be
         # finalized immediately. Otherwise the worker finalizes state after
@@ -6699,7 +6707,7 @@ class Application:
                     return None
                 self._control_scheduler_future = None
                 return future
-            if self._control_scheduler_cancel.is_set():
+            if self._control_scheduler_cancel.is_set() or self._control_scheduler_pause_requested.is_set():
                 return None
             due = self._control_scheduler_next_due
             if due is None or monotonic() < due:
@@ -6765,6 +6773,14 @@ class Application:
                     self._control_scheduler_state = "stopped"
                     self._control_scheduler_next_due = None
                     self._control_scheduler_remaining = 0.0
+                    return result
+                if self._control_scheduler_pause_requested.is_set():
+                    # Pause takes effect after the current cycle commits and
+                    # dispatches; Resume waits one full configured period.
+                    self._control_scheduler_state = "paused"
+                    self._control_scheduler_next_due = None
+                    self._control_scheduler_remaining = self._control_scheduler_period
+                    self._control_scheduler_pause_requested.clear()
                     return result
                 # Skip missed wall-clock periods instead of replaying a burst of
                 # stale cycles after a slow evaluation or a blocked UI thread.
