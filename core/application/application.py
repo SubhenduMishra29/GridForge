@@ -262,6 +262,8 @@ class Application:
         self._control_scheduler_cancel = Event()
         self._control_scheduler_future_lock = RLock()
         self._control_scheduler_future: Future[ControlCycleResult | None] | None = None
+        self._control_manual_cancel = Event()
+        self._control_manual_future: Future[ControlCycleResult] | None = None
         if control_service is not None:
             self._control_engine = ControlEngine(control_service.program.engine, control_service.configuration)
             self._control_cycle = ControlCycleService(
@@ -4869,6 +4871,7 @@ class Application:
         """
         # Fence any in-flight Control scheduler cycle before executor teardown.
         self._control_scheduler_cancel.set()
+        self._control_manual_cancel.set()
         try:
             self.shutdown_studies(wait=wait)
         finally:
@@ -6657,6 +6660,7 @@ class Application:
         # lock: an external Stop request can fence dispatch while a cycle owns
         # the lock, without mutating project state outside that lock.
         self._control_scheduler_cancel.set()
+        self._control_manual_cancel.set()
         with self._execution_lock:
             self._control_scheduler_state = "stopped"
             self._control_scheduler_next_due = None
@@ -6732,6 +6736,41 @@ class Application:
             finally:
                 self._control_scheduler_cycle_in_flight = False
 
+    def advance_control_cycle_async(
+        self,
+        *,
+        time_step: float,
+        external_inputs: Mapping[str, Mapping[str, Any]] | None = None,
+        timestamp_domain: str | None = None,
+        interlock_inputs: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> Future[ControlCycleResult]:
+        """Execute one manual Control step on the Application-owned worker."""
+        if (
+            isinstance(time_step, bool)
+            or not isinstance(time_step, (int, float))
+            or not isfinite(time_step)
+            or time_step <= 0.0
+        ):
+            raise ValueError("Control time_step must be a finite positive number.")
+        with self._execution_lock:
+            if self._control_scheduler_state == "running":
+                raise RuntimeError("Manual Control stepping is unavailable while the periodic scheduler is running.")
+            with self._control_scheduler_future_lock:
+                current = self._control_manual_future
+                if current is not None and not current.done():
+                    raise RuntimeError("A manual Control cycle is already in flight.")
+                self._control_manual_cancel.clear()
+                future = self._control_scheduler_executor.submit(
+                    self.advance_control_cycle,
+                    time_step=float(time_step),
+                    external_inputs=external_inputs,
+                    timestamp_domain=timestamp_domain,
+                    interlock_inputs=interlock_inputs,
+                    cancellation_event=self._control_manual_cancel,
+                )
+                self._control_manual_future = future
+                return future
+
     def advance_control_cycle(
         self,
         *,
@@ -6739,6 +6778,7 @@ class Application:
         external_inputs: Mapping[str, Mapping[str, Any]] | None = None,
         timestamp_domain: str | None = None,
         interlock_inputs: Mapping[str, Mapping[str, Any]] | None = None,
+        cancellation_event: Event | None = None,
     ) -> ControlCycleResult:
         """Advance the active Control simulation clock and execute exactly one cycle.
 
@@ -6766,6 +6806,7 @@ class Application:
                 external_inputs=external_inputs,
                 timestamp_domain=timestamp_domain,
                 interlock_inputs=interlock_inputs,
+                cancellation_event=cancellation_event,
             )
 
     def prepare_creation_command(self, intent: CreationCommitIntent) -> Command:
