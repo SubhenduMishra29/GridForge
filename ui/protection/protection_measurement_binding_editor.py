@@ -175,6 +175,13 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._existing_bindings.clear()
         self._project_scope = None
         self._persisted_bindings = {}
+        self._commission.setEnabled(False)
+        self._commission_primary.clear()
+        self._commission_secondary.clear()
+        self._commission_revision.clear()
+        self._commission_polarity.clear()
+        self._commission_ratio.setText("Select a persisted binding.")
+        self._commission_status.setText("Select a terminal or Bus attachment binding to commission.")
         self._ratio.clear()
         self._result_quantity.clear()
         has_eligible_elements = False
