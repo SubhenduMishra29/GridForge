@@ -101,6 +101,7 @@ class ControlWorkspace(QWidget):
         self._cycle_period_input.setValidator(
             QDoubleValidator(0.02, 86400.0, 3, self._cycle_period_input)
         )
+        self._manual_cycle_future: Any | None = None
         self._scheduler_timer = QTimer(self)
         self._scheduler_timer.setObjectName("ControlSchedulerWakeup")
         self._scheduler_timer.setInterval(20)
@@ -303,10 +304,14 @@ class ControlWorkspace(QWidget):
     def _refresh_scheduler_controls(self, state: str) -> None:
         running = state == "running"
         paused = state == "paused"
-        self._scheduler_start_button.setEnabled(state in {"stopped", "failed"})
+        manual_running = (
+            self._manual_cycle_future is not None
+            and not self._manual_cycle_future.done()
+        )
+        self._scheduler_start_button.setEnabled(state in {"stopped", "failed"} and not manual_running)
         self._scheduler_pause_button.setEnabled(running)
         self._scheduler_resume_button.setEnabled(paused)
-        self._scheduler_stop_button.setEnabled(running or paused or state == "failed")
+        self._scheduler_stop_button.setEnabled(running or paused or state == "failed" or manual_running)
         self._cycle_time_input.setEnabled(not (running or paused))
         self._cycle_period_input.setEnabled(not (running or paused))
 
@@ -347,18 +352,51 @@ class ControlWorkspace(QWidget):
         self._status.set_status("Control scheduler resumed.")
 
     def _stop_scheduler(self) -> None:
+        manual_future = self._manual_cycle_future
+        manual_running = manual_future is not None and not manual_future.done()
         try:
             snapshot = self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control scheduler could not stop: {exc}")
+            self._status.set_status(f"Control execution could not stop: {exc}")
             return
         self._scheduler_timer.stop()
+        if manual_future is not None:
+            self._manual_cycle_future = None
+            if manual_running:
+                try:
+                    result = manual_future.result()
+                except (ApplicationError, RuntimeError, ValueError) as exc:
+                    self._execution_report.setPlainText(
+                        f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
+                    )
+                    self._status.set_status("Manual Control cycle stopped before evaluation commit.")
+                else:
+                    self._present_cycle_result(result)
+                    self._status.set_status("Stop arrived after evaluation commit; the active Control cycle completed atomically.")
         self._refresh_scheduler_controls(str(snapshot["state"]))
-        self._status.set_status("Control scheduler stopped.")
+        if not manual_running:
+            self._status.set_status("Control scheduler stopped.")
 
     def _poll_scheduler(self) -> None:
         if self._disposed:
             self._scheduler_timer.stop()
+            return
+        manual_future = self._manual_cycle_future
+        if manual_future is not None:
+            if not manual_future.done():
+                return
+            self._manual_cycle_future = None
+            self._scheduler_timer.stop()
+            self._refresh_scheduler_controls(self._application.control_scheduler_state)
+            try:
+                result = manual_future.result()
+            except (ApplicationError, RuntimeError, ValueError) as exc:
+                self._status.set_status(f"Manual Control cycle stopped: {exc}")
+                self._execution_report.setPlainText(
+                    f"Manual Control execution stopped: {type(exc).__name__}: {exc}"
+                )
+            else:
+                self._present_cycle_result(result)
             return
         state = self._application.control_scheduler_state
         if state != "running":
@@ -575,17 +613,21 @@ class ControlWorkspace(QWidget):
         )
 
     def _execute_cycle(self) -> None:
-        """Run one cycle through the Application-owned Control runtime."""
+        """Submit one manual cycle to the Application-owned worker."""
+        if self._manual_cycle_future is not None and not self._manual_cycle_future.done():
+            self._status.set_status("A manual Control cycle is already in flight.")
+            return
         try:
             time_step = float(self._cycle_time_input.text().strip())
             if not math.isfinite(time_step) or time_step <= 0.0:
                 raise ValueError("Cycle step must be finite and positive.")
-            result = self._application.advance_control_cycle(
+            self._manual_cycle_future = self._application.advance_control_cycle_async(
                 time_step=time_step
             )
         except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._manual_cycle_future = None
             self._status.set_status(f"Control cycle rejected: {exc}")
-            lines = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
+            lines = [f"Cycle could not start: {type(exc).__name__}: {exc}"]
             diagnostics = getattr(exc, "diagnostics", None)
             if diagnostics is None:
                 items = ()
@@ -603,7 +645,9 @@ class ControlWorkspace(QWidget):
             self._locate_diagnostic_button.setEnabled(False)
             return
 
-        self._present_cycle_result(result)
+        self._refresh_scheduler_controls(self._application.control_scheduler_state)
+        self._scheduler_timer.start()
+        self._status.set_status("Manual Control cycle executing; Stop remains available.")
 
     @staticmethod
     def _format_execution_report(result: Any) -> str:
