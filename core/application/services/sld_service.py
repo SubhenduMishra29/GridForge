@@ -2761,15 +2761,15 @@ class SLDService:
             depth = properties.get("insertion_depth")
             parent = properties.get("insertion_parent_connection_id")
             if (
-                not isinstance(root, str)
-                or not root.strip()
-                or lineage[0] != root.strip()
-                or isinstance(depth, bool)
-                or not isinstance(depth, int)
-                or depth != len(lineage)
-                or not isinstance(parent, str)
-                or not parent.strip()
-                or parent.strip() != lineage[-1]
+                (root is not None and (
+                    not isinstance(root, str) or not root.strip() or lineage[0] != root.strip()
+                ))
+                or (depth is not None and (
+                    isinstance(depth, bool) or not isinstance(depth, int) or depth != len(lineage)
+                ))
+                or (parent is not None and (
+                    not isinstance(parent, str) or not parent.strip() or parent.strip() != lineage[-1]
+                ))
             ):
                 raise ValueError(
                     "Cannot rebind orphaned Simple Wire presentation: insertion ancestry metadata disagrees."
