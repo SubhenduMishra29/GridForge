@@ -59,6 +59,10 @@ from .configuration_review import ConfigurationReviewRecord
 from .bootstrap import create_application, recover_application
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
 from .control_cycle import ControlCycleResult, ControlCycleService, ControlDiagnostic
+from .control_diagnostic_navigation import (
+    ControlDiagnosticNavigationResolution,
+    resolve_control_diagnostic_navigation,
+)
 from .control_dispatch import (
     ControlCommandDispatcher,
     ControlCommandTranslator,
@@ -209,6 +213,8 @@ __all__ = [
     "create_application",
     "recover_application",
     "ControlDiagnostic",
+    "ControlDiagnosticNavigationResolution",
+    "resolve_control_diagnostic_navigation",
     "ControlCycleResult",
     "ControlCycleService",
     "DynamicControlCycleResult",
