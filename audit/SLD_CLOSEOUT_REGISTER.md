@@ -202,3 +202,10 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added source/target committed reconnect regressions. The route and opposite endpoint must remain unchanged while Core and SLD endpoint identities move together; undo/redo must restore the exact same presentation connection and route.
 - Added an injected SLD companion reconciliation failure regression requiring atomic Core rollback and zero undo/redo history.
 - Existing SelectTool source covers exact terminal/Bus snapping and fail-closed ambiguous hits. No tests executed.
+
+
+### SLD-42 follow-up — pairwise topology journeys and insertion route positions (2026-12-18)
+- Added source-only Application/Core/SLD journeys for Bus–Breaker–Bus, Bus–Disconnector–Bus and Bus–Transformer–Bus. Each uses the canonical series insertion command, checks two replacement Simple Wires and terminal ownership, verifies the corresponding SLD equipment node/connection companions, and covers undo/redo.
+- Added source-only Bus–Line–Bus and Bus–Cable–Bus branch replacement journeys, including canonical Core branch endpoints, SLD branch node and FROM/TO lead identities, branch audit and undo/redo.
+- Added first, middle and last segment selection/split coverage for a three-segment route; unselected route prefix and suffix are asserted preserved.
+- Tests remain unexecuted. No imports, CI/workflows, runtime, GUI or numerical checks performed.
