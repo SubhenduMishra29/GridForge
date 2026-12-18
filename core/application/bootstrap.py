@@ -48,6 +48,7 @@ from core.solver.short_circuit.fault_types import FaultType
 
 from .application import Application
 from .ct_transient_commands import CTTransientModelApplicationService, CTTransientModelCommandHandler
+from .ct_commissioning import (CTCommissioningEvidenceManager, CTCommissioningEvidenceCommandHandler, CTCommissioningEvidenceApplicationService)
 from .command import Command
 from .errors import ApplicationError
 from .protection_execution_audit import ProtectionExecutionAuditStore
@@ -907,7 +908,7 @@ def create_application(
             lambda: active_ct_transient_scope,
         ).handlers(),
     )
-    application.ct_transient_model_service = CTTransientModelApplicationService(
+    application.ct_commissioning_evidence_service = CTCommissioningEvidenceApplicationService(\n        ct_commissioning_evidence_manager, execute=application.execute,\n        scope_provider=lambda: active_ct_transient_scope,\n    )\n    application.register_extension_handler_factory(\n        "ct_commissioning_evidence",\n        lambda _candidate_manager: CTCommissioningEvidenceCommandHandler(\n            ct_commissioning_evidence_manager, lambda: active_ct_transient_scope\n        ).handlers(),\n    )\n    application.ct_transient_model_service = CTTransientModelApplicationService(
         ct_transient_model_manager,
         execute=application.execute,
         scope_provider=lambda: active_ct_transient_scope,
@@ -1032,13 +1033,14 @@ def create_application(
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_model_manager = CTTransientModelManager()
+    ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
     active_ct_transient_scope: tuple[str, int] | None = (initial_context.project_id, 1)
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
         nonlocal synchronism_guard, active_acquisition_profiles, active_ct_transient_scope
         previous_acquisition_profiles = active_acquisition_profiles
-        previous_ct_transient_models = ct_transient_model_manager.export_models()
+        previous_ct_transient_models = ct_transient_model_manager.export_models()\n        previous_ct_commissioning_evidence = ct_commissioning_evidence_manager.export_records()
         previous_ct_transient_scope = active_ct_transient_scope
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_configuration = protection_configuration_service.configuration
@@ -1084,7 +1086,7 @@ def create_application(
                 expected_current=ct_transient_model_manager.export_models(),
                 replacement=previous_ct_transient_models,
             )
-            active_ct_transient_scope = previous_ct_transient_scope
+            ct_commissioning_evidence_manager.restore_records(\n                expected_current=ct_commissioning_evidence_manager.export_records(),\n                replacement=previous_ct_commissioning_evidence,\n            )\n            active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             synchronism_guard = previous_synchronism_guard
             measurement_channel_service.restore_state(previous_measurement_state)
@@ -1489,7 +1491,7 @@ def create_application(
             temperature_instruments=temperature_instrument_service.inventory,
             configuration_reviews=application.configuration_reviews,
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
-            ct_transient_models=ct_transient_model_manager.export_models(),
+            ct_transient_models=ct_transient_model_manager.export_models(),\n            ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
             protection_presentation=(
                 application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
