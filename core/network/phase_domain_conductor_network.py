@@ -21,6 +21,7 @@ class PhaseDomainNodeKind(str, Enum):
     BUSBAR_CONDUCTOR = "BUSBAR_CONDUCTOR"
     BRANCH_TERMINAL = "BRANCH_TERMINAL"
     EQUIPMENT_TERMINAL = "EQUIPMENT_TERMINAL"
+    INTERMEDIATE_CONDUCTOR = "INTERMEDIATE_CONDUCTOR"
     FAULT_NODE = "FAULT_NODE"
     EARTH_NODE = "EARTH_NODE"
     EARTH_REFERENCE = "EARTH_REFERENCE"
@@ -108,6 +109,13 @@ class PhaseDomainConductorNode:
                 raise ValueError("Busbar-conductor nodes cannot claim equipment terminal identity.")
             if self.topology_reference is not None:
                 raise ValueError("Busbar-conductor nodes are aggregates and cannot claim an SLD endpoint reference.")
+        if kind is PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR:
+            if self.bus_id is not None:
+                raise ValueError("Intermediate conductor nodes cannot claim a Bus identity.")
+            if self.equipment_id is not None or self.terminal_role is not None:
+                raise ValueError("Intermediate conductor nodes cannot masquerade as equipment terminals.")
+            if self.topology_reference is not None:
+                raise ValueError("Intermediate conductor nodes cannot claim a Bus or SLD terminal endpoint reference.")
         if self.topology_reference is not None:
             if not isinstance(self.topology_reference, TopologyEndpointReference):
                 raise TypeError("topology_reference must be a canonical TopologyEndpointReference.")
