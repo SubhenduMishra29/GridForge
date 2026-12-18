@@ -2340,3 +2340,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Interlock results identify the originating source(s) for the exact blocking input(s). The Control engine carries that identity into blocked decisions; Application diagnostic records expose it with Control ID, interlock ID, input names and quality.
 - This provides source-to-interlock attribution for measurement-backed mappings without moving read-model or UI objects into Core. It does not establish the end-to-end UI workflow or physical readback acceptance.
 - Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+
+### Control — Workbench interlock provenance presentation (2026-12-18)
+
+- Blocked decision reports now expose interlock ID, blocking input names, signal quality and the structured engineering source identity tuple(s).
+- The report distinguishes unavailable source identity from an identified source and does not infer a mapping from diagnostic text. The presentation remains read-only; action dispatch and fail-closed interlock behavior are unchanged.
+- This completes source-level diagnostic presentation only. Interactive operator navigation, live Control workflow and visual acceptance remain unverified. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
