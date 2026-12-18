@@ -41,6 +41,28 @@ class CTTransientModelCommandHandler:
         current = self._manager.export_models()
         if current != expected:
             raise RuntimeError("CT transient model state changed before command execution.")
+        ct_id = command.payload.get("ct_id")
+        if not isinstance(ct_id, str) or not ct_id.strip():
+            raise ValueError("CT transient command requires a non-empty ct_id.")
+        before_by_id = {item.ct_id: item for item in expected}
+        after_by_id = {item.ct_id: item for item in replacement}
+        changed_ids = {
+            identity for identity in set(before_by_id) | set(after_by_id)
+            if before_by_id.get(identity) != after_by_id.get(identity)
+        }
+        if changed_ids != {ct_id}:
+            raise ValueError("CT transient command may change only its declared CT identity.")
+        if command.command_type == CONFIGURE_CT_TRANSIENT_MODEL:
+            model = after_by_id.get(ct_id)
+            previous = before_by_id.get(ct_id)
+            expected_revision = 1 if previous is None else previous.revision + 1
+            if not isinstance(model, CTTransientModel) or model.revision != expected_revision:
+                raise ValueError(
+                    f"CT model {ct_id!r} configuration revision must be {expected_revision}."
+                )
+        else:
+            if ct_id not in before_by_id or ct_id in after_by_id:
+                raise ValueError("CT transient remove command must remove its declared existing model.")
         self._manager.restore_models(expected_current=expected, replacement=replacement)
         transaction.record_undo(
             lambda: self._manager.restore_models(
