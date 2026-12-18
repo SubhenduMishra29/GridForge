@@ -2013,3 +2013,12 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 | GF-MASTER-0123 | Control diagnostic navigation did not fully validate action/interlock/component/input/source identity and project-scoped read-model ownership | HIGH | CORRECTED — VERIFICATION DEFERRED | `core/application/control_diagnostic_navigation.py` resolves exact Control action, component, interlock, input and four-part source identities with distinct resolved/missing/partial/ambiguous outcomes; `Application.resolve_control_diagnostic_navigation()` validates active project/read-model identity under the execution lock; `ui/control/control_workspace.py` rechecks project/read-model/activation generation before SelectionManager selection and presents matched input/source evidence. |
 
 **Verification boundary:** source inspection and GitHub fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run. This finding is not closed and no issue was closed.
+
+
+## 2026-12-18 — GF-MASTER-0124 Control scheduler in-flight cancellation and UI thread-affinity gap
+
+| Master ID | Finding | Severity | Status | Evidence / required correction |
+|---|---|---|---|---|
+| GF-MASTER-0124 | A running Control cycle executes synchronously on the UI thread under the Application execution lock; Stop rejects in-flight cycles and synchronous event subscribers call Qt projections directly | HIGH | OPEN — ARCHITECTURE REQUIRED | `Application.poll_control_scheduler()` synchronously calls `execute_control_cycle()`; `stop_control_scheduler()` raises while a cycle is in flight; `LogicEngine.evaluate()` / `ControlEngine.evaluate()` lack cancellation checkpoints; `ApplicationEventBus.publish()` synchronously invokes `ControlUpdateCoordinator.refresh()`, which directly refreshes Qt canvas/UI. Implement cancellation-aware execution with a queued UI event/projection boundary while preserving atomic evaluate-to-dispatch and project fencing. |
+
+**Disposition:** CTL-11 remains PARTIAL and is the next implementation priority. No unsafe worker-thread shortcut was introduced. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Finding remains open; no issue was closed.
