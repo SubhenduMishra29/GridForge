@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+from core.model import EndpointReference, EquipmentType\nfrom core.measurement.measurement_channel import MeasurementPhase, MeasurementSignalType\nfrom core.protection.instrument_commissioning import ProtectionInstrumentCommissioning\nfrom core.protection.protection_measurement_binding import ProtectionMeasurementBinding
 
 
 def _record(**overrides):
@@ -18,7 +18,7 @@ def _record(**overrides):
         "ratio": 800.0,
         "polarity_convention": "P1_TO_P2",
         "phase_or_sequence": "A",
-        "terminal_id": "generator-a-terminal",
+        "terminal_id": "generator-a",
         "terminal_role": "PHASE_A",
         "commissioning_revision": "rev-3",
         "metadata": {"test_certificate": "certificate-a"},
@@ -54,19 +54,31 @@ def test_commissioning_requires_ct_specific_polarity_convention():
 
 def test_binding_and_channel_provenance_must_match_exactly():
     record = _record()
-    binding = SimpleNamespace(
-        binding_id="binding-a", instrument_id="ct-a",
-        channel_id="channel-a", instrument_ratio=800.0,
+    binding = ProtectionMeasurementBinding(
+        binding_id="binding-a", protection_element_id="element-a",
+        source_equipment_id="generator-a",
+        source_endpoint_reference=EndpointReference.terminal(
+            equipment_type=EquipmentType("generator"),
+            equipment_id="generator-a", terminal_role="PHASE_A",
+        ),
+        electrical_side="GENERATOR", measurement_type="current",
+        phase_or_sequence="A", result_quantity="phase_currents.Ia",
+        instrument_id="ct-a", instrument_ratio=800.0,
+        channel_id="channel-a", relay_input_id="phase_a_current",
+        metadata={}, instrument_primary_side="P1",
+        instrument_primary_component_fingerprint="ct-primary-component:v1:" + "a" * 64,
     )
     channel = SimpleNamespace(
-        id="channel-a", source_id="ct-a", phase=SimpleNamespace(value="A"),
+        id="channel-a", source_id="ct-a", phase=MeasurementPhase.A,
+        signal_type=MeasurementSignalType.CURRENT, unit="A", polarity=1.0,
     )
     assert record.validate_binding(binding, channel) == ()
     wrong_channel = SimpleNamespace(
-        id="channel-b", source_id="ct-other", phase=SimpleNamespace(value="B"),
+        id="channel-b", source_id="ct-other", phase=MeasurementPhase.B,
+        signal_type=MeasurementSignalType.VOLTAGE, unit="V", polarity=-1.0,
     )
     errors = record.validate_binding(binding, wrong_channel)
-    assert len(errors) == 3
+    assert len(errors) >= 5
     assert any("identity" in item for item in errors)
     assert any("source identity" in item for item in errors)
     assert any("phase/sequence" in item for item in errors)
@@ -80,3 +92,26 @@ def test_pt_and_cvt_require_voltage_transformer_polarity_convention():
             secondary_rating=110.0, ratio=100.0,
         )
         assert record.instrument_type == kind
+
+
+
+def test_binding_persists_commissioning_evidence_in_its_metadata():
+    record = _record()
+    binding = ProtectionMeasurementBinding(
+        binding_id="binding-a", protection_element_id="element-a",
+        source_equipment_id="generator-a",
+        source_endpoint_reference=EndpointReference.terminal(
+            equipment_type=EquipmentType("generator"),
+            equipment_id="generator-a", terminal_role="PHASE_A",
+        ),
+        electrical_side="GENERATOR", measurement_type="current",
+        phase_or_sequence="A", result_quantity="phase_currents.Ia",
+        instrument_id="ct-a", instrument_ratio=800.0,
+        channel_id="channel-a", relay_input_id="phase_a_current",
+        metadata={}, instrument_primary_side="P1",
+        instrument_primary_component_fingerprint="ct-primary-component:v1:" + "a" * 64,
+    )
+    updated = binding.with_commissioning(record)
+    assert binding.commissioning_record is None
+    assert updated.commissioning_record == record
+    assert updated.to_dict()["metadata"]["instrument_commissioning"]["commissioning_id"] == record.commissioning_id
