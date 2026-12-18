@@ -529,7 +529,29 @@ class ControlInspector(QWidget):
         for action in getattr(read_model, "action_bindings", ()):
             # binding_id is retained as the human-facing compatibility label;
             # mapping destinations use the canonical Control decision identity.
-            interlock_label = f" [interlock {action.interlock_id}]" if action.interlock_id else ""
+            interlock_label = ""
+            if action.interlock_id:
+                interlock = next(
+                    (item for item in read_model.interlocks if item.interlock_id == action.interlock_id),
+                    None,
+                )
+                if interlock is None:
+                    interlock_label = f" [INVALID interlock {action.interlock_id}]"
+                else:
+                    mapped_inputs = {
+                        item.destination.input_name
+                        for item in mapping.bindings
+                        if item.destination.control_id == action.control_id
+                    }
+                    missing_inputs = set(interlock.required_inputs) - mapped_inputs
+                    interlock_label = (
+                        f" [interlock {action.interlock_id}; "
+                        + (
+                            "missing mapped inputs: " + ", ".join(sorted(missing_inputs))
+                            if missing_inputs else "inputs mapped"
+                        )
+                        + "]"
+                    )
             self._signal_actions.addItem(
                 f"{action.binding_id} → {action.target_type}:{action.target_id}{interlock_label}"
             )
