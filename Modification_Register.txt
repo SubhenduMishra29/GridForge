@@ -22173,3 +22173,17 @@ Target: SubhenduMishra29/GridForge PR #1696
 
 Verification boundary: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Application-owned Control simulation clock
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- Added an ephemeral Application-owned Control simulation clock scoped to active project ID, activation generation and ControlConfiguration identity. A project/runtime/configuration transition starts a fresh clock epoch at t=0; `reset_control_runtime()` also resets the clock.
+- Added `Application.control_simulation_time` as a read-only active-runtime value and `Application.advance_control_cycle(time_step=...)` as the serialized positive-step API. Clock advancement and cycle evaluation share the existing re-entrant execution lock used by project transitions and switching-command dispatch.
+- Explicit `execute_control_cycle(simulation_time=...)` calls are fenced against backwards movement and update the clock only after the cycle evaluation/execution service returns. A raised cycle failure leaves the Application clock unchanged; per-decision dispatch failures remain part of a completed cycle result and therefore do not rewind evaluated simulation time.
+- ControlWorkspace now accepts a positive cycle step (default 0.01 s) and calls `advance_control_cycle`; it no longer chooses an absolute simulation timestamp. The clock remains runtime-only and is not serialized into project files.
+
+Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
