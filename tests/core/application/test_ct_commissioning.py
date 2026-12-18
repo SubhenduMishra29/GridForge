@@ -119,3 +119,36 @@ def test_evidence_command_rejects_unrelated_snapshot_mutation():
 def test_performed_timestamp_is_required():
     with pytest.raises(ValueError, match="performed_at"):
         evidence(performed_at=None)
+
+
+
+def test_evidence_command_registers_undo_and_restores_prior_snapshot():
+    manager = CTCommissioningEvidenceManager()
+    record = evidence()
+
+    class Transaction:
+        def record_undo(self, callback):
+            self.callback = callback
+
+    transaction = Transaction()
+    command = Command(
+        command_type=CTCommissioningEvidenceCommandHandler.COMMAND_TYPE,
+        payload={
+            "project_id": "project-a",
+            "activation_generation": 4,
+            "record": record,
+            "expected_current": (),
+            "replacement": (record,),
+        },
+        command_id=uuid4(),
+    )
+    handler = CTCommissioningEvidenceCommandHandler(
+        manager, lambda: ("project-a", 4)
+    )
+
+    result = handler(command, None, transaction)
+    assert result.success
+    assert manager.export_records() == (record,)
+
+    transaction.callback()
+    assert manager.export_records() == ()
