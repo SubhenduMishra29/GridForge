@@ -22217,3 +22217,18 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Canonical Control component capability registry (Issue #1032)
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- Added headless `core/control/component_capabilities.py` as the canonical contract for supported component creation aliases, persisted Core types, factories, configuration fields/requirements/defaults, palette metadata, canvas presentation keys, Inspector editor identifiers, commissioning requirements, execution/persistence flags, and Core-derived typed input/output ports.
+- Added `control_component_capability_matrix()` to emit a detached per-component matrix with Core factory, exact input/output names and value types, configuration schema, palette availability, presentation metadata, Inspector editor and lifecycle flags.
+- ControlConfiguration persistence and validation now use the canonical registry; unknown types/fields and components without executable/persistable capabilities fail explicitly. Contact identity and SR/RS latch priority are preserved in the persisted configuration; timer mode creation is resolved by the canonical factory.
+- ControlApplicationService derives component support and construction from the registry. Application.supports_control_component() checks the same capability contract. Palette component tools are generated from registry metadata. Canvas projection resolves a capability presentation key and rejects missing dedicated renderers. Inspector configuration affordances use registry editor metadata.
+- Exposed capability descriptors and matrix through `core.control` package exports. Added `audit/CONTROL_COMPONENT_CAPABILITY_MATRIX.md` as the issue acceptance map.
+
+Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Create/configure/connect/evaluate/save/reload acceptance remains pending the later test phase.
+======================================================================
