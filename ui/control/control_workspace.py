@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from ui.core.qt import (
     QDoubleValidator, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
-    QPlainTextEdit, QPushButton, QTimer, QVBoxLayout, QWidget, Qt,
+    QPlainTextEdit, QListWidget, QPushButton, QTimer, QVBoxLayout, QWidget, Qt,
 )
 from core.application.errors import ApplicationError
 from core.application.commands.control_commands import (
@@ -113,6 +113,20 @@ class ControlWorkspace(QWidget):
             "Control execution results and diagnostics will appear here."
         )
         self._execution_report.setMaximumHeight(190)
+        self._diagnostic_list = QListWidget(self)
+        self._diagnostic_list.setObjectName("ControlDiagnosticNavigationList")
+        self._diagnostic_list.setMaximumHeight(110)
+        self._diagnostic_list.setToolTip(
+            "Select a structured execution diagnostic to locate its exact Control component."
+        )
+        self._diagnostic_records: tuple[Any, ...] = ()
+        self._locate_diagnostic_button = QPushButton("Locate selected diagnostic", self)
+        self._locate_diagnostic_button.setObjectName("LocateControlDiagnostic")
+        self._locate_diagnostic_button.setEnabled(False)
+        self._locate_diagnostic_button.clicked.connect(self._locate_selected_diagnostic)
+        self._diagnostic_list.currentItemChanged.connect(
+            lambda *_: self._update_diagnostic_navigation_state()
+        )
         self._interaction = LadderInteraction(
             application=application,
             canvas=self._canvas,
@@ -172,6 +186,9 @@ class ControlWorkspace(QWidget):
         surface_layout.addWidget(self._toolbar, 0)
         surface_layout.addWidget(self._view, 1)
         surface_layout.addWidget(self._execution_report, 0)
+        surface_layout.addWidget(QLabel("Structured execution diagnostics", self._editor_surface), 0)
+        surface_layout.addWidget(self._diagnostic_list, 0)
+        surface_layout.addWidget(self._locate_diagnostic_button, 0)
         self._coordinator = ControlUpdateCoordinator(
             application=application,
             canvas=self._canvas,
@@ -421,6 +438,91 @@ class ControlWorkspace(QWidget):
             f"{len(execution.blocked_decisions)} blocked."
         )
         self._execution_report.setPlainText(self._format_execution_report(result))
+        self._diagnostic_records = tuple(getattr(result, "diagnostic_records", ()) or ())
+        self._diagnostic_list.clear()
+        for record in self._diagnostic_records:
+            stage = str(getattr(record, "stage", "diagnostic")).upper()
+            control_id = getattr(record, "control_id", None)
+            interlock_id = getattr(record, "interlock_id", None)
+            inputs = tuple(getattr(record, "input_names", ()) or ())
+            prefix = f"{stage}"
+            if control_id:
+                prefix += f" | Control {control_id}"
+            if interlock_id:
+                prefix += f" | Interlock {interlock_id}"
+            if inputs:
+                prefix += f" | Inputs: {', '.join(inputs)}"
+            self._diagnostic_list.addItem(f"{prefix} — {record.message}")
+        self._update_diagnostic_navigation_state()
+
+    def _update_diagnostic_navigation_state(self) -> None:
+        item = self._diagnostic_list.currentItem()
+        index = self._diagnostic_list.row(item) if item is not None else -1
+        record = self._diagnostic_records[index] if 0 <= index < len(self._diagnostic_records) else None
+        self._locate_diagnostic_button.setEnabled(
+            record is not None and bool(getattr(record, "control_id", None))
+        )
+
+    def _locate_selected_diagnostic(self) -> None:
+        item = self._diagnostic_list.currentItem()
+        index = self._diagnostic_list.row(item) if item is not None else -1
+        if index < 0 or index >= len(self._diagnostic_records):
+            self._status.set_status("Select a structured Control diagnostic first.")
+            return
+        record = self._diagnostic_records[index]
+        control_id = getattr(record, "control_id", None)
+        if not control_id:
+            self._status.set_status(
+                "This diagnostic has no Control decision identity; no navigation target is inferred."
+            )
+            return
+        cycle = self._last_cycle_result
+        if cycle is None or not getattr(cycle, "project_id", None) or not getattr(cycle, "activation_generation", None):
+            self._status.set_status(
+                "Diagnostic navigation is unavailable because the cycle has no project activation identity."
+            )
+            return
+        try:
+            resolution = self._application.resolve_control_diagnostic_navigation(
+                control_id=str(control_id),
+                interlock_id=getattr(record, "interlock_id", None),
+                input_names=tuple(getattr(record, "input_names", ()) or ()),
+                source_identities=tuple(getattr(record, "source_identities", ()) or ()),
+            )
+        except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
+            self._status.set_status(f"Diagnostic navigation unavailable: {exc}")
+            return
+        if (
+            resolution.project_id != cycle.project_id
+            or resolution.activation_generation != cycle.activation_generation
+        ):
+            self._status.set_status(
+                "Diagnostic belongs to a previous project activation; refresh the Control execution report."
+            )
+            return
+        if resolution.status != "resolved" or len(resolution.component_ids) != 1:
+            detail = " ".join(resolution.diagnostics)
+            self._status.set_status(
+                f"Diagnostic target {resolution.status}: {detail or 'no unique current component target.'}"
+            )
+            return
+        component_id = resolution.component_ids[0]
+        try:
+            current = self._application.read_control()
+        except RuntimeError as exc:
+            self._status.set_status(f"Diagnostic target is no longer available: {exc}")
+            return
+        if not any(str(component.component_id) == component_id for component in current.components):
+            self._status.set_status(
+                "Diagnostic component is no longer present in the active Control program."
+            )
+            return
+        self._selection_manager.select_single(
+            component_id, domain="control.component"
+        )
+        self._status.set_status(
+            f"Located Control component {component_id} from diagnostic {control_id}."
+        )
 
     def _execute_cycle(self) -> None:
         """Run one cycle through the Application-owned Control runtime."""
@@ -723,6 +825,9 @@ class ControlWorkspace(QWidget):
         self._selection_manager.clear(domain="control.connection")
         self._inspector.reset_project_context()
         self._execution_report.clear()
+        self._diagnostic_list.clear()
+        self._diagnostic_records = ()
+        self._locate_diagnostic_button.setEnabled(False)
         self._last_cycle_result = None
         self._feedback_button.setEnabled(False)
 
