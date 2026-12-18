@@ -1666,7 +1666,10 @@ class SLDService:
                 },
             )
 
-        return (px, py)
+        # Persist the canonical point on the selected segment, not the raw
+        # pointer coordinate. The tolerance permits a near-segment gesture,
+        # but must not move the inserted equipment off the conductor route.
+        return (closest_x, closest_y)
 
     def _validate_endpoint_geometry_snapshot(
         self,
