@@ -17,6 +17,7 @@ from ui.core.qt import (
     QDoubleValidator, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QVBoxLayout, QWidget, Qt,
 )
+from core.application.errors import ApplicationError
 from core.application.commands.control_commands import (
     AddLadderRung,
     DisconnectControlSignals,
@@ -208,97 +209,6 @@ class ControlWorkspace(QWidget):
     def refresh(self) -> None:
         self._coordinator.refresh_current()
 
-    def _execute_cycle(self) -> None:
-        """Execute one Application-owned Control cycle and present its detached result."""
-        try:
-            simulation_time = float(self._cycle_time_input.text().strip())
-            if not math.isfinite(simulation_time) or simulation_time < 0.0:
-                raise ValueError("Simulation time must be finite and non-negative.")
-            result = self._application.execute_control_cycle(
-                simulation_time=simulation_time
-            )
-        except Exception as exc:
-            self._status.set_status(f"Control cycle failed: {exc}")
-            details = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
-            diagnostics = getattr(exc, "diagnostics", None)
-            if diagnostics is None:
-                diagnostic_items = ()
-            elif isinstance(diagnostics, (str, bytes)):
-                diagnostic_items = (diagnostics,)
-            else:
-                try:
-                    diagnostic_items = tuple(diagnostics)
-                except TypeError:
-                    diagnostic_items = (diagnostics,)
-            details.extend(f"  {diagnostic}" for diagnostic in diagnostic_items)
-            self._execution_report.setPlainText("\n".join(details))
-            return
-
-        execution = result.execution
-        evaluation = result.evaluation
-        self._status.set_status(
-            "Control cycle "
-            f"t={evaluation.simulation_time:g}: "
-            f"{len(execution.executed_decisions)} executed, "
-            f"{len(execution.failed_decisions)} failed, "
-            f"{len(execution.invalid_decisions)} invalid, "
-            f"{len(execution.blocked_decisions)} blocked."
-        )
-        self._execution_report.setPlainText(self._format_execution_report(result))
-
-    @staticmethod
-    def _format_execution_report(result: Any) -> str:
-        """Render one immutable cycle result without retaining it as project data."""
-        evaluation = result.evaluation
-        execution = result.execution
-        lines = [f"Control execution report — simulation time {evaluation.simulation_time:g}"]
-        lines.append(
-            "Physical feedback: Not evaluated — no feedback provider is bound; "
-            "successful Application command dispatch is not physical acknowledgement."
-        )
-        metadata = getattr(evaluation, "metadata", {})
-        timestamp_domain = metadata.get("timestamp_domain") if isinstance(metadata, dict) else None
-        if isinstance(timestamp_domain, str) and timestamp_domain.strip():
-            lines.append(f"Time domain: {timestamp_domain.strip()}")
-        categories = (
-            ("Executed", execution.executed_decisions),
-            ("Failed", execution.failed_decisions),
-            ("Invalid", execution.invalid_decisions),
-            ("Blocked", execution.blocked_decisions),
-        )
-        for title, decisions in categories:
-            lines.append(f"\n{title} ({len(decisions)})")
-            if not decisions:
-                lines.append("  None")
-                continue
-            for decision in decisions:
-                action = getattr(decision.action_type, "value", decision.action_type)
-                lines.append(
-                    f"  {decision.control_id}: {action} "
-                    f"{decision.target_equipment_type} {decision.target_equipment_id}"
-                )
-                lines.append(f"    Reason: {decision.reason}")
-                if decision.triggered_by:
-                    lines.append(f"    Triggered by: {decision.triggered_by}")
-                if decision.diagnostic:
-                    lines.append(f"    Diagnostic: {decision.diagnostic}")
-
-        for title, diagnostics in (
-            ("Evaluation diagnostics", result.evaluation_diagnostics),
-            ("Execution diagnostics", result.execution_diagnostics),
-        ):
-            lines.append(f"\n{title} ({len(diagnostics)})")
-            lines.extend(f"  {message}" for message in diagnostics)
-            if not diagnostics:
-                lines.append("  None")
-
-        failures = result.execution_failure_diagnostics
-        lines.append(f"\nAttributed failure diagnostics ({len(failures)})")
-        lines.extend(f"  {control_id}: {message}" for control_id, message in failures)
-        if not failures:
-            lines.append("  None")
-        return "\n".join(lines)
-
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned SLD cross-canvas navigation service."""
         self._inspector.bind_instrumentation_navigator(navigator)
@@ -311,10 +221,6 @@ class ControlWorkspace(QWidget):
             self._status.set_project_dirty(False, active=False)
             return
         self._status.set_project_dirty(bool(self._application.is_dirty), active=True)
-
-    def _reset_execution_presentation(self) -> None:
-        """Discard runtime output when its project/program scope changes or a new cycle starts."""
-        self._execution_report.clear()
 
     def _presentation_refresh(self) -> None:
         try:
@@ -349,8 +255,8 @@ class ControlWorkspace(QWidget):
             result = self._application.execute_control_cycle(
                 simulation_time=simulation_time
             )
-        except Exception as exc:
-            self._status.set_status(f"Control cycle failed: {exc}")
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._status.set_status(f"Control cycle rejected: {exc}")
             lines = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
             diagnostics = getattr(exc, "diagnostics", None)
             if diagnostics is None:
