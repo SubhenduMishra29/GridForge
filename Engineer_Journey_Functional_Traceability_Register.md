@@ -1962,3 +1962,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Corrected the phase-domain graph builder to reuse explicit Bus attachment conductor nodes by canonical Bus ID, attachment ID and conductor role when branch paths are derived. This prevents duplicate phase-domain vertices for the same physical Bus attachment.
 - Conflicting explicit nodes for one attachment/role fail closed. Added source-only graph-builder regressions for reuse and duplicate rejection.
 - Tests remain unexecuted; no imports, CI/workflows, runtime, GUI or numerical checks performed.
+
+
+### SLD-43 follow-up — complete deletion and reconnect persistence source coverage
+- Fixed selection-batch mutation classification so every typed `model.delete_*` command advances the Core topology revision fence; CT/PT/CVT, Line/Cable, switching equipment, machines and auxiliary equipment are no longer omitted by a hard-coded delete-type subset.
+- Generic SLD element reconciliation now applies to every deleted Core equipment identity. Line/Cable continue through their specialized branch connection/lead cleanup path.
+- Added a parameterized regression for all supported typed equipment deletion capabilities and a save → close → reopen regression after committed-wire reconnection, preserving Core endpoint identities, SLD companion identity and engineer route metadata.
+- Tests remain unexecuted; interactive canvas, Inspector/Explorer/Diagnostics and GUI acceptance remain open.
