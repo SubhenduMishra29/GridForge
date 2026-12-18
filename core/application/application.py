@@ -8307,20 +8307,17 @@ class Application:
             children = tuple(command.payload.get("commands", ()))
             deleted_equipment = tuple(
                 {
-                    "element_id": str(child.payload.get({
-                        "model.delete_bus": "bus_id",
-                        "model.delete_transformer": "transformer_id",
-                        "model.delete_breaker": "breaker_id",
-                        "model.delete_line": "line_id",
-                        "model.delete_cable": "cable_id",
-                    }[child.command_type], "")),
+                    "element_id": str(child.payload.get(identity_fields[0], "")),
                     "element_type": child.command_type.removeprefix("model.delete_"),
                 }
                 for child in children
-                if child.command_type in {
-                    "model.delete_bus", "model.delete_transformer", "model.delete_breaker",
-                    "model.delete_line", "model.delete_cable",
-                }
+                if str(child.command_type).startswith("model.delete_")
+                for identity_fields in (tuple(
+                    key for key in child.payload
+                    if isinstance(key, str) and key.endswith("_id")
+                    and key not in {"command_id", "correlation_id", "causation_id", "project_id"}
+                ),)
+                if len(identity_fields) == 1
             )
             removed_wire_ids = tuple(
                 str(child.payload.get("connection_id", ""))
@@ -8343,8 +8340,9 @@ class Application:
                 "presentation_operation": "selection_delete_batch",
                 "atomic": True,
             }
-            if self._selection_batch_contains_core_mutation(command):
+            if self._selection_batch_contains_topology_mutation(command):
                 self._event_bus.publish(TopologyChanged(operation=operation, metadata=payload, correlation_id=command.correlation_id, causation_id=command.causation_id))
+            if self._selection_batch_contains_core_mutation(command):
                 self._event_bus.publish(NetworkChanged(operation=operation, metadata=payload, correlation_id=command.correlation_id, causation_id=command.causation_id))
             self._event_bus.publish(SLDPresentationChanged(
                 operation=operation,
