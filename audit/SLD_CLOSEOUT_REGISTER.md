@@ -196,3 +196,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Production SLD composition now validates that Tool Shelf, Explorer, Canvas, Inspector and Diagnostics are all populated before activation.
 - Added editor-layout regression source for the populated region contract. Existing canonical tool router, CanvasComposition, Application-backed Inspector and Messages diagnostic navigation are retained.
 - Visual GUI acceptance, project/revision/save chrome and command/equipment search remain pending.
+
+
+### SLD-43 follow-up — endpoint replacement and rollback coverage (2026-12-18)
+- Added source/target committed reconnect regressions. The route and opposite endpoint must remain unchanged while Core and SLD endpoint identities move together; undo/redo must restore the exact same presentation connection and route.
+- Added an injected SLD companion reconciliation failure regression requiring atomic Core rollback and zero undo/redo history.
+- Existing SelectTool source covers exact terminal/Bus snapping and fail-closed ambiguous hits. No tests executed.
