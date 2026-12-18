@@ -15,6 +15,7 @@ from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenan
 from core.application.commands.control_commands import (
     AddControlActionBinding,
     AddControlInterlock,
+    RemoveControlInterlock,
     UpdateControlComponent,
     SetControlSignalMapping,
 )
@@ -67,8 +68,11 @@ class ControlInspector(QWidget):
         self._bind_button.clicked.connect(lambda _checked=False: self._create_action_binding())
         self._interlocks = QListWidget(self)
         self._interlocks.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        self._interlocks.currentItemChanged.connect(lambda *_: self._refresh_interlock_remove_state())
         self._interlock_button = QPushButton("Create Interlock", self)
         self._interlock_button.clicked.connect(lambda _checked=False: self._create_interlock())
+        self._remove_interlock_button = QPushButton("Remove Selected Interlock", self)
+        self._remove_interlock_button.clicked.connect(lambda _checked=False: self._remove_interlock())
         self._signal_sources = QListWidget(self)
         self._signal_inputs = QListWidget(self)
         self._signal_inputs.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
@@ -114,6 +118,7 @@ class ControlInspector(QWidget):
         root.addWidget(QLabel("Action interlock (optional)", self))
         root.addWidget(self._interlocks)
         root.addWidget(self._interlock_button)
+        root.addWidget(self._remove_interlock_button)
         root.addWidget(QLabel("Engineering signal source", self))
         root.addWidget(self._signal_sources)
         root.addWidget(QLabel("Selected Control component input", self))
@@ -158,6 +163,7 @@ class ControlInspector(QWidget):
         self._update_locate_wiring_state()
         self._set_enabled(False)
         self._apply.setEnabled(False)
+        self._remove_interlock_button.setEnabled(False)
         self._add_signal_binding_button.setEnabled(False)
         self._remove_signal_binding_button.setEnabled(False)
 
@@ -459,6 +465,33 @@ class ControlInspector(QWidget):
             created.setData(Qt.ItemDataRole.UserRole, interlock.interlock_id)
             if interlock.interlock_id == selected_id:
                 self._interlocks.setCurrentItem(created)
+        self._refresh_interlock_remove_state()
+
+    def _refresh_interlock_remove_state(self) -> None:
+        self._remove_interlock_button.setEnabled(
+            self._interlocks.currentItem() is not None
+            and self._application.supports("control.remove_interlock")
+        )
+
+    def _remove_interlock(self) -> None:
+        selected = self._interlocks.currentItem()
+        if selected is None:
+            return
+        interlock_id = str(selected.data(Qt.ItemDataRole.UserRole))
+        try:
+            result = self._application.execute(
+                RemoveControlInterlock(interlock_id=interlock_id)
+            )
+            if not getattr(result, "success", False):
+                raise RuntimeError(
+                    getattr(result, "message", "Application rejected interlock removal.")
+                )
+            self._refresh_interlock_choices(self._application.read_control())
+            self._signal_status.setText(f"Removed Control interlock {interlock_id}.")
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._signal_status.setText(
+                f"Interlock removal rejected: {type(exc).__name__}: {exc}"
+            )
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned cross-canvas navigation service."""
