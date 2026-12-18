@@ -3,12 +3,15 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping
 from uuid import uuid4
 
 from core.model import EndpointReference, EquipmentType
 from core.protection.protection_measurement_binding import ProtectionMeasurementBinding
+from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
 from core.application.commands.protection_configuration_commands import (
+    CommissionProtectionMeasurementBindingCommand,
     CreateProtectionMeasurementBindingCommand,
 )
 from ui.core.qt import (
@@ -78,6 +81,23 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._existing_bindings = QListWidget(self)
         self._existing_bindings.setObjectName("ProtectionMeasurementBindingInventory")
         self._existing_bindings.currentItemChanged.connect(self._select_binding_for_commissioning)
+        self._commission_primary = QLineEdit(self)
+        self._commission_primary.setObjectName("ProtectionCommissioningPrimaryRating")
+        self._commission_primary.setValidator(QDoubleValidator(0.000000001, 1.0e15, 9, self))
+        self._commission_secondary = QLineEdit(self)
+        self._commission_secondary.setObjectName("ProtectionCommissioningSecondaryRating")
+        self._commission_secondary.setValidator(QDoubleValidator(0.000000001, 1.0e15, 9, self))
+        self._commission_polarity = QComboBox(self)
+        self._commission_revision = QLineEdit(self)
+        self._commission_revision.setObjectName("ProtectionCommissioningRevision")
+        self._commission_revision.setPlaceholderText("Approved commissioning revision / record reference")
+        self._commission_ratio = QLabel("Select a persisted binding.", self)
+        self._commission_status = QLabel("Select a terminal-backed binding to commission.", self)
+        self._commission_status.setWordWrap(True)
+        self._commission = QPushButton("Record Instrument Commissioning", self)
+        self._commission.setObjectName("RecordProtectionInstrumentCommissioning")
+        self._commission.setEnabled(False)
+        self._commission.clicked.connect(self._record_commissioning)
         self._create = QPushButton("Create Protection Measurement Binding", self)
         self._create.setObjectName("CreateProtectionMeasurementBinding")
         self._create.clicked.connect(self._create_binding)
@@ -98,6 +118,15 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         layout.addWidget(self._create)
         layout.addWidget(QLabel("Persisted physical measurement bindings", self))
         layout.addWidget(self._existing_bindings)
+        commissioning_form = QFormLayout()
+        commissioning_form.addRow("Primary rating", self._commission_primary)
+        commissioning_form.addRow("Secondary rating", self._commission_secondary)
+        commissioning_form.addRow("Polarity convention", self._commission_polarity)
+        commissioning_form.addRow("Commissioning revision", self._commission_revision)
+        commissioning_form.addRow("Binding ratio", self._commission_ratio)
+        layout.addLayout(commissioning_form)
+        layout.addWidget(self._commission)
+        layout.addWidget(self._commission_status)
         layout.addWidget(self._status)
 
         self._element.currentIndexChanged.connect(self._refresh_inputs)
