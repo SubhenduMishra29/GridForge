@@ -22119,3 +22119,7 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - The main workbench selection callback now supplies only SLD-owned identities to SLD engineering/action context.
 - These refinements complete the project-switch isolation correction alongside the lifecycle domain-specific clears and stale hierarchy snapshot/project-scope fences.
 - No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+### SLD series insertion — canonical route projection (2026-12-18)
+- `SLDService._validate_insertion_geometry` now returns the closest point projected onto the exact selected route segment after the existing finite-coordinate, segment-index, zero-length and tolerance checks pass.
+- The pointer tolerance remains a hit-acceptance threshold only; it no longer permits the equipment placement coordinate to remain slightly off the selected conductor segment. First, middle and last segment selections use the same canonical projection rule.
+- This corrects the persisted placement coordinate at the SLD presentation boundary. It does not establish CT primary topology, multi-instrument series continuity, or first/middle/last interactive acceptance. No tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
