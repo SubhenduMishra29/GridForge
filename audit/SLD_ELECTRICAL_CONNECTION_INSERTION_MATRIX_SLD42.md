@@ -93,8 +93,20 @@ Source contracts inspected for this matrix:
 - core/application/application.py
 - core/application/services/sld_service.py
 
-Regression source added in tests/application/test_electrical_insertion_contract.py for primary/secondary terminal-role classification across Breaker, Disconnector, Transformer, CT, PT, CVT, Line and Cable, plus secondary-domain rejection.
+Regression source added in `tests/application/test_electrical_insertion_contract.py` for primary/secondary terminal-role classification and measurement-secondary rejection.
 
-**Not yet accepted:** every permutation of Bus-Breaker-Bus, Bus-Disconnector-Bus, Bus-Transformer-Bus, Bus-Line-Bus and Bus-Cable-Bus; breaker/disconnector/transformer/CT insertion at first, middle and last route segments; multiple inserted devices; all PT/CVT phase-neutral-earth shunt arrangements; complete CT/PT/CVT secondary circuit wiring and MeasurementChannel binding; all grounding and bonding variants; save/reopen, undo/redo and GUI interaction. The matrix defines the required outcomes but does not mark these journeys complete.
+Application lifecycle regression source now exercises the five requested Bus journeys:
+- Bus–Breaker–Bus, Bus–Disconnector–Bus and Bus–Transformer–Bus through `InsertEquipmentIntoConnectionCommand`, asserting Core Simple Wire replacement, inserted terminal ownership, SLD companion replacement, and undo/redo restoration.
+- Bus–Line–Bus and Bus–Cable–Bus through `ReplaceCommittedSimpleWireCommand`, asserting canonical branch identity, Core branch endpoints, SLD branch symbol plus FROM/TO leads, branch-presentation audit, and undo/redo restoration.
+- `tests/core/application/test_sld_insertion_route_geometry.py` now covers first, middle and last segments of a three-segment route, verifies exact segment selection and preserves the untouched route prefix/suffix when the route is split at inserted terminal anchors.
+
+**Still not accepted:** these are authored Application/Core/SLD source regressions, not executed acceptance. Additional permutations include multi-phase conductor inventories, reverse endpoint orientation, multiple inserted devices on one feeder, CT insertion at all route positions, all PT/CVT phase-neutral-earth shunt arrangements, CT/PT/CVT secondary wiring and MeasurementChannel binding, grounding/bonding variants, save/reopen and interactive GUI acceptance. The matrix records coverage without claiming tests or engineering commissioning are complete.
 
 **Verification boundary:** source inspection and fetch-back only. Tests, imports, CI, Qt runtime, GUI acceptance and numerical studies have not been run.
+
+
+### SLD-42 follow-up — pairwise Bus topology journeys and route-segment insertion (2026-12-18)
+- Added Application lifecycle regression source for Bus–Breaker–Bus, Bus–Disconnector–Bus and Bus–Transformer–Bus using the canonical `InsertEquipmentIntoConnectionCommand`. The source asserts original Simple Wire removal, two replacement Core connections, inserted equipment terminal ownership to the original Bus endpoints, SLD companion replacement and undo/redo restoration.
+- Added Bus–Line–Bus and Bus–Cable–Bus source journeys using `ReplaceCommittedSimpleWireCommand`. They assert Core branch identity/endpoints, persistent SLD branch symbol and FROM/TO leads, committed branch-presentation audit, and undo/redo restoration.
+- Added first/middle/last selected-segment route geometry coverage and assertions that route splitting preserves the untouched prefix and suffix.
+- No tests, imports, CI, runtime, GUI or numerical checks executed. These are source regressions, not accepted runtime journeys.
