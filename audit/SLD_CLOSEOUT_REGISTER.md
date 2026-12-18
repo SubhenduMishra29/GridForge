@@ -215,3 +215,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Bus–Breaker–Bus and Bus–Disconnector–Bus insertion cannot infer three-phase construction from Bus IDs or Simple Wire connectivity. The Application insertion service already fails closed unless both endpoint Bus attachments resolve to the same explicit A/B/C/N conductor-role set.
 - The new switching insertion journey fixtures register explicit A/B/C PhaseDomainConductorNode records at both Bus attachment identities before insertion. This preserves the V2 rule that Core physical conductor construction is explicit and avoids inventing phase paths.
 - The source journeys exercise first, middle and last route segments for Breaker, Disconnector and Transformer. No tests were executed.
+
+
+### SLD-42 production correction — phase-domain Bus attachment identity reconciliation
+- The phase-domain builder now seeds its Bus attachment index from explicit `BUS_CONDUCTOR` nodes and reuses those nodes when deriving Line/Cable and switching-device conductor paths. It validates exact Bus ID, attachment ID and role; duplicate claims fail closed.
+- Added source-only graph-builder tests for reuse and ambiguous duplicate inventory. This closes the duplicate-vertex risk when explicit Bus phase inventory supports switching insertion. Verification remains deferred.
