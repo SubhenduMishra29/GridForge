@@ -21987,3 +21987,9 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - The snapshot component is an undirected connectivity component, not an ordered conductor route and not a phase-domain conductor/solver equivalent. CT/PT/CVT electrical insertion, internal series-node mapping, phase-domain projection, numerical stamps, deletion dependency handling, and interactive acceptance remain outstanding. Existing fail-closed guards remain authoritative.
 - Structural fingerprint schema advanced to version 3 so the newly preserved attachment identities participate in canonical snapshot identity.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
+
+### SLD-57 — Validate instrument attachment-component Bus provenance (2026-12-18)
+- Strengthened InstrumentPrimaryPath construction: each primary-terminal attachment component may contain at most one explicit Bus attachment vertex; if present, its Bus identity and attachment slot must exactly match the resolved Bus/slot fields. A declared Bus attachment slot without the corresponding retained Bus endpoint is rejected.
+- This prevents internally inconsistent immutable topology snapshots while retaining direct Terminal.endpoint-to-Bus compatibility where no explicit Bus attachment slot exists.
+- Junction/terminal component membership remains a connected-component provenance set, not an ordered conductor route or solver equivalent. No new electrical continuity or impedance is inferred.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
