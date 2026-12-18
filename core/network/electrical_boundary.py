@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from types import MappingProxyType
 from typing import Any
 
 from core.model import Branch, Breaker, Cable, CurrentTransformer, Disconnector, Fuse, Line, Switch, Transformer
@@ -198,6 +199,43 @@ class EndpointCompatibility:
         if reference.equipment_type is None:
             return "generic"
         return cls._DOMAIN_ROLES.get(reference.equipment_type.value, {}).get(reference.terminal_role or "", "generic")
+
+    @classmethod
+    def connection_matrix(cls):
+        """Return the immutable Core Simple Wire and grounding boundary matrix.
+
+        This is a read-only projection of the same terminal-role policy used by
+        validate_pair() and validate_topology_pair(); it is not a second
+        connectivity authority and does not include Application insertion UI.
+        """
+        terminal_domains = MappingProxyType({
+            equipment_type: MappingProxyType(dict(roles))
+            for equipment_type, roles in cls._DOMAIN_ROLES.items()
+        })
+        simple_wire = MappingProxyType({
+            "bus_attachment_to_bus_attachment": "ALLOW_DISTINCT_ENDPOINTS",
+            "bus_attachment_to_primary_terminal": "ALLOW",
+            "primary_terminal_to_primary_terminal": "ALLOW_DISTINCT_EQUIPMENT",
+            "measurement_secondary_terminal": "REJECT",
+            "instrumentation_signal_terminal": "DEDICATED_SIGNAL_MEASUREMENT_ONLY",
+            "same_equipment_terminal_pair": "REJECT",
+            "unknown_terminal_domain": "REJECT",
+        })
+        grounding = MappingProxyType({
+            "connection_kinds": (
+                "BOND", "EQUIPMENT_BOND", "SCREEN_BOND",
+                "GROUND_ELECTRODE", "EARTH_RETURN",
+            ),
+            "neutral_to_earth": "EXPLICIT_GROUND_ELECTRODE",
+            "earth_node_to_reference": "EXPLICIT_EARTH_RETURN",
+            "implicit_equipotential_earth": "REJECT",
+            "transformer_winding_cross_connection": "REJECT",
+        })
+        return MappingProxyType({
+            "terminal_domains": terminal_domains,
+            "simple_wire": simple_wire,
+            "grounding": grounding,
+        })
 
 
 class ElectricalBoundaryResolver:
