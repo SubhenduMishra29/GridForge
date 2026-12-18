@@ -89,6 +89,20 @@ class ProtectionInstrumentCommissioning:
             errors.append("channel identity does not match commissioning record.")
         if getattr(binding, "instrument_ratio", None) != self.ratio:
             errors.append("binding ratio does not match commissioned ratio.")
+        endpoint = getattr(binding, "source_endpoint_reference", None)
+        if endpoint is None or getattr(endpoint, "object_id", None) != self.terminal_id:
+            errors.append("measurement source equipment identity does not match the commissioned terminal owner.")
+        elif getattr(endpoint, "terminal_role", None) != self.terminal_role:
+            errors.append("measurement source terminal role does not match commissioning record.")
+        measurement_type = str(getattr(binding, "measurement_type", "")).strip().lower()
+        expected_measurement = "current" if self.instrument_type == "CT" else "voltage"
+        if measurement_type != expected_measurement:
+            errors.append(f"{self.instrument_type} must be bound to {expected_measurement} measurement.")
+        if self.instrument_type == "CT" and (
+            not getattr(binding, "instrument_primary_side", None)
+            or not getattr(binding, "instrument_primary_component_fingerprint", None)
+        ):
+            errors.append("CT binding requires an explicit persisted P1/P2 primary-component association.")
         if getattr(channel, "id", None) != self.channel_id:
             errors.append("authoritative MeasurementChannel identity does not match commissioning record.")
         if getattr(channel, "source_id", None) != self.instrument_id:
@@ -96,6 +110,13 @@ class ProtectionInstrumentCommissioning:
         phase = getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", None))
         if str(phase).upper() != self.phase_or_sequence:
             errors.append("MeasurementChannel phase/sequence does not match commissioning record.")
+        signal_type = getattr(getattr(channel, "signal_type", None), "value", getattr(channel, "signal_type", None))
+        expected_signal = "CURRENT" if self.instrument_type == "CT" else "VOLTAGE"
+        if str(signal_type).upper() != expected_signal:
+            errors.append(f"commissioned {self.instrument_type} channel must expose {expected_signal}.")
+        expected_polarity = 1.0 if self.polarity_convention in {"P1_TO_P2", "H1_TO_H2"} else -1.0
+        if getattr(channel, "polarity", None) != expected_polarity:
+            errors.append("MeasurementChannel polarity does not match the commissioned primary/secondary direction.")
         return tuple(errors)
 
     def to_dict(self) -> dict[str, Any]:
