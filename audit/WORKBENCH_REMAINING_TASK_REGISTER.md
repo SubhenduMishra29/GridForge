@@ -227,3 +227,12 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - CTL-21 remains PARTIAL: individual inverse/redo behavior for component creation/configuration/removal, connections, mappings, interlocks and action bindings still requires command-handler reconciliation and later acceptance. This source correction is not evidence that every mutation is reversible.
 - Source commit: 0b6039f4f1b3187a5a905a833add9aafbae3d785 (ui/control/control_workspace.py).
 - Verification: source inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. No merge or issue closure was performed.
+
+### 2026-12-18 — CTL-11 cooperative stop-request dispatch fence (PARTIAL)
+
+- Added an Application-owned threading.Event cancellation request. Stop sets the event before acquiring the Application execution lock, allowing a stop request from another thread to become visible while a scheduled cycle owns the lock.
+- ControlCycleService checks the cancellation request after logic evaluation and before ControlExecutionService dispatch. A cancelled cycle raises ControlCycleCancelled and issues no equipment commands; Application.poll_control_scheduler transitions the scheduler to stopped rather than failed.
+- The cancellation request is cleared only when a new scheduler run starts. Application event/project mutation boundaries remain serialized under the existing execution lock.
+- This is a dispatch fence, not full responsive cancellation: LogicEngine/ControlEngine evaluation remains non-cooperative, and ControlWorkspace still invokes poll synchronously from its UI timer. The UI thread cannot process its own Stop click while evaluation blocks it. A worker execution boundary and queued UI-thread event/projection delivery remain required before CTL-11 can be complete.
+- Source commits: 12284c87f6af488b17f8857c136a2c4bd23023bc (ControlCycleService), 720d5b101fd5c563d3ea6e20bc927855da2d0449 (Application scheduler cancellation).
+- Verification: static source inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. No merge or issue closure was performed.
