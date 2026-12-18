@@ -850,9 +850,13 @@ def _transformer_earth_return_comparison(
         left = left_records.get(winding_id)
         right = right_records.get(winding_id)
         if not isinstance(left, Mapping) or not isinstance(right, Mapping):
+            identity_source = left if isinstance(left, Mapping) else right
             comparisons.append(MappingProxyType({
                 "winding_id": str(winding_id),
+                "transformer_id": get(identity_source, "transformer_id"),
+                "winding": get(identity_source, "winding"),
                 "status": "WINDING_EVIDENCE_MISSING",
+                "basis_compatible": False,
                 "left": left,
                 "right": right,
             }))
