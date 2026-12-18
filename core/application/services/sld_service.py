@@ -2204,6 +2204,49 @@ class SLDService:
         input_presentation_endpoint = presentation_endpoint(input_endpoint)
         output_presentation_endpoint = presentation_endpoint(output_endpoint)
         properties = dict(old_connection.properties)
+        # Preserve the complete insertion ancestry when another instrument is
+        # inserted into either replacement lead. The immediate parent remains
+        # useful for local undo/reconciliation, while the root and ordered
+        # lineage keep a multi-device feeder traceable to its original wire.
+        raw_insertion_lineage = properties.get("insertion_lineage")
+        if raw_insertion_lineage is None:
+            insertion_lineage = []
+        elif (
+            isinstance(raw_insertion_lineage, (tuple, list))
+            and all(isinstance(item, str) and item.strip() for item in raw_insertion_lineage)
+        ):
+            insertion_lineage = [item.strip() for item in raw_insertion_lineage]
+        else:
+            raise ValidationError(
+                code="INSERTION_LINEAGE_INVALID",
+                message="The selected SLD connection has malformed insertion ancestry.",
+                details={"connection_id": str(connection_id)},
+            )
+        inherited_root = properties.get("insertion_root_connection_id")
+        if inherited_root is not None and (
+            not isinstance(inherited_root, str) or not inherited_root.strip()
+        ):
+            raise ValidationError(
+                code="INSERTION_LINEAGE_INVALID",
+                message="The selected SLD connection has an invalid insertion root identity.",
+                details={"connection_id": str(connection_id)},
+            )
+        insertion_root_connection_id = (
+            inherited_root.strip()
+            if isinstance(inherited_root, str)
+            else (
+                insertion_lineage[0]
+                if insertion_lineage
+                else str(properties.get("insertion_parent_connection_id") or connection_id)
+            )
+        )
+        if not insertion_lineage:
+            insertion_lineage.append(insertion_root_connection_id)
+        if insertion_lineage[-1] != str(connection_id):
+            insertion_lineage.append(str(connection_id))
+        properties["insertion_root_connection_id"] = insertion_root_connection_id
+        properties["insertion_lineage"] = list(insertion_lineage)
+        properties["insertion_depth"] = len(insertion_lineage)
         properties["connection_kind"] = "SIMPLE_WIRE"
         if original_presentation_owner is None:
             properties["presentation_owner"] = "projection"
