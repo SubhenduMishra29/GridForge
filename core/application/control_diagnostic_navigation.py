@@ -54,11 +54,12 @@ def resolve_control_diagnostic_navigation(
     if not project_id or isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
         raise ValueError("A valid active project activation is required.")
     requested_inputs = tuple(dict.fromkeys(str(value).strip() for value in input_names if str(value).strip()))
-    requested_sources = tuple(dict.fromkeys(
-        tuple(str(part).strip() for part in item)
-        for item in source_identities
-        if len(tuple(item)) == 4 and all(str(part).strip() for part in item)
-    ))
+    source_values = []
+    for item in source_identities:
+        identity = tuple(str(part).strip() for part in item)
+        if len(identity) == 4 and all(identity):
+            source_values.append(identity)
+    requested_sources = tuple(dict.fromkeys(source_values))
     components = {
         str(item.component_id): item
         for item in getattr(read_model, "components", ())
@@ -124,8 +125,8 @@ def resolve_control_diagnostic_navigation(
         )
     if len(candidates) == 1:
         component_id = next(iter(candidates))
-        requested_source_match = not requested_sources or bool(matched_sources)
-        requested_input_match = not requested_inputs or bool(matched_inputs)
+        requested_source_match = not requested_sources or set(requested_sources).issubset(matched_sources)
+        requested_input_match = not requested_inputs or set(requested_inputs).issubset(matched_inputs)
         status = "resolved" if requested_source_match and requested_input_match else "partial"
         notes = []
         if status == "partial":
