@@ -2084,8 +2084,6 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
 
 
 def test_connected_bus_selection_delete_is_dependency_closed_and_one_project_undo_redo():
-    from types import SimpleNamespace
-
     from ui.sld.sld_controller import SLDController
 
     application, document = _application()
@@ -2131,7 +2129,8 @@ def test_connected_bus_selection_delete_is_dependency_closed_and_one_project_und
     controller._require_application = lambda: application
 
     assert controller.delete_selection() is True
-    assert application.project_lifecycle.network.get_by_id("bus", "bus-1") is None
+    with pytest.raises(KeyError):
+        application.project_lifecycle.network.get_by_id("bus", "bus-1")
     assert not application.project_lifecycle.network.connectivity.contains(
         "wire-delete-connected-bus"
     )
@@ -2158,7 +2157,8 @@ def test_connected_bus_selection_delete_is_dependency_closed_and_one_project_und
 
     redone = application.redo(scope_kind="project")
     assert redone is not None and redone.success
-    assert application.project_lifecycle.network.get_by_id("bus", "bus-1") is None
+    with pytest.raises(KeyError):
+        application.project_lifecycle.network.get_by_id("bus", "bus-1")
     assert not application.project_lifecycle.network.connectivity.contains(
         "wire-delete-connected-bus"
     )
