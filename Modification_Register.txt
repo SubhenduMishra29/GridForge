@@ -21776,3 +21776,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Tightened the production composition-root gate: SLD activation now requires populated Tool Shelf, Explorer, Canvas, Inspector and Diagnostics regions rather than validating only the latter three.
 - Added source-only editor-layout coverage that each of the four engineering regions (plus Diagnostics) contains a real widget. Existing canonical ToolDefinition/UIActionRouter, CanvasComposition/SLDController, SelectionProjectionCoordinator/Properties and Messages diagnostic navigation remain the sole integration paths.
 - This is a source/composition gate, not live visual acceptance. Project/revision/save chrome, command/equipment search ergonomics, accessibility and local interactive GUI acceptance remain pending. No tests/imports/CI/runtime/GUI/numerical checks executed.
+
+
+### SLD-43 follow-up — committed reconnect route, identity and rollback regressions
+- Added source-only Application lifecycle coverage for both source-end and target-end committed Simple Wire reconnect.
+- Regressions assert canonical Core endpoint replacement, unchanged opposite endpoint, unchanged SLD companion identity, unchanged engineer route geometry/mode, and exact undo/redo restoration.
+- Added rollback coverage for SLD endpoint reconciliation failure after Core endpoint replacement; the shared transaction must restore Core endpoint state, SLD identity/route state and leave undo/redo history empty.
+- Exact endpoint/Bus snap and stale-context rejection remain covered by the existing SelectTool reconnect regression source. Tests remain unexecuted.
