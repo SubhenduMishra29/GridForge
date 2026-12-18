@@ -429,8 +429,10 @@ def test_earth_return_archive_comparison_json_and_csv_preserve_added_removed_and
     assert {row["evidence_disposition"] for row in summaries} == {
         "LEFT_ONLY", "RIGHT_ONLY", "AMBIGUOUS",
     }
-    assert all(row["physical_identity_complete"] == "False" or row["evidence_disposition"] == "AMBIGUOUS"
-               for row in summaries)
+    assert all(row["ambiguous_identity"] == "True" for row in summaries
+               if row["evidence_disposition"] == "AMBIGUOUS")
+    assert all(row["ambiguous_identity"] == "False" for row in summaries
+               if row["evidence_disposition"] in {"LEFT_ONLY", "RIGHT_ONLY"})
     assert all(row["delta_name"] == "" for row in rows if row["record_type"] in {
         "winding_summary", "missing_winding_evidence",
     })
