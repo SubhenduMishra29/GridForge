@@ -6563,7 +6563,13 @@ class Application:
 
     @property
     def control_scheduler_state(self) -> str:
-        """Return the atomic scheduler state without waiting for an active cycle."""
+        """Return scheduler state without waiting for an active cycle."""
+        if (
+            self._control_scheduler_state == "running"
+            and self._control_scheduler_cancel.is_set()
+            and self._control_scheduler_cycle_in_flight
+        ):
+            return "stopping"
         return self._control_scheduler_state
 
     @property
@@ -6656,17 +6662,23 @@ class Application:
             raise RuntimeError(self._control_scheduler_error)
 
     def stop_control_scheduler(self) -> Mapping[str, Any]:
-        # Event.set() is thread-safe and deliberately precedes the Application
-        # lock: an external Stop request can fence dispatch while a cycle owns
-        # the lock, without mutating project state outside that lock.
+        """Request a non-blocking stop for scheduled or manual Control execution."""
         self._control_scheduler_cancel.set()
         self._control_manual_cancel.set()
-        with self._execution_lock:
+        # If no scheduler cycle currently owns execution, stopping can be
+        # finalized immediately. Otherwise the worker finalizes state after
+        # its cooperative cancellation checkpoint or atomic dispatch boundary.
+        if (
+            self._control_scheduler_state != "running"
+            or not self._control_scheduler_cycle_in_flight
+        ):
             self._control_scheduler_state = "stopped"
             self._control_scheduler_next_due = None
             self._control_scheduler_remaining = 0.0
             self._control_scheduler_error = None
-            return self._control_scheduler_snapshot_unlocked()
+        snapshot = dict(self._control_scheduler_snapshot_unlocked())
+        snapshot["state"] = self.control_scheduler_state
+        return MappingProxyType(snapshot)
 
     def poll_control_scheduler_async(self) -> Future[ControlCycleResult | None] | None:
         """Submit one due scheduler cycle to the Application-owned worker.
@@ -6687,6 +6699,8 @@ class Application:
                     return None
                 self._control_scheduler_future = None
                 return future
+            if self._control_scheduler_cancel.is_set():
+                return None
             due = self._control_scheduler_next_due
             if due is None or monotonic() < due:
                 return None
@@ -6738,6 +6752,13 @@ class Application:
                 )
                 raise
             else:
+                if self._control_scheduler_cancel.is_set():
+                    # A Stop racing after the evaluation commit boundary lets
+                    # this cycle's command dispatch complete atomically.
+                    self._control_scheduler_state = "stopped"
+                    self._control_scheduler_next_due = None
+                    self._control_scheduler_remaining = 0.0
+                    return result
                 # Skip missed wall-clock periods instead of replaying a burst of
                 # stale cycles after a slow evaluation or a blocked UI thread.
                 self._control_scheduler_next_due = monotonic() + self._control_scheduler_period
