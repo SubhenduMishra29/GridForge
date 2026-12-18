@@ -1126,7 +1126,15 @@ class StudyProjection:
                         lines.extend(_flatten_result_value(
                             earth_return, prefix=f"{side_label}.earth_return",
                         ))
-                if winding.get("basis_compatible"):
+                lines.append(
+                    "    Structural comparison: "
+                    f"{winding.get('configuration_status')}; "
+                    f"electrode configuration changed={winding.get('electrode_configuration_changed')}; "
+                    f"return topology changed={winding.get('return_topology_changed')}; "
+                    f"return-path configuration changed={winding.get('return_path_configuration_changed')}"
+                )
+                if winding.get("operating_values_comparable"):
+                    lines.append("    Operating-point values are comparable on an unchanged physical basis.")
                     for field_name, label in (
                         ("electrode_current_delta_a", "electrode current delta"),
                         ("electrode_voltage_drop_delta_v", "electrode voltage-drop delta"),
@@ -1143,7 +1151,7 @@ class StudyProjection:
                             f"{segment.get('right_voltage_drop_residual_v')} V"
                         )
                 else:
-                    lines.append("    Numerical delta withheld: winding/electrode/return provenance or impedance basis differs.")
+                    lines.append("    Operating-point deltas withheld: structural configuration/topology differs, evidence is unreconciled, or execution is ineligible.")
                 lines.append(
                     f"    Left/right current reconciliation residual: "
                     f"{winding.get('left_current_residual_a')} / {winding.get('right_current_residual_a')} A"
