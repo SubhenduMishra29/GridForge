@@ -37,6 +37,11 @@ def test_new_project_recreates_protection_state_after_close():
 
 def test_failed_candidate_protection_snapshot_restores_previous_runtime_identity():
     application = create_application(Network())
+    application.configure_project_presentation_contract(
+        factory=lambda context: SLDDocument(f"{context.project_id}:sld", project_id=context.project_id),
+        serializer=lambda value: value.to_dict(),
+        deserializer=lambda data: SLDDocument.from_dict(data),
+    )
     lifecycle = application.project_lifecycle
     previous_context = lifecycle.context
     previous_network = lifecycle.network
