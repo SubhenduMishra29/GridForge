@@ -466,6 +466,11 @@ def create_application(
                 for item in draft_snapshot.get("connections", ())
                 if isinstance(item, Mapping)
             }
+            selected_sld_connection_ids = {
+                str(child.payload.get("connection_id", "")).strip()
+                for child in children
+                if child.command_type == "sld.remove_connection"
+            }
             sld_document = application.sld_service.document
             expected_element_types = {
                 "model.delete_bus": "BUS",
@@ -528,6 +533,13 @@ def create_application(
                         ):
                             raise ValueError(
                                 f"SLD node {identity!r} has a Core-backed, projection-owned, orphaned, or non-engineer connection {attached.connection_id!r}."
+                            )
+                        if attached.connection_id not in selected_sld_connection_ids:
+                            raise ValueError(
+                                f"Selection delete preflight is not dependency-closed: SLD-only node "
+                                f"{identity!r} still has attached engineer connection "
+                                f"{attached.connection_id!r}. Include every attached connection "
+                                "explicitly in the same batch."
                             )
                         attached_layer = next(
                             (item for item in sld_document.layers if item.layer_id == attached.layer_id),
