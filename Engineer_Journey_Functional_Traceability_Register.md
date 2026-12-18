@@ -2410,3 +2410,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The shared ControlUpdateCoordinator reconciles selection against the refreshed read model.
 - Remaining: source-level reconciliation of each mutation's inverse journal and redo replay (component lifecycle/configuration, rung edits, wiring, signal mappings, interlocks and action bindings), followed by authorized acceptance. CTL-21 is PARTIAL, not complete.
 - Source commit: 0b6039f4f1b3187a5a905a833add9aafbae3d785. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### 2026-12-18 — CTL-11 Control cancellation dispatch fence (PARTIAL)
+
+- Application-owned stop request is now a thread-safe Event set before acquiring the Application execution lock. Scheduled cycle service checks it after evaluation and before equipment-command dispatch.
+- Cancellation aborts before dispatch and moves the scheduler to stopped rather than failed. A subsequent Start clears the previous request.
+- Still outstanding: cooperative cancellation checkpoints during LogicEngine/ControlEngine evaluation; move execution off the UI thread; marshal Application events and Control projections back through a queued UI-thread boundary. Current UI timer polling remains synchronous and therefore its Stop button cannot interrupt a blocked UI event loop.
+- Source commits: 12284c87f6af488b17f8857c136a2c4bd23023bc; 720d5b101fd5c563d3ea6e20bc927855da2d0449. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
