@@ -66,8 +66,12 @@ class ProjectPanelWidget(QWidget):
         self._tree.itemSelectionChanged.connect(self._on_tree_selection)
 
     def bind_selection_manager(self, selection_manager: Any) -> None:
-        if selection_manager is None or not callable(getattr(selection_manager, "select_single", None)):
-            raise TypeError("selection_manager must provide select_single().")
+        if (
+            selection_manager is None
+            or not callable(getattr(selection_manager, "select_single", None))
+            or not callable(getattr(selection_manager, "get_selected_ids", None))
+        ):
+            raise TypeError("selection_manager must provide select_single() and get_selected_ids().")
         signal = getattr(selection_manager, "selection_changed", None)
         connect = getattr(signal, "connect", None)
         if not callable(connect):
