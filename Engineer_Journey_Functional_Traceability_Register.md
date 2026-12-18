@@ -1988,3 +1988,10 @@ This contribution is code hardening and integration against the latest fetched #
 - The live ElectricalInsertionTool preview now splits the selected route at the actual transformed input/output terminal anchors, matching SLDService's committed route split. The symbol centre is excluded from both conductor polylines.
 - First/middle/last segment selection and stale-route/anchor validation remain Application/SLDService responsibilities; the preview is presentation-only and cannot authorize a topology mutation.
 - Source correction committed on the #1696 foundation branch. Interactive CT first/middle/last acceptance and save/reopen remain pending; no tests were executed.
+
+
+### SLD-42 multiple-instrument feeder — persistent insertion lineage (2026-12-18)
+- Sequential series insertion into either replacement lead now preserves an ordered `insertion_lineage`, stable `insertion_root_connection_id`, and derived `insertion_depth` on both replacement SLD connections.
+- Each inserted equipment node records the same lineage snapshot; `insertion_parent_connection_id` remains the immediate parent so local transaction/undo reconciliation is not replaced by root-level metadata.
+- Legacy connections without lineage metadata begin a lineage from the recorded parent when available, otherwise from the selected connection. Malformed persisted lineage fails closed before SLD mutation.
+- This closes the source-level provenance gap for multi-instrument feeder chains. Multiple CT/PT/CVT electrical insertion, undo/redo and save/reopen acceptance remains pending; no tests were executed.
