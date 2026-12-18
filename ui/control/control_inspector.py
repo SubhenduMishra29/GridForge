@@ -65,6 +65,8 @@ class ControlInspector(QWidget):
         self._targets.currentItemChanged.connect(lambda *_: self._refresh_action_choices())
         self._bind_button = QPushButton("Create Action Binding", self)
         self._bind_button.clicked.connect(lambda _checked=False: self._create_action_binding())
+        self._interlocks = QListWidget(self)
+        self._interlocks.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
         self._interlock_button = QPushButton("Create Interlock", self)
         self._interlock_button.clicked.connect(lambda _checked=False: self._create_interlock())
         self._signal_sources = QListWidget(self)
@@ -108,6 +110,8 @@ class ControlInspector(QWidget):
         root.addWidget(QLabel("Action", self))
         root.addWidget(self._actions)
         root.addWidget(self._bind_button)
+        root.addWidget(QLabel("Action interlock (optional)", self))
+        root.addWidget(self._interlocks)
         root.addWidget(self._interlock_button)
         root.addWidget(QLabel("Engineering signal source", self))
         root.addWidget(self._signal_sources)
@@ -143,7 +147,7 @@ class ControlInspector(QWidget):
         for widget in (
             self._outputs, self._targets, self._actions,
             self._signal_sources, self._signal_inputs, self._signal_actions,
-            self._signal_bindings, self._wiring_provenance,
+            self._signal_bindings, self._wiring_provenance, self._interlocks,
         ):
             widget.clear()
         self._signal_status.setText(
@@ -184,6 +188,7 @@ class ControlInspector(QWidget):
         self._set_enabled(False)
 
     def show_read_model(self, read_model: Any, component_id: str | None) -> None:
+        self._refresh_interlock_choices(read_model)
         if self._selected_id != component_id:
             self._locate_wiring_status.setText("")
         self._selected_id = component_id
@@ -284,6 +289,8 @@ class ControlInspector(QWidget):
         self._component_label.setText(
             f"Control Interlock source: {component_id}" if component is not None else "Control Interlock source: select a logic component"
         )
+        self._refresh_interlock_choices(read_model)
+        self._refresh_signal_mapping_lists(read_model, component)
         self._rung_label.setText("Rung: configuration mode")
         self._configuration_label.setText("Control Interlock: selected logic component is the gating input.")
         self._mode_label.setText("Control Interlock mode: distinct from LogicEngine interlocks.")
@@ -292,7 +299,11 @@ class ControlInspector(QWidget):
         self._targets.clear()
         self._actions.clear()
         self._set_enabled(False)
-        self._interlock_button.setEnabled(self._application.supports("control.add_interlock"))
+        self._interlock_button.setEnabled(
+            component is not None and bool(component.inputs)
+            and self._application.supports("control.add_interlock")
+        )
+        self._interlocks.setEnabled(True)
 
     def enter_action_binding_mode(self, read_model: Any, component_id: str | None) -> None:
         self._mode_label.setText("Action Binding mode: configure logic output -> equipment action.")
@@ -357,6 +368,26 @@ class ControlInspector(QWidget):
         action = self._actions.currentItem().text()
         read_model = self._application.read_control()
         component = next(c for c in read_model.components if c.component_id == self._selected_id)
+        selected_interlock = self._interlocks.currentItem()
+        interlock_id = (
+            str(selected_interlock.data(Qt.ItemDataRole.UserRole))
+            if selected_interlock is not None else None
+        )
+        if interlock_id is not None:
+            interlock = next(
+                (item for item in read_model.interlocks if item.interlock_id == interlock_id),
+                None,
+            )
+            if interlock is None:
+                self._signal_status.setText("Selected interlock is stale; refresh the Control Inspector.")
+                return
+            missing_ports = set(interlock.required_inputs) - set(component.inputs)
+            if missing_ports:
+                self._signal_status.setText(
+                    "Selected interlock inputs are not present on this logic component: "
+                    + ", ".join(sorted(missing_ports))
+                )
+                return
         self._application.execute(AddControlActionBinding(
             binding={
                 "control_id": f"binding-{uuid4().hex[:12]}",
@@ -366,18 +397,56 @@ class ControlInspector(QWidget):
                 "target_equipment_type": target_type,
                 "action_type": action,
                 "reason": "Configured from Control Inspector",
+                "interlock_id": interlock_id,
             }
         ))
 
     def _create_interlock(self) -> None:
         if self._selected_id is None:
             return
-        self._application.execute(AddControlInterlock(
-            configuration={
-                "interlock_id": f"interlock-{uuid4().hex[:12]}",
-                "required_inputs": [self._selected_id],
-            }
-        ))
+        try:
+            read_model = self._application.read_control()
+            component = next(
+                (item for item in read_model.components if item.component_id == self._selected_id),
+                None,
+            )
+            if component is None:
+                raise ValueError("Selected Control component is no longer present.")
+            required_inputs = tuple(component.inputs)
+            if not required_inputs:
+                raise ValueError("Select a logic component with at least one input port for an action interlock.")
+            result = self._application.execute(AddControlInterlock(
+                configuration={
+                    "interlock_id": f"interlock-{uuid4().hex[:12]}",
+                    "required_inputs": required_inputs,
+                    "condition": "all_required_inputs_true",
+                    "quality_policy": "require_valid_fresh",
+                    "metadata": {"source_component_id": component.component_id},
+                }
+            ))
+            if not getattr(result, "success", False):
+                raise RuntimeError(getattr(result, "message", "Application rejected the interlock configuration."))
+            self._refresh_interlock_choices(self._application.read_control())
+            self._signal_status.setText(
+                "Fail-closed interlock created. Attach it to an action binding and map every required input."
+            )
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._signal_status.setText(f"Interlock configuration rejected: {type(exc).__name__}: {exc}")
+
+    def _refresh_interlock_choices(self, read_model: Any) -> None:
+        selected = self._interlocks.currentItem()
+        selected_id = (
+            str(selected.data(Qt.ItemDataRole.UserRole))
+            if selected is not None else None
+        )
+        self._interlocks.clear()
+        for interlock in getattr(read_model, "interlocks", ()):
+            item = f"{interlock.interlock_id} — inputs: {', '.join(interlock.required_inputs)}"
+            self._interlocks.addItem(item)
+            created = self._interlocks.item(self._interlocks.count() - 1)
+            created.setData(Qt.ItemDataRole.UserRole, interlock.interlock_id)
+            if interlock.interlock_id == selected_id:
+                self._interlocks.setCurrentItem(created)
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned cross-canvas navigation service."""
@@ -456,14 +525,17 @@ class ControlInspector(QWidget):
                     Qt.ItemDataRole.UserRole,
                     (str(component.component_id), str(input_name), type_name),
                 )
+        mapping = self._application.control_signal_mapping or ControlSignalMapping()
         for action in getattr(read_model, "action_bindings", ()):
             # binding_id is retained as the human-facing compatibility label;
             # mapping destinations use the canonical Control decision identity.
-            self._signal_actions.addItem(f"{action.binding_id} → {action.target_type}:{action.target_id}")
+            interlock_label = f" [interlock {action.interlock_id}]" if action.interlock_id else ""
+            self._signal_actions.addItem(
+                f"{action.binding_id} → {action.target_type}:{action.target_id}{interlock_label}"
+            )
             self._signal_actions.item(self._signal_actions.count() - 1).setData(
                 Qt.ItemDataRole.UserRole, str(action.control_id)
             )
-        mapping = self._application.control_signal_mapping or ControlSignalMapping()
         for index, binding in enumerate(mapping.bindings):
             self._signal_bindings.addItem(
                 f"{binding.source.element_type}:{binding.source.object_id}.{binding.source.signal} → "
@@ -589,7 +661,7 @@ class ControlInspector(QWidget):
     def _set_enabled(self, enabled: bool) -> None:
         for widget in (
             self._preset_down, self._preset_up, self._cycle_mode,
-            self._bind_button, self._interlock_button,
+            self._bind_button, self._interlock_button, self._interlocks,
             self._pickup_input, self._pickup_unit_input,
         ):
             widget.setEnabled(bool(enabled))
