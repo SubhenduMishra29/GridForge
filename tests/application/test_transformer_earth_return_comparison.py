@@ -364,3 +364,73 @@ def test_earth_return_comparison_does_not_pair_duplicate_physical_winding_identi
     assert all(item["configuration_status"] == "AMBIGUOUS_WINDING_IDENTITY" for item in comparisons)
     assert all(item["operating_values_comparable"] is False for item in comparisons)
     assert all("electrode_current_delta_a" not in item for item in comparisons)
+
+
+def test_earth_return_archive_comparison_json_and_csv_preserve_added_removed_and_ambiguous_evidence():
+    import csv
+
+    removed = _record()
+    added = _record()
+    added.update({
+        "transformer_id": "TX2",
+        "neutral_node_id": "TX2-HV-NEUTRAL",
+        "earth_node_id": "TX2-HV-EARTH",
+    })
+    duplicate_a = _record()
+    duplicate_b = _record()
+    left_record = SimpleNamespace(
+        record_id=uuid4(), saved_at="2026-12-17T00:00:00+00:00",
+        study_id=uuid4(), project_id="P1", activation_generation=1,
+        source_revision="REV-A", study_type="short_circuit", status="completed",
+        integrity_status="verified", integrity_message="",
+        value={"transformer_earth_return": {
+            "removed-key": removed, "ambiguous-a": duplicate_a, "ambiguous-b": duplicate_b,
+        }},
+    )
+    right_record = SimpleNamespace(
+        record_id=uuid4(), saved_at="2026-12-17T00:01:00+00:00",
+        study_id=uuid4(), project_id="P1", activation_generation=1,
+        source_revision="REV-A", study_type="short_circuit", status="completed",
+        integrity_status="verified", integrity_message="",
+        value={"transformer_earth_return": {
+            "added-key": added, "ambiguous-right": _record(current=14.0),
+        }},
+    )
+    comparisons = _transformer_earth_return_comparison(left_record.value, right_record.value)
+    comparison = SimpleNamespace(
+        transformer_earth_return_deltas=comparisons,
+        compatible=True, compatibility_message="compatible",
+        comparison_scope="SAME_REVISION_AND_GENERATION",
+        same_source_revision=True, same_activation_generation=True,
+        provenance_diagnostics=(), left=left_record, right=right_record,
+    )
+    service = object.__new__(StudyReadService)
+    service.compare_study_results = lambda *args, **kwargs: comparison
+
+    payload = json.loads(service.export_transformer_earth_return_comparison(
+        left_record.record_id, right_record.record_id, project_id="P1",
+    ))
+    summary = payload["comparison"]["evidence_summary"]
+    assert summary == {
+        "matched_physical_identity": 0,
+        "key_paired_identity_changed": 0,
+        "left_only": 1,
+        "right_only": 1,
+        "ambiguous": 3,
+    }
+    records = payload["comparison"]["winding_comparisons"]
+    assert all("left" in row and "right" in row for row in records)
+    assert all(row.get("electrode_current_delta_a") is None for row in records)
+
+    rows = list(csv.DictReader(service.export_transformer_earth_return_comparison_csv(
+        left_record.record_id, right_record.record_id, project_id="P1",
+    ).splitlines()))
+    summaries = [row for row in rows if row["record_type"] == "winding_summary"]
+    assert {row["evidence_disposition"] for row in summaries} == {
+        "LEFT_ONLY", "RIGHT_ONLY", "AMBIGUOUS",
+    }
+    assert all(row["physical_identity_complete"] == "False" or row["evidence_disposition"] == "AMBIGUOUS"
+               for row in summaries)
+    assert all(row["delta_name"] == "" for row in rows if row["record_type"] in {
+        "winding_summary", "missing_winding_evidence",
+    })
