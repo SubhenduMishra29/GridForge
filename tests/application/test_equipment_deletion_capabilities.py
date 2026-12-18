@@ -31,3 +31,63 @@ def test_remaining_sld_palette_equipment_have_typed_delete_capabilities():
         command = create_equipment_delete_command(equipment_type, "equipment-1")
         assert isinstance(command, command_type)
         assert command.payload[identity_field] == "equipment-1"
+
+
+@pytest.mark.parametrize(
+    "equipment_type",
+    sorted(supported_equipment_delete_types()),
+)
+def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconciles_sld(equipment_type):
+    from types import SimpleNamespace
+
+    from core.application.application import Application
+    from core.application.commands.selection_commands import DeleteSelectionBatchCommand
+    from core.application.transaction import Transaction
+
+    object_id = f"{equipment_type.lower()}-delete-1"
+    child = create_equipment_delete_command(equipment_type, object_id)
+    batch = DeleteSelectionBatchCommand(
+        commands=(child,),
+        document_id="sld-document-1",
+    )
+    reconciled = []
+    revision_calls = []
+
+    class _RevisionService:
+        def snapshot_state(self):
+            return {"revision": "before"}
+
+        def restore_state(self, state):
+            revision_calls.append(("restore", state))
+
+        def record_selection_batch(self, command, *, has_core_mutation, topology_revision):
+            revision_calls.append(("selection", has_core_mutation, topology_revision))
+
+    application = object.__new__(Application)
+    application._revision_service = _RevisionService()
+    application._command_manager = SimpleNamespace(
+        context=SimpleNamespace(network=SimpleNamespace(
+            state=SimpleNamespace(topology_revision=17),
+        ))
+    )
+    application._configuration_reviews = {}
+    application._sld_service = SimpleNamespace(
+        reconcile_connection_delete=lambda **kwargs: reconciled.append(
+            ("connection", kwargs["connection_id"])
+        ),
+        reconcile_element_delete=lambda **kwargs: reconciled.append(
+            ("element", kwargs["equipment_id"])
+        ),
+    )
+
+    Application._coordinate_pre_commit(
+        application,
+        batch,
+        SimpleNamespace(metadata={}),
+        Transaction(),
+    )
+
+    assert revision_calls == [("selection", True, 17)]
+    assert ("element", object_id) in reconciled
+    if equipment_type in {"LINE", "CABLE"}:
+        assert ("connection", object_id) in reconciled
