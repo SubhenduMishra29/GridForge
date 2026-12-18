@@ -2264,3 +2264,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Orphaned Simple Wire rebind now parses and validates both endpoint descriptors before it records an undo callback or changes the retained SLD connection.
 - Parsed endpoint node identities must match the preserved source/target node IDs, and the endpoints must be distinct. A malformed second endpoint can no longer cause a partial first-end mutation before validation fails.
 - Existing canonical presentation identity, full endpoint mapping, and insertion ancestry checks are preserved. This hardens reconnect transaction safety; it does not constitute interactive canvas acceptance or undo/redo verification. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SLD reconnect — stale-state-safe undo (2026-12-18)
+
+- The orphaned Simple Wire rebind inverse now compares the complete live connection snapshot against the captured post-rebind state before restoring the original orphan snapshot.
+- The comparison includes route geometry/ownership, endpoint descriptors, connection identity fields, layer and properties. A stale or out-of-order inverse refuses to overwrite a newer edit; the canonical connection object identity is still required.
+- This protects route/presentation preservation and transaction rollback. Interactive reconnect, history ordering, and save/reopen acceptance remain unverified; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
