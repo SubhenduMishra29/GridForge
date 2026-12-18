@@ -1982,3 +1982,9 @@ This contribution is code hardening and integration against the latest fetched #
 - The Select tool's committed Simple Wire reconnect preview now validates both Core terminal and Bus attachment targets using the matching canonical `TopologyEndpointReference` constructor. This aligns preview eligibility with the existing commit path, which already accepts both endpoint kinds.
 - Draft reconnect remains scoped to `DraftEndpointReference`; ambiguous terminal hits and unsupported endpoint identities remain fail-closed.
 - Source correction committed on the #1696 foundation branch. Undo/redo and save/close/reopen source coverage exists in the register above, but remains unexecuted. Interactive reconnect acceptance is still pending.
+
+
+### SLD series insertion preview correction — terminal-anchor route fidelity (2026-12-18)
+- The live ElectricalInsertionTool preview now splits the selected route at the actual transformed input/output terminal anchors, matching SLDService's committed route split. The symbol centre is excluded from both conductor polylines.
+- First/middle/last segment selection and stale-route/anchor validation remain Application/SLDService responsibilities; the preview is presentation-only and cannot authorize a topology mutation.
+- Source correction committed on the #1696 foundation branch. Interactive CT first/middle/last acceptance and save/reopen remain pending; no tests were executed.
