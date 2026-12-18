@@ -119,8 +119,16 @@ class ProjectPanelWidget(QWidget):
         if not items:
             return
         object_id = items[0].data(0, 32)
-        if object_id:
-            self._selection_manager.select_single(str(object_id))
+        if isinstance(object_id, str) and object_id.strip():
+            self._selection_manager.select_single(object_id)
+            return
+        # Group, project, document and workspace rows are navigation labels,
+        # not selectable engineering identities. Restore the canonical tree
+        # highlight rather than leaving a visual selection that disagrees with
+        # the Canvas/Inspector selection authority.
+        getter = getattr(self._selection_manager, "get_selected_ids", None)
+        if callable(getter):
+            self._on_canonical_selection(getter())
 
     def _on_canonical_selection(self, ids: object) -> None:
         selected = {str(value) for value in (ids or ())}
@@ -144,16 +152,18 @@ class ProjectPanelWidget(QWidget):
             return
         project = self._hierarchy.get("project") or {}
         root = QTreeWidgetItem([str(project.get("name") or "Project")])
-        root.setData(0, 32, str(project.get("id") or ""))
+        root.setFlags(root.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         self._tree.addTopLevelItem(root)
 
         network = QTreeWidgetItem(["Network Elements"])
+        network.setFlags(network.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         root.addChild(network)
         grouped: dict[str, list[dict[str, Any]]] = {}
         for element in self._hierarchy.get("network_elements") or ():
             grouped.setdefault(str(element.get("type") or "Other"), []).append(element)
         for element_type, elements in sorted(grouped.items()):
             group = QTreeWidgetItem([element_type.title()])
+            group.setFlags(group.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             network.addChild(group)
             for element in elements:
                 item = QTreeWidgetItem([str(element.get("name") or element.get("id"))])
@@ -161,18 +171,24 @@ class ProjectPanelWidget(QWidget):
                 group.addChild(item)
 
         documents_node = QTreeWidgetItem(["Documents"])
+        documents_node.setFlags(documents_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         root.addChild(documents_node)
         for document in project.get("documents") or ():
             if isinstance(document, dict):
-                documents_node.addChild(QTreeWidgetItem([
+                document_item = QTreeWidgetItem([
                     str(document.get("name") or document.get("type") or "Document")
-                ]))
+                ])
+                document_item.setFlags(document_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+                documents_node.addChild(document_item)
 
         studies = QTreeWidgetItem(["Study Cases"])
+        studies.setFlags(studies.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         root.addChild(studies)
         workspace_id = self._hierarchy.get("workspace_id")
         if workspace_id:
-            studies.addChild(QTreeWidgetItem([f"Workspace: {workspace_id}"]))
+            workspace_item = QTreeWidgetItem([f"Workspace: {workspace_id}"])
+            workspace_item.setFlags(workspace_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+            studies.addChild(workspace_item)
 
         root.setExpanded(True)
         network.setExpanded(True)
