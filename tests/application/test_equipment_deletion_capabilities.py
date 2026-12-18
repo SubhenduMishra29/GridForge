@@ -139,10 +139,10 @@ def test_selection_delete_advances_equipment_freshness_without_false_topology_re
         batch,
         has_core_mutation=True,
         has_topology_mutation=topology_mutation,
-        topology_revision=0 if topology_mutation else None,
+        topology_revision=23 if topology_mutation else None,
     )
 
     assert service.revision.model_revision == 1
-    assert service.revision.topology_revision == (0 if topology_mutation else 0)
+    assert service.revision.topology_revision == (23 if topology_mutation else 0)
     assert service.revision.instrumentation_revision == expected_instrumentation_delta
     assert service.revision.protection_equipment_revision == expected_protection_delta
