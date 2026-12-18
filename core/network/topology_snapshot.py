@@ -9,6 +9,7 @@ from core.model.endpoint_reference import is_canonical_bus_attachment_id
 from typing import Mapping
 
 from core.model.endpoint_reference import EquipmentType
+from .topology_endpoint_reference import TopologyEndpointReference
 
 
 _SWITCHING_EQUIPMENT_TYPES = frozenset(
@@ -32,6 +33,27 @@ def _require_string_sequence(values: object, field_name: str) -> tuple[str, ...]
     for value in result:
         _require_non_empty_string(value, field_name)
     return result
+
+
+def _topology_endpoint_identity(reference: TopologyEndpointReference) -> tuple[str, str, str, str]:
+    """Return a stable, discriminator-led identity for a topology endpoint."""
+    if reference.is_terminal:
+        endpoint = reference.terminal_reference
+        return (
+            reference.kind.value,
+            endpoint.equipment_type.value,
+            endpoint.object_id,
+            endpoint.terminal_role,
+        )
+    if reference.is_bus:
+        endpoint = reference.bus_reference
+        return (
+            reference.kind.value,
+            "",
+            endpoint.object_id,
+            endpoint.attachment_id or "",
+        )
+    return (reference.kind.value, "", reference.junction_id, "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,7 +143,9 @@ class InstrumentPrimaryPath:
 
     CT primary paths are series boundaries; PT/CVT primary paths are shunt
     measurement branches. The record preserves both resolved Bus attachment
-    identities without inventing conductor nodes, impedance, or solver stamps.
+    identities and the exact connected topology-endpoint components at each
+    primary terminal. Components retain Junction and Bus-attachment identities;
+    they do not claim an ordered conductor route or solver equivalent.
     """
 
     equipment_id: str
@@ -133,6 +157,8 @@ class InstrumentPrimaryPath:
     first_bus_attachment_id: str | None = None
     second_bus_attachment_id: str | None = None
     in_service: bool = True
+    first_attachment_component: tuple[TopologyEndpointReference, ...] = ()
+    second_attachment_component: tuple[TopologyEndpointReference, ...] = ()
 
     def __post_init__(self) -> None:
         for name in (
@@ -159,6 +185,16 @@ class InstrumentPrimaryPath:
                     raise ValueError(f"{name} must be a canonical Bus attachment identity or None.")
         if type(self.in_service) is not bool or not self.in_service:
             raise ValueError("Only in-service instrument primary paths belong in the canonical snapshot.")
+        for name in ("first_attachment_component", "second_attachment_component"):
+            component = tuple(getattr(self, name))
+            if any(not isinstance(item, TopologyEndpointReference) for item in component):
+                raise TypeError(f"{name} must contain TopologyEndpointReference values.")
+            identities = tuple(_topology_endpoint_identity(item) for item in component)
+            if len(identities) != len(set(identities)):
+                raise ValueError(f"{name} cannot contain duplicate topology endpoint identities.")
+            if identities != tuple(sorted(identities)):
+                raise ValueError(f"{name} must use deterministic topology endpoint ordering.")
+            object.__setattr__(self, name, component)
 
     @property
     def connection_kind(self) -> str:
@@ -166,12 +202,14 @@ class InstrumentPrimaryPath:
         return "SERIES" if self.equipment_type == "ct" else "SHUNT"
 
     @property
-    def identity(self) -> tuple[str, str, str, str, str, str, str, str]:
+    def identity(self) -> tuple[object, ...]:
         return (
             self.equipment_id, self.equipment_type,
             self.first_terminal_role, self.second_terminal_role,
             self.first_bus_id, self.second_bus_id,
             self.first_bus_attachment_id or "", self.second_bus_attachment_id or "",
+            tuple(_topology_endpoint_identity(item) for item in self.first_attachment_component),
+            tuple(_topology_endpoint_identity(item) for item in self.second_attachment_component),
         )
 
 
@@ -349,7 +387,7 @@ class TopologySnapshot:
     def structural_fingerprint(self) -> str:
         """Return a revision-independent digest of canonical topology structure."""
         payload = {
-            "schema_version": 2,
+            "schema_version": 3,
             "bus_ids": self.bus_ids,
             "bus_adjacency": tuple(
                 (bus_id, self.bus_adjacency[bus_id])
