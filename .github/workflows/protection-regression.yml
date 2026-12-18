@@ -33,6 +33,17 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e .
 
+      - name: Compile changed Application integration modules
+        run: |
+          python -m py_compile \
+            core/application/application.py \
+            core/application/commands/__init__.py \
+            core/application/commands/protection_configuration_commands.py \
+            core/application/protection_configuration_handlers.py \
+            core/application/services/protection_configuration_service.py \
+            core/application/instrumentation_wiring_endpoint_resolver.py \
+            core/application/protection_dependency.py
+
       - name: Compile protection package
         run: python -m compileall -q core/protection
 
