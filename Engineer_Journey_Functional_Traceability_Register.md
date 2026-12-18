@@ -2092,3 +2092,9 @@ This contribution is code hardening and integration against the latest fetched #
 - SequenceNetworkPreparation accepts a supplied TopologySnapshot only when the captured Network is topology-clean and the supplied snapshot matches its current canonical snapshot by project ID, activation generation, topology revision, Bus IDs/adjacency, equipment attachments, conductive edges, instrument primary paths and islands.
 - The same validation runs after an internally requested topology rebuild. This prevents stale/foreign snapshots from hiding active CT/PT/CVT paths and bypassing SLD-51's fail-closed sequence-equivalent guard.
 - Active CT/PT/CVT sequence equivalents remain unsupported; no impedance or grounding assumptions are introduced. Verification remains source-only; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+
+### SLD-53 Phase-domain projection canonical snapshot fence
+- The SLD phase-domain conductor builder and direct single-terminal equipment conductor projection now require a topology-clean Network and exact agreement with its canonical TopologySnapshot, including project/activation/revision provenance and all topology content fields.
+- This closes stale/foreign snapshot injection at both public projection entry points. Existing active CT/PT/CVT refusal remains in place pending explicit instrument conductor mappings and solver stamps.
+- No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
