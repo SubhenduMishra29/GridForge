@@ -961,9 +961,11 @@ class ControlWorkspace(QWidget):
         # the current scheduler and its readback presentation before replay so
         # no subsequent poll can execute against the pre-transition program.
         try:
-            scheduler = self._application.control_scheduler_snapshot
-            if scheduler.get("state") in {"running", "paused", "failed"}:
-                self._application.stop_control_scheduler()
+            # Request cancellation before any blocking history lock acquisition.
+            # This path must not read control_scheduler_snapshot: that property
+            # waits on the worker-held execution lock and would prevent Stop from
+            # reaching an active or queued manual/scheduled cycle.
+            self._application.stop_control_scheduler()
             self._scheduler_timer.stop()
             self._refresh_scheduler_controls("stopped")
             self._reset_execution_presentation()
