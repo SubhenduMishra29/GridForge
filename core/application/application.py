@@ -5210,12 +5210,13 @@ class Application:
             else ()
         )
         if command.command_type == "sld.delete_selection_batch":
-            core_delete_types = {
-                "model.delete_bus", "model.delete_transformer",
-                "model.delete_breaker", "connectivity.remove_simple_wire",
-            }
+            # Every typed equipment deletion is a Core topology mutation.
+            # Keep this capability check aligned with equipment_deletion.py;
+            # a hard-coded subset silently omitted CT/PT/CVT, Line/Cable and
+            # other supported equipment from the selection-batch revision fence.
             has_core_mutation = any(
-                getattr(child, "command_type", None) in core_delete_types
+                str(getattr(child, "command_type", "")).startswith("model.delete_")
+                or getattr(child, "command_type", None) == "connectivity.remove_simple_wire"
                 for child in selection_batch_children
             )
             topology_revision = None
@@ -5379,19 +5380,24 @@ class Application:
                                 equipment_id=deleted_identity,
                                 transaction=transaction,
                             )
-                for child in selection_batch_children:
-                    if child.command_type in {
-                        "model.delete_bus", "model.delete_transformer", "model.delete_breaker",
-                    }:
-                        identity_field = {
-                            "model.delete_bus": "bus_id",
-                            "model.delete_transformer": "transformer_id",
-                            "model.delete_breaker": "breaker_id",
-                        }[child.command_type]
-                        self._sld_service.reconcile_element_delete(
-                            equipment_id=str(child.payload.get(identity_field, "")),
-                            transaction=transaction,
-                        )
+                # Branch deletion above also removes its two SLD lead
+                # connections. Reconcile every other typed equipment deletion
+                # generically so CT/PT/CVT, switchgear, machines and auxiliaries
+                # cannot leave stale Core-bound SLD nodes behind.
+                branch_delete_ids = {
+                    str(child.payload.get(identity_field, ""))
+                    for child in selection_batch_children
+                    for command_type, identity_field in (
+                        ("model.delete_line", "line_id"),
+                        ("model.delete_cable", "cable_id"),
+                    )
+                    if child.command_type == command_type
+                }
+                for equipment_id in sorted(deleted_element_ids - branch_delete_ids):
+                    self._sld_service.reconcile_element_delete(
+                        equipment_id=equipment_id,
+                        transaction=transaction,
+                    )
             return
         draft_protection_equipment_changed = bool(
             draft_equipment_types
