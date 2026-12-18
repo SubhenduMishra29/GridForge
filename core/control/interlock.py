@@ -105,7 +105,7 @@ class ControlInterlock:
                     False,
                     f"Interlock '{self.interlock_id}' blocked: required input '{name}' is missing.",
                     SignalQuality.MISSING,
-                (name,),
+                    (name,),
                 )
             signal = inputs[name]
             if not isinstance(signal, Mapping):
@@ -114,14 +114,14 @@ class ControlInterlock:
                     f"Interlock '{self.interlock_id}' input '{name}' is malformed; "
                     "expected a mapping with 'value' and 'quality'.",
                     SignalQuality.INVALID,
-                (name,),
+                    (name,),
                 )
             if "quality" not in signal:
                 return InterlockResult(
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' has no quality marker.",
                     SignalQuality.MISSING,
-                (name,),
+                    (name,),
                 )
             raw_quality = signal["quality"]
             try:
@@ -133,27 +133,28 @@ class ControlInterlock:
                     f"{raw_quality!r}; expected one of "
                     f"{', '.join(item.value for item in SignalQuality)}.",
                     SignalQuality.INVALID,
-                (name,),
+                    (name,),
                 )
             if quality is not SignalQuality.VALID:
                 return InterlockResult(
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' quality is {quality.value}.",
                     quality,
+                    (name,),
                 )
             if "value" not in signal:
                 return InterlockResult(
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' has no value.",
                     SignalQuality.MISSING,
-                (name,),
+                    (name,),
                 )
             if "timestamp" not in signal:
                 return InterlockResult(
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' has no timestamp; freshness cannot be established.",
                     SignalQuality.MISSING,
-                (name,),
+                    (name,),
                 )
             try:
                 timestamp = float(signal["timestamp"])
@@ -162,21 +163,21 @@ class ControlInterlock:
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' has an invalid timestamp.",
                     SignalQuality.INVALID,
-                (name,),
+                    (name,),
                 )
             if not isfinite(timestamp):
                 return InterlockResult(
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' timestamp must be finite.",
                     SignalQuality.INVALID,
-                (name,),
+                    (name,),
                 )
             if timestamp > current_time:
                 return InterlockResult(
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' timestamp is in the future.",
                     SignalQuality.INVALID,
-                (name,),
+                    (name,),
                 )
 
             # Measurement-backed inputs carry an explicit bounded freshness
@@ -193,7 +194,7 @@ class ControlInterlock:
                         False,
                         f"Interlock '{self.interlock_id}' input '{name}' has an absent or mismatched timestamp domain.",
                         SignalQuality.STALE,
-                    (name,),
+                        (name,),
                     )
                 stale_after = signal.get("stale_after")
                 if (
@@ -206,14 +207,14 @@ class ControlInterlock:
                         False,
                         f"Interlock '{self.interlock_id}' input '{name}' has no valid freshness ceiling.",
                         SignalQuality.STALE,
-                    (name,),
+                        (name,),
                     )
                 if current_time - timestamp > stale_after:
                     return InterlockResult(
                         False,
                         f"Interlock '{self.interlock_id}' input '{name}' is stale.",
                         SignalQuality.STALE,
-                    (name,),
+                        (name,),
                     )
             elif timestamp != current_time:
                 # Preserve the legacy same-cycle contract for non-measurement
@@ -222,7 +223,7 @@ class ControlInterlock:
                     False,
                     f"Interlock '{self.interlock_id}' input '{name}' is not fresh for simulation time {current_time!r}.",
                     SignalQuality.STALE,
-                (name,),
+                    (name,),
                 )
             if signal["value"] is not True:
                 blocked.append(name)
