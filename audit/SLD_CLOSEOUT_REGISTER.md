@@ -239,3 +239,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Project Explorer and Inspector now have a shared-selection Qt regression covering tree selection → SelectionManager → Application read model → Inspector, plus reverse selection projection back into the tree.
 - Existing source regressions cover Tool Shelf search and canonical action routing, CanvasComposition shared scene/controller/selection/snap services, and Inspector read-model/command apply behavior.
 - Source only; no tests/imports/CI/runtime/GUI checks executed. Pointer interaction, visual layout and end-to-end GUI acceptance remain open.
+
+
+### SLD-43 follow-up — instrumentation and protection deletion lifecycle
+- CT/PT/CVT deletion through the SLD selection batch now advances instrumentation freshness and transactionally recomposes Protection runtime from the active MeasurementChannel collection. Relay deletion advances protection-equipment freshness and follows the same runtime recomposition boundary.
+- If runtime composition fails against the post-delete network, the outer deletion transaction rolls back rather than leaving stale protection state. Undo/redo recognizes child equipment deletions and rebuilds runtime against the restored/reapplied network.
+- Core model revision, topology revision, instrumentation revision and protection-equipment revision remain distinct. Source regressions authored, not executed.
