@@ -153,3 +153,39 @@ def test_earth_return_comparison_export_contains_both_source_records_and_winding
     assert payload["left"]["transformer_earth_return"]["TX1:HV"]["electrode"]["current_leaving_neutral_a"] == 10.0
     assert payload["right"]["transformer_earth_return"]["TX1:HV"]["electrode"]["current_leaving_neutral_a"] == 12.0
     assert payload["comparison"]["winding_comparisons"][0]["electrode_current_delta_a"] == 2.0
+
+def test_earth_return_csv_report_groups_windings_and_keeps_both_execution_sides():
+    import csv
+
+    left_record = SimpleNamespace(record_id=uuid4(), saved_at="2026-12-17T00:00:00+00:00", study_id=uuid4(), project_id="P1", activation_generation=1, source_revision="REV-A", study_type="short_circuit", status="completed", integrity_status="verified", integrity_message="", value={"transformer_earth_return": {"TX1:HV": _record(current=10.0)}})
+    right_record = SimpleNamespace(record_id=uuid4(), saved_at="2026-12-17T00:01:00+00:00", study_id=uuid4(), project_id="P1", activation_generation=1, source_revision="REV-A", study_type="short_circuit", status="completed", integrity_status="verified", integrity_message="", value={"transformer_earth_return": {"TX1:HV": _record(current=12.0)}})
+    comparison = SimpleNamespace(transformer_earth_return_deltas=_transformer_earth_return_comparison(left_record.value, right_record.value), compatible=True, compatibility_message="compatible", comparison_scope="SAME_REVISION_AND_GENERATION", same_source_revision=True, same_activation_generation=True, provenance_diagnostics=(), left=left_record, right=right_record)
+    service = object.__new__(StudyReadService)
+    service.compare_study_results = lambda *args, **kwargs: comparison
+    rows = list(csv.DictReader(service.export_transformer_earth_return_comparison_csv(left_record.record_id, right_record.record_id, project_id="P1").splitlines()))
+
+    assert rows[0]["record_type"] == "winding_summary"
+    assert rows[0]["winding_id"] == "TX1:HV"
+    assert rows[0]["comparison_status"] == "BASE_COMPATIBLE"
+    electrode_rows = [row for row in rows if row["record_type"] == "grounding_electrode"]
+    assert {row["evidence_side"] for row in electrode_rows} == {"left", "right"}
+    assert {row["current_a"] for row in electrode_rows} == {"10.0", "12.0"}
+    segment_rows = [row for row in rows if row["record_type"] == "earth_return_segment"]
+    assert {row["evidence_side"] for row in segment_rows} == {"left", "right"}
+    assert any(row["delta_name"] == "electrode_current_delta_a" and row["delta_value"] == "2.0" for row in rows)
+
+
+def test_earth_return_csv_report_withholds_deltas_and_keeps_both_provenance_sides():
+    import csv
+
+    left_record = SimpleNamespace(record_id=uuid4(), saved_at="2026-12-17T00:00:00+00:00", study_id=uuid4(), project_id="P1", activation_generation=1, source_revision="REV-A", study_type="short_circuit", status="completed", integrity_status="verified", integrity_message="", value={"transformer_earth_return": {"TX1:HV": _record(source="LEFT")}})
+    right_record = SimpleNamespace(record_id=uuid4(), saved_at="2026-12-17T00:01:00+00:00", study_id=uuid4(), project_id="P1", activation_generation=1, source_revision="REV-A", study_type="short_circuit", status="completed", integrity_status="verified", integrity_message="", value={"transformer_earth_return": {"TX1:HV": _record(source="RIGHT")}})
+    comparison = SimpleNamespace(transformer_earth_return_deltas=_transformer_earth_return_comparison(left_record.value, right_record.value), compatible=True, compatibility_message="compatible", comparison_scope="SAME_REVISION_AND_GENERATION", same_source_revision=True, same_activation_generation=True, provenance_diagnostics=(), left=left_record, right=right_record)
+    service = object.__new__(StudyReadService)
+    service.compare_study_results = lambda *args, **kwargs: comparison
+    rows = list(csv.DictReader(service.export_transformer_earth_return_comparison_csv(left_record.record_id, right_record.record_id, project_id="P1").splitlines()))
+
+    assert rows[0]["comparison_status"] == "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH"
+    assert not any(row["record_type"] == "winding_delta" for row in rows)
+    electrode_rows = [row for row in rows if row["record_type"] == "grounding_electrode"]
+    assert {row["source_reference"] for row in electrode_rows} == {"LEFT", "RIGHT"}
