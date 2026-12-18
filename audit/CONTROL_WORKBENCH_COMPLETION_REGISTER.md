@@ -146,3 +146,13 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - **Failure semantics:** a raised cycle call does not advance the Application clock. A completed evaluation whose individual command dispatches fail still advances time, because the logic evaluation occurred. Project files do not persist a live runtime clock.
 - **Not yet implemented:** autonomous periodic scheduler, pause/resume, deterministic batch stepping, wall-clock/real-time synchronization, and an operator-visible clock/step history.
 - **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Control periodic scheduler and operator controls — 2026-12-18
+
+- **Implemented:** Application-owned scheduler state and monotonic deadlines; `start_control_scheduler`, `pause_control_scheduler`, `resume_control_scheduler`, `stop_control_scheduler`, `control_scheduler_snapshot` and `poll_control_scheduler` APIs.
+- **Scheduling policy:** Separate positive simulation `time_step` and wall-clock `period_seconds`; at most one due cycle per poll; skip missed wall periods rather than replaying catch-up bursts; reject manual stepping while periodic scheduling is active; serialize with project transitions and command dispatch under the Application execution lock.
+- **Invalidation/failure:** stop on Control program semantic changes, runtime reset, project/runtime scope mismatch and Control workspace disposal. Cycle exceptions set failed state and suppress future cycles. Project/runtime mismatch is detected on the next poll.
+- **UI:** Start/Pause/Resume/Stop controls; 20 ms Qt timer serves only as a wake-up poll, while Application owns due-time decisions and simulation clock. Execution is synchronous on the UI thread to preserve Qt/event-bus thread affinity; long cycles delay subsequent polls and missed periods are skipped. UI period minimum is 20 ms.
+- **Not yet implemented/verified:** interactive acceptance; immediate stop/pause interruption during a long synchronous cycle; high-resolution real-time guarantees; hardware I/O scheduling; deterministic multi-cycle batch mode. This is an operator-driven periodic simulation scheduler, not a hard real-time PLC runtime.
+- **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
