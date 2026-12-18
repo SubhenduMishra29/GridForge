@@ -152,8 +152,8 @@ class InstrumentPrimaryPath:
     equipment_type: str
     first_terminal_role: str
     second_terminal_role: str
-    first_bus_id: str
-    second_bus_id: str
+    first_bus_id: str | None
+    second_bus_id: str | None
     first_bus_attachment_id: str | None = None
     second_bus_attachment_id: str | None = None
     in_service: bool = True
@@ -163,9 +163,13 @@ class InstrumentPrimaryPath:
     def __post_init__(self) -> None:
         for name in (
             "equipment_id", "equipment_type", "first_terminal_role",
-            "second_terminal_role", "first_bus_id", "second_bus_id",
+            "second_terminal_role",
         ):
             _require_non_empty_string(getattr(self, name), name)
+        for name in ("first_bus_id", "second_bus_id"):
+            value = getattr(self, name)
+            if value is not None:
+                _require_non_empty_string(value, name)
         expected_roles = {
             "ct": ("P1", "P2"),
             "pt": ("primary_a", "primary_b"),
@@ -175,8 +179,12 @@ class InstrumentPrimaryPath:
             raise ValueError("Instrument primary path supports only CT, PT and CVT.")
         if (self.first_terminal_role, self.second_terminal_role) != expected_roles[self.equipment_type]:
             raise ValueError("Instrument primary path must use canonical terminal-role order.")
-        if self.first_bus_id == self.second_bus_id:
+        if self.first_bus_id is not None and self.first_bus_id == self.second_bus_id:
             raise ValueError("Instrument primary path cannot collapse onto the same Bus.")
+        if self.equipment_type in {"pt", "cvt"} and (
+            self.first_bus_id is None or self.second_bus_id is None
+        ):
+            raise ValueError("PT/CVT shunt primary paths require two resolved Bus attachments.")
         for name in ("first_bus_attachment_id", "second_bus_attachment_id"):
             value = getattr(self, name)
             if value is not None:
@@ -211,7 +219,7 @@ class InstrumentPrimaryPath:
                 raise ValueError(f"{name} cannot resolve through multiple Bus attachment vertices.")
             if bus_endpoints:
                 actual = bus_endpoints[0].bus_reference
-                if str(actual.object_id) != expected_bus_id:
+                if expected_bus_id is None or str(actual.object_id) != expected_bus_id:
                     raise ValueError(
                         f"{name} Bus endpoint '{actual.object_id}' contradicts resolved Bus '{expected_bus_id}'."
                     )
@@ -237,7 +245,7 @@ class InstrumentPrimaryPath:
         return (
             self.equipment_id, self.equipment_type,
             self.first_terminal_role, self.second_terminal_role,
-            self.first_bus_id, self.second_bus_id,
+            self.first_bus_id or "", self.second_bus_id or "",
             self.first_bus_attachment_id or "", self.second_bus_attachment_id or "",
             tuple(_topology_endpoint_identity(item) for item in self.first_attachment_component),
             tuple(_topology_endpoint_identity(item) for item in self.second_attachment_component),
@@ -368,7 +376,8 @@ class TopologySnapshot:
         if any(not isinstance(item, InstrumentPrimaryPath) for item in instrument_paths):
             raise TypeError("instrument_primary_paths must contain InstrumentPrimaryPath values.")
         if any(
-            item.first_bus_id not in bus_set or item.second_bus_id not in bus_set
+            (item.first_bus_id is not None and item.first_bus_id not in bus_set)
+            or (item.second_bus_id is not None and item.second_bus_id not in bus_set)
             for item in instrument_paths
         ):
             raise ValueError("instrument_primary_paths references an unknown Bus.")
