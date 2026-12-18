@@ -563,7 +563,27 @@ class Network:
         self._invalidate_topology()
 
     def remove_phase_domain_connection(self, connection_id: str) -> PhaseDomainConnection:
-        connection = self._phase_domain_connections.pop(connection_id)
+        """Remove one segment only when the remaining conductor graph stays valid."""
+        connection = self._phase_domain_connections.get(connection_id)
+        if connection is None:
+            raise KeyError(f"Phase-domain connection not found: {connection_id}")
+
+        candidate_connections = tuple(
+            item for item in self.phase_domain_connections
+            if item.connection_id != connection_id
+        )
+        from .phase_domain_conductor_network import PhaseDomainConductorNetwork
+        PhaseDomainConductorNetwork(
+            project_id="NETWORK_VALIDATION",
+            activation_generation=1,
+            topology_revision=self.topology_revision,
+            nodes=self.phase_domain_nodes,
+            connections=candidate_connections,
+        )
+
+        # Validate before mutation: removing either side of an intermediate
+        # conductor split must not leave the authoritative Network half-updated.
+        del self._phase_domain_connections[connection_id]
         self._invalidate_topology()
         return connection
 
