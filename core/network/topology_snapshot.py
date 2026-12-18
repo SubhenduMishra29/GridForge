@@ -130,6 +130,8 @@ class InstrumentPrimaryPath:
     second_terminal_role: str
     first_bus_id: str
     second_bus_id: str
+    first_bus_attachment_id: str | None = None
+    second_bus_attachment_id: str | None = None
     in_service: bool = True
 
     def __post_init__(self) -> None:
@@ -149,6 +151,12 @@ class InstrumentPrimaryPath:
             raise ValueError("Instrument primary path must use canonical terminal-role order.")
         if self.first_bus_id == self.second_bus_id:
             raise ValueError("Instrument primary path cannot collapse onto the same Bus.")
+        for name in ("first_bus_attachment_id", "second_bus_attachment_id"):
+            value = getattr(self, name)
+            if value is not None:
+                _require_non_empty_string(value, name)
+                if not is_canonical_bus_attachment_id(value):
+                    raise ValueError(f"{name} must be a canonical Bus attachment identity or None.")
         if type(self.in_service) is not bool or not self.in_service:
             raise ValueError("Only in-service instrument primary paths belong in the canonical snapshot.")
 
@@ -158,6 +166,7 @@ class InstrumentPrimaryPath:
             self.equipment_id, self.equipment_type,
             self.first_terminal_role, self.second_terminal_role,
             self.first_bus_id, self.second_bus_id,
+            self.first_bus_attachment_id or "", self.second_bus_attachment_id or "",
         )
 
 
