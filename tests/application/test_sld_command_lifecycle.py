@@ -1885,7 +1885,7 @@ def test_bus_branch_bus_replacement_is_core_and_sld_atomic(
         node_id="sld-bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
     ))
     application.execute(AddSLDNodeCommand(
-        node_id="sld-bus-2", equipment_id="bus-2", element_type="BUS", x=200.0, y=0.0,
+        node_id="sld-bus-2", equipment_id="bus-2", element_type="BUS", x=200.0, y=40.0,
     ))
 
     endpoint_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
@@ -1966,8 +1966,18 @@ def test_bus_branch_bus_replacement_is_core_and_sld_atomic(
     ),
     ids=("bus-breaker-bus", "bus-disconnector-bus", "bus-transformer-bus"),
 )
+@pytest.mark.parametrize(
+    ("segment_index", "insertion_position", "terminal_anchors"),
+    (
+        (0, (40.0, 0.0), {"from": (-12.0, 0.0), "to": (12.0, 0.0)}),
+        (1, (80.0, 20.0), {"from": (0.0, -12.0), "to": (0.0, 12.0)}),
+        (2, (140.0, 40.0), {"from": (-12.0, 0.0), "to": (12.0, 0.0)}),
+    ),
+    ids=("first-route-segment", "middle-route-segment", "last-route-segment"),
+)
 def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
-    equipment_type, equipment_id, creation_parameters, terminal_roles
+    equipment_type, equipment_id, creation_parameters, terminal_roles,
+    segment_index, insertion_position, terminal_anchors,
 ):
     application, document = _application()
     network = application.project_lifecycle.network
@@ -2008,7 +2018,7 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
         presentation_route={
             "routing_mode": "orthogonal",
             "ownership": "engineer",
-            "points": [],
+            "points": [[80.0, 0.0], [80.0, 40.0]],
         },
     ))
     original_presentation = document.model.get_connection("sld-wire-wire-series-insertion")
@@ -2018,8 +2028,8 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
         "source_endpoint": original_presentation.source_endpoint.to_dict(),
         "target_endpoint": original_presentation.target_endpoint.to_dict(),
         "source": (0.0, 0.0),
-        "target": (200.0, 0.0),
-        "points": (),
+        "target": (200.0, 40.0),
+        "points": ((80.0, 0.0), (80.0, 40.0)),
         "route_ownership": "engineer",
         "routing_mode": "orthogonal",
     }
@@ -2029,13 +2039,13 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
         connection_id="wire-series-insertion",
         equipment_type=equipment_type,
         equipment_id=equipment_id,
-        insertion_position=(100.0, 0.0),
+        insertion_position=insertion_position,
         orientation=0.0,
         creation_parameters=creation_parameters,
-        segment_index=0,
+        segment_index=segment_index,
         terminal_anchors={
-            terminal_roles[0]: (-12.0, 0.0),
-            terminal_roles[1]: (12.0, 0.0),
+            terminal_roles[0]: terminal_anchors["from"],
+            terminal_roles[1]: terminal_anchors["to"],
         },
         route_geometry=route_geometry,
     ))
