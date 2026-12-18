@@ -170,3 +170,23 @@ def test_sld_workbench_restore_preserves_manually_resized_panel_widths(qapp):
     editor.close()
     editor.deleteLater()
     qapp.processEvents()
+
+
+class _PopulatedWorkbenchRegion(QWidget):
+    pass
+
+
+def test_sld_workbench_mounts_tool_shelf_explorer_canvas_and_inspector_regions(qapp):
+    editor = SLDEditor(
+        canvas=_PopulatedWorkbenchRegion(),
+        tool_shelf=_PopulatedWorkbenchRegion(),
+        explorer=_PopulatedWorkbenchRegion(),
+        inspector=_PopulatedWorkbenchRegion(),
+        diagnostics=_PopulatedWorkbenchRegion(),
+    )
+
+    for region_id in ("tool_shelf", "explorer", "canvas", "sidebar", "diagnostics"):
+        region = editor.region_widget(region_id)
+        assert region is not None
+        assert region.contained_widget is not None
+        assert type(region.contained_widget) is not QWidget
