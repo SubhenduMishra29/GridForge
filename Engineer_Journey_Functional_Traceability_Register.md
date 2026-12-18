@@ -1922,3 +1922,19 @@ This contribution is code hardening and integration against the latest fetched #
 ### SLD-42 follow-up — Core connection matrix API
 - Added immutable Core API `EndpointCompatibility.connection_matrix()` as a read-only projection of the same terminal-domain policy used by Core Simple Wire validation, including Bus/primary/secondary/signal admissibility and explicit grounding edge rules.
 - Added source-only assertions that the public Core matrix is immutable and exposes the relevant Breaker, Disconnector, Transformer, CT, PT, CVT, Line, Cable and grounding contracts.
+
+
+### SLD-43 — Connection editing and reconnection
+- Existing committed and DraftNetwork reconnect flows retain canonical connection identity, replace only the selected endpoint through Application commands, resolve exact terminal/Bus attachment snaps, reject stale project/document/activation snapshots and preserve the opposite endpoint and authored route.
+- Node deletion no longer implicitly cascades engineer-owned SLD connections. Controller selection deletion emits explicit connection-removal children before node removal; Application batch preflight requires dependency closure. Core-backed wires continue through Core/Application deletion commands.
+- Source-only regressions cover implicit-cascade rejection and omitted attached-connection rejection. Route preview/commit, rollback, deletion and reconnect still require the complete interactive GUI acceptance pass.
+
+### SLD-44 — Persistence completeness and identity
+- Existing package tests cover Core equipment and terminal ownership, SLD node/equipment references, terminal endpoint references, symbol transforms, engineer route geometry, layers and repeated package cycles.
+- Replaced-document and ProjectLoaded reconciliation now reset transient local-view dirty state. Persistent modified state is preserved on the document and remains governed by DocumentManager.
+- Added source-only regressions for document replacement/switch dirty-baseline behavior and repeated save/reopen endpoint/route identity. Test execution and full project lifecycle acceptance remain pending.
+
+### SLD-45 — Workbench integration
+- SLD composition root now requires populated Tool Shelf, Explorer, Canvas, Inspector and Diagnostics regions before workspace activation.
+- Canonical tool routing, canvas/controller composition, Application-backed Inspector projection and Messages diagnostic navigation remain integrated without parallel registries or mutation paths.
+- Added source-only region population coverage. Live layout, visual ergonomics, persistent project/revision/save chrome, command/equipment search and accessibility acceptance remain open.
