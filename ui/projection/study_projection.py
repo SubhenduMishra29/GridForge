@@ -1110,7 +1110,11 @@ class StudyProjection:
             for winding in result.transformer_earth_return_deltas:
                 lines.append(
                     f"  {winding.get('winding_id')}: {winding.get('status')}; "
-                    f"transformer={winding.get('transformer_id')}; winding={winding.get('winding')}"
+                    f"transformer={winding.get('transformer_id')}; winding={winding.get('winding')}; "
+                    f"evidence={winding.get('evidence_disposition', 'LEGACY_OR_UNCLASSIFIED')}; "
+                    f"left_key={winding.get('left_winding_key')}; "
+                    f"right_key={winding.get('right_winding_key')}; "
+                    f"physical_identity_complete={winding.get('physical_identity_complete', False)}"
                 )
                 for side_label in ("left", "right"):
                     source = winding.get(side_label)
