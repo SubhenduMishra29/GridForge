@@ -380,6 +380,12 @@ class ProtectionConfigurationService:
         active_channels = channels
         if active_channels is None and self._measurement_channel_provider is not None:
             active_channels = self._measurement_channel_provider()
+        if str(configuration.function_code).strip().upper() == "64REF" and active_channels is None:
+            raise DomainError(
+                code="PROTECTION_64REF_CHANNEL_REGISTRY_UNAVAILABLE",
+                message="ANSI 64REF configuration requires the authoritative MeasurementChannel registry.",
+                details={"element_id": configuration.element_id},
+            )
         if str(configuration.function_code).strip().upper() in {"24", "32"} and active_channels is None:
             raise DomainError(
                 code="PROTECTION_GENERATOR_MEASUREMENT_REGISTRY_UNAVAILABLE",
