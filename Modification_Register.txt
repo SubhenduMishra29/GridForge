@@ -21822,3 +21822,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 ### SLD Workbench — Explorer/Inspector interaction source coverage
 - Added `tests/ui/panels/test_project_panel_selection.py`: selecting a Core equipment item in the real ProjectPanelWidget tree updates the shared SelectionManager and Application-backed Inspector read model; changing canonical selection from the Canvas-side manager updates the Explorer tree and Inspector together.
 - This complements existing ToolShelf canonical UIActionRouter tests, CanvasComposition shared-service tests and Inspector selection/apply tests. No tests were executed; live four-region GUI acceptance remains pending.
+
+
+### SLD-43 follow-up — instrumentation/protection deletion freshness and runtime lifecycle
+- `RevisionService.record_selection_batch()` now advances model revision for every Core delete, conductive topology revision only for actual topology-changing children, instrumentation revision for CT/PT/CVT deletion, and protection-equipment revision for Relay deletion.
+- Selection-batch pre-commit transactionally recomposes the Protection runtime after CT/PT/CVT/Relay deletion. If the active configuration/channel set cannot compose against the post-delete Core network, the batch fails and the shared transaction restores Core, SLD, revision and runtime state.
+- Undo/redo history reconciliation now detects those equipment deletions inside `sld.delete_selection_batch` and rebuilds Protection runtime against the restored/reapplied network. Added source regression coverage for runtime recomposition and freshness-domain deltas.
+- No tests/imports/CI/runtime/GUI/numerical checks executed.
