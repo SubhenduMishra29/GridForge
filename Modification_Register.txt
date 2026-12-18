@@ -22160,3 +22160,16 @@ SLD reconnect — stale-state fence for undo (2026-12-18)
 - Orphaned Simple Wire rebind now captures the complete post-rebind connection snapshot. Its transaction inverse verifies the same canonical connection object is still present and that its complete state (including route, endpoints, layer and properties) is unchanged before restoring the pre-rebind endpoints/properties.
 - If a later or out-of-order edit has changed the connection, undo fails closed instead of overwriting newer route or presentation work. This preserves route state and identity under normal command-history ordering while protecting against stale inverse execution.
 - Source-level change only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+======================================================================
+GridForge V2 — Control cycle UI boundary cleanup
+Date: 2026-12-18
+Target: SubhenduMishra29/GridForge PR #1696
+
+- Removed duplicated ControlWorkspace cycle-execution, report-formatting and runtime-reset method definitions. The workspace now has one authoritative implementation of each lifecycle method.
+- Replaced the broad `except Exception` around the Application cycle call with handling for structured `ApplicationError`, expected `RuntimeError` lifecycle rejections, and `ValueError` input/signal-domain validation failures. Unexpected programming exceptions now propagate instead of being converted into ordinary operator feedback.
+- Preserved the existing Application-owned execution path, explicit simulation-time validation, detached report, and physical-feedback-not-evaluated statement.
+
+Verification boundary: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
