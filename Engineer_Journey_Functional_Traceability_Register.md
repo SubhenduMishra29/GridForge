@@ -2257,3 +2257,10 @@ This contribution is code hardening and integration against the latest fetched #
 - `build_phase_domain_conductor_network_from_sld` now refuses to produce a phase-domain graph when the authoritative Network contains Simple Wire relationships.
 - The current topology snapshot resolves Simple Wire/Junction relationships into Bus-level topology, but the phase-domain builder has no endpoint-to-conductor-role/segment projection for those relationships. Previously continuing could create a plausible but physically incomplete conductor graph.
 - The guard identifies the affected connection IDs and fails closed until conductor-specific continuity projection is implemented. This is an accuracy safeguard, not implementation of Simple Wire conductor projection or CT primary-path equivalents. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SLD reconnect — atomic endpoint prevalidation (2026-12-18)
+
+- Orphaned Simple Wire rebind now parses and validates both endpoint descriptors before it records an undo callback or changes the retained SLD connection.
+- Parsed endpoint node identities must match the preserved source/target node IDs, and the endpoints must be distinct. A malformed second endpoint can no longer cause a partial first-end mutation before validation fails.
+- Existing canonical presentation identity, full endpoint mapping, and insertion ancestry checks are preserved. This hardens reconnect transaction safety; it does not constitute interactive canvas acceptance or undo/redo verification. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
