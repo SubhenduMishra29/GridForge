@@ -2306,3 +2306,13 @@ This contribution is code hardening and integration against the latest fetched #
 - Feedback evaluation requires an authenticated MeasurementChannel snapshot from the same active project generation and trusted timestamp domain, with a sample timestamp strictly later than cycle completion. Pre-command retained samples are classified STALE, not ACKNOWLEDGED.
 - ControlWorkspace offers explicit Evaluate Readback for the latest cycle, only for successfully executed decisions. It does not automatically evaluate a possibly pre-command sample at cycle completion. Command dispatch and physical readback acknowledgement remain distinct.
 - Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Control — canonical component capability contract (Issue #1032, 2026-12-18)
+
+- One headless Core registry now describes component creation aliases, persisted component types, Core factories, configuration schema/defaults/requirements, typed input/output ports, execution/persistence support, palette availability, canvas presentation keys, Inspector editor metadata and commissioning requirements.
+- Core Control persistence and validation, Application component creation/support checks, Control palette component entries, canvas renderer selection and Inspector configuration affordances now consume or validate against that registry.
+- Unknown component types/configuration fields and missing dedicated renderers fail explicitly. No generic canvas rendering implies unsupported components are operational.
+- Timer aliases resolve to the intended TON/TOF/TP implementation. Latch SR/RS mode and contact identity are retained through persistence. Undervoltage comparator requires explicit pickup/unit commissioning and retains its voltage signal/phase/unit validation and TRIP output binding path.
+- `control_component_capability_matrix()` exposes exact Core port names/types and lifecycle metadata. Static audit matrix: `audit/CONTROL_COMPONENT_CAPABILITY_MATRIX.md`.
+- Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Round-trip and interactive acceptance remain open.
