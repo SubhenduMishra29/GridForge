@@ -938,6 +938,10 @@ def _transformer_earth_return_comparison(
             structural_status = "UNRECONCILED_EVIDENCE"
         elif not winding_identity_compatible:
             structural_status = "WINDING_IDENTITY_CHANGED"
+        elif electrode_configuration_changed and return_topology_changed:
+            structural_status = "ELECTRODE_AND_RETURN_TOPOLOGY_CHANGED"
+        elif electrode_configuration_changed and return_path_configuration_changed:
+            structural_status = "ELECTRODE_AND_RETURN_PATH_CONFIGURATION_CHANGED"
         elif electrode_configuration_changed:
             structural_status = "ELECTRODE_CONFIGURATION_CHANGED"
         elif return_topology_changed:
