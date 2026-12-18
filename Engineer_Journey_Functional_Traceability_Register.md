@@ -2055,3 +2055,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Short-Circuit supplied-snapshot validation now compares the instrument-primary path records against the captured Network snapshot, preventing stale or substituted path metadata from passing the existing content check.
 - The record is topology provenance only. It does not create an intermediate conductor node, assign primary impedance, or provide a phase-domain/sequence solver stamp. Stacked instrumentation, PT/CVT earth/neutral conductor projection, persistence round-trip and numerical acceptance remain outstanding.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-50 Separate CT series topology from PT/CVT shunt measurement paths (2026-12-18)
+- Corrected Core Bus-adjacency projection: only the CT primary P1/P2 path is a series conductive boundary and contributes to Bus reachability adjacency.
+- PT primary_a/primary_b and CVT H1/H2 remain explicit instrument-primary paths in TopologySnapshot, but are classified as SHUNT measurement branches and are not used to connect their two Buses as galvanically continuous. This prevents a voltage-measurement branch from falsely joining phase and neutral (or other measured nodes) in the conductive topology graph.
+- Canonical primary-terminal ownership, active-Bus attachment and distinct-attachment validation remain enforced for all three instrument types. The snapshot exposes the derived SERIES/SHUNT classification from equipment type.
+- Phase-domain conductor projection and numerical PT/CVT shunt primitives remain unimplemented; the existing fail-closed phase-domain guard remains active. No impedance, earth path, neutral path or solver equivalent is inferred.
+- Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
