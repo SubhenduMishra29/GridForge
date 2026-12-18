@@ -260,6 +260,7 @@ class Application:
         self._control_scheduler_error: str | None = None
         self._control_scheduler_cycle_in_flight = False
         self._control_scheduler_cancel = Event()
+        self._control_scheduler_future_lock = RLock()
         self._control_scheduler_future: Future[ControlCycleResult | None] | None = None
         if control_service is not None:
             self._control_engine = ControlEngine(control_service.program.engine, control_service.configuration)
@@ -6558,6 +6559,16 @@ class Application:
         })
 
     @property
+    def control_scheduler_state(self) -> str:
+        """Return the atomic scheduler state without waiting for an active cycle."""
+        return self._control_scheduler_state
+
+    @property
+    def control_scheduler_error(self) -> str | None:
+        """Return the latest scheduler error without waiting for an active cycle."""
+        return self._control_scheduler_error
+
+    @property
     def control_scheduler_snapshot(self) -> Mapping[str, Any]:
         """Return detached status for the active Application-owned cycle scheduler."""
         with self._execution_lock:
@@ -6598,7 +6609,8 @@ class Application:
             self._control_scheduler_remaining = 0.0
             self._control_scheduler_error = None
             self._control_scheduler_cancel.clear()
-            self._control_scheduler_future = None
+            with self._control_scheduler_future_lock:
+                self._control_scheduler_future = None
             self._control_scheduler_state = "running"
             return self._control_scheduler_snapshot_unlocked()
 
@@ -6659,7 +6671,10 @@ class Application:
         collection. The worker publishes only canonical Application events;
         UIUpdateBoundary is responsible for queued projection delivery.
         """
-        with self._execution_lock:
+        # This poll path must never acquire the execution lock: the worker
+        # owns that lock for the atomic evaluate/dispatch sequence. The small
+        # Future lock protects submission/collection without blocking the UI.
+        with self._control_scheduler_future_lock:
             if self._control_scheduler_state != "running":
                 return None
             future = self._control_scheduler_future
@@ -6668,7 +6683,6 @@ class Application:
                     return None
                 self._control_scheduler_future = None
                 return future
-            self._assert_control_scheduler_scope_unlocked()
             due = self._control_scheduler_next_due
             if due is None or monotonic() < due:
                 return None
