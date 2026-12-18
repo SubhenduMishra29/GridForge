@@ -21973,3 +21973,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Applied the boundary to both the SLD phase-domain conductor graph builder and the direct single-terminal Generator/Motor/Load conductor projection entry point. The latter can no longer be invoked with a stale or foreign snapshot merely because revision metadata matches.
 - Existing CT/PT/CVT fail-closed behavior remains unchanged. No instrument path, sequence equivalent, impedance or earth return is inferred.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-54 Atomic phase-domain subgraph registration (2026-12-18)
+- Added Network.add_phase_domain_subgraph(nodes=..., connections=...) to register a complete phase-domain graph fragment in one validation/mutation boundary.
+- This resolves the lifecycle deadlock for INTERMEDIATE_CONDUCTOR: the node requires exactly two in-service CONTINUITY incidences, while the old single-node API validated the full graph before either connection could be added. The new operation validates the complete candidate graph, node/equipment/Bus ownership and conductor inventory before mutating either registry, then invalidates topology once.
+- Existing single-node/single-connection APIs remain unchanged. This is a Core phase-domain graph lifecycle primitive, not yet a general-purpose Terminal attachment endpoint and not yet CT primary path projection.
+- Source-only; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
