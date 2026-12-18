@@ -105,6 +105,7 @@ class ControlWorkspace(QWidget):
         self._scheduler_timer.setObjectName("ControlSchedulerWakeup")
         self._scheduler_timer.setInterval(20)
         self._scheduler_timer.timeout.connect(self._poll_scheduler)
+        self._last_cycle_result: Any | None = None
         self._execution_report = QPlainTextEdit(self)
         self._execution_report.setObjectName("ControlExecutionReport")
         self._execution_report.setReadOnly(True)
@@ -152,6 +153,10 @@ class ControlWorkspace(QWidget):
         self._scheduler_pause_button = QPushButton("Pause", self._editor_surface)
         self._scheduler_resume_button = QPushButton("Resume", self._editor_surface)
         self._scheduler_stop_button = QPushButton("Stop", self._editor_surface)
+        self._feedback_button = QPushButton("Evaluate Readback", self._editor_surface)
+        self._feedback_button.setObjectName("ControlEvaluateReadback")
+        self._feedback_button.setEnabled(False)
+        self._feedback_button.clicked.connect(self._evaluate_cycle_feedback)
         self._scheduler_start_button.clicked.connect(self._start_scheduler)
         self._scheduler_pause_button.clicked.connect(self._pause_scheduler)
         self._scheduler_resume_button.clicked.connect(self._resume_scheduler)
@@ -160,6 +165,7 @@ class ControlWorkspace(QWidget):
         cycle_time_layout.addWidget(self._scheduler_pause_button)
         cycle_time_layout.addWidget(self._scheduler_resume_button)
         cycle_time_layout.addWidget(self._scheduler_stop_button)
+        cycle_time_layout.addWidget(self._feedback_button)
         cycle_time_layout.addStretch(1)
         self._refresh_scheduler_controls("stopped")
         surface_layout.addLayout(cycle_time_layout)
@@ -270,6 +276,8 @@ class ControlWorkspace(QWidget):
     def _reset_execution_presentation(self) -> None:
         """Clear cycle output when the active project or Control program changes."""
         self._execution_report.clear()
+        self._last_cycle_result = None
+        self._feedback_button.setEnabled(False)
         self._status.set_status("Control: Ready")
 
     def _refresh_scheduler_controls(self, state: str) -> None:
@@ -353,7 +361,56 @@ class ControlWorkspace(QWidget):
         if result is not None:
             self._present_cycle_result(result)
 
+    def _evaluate_cycle_feedback(self) -> None:
+        """Evaluate only authenticated readback samples newer than the dispatched cycle."""
+        result = self._last_cycle_result
+        if result is None:
+            self._status.set_status("Execute a Control cycle before evaluating physical readback.")
+            return
+        try:
+            bindings = tuple(self._application.control_service.configuration.feedback_bindings)
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._status.set_status(f"Control feedback configuration unavailable: {exc}")
+            return
+        executed_ids = {
+            decision.control_id for decision in result.execution.executed_decisions
+        }
+        lines = ["Physical readback evaluation"]
+        if not bindings:
+            lines.append("  Not configured: no Control feedback bindings exist.")
+        else:
+            for binding in bindings:
+                control_id = binding.control_id
+                if control_id not in executed_ids:
+                    lines.append(
+                        f"  {control_id}: NOT EVALUATED — no successfully executed decision in this cycle."
+                    )
+                    continue
+                try:
+                    feedback = self._application.evaluate_control_feedback(
+                        result, control_id
+                    )
+                except (ApplicationError, KeyError, PermissionError, RuntimeError, ValueError) as exc:
+                    lines.append(
+                        f"  {control_id}: NOT ACKNOWLEDGED — "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    continue
+                status = getattr(feedback.status, "value", feedback.status)
+                lines.append(f"  {control_id}: {str(status).upper()}")
+                lines.append(f"    {feedback.diagnostic}")
+                if feedback.observed_state is not None:
+                    lines.append(f"    Observed: {feedback.observed_state!r}")
+        self._execution_report.setPlainText(
+            self._format_execution_report(result) + "\n\n" + "\n".join(lines)
+        )
+        self._status.set_status(
+            "Control physical readback evaluation completed; command dispatch remains distinct from acknowledgement."
+        )
+
     def _present_cycle_result(self, result: Any) -> None:
+        self._last_cycle_result = result
+        self._feedback_button.setEnabled(bool(result.execution.executed_decisions))
         self._present_cycle_result(result)
 
     def _execute_cycle(self) -> None:
@@ -641,6 +698,8 @@ class ControlWorkspace(QWidget):
         self._selection_manager.clear(domain="control.connection")
         self._inspector.reset_project_context()
         self._execution_report.clear()
+        self._last_cycle_result = None
+        self._feedback_button.setEnabled(False)
 
     def _on_canonical_selection(self, selection_by_domain: object) -> None:
         """Project only Control-owned identities into the Control presentation."""
