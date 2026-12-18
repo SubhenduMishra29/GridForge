@@ -34,6 +34,7 @@ from core.analysis.transient_network import TransientNetworkSolver
 from core.analysis.transient_runtime import TransientNetworkRuntime
 from core.analysis.transient_stability import TransientStabilityAnalysis, TransientStabilityStudyConfiguration
 from core.network import Network
+from core.measurement.ct_saturation import CTTransientModelManager
 from core.model.breaker import Breaker
 from core.persistence import ProjectPersistenceService, StudyResultArchive
 from core.persistence.project_package import normalize_package_path
@@ -1014,11 +1015,15 @@ def create_application(
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    ct_transient_model_manager = CTTransientModelManager()
+    active_ct_transient_scope: tuple[str, int] | None = (initial_context.project_id, 1)
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
-        nonlocal synchronism_guard, active_acquisition_profiles
+        nonlocal synchronism_guard, active_acquisition_profiles, active_ct_transient_scope
         previous_acquisition_profiles = active_acquisition_profiles
+        previous_ct_transient_models = ct_transient_model_manager.export_models()
+        previous_ct_transient_scope = active_ct_transient_scope
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_configuration = protection_configuration_service.configuration
         previous_synchronism_guard = synchronism_guard
@@ -1057,8 +1062,13 @@ def create_application(
             )
 
         def restore_project_state() -> None:
-            nonlocal synchronism_guard, active_acquisition_profiles
+            nonlocal synchronism_guard, active_acquisition_profiles, active_ct_transient_scope
             active_acquisition_profiles = previous_acquisition_profiles
+            ct_transient_model_manager.restore_models(
+                expected_current=ct_transient_model_manager.export_models(),
+                replacement=previous_ct_transient_models,
+            )
+            active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             synchronism_guard = previous_synchronism_guard
             measurement_channel_service.restore_state(previous_measurement_state)
@@ -1078,6 +1088,19 @@ def create_application(
             restore_control_runtime()
 
         try:
+            # CT transient model configurations are project-owned authored data.
+            # Replace them atomically inside the same lifecycle compensation scope.
+            candidate_ct_models = (
+                tuple(loaded.ct_transient_models)
+                if context is not None and loaded is not None else ()
+            )
+            ct_transient_model_manager.restore_models(
+                expected_current=ct_transient_model_manager.export_models(),
+                replacement=candidate_ct_models,
+            )
+            active_ct_transient_scope = (
+                (context.project_id, generation) if context is not None else None
+            )
             # Rebuild the candidate project's measurement registry before
             # validating protection bindings or composing ProtectionRuntime.
             # The loaded definitions are configuration only; activation binds
@@ -1429,6 +1452,8 @@ def create_application(
             raise RuntimeError("Control configuration project_id does not match the project being saved.")
         if lifecycle.activation_generation != snapshot_generation:
             raise RuntimeError("Control snapshot activation generation changed before persistence.")
+        if active_ct_transient_scope != (context.project_id, snapshot_generation):
+            raise RuntimeError("CT transient model snapshot does not match the active project activation.")
         if control_signal_mapping is not None and mapping_owner != context.project_id:
             raise RuntimeError("Captured Control signal mapping belongs to a different project and cannot be saved.")
         persistence.save(
@@ -1448,6 +1473,7 @@ def create_application(
             temperature_instruments=temperature_instrument_service.inventory,
             configuration_reviews=application.configuration_reviews,
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
+            ct_transient_models=ct_transient_model_manager.export_models(),
             protection_presentation=(
                 application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
@@ -1477,6 +1503,7 @@ def create_application(
         )
 
     application.dynamic_models = dynamic_models
+    application.ct_transient_model_manager = ct_transient_model_manager
     application.upsert_acquisition_profile = upsert_acquisition_profile
     application.remove_acquisition_profile = remove_acquisition_profile
     application.acquisition_profile_registry = acquisition_profile_registry
