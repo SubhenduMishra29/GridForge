@@ -124,7 +124,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] CTL-23 Complete Control journey: create → configure → connect → map → evaluate → interlock → dispatch → readback → save/reopen. **Status: IMPLEMENTED—UNACCEPTED — source paths reconciled across capability-generated palette, Application configuration/connection/mapping commands, interlock authoring/dispatch fence, worker execution, authenticated readback and project.json persistence/activation. End-to-end engineer journey/save-reopen acceptance remains pending.**
 
 ## Tranche 5 — Protection workspace
-- [ ] PRO-01 Complete Protection activation, navigation, Explorer, Canvas/diagram and Inspector in shared shell.
+- [ ] PRO-01 Complete Protection activation, navigation, Explorer, Canvas/diagram and Inspector in shared shell. **Status: IMPLEMENTED—UNACCEPTED — registered in default workspace navigation; shared shell surfaces and contextual tools wired; Explorer/Canvas/Inspector/Diagnostics/Status use canonical Application and SelectionManager; queued events and disposal reconciled. GUI acceptance remains pending.**
 - [ ] PRO-02 Complete protection device catalog, settings editors, commissioning and explicit CT/PT/CVT association.
 - [ ] PRO-03 Complete source instrument, terminal, polarity, phase and unit validation for each supported relay function.
 - [ ] PRO-04 Complete protection zone/connectivity authoring with project-scoped references.
@@ -325,3 +325,12 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - **Readback:** explicit Evaluate Readback uses authenticated MeasurementChannel samples, trusted post-dispatch time/domain and project/runtime generation fences; dispatch is never treated as physical acknowledgement.
 - **Save/reopen:** `ProjectPersistenceService` serializes `ControlConfiguration` and `ControlSignalMapping` into project.json; loader reconstructs/validates them and bootstrap activates them transactionally with project/measurement scope.
 - CTL-23 source status: IMPLEMENTED—UNACCEPTED. Static source trace/fetch-back only; the complete engineer journey and save/reopen runtime acceptance remain pending.
+
+
+### 2026-12-18 — PRO-01 Protection workspace activation and shared-shell integration
+
+- `PROTECTION_WORKSPACE_ID` is registered in the canonical `default_workspaces()` set with the Protection Editor definition and shared engineering regions; WorkspaceManager/WorkspaceController/WorkspaceRealizer therefore activate it through the same shell navigation and persisted workspace layout as SLD and Control.
+- Main composition root constructs one `ProtectionWorkspace` with the canonical Application and SelectionManager, exposes its Canvas as the Protection surface, and routes its Explorer, Inspector, Diagnostics and Status widgets into the shared `ControlSurfaceHost` regions. The Protection tool definitions join the shared contextual tool catalogue and activate through `ProtectionWorkspace.activate_tool_id`.
+- ProtectionWorkspace owns the read-model Explorer, diagram Canvas, Relay Details/Measurement Bindings/TCC/Analysis Coverage/Coordination Study Inspector tabs, Diagnostics and Status projections. Project events refresh/reset presentation; worker-published events are queued to the Qt owner thread; selection is shared through the canonical SelectionManager.
+- Disposal disconnects Application event subscriptions and queued signals, disposes Explorer/Canvas/Inspector/Status/TCC/interaction subscriptions and cancels the workspace state machine.
+- PRO-01 source status: IMPLEMENTED—UNACCEPTED. Static composition/source trace only; visual layout, navigation, selection and lifecycle GUI acceptance remains pending.
