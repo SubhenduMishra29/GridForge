@@ -2047,3 +2047,11 @@ This contribution is code hardening and integration against the latest fetched #
 - This prevents downstream phase-domain consumers from receiving an apparently valid graph that silently omits an instrument's primary path.
 - CT/PT/CVT conductor-node mapping, solver projection, persistence, stacked insertion and engineer-journey acceptance remain outstanding. This guard is not a substitute for that implementation.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-49 Canonical CT/PT/CVT primary-path topology projection (2026-12-18)
+- Added immutable `InstrumentPrimaryPath` records to `TopologySnapshot`, preserving instrument ID/type, canonical primary terminal roles, and the two resolved Bus attachment IDs.
+- Topology rebuild now emits one deterministic primary-path record for each in-service CT, PT and CVT. It also projects each validated primary boundary into Bus adjacency; CT/PT/CVT secondary terminals remain excluded.
+- Short-Circuit supplied-snapshot validation now compares the instrument-primary path records against the captured Network snapshot, preventing stale or substituted path metadata from passing the existing content check.
+- The record is topology provenance only. It does not create an intermediate conductor node, assign primary impedance, or provide a phase-domain/sequence solver stamp. Stacked instrumentation, PT/CVT earth/neutral conductor projection, persistence round-trip and numerical acceptance remain outstanding.
+- Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
