@@ -2324,3 +2324,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Source-read, quality and type diagnostics identify the mapped Control destination by control ID, component ID and input name, preserving the source-to-destination trace at the Application mapping boundary.
 - Invalid resolution continues to fail before evaluation/dispatch. This is a source-level contract correction, not proof of end-to-end mapping/interlock GUI acceptance.
 - Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Control — structured interlock block attribution (2026-12-18)
+
+- Interlock evaluation returns the required input name(s) that caused a block, including quality, missing-value, timestamp, clock-domain, freshness and false-permissive conditions. When several required Boolean conditions are false, all blocking input names are retained.
+- Blocked `ControlDecision` records carry interlock ID, input names and signal quality. Application diagnostic records expose those fields alongside the originating Control ID and human-readable diagnostic.
+- Existing fail-closed interlock behavior and action dispatch boundary are unchanged; blocked decisions remain blocked and are not dispatched.
+- Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
