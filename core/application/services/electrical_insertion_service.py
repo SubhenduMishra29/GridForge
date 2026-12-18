@@ -459,24 +459,6 @@ class ElectricalInsertionService:
             terminal_role=output_role,
         )
 
-        # New-equipment insertion still uses the canonical creation command.
-        # Existing-equipment insertion deliberately skips creation and reuses
-        # the already registered Core object.
-        if not existing_equipment:
-            create_command = self._creation_command(
-                equipment_type=equipment_type,
-                equipment_id=equipment_id,
-                parameters=parameters,
-                command=command,
-            )
-            create_result = self._command_executor(create_command, transaction)
-            if not create_result.success:
-                raise ValidationError(
-                    code="EQUIPMENT_CREATION_FAILED",
-                    message=create_result.message or "Equipment creation failed.",
-                    details=dict(create_result.metadata),
-                )
-
         # Simple Wire stores TopologyEndpointReference values. CONNECT_TERMINAL
         # deliberately accepts only canonical EndpointReference values, so
         # unwrap Bus/Terminal topology identities at this Application boundary.
@@ -544,6 +526,28 @@ class ElectricalInsertionService:
                         "endpoint_equipment_type": target_type,
                     },
                 )
+
+        # All endpoint-kind and stacked-instrument preflight checks above must
+        # complete before a new Core object is created. Rejected insertion
+        # gestures therefore do not transiently mutate Network membership.
+        # New-equipment insertion still uses the canonical creation command.
+        # Existing-equipment insertion deliberately skips creation and reuses
+        # the already registered Core object.
+        if not existing_equipment:
+            create_command = self._creation_command(
+                equipment_type=equipment_type,
+                equipment_id=equipment_id,
+                parameters=parameters,
+                command=command,
+            )
+            create_result = self._command_executor(create_command, transaction)
+            if not create_result.success:
+                raise ValidationError(
+                    code="EQUIPMENT_CREATION_FAILED",
+                    message=create_result.message or "Equipment creation failed.",
+                    details=dict(create_result.metadata),
+                )
+
 
         # Synchronize the inserted Core terminals through the canonical
         # Application connection path. Simple Wire relationships intentionally
