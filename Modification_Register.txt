@@ -22347,3 +22347,15 @@ Target: PR #1696 / ui-rebuild/engineering-workbench-foundation
 - ApplicationEventBus.publish is synchronous. ControlUpdateCoordinator.refresh directly invokes Qt canvas and history/state projection callbacks. A worker-thread execution path must therefore marshal UI projection delivery through a queued UI-thread boundary and preserve the evaluate-to-dispatch atomicity/lock contract.
 - CTL-11 remains PARTIAL and is the next implementation priority. The next bounded batch should implement cancellation-aware worker execution plus queued UI projection delivery; no unsafe background-thread shortcut was introduced.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+======================================================================
+GridForge V2 — CTL-21 Control history operator-boundary correction
+Date: 2026-12-18
+Target: PR #1696 / ui-rebuild/engineering-workbench-foundation
+
+- Reconciled Application._command_history_scope and CommandManager: Control commands use canonical project/activation-scoped history. Retained the shared journal; did not create a competing Control-only undo stack.
+- ControlWorkspace Undo/Redo now stops a running, paused or failed scheduler before replay, clears the old cycle report/diagnostic targets/readback eligibility, handles empty history and failed Application results explicitly, and refreshes the active Control projection and history action state in a finally path.
+- The existing ControlUpdateCoordinator performs the authoritative read-model refresh and selection reconciliation after replay.
+- CTL-21 remains PARTIAL. The full set of component create/configure/move/remove, rung, wiring, signal mapping, interlock and action-binding inverse/redo handlers has not yet been individually reconciled or accepted.
+- Source commit: 0b6039f4f1b3187a5a905a833add9aafbae3d785.
+- Verification: static source review and GitHub fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. No merge or issue closure was performed.
