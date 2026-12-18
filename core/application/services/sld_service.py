@@ -1629,18 +1629,24 @@ class SLDService:
 
         dx, dy = bx - ax, by - ay
         length_sq = dx * dx + dy * dy
-        if length_sq <= 0.0:
-            closest_dx = px - ax
-            closest_dy = py - ay
-            distance_sq = closest_dx * closest_dx + closest_dy * closest_dy
-        else:
-            projection = ((px - ax) * dx + (py - ay) * dy) / length_sq
-            projection = max(0.0, min(1.0, projection))
-            closest_x = ax + projection * dx
-            closest_y = ay + projection * dy
-            closest_dx = px - closest_x
-            closest_dy = py - closest_y
-            distance_sq = closest_dx * closest_dx + closest_dy * closest_dy
+        if length_sq == 0.0:
+            raise ValidationError(
+                code="INVALID_INSERTION_POSITION",
+                message="The selected SLD route segment has zero length and cannot accept equipment insertion.",
+                details={
+                    "connection_id": str(connection_id),
+                    "segment_index": int(segment_index),
+                    "supplied_position": (px, py),
+                    "reason": "degenerate_route_segment",
+                },
+            )
+        projection = ((px - ax) * dx + (py - ay) * dy) / length_sq
+        projection = max(0.0, min(1.0, projection))
+        closest_x = ax + projection * dx
+        closest_y = ay + projection * dy
+        closest_dx = px - closest_x
+        closest_dy = py - closest_y
+        distance_sq = closest_dx * closest_dx + closest_dy * closest_dy
 
         if not math.isfinite(distance_sq) or distance_sq > cls.INSERTION_POSITION_TOLERANCE_SQ:
             raise ValidationError(
