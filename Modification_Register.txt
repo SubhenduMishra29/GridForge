@@ -21746,3 +21746,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - CSV winding summaries expose disposition, both archive keys, physical-identity completeness and ambiguity as dedicated columns; one-sided evidence remains side-labelled and does not emit operating deltas.
 - Study projection now displays evidence disposition and both archive keys. Added source-only regression coverage for mixed added/removed/ambiguous evidence across JSON and CSV.
 - Tests remain unexecuted. No imports, CI, runtime, GUI or numerical checks performed.
+
+
+### SLD-42 — Electrical connection and insertion matrix (2026-12-18)
+- Established the SLD connection matrix across Bus, Breaker, Disconnector, Transformer, CT, PT, CVT, Line, Cable and explicit grounding.
+- Recorded canonical endpoint roles and Simple Wire domain rules, series insertion versus shunt attachment semantics, branch creation semantics for Line/Cable, measurement-secondary isolation, and the separate phase-domain grounding graph.
+- Added source-only contract coverage for the primary/secondary role matrix and explicit rejection of measurement-secondary ordinary Simple Wire paths.
+- The matrix is a source-reconciled contract inventory, not a claim that every GUI journey or every pairwise topology has been accepted. Open pairwise/runtime/GUI/electrical validation gaps are retained in the matrix.
+- Tests/imports/CI/workflows/runtime/GUI/numerical checks were not executed.
