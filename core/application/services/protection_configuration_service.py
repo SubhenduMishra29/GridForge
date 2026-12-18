@@ -17,7 +17,7 @@ from math import isfinite
 from core.application.errors import DomainError, ResourceError
 from core.application.results import ApplicationResult
 from core.application.transaction import Transaction
-from core.model import Branch, Bus, CurrentTransformer, EndpointReference, EquipmentType
+from core.model import Branch, Bus, CurrentTransformer, CVT, PT, EndpointReference, EquipmentType
 from core.model.endpoint_reference import is_canonical_bus_attachment_id
 from core.network.connectivity import ConnectivityResolver
 from core.network.topology_endpoint_reference import TopologyEndpointReference
@@ -482,6 +482,34 @@ class ProtectionConfigurationService:
                 code="PROTECTION_CHANNEL_NOT_FOUND",
                 message=f"Measurement channel not found: {previous.channel_id}",
                 details={"binding_id": previous.binding_id, "channel_id": previous.channel_id},
+            )
+        network = self._network_provider() if self._network_provider is not None else None
+        if network is None:
+            raise DomainError(
+                code="PROTECTION_COMMISSIONING_NETWORK_UNAVAILABLE",
+                message="Instrument commissioning requires the authoritative Core Network.",
+                details={"binding_id": previous.binding_id, "instrument_id": commissioning.instrument_id},
+            )
+        try:
+            instrument = network.get_by_identity(commissioning.instrument_id)
+        except (KeyError, ValueError) as exc:
+            raise ResourceError(
+                code="PROTECTION_COMMISSIONING_INSTRUMENT_NOT_FOUND",
+                message=f"Commissioned instrument not found: {commissioning.instrument_id}",
+                details={"binding_id": previous.binding_id, "instrument_id": commissioning.instrument_id},
+            ) from exc
+        expected_type = {
+            "CT": CurrentTransformer,
+            "PT": PT,
+            "CVT": CVT,
+        }[commissioning.instrument_type]
+        if not isinstance(instrument, expected_type):
+            raise DomainError(
+                code="PROTECTION_COMMISSIONING_INSTRUMENT_TYPE_MISMATCH",
+                message="Commissioning instrument type does not match authoritative Core equipment.",
+                details={"binding_id": previous.binding_id, "instrument_id": commissioning.instrument_id,
+                         "expected_type": commissioning.instrument_type,
+                         "actual_type": type(instrument).__name__},
             )
         diagnostics = commissioning.validate_binding(previous, channel)
         if diagnostics:
