@@ -1285,10 +1285,14 @@ def _build_application_impl(
         # The visible editor and action router must share one active discipline.
         workspace_controller.activate(workspace_id)
 
-        # Selection belongs to the active presentation, not to every workspace.
-        # Clear the shared SLD selection after a successful workspace switch so
-        # stale IDs cannot leak into another editor's context or action routing.
-        canvas_composition.selection_manager.clear()
+        # Clear only SLD-owned selection domains. Other discipline domains
+        # remain owned by their active editor and must not be disturbed.
+        for selection_domain in (
+            canvas_composition.selection_manager.NODE,
+            canvas_composition.selection_manager.CONNECTION,
+            canvas_composition.selection_manager.TERMINAL,
+        ):
+            canvas_composition.selection_manager.clear(domain=selection_domain)
         active_tool = workspace_surface_host.active_tool_id_for(surface_id)
         engineering_context.update(
             discipline=surface_id,
@@ -1300,9 +1304,14 @@ def _build_application_impl(
         # Topology and Map are compatibility surfaces outside WorkspaceController.
         # Keep their context transition explicit so SLD-only actions are disabled.
         workspace_surface_host.activate(surface_id)
-        # These surfaces do not own the shared SLD selection. Do not carry
-        # selected SLD IDs into their editor context or action-state evaluation.
-        canvas_composition.selection_manager.clear()
+        # These surfaces do not own SLD selection. Clear only SLD domains;
+        # preserve any transient selection owned by another discipline.
+        for selection_domain in (
+            canvas_composition.selection_manager.NODE,
+            canvas_composition.selection_manager.CONNECTION,
+            canvas_composition.selection_manager.TERMINAL,
+        ):
+            canvas_composition.selection_manager.clear(domain=selection_domain)
         engineering_context.update(
             discipline=surface_id,
             active_tool=None,
