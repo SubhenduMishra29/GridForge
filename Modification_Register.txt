@@ -21895,3 +21895,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Before this correction, these six membership operations used affects_topology=False even though TopologyManager validates in-service CT/PT/CVT primary terminal pairs and includes CT primary paths in topology construction. A previously valid snapshot could therefore remain marked current after instrument membership changed, and a newly added unresolved in-service instrument might not trigger the fail-closed primary-attachment guard until an unrelated topology mutation.
 - The correction uses the existing Network-owned invalidation lifecycle; it does not introduce intermediate-node support or relax the Application stacked-instrument guard.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### Core intermediate-conductor incidence contract (2026-12-18)
+- PhaseDomainConductorNetwork now validates each INTERMEDIATE_CONDUCTOR as a true split point: exactly two in-service incidences, both CONTINUITY, and both adjacent nodes must retain the same physical conductor role.
+- This rejects dangling, branching, or cross-domain intermediate conductor nodes instead of accepting an unconstrained junction-like object. Inactive edges do not satisfy the required live incidence count.
+- This establishes a graph-level primitive invariant only. It does not yet create instrument primary nodes, map CT/PT/CVT terminals through the graph, or connect the phase-domain graph to the sequence-network solver.
+- No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
