@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from math import isfinite
 from typing import Any, Mapping
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 CT_COMMISSIONING_TEST_TYPES = frozenset({
@@ -63,6 +63,8 @@ class CTCommissioningEvidence:
         object.__setattr__(self, "observed_value", observed)
         if self.status not in CT_COMMISSIONING_STATUSES:
             raise ValueError("Unsupported CT commissioning status.")
+        if not isinstance(self.performed_at, str) or not self.performed_at.strip():
+            raise ValueError("performed_at must be an ISO-8601 timestamp.")
         for field in ("performed_at", "reviewed_at"):
             value = getattr(self, field)
             if value is not None:
@@ -166,6 +168,8 @@ class CTCommissioningEvidenceCommandHandler:
         self._manager, self._scope_provider = manager, scope_provider
 
     def __call__(self, command: Command, _context: object, transaction: object) -> ApplicationResult:
+        if command.command_type != self.COMMAND_TYPE:
+            raise ValueError("Unsupported CT commissioning evidence command.")
         payload = command.payload
         if self._scope_provider() != (payload.get("project_id"), payload.get("activation_generation")):
             raise RuntimeError("CT commissioning command belongs to a stale project activation.")
@@ -178,10 +182,14 @@ class CTCommissioningEvidenceCommandHandler:
             raise ValueError("CT commissioning evidence belongs to a different project.")
         before = {item.evidence_id: item for item in expected}
         after = {item.evidence_id: item for item in replacement}
-        if set(before) - set(after) or after.get(record.evidence_id) != record:
-            raise ValueError("CT commissioning command may add or revise only its declared evidence identity.")
-        if set(after) - set(before) - {record.evidence_id}:
-            raise ValueError("CT commissioning command contains unrelated evidence changes.")
+        if after.get(record.evidence_id) != record:
+            raise ValueError("CT commissioning command must include its declared evidence record.")
+        changed_ids = {
+            identity for identity in set(before) | set(after)
+            if before.get(identity) != after.get(identity)
+        }
+        if changed_ids != {record.evidence_id}:
+            raise ValueError("CT commissioning command may change only its declared evidence identity.")
         self._manager.restore_records(expected_current=expected, replacement=replacement)
         transaction.record_undo(lambda: self._manager.restore_records(
             expected_current=replacement, replacement=expected))
@@ -219,7 +227,8 @@ class CTCommissioningEvidenceApplicationService:
                              key=lambda item: item.evidence_id))
         command = Command(command_type=CTCommissioningEvidenceCommandHandler.COMMAND_TYPE,
             payload={"project_id": scope[0], "activation_generation": scope[1],
-                     "record": evidence, "expected_current": before, "replacement": after})
+                     "record": evidence, "expected_current": before, "replacement": after},
+            command_id=uuid4())
         return self._execute(command)
 
 
