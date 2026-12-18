@@ -21947,3 +21947,14 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - The contribution's source behavior is therefore already represented in the authoritative branch. No duplicate source patch or divergent-branch merge was applied. The Madhuri PR's register-only provenance text is recorded here as a reconciliation reference; PR #278 remains an upstream contribution, not a merge into this repository.
 - Evidence scope remains limited to validated snapshots presented to relay inputs; it does not claim causal reads by relay logic. Archive export and live/archive UI acceptance remain unverified.
 - No tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+
+### Madhuri open contribution sweep — SLD, DraftNetwork, Protection and Studies (2026-12-18)
+- PR #263 (headless SLD history scope): the Application history resolver on this branch already falls back to the bound Application-owned SLDService document identity when no ProjectLifecycle presentation exists. The contribution's focused behavior is present; no duplicate patch applied.
+- PR #262 (optional symbol standard reference persistence): `ui/equipment/symbol/symbol_base.py` is byte-identical at the inspected contribution and target refs. Its additional change is a persistence regression test only; deferred under the current no-tests instruction.
+- PR #264 (optional transient telemetry channels): the target `core/application/read_service.py` already preserves absent optional telemetry channels as empty tuples, with explicit source-presence and non-empty checks. Target handling is at least as strict as the contribution; no duplicate patch applied.
+- PR #257 (DraftNetwork monotonic revision): target `core/application/draft/network.py` and `core/application/draft/collection.py` already carry runtime-only revision, snapshot identity, version token and collection lineage-preservation behavior. The contribution is a 100-path, 537-commit stale-base branch; no wholesale merge was attempted. Only the specific version contract was reconciled.
+- PR #232 (Protection CT phase/channel isolation): target `core/measurement/protection_scenario_measurement.py` already enforces canonical CT binding/channel phase agreement and includes the current PT/CVT voltage-phase contract. The contribution branch is an 88-path, 516-commit stale-base branch with older source; no wholesale merge was attempted.
+- PRs #265–#267 contain test-fixture-only corrections. They are deferred rather than imported while test changes/execution are explicitly out of scope.
+- PRs #276–#277 are issue-backlog register-only updates, not product implementation. PR #231 is an older fork synchronization branch; the fork's current main already has the authoritative-root synchronization commit, so the stale branch was not merged.
+- These are source-level reconciliation dispositions, not functional acceptance. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
