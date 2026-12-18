@@ -4112,6 +4112,11 @@ class Application:
             # The worker owns this flag and clears it in its finally block.
 
     def _run_project_transition(self, transition: Any) -> Any:
+        """Serialize lifecycle activation against all scheduled and manual Control work."""
+        with self._execution_lock:
+            return self._run_project_transition_locked(transition)
+
+    def _run_project_transition_locked(self, transition: Any) -> Any:
         """Coordinate revision/validation state around one lifecycle activation transaction."""
         if not callable(transition):
             raise TypeError("transition must be callable.")
@@ -9279,6 +9284,11 @@ class Application:
         self._control_manual_cancel.set()
         self._control_scheduler_pause_requested.clear()
         with self._execution_lock:
+            # Reassert after acquiring the lock: a concurrently queued manual
+            # submission may have cleared its Event while reset was waiting.
+            self._control_scheduler_cancel.set()
+            self._control_manual_cancel.set()
+            self._control_scheduler_pause_requested.clear()
             lifecycle = self.project_lifecycle
             active_context = lifecycle.context
             if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
