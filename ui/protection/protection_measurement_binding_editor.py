@@ -1,9 +1,9 @@
 # Author: Subhendu Mishra
-"""Explicit PT/CVT-to-RelayInput protection measurement binding editor."""
+"""Explicit CT/PT/CVT-to-RelayInput protection measurement binding editor."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
 from uuid import uuid4
 
 from core.model import EndpointReference, EquipmentType
@@ -21,11 +21,12 @@ from ui.core.qt import (
     QPushButton,
     QListWidget,
     QVBoxLayout,
+    Qt,
 )
 
 
 class ProtectionMeasurementBindingEditor(QGroupBox):
-    """Author explicit PT/CVT source-to-RelayInput associations through Application."""
+    """Author explicit CT/PT/CVT source-to-RelayInput associations through Application."""
 
     _SOURCE_TYPES = frozenset({"bus", "line", "cable"})
     _INSTRUMENT_TYPES = {
@@ -48,6 +49,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._function_configurations: dict[str, Any] = {}
         self._channels: dict[str, Any] = {}
         self._instruments: dict[str, Any] = {}
+        self._persisted_bindings: dict[str, Any] = {}
 
         self._element = QComboBox(self)
         self._element.setObjectName("ProtectionBindingElement")
@@ -75,6 +77,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._status.setWordWrap(True)
         self._existing_bindings = QListWidget(self)
         self._existing_bindings.setObjectName("ProtectionMeasurementBindingInventory")
+        self._existing_bindings.currentItemChanged.connect(self._select_binding_for_commissioning)
         self._create = QPushButton("Create Protection Measurement Binding", self)
         self._create.setObjectName("CreateProtectionMeasurementBinding")
         self._create.clicked.connect(self._create_binding)
@@ -142,6 +145,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._create.setEnabled(False)
         self._existing_bindings.clear()
         self._project_scope = None
+        self._persisted_bindings = {}
         self._ratio.clear()
         self._result_quantity.clear()
         has_eligible_elements = False
@@ -484,6 +488,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             return
 
         self._existing_bindings.clear()
+        self._persisted_bindings = {str(item.binding_id): item for item in bindings}
         if not bindings:
             self._existing_bindings.addItem("No persisted Protection measurement bindings.")
             return
@@ -545,30 +550,34 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                         review.append("instrument model ratio is not numeric; manual engineering review required")
 
             endpoint = binding.source_endpoint_reference
+            endpoint_kind = str(endpoint.get("kind", "")).strip().lower()
+            endpoint_id = str(endpoint.get("object_id", ""))
+            endpoint_role = str(endpoint.get("terminal_role", ""))
+            endpoint_type = str(endpoint.get("equipment_type", ""))
             source_id = str(binding.source_equipment_id)
             source = self._network_elements.get(source_id)
             if source is None:
                 issues.append("measured source equipment is missing")
-            if str(getattr(endpoint, "object_id", "")) != source_id:
+            if endpoint_id != source_id:
                 issues.append("source endpoint identity differs from source equipment")
             if source is not None:
                 source_kind = self._normalized_type(getattr(source, "element_type", ""))
-                endpoint_type = getattr(endpoint, "equipment_type", None)
-                if getattr(endpoint, "is_bus", False) and source_kind != "bus":
+                if endpoint_kind == "bus" and source_kind != "bus":
                     issues.append("Bus attachment endpoint does not reference Bus equipment")
-                elif getattr(endpoint, "is_terminal", False) and endpoint_type is not None:
-                    if self._normalized_type(endpoint_type.value) != source_kind:
+                elif endpoint_kind == "terminal" and endpoint_type:
+                    if self._normalized_type(endpoint_type) != source_kind:
                         issues.append("terminal equipment family differs from source equipment")
-            if getattr(endpoint, "is_terminal", False):
-                role = str(getattr(endpoint, "terminal_role", ""))
-                expected_side = {"FROM": "from", "TO": "to"}.get(role, "equipment")
-                if not role:
+            if endpoint_kind == "terminal":
+                expected_side = {"FROM": "from", "TO": "to"}.get(endpoint_role, "equipment")
+                if not endpoint_role:
                     issues.append("source terminal role is missing")
                 elif str(binding.electrical_side).strip().lower() != expected_side:
                     issues.append("electrical side does not match the terminal role")
-            elif getattr(endpoint, "is_bus", False):
+            elif endpoint_kind == "bus":
                 if str(binding.electrical_side).strip().lower() != "bus":
                     issues.append("electrical side does not match the Bus attachment endpoint")
+            else:
+                issues.append("source endpoint kind is unsupported")
 
             if issues:
                 state = "INVALID"
@@ -580,7 +589,11 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 state = "CONSISTENT"
                 detail = "Current project links and explicit instrument ratio agree."
 
-            endpoint_label = str(endpoint)
+            endpoint_label = (
+                f"{endpoint_kind}:{endpoint_id}:{endpoint_role}"
+                if endpoint_kind == "terminal"
+                else f"bus:{endpoint_id}:{endpoint.get('attachment_id', '')}"
+            )
             ratio_label = f"{float(binding.instrument_ratio):g}"
             primary_side = getattr(binding, "instrument_primary_side", None)
             if primary_side:
