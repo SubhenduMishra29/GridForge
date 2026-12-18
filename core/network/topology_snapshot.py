@@ -335,7 +335,7 @@ class TopologySnapshot:
     def structural_fingerprint(self) -> str:
         """Return a revision-independent digest of canonical topology structure."""
         payload = {
-            "schema_version": 1,
+            "schema_version": 2,
             "bus_ids": self.bus_ids,
             "bus_adjacency": tuple(
                 (bus_id, self.bus_adjacency[bus_id])
