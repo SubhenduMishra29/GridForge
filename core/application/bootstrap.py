@@ -51,6 +51,7 @@ from .errors import ApplicationError
 from .protection_execution_audit import ProtectionExecutionAuditStore
 from .control_dispatch import ControlTripBatchCommand
 from .commands.selection_commands import DELETE_SELECTION_BATCH, MOVE_SELECTION_BATCH, ENGINEERING_UPDATE_BATCH
+from .commands.equipment_deletion import create_equipment_delete_command
 from .control_command_handlers import ControlCommandHandlers
 from .command_handlers import build_model_command_handlers
 from .services.electrical_connection_service import ElectricalConnectionCommandHandlers
@@ -415,15 +416,31 @@ def create_application(
             children = tuple(command.payload.get("commands", ()))
             document_id = str(command.payload.get("document_id", "")).strip()
             identity_fields = {
-                "model.delete_bus": "bus_id",
-                "model.delete_transformer": "transformer_id",
-                "model.delete_breaker": "breaker_id",
                 "connectivity.remove_simple_wire": "connection_id",
                 "draft.remove_equipment": "draft_id",
                 "draft.remove_connection": "connection_id",
                 "sld.remove_node": "node_id",
                 "sld.remove_connection": "connection_id",
             }
+
+            def identity_field_for(child: Command) -> str:
+                if child.command_type.startswith("model.delete_"):
+                    candidates = tuple(
+                        key for key in child.payload
+                        if isinstance(key, str) and key.endswith("_id")
+                        and key not in {"command_id", "correlation_id", "causation_id", "project_id", "document_id"}
+                    )
+                    if len(candidates) != 1:
+                        raise ValueError(
+                            f"{child.command_type} must identify exactly one Core equipment object."
+                        )
+                    return candidates[0]
+                try:
+                    return identity_fields[child.command_type]
+                except KeyError as exc:
+                    raise ValueError(
+                        "Selection delete batch contains an unsupported semantic delete command."
+                    ) from exc
             if not children or not document_id:
                 raise ValueError("Selection delete batch requires at least one command and one active SLD document.")
             active_presentation = getattr(application, "presentation", None)
@@ -432,9 +449,15 @@ def create_application(
             identities: set[tuple[str, str]] = set()
             draft_commands = {"draft.remove_equipment", "draft.remove_connection"}
             for child in children:
-                if not isinstance(child, Command) or child.command_type not in identity_fields:
+                if (
+                    not isinstance(child, Command)
+                    or (
+                        child.command_type not in identity_fields
+                        and not child.command_type.startswith("model.delete_")
+                    )
+                ):
                     raise ValueError("Selection delete batch contains an unsupported semantic delete command.")
-                field = identity_fields[child.command_type]
+                field = identity_field_for(child)
                 identity = str(child.payload.get(field, "")).strip()
                 if not identity or (child.command_type, identity) in identities:
                     raise ValueError("Selection delete batch contains an empty or duplicate object identity.")
@@ -472,23 +495,29 @@ def create_application(
                 if child.command_type == "sld.remove_connection"
             }
             sld_document = application.sld_service.document
-            expected_element_types = {
-                "model.delete_bus": "BUS",
-                "model.delete_transformer": "TRANSFORMER",
-                "model.delete_breaker": "BREAKER",
-            }
             for child in children:
-                field = identity_fields[child.command_type]
+                field = identity_field_for(child)
                 identity = str(child.payload.get(field, "")).strip()
-                if child.command_type in expected_element_types:
+                if child.command_type.startswith("model.delete_"):
                     element = elements_by_id.get(identity)
-                    actual_type = (
-                        str(element.element_type).strip().upper()
-                        if element is not None else None
-                    )
-                    if actual_type != expected_element_types[child.command_type]:
+                    if element is None:
                         raise ValueError(
                             f"Selection delete preflight could not resolve {child.command_type} identity {identity!r}."
+                        )
+                    try:
+                        canonical_delete = create_equipment_delete_command(
+                            element.element_type,
+                            identity,
+                        )
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(
+                            f"Selection delete preflight does not support Core equipment type "
+                            f"{getattr(element, 'element_type', None)!r}."
+                        ) from exc
+                    if canonical_delete.command_type != child.command_type:
+                        raise ValueError(
+                            f"Selection delete command {child.command_type!r} does not match "
+                            f"Core equipment type {element.element_type!r} for {identity!r}."
                         )
                 elif child.command_type == "connectivity.remove_simple_wire":
                     if identity not in wires_by_id:
@@ -574,9 +603,9 @@ def create_application(
             # before the first child mutation. Core Simple Wires are explicit batch
             # children; DraftNetwork removal otherwise cascades attached draft Simple Wires.
             selected_core_equipment_ids = {
-                str(child.payload.get(identity_fields[child.command_type], "")).strip()
+                str(child.payload.get(identity_field_for(child), "")).strip()
                 for child in children
-                if child.command_type in expected_element_types
+                if child.command_type.startswith("model.delete_")
             }
             selected_simple_wire_ids = {
                 str(child.payload.get("connection_id", "")).strip()
@@ -683,17 +712,22 @@ def create_application(
             # Remove connections before their endpoint equipment. The shared
             # transaction journal restores all earlier children if any later
             # child fails, while the outer command creates one history record.
-            rank = {
-                "connectivity.remove_simple_wire": 0,
-                "draft.remove_connection": 0,
-                "model.delete_bus": 1,
-                "model.delete_transformer": 1,
-                "model.delete_breaker": 1,
-                "draft.remove_equipment": 1,
-                "sld.remove_node": 2,
-                "sld.remove_connection": 0,
-            }
-            ordered = tuple(sorted(children, key=lambda child: rank[child.command_type]))
+            def deletion_rank(child: Command) -> int:
+                if child.command_type in {
+                    "connectivity.remove_simple_wire",
+                    "draft.remove_connection",
+                    "sld.remove_connection",
+                }:
+                    return 0
+                if child.command_type.startswith("model.delete_") or child.command_type == "draft.remove_equipment":
+                    return 1
+                if child.command_type == "sld.remove_node":
+                    return 2
+                raise ValueError(
+                    f"Selection delete batch has no dependency order for {child.command_type!r}."
+                )
+
+            ordered = tuple(sorted(children, key=deletion_rank))
             for child in ordered:
                 command_manager.execute_in_transaction(child, transaction)
             return ApplicationResult.success_result(
