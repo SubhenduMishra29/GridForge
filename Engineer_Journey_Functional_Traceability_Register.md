@@ -2135,3 +2135,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Type/identity validation occurs before mutation; the manager lock protects the full expected-state comparison and replacement. A stale expected snapshot is rejected rather than overwriting newer model configuration. Forward configure() revision sequencing is unchanged.
 - This is a Core manager primitive for later Application transaction compensation and undo/redo integration, not an Application command or project-persistence implementation.
 - Project activation identity/generation fencing, command registration, canonical .gridforge serialization/deserialization, Inspector authoring, and study/relay integration remain outstanding. No tests, imports, CI/workflows, runtime, GUI, numerical checks, or persistence round-trip executed.
+
+
+### CT transient model — canonical project serialization boundary (2026-12-18)
+- Extended the canonical project data contract with `ct_transient_models`, including `LoadedProject` state, deterministic serialization of typed engineer-authored model parameters/excitation points, strict deserialization, duplicate-identity rejection, and legacy migration to an explicit empty collection.
+- Transient sample streams and simulation results are not persisted; only authored model configuration is included.
+- The Application save/load callbacks are not yet wired to a project-scoped manager, and command/undo, activation fencing, Inspector authoring and study/relay integration remain outstanding. Therefore this is not yet end-to-end save/reopen acceptance.
+- Source-level change only; no tests, imports, CI/workflows, runtime, GUI, numerical checks or persistence round-trip executed.
