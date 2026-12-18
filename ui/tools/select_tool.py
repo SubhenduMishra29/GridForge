@@ -734,10 +734,18 @@ class SelectTool(ToolBase):
         try:
             endpoint = WireTool._authoring_endpoint(snap_result)
             if getattr(hit, "core_connection_id", None) is not None:
-                # This conversion also rejects DraftEndpointReference values:
-                # committed Core reconnection accepts only the canonical Core
-                # EndpointReference type, never a draft-scoped lookalike.
-                TopologyEndpointReference.from_terminal(endpoint)
+                # Committed Core reconnect accepts canonical Core terminal
+                # references and Bus attachment references. Preserve the
+                # explicit endpoint kind; never promote a draft-scoped
+                # lookalike into Core topology.
+                if bool(getattr(endpoint, "is_terminal", False)):
+                    TopologyEndpointReference.from_terminal(endpoint)
+                elif bool(getattr(endpoint, "is_bus", False)):
+                    TopologyEndpointReference.from_bus(endpoint)
+                else:
+                    raise ValueError(
+                        "A committed Simple Wire requires a terminal or Bus attachment."
+                    )
             else:
                 WireTool._as_draft_endpoint(endpoint)
         except (TypeError, ValueError):
