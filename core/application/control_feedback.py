@@ -202,6 +202,8 @@ class ControlFeedbackEvaluator:
         executed_decisions: tuple[Any, ...],
         project_id: str,
         activation_generation: int,
+        not_before: float | None = None,
+        timestamp_domain: str | None = None,
     ) -> ControlFeedback:
         from core.control.decision import ControlDecision
         from core.control.configuration import ControlFeedbackBinding
@@ -261,6 +263,28 @@ class ControlFeedbackEvaluator:
             return outcome(ControlFeedbackStatus.INVALID, "Measurement snapshot channel does not match the persisted feedback binding.")
         if snapshot.project_id != project_id or snapshot.activation_generation != activation_generation:
             return outcome(ControlFeedbackStatus.INVALID, "Measurement feedback belongs to a different active project generation.")
+        if (
+            not_before is None
+            or isinstance(not_before, bool)
+            or not isinstance(not_before, (int, float))
+            or not math.isfinite(not_before)
+            or not isinstance(timestamp_domain, str)
+            or not timestamp_domain.strip()
+        ):
+            return outcome(
+                ControlFeedbackStatus.INVALID,
+                "A trusted post-dispatch feedback time fence is required before acknowledgement.",
+            )
+        if snapshot.timestamp_domain != timestamp_domain:
+            return outcome(
+                ControlFeedbackStatus.INVALID,
+                "Measurement feedback timestamp domain does not match the trusted post-dispatch clock.",
+            )
+        if snapshot.timestamp is None or snapshot.timestamp <= float(not_before):
+            return outcome(
+                ControlFeedbackStatus.STALE,
+                "Readback sample does not postdate completion of the dispatched Control cycle.",
+            )
         if snapshot.source_id != target_id:
             return outcome(ControlFeedbackStatus.INVALID, "Measurement feedback source does not match the executed decision target.")
         if not snapshot.available:
