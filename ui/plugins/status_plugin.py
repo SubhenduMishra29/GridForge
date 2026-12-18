@@ -100,11 +100,14 @@ from typing import Any, Mapping, Optional
 
 from core.application.events import ApplicationEvent
 
+from threading import get_ident
+
 from ui.core.qt import (
     QLabel,
     QMainWindow,
     QObject,
     QStatusBar,
+    Qt,
     Signal,
 )
 
@@ -277,6 +280,8 @@ class StatusPlugin(QObject):
         str,
     )
 
+    _queued_application_event = Signal(object)
+
     def __init__(
         self,
         parent: Optional[QObject] = None,
@@ -291,6 +296,11 @@ class StatusPlugin(QObject):
 
         super().__init__(
             parent
+        )
+        self._owner_thread_id = get_ident()
+        self._queued_application_event.connect(
+            self._apply_queued_application_event,
+            Qt.ConnectionType.QueuedConnection,
         )
 
         self._context: Optional[
@@ -360,6 +370,15 @@ class StatusPlugin(QObject):
         self.refresh_authoritative_state()
 
     def _handle_application_event(self, event: ApplicationEvent) -> None:
+        if get_ident() != self._owner_thread_id:
+            self._queued_application_event.emit(event)
+            return
+        self._apply_queued_application_event(event)
+
+    def _apply_queued_application_event(self, event: ApplicationEvent) -> None:
+        """Refresh status fields only on the StatusPlugin's Qt owner thread."""
+        if self._application_event_handler is None:
+            return
         self.refresh_authoritative_state()
         if event.event_type == "validation.changed":
             self.set_status("validation", "Validation: Changed")
