@@ -128,9 +128,25 @@ class ProtectionConfigurationService:
         diagnostics: list[str] = []
         resolver = ConnectivityResolver(active_network)
         for binding in active.measurement_bindings:
+            prefix = f"binding={binding.binding_id!r}, element={binding.protection_element_id!r}"
+            raw_commissioning = binding.metadata.get("instrument_commissioning")
+            if raw_commissioning is not None:
+                try:
+                    from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+                    commissioning = ProtectionInstrumentCommissioning.from_dict(raw_commissioning)
+                    channels = self._measurement_channel_provider() if self._measurement_channel_provider is not None else None
+                    if channels is None or binding.channel_id not in channels:
+                        diagnostics.append(f"{prefix}: commissioned MeasurementChannel is unavailable for provenance revalidation.")
+                    else:
+                        diagnostics.extend(
+                            f"{prefix}: {item}" for item in commissioning.validate_binding(
+                                binding, channels[binding.channel_id]
+                            )
+                        )
+                except (TypeError, ValueError, KeyError) as exc:
+                    diagnostics.append(f"{prefix}: persisted commissioning evidence is invalid: {exc}.")
             if binding.measurement_type.strip().lower() != "current":
                 continue
-            prefix = f"binding={binding.binding_id!r}, element={binding.protection_element_id!r}"
             if (
                 binding.instrument_primary_side is None
                 or binding.instrument_primary_component_fingerprint is None
