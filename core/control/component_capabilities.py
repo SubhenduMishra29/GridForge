@@ -126,10 +126,14 @@ class ControlComponentCapability:
     def configuration_contract(self) -> tuple[tuple[str, str, bool], ...]:
         type_names = {
             "preset": "number",
-            "mode": "enum:ton|tof|tp",
+            "mode": (
+                "enum:sr|rs" if self.persistence_type == "latch"
+                else "enum:ton|tof|tp"
+            ),
             "condition_count": "integer",
             "pickup": "number",
             "pickup_unit": "enum:V|kV|mV|pu",
+            "contact_type": "enum:normally_open|normally_closed",
         }
         return tuple(
             (name, type_names.get(name, "scalar"), name in self.required_configuration)
@@ -147,8 +151,8 @@ _CAPABILITY_ITEMS = (
     ControlComponentCapability("tof_timer", "timer", LogicTOFTimer, "TOF Timer", "Timers", "timer.tof", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("tp_timer", "timer", LogicTPTimer, "TP Timer", "Timers", "timer.tp", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("latch", "latch", LogicLatch, "Latch / SR", "Memory", "latch", "latch", configuration_fields=("mode",), default_configuration={"mode": "sr"}, probe_configuration={"mode": "sr"}),
-    ControlComponentCapability("sr_latch", "sr_latch", LogicSRLatch, "SR Latch", "Memory", "latch.sr", "sr_latch"),
-    ControlComponentCapability("rs_latch", "rs_latch", LogicRSLatch, "RS Latch", "Memory", "latch.rs", "rs_latch"),
+    ControlComponentCapability("sr_latch", "latch", LogicSRLatch, "SR Latch", "Memory", "latch.sr", "latch"),
+    ControlComponentCapability("rs_latch", "latch", LogicRSLatch, "RS Latch", "Memory", "latch.rs", "latch"),
     ControlComponentCapability("and_gate", "and_gate", ANDGate, "AND", "Logic", "and", "and_gate"),
     ControlComponentCapability("or_gate", "or_gate", ORGate, "OR", "Logic", "or", "or_gate"),
     ControlComponentCapability("not_gate", "not_gate", NOTGate, "NOT", "Logic", "not", "not_gate"),
