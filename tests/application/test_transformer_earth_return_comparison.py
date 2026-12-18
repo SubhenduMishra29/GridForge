@@ -320,6 +320,11 @@ def test_earth_return_comparison_matches_physical_winding_when_archive_key_chang
 
 def test_earth_return_comparison_reports_added_and_removed_windings_without_pairing_them():
     removed = _record()
+    removed.update({
+        "transformer_id": "TX0",
+        "neutral_node_id": "TX0-HV-NEUTRAL",
+        "earth_node_id": "TX0-HV-EARTH",
+    })
     added = _record()
     added.update({
         "transformer_id": "TX2",
