@@ -1179,6 +1179,49 @@ class ProtectionReadModel:
 
 
 @dataclass(frozen=True, slots=True)
+class CTTransientExcitationPointReadModel:
+    """Detached excitation-curve coordinate for CT transient authoring."""
+
+    flux_linkage_vs: float
+    magnetizing_current_a: float
+
+
+@dataclass(frozen=True, slots=True)
+class CTTransientModelReadModel:
+    """Engineer-readable, immutable CT transient configuration projection."""
+
+    ct_id: str
+    primary_to_secondary_ratio: float
+    total_secondary_resistance_ohm: float
+    total_secondary_inductance_h: float
+    initial_flux_linkage_vs: float
+    revision: int
+    excitation_curve: tuple[CTTransientExcitationPointReadModel, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.ct_id, str) or not self.ct_id.strip():
+            raise ValueError("CTTransientModelReadModel.ct_id must be non-empty.")
+        object.__setattr__(self, "ct_id", self.ct_id.strip())
+        for name in (
+            "primary_to_secondary_ratio",
+            "total_secondary_resistance_ohm",
+            "total_secondary_inductance_h",
+            "initial_flux_linkage_vs",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"CTTransientModelReadModel.{name} must be finite.")
+        if self.primary_to_secondary_ratio <= 0 or self.total_secondary_resistance_ohm <= 0 or self.total_secondary_inductance_h < 0:
+            raise ValueError("CT transient ratio/resistance must be positive and inductance non-negative.")
+        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 1:
+            raise ValueError("CTTransientModelReadModel.revision must be positive.")
+        points = tuple(self.excitation_curve)
+        if len(points) < 2 or any(not isinstance(point, CTTransientExcitationPointReadModel) for point in points):
+            raise ValueError("CTTransientModelReadModel requires typed excitation-curve points.")
+        object.__setattr__(self, "excitation_curve", points)
+
+
+@dataclass(frozen=True, slots=True)
 class MeasurementChannelConfigurationReadModel:
     """Detached project configuration, separate from live channel telemetry."""
 
