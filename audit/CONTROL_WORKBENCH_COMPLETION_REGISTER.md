@@ -137,3 +137,12 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Narrowed operator-facing exception handling to `ApplicationError`, `RuntimeError` and `ValueError`. Unexpected exceptions propagate for diagnosis instead of being misreported as expected Control cycle rejection.
 - Preserved the Application-owned cycle API, finite non-negative simulation-time input, read-only detached report and explicit non-acknowledgement of physical readback.
 - **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime or GUI checks were run. Interactive cycle acceptance remains pending.
+
+
+### Application-owned Control clock — 2026-12-18
+
+- **Implemented:** project/runtime/configuration-scoped ephemeral clock in `Application`; read-only current-time property; finite positive `advance_control_cycle(time_step=...)` API; serialized stepping under the existing Application execution lock; backward-time fence for direct explicit-time calls; reset to t=0 on runtime reset and new scope.
+- **UI integration:** ControlWorkspace's time field is now a positive cycle step (default 0.01 s), and each operator cycle advances through the Application API. The UI no longer supplies an absolute simulation timestamp.
+- **Failure semantics:** a raised cycle call does not advance the Application clock. A completed evaluation whose individual command dispatches fail still advances time, because the logic evaluation occurred. Project files do not persist a live runtime clock.
+- **Not yet implemented:** autonomous periodic scheduler, pause/resume, deterministic batch stepping, wall-clock/real-time synchronization, and an operator-visible clock/step history.
+- **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
