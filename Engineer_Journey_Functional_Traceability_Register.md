@@ -2008,3 +2008,9 @@ This contribution is code hardening and integration against the latest fetched #
 - A fully resolved pair that lands on the same Bus is rejected during topology rebuild. This prevents malformed/imported topology from silently treating a primary series instrument as a same-Bus zero-length path and bypassing its impedance.
 - This is defensive validation, not intermediate series-node support. Stacked CT/PT/CVT insertion remains NOT IMPLEMENTED; the Application fail-closed guard remains until distinct internal series-node identity, attachment, traversal, persistence and history semantics are delivered.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+### SLD-44 In-service instrument primary attachment completeness (2026-12-18)
+- Core topology rebuild now rejects an in-service CT/PT/CVT if either canonical primary terminal is unresolved or resolves outside the active Bus set. It also retains same-Bus primary-pair rejection.
+- This prevents incomplete primary boundaries from being accepted during topology reconstruction. It is a defensive validation boundary, not stacked CT/PT/CVT insertion support.
+- Stacked series insertion remains NOT IMPLEMENTED pending a distinct Core electrical-node identity, terminal attachment/incidence semantics, traversal and solver projection, persistence, deletion and undo/redo.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
