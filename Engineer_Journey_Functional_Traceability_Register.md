@@ -2184,3 +2184,9 @@ This contribution is code hardening and integration against the latest fetched #
 - SLD insertion geometry now rejects zero-length route segments with structured reason `degenerate_route_segment`; valid non-zero segments continue through the existing projection/tolerance and terminal-anchor path.
 - This prevents ambiguous equipment placement on duplicate route vertices. It does not establish successful CT insertion at first/middle/last feeder segments; those interactive journeys remain open pending later validation.
 - No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Multiple instruments on one feeder — insertion ancestry consistency (2026-12-18)
+- Nested SLD insertion now fails closed when an existing ordered lineage disagrees with its persisted depth or immediate-parent identity. This prevents stale or contradictory presentation ancestry from being silently rewritten during a subsequent insertion.
+- The guard preserves the existing lineage/root semantics and legacy normalization for connections without a lineage record. It does not prove that multiple CT/PT/CVT devices can be inserted and electrically solved on one feeder; stacked primary paths remain separately constrained by Core/Application topology guards.
+- Source-only correction and register fetch-back; no tests, imports, CI/workflows, startup, runtime, GUI or end-to-end engineer journey checks were run.
