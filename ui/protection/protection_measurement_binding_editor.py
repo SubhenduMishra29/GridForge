@@ -75,7 +75,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._ratio.setObjectName("ProtectionBindingInstrumentRatio")
         self._ratio.setValidator(QDoubleValidator(0.000000001, 1.0e15, 9, self))
         self._ratio.setPlaceholderText("Enter the physical instrument ratio explicitly")
-        self._ratio_reference = QLabel("Select a PT/CVT to inspect its authoritative model ratio.", self)
+        self._ratio_reference = QLabel("Select a CT/PT/CVT to inspect its authoritative model ratio.", self)
         self._status = QLabel("", self)
         self._status.setWordWrap(True)
         self._existing_bindings = QListWidget(self)
