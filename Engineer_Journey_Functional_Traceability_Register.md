@@ -2434,7 +2434,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### 2026-12-18 — CTL-12 Application-owned scheduler lifecycle fencing (IMPLEMENTED—UNACCEPTED)
 
-- Project lifecycle transitions call the Application lifecycle fence before activation; scheduled and manual cancellation is signalled before waiting for the shared execution boundary, so queued work cannot run against the replacement project.
+- Project lifecycle transitions hold the Application execution RLock across cancellation fencing, activation and revision reconciliation; queued manual submissions cannot clear cancellation or enter the outgoing/new project boundary during the transition.
 - Control semantic mutations, undo/redo, runtime reset and stale scheduler scope invalidate both scheduled and manual work. Reset is serialized with evaluation/dispatch and restarts the simulation clock only after the active cycle exits.
 - ControlWorkspace disposal stops polling and requests cancellation; the existing queued projection/event boundary and disposed poll guard keep late worker results from updating disposed widgets. Scheduler failures remain terminal until an explicit new Start.
 - CTL-12 is IMPLEMENTED—UNACCEPTED. Live project-switch/reset/disposal/failure acceptance remains pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
