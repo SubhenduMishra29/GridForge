@@ -43,6 +43,7 @@ class ControlComponentCapability:
     probe_configuration: Mapping[str, Any] = field(default_factory=dict)
     inspector_editor: str | None = None
     commissioning_required: bool = False
+    palette_available: bool = True
     execution_supported: bool = True
     persistence_supported: bool = True
 
@@ -126,7 +127,7 @@ _CAPABILITY_ITEMS = (
     ControlComponentCapability("coil", "coil", LogicCoil, "Coil", "Coils", "coil", "coil"),
     ControlComponentCapability("set_coil", "set_coil", LogicSetCoil, "Set Coil", "Coils", "set", "set_coil"),
     ControlComponentCapability("reset_coil", "reset_coil", LogicResetCoil, "Reset Coil", "Coils", "reset", "reset_coil"),
-    ControlComponentCapability("timer", "timer", LogicTONTimer, "Timer", "Timers", "timer.ton", "timer", configuration_fields=("mode", "preset"), default_configuration={"mode": "ton", "preset": 1.0}, probe_configuration={"mode": "ton", "preset": 1.0}, inspector_editor="timer"),
+    ControlComponentCapability("timer", "timer", LogicTONTimer, "Timer", "Timers", "timer.generic", "timer", configuration_fields=("mode", "preset"), default_configuration={"mode": "ton", "preset": 1.0}, probe_configuration={"mode": "ton", "preset": 1.0}, inspector_editor="timer", palette_available=False),
     ControlComponentCapability("ton_timer", "timer", LogicTONTimer, "TON Timer", "Timers", "timer.ton", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("tof_timer", "timer", LogicTOFTimer, "TOF Timer", "Timers", "timer.tof", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("tp_timer", "timer", LogicTPTimer, "TP Timer", "Timers", "timer.tp", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
