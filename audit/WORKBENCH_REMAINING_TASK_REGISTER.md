@@ -109,7 +109,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 
 ### Control execution, feedback and interlocks
 - [ ] CTL-10 Complete project activation/bootstrap/deactivation lifecycle for Control programs, mappings, scheduler and feedback services.
-- [ ] CTL-11 Complete Start/Pause/Resume/Stop/Execute Cycle operator behavior, including responsive stop/cancellation semantics for long synchronous cycles.
+- [ ] CTL-11 Complete Start/Pause/Resume/Stop/Execute Cycle operator behavior, including responsive stop/cancellation semantics for long synchronous cycles. **Status: PARTIAL — Start/Pause/Resume/Stop/Execute Cycle controls exist, but an in-flight synchronous cycle cannot be interrupted. Next implementation requires cancellation-aware execution and queued UI event delivery; see GF-MASTER-0124.**
 - [ ] CTL-12 Complete scheduler lifecycle on project switch, program mutation, reset, workspace disposal and failures; retain Application ownership of cadence/time.
 - [ ] CTL-13 Complete manual/scheduled cycle arbitration, monotonic simulation time and deterministic failure reporting.
 - [ ] CTL-14 Complete authenticated post-dispatch physical readback using trusted time/domain and explicit Evaluate Readback; never accept retained pre-dispatch samples.
@@ -211,3 +211,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - ProjectPersistenceService loads and saves both `control` and `control_signal_mapping`; Application bootstrap activates the loaded configuration/mapping and snapshots them for save with project/generation ownership checks.
 - CTL-20 is IMPLEMENTED—UNACCEPTED. Save/reopen identity acceptance remains deferred. CTL-21 undo/redo, CTL-22 reset/restart and CTL-23 full journey remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### 2026-12-18 — CTL-11 responsive cancellation architecture gap
+
+- Static source reconciliation confirms `ControlWorkspace._poll_scheduler()` invokes `Application.poll_control_scheduler()` synchronously from the UI timer; the Application holds its execution lock through the full read/evaluate/interlock/dispatch cycle.
+- `Application.stop_control_scheduler()` raises while `_control_scheduler_cycle_in_flight` is true. `LogicEngine.evaluate()` and `ControlEngine.evaluate()` have no cooperative cancellation callback.
+- The ApplicationEventBus publishes synchronously and `ControlUpdateCoordinator.refresh()` directly calls canvas/UI refresh methods. Moving cycle execution to a worker without queued UI event delivery would violate the current Qt thread-affinity boundary.
+- CTL-11 is PARTIAL and is the next implementation priority. The next batch must add cancellation-aware cycle execution and a safe worker/queued-projection boundary while preserving project locking and atomic evaluate-to-dispatch semantics. No speculative worker-thread rewrite was made in this batch.
