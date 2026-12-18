@@ -22129,3 +22129,10 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - `Network.remove_phase_domain_connection` now builds and validates the complete candidate phase-domain graph before deleting the requested connection.
 - Removal that would leave an intermediate conductor with fewer than two active continuity incidences is rejected before mutation; valid removals still invalidate topology and return the removed immutable connection.
 - This prevents a failed segment removal from leaving the authoritative Network in a partially mutated/invalid state. No tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+SLD series insertion — endpoint preflight before Core creation (2026-12-18)
+- Reordered the insertion transaction so canonical endpoint-kind normalization and the stacked CT/PT/CVT primary-terminal guard run before creating a new Core equipment object.
+- Unsupported Junction endpoints and unsupported multi-instrument series nodes now reject before Network membership is mutated, rather than relying on transaction rollback to remove a transiently created instrument.
+- Existing-equipment insertion remains identity-preserving; valid new-equipment insertion still uses the canonical creation command and transaction.
+- Source-level change only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
