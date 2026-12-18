@@ -1,11 +1,14 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
 from core.application.ct_commissioning import (
     CTCommissioningEvidence,
     CTCommissioningEvidenceManager,
+    CTCommissioningEvidenceApplicationService,
+    CTCommissioningEvidenceCommandHandler,
 )
+from core.application.command import Command
 from core.persistence.project_persistence import (
     ProjectPersistenceError,
     ProjectPersistenceService,
@@ -66,3 +69,53 @@ def test_project_persistence_codec_enforces_project_and_duplicate_identity():
         ProjectPersistenceService._deserialize_ct_commissioning_evidence(
             [record.to_dict(), record.to_dict()], "project-a"
         )
+
+
+
+def test_record_service_emits_command_with_required_identity():
+    manager = CTCommissioningEvidenceManager()
+    submitted = []
+    service = CTCommissioningEvidenceApplicationService(
+        manager,
+        execute=lambda command: submitted.append(command),
+        scope_provider=lambda: ("project-a", 3),
+    )
+    service.record(evidence())
+    assert len(submitted) == 1
+    assert isinstance(submitted[0].command_id, UUID)
+
+
+def test_evidence_command_rejects_unrelated_snapshot_mutation():
+    manager = CTCommissioningEvidenceManager()
+    declared = evidence()
+    unrelated = evidence()
+    manager.restore_records(expected_current=(), replacement=(unrelated,))
+    changed_unrelated = evidence(
+        evidence_id=unrelated.evidence_id,
+        ct_id="CT-OTHER",
+    )
+    replacement = (declared, changed_unrelated)
+    command = Command(
+        command_type=CTCommissioningEvidenceCommandHandler.COMMAND_TYPE,
+        payload={
+            "project_id": "project-a",
+            "activation_generation": 2,
+            "record": declared,
+            "expected_current": (unrelated,),
+            "replacement": replacement,
+        },
+        command_id=uuid4(),
+    )
+
+    class Transaction:
+        def record_undo(self, callback):
+            self.callback = callback
+
+    handler = CTCommissioningEvidenceCommandHandler(manager, lambda: ("project-a", 2))
+    with pytest.raises(ValueError, match="only its declared evidence identity"):
+        handler(command, None, Transaction())
+
+
+def test_performed_timestamp_is_required():
+    with pytest.raises(ValueError, match="performed_at"):
+        evidence(performed_at=None)
