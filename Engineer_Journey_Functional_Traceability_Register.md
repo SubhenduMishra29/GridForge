@@ -1950,3 +1950,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Engineer Journey source coverage now includes Bus–Breaker–Bus, Bus–Disconnector–Bus and Bus–Transformer–Bus series insertion; Bus–Line–Bus and Bus–Cable–Bus branch replacement; and first/middle/last route-segment insertion geometry.
 - Each Application journey asserts canonical Core topology and persistent SLD companion identities, including undo/redo source expectations. These tests are authored but not executed.
 - Remaining gaps include reverse endpoint permutations, multi-phase and multi-device feeders, CT first/middle/last insertion, complete PT/CVT shunt and secondary instrumentation circuits, explicit grounding/bonding variants, persistence round-trip and interactive GUI acceptance.
+
+
+### SLD-42 follow-up — explicit Bus conductor inventory and route positions
+- Bus–Breaker–Bus and Bus–Disconnector–Bus source journeys now register explicit A/B/C phase-domain conductor nodes for each exact Bus attachment before insertion. The tests do not infer conductor construction from Bus IDs or Simple Wire edges.
+- Breaker, Disconnector and Transformer insertion journeys are parameterized across first, middle and last route segments. They assert Core endpoint binding, two replacement Simple Wires, SLD node/connection identities and undo/redo source behavior.
+- These are authored source regressions only; test execution and live GUI/electrical acceptance remain pending.
