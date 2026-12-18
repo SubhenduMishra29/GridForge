@@ -22123,3 +22123,9 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - `SLDService._validate_insertion_geometry` now returns the closest point projected onto the exact selected route segment after the existing finite-coordinate, segment-index, zero-length and tolerance checks pass.
 - The pointer tolerance remains a hit-acceptance threshold only; it no longer permits the equipment placement coordinate to remain slightly off the selected conductor segment. First, middle and last segment selections use the same canonical projection rule.
 - This corrects the persisted placement coordinate at the SLD presentation boundary. It does not establish CT primary topology, multi-instrument series continuity, or first/middle/last interactive acceptance. No tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Phase-domain conductor removal atomicity (2026-12-18)
+- `Network.remove_phase_domain_connection` now builds and validates the complete candidate phase-domain graph before deleting the requested connection.
+- Removal that would leave an intermediate conductor with fewer than two active continuity incidences is rejected before mutation; valid removals still invalidate topology and return the removed immutable connection.
+- This prevents a failed segment removal from leaving the authoritative Network in a partially mutated/invalid state. No tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
