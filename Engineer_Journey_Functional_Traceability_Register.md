@@ -2220,3 +2220,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Workbench discipline switches apply the same SLD-only invalidation rule.
 - Project Explorer hierarchy callbacks reject superseded workspace snapshots; hierarchy building rejects inactive or mismatched Application project scope before reading live network elements. This prevents cross-project Explorer/network mixing from delayed or stale workspace notifications.
 - Source-level correction committed and fetched back. Interactive project-switch, Inspector and four-region GUI acceptance remains outstanding. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### SLD selection ownership across project and discipline transitions (2026-12-18)
+- Inspector and SLD action context now consume only SLD-owned NODE, CONNECTION and TERMINAL selections. Other discipline domains remain intact without leaking into SLD context.
+- SLD node/connection selection ownership is preserved when draft network commit, redo or undo remaps presentation identities to Core/draft identities.
+- Combined with project lifecycle domain-specific clearing and hierarchy stale-snapshot/project-ID fencing, this prevents cross-discipline selection contamination and stale Explorer/network mixing at source level. Interactive acceptance remains pending; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
