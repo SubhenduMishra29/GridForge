@@ -6,6 +6,7 @@ from uuid import uuid4
 from core.application.bootstrap import create_application
 from core.application.command import Command
 from core.network.network import Network
+from core.network.phase_domain_conductor_network import PhaseDomainConductorNode, PhaseDomainNodeKind
 from core.network import Junction, SimpleWireConnection, TopologyEndpointReference
 from core.application.commands.simple_wire_commands import (
     CreateSimpleWireConnectionCommand,
@@ -1988,6 +1989,18 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
     ))
     endpoint_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
     endpoint_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
+    # Switching insertion may use only explicit physical conductor inventory.
+    # A plain Bus/Simple Wire does not imply ABC construction.
+    for bus_id, endpoint in (("bus-1", endpoint_a), ("bus-2", endpoint_b)):
+        for role in ("A", "B", "C"):
+            network.add_phase_domain_node(PhaseDomainConductorNode(
+                node_id=f"{bus_id}:{role}",
+                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role=role,
+                conductor_id=f"{bus_id}:{role}",
+                bus_id=bus_id,
+                topology_reference=endpoint,
+            ))
     application.execute(CreateSimpleWireConnectionCommand(
         connection_id="wire-series-insertion",
         endpoint_a=endpoint_a,
