@@ -33,9 +33,9 @@
 | From | To | Admissibility / required operation | Important constraints |
 |---|---|---|---|
 | Bus | Bus | Direct Bus-attachment Simple Wire is supported by the Core endpoint boundary | Distinct canonical attachment identities; route and topology remain Core/Application-owned |
-| Bus | Breaker | Bus attachment to either breaker primary terminal | Breaker opposite terminal remains a separate connection; breaker state controls conduction |
+| Bus | Breaker | Bus attachment to either breaker primary terminal | Both selected Bus attachments must expose the same explicit physical conductor-role inventory (A/B/C/N); no ABC roles are inferred from a plain Bus or Simple Wire. Breaker state controls conduction |
 | Breaker | Breaker | Primary terminal to primary terminal | Different equipment identities; no same-equipment terminal loop |
-| Bus | Disconnector | Bus attachment to from or to | Disconnector is series switching equipment |
+| Bus | Disconnector | Bus attachment to from or to | Both selected Bus attachments must expose the same explicit physical conductor-role inventory (A/B/C/N); no roles are inferred. Disconnector is series switching equipment |
 | Disconnector | Breaker / Disconnector | Primary-to-primary | Each switching device retains its own state and terminals |
 | Bus | Transformer | Bus attachment to FROM or TO | HV/LV winding coupling is explicit transformer multiport behavior, never galvanic continuity |
 | Transformer | Breaker / Disconnector / Line / Cable | Primary-to-primary external connection | Transformer winding identity and phase-domain multiport remain separate from external Simple Wire |
@@ -75,6 +75,7 @@
 - Reject same-equipment terminal-to-terminal Simple Wire.
 - Reject missing, duplicate, foreign or ambiguous terminal identities.
 - Reject missing PT/CVT arrangement or conductor roles; never guess phase, neutral or earth.
+- Breaker/Disconnector insertion requires identical explicit physical conductor roles at both selected endpoints. Bus attachment identities alone do not imply A/B/C/N construction.
 - Reject insertion if selected Core connection, SLD presentation, routing mode, endpoint identity or route snapshot is stale.
 - Reject insertion if replacement connection identities collide or terminal anchors are absent, coincident or non-finite.
 - Roll back Core and SLD mutations together if any insertion step fails.
@@ -100,7 +101,7 @@ Application lifecycle regression source now exercises the five requested Bus jou
 - Bus–Line–Bus and Bus–Cable–Bus through `ReplaceCommittedSimpleWireCommand`, asserting canonical branch identity, Core branch endpoints, SLD branch symbol plus FROM/TO leads, branch-presentation audit, and undo/redo restoration.
 - `tests/core/application/test_sld_insertion_route_geometry.py` now covers first, middle and last segments of a three-segment route, verifies exact segment selection and preserves the untouched route prefix/suffix when the route is split at inserted terminal anchors.
 
-**Still not accepted:** these are authored Application/Core/SLD source regressions, not executed acceptance. Additional permutations include multi-phase conductor inventories, reverse endpoint orientation, multiple inserted devices on one feeder, CT insertion at all route positions, all PT/CVT phase-neutral-earth shunt arrangements, CT/PT/CVT secondary wiring and MeasurementChannel binding, grounding/bonding variants, save/reopen and interactive GUI acceptance. The matrix records coverage without claiming tests or engineering commissioning are complete.
+**Still not accepted:** these are authored Application/Core/SLD source regressions, not executed acceptance. Additional permutations include reverse endpoint orientation, multiple inserted devices on one feeder, CT insertion at all route positions, all PT/CVT phase-neutral-earth shunt arrangements, CT/PT/CVT secondary wiring and MeasurementChannel binding, grounding/bonding variants, save/reopen and interactive GUI acceptance. The switching-insertion journey fixtures explicitly register A/B/C conductor nodes for both Bus attachment slots; this is required physical construction, not an inferred default. The matrix records coverage without claiming tests or engineering commissioning are complete.
 
 **Verification boundary:** source inspection and fetch-back only. Tests, imports, CI, Qt runtime, GUI acceptance and numerical studies have not been run.
 
