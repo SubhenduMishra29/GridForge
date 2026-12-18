@@ -232,3 +232,12 @@ Historical references to `madhuri196mishra-cpu/GridForge`, `pandaraseswari03-col
 
 
 | GF-PROT-042 | `core/application/application.py`; `core/application/protection_execution.py`; `core/application/services/measurement_channel_service.py`; `core/measurement/measurement_channel.py`; `core/protection/relay_input.py`; `core/protection/runtime.py`; `core/protection/protection_system.py`; `core/protection/context.py`; `core/persistence/project_persistence.py` | 2026-09-23 | 2026-10-10 | GF-PROT-035..040; GF-MASTER-0027; GF-MASTER-0028; GF-MASTER-0118; GF-MASTER-0121 | Application project activation/rollback; active channel collection; explicit evaluation time; configured signal contract; explicit action resolver | Verified protection decisions and authoritative equipment feedback | No runtime resolution evidence | Retain original finding identifier and OPEN state; Batch 72 added evaluation gate and runtime channel-reference provenance without claiming full integration | OPEN — INTEGRATION GAP; Application evaluation gate additionally requires runtime.configuration is the exact active service configuration and rejects an in-place configuration mutation when the runtime composition snapshot differs; active project/network/generation, GOOD-only quality, timestamp/freshness, finite-value and exact channel-reference guards remain. Function-specific signal-contract compatibility and full action-to-command-to-feedback path remain unproven | Static source review only; tests/CI/runtime not run. Verify project switch, missing/unavailable/invalid/suspect/unknown/stale/nonfinite samples, signal-contract mismatch, relay evaluation, explicit action resolution, command history and feedback/read-model update end to end |
+
+
+## 2026-12-18 — GF-MASTER-0123
+
+| ID | Current status | Evidence |
+|---|---|---|
+| GF-MASTER-0123 | CORRECTED — VERIFICATION DEFERRED | Control diagnostic navigation validates active project/read-model identity, action/interlock linkage, component IDs, exact input names and four-part engineering source identities; UI rechecks activation generation before canonical selection. |
+
+GF-MASTER-0123 is the next available current master finding after GF-MASTER-0122. It remains open for later acceptance/verification; no issue closure or merge is implied.
