@@ -375,9 +375,10 @@ class ControlWorkspace(QWidget):
         self._scheduler_timer.stop()
         if manual_future is not None:
             self._manual_cycle_future = None
+            self._application.collect_manual_control_cycle_future()
             try:
                 result = manual_future.result()
-            except (ApplicationError, RuntimeError, ValueError) as exc:
+            except Exception as exc:
                 self._execution_report.setPlainText(
                     f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
                 )
@@ -396,7 +397,7 @@ class ControlWorkspace(QWidget):
             if scheduled_future is not None:
                 try:
                     result = scheduled_future.result()
-                except (ApplicationError, RuntimeError, ValueError) as exc:
+                except Exception as exc:
                     self._execution_report.setPlainText(
                         f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
                     )
@@ -416,11 +417,12 @@ class ControlWorkspace(QWidget):
             if not manual_future.done():
                 return
             self._manual_cycle_future = None
+            self._application.collect_manual_control_cycle_future()
             self._scheduler_timer.stop()
             self._refresh_scheduler_controls(self._application.control_scheduler_state)
             try:
                 result = manual_future.result()
-            except (ApplicationError, RuntimeError, ValueError) as exc:
+            except Exception as exc:
                 self._status.set_status(f"Manual Control cycle stopped: {exc}")
                 self._execution_report.setPlainText(
                     f"Manual Control execution stopped: {type(exc).__name__}: {exc}"
@@ -439,7 +441,7 @@ class ControlWorkspace(QWidget):
             if completed is not None:
                 try:
                     result = completed.result()
-                except (ApplicationError, RuntimeError, ValueError) as exc:
+                except Exception as exc:
                     self._status.set_status(f"Control scheduler stopped: {exc}")
                     self._execution_report.setPlainText(
                         f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
@@ -464,7 +466,7 @@ class ControlWorkspace(QWidget):
             if completed is None:
                 return
             result = completed.result()
-        except (ApplicationError, RuntimeError, ValueError) as exc:
+        except Exception as exc:
             self._scheduler_timer.stop()
             snapshot = self._application.control_scheduler_snapshot
             self._refresh_scheduler_controls(str(snapshot["state"]))
