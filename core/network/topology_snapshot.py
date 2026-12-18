@@ -117,11 +117,11 @@ class ConductiveEdge:
 
 @dataclass(frozen=True, slots=True)
 class InstrumentPrimaryPath:
-    """Canonical primary-terminal boundary for an in-service CT, PT or CVT.
+    """Canonical primary-terminal path for an in-service CT, PT or CVT.
 
-    This record preserves the instrument identity between its two resolved
-    Bus attachments. It is topology provenance only: it does not invent an
-    intermediate conductor node, series impedance, or solver equivalent.
+    CT primary paths are series boundaries; PT/CVT primary paths are shunt
+    measurement branches. The record preserves both resolved Bus attachment
+    identities without inventing conductor nodes, impedance, or solver stamps.
     """
 
     equipment_id: str
@@ -159,6 +159,11 @@ class InstrumentPrimaryPath:
                     raise ValueError(f"{name} must be a canonical Bus attachment identity or None.")
         if type(self.in_service) is not bool or not self.in_service:
             raise ValueError("Only in-service instrument primary paths belong in the canonical snapshot.")
+
+    @property
+    def connection_kind(self) -> str:
+        """Return SERIES for CT primary paths and SHUNT for PT/CVT primaries."""
+        return "SERIES" if self.equipment_type == "ct" else "SHUNT"
 
     @property
     def identity(self) -> tuple[str, str, str, str, str, str, str, str]:
