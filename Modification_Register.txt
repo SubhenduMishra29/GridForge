@@ -22090,3 +22090,9 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - `ProjectPanelWidget.bind_selection_manager` now validates the canonical selection snapshot contract, is idempotent for the same manager, detaches the prior signal subscription before rebinding, and initializes the tree from the manager's current selected IDs.
 - Added `unbind_selection_manager` to disconnect the old signal safely and clear stale tree selection without feeding a false selection mutation back into the canonical manager.
 - This prevents replaced/disposed selection managers from continuing to drive the Project Explorer and avoids duplicate signal subscriptions. It is a source-level lifecycle correction, not proof of end-to-end four-region synchronization. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### Four-region workbench — Project Explorer identity-safe tree selection (2026-12-18)
+- Removed the project ID from the Project Explorer root row; project identity is not an equipment selection target.
+- Marked project, network/category, documents, study-case and workspace rows non-selectable. Only equipment leaf rows carry selectable engineering object IDs.
+- Added a canonical-selection restore path when a non-equipment row is activated, preventing tree highlighting from diverging from the shared selection manager.
+- This is a source-level identity-boundary correction. End-to-end Canvas/Inspector synchronization remains unverified; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
