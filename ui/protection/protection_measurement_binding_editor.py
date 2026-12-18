@@ -92,7 +92,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._commission_revision.setObjectName("ProtectionCommissioningRevision")
         self._commission_revision.setPlaceholderText("Approved commissioning revision / record reference")
         self._commission_ratio = QLabel("Select a persisted binding.", self)
-        self._commission_status = QLabel("Select a terminal-backed binding to commission.", self)
+        self._commission_status = QLabel("Select a terminal or Bus attachment binding to commission.", self)
         self._commission_status.setWordWrap(True)
         self._commission = QPushButton("Record Instrument Commissioning", self)
         self._commission.setObjectName("RecordProtectionInstrumentCommissioning")
@@ -618,6 +618,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 state = "CONSISTENT"
                 detail = "Current project links and explicit instrument ratio agree."
 
+            commissioning_record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
+            commissioning_state = "COMMISSIONED" if isinstance(commissioning_record, Mapping) else "NOT COMMISSIONED"
             endpoint_label = (
                 f"{endpoint_kind}:{endpoint_id}:{endpoint_role}"
                 if endpoint_kind == "terminal"
@@ -628,7 +630,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             if primary_side:
                 ratio_label += f" · primary {primary_side}"
             self._existing_bindings.addItem(
-                f"[{state}] Binding {binding.binding_id} | "
+                f"[{state} · {commissioning_state}] Binding {binding.binding_id} | "
                 f"{binding.protection_element_id}:{binding.relay_input_id} | "
                 f"{binding.measurement_type} {binding.result_quantity} | "
                 f"Instrument {binding.instrument_id} ratio {ratio_label} | "
@@ -670,13 +672,15 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             else ("H1_TO_H2", "H2_TO_H1")
         )
         self._commission_polarity.clear()
-        self._commission_polarity.addItems(list(choices))
+        self._commission_polarity.addItem("Select explicitly…", None)
+        for choice in choices:
+            self._commission_polarity.addItem(choice, choice)
         record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
         if isinstance(record, Mapping):
             self._commission_primary.setText(str(record.get("primary_rating", "")))
             self._commission_secondary.setText(str(record.get("secondary_rating", "")))
             self._commission_revision.setText(str(record.get("commissioning_revision", "")))
-            self._commission_polarity.setCurrentText(str(record.get("polarity_convention", choices[0])))
+            self._commission_polarity.setCurrentText(str(record.get("polarity_convention", "")))
             self._commission_status.setText(
                 "Existing commissioning evidence loaded; update only against an approved revision."
             )
@@ -712,8 +716,10 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             secondary_rating = float(self._commission_secondary.text().strip())
             if not math.isfinite(primary_rating) or not math.isfinite(secondary_rating):
                 raise ValueError("Primary and secondary ratings must be finite.")
-            if secondary_rating <= 0:
-                raise ValueError("Secondary rating must be positive.")
+            if primary_rating <= 0 or secondary_rating <= 0:
+                raise ValueError("Primary and secondary ratings must be positive.")
+            if self._commission_polarity.currentData() is None:
+                raise ValueError("Select the commissioning polarity convention explicitly.")
             ratio = primary_rating / secondary_rating
             if not math.isfinite(ratio) or not math.isclose(
                 ratio, float(binding.instrument_ratio), rel_tol=1e-9, abs_tol=1e-9
@@ -731,7 +737,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 primary_rating=primary_rating,
                 secondary_rating=secondary_rating,
                 ratio=ratio,
-                polarity_convention=self._commission_polarity.currentText(),
+                polarity_convention=str(self._commission_polarity.currentData()),
                 phase_or_sequence=str(binding.phase_or_sequence),
                 terminal_id=str(endpoint.get("object_id", "")),
                 terminal_role=(
