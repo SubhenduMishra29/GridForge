@@ -6620,6 +6620,15 @@ class Application:
                 raise RuntimeError(
                     "Manual Control stepping is unavailable while the periodic scheduler is running."
                 )
+            with self._control_scheduler_future_lock:
+                if self._control_manual_future is not None:
+                    raise RuntimeError(
+                        "Collect the previous manual Control cycle result before starting the scheduler."
+                    )
+                if self._control_scheduler_future is not None:
+                    raise RuntimeError(
+                        "Collect the previous scheduled Control cycle result before restarting the scheduler."
+                    )
             current_time = self.control_simulation_time
             if current_time is None:
                 raise RuntimeError("Control scheduling requires an active project runtime.")
@@ -6670,6 +6679,15 @@ class Application:
         with self._execution_lock:
             if self._control_scheduler_state != "paused":
                 raise RuntimeError("Only a paused Control scheduler can be resumed.")
+            with self._control_scheduler_future_lock:
+                if self._control_manual_future is not None:
+                    raise RuntimeError(
+                        "Collect the manual Control cycle result before resuming the scheduler."
+                    )
+                if self._control_scheduler_future is not None:
+                    raise RuntimeError(
+                        "Collect the paused scheduler cycle result before resuming."
+                    )
             self._assert_control_scheduler_scope_unlocked()
             self._control_scheduler_pause_requested.clear()
             self._control_scheduler_next_due = monotonic() + self._control_scheduler_remaining
@@ -6743,6 +6761,15 @@ class Application:
                 self.poll_control_scheduler
             )
             return None
+
+    def collect_manual_control_cycle_future(self) -> Future[ControlCycleResult] | None:
+        """Take a completed manual cycle Future once its UI outcome can be presented."""
+        with self._control_scheduler_future_lock:
+            future = self._control_manual_future
+            if future is None or not future.done():
+                return None
+            self._control_manual_future = None
+            return future
 
     @property
     def control_scheduler_future_pending(self) -> bool:
@@ -6851,8 +6878,14 @@ class Application:
                 raise RuntimeError("Manual Control stepping is unavailable while the periodic scheduler is running.")
             with self._control_scheduler_future_lock:
                 current = self._control_manual_future
-                if current is not None and not current.done():
-                    raise RuntimeError("A manual Control cycle is already in flight.")
+                if current is not None:
+                    raise RuntimeError(
+                        "Collect the previous manual Control cycle result before submitting another cycle."
+                    )
+                if self._control_scheduler_future is not None:
+                    raise RuntimeError(
+                        "Collect the scheduled Control cycle result before manual stepping while paused."
+                    )
                 self._control_manual_cancel.clear()
                 future = self._control_scheduler_executor.submit(
                     self.advance_control_cycle,
