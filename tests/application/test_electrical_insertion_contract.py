@@ -851,3 +851,26 @@ def test_sld42_measurement_secondary_never_bypasses_ordinary_simple_wire_boundar
     assert EndpointCompatibility.domain(secondary) == "secondary"
     with pytest.raises(EndpointCompatibilityError, match="Measurement-secondary"):
         EndpointCompatibility.validate_pair(primary, secondary)
+
+
+def test_sld42_core_connection_matrix_exposes_primary_secondary_and_grounding_policy():
+    matrix = EndpointCompatibility.connection_matrix()
+
+    assert matrix["terminal_domains"]["breaker"]["from"] == "primary"
+    assert matrix["terminal_domains"]["disconnector"]["to"] == "primary"
+    assert matrix["terminal_domains"]["transformer"]["FROM"] == "primary"
+    assert matrix["terminal_domains"]["ct"]["P1"] == "primary"
+    assert matrix["terminal_domains"]["ct"]["S1"] == "secondary"
+    assert matrix["terminal_domains"]["pt"]["primary_a"] == "primary"
+    assert matrix["terminal_domains"]["pt"]["secondary_a"] == "secondary"
+    assert matrix["terminal_domains"]["cvt"]["H1"] == "primary"
+    assert matrix["terminal_domains"]["cvt"]["X1"] == "secondary"
+    assert matrix["terminal_domains"]["line"]["FROM"] == "primary"
+    assert matrix["terminal_domains"]["cable"]["TO"] == "primary"
+    assert matrix["simple_wire"]["measurement_secondary_terminal"] == "REJECT"
+    assert matrix["simple_wire"]["same_equipment_terminal_pair"] == "REJECT"
+    assert matrix["grounding"]["neutral_to_earth"] == "EXPLICIT_GROUND_ELECTRODE"
+    assert matrix["grounding"]["earth_node_to_reference"] == "EXPLICIT_EARTH_RETURN"
+    assert matrix["grounding"]["implicit_equipotential_earth"] == "REJECT"
+    with pytest.raises(TypeError):
+        matrix["simple_wire"]["measurement_secondary_terminal"] = "ALLOW"
