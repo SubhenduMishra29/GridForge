@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from .application import Application
+from .ct_transient_commands import CTTransientModelApplicationService
 from .power_flow_exchange import (
     PowerFlowExchangeCompositionError,
     build_initial_electrical_exchange_frame,
@@ -164,6 +165,7 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "CTTransientModelApplicationService",
     "SimulationSessionError",
     "SimulationSessionState",
     "SimulationSessionSnapshot",
