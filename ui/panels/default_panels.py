@@ -120,7 +120,12 @@ class ProjectPanelWidget(QWidget):
             return
         object_id = items[0].data(0, 32)
         if isinstance(object_id, str) and object_id.strip():
-            self._selection_manager.select_single(object_id)
+            # Explorer equipment identities are Core equipment IDs. Store them
+            # in the SLD NODE domain so the canvas resolves the matching
+            # presentation node by equipment_id, while the projection
+            # coordinator still reads the same flattened Core identity.
+            node_domain = getattr(self._selection_manager, "NODE", "node")
+            self._selection_manager.select_single(object_id, domain=node_domain)
             return
         # Group, project, document and workspace rows are navigation labels,
         # not selectable engineering identities. Restore the canonical tree
