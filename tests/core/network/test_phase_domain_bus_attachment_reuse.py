@@ -84,8 +84,7 @@ def test_phase_domain_branch_graph_reuses_explicit_bus_attachment_conductor_node
     assert len(matches) == 1
     assert matches[0].node_id == explicit.node_id
     assert any(
-        edge.from_node_id == "LINE-1"
-        or edge.to_node_id == "LINE-1"
+        explicit.node_id in {edge.from_node_id, edge.to_node_id}
         for edge in graph.connections
     )
 
