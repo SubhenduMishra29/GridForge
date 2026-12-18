@@ -406,8 +406,10 @@ class ProtectionZoneConfiguration:
             raise ValueError("topology_revision must be a non-negative integer.")
         if not isinstance(self.enabled, bool) or not isinstance(self.commissioned, bool):
             raise TypeError("enabled and commissioned must be booleans.")
-        if self.enabled and (not self.commissioned or not self.measurement_binding_ids):
-            raise ValueError("A protection zone cannot be enabled before commissioning with measurement boundaries.")
+        if self.commissioned and not self.measurement_binding_ids:
+            raise ValueError("A protection zone cannot be commissioned without measurement boundary bindings.")
+        if self.enabled and not self.commissioned:
+            raise ValueError("A protection zone cannot be enabled before commissioning.")
         if not isinstance(self.metadata, Mapping):
             raise TypeError("metadata must be a mapping.")
         detached = _thaw_value(self.metadata)
@@ -598,8 +600,8 @@ class ProtectionProjectConfiguration:
             missing = sorted(element_id for element_id, element in elements.items() if element is None)
             raise ValueError("Protection zone references unknown protection element(s): " + ", ".join(missing))
         configured_relays = {element.relay_id for element in elements.values() if element is not None}
-        if not set(zone.relay_ids).issubset(configured_relays):
-            raise ValueError("Protection zone relay membership does not match its configured Protection elements.")
+        if set(zone.relay_ids) != configured_relays:
+            raise ValueError("Protection zone relay membership must exactly match its configured Protection elements.")
         for binding_id in zone.measurement_binding_ids:
             binding = self._bindings.get(binding_id)
             if binding is None:
@@ -676,6 +678,9 @@ class ProtectionProjectConfiguration:
                     raise ValueError(
                         "Cannot change an input association while a canonical measurement binding references it."
                     )
+        for zone in self._zones.values():
+            if configuration.element_id in zone.protection_element_ids and configuration.relay_id not in zone.relay_ids:
+                raise ValueError("Cannot move a Protection element to another relay while a protection zone references it.")
         referenced = {
             binding_id for binding_id in self._residual_binding_ids(configuration)
         }
@@ -756,6 +761,12 @@ class ProtectionProjectConfiguration:
             and any(binding.binding_id in scheme.measurement_binding_ids for scheme in self._differential_schemes.values())
         ):
             raise ValueError("A differential scheme member must remain a current measurement binding.")
+        if any(
+            binding.binding_id in zone.measurement_binding_ids
+            and binding.protection_element_id not in zone.protection_element_ids
+            for zone in self._zones.values()
+        ):
+            raise ValueError("Cannot reassign a measurement binding outside its protection zone membership.")
         configuration = self.get(binding.protection_element_id)
         residual_source = (
             configuration.function_code in {"50N", "51N"}
