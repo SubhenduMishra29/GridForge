@@ -22162,7 +22162,7 @@ SLD reconnect — stale-state fence for undo (2026-12-18)
 - Source-level change only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
-### CT commissioning evidence — project-scoped record and lifecycle foundation (2026-12-18, reconciled to #1696 head ede609fa)
+### CT commissioning evidence — project-scoped record and lifecycle foundation (2026-12-18, reconciled to #1696 head 4201e83d)
 - Added immutable Application-owned `CTCommissioningEvidence` records for CT ratio, polarity, secondary-winding resistance, burden and excitation observations. Records retain CT/project identity, observed value/unit, acceptance criteria, instrument and calibration reference, performed timestamp, operator, review disposition and project revision. Accepted/rejected dispositions require reviewer identity and review timestamp; no test outcome or manufacturer limit is inferred.
 - Added an Application command-journal service and compare-and-swap evidence manager. Commands are fenced by active project activation identity, carry a command UUID, and participate in the shared transaction undo journal. Snapshot validation prevents a command from changing unrelated evidence identities.
 - Extended canonical project persistence with deterministic evidence serialization, strict field decoding, duplicate evidence-ID rejection and project-identity validation. Project activation and rollback restore the evidence register alongside CT transient configuration; project save includes the evidence snapshot.
@@ -22171,6 +22171,6 @@ SLD reconnect — stale-state fence for undo (2026-12-18)
 
 
 ### CT commissioning evidence reconciliation refresh — 2026-12-18
-- Rebased the five-file CT commissioning evidence contribution onto the latest authoritative #1696 integration head `8528308cb6d0908b5f8aa1b37b828f22ceb0d2a4`.
-- The single upstream commit since the prior base changes only `core/application/services/sld_service.py` (orphaned Simple Wire endpoint rebind prevalidation); no file overlap with this CT commissioning contribution was found.
-- Reconciliation refresh preserves the existing CT commissioning implementation and tests without importing or overwriting the upstream SLD service correction. Tests remain unexecuted; no runtime or CI acceptance is claimed.
+- Recreated the contribution from the latest authoritative #1696 head `4201e83d308e21da72f355473d03c4c4caa90488`, preserving all three intervening upstream SLD reconnect commits and their traceability entries.
+- Upstream changes are isolated to `core/application/services/sld_service.py` and the two traceability registers; the CT implementation paths do not overlap. The latest base's `Modification_Register.txt` entries were retained and the CT commissioning entry was reapplied.
+- The branch is 5 commits ahead and 0 behind the latest integration head. Nine focused tests are present but have not been executed; no CI/runtime acceptance is claimed.
