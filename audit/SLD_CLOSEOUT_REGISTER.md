@@ -209,3 +209,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added source-only Bus–Line–Bus and Bus–Cable–Bus branch replacement journeys, including canonical Core branch endpoints, SLD branch node and FROM/TO lead identities, branch audit and undo/redo.
 - Added first, middle and last segment selection/split coverage for a three-segment route; unselected route prefix and suffix are asserted preserved.
 - Tests remain unexecuted. No imports, CI/workflows, runtime, GUI or numerical checks performed.
+
+
+### SLD-42 engineering constraint — explicit Bus attachment conductor inventory
+- Bus–Breaker–Bus and Bus–Disconnector–Bus insertion cannot infer three-phase construction from Bus IDs or Simple Wire connectivity. The Application insertion service already fails closed unless both endpoint Bus attachments resolve to the same explicit A/B/C/N conductor-role set.
+- The new switching insertion journey fixtures register explicit A/B/C PhaseDomainConductorNode records at both Bus attachment identities before insertion. This preserves the V2 rule that Core physical conductor construction is explicit and avoids inventing phase paths.
+- The source journeys exercise first, middle and last route segments for Breaker, Disconnector and Transformer. No tests were executed.
