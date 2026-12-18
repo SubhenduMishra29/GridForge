@@ -21869,3 +21869,9 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Added an Application insertion preflight that rejects insertion when either selected connection endpoint is an existing CT/PT/CVT primary terminal. It emits `MULTI_INSTRUMENT_SERIES_NODE_UNSUPPORTED` before terminal connection, original-wire removal, or replacement-wire creation.
 - This is an intentional fail-closed guard, not completion of stacked instrumentation. Correct support requires a Core-owned explicit internal series-node/attachment contract and topology projection that preserves intermediate series nodes without treating them as shared Bus attachments.
 - No tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+### Core topology — reject collapsed primary instrument boundaries (2026-12-18)
+- Extended `TopologyManager` source validation to check the canonical primary terminal pair for each in-service CT (P1/P2), PT (primary_a/primary_b) and CVT (H1/H2).
+- If both primary terminals resolve to the same Bus, topology rebuild now fails with `EndpointCompatibilityError` rather than accepting a same-Bus primary path that can bypass the instrument's series impedance.
+- This Core guard also protects imported/reconstructed Networks that do not pass through the Application insertion preflight. It does not implement intermediate series nodes or stacked instrument insertion; that remains blocked until a distinct Core node/terminal attachment contract is implemented.
+- Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
