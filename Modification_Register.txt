@@ -21854,3 +21854,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Removed the insertion symbol centre from both preview polylines. The centre remains a placement coordinate and is no longer rendered as a conductor bend or intermediate wire point.
 - This aligns the live first/middle/last segment preview with the committed route geometry and avoids visually routing conductors through the equipment symbol centre.
 - Source correction only. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
+
+
+### SLD multiple-instrument feeder lineage — sequential insertion provenance (2026-12-18)
+- Corrected `SLDService` so inserting another CT/PT/CVT into either replacement Simple Wire preserves the original feeder connection identity and the ordered sequence of replaced connection IDs.
+- Each replacement SLD connection now carries `insertion_root_connection_id`, `insertion_lineage` and `insertion_depth`, while retaining `insertion_parent_connection_id` as the immediate parent for local reconciliation.
+- The inserted equipment SLD node stores the same lineage snapshot, allowing the Engineer Explorer/Inspector and later delete/reconnect/persistence work to trace each instrument back to the original feeder segment.
+- Existing documents without lineage metadata are upgraded in-memory from their available immediate parent/current connection identity; malformed lineage metadata fails closed before presentation mutation.
+- Source correction only. No tests, imports, CI/workflows, runtime, GUI, save/reopen or numerical checks executed.
