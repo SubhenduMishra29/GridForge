@@ -21902,3 +21902,9 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - This rejects dangling, branching, or cross-domain intermediate conductor nodes instead of accepting an unconstrained junction-like object. Inactive edges do not satisfy the required live incidence count.
 - This establishes a graph-level primitive invariant only. It does not yet create instrument primary nodes, map CT/PT/CVT terminals through the graph, or connect the phase-domain graph to the sequence-network solver.
 - No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### Phase-domain graph endpoint preflight ordering (2026-12-18)
+- Validate every PhaseDomainConnection endpoint identity against the frozen node index before running specialized INTERMEDIATE_CONDUCTOR incidence checks.
+- Malformed references now consistently raise the graph's declared ValueError validation failure instead of leaking an incidental KeyError from intermediate-neighbour lookup. General edge validation remains in place for all other connection invariants.
+- No topology semantics or accepted electrical paths were broadened. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
