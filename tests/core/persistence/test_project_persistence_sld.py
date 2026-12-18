@@ -607,3 +607,60 @@ def test_draft_network_rejects_malformed_persisted_activation_generation():
             project_id="PROJECT-001",
             activation_generation=1,
         )
+
+
+def test_repeated_project_save_reopen_preserves_endpoint_identity_and_route_geometry(tmp_path):
+    service = ProjectPersistenceService()
+    context = ProjectContext("PROJECT-001", "Identity and Route Round Trip", None)
+    path = tmp_path / "identity-route.gridforge"
+    document = SLDDocument(
+        document_id="SLD-IDENTITY-001",
+        name="Identity SLD",
+        project_id="PROJECT-001",
+    )
+    document.model.create_node("NODE-BUS-A", "BUS-001", 10.0, 20.0)
+    document.model.create_node("NODE-LINE", "LINE-001", 210.0, 20.0)
+    document.model.create_node("NODE-BUS-B", "BUS-002", 410.0, 20.0)
+    source_endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.EQUIPMENT,
+        node_id="NODE-BUS-A",
+        equipment_id="BUS-001",
+        terminal_role="attachment-0",
+    )
+    target_endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.EQUIPMENT,
+        node_id="NODE-LINE",
+        equipment_id="LINE-001",
+        terminal_role="FROM",
+    )
+    bends = ((80.0, 20.0), (80.0, 95.0), (170.0, 95.0))
+    document.model.create_connection(
+        "WIRE-IDENTITY-001",
+        "NODE-BUS-A",
+        "NODE-LINE",
+        source_endpoint=source_endpoint,
+        target_endpoint=target_endpoint,
+        route=SLDRoute("orthogonal", "engineer", bends),
+        properties={
+            "core_connection_id": "CORE-WIRE-001",
+            "connection_kind": "SIMPLE_WIRE",
+            "presentation_owner": "projection",
+        },
+    )
+    service.save(context, _network(), document.to_dict(), path)
+    first = SLDDocument.from_dict(service.load(path).presentation)
+    first_connection = first.model.get_connection("WIRE-IDENTITY-001")
+    assert first_connection.source_endpoint == source_endpoint
+    assert first_connection.target_endpoint == target_endpoint
+    assert first_connection.route.points == bends
+    assert first.model.get_node("NODE-BUS-A").equipment_id == "BUS-001"
+    assert first.model.get_node("NODE-LINE").equipment_id == "LINE-001"
+
+    service.save(context, _network(), first.to_dict(), path)
+    second = SLDDocument.from_dict(service.load(path).presentation)
+    second_connection = second.model.get_connection("WIRE-IDENTITY-001")
+    assert second_connection.source_endpoint == source_endpoint
+    assert second_connection.target_endpoint == target_endpoint
+    assert second_connection.route.points == bends
+    assert second_connection.properties["core_connection_id"] == "CORE-WIRE-001"
+    assert second.model.get_node("NODE-LINE").equipment_id == "LINE-001"
