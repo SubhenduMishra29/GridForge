@@ -6402,6 +6402,13 @@ class Application:
         # commands must not mutate switching state between permissive evaluation
         # and the resulting canonical switching command(s).
         with self._execution_lock:
+            if (
+                self._control_scheduler_state == "running"
+                and not self._control_scheduler_cycle_in_flight
+            ):
+                raise RuntimeError(
+                    "The periodic Control scheduler owns cycle execution; stop or pause it before manual execution."
+                )
             lifecycle = self.project_lifecycle
             active_context = lifecycle.context
             if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
