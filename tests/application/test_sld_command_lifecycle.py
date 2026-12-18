@@ -2139,7 +2139,9 @@ def test_connected_bus_selection_delete_is_dependency_closed_and_one_project_und
     assert document.model.get_connection_optional(
         "sld-wire-wire-delete-connected-bus"
     ) is None
-    assert application.undo_count(scope_kind="project") == 1
+    assert application._command_manager.undo_count(
+        scope_key=application._history_scope_key("project")
+    ) == 1
 
     undone = application.undo(scope_kind="project")
     assert undone is not None and undone.success
