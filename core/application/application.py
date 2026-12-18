@@ -760,7 +760,9 @@ class Application:
         if configuration is not self._control_service.configuration:
             raise ValueError("Signal mapping must be validated against the active Control configuration.")
         records = {record.component_id: record.component for record in configuration.program.engine.records()}
-        action_ids = {binding.control_id for binding in configuration.action_bindings}
+        action_bindings = {binding.control_id: binding for binding in configuration.action_bindings}
+        action_ids = set(action_bindings)
+        interlock_input_destinations: dict[tuple[str, str], str] = {}
         for binding in mapping.bindings:
             source = binding.source
             destination = binding.destination
@@ -814,6 +816,17 @@ class Application:
                 raise ValueError(f"Signal mapping destination component {destination.component_id!r} does not exist.")
             if destination.control_id not in action_ids:
                 raise ValueError(f"Signal mapping control/action identity {destination.control_id!r} does not exist.")
+            action_binding = action_bindings[destination.control_id]
+            if action_binding.interlock_id is not None:
+                destination_key = (destination.control_id, destination.input_name)
+                previous_component = interlock_input_destinations.get(destination_key)
+                if previous_component is not None and previous_component != destination.component_id:
+                    raise ValueError(
+                        f"Interlock input {destination.input_name!r} for action "
+                        f"{destination.control_id!r} is mapped from multiple Control components "
+                        f"({previous_component!r}, {destination.component_id!r}); the interlock input identity is ambiguous."
+                    )
+                interlock_input_destinations[destination_key] = destination.component_id
             input_definition = next(
                 (item for item in component.input_definition() if item.name == destination.input_name),
                 None,
