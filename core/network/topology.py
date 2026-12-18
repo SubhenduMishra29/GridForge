@@ -154,7 +154,18 @@ class TopologyManager:
                 for role in roles
             )
             bus_ids = tuple(item.attached_bus_id for item in primary_boundaries)
-            if all(bus_id is not None for bus_id in bus_ids) and str(bus_ids[0]) == str(bus_ids[1]):
+            if any(bus_id is None for bus_id in bus_ids):
+                unresolved = tuple(
+                    role for role, bus_id in zip(roles, bus_ids) if bus_id is None
+                )
+                raise EndpointCompatibilityError(
+                    f"In-service {type(instrument).__name__} '{instrument.id}' has unresolved primary terminal attachment(s) {unresolved!r}; topology rebuild is rejected until both sides of its series boundary are connected."
+                )
+            if any(str(bus_id) not in active_bus_ids for bus_id in bus_ids):
+                raise EndpointCompatibilityError(
+                    f"In-service {type(instrument).__name__} '{instrument.id}' primary terminals resolve outside the active Bus set."
+                )
+            if str(bus_ids[0]) == str(bus_ids[1]):
                 raise EndpointCompatibilityError(
                     f"{type(instrument).__name__} '{instrument.id}' primary terminals {roles[0]!r} and {roles[1]!r} resolve to the same Bus '{bus_ids[0]}'. A primary series instrument cannot be represented as a zero-length same-Bus connection; topology rebuild is rejected to prevent impedance bypass."
                 )
