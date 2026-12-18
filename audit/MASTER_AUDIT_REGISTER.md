@@ -2004,3 +2004,12 @@ The `QEvent` dependency is imported through `ui.core.qt`, and `QEvent` is export
 Static inspection supports the pending-state checks, geometry guard, flag-clear ordering, editor show/resize retry path, nested-splitter event filter, Qt-boundary export, and retained targeted/maximize-restore sizing logic. This does not establish actual Qt event ordering or rendered visual results. Initial sizing after visibility, nested-splitter realization, preservation of user-adjusted positions, and maximize/restore behavior remain runtime verification criteria. UI Batch 1 is not declared fully closed until those criteria are verified separately.
 
 **Change boundary:** no production source changes were made for this register reconciliation.
+
+
+## 2026-12-18 — GF-MASTER-0123 Control diagnostic navigation identity and project-scope correction
+
+| Master ID | Finding | Severity | Status | Resolution evidence |
+|---|---|---|---|---|
+| GF-MASTER-0123 | Control diagnostic navigation did not fully validate action/interlock/component/input/source identity and project-scoped read-model ownership | HIGH | CORRECTED — VERIFICATION DEFERRED | `core/application/control_diagnostic_navigation.py` resolves exact Control action, component, interlock, input and four-part source identities with distinct resolved/missing/partial/ambiguous outcomes; `Application.resolve_control_diagnostic_navigation()` validates active project/read-model identity under the execution lock; `ui/control/control_workspace.py` rechecks project/read-model/activation generation before SelectionManager selection and presents matched input/source evidence. |
+
+**Verification boundary:** source inspection and GitHub fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run. This finding is not closed and no issue was closed.
