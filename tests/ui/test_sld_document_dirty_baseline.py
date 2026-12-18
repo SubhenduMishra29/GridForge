@@ -85,3 +85,20 @@ def test_reconciling_a_different_sld_document_does_not_carry_local_view_dirty():
 
     assert state.active_document_id == replacement.document_id
     assert state.local_view_dirty is False
+
+
+def test_failed_document_replacement_keeps_existing_local_view_dirty_state():
+    original = SLDDocument("PROJECT:sld", project_id="PROJECT")
+    replacement = SLDDocument("PROJECT:sld", project_id="PROJECT")
+    controller, lifecycle, _application, state = _controller(original)
+
+    def fail_replacement(_document):
+        raise RuntimeError("simulated workspace replacement failure")
+
+    lifecycle.replace_document = fail_replacement
+    import pytest
+    with pytest.raises(RuntimeError, match="simulated workspace replacement failure"):
+        controller.replace_document(replacement)
+
+    assert lifecycle.documents.active_document is original
+    assert state.local_view_dirty is True
