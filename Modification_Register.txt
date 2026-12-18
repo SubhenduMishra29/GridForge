@@ -22106,3 +22106,10 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - `ProjectHierarchyProjection.dispose()` now invokes the panel's optional `unbind_selection_manager()` before clearing hierarchy state.
 - This closes the composition-lifecycle leak where the Explorer's canonical SelectionManager signal subscription could outlive the projection coordinator. The widget no longer retains a stale selection authority after projection disposal; existing panels without the optional API remain compatible.
 - Source-level lifecycle correction only. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+
+### CT commissioning evidence — project-scoped record and lifecycle foundation (2026-12-18)
+- Added immutable Application-owned `CTCommissioningEvidence` records for explicit CT ratio, polarity, winding-resistance, burden and excitation observations. Each record captures its CT/project identity, observed value and unit, acceptance criteria, test instrument and calibration reference, performed timestamp, operator, review disposition and project revision. Accepted/rejected dispositions require reviewer identity and review timestamp; no test outcome or manufacturer limit is inferred.
+- Added an Application command-journal service and compare-and-swap evidence manager. Commands are fenced by active project activation identity and participate in the shared transaction undo journal.
+- Extended canonical project persistence with deterministic evidence serialization, strict field decoding, duplicate evidence-ID rejection and project-identity validation. Project activation and rollback restore the evidence register alongside CT transient configuration; project save includes the evidence snapshot.
+- Added focused contract/codec tests. Tests, import checks, full project-package round trip, application undo/redo, activation rollback, CI and GUI acceptance have not yet been executed. This is a foundation only; CT commissioning measurement capture, instrument calibration-source verification, CT equipment identity binding, approval policy and end-to-end protection provenance remain open.
