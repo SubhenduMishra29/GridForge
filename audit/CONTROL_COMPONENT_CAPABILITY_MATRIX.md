@@ -21,7 +21,7 @@ The headless `control_component_capability_matrix()` API emits the authoritative
 | sr_latch | latch | LogicSRLatch | Fixed SR mode | Yes | LatchItem | Signal/action mapping |
 | rs_latch | latch | LogicRSLatch | Fixed RS mode | Yes | LatchItem | Signal/action mapping |
 | and_gate | and_gate | ANDGate | None | Yes | ANDGateItem | Signal/action mapping |
-| or_gate | or_gate | ORGate | None | Yes | ORGateItem | ORGateItem | Signal/action mapping |
+| or_gate | or_gate | ORGate | None | Yes | ORGateItem | Signal/action mapping |
 | not_gate | not_gate | NOTGate | None | Yes | NOTGateItem | Signal/action mapping |
 | xor_gate | xor_gate | XORGate | None | Yes | XORGateItem | Signal/action mapping |
 | interlock | interlock | LogicInterlock | condition_count (default 1) | Yes | InterlockItem | Signal/action mapping |
