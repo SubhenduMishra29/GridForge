@@ -1889,3 +1889,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Added archived CSV report export with execution/revision/integrity metadata, winding comparison status, electrode provenance/impedance/current/voltage-drop, return-segment identity/endpoints/provenance/impedance/current/voltage-drop, reconciliation residuals, local earth-node KCL evidence and only the deltas permitted by SLD-37's comparison basis gates.
 - CSV preserves full evidence JSON alongside tabular fields. Mismatched or missing evidence remains labelled and no missing delta is represented as zero. Source-only regression coverage added; unexecuted.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. PR #1696 remains Draft; main is untouched.
+
+
+### SLD-39 — Transformer earth-return structural comparison (2026-12-18)
+- Archive comparison now separates winding identity, grounding-electrode configuration, return-path topology and return-path provenance/impedance configuration from operating-point values.
+- Structural differences are explicit in the comparison read model and CSV winding summary; operating deltas are emitted only when executions are eligible, winding evidence is reconciled, and all physical/configuration signatures are identical.
+- Projection presents structural status/flags separately from RIGHT-minus-LEFT operating deltas while retaining both sides' evidence, residuals and earth-node KCL.
+- Source-only regression coverage added for electrode source/impedance changes, return topology changes, return impedance changes and operating changes on an unchanged basis. Tests are unexecuted; no numerical, runtime or GUI acceptance is claimed.
