@@ -241,3 +241,12 @@ Historical references to `madhuri196mishra-cpu/GridForge`, `pandaraseswari03-col
 | GF-MASTER-0123 | CORRECTED — VERIFICATION DEFERRED | Control diagnostic navigation validates active project/read-model identity, action/interlock linkage, component IDs, exact input names and four-part engineering source identities; UI rechecks activation generation before canonical selection. |
 
 GF-MASTER-0123 is the next available current master finding after GF-MASTER-0122. It remains open for later acceptance/verification; no issue closure or merge is implied.
+
+
+## 2026-12-18 — GF-MASTER-0124
+
+| ID | Current status | Evidence |
+|---|---|---|
+| GF-MASTER-0124 | OPEN — ARCHITECTURE REQUIRED | Control cycle executes synchronously on the UI thread under Application lock; Stop rejects in-flight cycles; ApplicationEventBus invokes Qt projection callbacks synchronously. A safe worker/cancellation path requires queued UI event delivery and preserved evaluate-to-dispatch atomicity. |
+
+GF-MASTER-0124 is the next master finding after GF-MASTER-0123. It remains open pending a bounded CTL-11 architecture implementation.
