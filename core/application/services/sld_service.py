@@ -2745,6 +2745,35 @@ class SLDService:
                 f"{presentation_id!r}."
             )
         properties = connection.properties
+        raw_lineage = properties.get("insertion_lineage")
+        if raw_lineage is not None:
+            if (
+                not isinstance(raw_lineage, (tuple, list))
+                or not raw_lineage
+                or not all(isinstance(item, str) and item.strip() for item in raw_lineage)
+                or len({item.strip() for item in raw_lineage}) != len(raw_lineage)
+            ):
+                raise ValueError(
+                    "Cannot rebind orphaned Simple Wire presentation: insertion ancestry is malformed."
+                )
+            lineage = [item.strip() for item in raw_lineage]
+            root = properties.get("insertion_root_connection_id")
+            depth = properties.get("insertion_depth")
+            parent = properties.get("insertion_parent_connection_id")
+            if (
+                not isinstance(root, str)
+                or not root.strip()
+                or lineage[0] != root.strip()
+                or isinstance(depth, bool)
+                or not isinstance(depth, int)
+                or depth != len(lineage)
+                or not isinstance(parent, str)
+                or not parent.strip()
+                or parent.strip() != lineage[-1]
+            ):
+                raise ValueError(
+                    "Cannot rebind orphaned Simple Wire presentation: insertion ancestry metadata disagrees."
+                )
 
         source_node_id = str(source_endpoint.get("node_id", ""))
         target_node_id = str(target_endpoint.get("node_id", ""))
