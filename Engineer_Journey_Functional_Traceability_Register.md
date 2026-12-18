@@ -2172,3 +2172,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Static source updates and fetch-back only. No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip were run; interactive acceptance remains pending.
 
 - CT Inspector lifecycle refinement: refresh on project activation/closure and disable authoring without an active project, preventing stale model display across project transitions.
+
+
+### Reconnect journey — committed-wire projection refresh resilience (2026-12-18)
+- Committed Simple Wire reconnect now retries the SLD projection refresh once after the Application command has succeeded and the new Core endpoints have been read back and verified.
+- This retry cannot repeat the connectivity mutation. A persistent refresh failure remains explicitly reported as a committed Core change requiring presentation reconciliation; it is not reported as a rejected reconnect.
+- This is a source-level reliability improvement, not proof of the full reconnect engineer journey. Route preservation, undo/redo, save/reopen and interactive canvas acceptance remain open. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
