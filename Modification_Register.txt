@@ -22154,3 +22154,9 @@ SLD reconnect — prevalidate both orphaned-wire endpoints atomically (2026-12-1
 - `rebind_orphaned_simple_wire` now parses both restored endpoint descriptors and verifies each parsed endpoint retains its corresponding preserved SLD node identity, with distinct source/target nodes, before recording undo or mutating the presentation connection.
 - This prevents a malformed target descriptor from leaving the source endpoint partially rebound if the caller handles the error within a larger transaction. The existing full endpoint identity, canonical presentation ID, and insertion-ancestry checks remain in force.
 - Source-level change only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+SLD reconnect — stale-state fence for undo (2026-12-18)
+- Orphaned Simple Wire rebind now captures the complete post-rebind connection snapshot. Its transaction inverse verifies the same canonical connection object is still present and that its complete state (including route, endpoints, layer and properties) is unchanged before restoring the pre-rebind endpoints/properties.
+- If a later or out-of-order edit has changed the connection, undo fails closed instead of overwriting newer route or presentation work. This preserves route state and identity under normal command-history ordering while protecting against stale inverse execution.
+- Source-level change only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
