@@ -1,0 +1,1495 @@
+# ============================================================
+# File: core/persistence/project_persistence.py
+# GridForge V2 — Project Persistence Service
+# Author: Subhendu Mishra
+# ============================================================
+
+"""Canonical ``.gridforge`` project loader/saver."""
+
+from __future__ import annotations
+# Author: Subhendu Mishra
+
+import json
+import os
+import math
+import shutil
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
+from core.application.project import ProjectContext
+from core.application.configuration_review import ConfigurationReviewRecord
+from core.application.ct_commissioning import CTCommissioningEvidence
+from core.application.revision import ProjectRevision
+from core.application.study import StudyCaseDefinition
+from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
+from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
+from core.analysis.transient_stability import TransientStabilityStudyConfiguration
+from core.model.conductor import ConductorThermalEnvironment
+from core.solver.short_circuit.fault_types import FaultType
+from core.application.control_signal_mapping import ControlSignalMapping
+from core.application.draft import DraftNetwork, DraftNetworkCollection
+from core.control.configuration import ControlConfiguration
+from core.network import Network
+from core.protection.project_configuration import ProtectionProjectConfiguration, ProtectionProjectConfigurationSnapshot
+from core.application.services.validation_service import ValidationService, ValidationSeverity
+
+from .network_serializer import deserialize_network, serialize_network
+from .instrument_wiring_serializer import (
+    deserialize_instrumentation_wiring,
+    serialize_instrumentation_wiring,
+)
+from .temperature_instrument_serializer import (
+    deserialize_temperature_instruments,
+    serialize_temperature_instruments,
+)
+from .acquisition_profile_serializer import (
+    deserialize_acquisition_profiles,
+    serialize_acquisition_profiles,
+)
+from core.model.temperature_instrument import TemperatureInstrumentInventory
+from core.model.instrument_wiring import InstrumentationWiringInventory
+from core.measurement.ct_saturation import CTExcitationPoint, CTTransientModel
+from .migration import ProjectPersistenceMigration, ProjectMigrationError, SLDMigrationError, validate_canonical_sld
+from .project_package import (
+    MANIFEST_NAME,
+    PACKAGE_VERSION,
+    PROJECT_SCHEMA_VERSION,
+    PRESENTATION_SCHEMA_VERSION,
+    SLD_SCHEMA_VERSION,
+    CORE_SERIALIZATION_VERSION,
+    CONNECTIVITY_SERIALIZATION_VERSION,
+    manifest_path,
+    normalize_package_path,
+    project_path,
+)
+
+
+@dataclass(frozen=True)
+class LoadedProject:
+    """Explicit in-memory representation of a loaded project package."""
+    context: ProjectContext
+    network: Network
+    presentation: Mapping[str, Any] | None = None
+    presentation_collection: Mapping[str, Any] | None = None
+    dynamic_models: tuple[DynamicMachineModelAssociation, ...] = ()
+    protection_configuration: ProtectionProjectConfiguration | None = None
+    measurement_definitions: tuple[Mapping[str, Any], ...] = ()
+    control_configuration: ControlConfiguration | None = None
+    draft_network: DraftNetwork | None = None
+    draft_network_collection: DraftNetworkCollection | None = None
+    protection_presentation: Mapping[str, Any] | None = None
+    control_signal_mapping: ControlSignalMapping | None = None
+    study_cases: tuple[StudyCaseDefinition, ...] = ()
+    instrumentation_wiring: InstrumentationWiringInventory = InstrumentationWiringInventory()
+    temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
+    configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
+    acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    ct_transient_models: tuple[CTTransientModel, ...] = ()
+    ct_commissioning_evidence: tuple[CTCommissioningEvidence, ...] = ()
+
+
+def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build a JSON object while rejecting repeated member names at every depth."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object member {key!r}")
+        result[key] = value
+    return result
+
+
+class ProjectPersistenceError(RuntimeError):
+    """Raised when a project package is invalid or cannot be persisted."""
+
+
+class ProjectPersistenceService:
+    """Load and save the canonical GridForge engineering project package.
+
+    The temporary-directory replacement strategy writes a complete candidate
+    package before installation. An interrupted directory replacement leaves
+    the previous package in a recoverable sibling backup; load-time recovery
+    restores that checkpoint before parsing. File contents are fsync'd before
+    replacement. Directory-entry durability remains platform-specific.
+    """
+
+    def __init__(self, migration: ProjectPersistenceMigration | None = None) -> None:
+        self._migration = migration or ProjectPersistenceMigration()
+
+    def load(self, path: str | Path) -> LoadedProject:
+        package = normalize_package_path(path)
+        self._recover_interrupted_save(package)
+        if not package.is_dir():
+            raise ProjectPersistenceError(f"Project package does not exist: {package}")
+        manifest = self._read_json(manifest_path(package))
+        package_version = manifest.get("package_version")
+        if package_version != PACKAGE_VERSION:
+            raise ProjectPersistenceError(
+                f"Unsupported GridForge package version: {package_version!r}; "
+                f"supported package version is {PACKAGE_VERSION}."
+            )
+        if manifest.get("format") != "GridForgeProject":
+            raise ProjectPersistenceError("Invalid GridForge project manifest.")
+
+        raw_project = self._read_json(project_path(package))
+        try:
+            project = self._migration.migrate_project(raw_project)
+            self._validate_canonical_project_data(project)
+        except (ProjectMigrationError, SLDMigrationError, TypeError, ValueError) as exc:
+            raise ProjectPersistenceError(f"Project migration/validation failed: {exc}") from exc
+
+        context_data = project["project"]
+        project_id, name = context_data["project_id"], context_data["name"]
+        try:
+            network = deserialize_network(project["network"])
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Network: {exc}") from exc
+
+        presentation_collection = self._normalize_presentation_collection(
+            project["presentations"], project_id
+        )
+        active_id = presentation_collection["active_document_id"]
+        documents = presentation_collection["documents"]
+        presentation = next(
+            (item for item in documents if item["document_id"] == active_id),
+            documents[0] if documents else None,
+        )
+        try:
+            dynamic_models = tuple(
+                DynamicMachineModelAssociation.from_dict(item, project_id=project_id)
+                for item in project["dynamic_models"]
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid dynamic machine model association: {exc}") from exc
+
+        measurement_definitions = project["measurement"]["channels"]
+        document_ids = tuple(
+            str(item.get("document_id", "")).strip()
+            for item in presentation_collection.get("documents", ())
+            if isinstance(item, Mapping) and item.get("document_id")
+        )
+        default_document_id = f"{project_id}:sld"
+        if not document_ids:
+            document_ids = (default_document_id,)
+        active_document_id = presentation_collection.get("active_document_id") or document_ids[0]
+        draft_collection_data = project.get("draft_networks")
+        legacy_draft_data = project.get("draft_network")
+        try:
+            if draft_collection_data is not None and legacy_draft_data is not None:
+                raise ValueError("Project cannot contain both draft_networks and legacy draft_network.")
+            draft_network_collection = DraftNetworkCollection.from_dict(
+                draft_collection_data if draft_collection_data is not None else legacy_draft_data,
+                project_id=project_id,
+                activation_generation=1,
+                document_ids=document_ids,
+                legacy_document_id=active_document_id,
+            )
+            active_draft = draft_network_collection.get(active_document_id)
+            draft_network = active_draft or DraftNetwork.empty(project_id, 1)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted DraftNetworkCollection: {exc}") from exc
+
+        control_data = project.get("control")
+        try:
+            control_configuration = (
+                ControlConfiguration.from_dict(control_data)
+                if control_data is not None else ControlConfiguration.empty(project_id)
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid Control configuration: {exc}") from exc
+        if control_configuration.project_id != project_id:
+            raise ProjectPersistenceError("Control configuration project_id does not match project metadata.")
+        control_configuration.validate()
+
+        mapping_data = project.get("control_signal_mapping")
+        try:
+            control_signal_mapping = (
+                ControlSignalMapping.from_dict(mapping_data)
+                if mapping_data is not None else None
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid Control signal mapping: {exc}") from exc
+
+        protection_data = project.get("protection")
+        protection_presentation = project.get("protection_presentation")
+        protection_configuration = None
+        if protection_data is not None:
+            try:
+                protection_configuration = ProtectionProjectConfiguration.from_dict(protection_data)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid protection configuration: {exc}") from exc
+
+        try:
+            study_cases = tuple(
+                self._deserialize_study_case(item, project_id=project_id, network=network)
+                for item in project.get("study_cases", [])
+            )
+        except (TypeError, ValueError, KeyError, ProjectPersistenceError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Study Case definition: {exc}") from exc
+        if len({case.study_id for case in study_cases}) != len(study_cases):
+            raise ProjectPersistenceError("Persisted Study Cases contain duplicate study identities.")
+
+        try:
+            instrumentation_wiring = deserialize_instrumentation_wiring(project["instrumentation_wiring"])
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted instrumentation wiring inventory: {exc}") from exc
+        try:
+            temperature_instruments = deserialize_temperature_instruments(project["temperature_instruments"])
+            self._validate_temperature_instrument_channels(temperature_instruments, measurement_definitions)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted temperature instrument inventory: {exc}") from exc
+
+        try:
+            acquisition_profile_data = deserialize_acquisition_profiles(project["acquisition_profiles"])
+            self._validate_acquisition_profile_channels(
+                acquisition_profile_data["profiles"], measurement_definitions
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted acquisition profiles: {exc}") from exc
+
+        try:
+            configuration_reviews = tuple(
+                ConfigurationReviewRecord.from_dict(item)
+                for item in project.get("configuration_reviews", [])
+            )
+            if any(item.project_id != project_id for item in configuration_reviews):
+                raise ValueError("Configuration review record belongs to a different project.")
+            record_ids = [item.record_id for item in configuration_reviews]
+            element_ids = [item.element_id for item in configuration_reviews]
+            if len(record_ids) != len(set(record_ids)) or len(element_ids) != len(set(element_ids)):
+                raise ValueError("Configuration review register contains duplicate record or element identities.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted configuration review register: {exc}") from exc
+
+        context = ProjectContext(project_id=project_id, name=name, path=package)
+        self._validate_project_state(
+            context, network, presentation, presentation_collection,
+            dynamic_models, protection_configuration, control_configuration,
+            measurement_definitions,
+        )
+        return LoadedProject(
+            context=context,
+            network=network,
+            presentation=presentation,
+            presentation_collection=presentation_collection,
+            dynamic_models=dynamic_models,
+            protection_configuration=protection_configuration,
+            measurement_definitions=tuple(dict(item) for item in measurement_definitions),
+            control_configuration=control_configuration,
+            control_signal_mapping=control_signal_mapping,
+            draft_network=draft_network,
+            draft_network_collection=draft_network_collection,
+            protection_presentation=protection_presentation,
+            study_cases=study_cases,
+            instrumentation_wiring=instrumentation_wiring,
+            temperature_instruments=temperature_instruments,
+            configuration_reviews=configuration_reviews,
+            acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
+            ct_transient_models=self._deserialize_ct_transient_models(
+                project.get("ct_transient_models", [])
+            ),
+            ct_commissioning_evidence=self._deserialize_ct_commissioning_evidence(
+                project.get("ct_commissioning_evidence", []), project_id
+            ),
+        )
+
+    def save(self, context: ProjectContext, network: Network,
+             presentation: Mapping[str, Any] | str | Path | None = None,
+             path: str | Path | None = None,
+             *, dynamic_models: Sequence[DynamicMachineModelAssociation] = (),
+             protection_configuration: ProtectionProjectConfigurationSnapshot | None = None,
+             measurement_definitions: Sequence[Mapping[str, Any]] = (),
+             control_configuration: ControlConfiguration | None = None,
+             control_signal_mapping: ControlSignalMapping | None = None,
+             draft_network: DraftNetwork | None = None,
+             draft_network_collection: DraftNetworkCollection | None = None,
+             protection_presentation: Mapping[str, Any] | None = None,
+             presentation_collection: Mapping[str, Any] | None = None,
+             study_cases: Sequence[StudyCaseDefinition] = (),
+             instrumentation_wiring: InstrumentationWiringInventory | None = None,
+             temperature_instruments: TemperatureInstrumentInventory | None = None,
+             configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
+             acquisition_profiles: Sequence[Mapping[str, Any]] = (),
+             ct_transient_models: Sequence[CTTransientModel] = (),
+             ct_commissioning_evidence: Sequence[CTCommissioningEvidence] = ()) -> None:
+        if path is None:
+            path = presentation
+            presentation = None
+        if path is None:
+            raise TypeError("path is required.")
+        if not isinstance(context, ProjectContext):
+            raise TypeError("context must be a ProjectContext.")
+        if not isinstance(network, Network):
+            raise TypeError("network must be a Network.")
+        if draft_network is not None and draft_network_collection is not None:
+            raise TypeError("Pass draft_network_collection or legacy draft_network, not both.")
+        if draft_network is not None:
+            if not isinstance(draft_network, DraftNetwork):
+                raise TypeError("draft_network must be DraftNetwork or None.")
+            if draft_network.project_id != context.project_id:
+                raise ProjectPersistenceError("DraftNetwork project_id does not match the project.")
+        if draft_network_collection is not None:
+            if not isinstance(draft_network_collection, DraftNetworkCollection):
+                raise TypeError("draft_network_collection must be DraftNetworkCollection or None.")
+            if draft_network_collection.project_id != context.project_id:
+                raise ProjectPersistenceError("DraftNetworkCollection project_id does not match the project.")
+        if not isinstance(configuration_reviews, Sequence) or any(
+            not isinstance(item, ConfigurationReviewRecord) for item in configuration_reviews
+        ):
+            raise TypeError("configuration_reviews must be a sequence of ConfigurationReviewRecord values.")
+        if any(item.project_id != context.project_id for item in configuration_reviews):
+            raise ProjectPersistenceError("configuration_reviews contains a record for a different project.")
+        review_record_ids = [item.record_id for item in configuration_reviews]
+        review_element_ids = [item.element_id for item in configuration_reviews]
+        if len(review_record_ids) != len(set(review_record_ids)) or len(review_element_ids) != len(set(review_element_ids)):
+            raise ProjectPersistenceError("configuration_reviews contains duplicate record or element identities.")
+        if not isinstance(ct_commissioning_evidence, Sequence) or isinstance(ct_commissioning_evidence, (str, bytes)) or any(
+            not isinstance(item, CTCommissioningEvidence) for item in ct_commissioning_evidence
+        ):
+            raise TypeError("ct_commissioning_evidence must be a sequence of CTCommissioningEvidence values.")
+        if any(item.project_id != context.project_id for item in ct_commissioning_evidence):
+            raise ProjectPersistenceError("ct_commissioning_evidence contains evidence for a different project.")
+        evidence_ids = [item.evidence_id for item in ct_commissioning_evidence]
+        if len(evidence_ids) != len(set(evidence_ids)):
+            raise ProjectPersistenceError("ct_commissioning_evidence contains duplicate evidence identities.")
+        if presentation is not None and not isinstance(presentation, Mapping):
+            raise TypeError("presentation must be a mapping or None.")
+        if presentation_collection is not None and not isinstance(presentation_collection, Mapping):
+            raise TypeError("presentation_collection must be a mapping or None.")
+        if protection_presentation is not None and not isinstance(protection_presentation, Mapping):
+            raise TypeError("protection_presentation must be a mapping or None.")
+        if not isinstance(dynamic_models, Sequence):
+            raise TypeError("dynamic_models must be a sequence.")
+        if any(not isinstance(item, DynamicMachineModelAssociation) for item in dynamic_models):
+            raise TypeError("dynamic_models contains an invalid association.")
+        if any(item.project_id != context.project_id for item in dynamic_models):
+            raise ProjectPersistenceError("dynamic_models contains an association for a different project.")
+        if len({(item.project_id, item.activation_generation) for item in dynamic_models}) > 1:
+            raise ProjectPersistenceError("dynamic_models contains mixed project-generation provenance.")
+        protection_snapshot = protection_configuration
+        if protection_snapshot is not None:
+            if not isinstance(protection_snapshot, ProtectionProjectConfigurationSnapshot):
+                raise TypeError("protection_configuration must be an immutable ProtectionProjectConfigurationSnapshot or None.")
+            if protection_snapshot.project_id != context.project_id:
+                raise ProjectPersistenceError("Protection snapshot project_id does not match the project.")
+            # Rehydrate only the detached snapshot payload for cross-domain
+            # validation. Never serialize or inspect the live aggregate here.
+            try:
+                protection_configuration = ProtectionProjectConfiguration.from_dict(protection_snapshot.to_dict())
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid Protection snapshot payload: {exc}") from exc
+        if not isinstance(measurement_definitions, Sequence) or any(
+            not isinstance(item, Mapping) for item in measurement_definitions
+        ):
+            raise TypeError("measurement_definitions must be a sequence of mappings.")
+        if control_configuration is not None:
+            if not isinstance(control_configuration, ControlConfiguration):
+                raise TypeError("control_configuration must be ControlConfiguration or None.")
+            if control_configuration.project_id != context.project_id:
+                raise ProjectPersistenceError("Control configuration project_id does not match the project.")
+            control_configuration.validate()
+        if control_signal_mapping is not None and not isinstance(control_signal_mapping, ControlSignalMapping):
+            raise TypeError("control_signal_mapping must be ControlSignalMapping or None.")
+        if instrumentation_wiring is not None and not isinstance(instrumentation_wiring, InstrumentationWiringInventory):
+            raise TypeError("instrumentation_wiring must be an InstrumentationWiringInventory or None.")
+        if instrumentation_wiring is None:
+            instrumentation_wiring = InstrumentationWiringInventory()
+        if temperature_instruments is not None and not isinstance(temperature_instruments, TemperatureInstrumentInventory):
+            raise TypeError("temperature_instruments must be a TemperatureInstrumentInventory or None.")
+        if temperature_instruments is None:
+            temperature_instruments = TemperatureInstrumentInventory()
+        if not isinstance(study_cases, Sequence) or any(
+            not isinstance(item, StudyCaseDefinition) for item in study_cases
+        ):
+            raise TypeError("study_cases must be a sequence of StudyCaseDefinition values.")
+        if any(item.project_id != context.project_id for item in study_cases):
+            raise ProjectPersistenceError("study_cases contains a definition for a different project.")
+        if len({item.study_id for item in study_cases}) != len(study_cases):
+            raise ProjectPersistenceError("study_cases contains duplicate study identities.")
+
+        self._validate_temperature_instrument_channels(temperature_instruments, measurement_definitions)
+        try:
+            acquisition_profile_data = serialize_acquisition_profiles(acquisition_profiles)
+            self._validate_acquisition_profile_channels(
+                acquisition_profile_data["profiles"], measurement_definitions
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid acquisition profiles: {exc}") from exc
+
+        target = normalize_package_path(path)
+        parent = target.parent
+        parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if network.topology_dirty:
+                network.rebuild_topology()
+            network.validate()
+        except Exception as exc:
+            raise ProjectPersistenceError(
+                f"Project Network failed the persistence validation gate: {exc}"
+            ) from exc
+
+        if presentation_collection is not None:
+            canonical_collection = self._normalize_presentation_collection(
+                presentation_collection, context.project_id
+            )
+        elif presentation is not None:
+            canonical_collection = self._normalize_presentation_collection(
+                {
+                    "schema": PRESENTATION_SCHEMA_VERSION,
+                    "documents": [dict(presentation)],
+                    "active_document_id": presentation.get("document_id"),
+                },
+                context.project_id,
+            )
+        else:
+            canonical_collection = {
+                "schema": PRESENTATION_SCHEMA_VERSION,
+                "documents": [],
+                "active_document_id": None,
+            }
+
+        active_id = canonical_collection["active_document_id"]
+        documents = canonical_collection["documents"]
+        active_presentation = next(
+            (item for item in documents if item["document_id"] == active_id),
+            documents[0] if documents else None,
+        )
+        self._validate_project_state(
+            context, network, active_presentation, canonical_collection,
+            tuple(dynamic_models), protection_configuration, control_configuration,
+            measurement_definitions,
+        )
+        document_ids = tuple(item["document_id"] for item in documents)
+        if not document_ids:
+            document_ids = (f"{context.project_id}:sld",)
+        active_draft_document_id = active_id or document_ids[0]
+        if draft_network_collection is not None:
+            canonical_draft_collection = DraftNetworkCollection.from_dict(
+                draft_network_collection.to_dict(),
+                project_id=context.project_id,
+                activation_generation=draft_network_collection.activation_generation,
+                document_ids=document_ids,
+            )
+        else:
+            legacy_draft_data = draft_network.to_dict() if draft_network is not None else None
+            canonical_draft_collection = DraftNetworkCollection.from_dict(
+                legacy_draft_data,
+                project_id=context.project_id,
+                activation_generation=(
+                    draft_network.activation_generation if draft_network is not None else 1
+                ),
+                document_ids=document_ids,
+                legacy_document_id=active_draft_document_id,
+            )
+
+        project: dict[str, Any] = {
+            "schema": PROJECT_SCHEMA_VERSION,
+            "project": {"project_id": context.project_id, "name": context.name},
+            "network": serialize_network(network),
+            "presentations": canonical_collection,
+            "dynamic_models": [item.to_dict() for item in dynamic_models],
+            "measurement": {"channels": [dict(item) for item in measurement_definitions]},
+            "study_cases": [self._serialize_study_case(item) for item in study_cases],
+            "instrumentation_wiring": serialize_instrumentation_wiring(instrumentation_wiring),
+            "temperature_instruments": serialize_temperature_instruments(temperature_instruments),
+            "acquisition_profiles": acquisition_profile_data,
+            "configuration_reviews": [item.to_dict() for item in configuration_reviews],
+            "ct_transient_models": self._serialize_ct_transient_models(ct_transient_models),
+            "ct_commissioning_evidence": [item.to_dict() for item in sorted(ct_commissioning_evidence, key=lambda item: item.evidence_id)],
+        }
+        if protection_snapshot is not None:
+            project["protection"] = protection_snapshot.to_dict()
+        if protection_presentation is not None:
+            project["protection_presentation"] = dict(protection_presentation)
+        if control_configuration is not None:
+            project["control"] = control_configuration.to_dict()
+        if control_signal_mapping is not None:
+            project["control_signal_mapping"] = control_signal_mapping.to_dict()
+        project["draft_networks"] = canonical_draft_collection.to_dict()
+
+        manifest = {"format": "GridForgeProject", "package_version": PACKAGE_VERSION}
+        temp_dir = Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=parent))
+        backup_dir: Path | None = None
+        replacement_installed = False
+        try:
+            self._write_json(temp_dir / MANIFEST_NAME, manifest)
+            self._write_json(temp_dir / "project.json", project)
+            if target.exists():
+                backup_dir = Path(tempfile.mkdtemp(prefix=f".{target.name}.backup.", dir=parent))
+                backup_dir.rmdir()
+                os.replace(target, backup_dir)
+            os.replace(temp_dir, target)
+            replacement_installed = True
+            temp_dir = Path()
+            if backup_dir is not None:
+                shutil.rmtree(backup_dir)
+                backup_dir = None
+        except Exception as exc:
+            if temp_dir and temp_dir.exists():
+                shutil.rmtree(temp_dir, ignore_errors=True)
+            if backup_dir is not None and backup_dir.exists():
+                if replacement_installed and target.exists():
+                    shutil.rmtree(target, ignore_errors=True)
+                if not target.exists():
+                    os.replace(backup_dir, target)
+            raise ProjectPersistenceError(
+                f"Unable to save GridForge project to {target}: {exc}"
+            ) from exc
+
+    @staticmethod
+    def _normalize_presentation_collection(data: Mapping[str, Any], project_id: str) -> dict[str, Any]:
+        if not isinstance(data, Mapping):
+            raise ProjectPersistenceError("Persistent presentation collection must be a mapping.")
+        if data.get("schema") != PRESENTATION_SCHEMA_VERSION:
+            raise ProjectPersistenceError(
+                f"Non-canonical presentation collection schema: {data.get('schema')!r}; "
+                f"expected {PRESENTATION_SCHEMA_VERSION}."
+            )
+        documents = data.get("documents")
+        if not isinstance(documents, list):
+            raise ProjectPersistenceError("Presentation collection documents must be an array.")
+
+        normalized: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for item in documents:
+            if not isinstance(item, Mapping):
+                raise ProjectPersistenceError("Every persisted presentation document must be an object.")
+            document_id = item.get("document_id")
+            if not isinstance(document_id, str) or not document_id.strip():
+                raise ProjectPersistenceError("Persisted presentation document_id must be a non-empty string.")
+            if item.get("document_type") != "sld":
+                raise ProjectPersistenceError(
+                    f"Unsupported persisted presentation document_type: {item.get('document_type')!r}"
+                )
+            if item.get("schema") != SLD_SCHEMA_VERSION:
+                raise ProjectPersistenceError(
+                    f"Non-canonical SLD schema in document {document_id!r}: "
+                    f"{item.get('schema')!r}; expected {SLD_SCHEMA_VERSION}."
+                )
+            item_project_id = item.get("project_id")
+            if item_project_id != project_id:
+                raise ProjectPersistenceError(
+                    f"Presentation document {document_id!r} belongs to another project or has no canonical project_id."
+                )
+            try:
+                validate_canonical_sld(item, project_id=project_id)
+            except (SLDMigrationError, TypeError, ValueError) as exc:
+                raise ProjectPersistenceError(
+                    f"Malformed SLD document {document_id!r}: {exc}"
+                ) from exc
+            if document_id in seen:
+                raise ProjectPersistenceError(f"Duplicate persisted document_id: {document_id}")
+            seen.add(document_id)
+            normalized.append(dict(item))
+
+        active_id = data.get("active_document_id")
+        if active_id is not None and not isinstance(active_id, str):
+            raise ProjectPersistenceError("active_document_id must be a string or null.")
+        if active_id is not None and active_id not in seen:
+            raise ProjectPersistenceError(
+                f"active_document_id {active_id!r} does not reference a persisted SLD document."
+            )
+        return {
+            "schema": PRESENTATION_SCHEMA_VERSION,
+            "documents": normalized,
+            "active_document_id": active_id,
+        }
+
+    @staticmethod
+    def _json_safe_study_value(value: Any) -> Any:
+        """Convert immutable JSON-compatible Study Case values to canonical data."""
+        from enum import Enum
+        if value is None or isinstance(value, (str, int, bool)):
+            return value
+        if isinstance(value, float):
+            if not math.isfinite(value):
+                raise ProjectPersistenceError("Study Case floating-point values must be finite.")
+            return value
+        if isinstance(value, Enum):
+            return value.value
+        if isinstance(value, complex):
+            return {"__complex__": [value.real, value.imag]}
+        if isinstance(value, Mapping):
+            return {str(key): ProjectPersistenceService._json_safe_study_value(item) for key, item in value.items()}
+        if isinstance(value, (tuple, list)):
+            return [ProjectPersistenceService._json_safe_study_value(item) for item in value]
+        if isinstance(value, (set, frozenset)):
+            return sorted((ProjectPersistenceService._json_safe_study_value(item) for item in value), key=repr)
+        raise ProjectPersistenceError(
+            f"Study Case contains a non-persistable runtime value of type {type(value).__name__}."
+        )
+
+    @staticmethod
+    def _restore_study_value(value: Any) -> Any:
+        """Restore explicitly tagged complex values in persisted Study Case options."""
+        if isinstance(value, Mapping):
+            if set(value) == {"__complex__"}:
+                parts = value["__complex__"]
+                if not isinstance(parts, (list, tuple)) or len(parts) != 2:
+                    raise ProjectPersistenceError("Malformed persisted complex Study Case value.")
+                return complex(float(parts[0]), float(parts[1]))
+            return {
+                key: ProjectPersistenceService._restore_study_value(item)
+                for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [ProjectPersistenceService._restore_study_value(item) for item in value]
+        return value
+
+    @classmethod
+    def _serialize_power_flow_configuration(
+        cls, configuration: PowerFlowStudyConfiguration
+    ) -> dict[str, Any]:
+        return {
+            "bus_types": {key: value.value for key, value in configuration.bus_types.items()},
+            "base_mva": configuration.base_mva,
+            "tolerance": configuration.tolerance,
+            "max_iterations": configuration.max_iterations,
+            "voltage_bases_kv": dict(configuration.voltage_bases_kv),
+            "numerical_options": cls._json_safe_study_value(configuration.numerical_options),
+        }
+
+    @staticmethod
+    def _deserialize_power_flow_configuration(
+        payload: Mapping[str, Any]
+    ) -> PowerFlowStudyConfiguration:
+        return PowerFlowStudyConfiguration.from_mapping(
+            payload["bus_types"],
+            base_mva=payload["base_mva"],
+            tolerance=payload.get("tolerance", 1e-8),
+            max_iterations=payload.get("max_iterations", 50),
+            voltage_bases_kv=payload.get("voltage_bases_kv", {}),
+            numerical_options=payload.get("numerical_options", {}),
+        )
+
+    @classmethod
+    def _serialize_short_circuit_study_configuration(
+        cls, configuration: ShortCircuitStudyConfiguration
+    ) -> dict[str, Any]:
+        return {
+            "fault_type": configuration.fault_type.value,
+            "fault_bus_id": configuration.fault_bus_id,
+            "fault_impedance": cls._json_safe_study_value(configuration.fault_impedance),
+            "element_ids": list(configuration.element_ids),
+            "metadata": cls._json_safe_study_value(configuration.metadata),
+            "base_mva": configuration.base_mva,
+        }
+
+    @staticmethod
+    def _deserialize_short_circuit_study_configuration(
+        payload: Mapping[str, Any]
+    ) -> ShortCircuitStudyConfiguration:
+        impedance = payload.get("fault_impedance", {"__complex__": [0.0, 0.0]})
+        if isinstance(impedance, Mapping) and "__complex__" in impedance:
+            impedance = complex(*impedance["__complex__"])
+        return ShortCircuitStudyConfiguration(
+            fault_type=FaultType.from_value(payload["fault_type"]),
+            fault_bus_id=str(payload["fault_bus_id"]),
+            fault_impedance=complex(impedance),
+            element_ids=tuple(payload.get("element_ids", ())),
+            metadata=ProjectPersistenceService._restore_study_value(payload.get("metadata", {})),
+            base_mva=payload.get("base_mva"),
+        )
+
+    @classmethod
+    def _serialize_protection_study_configuration(cls, configuration: Any) -> dict[str, Any]:
+        from core.application.protection_study import ProtectionStudyConfiguration
+        if not isinstance(configuration, ProtectionStudyConfiguration):
+            raise TypeError("configuration must be ProtectionStudyConfiguration.")
+        scenarios = []
+        for scenario in configuration.fault_scenarios:
+            scenarios.append({
+                "scenario_id": scenario.scenario_id,
+                "configuration": cls._serialize_short_circuit_study_configuration(scenario.configuration),
+                "coordination_timing_envelopes": [
+                    {
+                        "function_id": item.function_id,
+                        "current_a": item.current_a,
+                        "minimum_time_s": item.minimum_time_s,
+                        "maximum_time_s": item.maximum_time_s,
+                        "evidence_reference": item.evidence_reference,
+                    }
+                    for item in scenario.coordination_timing_envelopes
+                ],
+                "transient_event_id": scenario.transient_event_id,
+                "transient_current_traces": [
+                    {
+                        "function_id": trace.function_id,
+                        "measurement_binding_id": trace.measurement_binding_id,
+                        "samples": [
+                            {"time_s": sample.time_s, "current_a": sample.current_a}
+                            for sample in trace.samples
+                        ],
+                        "normalized_progress_model_confirmed": trace.normalized_progress_model_confirmed,
+                    }
+                    for trace in scenario.transient_current_traces
+                ],
+                "transient_dynamic_evidence": [
+                    {
+                        "function_id": evidence.function_id,
+                        "reset_memory_curves": [
+                            {
+                                "pre_dropout_current_multiple": curve.pre_dropout_current_multiple,
+                                "points": [
+                                    {
+                                        "interruption_duration_s": point.interruption_duration_s,
+                                        "retained_fraction": point.retained_fraction,
+                                    }
+                                    for point in curve.points
+                                ],
+                                "evidence_reference": curve.evidence_reference,
+                            }
+                            for curve in evidence.reset_memory_curves
+                        ],
+                        "overshoot_envelopes": [
+                            {
+                                "current_multiple": item.current_multiple,
+                                "minimum_overshoot_time_s": item.minimum_overshoot_time_s,
+                                "maximum_overshoot_time_s": item.maximum_overshoot_time_s,
+                                "evidence_reference": item.evidence_reference,
+                            }
+                            for item in evidence.overshoot_envelopes
+                        ],
+                    }
+                    for evidence in scenario.transient_dynamic_evidence
+                ],
+            })
+        return {
+            "evaluation_time": configuration.evaluation_time,
+            "timestep": configuration.timestep,
+            "event_id": configuration.event_id,
+            "event_type": configuration.event_type,
+            "scenario_id": configuration.scenario_id,
+            "protection_configuration": cls._json_safe_study_value(configuration.protection_configuration),
+            "supervision": cls._json_safe_study_value(configuration.supervision),
+            "metadata": cls._json_safe_study_value(configuration.metadata),
+            "fault_scenarios": scenarios,
+            "coordination_pairs": [
+                {
+                    "downstream_element_id": pair.downstream_element_id,
+                    "upstream_element_id": pair.upstream_element_id,
+                    "downstream_binding_id": pair.downstream_binding_id,
+                    "upstream_binding_id": pair.upstream_binding_id,
+                    "downstream_breaker_clearing_time_s": pair.downstream_breaker_clearing_time_s,
+                    "required_cti_s": pair.required_cti_s,
+                    "downstream_breaker_clearing_time_max_s": pair.downstream_breaker_clearing_time_max_s,
+                }
+                for pair in configuration.coordination_pairs
+            ],
+        }
+
+    @classmethod
+    def _deserialize_protection_study_configuration(cls, payload: Mapping[str, Any]) -> Any:
+        from core.application.protection_study import (
+            ProtectionCoordinationPairConfiguration,
+            ProtectionCoordinationTimingEnvelopeConfiguration,
+            ProtectionFaultScenario,
+            ProtectionStudyConfiguration,
+            ProtectionTransientCurrentTraceConfiguration,
+        )
+        from core.protection.relay_dynamic_characteristics import (
+            RelayDynamicEvidence,
+            RelayOvershootEnvelope,
+            RelayResetMemoryCurve,
+            RelayResetMemoryPoint,
+        )
+        from core.protection.transient_coordination import RelayCurrentSample
+
+        if not isinstance(payload.get("protection_configuration"), Mapping):
+            raise TypeError("Protection Study project configuration snapshot must be an object.")
+        scenarios = []
+        raw_scenarios = payload.get("fault_scenarios", ())
+        if not isinstance(raw_scenarios, (list, tuple)):
+            raise TypeError("Protection Study fault_scenarios must be an array.")
+        for raw in raw_scenarios:
+            if not isinstance(raw, Mapping) or not isinstance(raw.get("configuration"), Mapping):
+                raise TypeError("Protection fault scenario payload must contain a typed short-circuit configuration.")
+            envelopes = tuple(
+                ProtectionCoordinationTimingEnvelopeConfiguration(**item)
+                for item in raw.get("coordination_timing_envelopes", ())
+            )
+            traces = []
+            for trace in raw.get("transient_current_traces", ()):
+                if not isinstance(trace, Mapping):
+                    raise TypeError("Protection transient current trace must be an object.")
+                traces.append(ProtectionTransientCurrentTraceConfiguration(
+                    function_id=str(trace["function_id"]),
+                    measurement_binding_id=str(trace["measurement_binding_id"]),
+                    samples=tuple(RelayCurrentSample(**sample) for sample in trace.get("samples", ())),
+                    normalized_progress_model_confirmed=trace.get("normalized_progress_model_confirmed", False),
+                ))
+            dynamic_evidence = []
+            for evidence in raw.get("transient_dynamic_evidence", ()):
+                if not isinstance(evidence, Mapping):
+                    raise TypeError("Protection transient dynamic evidence must be an object.")
+                curves = tuple(
+                    RelayResetMemoryCurve(
+                        pre_dropout_current_multiple=item["pre_dropout_current_multiple"],
+                        points=tuple(RelayResetMemoryPoint(**point) for point in item.get("points", ())),
+                        evidence_reference=item["evidence_reference"],
+                    )
+                    for item in evidence.get("reset_memory_curves", ())
+                )
+                overshoots = tuple(
+                    RelayOvershootEnvelope(**item)
+                    for item in evidence.get("overshoot_envelopes", ())
+                )
+                dynamic_evidence.append(RelayDynamicEvidence(
+                    function_id=str(evidence["function_id"]),
+                    reset_memory_curves=curves,
+                    overshoot_envelopes=overshoots,
+                ))
+            scenarios.append(ProtectionFaultScenario(
+                scenario_id=str(raw["scenario_id"]),
+                configuration=cls._deserialize_short_circuit_study_configuration(raw["configuration"]),
+                coordination_timing_envelopes=envelopes,
+                transient_event_id=raw.get("transient_event_id"),
+                transient_current_traces=tuple(traces),
+                transient_dynamic_evidence=tuple(dynamic_evidence),
+            ))
+        pairs = tuple(
+            ProtectionCoordinationPairConfiguration(**item)
+            for item in payload.get("coordination_pairs", ())
+        )
+        return ProtectionStudyConfiguration(
+            evaluation_time=payload["evaluation_time"],
+            timestep=payload.get("timestep"),
+            event_id=payload.get("event_id"),
+            event_type=payload.get("event_type", "STUDY"),
+            scenario_id=payload.get("scenario_id"),
+            protection_configuration=cls._restore_study_value(payload["protection_configuration"]),
+            supervision=cls._restore_study_value(payload.get("supervision", {})),
+            metadata=cls._restore_study_value(payload.get("metadata", {})),
+            fault_scenarios=tuple(scenarios),
+            coordination_pairs=pairs,
+        )
+
+    @classmethod
+    def _serialize_study_case(cls, case: StudyCaseDefinition) -> dict[str, Any]:
+        from core.application.protection_study import ProtectionStudyConfiguration
+
+        configuration = case.configuration.get("configuration")
+        if isinstance(configuration, PowerFlowStudyConfiguration):
+            typed = {
+                "kind": "power_flow",
+                **cls._serialize_power_flow_configuration(configuration),
+            }
+        elif isinstance(configuration, ShortCircuitStudyConfiguration):
+            typed = {
+                "kind": "short_circuit",
+                "fault_type": configuration.fault_type.value,
+                "fault_bus_id": configuration.fault_bus_id,
+                "fault_impedance": cls._json_safe_study_value(configuration.fault_impedance),
+                "element_ids": list(configuration.element_ids),
+                "metadata": cls._json_safe_study_value(configuration.metadata),
+                "base_mva": configuration.base_mva,
+            }
+        elif isinstance(configuration, ProtectionStudyConfiguration):
+            typed = {
+                "kind": "protection",
+                **cls._serialize_protection_study_configuration(configuration),
+            }
+        elif isinstance(configuration, TransientStabilityStudyConfiguration):
+            typed = {
+                "kind": "transient_stability",
+                "start_time": configuration.start_time,
+                "end_time": configuration.end_time,
+                "dt": configuration.dt,
+                "metadata": cls._json_safe_study_value(configuration.metadata),
+                "thermal_environment": None if configuration.thermal_environment is None else {
+                    "ambient_temperature_c": configuration.thermal_environment.ambient_temperature_c,
+                    "convective_heat_transfer_w_m2_c": configuration.thermal_environment.convective_heat_transfer_w_m2_c,
+                    "solar_irradiance_w_m2": configuration.thermal_environment.solar_irradiance_w_m2,
+                },
+                "power_flow_configuration": (
+                    cls._serialize_power_flow_configuration(configuration.power_flow_configuration)
+                    if configuration.power_flow_configuration is not None else None
+                ),
+            }
+        else:
+            raise ProjectPersistenceError(
+                f"Unsupported typed Study Case configuration: {type(configuration).__name__}."
+            )
+        runtime_only_keys = {"prepared_power_flow", "power_flow_result"}
+        if (
+            isinstance(configuration, TransientStabilityStudyConfiguration)
+            and configuration.power_flow_configuration is None
+        ):
+            raise ProjectPersistenceError(
+                "Transient Stability Study Case must define power_flow_configuration "
+                "to remain runnable after project reload."
+            )
+        extras = {
+            key: cls._json_safe_study_value(value)
+            for key, value in case.configuration.items()
+            if key != "configuration" and key not in runtime_only_keys
+        }
+        revision = case.source_revision
+        return {
+            "schema": 1,
+            "study_id": str(case.study_id),
+            "study_type": case.study_type,
+            "display_name": case.display_name,
+            "source_revision": {
+                "model_revision": revision.model_revision,
+                "topology_revision": revision.topology_revision,
+                "presentation_revision": revision.presentation_revision,
+                "persisted_revision": revision.persisted_revision,
+            },
+            "configuration": typed,
+            "options": extras,
+        }
+
+    @classmethod
+    def _deserialize_study_case(
+        cls, data: Mapping[str, Any], *, project_id: str, network: Network
+    ) -> StudyCaseDefinition:
+        if data.get("schema") != 1:
+            raise ProjectPersistenceError(f"Unsupported Study Case schema {data.get('schema')!r}.")
+        try:
+            from uuid import UUID
+            study_id = UUID(str(data["study_id"]))
+            study_type = str(data["study_type"])
+            payload = data["configuration"]
+            if not isinstance(payload, Mapping):
+                raise TypeError("Study Case configuration must be an object.")
+            kind = payload.get("kind")
+            if kind == "power_flow":
+                typed = cls._deserialize_power_flow_configuration(payload)
+            elif kind == "short_circuit":
+                impedance = payload.get("fault_impedance", {"__complex__": [0.0, 0.0]})
+                if isinstance(impedance, Mapping) and "__complex__" in impedance:
+                    impedance = complex(*impedance["__complex__"])
+                typed = ShortCircuitStudyConfiguration(
+                    fault_type=FaultType.from_value(payload["fault_type"]),
+                    fault_bus_id=str(payload["fault_bus_id"]),
+                    fault_impedance=complex(impedance),
+                    element_ids=tuple(payload.get("element_ids", ())),
+                    metadata=payload.get("metadata", {}),
+                    base_mva=payload.get("base_mva"),
+                )
+            elif kind == "protection":
+                typed = cls._deserialize_protection_study_configuration(payload)
+                if study_type != "protection":
+                    raise ProjectPersistenceError("Protection Study configuration kind does not match its Study Case type.")
+            elif kind == "transient_stability":
+                initial_power_flow = payload.get("power_flow_configuration")
+                if initial_power_flow is not None and not isinstance(initial_power_flow, Mapping):
+                    raise TypeError("Transient Stability Power Flow initialization must be an object or null.")
+                typed = TransientStabilityStudyConfiguration(
+                    start_time=payload.get("start_time", 0.0),
+                    end_time=payload.get("end_time", 10.0),
+                    dt=payload.get("dt", 0.01),
+                    metadata=payload.get("metadata", {}),
+                    thermal_environment=(ConductorThermalEnvironment(**payload["thermal_environment"]) if payload.get("thermal_environment") is not None else None),
+                    power_flow_configuration=(
+                        cls._deserialize_power_flow_configuration(initial_power_flow)
+                        if initial_power_flow is not None else None
+                    ),
+                )
+            else:
+                raise ProjectPersistenceError(f"Unsupported persisted Study Case configuration kind: {kind!r}.")
+            revision_data = data.get("source_revision", {})
+            revision = ProjectRevision(
+                model_revision=revision_data.get("model_revision", 0),
+                topology_revision=revision_data.get("topology_revision", 0),
+                presentation_revision=revision_data.get("presentation_revision", 0),
+                persisted_revision=revision_data.get("persisted_revision", 0),
+            )
+            options = data.get("options", {})
+            if not isinstance(options, Mapping):
+                raise TypeError("Study Case options must be an object.")
+            config = {"configuration": typed, **cls._restore_study_value(dict(options))}
+            case = StudyCaseDefinition(
+                study_id=study_id,
+                project_id=project_id,
+                activation_generation=1,
+                source_revision=revision,
+                study_type=study_type,
+                configuration=config,
+                display_name=str(data.get("display_name", "")),
+            )
+        except ProjectPersistenceError:
+            raise
+        except (TypeError, ValueError, KeyError, OverflowError) as exc:
+            raise ProjectPersistenceError(f"Malformed Study Case payload: {exc}") from exc
+
+        bus_ids = {
+            str(getattr(bus, "id", getattr(bus, "object_id", "")))
+            for bus in getattr(network, "buses", ())
+            if str(getattr(bus, "id", getattr(bus, "object_id", ""))).strip()
+        }
+        typed = case.configuration.get("configuration")
+        referenced = set()
+        power_flow_configuration = None
+        if isinstance(typed, PowerFlowStudyConfiguration):
+            power_flow_configuration = typed
+        elif isinstance(typed, TransientStabilityStudyConfiguration):
+            # Transient Stability can carry a persisted Power Flow initialization
+            # contract. Validate its bus references at load time as well; otherwise
+            # a malformed Study Case can survive project activation and fail much
+            # later during numerical preparation.
+            power_flow_configuration = typed.power_flow_configuration
+        if power_flow_configuration is not None:
+            referenced.update(power_flow_configuration.bus_types)
+            referenced.update(power_flow_configuration.voltage_bases_kv)
+        if isinstance(typed, ShortCircuitStudyConfiguration):
+            referenced.add(typed.fault_bus_id)
+        from core.application.protection_study import ProtectionStudyConfiguration
+        if isinstance(typed, ProtectionStudyConfiguration):
+            protection_data = typed.protection_configuration
+            if str(protection_data.get("project_id", "")).strip() != project_id:
+                raise ProjectPersistenceError(
+                    "Protection Study configuration snapshot belongs to a different project."
+                )
+            for scenario in typed.fault_scenarios:
+                referenced.add(scenario.configuration.fault_bus_id)
+            configured_functions = {
+                str(item.get("element_id", "")).strip()
+                for item in protection_data.get("elements", ())
+                if isinstance(item, Mapping)
+            }
+            configured_bindings = {
+                str(item.get("binding_id", "")).strip(): item
+                for item in protection_data.get("measurement_bindings", ())
+                if isinstance(item, Mapping)
+            }
+            for pair in typed.coordination_pairs:
+                if pair.downstream_element_id not in configured_functions or pair.upstream_element_id not in configured_functions:
+                    raise ProjectPersistenceError(
+                        "Persisted Protection coordination pair references an unknown function."
+                    )
+                downstream = configured_bindings.get(pair.downstream_binding_id)
+                upstream = configured_bindings.get(pair.upstream_binding_id)
+                if (
+                    not isinstance(downstream, Mapping)
+                    or str(downstream.get("protection_element_id", "")).strip() != pair.downstream_element_id
+                    or str(downstream.get("measurement_type", "")).strip().lower() != "current"
+                ):
+                    raise ProjectPersistenceError(
+                        "Persisted downstream Protection CT binding does not match its configured function."
+                    )
+                if (
+                    not isinstance(upstream, Mapping)
+                    or str(upstream.get("protection_element_id", "")).strip() != pair.upstream_element_id
+                    or str(upstream.get("measurement_type", "")).strip().lower() != "current"
+                ):
+                    raise ProjectPersistenceError(
+                        "Persisted upstream Protection CT binding does not match its configured function."
+                    )
+        unknown = sorted(item for item in referenced if item not in bus_ids)
+        if unknown:
+            raise ProjectPersistenceError(
+                "Study Case references Bus identities absent from the persisted Network: "
+                + ", ".join(unknown)
+            )
+        return case
+
+    @staticmethod
+    def _deserialize_control_configuration(data: Mapping[str, Any], project_id: str) -> ControlConfiguration:
+        configuration = ControlConfiguration.from_dict(data)
+        if configuration.project_id != project_id:
+            raise ValueError("Control configuration project_id does not match the project.")
+        configuration.validate()
+        return configuration
+
+    @staticmethod
+    def _deserialize_ct_commissioning_evidence(data: Any, project_id: str) -> tuple[CTCommissioningEvidence, ...]:
+        """Restore validated, project-scoped CT commissioning observations."""
+        if not isinstance(data, list) or any(not isinstance(item, Mapping) for item in data):
+            raise ProjectPersistenceError("ct_commissioning_evidence must be an array of objects.")
+        try:
+            records = tuple(CTCommissioningEvidence.from_dict(item) for item in data)
+            if any(item.project_id != project_id for item in records):
+                raise ValueError("CT commissioning evidence belongs to a different project.")
+            identities = [item.evidence_id for item in records]
+            if len(identities) != len(set(identities)):
+                raise ValueError("CT commissioning evidence contains duplicate identities.")
+            return tuple(sorted(records, key=lambda item: item.evidence_id))
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid CT commissioning evidence: {exc}") from exc
+
+    @staticmethod
+    def _serialize_ct_transient_models(models: Sequence[CTTransientModel]) -> list[dict[str, Any]]:
+        """Serialize engineer-authored CT transient configurations deterministically."""
+        if not isinstance(models, Sequence) or isinstance(models, (str, bytes)):
+            raise TypeError("ct_transient_models must be a sequence.")
+        if any(not isinstance(model, CTTransientModel) for model in models):
+            raise TypeError("ct_transient_models contains an invalid model.")
+        identities = [model.ct_id for model in models]
+        if len(identities) != len(set(identities)):
+            raise ProjectPersistenceError("ct_transient_models contains duplicate CT identities.")
+        return [
+            {
+                "ct_id": model.ct_id,
+                "primary_to_secondary_ratio": model.primary_to_secondary_ratio,
+                "total_secondary_resistance_ohm": model.total_secondary_resistance_ohm,
+                "total_secondary_inductance_h": model.total_secondary_inductance_h,
+                "initial_flux_linkage_vs": model.initial_flux_linkage_vs,
+                "revision": model.revision,
+                "excitation_curve": [
+                    {
+                        "flux_linkage_vs": point.flux_linkage_vs,
+                        "magnetizing_current_a": point.magnetizing_current_a,
+                    }
+                    for point in model.excitation_curve
+                ],
+            }
+            for model in sorted(models, key=lambda item: item.ct_id)
+        ]
+
+    @staticmethod
+    def _deserialize_ct_transient_models(data: Any) -> tuple[CTTransientModel, ...]:
+        """Restore validated engineer-authored CT configurations; no result samples are persisted."""
+        if not isinstance(data, list) or any(not isinstance(item, Mapping) for item in data):
+            raise ProjectPersistenceError("ct_transient_models must be an array of objects.")
+        models: list[CTTransientModel] = []
+        for index, item in enumerate(data):
+            try:
+                allowed = {
+                    "ct_id", "primary_to_secondary_ratio",
+                    "total_secondary_resistance_ohm", "total_secondary_inductance_h",
+                    "initial_flux_linkage_vs", "revision", "excitation_curve",
+                }
+                unknown = set(item) - allowed
+                if unknown:
+                    raise ValueError("unknown fields: " + ", ".join(sorted(str(key) for key in unknown)))
+                points_data = item["excitation_curve"]
+                if not isinstance(points_data, list) or any(not isinstance(point, Mapping) for point in points_data):
+                    raise ValueError("excitation_curve must be an array of objects")
+                points = tuple(
+                    CTExcitationPoint(
+                        flux_linkage_vs=point["flux_linkage_vs"],
+                        magnetizing_current_a=point["magnetizing_current_a"],
+                    )
+                    for point in points_data
+                )
+                models.append(CTTransientModel(
+                    ct_id=item["ct_id"],
+                    primary_to_secondary_ratio=item["primary_to_secondary_ratio"],
+                    total_secondary_resistance_ohm=item["total_secondary_resistance_ohm"],
+                    total_secondary_inductance_h=item["total_secondary_inductance_h"],
+                    excitation_curve=points,
+                    initial_flux_linkage_vs=item.get("initial_flux_linkage_vs", 0.0),
+                    revision=item.get("revision", 1),
+                ))
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(
+                    f"Invalid persisted CT transient model at index {index}: {exc}"
+                ) from exc
+        identities = [model.ct_id for model in models]
+        if len(identities) != len(set(identities)):
+            raise ProjectPersistenceError("Persisted CT transient models contain duplicate CT identities.")
+        return tuple(sorted(models, key=lambda model: model.ct_id))
+
+    @staticmethod
+    def _validate_canonical_project_data(project: Mapping[str, Any]) -> None:
+        """Validate the current persistence representation before deserialization."""
+        if not isinstance(project, Mapping):
+            raise ProjectPersistenceError("Canonical project representation must be an object.")
+        allowed = {
+            "schema", "project", "network", "presentations", "dynamic_models",
+            "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
+            "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
+            "configuration_reviews", "acquisition_profiles", "ct_transient_models", "ct_commissioning_evidence",
+        }
+        unknown = sorted(set(project) - allowed)
+        if unknown:
+            raise ProjectPersistenceError(
+                "Unknown canonical project fields are rejected to prevent silent data loss: "
+                + ", ".join(str(item) for item in unknown)
+            )
+        ProjectPersistenceService._deserialize_ct_transient_models(
+            project.get("ct_transient_models", [])
+        )
+        ProjectPersistenceService._deserialize_ct_commissioning_evidence(
+            project.get("ct_commissioning_evidence", []), str(project.get("project_id", ""))
+        )
+        configuration_reviews = project.get("configuration_reviews")
+        if not isinstance(configuration_reviews, list) or any(not isinstance(item, Mapping) for item in configuration_reviews):
+            raise ProjectPersistenceError("Canonical configuration_reviews must be an array of objects.")
+        for index, item in enumerate(configuration_reviews):
+            try:
+                ConfigurationReviewRecord.from_dict(item)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(
+                    f"Invalid canonical configuration review record at index {index}: {exc}"
+                ) from exc
+
+        if project.get("schema") != PROJECT_SCHEMA_VERSION:
+            raise ProjectPersistenceError(
+                f"Canonical project schema must be {PROJECT_SCHEMA_VERSION}, got {project.get('schema')!r}."
+            )
+        metadata = project.get("project")
+        if not isinstance(metadata, Mapping):
+            raise ProjectPersistenceError("Canonical project metadata must be an object.")
+        project_id, name = metadata.get("project_id"), metadata.get("name")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ProjectPersistenceError("project_id must be a non-empty string.")
+        if not isinstance(name, str) or not name.strip():
+            raise ProjectPersistenceError("project name must be a non-empty string.")
+
+        network = project.get("network")
+        if not isinstance(network, Mapping) or network.get("schema") != CORE_SERIALIZATION_VERSION:
+            raise ProjectPersistenceError(
+                f"Canonical Core serialization schema must be {CORE_SERIALIZATION_VERSION}."
+            )
+        if not isinstance(network.get("elements"), list):
+            raise ProjectPersistenceError("Canonical network elements must be an array.")
+        connectivity = network.get("connectivity")
+        if not isinstance(connectivity, Mapping) or connectivity.get("schema") != CONNECTIVITY_SERIALIZATION_VERSION:
+            raise ProjectPersistenceError(
+                f"Canonical connectivity serialization schema must be {CONNECTIVITY_SERIALIZATION_VERSION}."
+            )
+        if not isinstance(connectivity.get("simple_wires"), list):
+            raise ProjectPersistenceError("Canonical simple_wires must be an array.")
+        if not isinstance(connectivity.get("phase_domain_nodes"), list) or not isinstance(connectivity.get("phase_domain_connections"), list):
+            raise ProjectPersistenceError("Canonical phase-domain conductor graph collections must be arrays.")
+
+        collection = project.get("presentations")
+        if not isinstance(collection, Mapping):
+            raise ProjectPersistenceError("Canonical presentations collection is required.")
+        ProjectPersistenceService._normalize_presentation_collection(collection, project_id)
+
+        dynamic_models = project.get("dynamic_models")
+        if not isinstance(dynamic_models, list):
+            raise ProjectPersistenceError("Canonical dynamic_models must be an array.")
+        measurement = project.get("measurement")
+        if not isinstance(measurement, Mapping):
+            raise ProjectPersistenceError("Canonical measurement must be an object.")
+        channels = measurement.get("channels")
+        if not isinstance(channels, list) or any(not isinstance(item, Mapping) for item in channels):
+            raise ProjectPersistenceError("Canonical measurement.channels must be an array of objects.")
+        for key in ("control", "protection", "protection_presentation", "draft_network", "draft_networks"):
+            if key in project and project[key] is not None and not isinstance(project[key], Mapping):
+                raise ProjectPersistenceError(f"Canonical {key} payload must be an object.")
+        if "draft_network" in project and "draft_networks" in project:
+            raise ProjectPersistenceError("Canonical project cannot contain both draft_network and draft_networks.")
+        wiring = project.get("instrumentation_wiring")
+        if not isinstance(wiring, Mapping):
+            raise ProjectPersistenceError("Canonical instrumentation_wiring payload must be an object.")
+        temperature_instruments = project.get("temperature_instruments")
+        if not isinstance(temperature_instruments, Mapping):
+            raise ProjectPersistenceError("Canonical temperature_instruments payload must be an object.")
+        acquisition_profiles = project.get("acquisition_profiles")
+        if not isinstance(acquisition_profiles, Mapping):
+            raise ProjectPersistenceError("Canonical acquisition_profiles payload must be an object.")
+        try:
+            deserialize_acquisition_profiles(acquisition_profiles)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical acquisition_profiles: {exc}") from exc
+        study_cases = project.get("study_cases", [])
+        if not isinstance(study_cases, list) or any(not isinstance(item, Mapping) for item in study_cases):
+            raise ProjectPersistenceError("Canonical study_cases must be an array of objects.")
+
+
+    @staticmethod
+    def _validate_acquisition_profile_channels(
+        profiles: Sequence[Mapping[str, Any]],
+        measurement_definitions: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Reject profile references to channels outside this project."""
+        channel_ids = {
+            str(item.get("channel_id", item.get("id", ""))).strip()
+            for item in measurement_definitions
+        }
+        channel_ids.discard("")
+        for profile in profiles:
+            channel_id = profile["channel_id"]
+            if channel_id not in channel_ids:
+                raise ProjectPersistenceError(
+                    f"Acquisition profile '{profile['profile_id']}' references missing "
+                    f"MeasurementChannel '{channel_id}'."
+                )
+
+    @staticmethod
+    def _validate_temperature_instrument_channels(
+        inventory: TemperatureInstrumentInventory,
+        measurement_definitions: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Ensure declared temperature MeasurementChannel IDs exist in this project."""
+        channel_ids = {
+            str(item.get("channel_id", item.get("id", ""))).strip()
+            for item in measurement_definitions
+        }
+        channel_ids.discard("")
+        for instrument in inventory.instruments:
+            channel_id = instrument.measurement_channel_id
+            if channel_id is not None and channel_id not in channel_ids:
+                raise ProjectPersistenceError(
+                    f"Temperature instrument '{instrument.id}' references missing MeasurementChannel '{channel_id}'."
+                )
+        for interface in inventory.interfaces:
+            channel_id = interface.measurement_channel_id
+            if channel_id is not None and channel_id not in channel_ids:
+                raise ProjectPersistenceError(
+                    f"Temperature interface '{interface.id}' references missing MeasurementChannel '{channel_id}'."
+                )
+
+    @staticmethod
+    def _validate_project_state(context: ProjectContext, network: Network, presentation: Mapping[str, Any] | None, presentation_collection: Mapping[str, Any] | None, dynamic_models: Sequence[DynamicMachineModelAssociation], protection_configuration: ProtectionProjectConfiguration | None, control_configuration: ControlConfiguration | None = None, measurement_definitions: Sequence[Mapping[str, Any]] = ()) -> None:
+        """Validate cross-domain project invariants at load/save boundaries."""
+        channel_ids: set[str] = set()
+        for definition in measurement_definitions:
+            channel_id = definition.get("channel_id", definition.get("id"))
+            if not isinstance(channel_id, str) or not channel_id.strip():
+                raise ProjectPersistenceError("Persisted measurement channel ID must be a non-empty string.")
+            channel_id = channel_id.strip()
+            if channel_id in channel_ids:
+                raise ProjectPersistenceError(f"Duplicate persisted measurement channel ID: {channel_id}")
+            channel_ids.add(channel_id)
+        if protection_configuration is not None:
+            for configuration in protection_configuration.elements:
+                for input_name, channel_id in configuration.input_channel_ids.items():
+                    if not isinstance(input_name, str) or not input_name.strip():
+                        raise ProjectPersistenceError(
+                            f"Protection configuration '{configuration.element_id}' has an invalid input name."
+                        )
+                    if (
+                        not isinstance(channel_id, str)
+                        or not channel_id.strip()
+                        or channel_id != channel_id.strip()
+                    ):
+                        raise ProjectPersistenceError(
+                            f"Protection configuration '{configuration.element_id}' input '{input_name}' "
+                            "must reference a canonical, non-empty measurement channel ID."
+                        )
+                    if channel_id not in channel_ids:
+                        raise ProjectPersistenceError(
+                            f"Protection configuration '{configuration.element_id}' input '{input_name}' "
+                            f"references missing measurement channel '{channel_id}'."
+                        )
+        if not isinstance(context, ProjectContext) or not isinstance(network, Network):
+            raise ProjectPersistenceError("Project context or Network is invalid.")
+        if presentation_collection is not None:
+            normalized_collection = ProjectPersistenceService._normalize_presentation_collection(
+                presentation_collection,
+                context.project_id,
+            )
+            for document in normalized_collection["documents"]:
+                document_schema = document.get("schema")
+                if document_schema != SLD_SCHEMA_VERSION:
+                    raise ProjectPersistenceError(
+                        f"Non-canonical SLD representation schema: {document_schema!r}; expected {SLD_SCHEMA_VERSION}"
+                    )
+                document_validation = ValidationService.validate_sld_associations(
+                    context,
+                    network,
+                    document,
+                )
+                for issue in document_validation.issues:
+                    if issue.severity == ValidationSeverity.ERROR:
+                        raise ProjectPersistenceError(issue.message)
+        if presentation is not None:
+            if not isinstance(presentation, Mapping):
+                raise ProjectPersistenceError("Persistent SLD representation must be a mapping.")
+            sld_schema = presentation.get("schema")
+            if sld_schema != SLD_SCHEMA_VERSION:
+                raise ProjectPersistenceError(
+                    f"Non-canonical SLD representation schema: {sld_schema!r}; expected {SLD_SCHEMA_VERSION}"
+                )
+            sld_validation = ValidationService.validate_sld_associations(
+                context,
+                network,
+                presentation,
+            )
+            for issue in sld_validation.issues:
+                # Authored ORPHANED presentation objects remain warnings and
+                # are retained; malformed or stale BOUND associations block save.
+                if issue.severity == ValidationSeverity.ERROR:
+                    raise ProjectPersistenceError(issue.message)
+        for association in dynamic_models:
+            if association.project_id != context.project_id:
+                raise ProjectPersistenceError(f"Dynamic model association '{association.machine_id}' belongs to another project.")
+            try:
+                machine = network.get_by_identity(association.machine_id)
+                bus = network.get_by_identity(association.bus_id)
+            except KeyError as exc:
+                raise ProjectPersistenceError(f"Dynamic model association references a missing Core object: {exc}") from exc
+            if machine.element_type != "SYNCHRONOUS_MACHINE":
+                raise ProjectPersistenceError(f"Dynamic model association '{association.machine_id}' does not reference a SynchronousMachine.")
+            if bus.element_type != "BUS":
+                raise ProjectPersistenceError(f"Dynamic model association '{association.bus_id}' does not reference a Bus.")
+        if control_configuration is not None:
+            if control_configuration.project_id != context.project_id: raise ProjectPersistenceError("Control configuration project_id does not match active project.")
+            try: control_configuration.validate()
+            except (TypeError,ValueError) as exc: raise ProjectPersistenceError(f"Invalid Control configuration: {exc}") from exc
+        if protection_configuration is not None:
+            if protection_configuration.project_id != context.project_id:
+                raise ProjectPersistenceError("Protection configuration project_id does not match the active project.")
+            for item in protection_configuration.elements:
+                try:
+                    protected_element = network.get_by_identity(item.element_id)
+                    relay = network.get_by_identity(item.relay_id)
+                except KeyError as exc:
+                    raise ProjectPersistenceError(
+                        f"Protection configuration '{item.element_id}' references a missing Core object: {exc}"
+                    ) from exc
+                if relay.element_type != "RELAY":
+                    raise ProjectPersistenceError(
+                        f"Protection configuration '{item.element_id}' relay_id does not reference a Relay."
+                    )
+                if not getattr(protected_element, "id", None):
+                    raise ProjectPersistenceError(
+                        f"Protection configuration '{item.element_id}' references an invalid protected object."
+                    )
+
+    @staticmethod
+    def _recover_interrupted_save(package: Path) -> None:
+        """Recover a previous valid package after an interrupted replacement."""
+        parent = package.parent
+        backup_candidates = sorted(
+            parent.glob(f".{package.name}.backup.*"),
+            key=lambda item: item.stat().st_mtime_ns,
+            reverse=True,
+        )
+        if package.is_dir():
+            # A completed replacement may leave its old backup behind if the
+            # process stopped before cleanup. The installed package remains
+            # authoritative; stale backups are safe to discard.
+            for backup in backup_candidates:
+                shutil.rmtree(backup, ignore_errors=True)
+            return
+        if not backup_candidates:
+            return
+
+        backup = backup_candidates[0]
+        try:
+            os.replace(backup, package)
+        except OSError as exc:
+            raise ProjectPersistenceError(
+                f"Unable to recover the previous persisted project package: {package}"
+            ) from exc
+        for stale in backup_candidates[1:]:
+            shutil.rmtree(stale, ignore_errors=True)
+
+    @staticmethod
+    def _read_json(path: Path) -> dict[str, Any]:
+        if not path.is_file(): raise ProjectPersistenceError(f"Required project file is missing: {path.name}")
+        try:
+            with path.open("r", encoding="utf-8") as handle:
+                value = json.load(
+                    handle,
+                    object_pairs_hook=_reject_duplicate_json_object_members,
+                )
+        except (OSError, ValueError) as exc:
+            raise ProjectPersistenceError(
+                f"Unable to read {path.name}: {exc}"
+            ) from exc
+        if not isinstance(value, dict): raise ProjectPersistenceError(f"{path.name} must contain a JSON object.")
+        return value
+
+    @staticmethod
+    def _write_json(path: Path, value: dict[str, Any]) -> None:
+        try:
+            with path.open("w", encoding="utf-8") as handle:
+                json.dump(value, handle, indent=2, sort_keys=True, ensure_ascii=False)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+        except (OSError, TypeError, ValueError) as exc: raise ProjectPersistenceError(f"Unable to write {path.name}: {exc}") from exc
+
+
+__all__ = ["LoadedProject", "ProjectPersistenceError", "ProjectPersistenceService"]
