@@ -2297,3 +2297,12 @@ This contribution is code hardening and integration against the latest fetched #
 - Manual stepping is fenced while the scheduler is running. Control program semantic changes, runtime reset, project/runtime scope mismatch and workspace disposal stop the schedule. A cycle exception transitions the scheduler to failed and stops future cycles.
 - UI provides Start/Pause/Resume/Stop, a simulation step and a wall-clock period. The 20 ms Qt timer is only a wake-up poll; it does not calculate deadlines or advance simulation time. Cycles remain synchronous on the UI thread to preserve Qt/event-bus thread affinity. Slow cycles delay polling and missed periods are skipped.
 - Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Interactive responsiveness and timing acceptance remain open.
+
+
+### Control — post-dispatch authenticated physical readback (2026-12-18)
+
+- MeasurementChannelService exposes a validated trusted clock timestamp/domain for the Application to establish a post-dispatch fence.
+- Each ControlCycleResult optionally records the trusted time immediately after cycle evaluation and command dispatch. The fence is absent when trusted clock authority is unavailable; in that case feedback evaluation fails closed and no acknowledgement is possible.
+- Feedback evaluation requires an authenticated MeasurementChannel snapshot from the same active project generation and trusted timestamp domain, with a sample timestamp strictly later than cycle completion. Pre-command retained samples are classified STALE, not ACKNOWLEDGED.
+- ControlWorkspace offers explicit Evaluate Readback for the latest cycle, only for successfully executed decisions. It does not automatically evaluate a possibly pre-command sample at cycle completion. Command dispatch and physical readback acknowledgement remain distinct.
+- Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
