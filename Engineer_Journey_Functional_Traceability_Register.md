@@ -2086,3 +2086,9 @@ This contribution is code hardening and integration against the latest fetched #
 - No duplicate source changes or broad stale-branch merges were applied. PR #262's additional change is test-only; PRs #265–#267 are test-fixture-only and deferred under the current no-tests instruction. PRs #276–#277 are backlog-register-only. PR #231 is superseded by the later authoritative-root synchronization on Madhuri main.
 - PR #257 and #232 contain broad stale-base histories (100 and 88 changed paths respectively); only their specific contracts were reconciled against the newer target source. No claim is made that every fork-only path in those branches was integrated.
 - Source-level reconciliation only. SLD history behavior, persistence round trips, transient rendering and Protection scenario acceptance remain unverified here; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+
+### SLD-52 Sequence preparation snapshot identity and content fence
+- SequenceNetworkPreparation accepts a supplied TopologySnapshot only when the captured Network is topology-clean and the supplied snapshot matches its current canonical snapshot by project ID, activation generation, topology revision, Bus IDs/adjacency, equipment attachments, conductive edges, instrument primary paths and islands.
+- The same validation runs after an internally requested topology rebuild. This prevents stale/foreign snapshots from hiding active CT/PT/CVT paths and bypassing SLD-51's fail-closed sequence-equivalent guard.
+- Active CT/PT/CVT sequence equivalents remain unsupported; no impedance or grounding assumptions are introduced. Verification remains source-only; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
