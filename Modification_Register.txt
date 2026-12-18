@@ -21938,3 +21938,12 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - If any active CT, PT or CVT primary path is present, preparation raises a descriptive ValueError listing the instrument type and ID. This prevents a sequence study from silently omitting CT primary series behavior or PT/CVT primary measurement-shunt behavior.
 - No sequence impedance, magnetizing branch, grounding return, or equivalent is inferred from nameplate ratio/burden data. Sequence study support remains unavailable for networks containing active instrument-primary paths until explicit sequence equivalents and conductor/grounding mappings are implemented.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### Madhuri PR #278 — Protection Study scenario measurement evidence reconciliation (2026-12-18)
+- Reconciled the four source paths in Madhuri PR #278 against the current authoritative workbench foundation: `core/application/application.py`, `core/application/protection_study.py`, `ui/panels/study_cases_panel.py`, and `ui/projection/study_projection.py`.
+- The target branch already contains the detached per-scenario `ProtectionScenarioMeasurementSample` retention and identity validation; immutable relay-input evidence with source binding/sample provenance and presented-snapshot provenance; and live/archive-aware Reports projection for scenario samples, relay decisions, diagnostics and coordination details.
+- The target projection also already reports explicit absence of calculated scenario samples and relay decisions. Archive records are read as detached dataclass mappings; no current live channel values are substituted for historical evidence.
+- The contribution's source behavior is therefore already represented in the authoritative branch. No duplicate source patch or divergent-branch merge was applied. The Madhuri PR's register-only provenance text is recorded here as a reconciliation reference; PR #278 remains an upstream contribution, not a merge into this repository.
+- Evidence scope remains limited to validated snapshots presented to relay inputs; it does not claim causal reads by relay logic. Archive export and live/archive UI acceptance remain unverified.
+- No tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
