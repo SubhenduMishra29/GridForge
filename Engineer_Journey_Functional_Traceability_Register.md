@@ -2279,3 +2279,12 @@ This contribution is code hardening and integration against the latest fetched #
 - The cycle action now presents expected Application errors, active-project/runtime rejections and validation failures, while unexpected exceptions are not swallowed by a broad catch. Application remains the only execution authority.
 - Explicit simulation time, immutable execution outcome reporting and the distinction between command dispatch and physical acknowledgement are retained.
 - Source/fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run; interactive Control cycle acceptance remains open.
+
+
+### Control — Application-owned simulation clock and cycle stepping (2026-12-18)
+
+- Application owns an ephemeral simulation clock scoped to `(project_id, activation_generation, ControlConfiguration identity)`. A changed project activation or configuration starts a new epoch at zero; explicit runtime reset also restarts the clock.
+- `advance_control_cycle(time_step=...)` validates a finite positive step and serializes clock advancement with project transitions, evaluation, interlocks and action dispatch. It executes at the next Application-owned time and updates the clock only after the cycle service returns.
+- Direct explicit-time cycles remain available for deterministic integrations but cannot move backwards within the current runtime epoch. Failed calls that raise do not advance the clock; completed evaluation results with individual action failures do.
+- ControlWorkspace now exposes a cycle-step input rather than an absolute simulation-time input. The time base remains ephemeral and is not persisted as project configuration.
+- Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Scheduling cadence, pause/resume, continuous real-time execution and interactive acceptance remain open.
