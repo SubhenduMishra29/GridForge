@@ -21722,3 +21722,9 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Explicit statuses distinguish comparable, provenance/impedance mismatch, missing winding evidence and ineligible execution; withheld deltas are not serialized as zero. One-sided winding evidence retains transformer/winding identity.
 - Expanded archive comparison projection with side-specific electrode and return-segment evidence under each winding. Added source-only CSV regression coverage for comparable and mismatched provenance cases. Tests remain unexecuted.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated on PR #1696 foundation branch only; no main merge.
+
+### 2026-12-18 / STUDY-DOC-RECONCILIATION-1797
+- Re-audited STD-012 against #1696 head `abe9bfcbc5cb63c11fe8a1fbbe62a4bb7c7da116`, including `core/application/read_service.py`, `core/application/read_models.py`, `ui/projection/study_projection.py` and `ui/panels/study_cases_panel.py`.
+- Confirmed live transient eligibility is enforced through `StudyResultReadModel.evidence_eligible` and `study_evidence_eligibility()`; the shared function covers completed status, discarded/stale-draft metadata, Study Case revision/fingerprint and live currentness.
+- Residual: archived transient metadata has no equivalent evidence-eligibility gate; generic unmatched observations are omitted without structured coverage diagnostics; cross-revision/generation policy remains permissive but provenance-labelled; UI/export lack one universal eligibility/completeness contract.
+- Updated STD-012 facility row and added Section 22. Static source audit only; no tests, imports, CI, runtime, GUI, numerical or engineering acceptance executed. Product corrections remain in #1696 Studies/Results.
