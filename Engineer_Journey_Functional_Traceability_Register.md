@@ -2395,3 +2395,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - ControlConfiguration and ControlSignalMapping serialization are already wired into ProjectPersistenceService save/load and Application bootstrap project activation/save snapshots on PR #1696.
 - The serialized configuration covers program/rungs/components/configuration/connections/dependencies, action bindings, interlocks, dynamic associations and feedback bindings; mapping serialization preserves exact source/destination and type/phase/unit contracts.
 - CTL-20 is IMPLEMENTED—UNACCEPTED. Save/reopen identity and project-switch acceptance remain pending.
+
+
+### Control — CTL-19 Inspector mapping/source focus refinement (2026-12-18)
+
+- Structured diagnostic rows display the exact four-part engineering source identity in addition to Control/component/interlock/input identity.
+- After the existing Application resolver returns one unique active-project component, ControlWorkspace selects it through the canonical SelectionManager and asks ControlInspector to focus exactly one project mapping matching the resolved component plus matched inputs/source identities.
+- The Inspector selects the mapping row and exact source row when present. Duplicate matches remain unselected; absent mapping/source projections are reported rather than inferred.
+- Project/read-model/activation-generation fences and the read-only execution report remain unchanged. CTL-19 is IMPLEMENTED—UNACCEPTED pending engineer-journey and interactive acceptance.
+- Source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
