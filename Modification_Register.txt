@@ -22101,3 +22101,9 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Project Explorer equipment leaf selection now calls the canonical SelectionManager with the SLD `NODE` domain instead of the legacy `default` domain.
 - This matches the SLD graphics factory identity contract: realized equipment symbols use the Core equipment ID as their graphics `object_id`; the canvas selection authority therefore highlights the same symbol. The selection projection coordinator continues to receive the flattened Core equipment identity and resolves its Application read model for the Inspector.
 - This correction closes a concrete reverse-path mismatch between Explorer selection, SLD symbol highlighting and Inspector identity projection at source level. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+
+### CT transient-model persistence contract regressions (2026-12-18)
+- Added focused tests for deterministic CT transient-model serialization/deserialization, preservation of excitation-curve and remanent-flux engineering data, duplicate CT identity rejection, unknown-field rejection, and non-monotonic excitation-curve rejection.
+- The tests exercise the existing project-persistence codec helpers; they do not claim full project-package save/open acceptance, CT commissioning approval, manufacturer curve validation, or CT transient numerical validation.
+- Tests have not been executed in this environment; CI/runtime verification remains pending.
