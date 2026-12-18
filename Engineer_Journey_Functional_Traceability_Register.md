@@ -2142,3 +2142,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Transient sample streams and simulation results are not persisted; only authored model configuration is included.
 - The Application save/load callbacks are not yet wired to a project-scoped manager, and command/undo, activation fencing, Inspector authoring and study/relay integration remain outstanding. Therefore this is not yet end-to-end save/reopen acceptance.
 - Source-level change only; no tests, imports, CI/workflows, runtime, GUI, numerical checks or persistence round-trip executed.
+
+
+### CT transient model — project lifecycle wiring (2026-12-18)
+- The composition root owns and exposes a project-scoped `CTTransientModelManager`. Activation loads the canonical `LoadedProject.ct_transient_models` collection, project close clears it, and lifecycle compensation restores the previous immutable snapshot and scope after a failed transition.
+- Save is fenced by active project ID and activation generation and supplies the manager's immutable configuration export to `ProjectPersistenceService`.
+- Application command/undo ownership, Inspector authoring, study/relay integration, and actual save/reopen acceptance remain open. Direct manager mutation is not yet routed through the command journal.
+- Source-only; no tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
