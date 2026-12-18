@@ -1132,6 +1132,14 @@ def create_application(
                 expected_current=ct_transient_model_manager.export_models(),
                 replacement=candidate_ct_models,
             )
+            candidate_commissioning_evidence = (
+                tuple(loaded.ct_commissioning_evidence)
+                if context is not None and loaded is not None else ()
+            )
+            ct_commissioning_evidence_manager.restore_records(
+                expected_current=ct_commissioning_evidence_manager.export_records(),
+                replacement=candidate_commissioning_evidence,
+            )
             active_ct_transient_scope = (
                 (context.project_id, generation) if context is not None else None
             )
