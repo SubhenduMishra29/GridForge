@@ -64,8 +64,10 @@ class ControlInterlock:
         if not interlock_id:
             raise ValueError("interlock_id cannot be empty.")
         inputs = tuple(str(name).strip() for name in self.required_inputs)
-        if any(not name for name in inputs):
-            raise ValueError("required_inputs cannot contain empty names.")
+        if not inputs:
+            raise ValueError("Control interlocks require at least one configured input; empty interlocks fail closed.")
+        if any(not name for name in inputs) or len(set(inputs)) != len(inputs):
+            raise ValueError("required_inputs must contain unique non-empty names.")
         condition = str(self.condition).strip()
         quality_policy = str(self.quality_policy).strip()
         if condition not in SUPPORTED_INTERLOCK_CONDITIONS:
