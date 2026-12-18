@@ -175,3 +175,12 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - **Additional preservation:** contact type identity and generic latch SR/RS priority are persisted/restored; explicit TON/TOF/TP aliases resolve to their matching implementations.
 - **Acceptance artifact:** `audit/CONTROL_COMPONENT_CAPABILITY_MATRIX.md`; dynamic exact port/schema matrix via `control_component_capability_matrix()`.
 - **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Full create/configure/connect/evaluate/save/reload acceptance remains open.
+
+
+### Control diagnostic navigation — identity and project-scope correction (2026-12-18)
+
+- Re-audited the existing CTL-17/CTL-18 implementation on PR #1696. The initial source was present but had material gaps: action-binding fallback used a non-canonical component field; interlock IDs were not matched to the action binding; configured interlock input names could be mistaken for component IDs; and the resolver did not validate the read-model project identity.
+- Corrected the Application resolver to validate active lifecycle state and read-model project identity under the Application execution lock. The pure resolver now validates action/control/interlock relationships, exact component IDs, configured/observed input names and exact four-part source identities, and distinguishes resolved, missing, partial, ambiguous and unavailable results.
+- Corrected the UI to enable navigation for any structured target identity, pass component IDs when present, revalidate project ID/read-model identity/activation generation before canonical SelectionManager selection, and expose matched inputs/sources in operator status.
+- CTL-17/18 remain IMPLEMENTED—UNACCEPTED. CTL-19 remains PARTIAL; no engineer-journey or GUI acceptance is claimed.
+- Verification: source inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
