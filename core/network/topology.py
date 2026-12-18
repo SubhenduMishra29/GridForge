@@ -341,6 +341,8 @@ class TopologyManager:
                     second_terminal_role=roles[1],
                     first_bus_id=endpoints[0].bus_id,
                     second_bus_id=endpoints[1].bus_id,
+                    first_bus_attachment_id=endpoints[0].bus_attachment_id,
+                    second_bus_attachment_id=endpoints[1].bus_attachment_id,
                 )
             )
 
