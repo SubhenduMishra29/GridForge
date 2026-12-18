@@ -21783,3 +21783,9 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Regressions assert canonical Core endpoint replacement, unchanged opposite endpoint, unchanged SLD companion identity, unchanged engineer route geometry/mode, and exact undo/redo restoration.
 - Added rollback coverage for SLD endpoint reconciliation failure after Core endpoint replacement; the shared transaction must restore Core endpoint state, SLD identity/route state and leave undo/redo history empty.
 - Exact endpoint/Bus snap and stale-context rejection remain covered by the existing SelectTool reconnect regression source. Tests remain unexecuted.
+
+
+### SLD-42 follow-up — pairwise topology journeys and insertion route positions (2026-12-18)
+- Added source-only Application/Core/SLD journeys for Bus–Breaker–Bus, Bus–Disconnector–Bus and Bus–Transformer–Bus series insertion; Bus–Line–Bus and Bus–Cable–Bus branch replacement.
+- Each journey asserts canonical Core topology, SLD companion identities and undo/redo source expectations. Added first/middle/last route-segment selection and split coverage preserving untouched route prefix/suffix.
+- Tests remain unexecuted. Reverse endpoint permutations, multi-phase/multi-device feeders, CT insertion at all route positions, complete PT/CVT shunt and secondary instrumentation circuits, grounding/bonding variants, save/reopen and GUI acceptance remain open.
