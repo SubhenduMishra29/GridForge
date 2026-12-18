@@ -108,6 +108,8 @@ def capture_protection_runtime_state(
     relay: Any, *, identity: ProtectionRuntimeIdentity,
 ) -> ProtectionRuntimeStateSnapshot:
     """Capture the explicit ANSI 24/32 timing state from one RelayBase."""
+    if getattr(relay, "relay_id", None) != identity.relay_id:
+        raise ValueError("Physical relay identity does not match the runtime identity.")
     if getattr(relay, "element_id", None) != identity.element_id:
         raise ValueError("Protection element identity does not match the relay.")
     if str(getattr(relay, "function_code", "")) != identity.function_code:
@@ -158,6 +160,8 @@ def restore_protection_runtime_state(
         raise ValueError("Protection runtime snapshot identity is stale or incompatible.")
     if snapshot.timestamp_domain != _text(expected_timestamp_domain, "expected_timestamp_domain"):
         raise ValueError("Protection runtime timestamp domain is incompatible.")
+    if getattr(relay, "relay_id", None) != expected_identity.relay_id:
+        raise ValueError("Target physical relay identity does not match.")
     if getattr(relay, "element_id", None) != expected_identity.element_id:
         raise ValueError("Target protection element identity does not match.")
     if str(getattr(relay, "function_code", "")) != expected_identity.function_code:
