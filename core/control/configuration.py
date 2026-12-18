@@ -20,16 +20,11 @@ from .interlock import (
     SUPPORTED_INTERLOCK_QUALITY_POLICIES,
 )
 from .logic import LadderProgram
-from .logic.contacts import NormallyClosedContact, NormallyOpenContact
-from .logic.comparators import UndervoltageComparator
-from .logic.coils import LogicCoil, LogicResetCoil, LogicSetCoil
-from .logic.gates.and_gate import ANDGate
-from .logic.gates.not_gate import NOTGate
-from .logic.gates.or_gate import ORGate
-from .logic.gates.xor_gate import XORGate
-from .logic.interlocks import LogicInterlock
-from .logic.latches import LogicLatch, LogicRSLatch, LogicSRLatch
-from .logic.timers import LogicTOFTimer, LogicTONTimer, LogicTPTimer
+from .component_capabilities import (
+    control_component_capability,
+    control_component_configuration,
+    create_control_component,
+)
 
 @dataclass(frozen=True, slots=True)
 class InterlockConfiguration:
@@ -162,15 +157,11 @@ class ControlFeedbackBinding:
 
 
 def _component_configuration(component: Any) -> dict[str, Any]:
-    values: dict[str, Any] = {}
-    for name in ("contact_type", "mode", "preset", "condition_count", "pickup", "pickup_unit"):
-        if hasattr(component, name):
-            value = getattr(component, name)
-            values[name] = getattr(value, "value", value)
-    return values
+    return control_component_configuration(component)
 
 def _component_factory(component_type: str) -> Callable[..., Any] | None:
-    return {"normally_open_contact": NormallyOpenContact, "normally_closed_contact": NormallyClosedContact, "and_gate": ANDGate, "or_gate": ORGate, "not_gate": NOTGate, "xor_gate": XORGate, "coil": LogicCoil, "set_coil": LogicSetCoil, "reset_coil": LogicResetCoil, "timer": LogicTONTimer, "ton_timer": LogicTONTimer, "tof_timer": LogicTOFTimer, "tp_timer": LogicTPTimer, "latch": LogicLatch, "sr_latch": LogicSRLatch, "rs_latch": LogicRSLatch, "interlock": LogicInterlock, "undervoltage_comparator": UndervoltageComparator}.get(component_type)
+    capability = control_component_capability(component_type)
+    return capability.factory if capability is not None else None
 
 @dataclass
 class ControlConfiguration:
@@ -254,28 +245,9 @@ class ControlConfiguration:
             component_id = str(item["component_id"])
             component_type = str(item["component_type"])
             configuration = dict(item.get("configuration") or {})
-            if component_type in {"timer", "ton_timer", "tof_timer", "tp_timer"}:
-                mode = str(configuration.get("mode", "ton")).lower()
-                timer_factory = {
-                    "ton": LogicTONTimer,
-                    "tof": LogicTOFTimer,
-                    "tp": LogicTPTimer,
-                }.get(mode)
-                if timer_factory is None:
-                    raise ValueError(f"Unsupported persisted timer mode {mode!r}.")
-                component = timer_factory(component_id, preset=float(configuration.get("preset", 1.0)))
-            else:
-                factory = _component_factory(component_type)
-                if factory is None:
-                    raise ValueError(f"Unsupported persisted Control component type {component_type!r}.")
-                if factory is LogicInterlock:
-                    component = factory(component_id, condition_count=int(configuration.get("condition_count", 1)))
-                elif factory is UndervoltageComparator:
-                    if "pickup" not in configuration or not str(configuration.get("pickup_unit", "")).strip():
-                        raise ValueError("Persisted undervoltage_comparator requires pickup and pickup_unit.")
-                    component = factory(component_id, pickup=float(configuration["pickup"]), pickup_unit=str(configuration["pickup_unit"]))
-                else:
-                    component = factory(component_id)
+            component = create_control_component(
+                component_type, component_id, configuration
+            )
             rung = next((r for r in rung_data if any(str(e["component_id"]) == component_id for e in r.get("elements", ()))), None)
             if rung is None:
                 raise ValueError(f"Persisted Control component {component_id!r} is not placed in a rung.")
