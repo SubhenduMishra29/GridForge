@@ -91,7 +91,11 @@ class ProtectionInstrumentCommissioning:
             errors.append("binding ratio does not match commissioned ratio.")
         endpoint = getattr(binding, "source_endpoint_reference", None)
         if endpoint is None or getattr(endpoint, "object_id", None) != self.terminal_id:
-            errors.append("measurement source equipment identity does not match the commissioned terminal owner.")
+            errors.append("measurement source equipment identity does not match the commissioned endpoint owner.")
+        elif getattr(endpoint, "is_bus", False):
+            expected_role = f"BUS_ATTACHMENT:{getattr(endpoint, 'attachment_id', '')}"
+            if self.terminal_role != expected_role:
+                errors.append("measurement Bus attachment identity does not match commissioning record.")
         elif getattr(endpoint, "terminal_role", None) != self.terminal_role:
             errors.append("measurement source terminal role does not match commissioning record.")
         measurement_type = str(getattr(binding, "measurement_type", "")).strip().lower()
