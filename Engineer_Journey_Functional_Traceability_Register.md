@@ -1896,3 +1896,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Structural differences are explicit in the comparison read model and CSV winding summary; operating deltas are emitted only when executions are eligible, winding evidence is reconciled, and all physical/configuration signatures are identical.
 - Projection presents structural status/flags separately from RIGHT-minus-LEFT operating deltas while retaining both sides' evidence, residuals and earth-node KCL.
 - Source-only regression coverage added for electrode source/impedance changes, return topology changes, return impedance changes and operating changes on an unchanged basis. Tests are unexecuted; no numerical, runtime or GUI acceptance is claimed.
+
+
+### SLD-40 — Stable transformer winding matching and evidence completeness (2026-12-18)
+- Comparison now matches unique, complete transformer winding identities across archive snapshots independently of the mapping key used to store each winding record.
+- One-sided evidence is explicitly classified as WINDING_ADDED or WINDING_REMOVED and retains the available side's full physical evidence; no numerical delta is generated for a one-sided winding.
+- A reused archive key whose transformer/winding/neutral/earth identity changes is classified as WINDING_IDENTITY_CHANGED and cannot produce operating-point deltas.
+- Left/right storage keys are exposed for audit traceability. Duplicate physical identities remain unmatched rather than being paired by traversal order.
+- Added source-only regression cases for storage-key rename, winding addition/removal and physical identity drift. Tests remain unexecuted; runtime, numerical and GUI acceptance are not claimed.
