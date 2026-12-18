@@ -49,9 +49,10 @@ class ControlInterlock:
 
     Only explicitly implemented condition and quality policies are accepted.
     The quality policy requires an explicit `valid` quality marker for each
-    required input. Freshness is established by an explicit finite `timestamp`
-    equal to the current simulation time; no implicit timeout or missing-time
-    fallback is permitted.
+    required input. Every input must carry a finite timestamp. Non-measurement
+    envelopes must match the cycle time exactly; measurement envelopes require
+    the exact trusted clock domain and an explicit bounded `stale_after`
+    policy. Missing quality, timestamp, domain or freshness policy fails closed.
     """
 
     interlock_id: str
