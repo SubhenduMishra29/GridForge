@@ -939,6 +939,13 @@ def _transformer_earth_return_comparison(
                 "winding": get(identity_source, "winding"),
                 "status": status,
                 "configuration_status": status,
+                "evidence_disposition": (
+                    "AMBIGUOUS" if status == "AMBIGUOUS_WINDING_IDENTITY"
+                    else "LEFT_ONLY" if left is not None
+                    else "RIGHT_ONLY"
+                ),
+                "physical_identity_complete": physical_identity(identity_source) is not None,
+                "ambiguous_identity": status == "AMBIGUOUS_WINDING_IDENTITY",
                 "electrode_configuration_changed": False,
                 "return_topology_changed": False,
                 "return_path_configuration_changed": False,
@@ -1023,6 +1030,13 @@ def _transformer_earth_return_comparison(
             "winding": get(left, "winding"),
             "status": structural_status,
             "configuration_status": structural_status,
+            "evidence_disposition": (
+                "KEY_PAIRED_IDENTITY_CHANGED"
+                if not winding_identity_compatible
+                else "MATCHED_PHYSICAL_IDENTITY"
+            ),
+            "physical_identity_complete": winding_identity_compatible,
+            "ambiguous_identity": False,
             "electrode_configuration_changed": electrode_configuration_changed,
             "return_topology_changed": return_topology_changed,
             "return_path_configuration_changed": return_path_configuration_changed,
@@ -2801,6 +2815,28 @@ class StudyReadService:
                 "same_activation_generation": comparison.same_activation_generation,
                 "provenance_diagnostics": encode(comparison.provenance_diagnostics),
                 "winding_comparisons": encode(comparison.transformer_earth_return_deltas),
+                "evidence_summary": {
+                    "matched_physical_identity": sum(
+                        item.get("evidence_disposition") == "MATCHED_PHYSICAL_IDENTITY"
+                        for item in comparison.transformer_earth_return_deltas
+                    ),
+                    "key_paired_identity_changed": sum(
+                        item.get("evidence_disposition") == "KEY_PAIRED_IDENTITY_CHANGED"
+                        for item in comparison.transformer_earth_return_deltas
+                    ),
+                    "left_only": sum(
+                        item.get("evidence_disposition") == "LEFT_ONLY"
+                        for item in comparison.transformer_earth_return_deltas
+                    ),
+                    "right_only": sum(
+                        item.get("evidence_disposition") == "RIGHT_ONLY"
+                        for item in comparison.transformer_earth_return_deltas
+                    ),
+                    "ambiguous": sum(
+                        item.get("evidence_disposition") == "AMBIGUOUS"
+                        for item in comparison.transformer_earth_return_deltas
+                    ),
+                },
             },
             "left": execution(comparison.left),
             "right": execution(comparison.right),
@@ -2824,7 +2860,9 @@ class StudyReadService:
         output = io.StringIO(newline="")
         columns = (
             "record_type", "transformer_id", "winding", "winding_id",
-            "comparison_status", "configuration_status", "electrode_configuration_changed",\n            "return_topology_changed", "return_path_configuration_changed",\n            "operating_values_comparable", "evidence_side", "element_id", "source_reference",
+            "comparison_status", "configuration_status", "evidence_disposition",
+            "left_winding_key", "right_winding_key", "physical_identity_complete",
+            "ambiguous_identity", "electrode_configuration_changed",\n            "return_topology_changed", "return_path_configuration_changed",\n            "operating_values_comparable", "evidence_side", "element_id", "source_reference",
             "from_node_id", "to_node_id", "impedance_ohm", "current_a",
             "voltage_drop_v", "voltage_drop_residual_v",
             "current_reconciliation_residual_a", "earth_node_kcl",
@@ -2865,6 +2903,12 @@ class StudyReadService:
                 record_type="winding_summary", transformer_id=transformer_id,
                 winding=winding_name, winding_id=winding_id,
                 comparison_status=status,
+                configuration_status=winding.get("configuration_status", status),
+                evidence_disposition=winding.get("evidence_disposition"),
+                left_winding_key=winding.get("left_winding_key"),
+                right_winding_key=winding.get("right_winding_key"),
+                physical_identity_complete=winding.get("physical_identity_complete"),
+                ambiguous_identity=winding.get("ambiguous_identity"),
                 current_reconciliation_residual_a={
                     "left": winding.get("left_current_residual_a"),
                     "right": winding.get("right_current_residual_a"),
