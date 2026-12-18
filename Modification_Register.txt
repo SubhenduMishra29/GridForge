@@ -21840,3 +21840,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - ANSI 40 and ANSI 78 remain PARTIAL and are not activation-ready. They remain isolated from the new 64/64REF and 87 paths.
 - Added regression source for generator catalog/settings contracts, CT/PT/CVT commissioning serialization/provenance, distinct 64/64REF contracts, ANSI 64 pickup, ANSI 64REF external/internal fault restraint, and differential sample provenance. GitHub Actions source-syntax gate previously reached an unchanged upstream read_service.py syntax error; the downstream test job was skipped. Targeted protection tests remain unexecuted.
 - Existing coordination grading/TCC/report APIs remain authoritative. The new ANSI 87 report is an evaluation/provenance report; differential-to-TCC coordination grading and full protection study archive/report integration remain open.
+
+
+### SLD reconnect preview correction — committed Bus attachment targets (2026-12-18)
+- Corrected the Select tool's committed Simple Wire reconnect preview validation to accept both canonical Core terminal references and canonical Core Bus attachment references, matching the existing Application commit handler contract.
+- The preview now uses `TopologyEndpointReference.from_terminal()` for terminal targets and `TopologyEndpointReference.from_bus()` for Bus attachment targets; unsupported or draft-scoped identities remain rejected.
+- This fixes the false-invalid preview for valid Bus reconnection targets without changing Core topology commands, route preservation, connection identity, or transaction/history behavior.
+- Source change only. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
