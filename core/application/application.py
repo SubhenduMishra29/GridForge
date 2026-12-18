@@ -4097,10 +4097,27 @@ class Application:
             return True
         raise RuntimeError(f"Unhandled transition decision: {normalized!r}")
 
+    def _fence_control_execution_for_lifecycle(self, reason: str) -> None:
+        """Cancel queued/in-flight Control work before changing project identity."""
+        self._control_scheduler_cancel.set()
+        self._control_manual_cancel.set()
+        self._control_scheduler_pause_requested.clear()
+        with self._execution_lock:
+            self._control_scheduler_state = "stopped"
+            self._control_scheduler_next_due = None
+            self._control_scheduler_remaining = 0.0
+            self._control_scheduler_scope = None
+            self._control_scheduler_error = reason
+            # Preserve Future handles so the UI can collect final outcomes.
+            # The worker owns this flag and clears it in its finally block.
+
     def _run_project_transition(self, transition: Any) -> Any:
         """Coordinate revision/validation state around one lifecycle activation transaction."""
         if not callable(transition):
             raise TypeError("transition must be callable.")
+        self._fence_control_execution_for_lifecycle(
+            "Control execution stopped because the active project is transitioning."
+        )
         revision_state = self._revision_service.snapshot_state()
         try:
             result = transition()
@@ -6663,6 +6680,8 @@ class Application:
             id(self.control_service.configuration),
         ) if context is not None and lifecycle.has_project and lifecycle.state == "ACTIVE" else None
         if current is None or current != self._control_scheduler_scope:
+            self._control_scheduler_cancel.set()
+            self._control_manual_cancel.set()
             self._control_scheduler_state = "stopped"
             self._control_scheduler_next_due = None
             self._control_scheduler_remaining = 0.0
@@ -8957,8 +8976,11 @@ class Application:
     def _publish_control_event(self, command: Command, result: ApplicationResult, metadata: dict[str, object], *, operation: str) -> None:
         command_type=command.command_type; payload=dict(result.metadata); payload.update(metadata); cid,caid=command.correlation_id,command.causation_id
         effective=command_type if operation!="undo" else {ADD_CONTROL_COMPONENT:REMOVE_CONTROL_COMPONENT,REMOVE_CONTROL_COMPONENT:ADD_CONTROL_COMPONENT,CONNECT_CONTROL_SIGNALS:DISCONNECT_CONTROL_SIGNALS,DISCONNECT_CONTROL_SIGNALS:CONNECT_CONTROL_SIGNALS,ADD_LADDER_RUNG:REMOVE_LADDER_RUNG,REMOVE_LADDER_RUNG:ADD_LADDER_RUNG,ADD_LOGIC_DEPENDENCY:REMOVE_LOGIC_DEPENDENCY,REMOVE_LOGIC_DEPENDENCY:ADD_LOGIC_DEPENDENCY,ADD_CONTROL_ACTION_BINDING:REMOVE_CONTROL_ACTION_BINDING,REMOVE_CONTROL_ACTION_BINDING:ADD_CONTROL_ACTION_BINDING,ADD_CONTROL_INTERLOCK:REMOVE_CONTROL_INTERLOCK,REMOVE_CONTROL_INTERLOCK:ADD_CONTROL_INTERLOCK,ADD_DYNAMIC_CONTROL_ASSOCIATION:REMOVE_DYNAMIC_CONTROL_ASSOCIATION,REMOVE_DYNAMIC_CONTROL_ASSOCIATION:ADD_DYNAMIC_CONTROL_ASSOCIATION}.get(command_type,command_type)
-        # Any persistent Control graph/configuration mutation invalidates the
-        # periodic run, including component/connection edits and undo/redo.
+        # Any persistent Control graph/configuration mutation invalidates
+        # queued as well as active work, including undo/redo and action bindings.
+        self._control_scheduler_cancel.set()
+        self._control_manual_cancel.set()
+        self._control_scheduler_pause_requested.clear()
         self._control_scheduler_state = "stopped"
         self._control_scheduler_next_due = None
         self._control_scheduler_remaining = 0.0
@@ -9249,9 +9271,13 @@ class Application:
     def reset_control_runtime(self) -> None:
         """Reset the active project's Control logic within the Application boundary.
 
-        Project transitions and Control cycles share the execution lock, so a
-        reset cannot interleave with evaluation, action dispatch, or activation.
+        Cancellation is requested before waiting for the serialized execution
+        boundary, so queued manual and periodic cycles cannot start against the
+        reset runtime.
         """
+        self._control_scheduler_cancel.set()
+        self._control_manual_cancel.set()
+        self._control_scheduler_pause_requested.clear()
         with self._execution_lock:
             lifecycle = self.project_lifecycle
             active_context = lifecycle.context
