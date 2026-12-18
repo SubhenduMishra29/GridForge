@@ -8,6 +8,7 @@ from core.measurement.ct_saturation import CTTransientModel, CTTransientModelMan
 
 from .command import Command
 from .results import ApplicationResult
+from .read_models import CTTransientExcitationPointReadModel, CTTransientModelReadModel
 
 CONFIGURE_CT_TRANSIENT_MODEL = "measurement.configure_ct_transient_model"
 REMOVE_CT_TRANSIENT_MODEL = "measurement.remove_ct_transient_model"
@@ -102,8 +103,26 @@ class CTTransientModelApplicationService:
         self._scope_provider = scope_provider
 
     @property
-    def models(self) -> tuple[CTTransientModel, ...]:
-        return self._manager.export_models()
+    def models(self) -> tuple[CTTransientModelReadModel, ...]:
+        """Return detached Application read models, never Core manager records."""
+        return tuple(
+            CTTransientModelReadModel(
+                ct_id=model.ct_id,
+                primary_to_secondary_ratio=model.primary_to_secondary_ratio,
+                total_secondary_resistance_ohm=model.total_secondary_resistance_ohm,
+                total_secondary_inductance_h=model.total_secondary_inductance_h,
+                initial_flux_linkage_vs=model.initial_flux_linkage_vs,
+                revision=model.revision,
+                excitation_curve=tuple(
+                    CTTransientExcitationPointReadModel(
+                        flux_linkage_vs=point.flux_linkage_vs,
+                        magnetizing_current_a=point.magnetizing_current_a,
+                    )
+                    for point in model.excitation_curve
+                ),
+            )
+            for model in self._manager.export_models()
+        )
 
     def configure(self, model: CTTransientModel) -> ApplicationResult:
         if not isinstance(model, CTTransientModel):
