@@ -2205,3 +2205,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Project and navigation rows no longer expose project/workspace/document/group IDs as equipment selections. Only equipment leaves are selectable.
 - If a non-equipment row nevertheless becomes selected, the tree restores its highlight from the canonical selection snapshot instead of leaving a false local selection.
 - This prevents invalid project IDs reaching the equipment projection coordinator and prevents stale Explorer highlighting. Full interactive four-region acceptance remains open; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### Four-region workbench — Explorer → Canvas → Inspector identity path (2026-12-18)
+- Equipment leaf selection in Project Explorer is now recorded in SelectionManager's typed SLD `NODE` domain, not the legacy default domain.
+- The SLD graphics factory assigns each realized equipment symbol the Core equipment ID as its graphics identity. SelectionManager can consequently highlight the exact symbol, while SelectionProjectionCoordinator reads the same flattened Core identity to populate Properties Inspector.
+- Source-level identity routing is aligned. Actual synchronized highlighting, Inspector rendering and project lifecycle behavior still require GUI acceptance; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
