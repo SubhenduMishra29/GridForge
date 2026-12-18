@@ -815,7 +815,7 @@ class StudyResultComparisonReadModel:
 def _transformer_earth_return_comparison(
     left_value: Any, right_value: Any, *, allow_deltas: bool = True,
 ) -> tuple[Mapping[str, Any], ...]:
-    """Compare winding evidence only when exact physical provenance and impedance bases agree."""
+    """Compare winding evidence using physical identity, not archive mapping keys."""
     left_records = _find_result_evidence(left_value, "transformer_earth_return")
     right_records = _find_result_evidence(right_value, "transformer_earth_return")
     left_records = left_records if isinstance(left_records, Mapping) else {}
@@ -845,22 +845,102 @@ def _transformer_earth_return_comparison(
     def get(mapping: Any, key: str, default: Any = None) -> Any:
         return mapping.get(key, default) if isinstance(mapping, Mapping) else default
 
+    identity_fields = (
+        "transformer_id", "winding", "neutral_terminal_label",
+        "neutral_node_id", "earth_node_id",
+    )
+
+    def physical_identity(record: Any) -> tuple[Any, ...] | None:
+        if not isinstance(record, Mapping):
+            return None
+        values = tuple(get(record, field) for field in identity_fields)
+        if not all(value is not None and str(value).strip() for value in values):
+            return None
+        try:
+            hash(values)
+        except TypeError:
+            return None
+        return values
+
+    left_items = list(left_records.items())
+    right_items = list(right_records.items())
+    unmatched_left = set(range(len(left_items)))
+    unmatched_right = set(range(len(right_items)))
+    pairs: list[tuple[Any, Any, Any, Any, str | None]] = []
+
+    # First match unique, complete physical winding identities. Archive dictionary
+    # keys are storage labels and may legitimately change between snapshots.
+    left_by_identity: dict[tuple[Any, ...], list[int]] = {}
+    right_by_identity: dict[tuple[Any, ...], list[int]] = {}
+    for index, (_, record) in enumerate(left_items):
+        identity = physical_identity(record)
+        if identity is not None:
+            left_by_identity.setdefault(identity, []).append(index)
+    for index, (_, record) in enumerate(right_items):
+        identity = physical_identity(record)
+        if identity is not None:
+            right_by_identity.setdefault(identity, []).append(index)
+    for identity in sorted(set(left_by_identity) & set(right_by_identity), key=repr):
+        left_matches, right_matches = left_by_identity[identity], right_by_identity[identity]
+        if len(left_matches) != 1 or len(right_matches) != 1:
+            continue
+        left_index, right_index = left_matches[0], right_matches[0]
+        pairs.append((
+            left_items[left_index][0], left_items[left_index][1],
+            right_items[right_index][0], right_items[right_index][1], None,
+        ))
+        unmatched_left.discard(left_index)
+        unmatched_right.discard(right_index)
+
+    # For remaining records, a shared storage key is useful only as a diagnostic
+    # pairing. If its physical identity changed, the result is explicitly withheld.
+    right_by_key: dict[Any, list[int]] = {}
+    for index in unmatched_right:
+        right_by_key.setdefault(right_items[index][0], []).append(index)
+    for left_index in sorted(unmatched_left):
+        left_key, left_record = left_items[left_index]
+        candidates = right_by_key.get(left_key, ())
+        if len(candidates) == 1:
+            right_index = candidates[0]
+            right_key, right_record = right_items[right_index]
+            pairs.append((left_key, left_record, right_key, right_record, None))
+            unmatched_left.discard(left_index)
+            unmatched_right.discard(right_index)
+            right_by_key[left_key] = []
+
+    for index in sorted(unmatched_left):
+        key, record = left_items[index]
+        pairs.append((key, record, None, None, "WINDING_REMOVED"))
+    for index in sorted(unmatched_right):
+        key, record = right_items[index]
+        pairs.append((None, None, key, record, "WINDING_ADDED"))
+
     comparisons: list[Mapping[str, Any]] = []
-    for winding_id in sorted(set(left_records) | set(right_records), key=str):
-        left = left_records.get(winding_id)
-        right = right_records.get(winding_id)
-        if not isinstance(left, Mapping) or not isinstance(right, Mapping):
+    for left_key, left, right_key, right, one_sided_status in sorted(
+        pairs, key=lambda item: (str(item[0] if item[0] is not None else item[2]), str(item[0]), str(item[2]))
+    ):
+        winding_id = left_key if left_key is not None else right_key
+        if one_sided_status is not None or not isinstance(left, Mapping) or not isinstance(right, Mapping):
             identity_source = left if isinstance(left, Mapping) else right
+            status = one_sided_status or "WINDING_EVIDENCE_MISSING"
             comparisons.append(MappingProxyType({
                 "winding_id": str(winding_id),
+                "left_winding_key": None if left_key is None else str(left_key),
+                "right_winding_key": None if right_key is None else str(right_key),
                 "transformer_id": get(identity_source, "transformer_id"),
                 "winding": get(identity_source, "winding"),
-                "status": "WINDING_EVIDENCE_MISSING",
+                "status": status,
+                "configuration_status": status,
+                "electrode_configuration_changed": False,
+                "return_topology_changed": False,
+                "return_path_configuration_changed": False,
+                "operating_values_comparable": False,
                 "basis_compatible": False,
                 "left": left,
                 "right": right,
             }))
             continue
+
         left_electrode, right_electrode = get(left, "electrode", {}), get(right, "electrode", {})
         left_return, right_return = get(left, "earth_return", {}), get(right, "earth_return", {})
         left_segments = tuple(get(left_return, "earth_return_segments", ()) or ())
@@ -868,69 +948,46 @@ def _transformer_earth_return_comparison(
 
         def segment_topology(segments: tuple[Any, ...]) -> tuple[Any, ...]:
             return tuple(
-                (
-                    get(segment, "connection_id"),
-                    get(segment, "from_node_id"),
-                    get(segment, "to_node_id"),
-                )
+                (get(segment, "connection_id"), get(segment, "from_node_id"), get(segment, "to_node_id"))
                 for segment in segments
             )
 
         def segment_configuration(segments: tuple[Any, ...]) -> tuple[Any, ...]:
             return tuple(
-                (
-                    get(segment, "connection_id"),
-                    get(segment, "source_reference"),
-                    get(segment, "impedance_ohm"),
-                )
+                (get(segment, "connection_id"), get(segment, "source_reference"), get(segment, "impedance_ohm"))
                 for segment in segments
             )
 
         electrode_basis_left = (
-            get(left_electrode, "connection_id"),
-            get(left_electrode, "source_reference"),
+            get(left_electrode, "connection_id"), get(left_electrode, "source_reference"),
             get(left_electrode, "impedance_ohm"),
         )
         electrode_basis_right = (
-            get(right_electrode, "connection_id"),
-            get(right_electrode, "source_reference"),
+            get(right_electrode, "connection_id"), get(right_electrode, "source_reference"),
             get(right_electrode, "impedance_ohm"),
         )
         return_topology_left = segment_topology(left_segments)
         return_topology_right = segment_topology(right_segments)
         return_configuration_left = segment_configuration(left_segments)
         return_configuration_right = segment_configuration(right_segments)
-        winding_basis_left = (
-            get(left, "transformer_id"), get(left, "winding"),
-            get(left, "neutral_terminal_label"), get(left, "neutral_node_id"),
-            get(left, "earth_node_id"),
-        )
-        winding_basis_right = (
-            get(right, "transformer_id"), get(right, "winding"),
-            get(right, "neutral_terminal_label"), get(right, "neutral_node_id"),
-            get(right, "earth_node_id"),
-        )
+        winding_basis_left = tuple(get(left, field) for field in identity_fields)
+        winding_basis_right = tuple(get(right, field) for field in identity_fields)
         winding_identity_compatible = (
-            winding_basis_left == winding_basis_right and all(winding_basis_left)
+            physical_identity(left) is not None
+            and physical_identity(left) == physical_identity(right)
         )
         electrode_configuration_changed = electrode_basis_left != electrode_basis_right
         return_topology_changed = return_topology_left != return_topology_right
-        return_path_configuration_changed = (
-            return_configuration_left != return_configuration_right
-        )
+        return_path_configuration_changed = return_configuration_left != return_configuration_right
         reconciled = (
             str(get(left, "status", "")).upper() == "RECONCILED"
             and str(get(right, "status", "")).upper() == "RECONCILED"
         )
         basis_compatible = (
-            allow_deltas
-            and reconciled
-            and winding_identity_compatible
-            and not electrode_configuration_changed
-            and not return_topology_changed
+            allow_deltas and reconciled and winding_identity_compatible
+            and not electrode_configuration_changed and not return_topology_changed
             and not return_path_configuration_changed
-            and bool(electrode_basis_left[0])
-            and bool(return_topology_left)
+            and bool(electrode_basis_left[0]) and bool(return_topology_left)
         )
         if not allow_deltas:
             structural_status = "EXECUTION_NOT_ELIGIBLE"
@@ -954,6 +1011,8 @@ def _transformer_earth_return_comparison(
             structural_status = "BASE_COMPATIBLE"
         item: dict[str, Any] = {
             "winding_id": str(winding_id),
+            "left_winding_key": str(left_key),
+            "right_winding_key": str(right_key),
             "transformer_id": get(left, "transformer_id"),
             "winding": get(left, "winding"),
             "status": structural_status,
@@ -980,10 +1039,8 @@ def _transformer_earth_return_comparison(
                 item[name] = None if left_number is None or right_number is None else right_number - left_number
             segment_deltas = []
             for left_segment, right_segment in zip(left_segments, right_segments):
-                left_current = number(get(left_segment, "current_a"))
-                right_current = number(get(right_segment, "current_a"))
-                left_drop = number(get(left_segment, "voltage_drop_v"))
-                right_drop = number(get(right_segment, "voltage_drop_v"))
+                left_current, right_current = number(get(left_segment, "current_a")), number(get(right_segment, "current_a"))
+                left_drop, right_drop = number(get(left_segment, "voltage_drop_v")), number(get(right_segment, "voltage_drop_v"))
                 segment_deltas.append(MappingProxyType({
                     "connection_id": get(left_segment, "connection_id"),
                     "current_delta_a": None if left_current is None or right_current is None else right_current - left_current,
@@ -994,7 +1051,6 @@ def _transformer_earth_return_comparison(
             item["segment_deltas"] = tuple(segment_deltas)
         comparisons.append(MappingProxyType(item))
     return tuple(comparisons)
-
 
 def _study_result_numeric_observations(value: Any) -> dict[str, tuple[complex | float, str, tuple[Any, ...]]]:
     """Extract only solver values whose unit and engineering bases are explicit."""
