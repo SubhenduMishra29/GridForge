@@ -184,3 +184,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Corrected the UI to enable navigation for any structured target identity, pass component IDs when present, revalidate project ID/read-model identity/activation generation before canonical SelectionManager selection, and expose matched inputs/sources in operator status.
 - CTL-17/18 remain IMPLEMENTED—UNACCEPTED. CTL-19 remains PARTIAL; no engineer-journey or GUI acceptance is claimed.
 - Verification: source inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-19 — read-only execution report and operator navigation (2026-12-18)
+
+- Source implementation is present for read-only executed/failed/invalid/blocked outcome reporting, decision reason/diagnostic display, explicit non-acknowledgement of physical readback, and structured interlock/input/quality/source provenance.
+- Operator navigation uses the corrected project-scoped resolver and canonical Control selection path; matched input names and source identities are presented after a unique target is selected.
+- CTL-19 status: IMPLEMENTED—UNACCEPTED. Runtime/GUI engineer-journey acceptance remains deferred. CTL-20 persistence, CTL-21 undo/redo, CTL-22 reset/restart and CTL-23 full journey remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
