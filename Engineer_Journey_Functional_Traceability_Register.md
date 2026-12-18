@@ -1995,3 +1995,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Each inserted equipment node records the same lineage snapshot; `insertion_parent_connection_id` remains the immediate parent so local transaction/undo reconciliation is not replaced by root-level metadata.
 - Legacy connections without lineage metadata begin a lineage from the recorded parent when available, otherwise from the selected connection. Malformed persisted lineage fails closed before SLD mutation.
 - This closes the source-level provenance gap for multi-instrument feeder chains. Multiple CT/PT/CVT electrical insertion, undo/redo and save/reopen acceptance remains pending; no tests were executed.
+
+
+### SLD-43 stacked CT/PT/CVT primary lead — prevent false parallel topology (2026-12-18)
+- Reconciled the Core/Application endpoint contract: a terminal EndpointReference currently resolves to its attached Bus, and physical terminal attachment is Bus-oriented. A second insertion into an existing instrument primary lead therefore cannot safely reuse the current connect-terminal path; it risks collapsing both new primary terminals onto one Bus.
+- Added a fail-closed preflight (`MULTI_INSTRUMENT_SERIES_NODE_UNSUPPORTED`) for CT/PT/CVT primary terminal endpoints before any terminal mutation or original connection removal.
+- Stacked instrument insertion remains NOT IMPLEMENTED. Required next Core boundary: explicit intermediate series-node identity and topology traversal/attachment semantics, with persistence and undo/redo support. Do not report multi-instrument feeder insertion as complete based on lineage metadata alone.
+- Source-only correction; no tests were run.
