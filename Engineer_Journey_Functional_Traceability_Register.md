@@ -2430,3 +2430,11 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 - Additional source commits: 2bc07eddeacb284212582130ca3da09ec1b17311; c0589ffbe1a17d8c1ad418ccb46e439e9f890b96; c132c735b257f47361d827586a06aa15ab59aedc; f2440ebc09e81473f1c4ab184f7bffab9843af4a; 4e5272153a2870992401eb3ac3427e1caa4cf9ff; ad97e8744d5bc3ac4beac80d3b1c8baf8886f6e1; bcae2422f20ca20edea8d4c695317c71cf810aa7; dba329fe3e97550e9026ed189fd3fd50f2897e55; a906af86c67b73509162fba20952942a35cb214b; 14804509d5c4ce7ade3c5b507c16bbbbdd43b092; 8441191d75709eb43e373e388ac2245ca7a73577.
+
+
+### 2026-12-18 — CTL-12 Application-owned scheduler lifecycle fencing (IMPLEMENTED—UNACCEPTED)
+
+- Project lifecycle transitions call the Application lifecycle fence before activation; scheduled and manual cancellation is signalled before waiting for the shared execution boundary, so queued work cannot run against the replacement project.
+- Control semantic mutations, undo/redo, runtime reset and stale scheduler scope invalidate both scheduled and manual work. Reset is serialized with evaluation/dispatch and restarts the simulation clock only after the active cycle exits.
+- ControlWorkspace disposal stops polling and requests cancellation; the existing queued projection/event boundary and disposed poll guard keep late worker results from updating disposed widgets. Scheduler failures remain terminal until an explicit new Start.
+- CTL-12 is IMPLEMENTED—UNACCEPTED. Live project-switch/reset/disposal/failure acceptance remains pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
