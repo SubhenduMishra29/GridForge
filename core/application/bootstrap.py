@@ -47,6 +47,7 @@ from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.fault_types import FaultType
 
 from .application import Application
+from .ct_transient_commands import CTTransientModelApplicationService, CTTransientModelCommandHandler
 from .command import Command
 from .errors import ApplicationError
 from .protection_execution_audit import ProtectionExecutionAuditStore
@@ -896,6 +897,21 @@ def create_application(
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
     )
+    # CT model mutations use the canonical Application command journal. The
+    # factory is re-applied whenever ProjectLifecycleService replaces the
+    # project-bound CommandManager; it never captures a previous manager.
+    application.register_extension_handler_factory(
+        "ct_transient_models",
+        lambda _candidate_manager: CTTransientModelCommandHandler(
+            ct_transient_model_manager,
+            lambda: active_ct_transient_scope,
+        ).handlers(),
+    )
+    application.ct_transient_model_service = CTTransientModelApplicationService(
+        ct_transient_model_manager,
+        execute=application.execute,
+        scope_provider=lambda: active_ct_transient_scope,
+    )
     measurement_channel_service.bind_execution_lock(application._execution_lock)
     measurement_channel_service.bind_solver_instance_authorizer(
         application.multi_plugin_solver_orchestrator.authorizes_instance
@@ -1503,7 +1519,8 @@ def create_application(
         )
 
     application.dynamic_models = dynamic_models
-    application.ct_transient_model_manager = ct_transient_model_manager
+    # The mutable manager remains private to the composition root; consumers
+    # author changes through ct_transient_model_service and its command history.
     application.upsert_acquisition_profile = upsert_acquisition_profile
     application.remove_acquisition_profile = remove_acquisition_profile
     application.acquisition_profile_registry = acquisition_profile_registry
