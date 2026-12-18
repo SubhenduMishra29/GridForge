@@ -22101,3 +22101,8 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Project Explorer equipment leaf selection now calls the canonical SelectionManager with the SLD `NODE` domain instead of the legacy `default` domain.
 - This matches the SLD graphics factory identity contract: realized equipment symbols use the Core equipment ID as their graphics `object_id`; the canvas selection authority therefore highlights the same symbol. The selection projection coordinator continues to receive the flattened Core equipment identity and resolves its Application read model for the Inspector.
 - This correction closes a concrete reverse-path mismatch between Explorer selection, SLD symbol highlighting and Inspector identity projection at source level. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### Four-region workbench — Project Explorer observer teardown (2026-12-18)
+- `ProjectHierarchyProjection.dispose()` now invokes the panel's optional `unbind_selection_manager()` before clearing hierarchy state.
+- This closes the composition-lifecycle leak where the Explorer's canonical SelectionManager signal subscription could outlive the projection coordinator. The widget no longer retains a stale selection authority after projection disposal; existing panels without the optional API remain compatible.
+- Source-level lifecycle correction only. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
