@@ -2348,3 +2348,16 @@ This contribution is code hardening and integration against the latest fetched #
 - Blocked decision reports now expose interlock ID, blocking input names, signal quality and the structured engineering source identity tuple(s).
 - The report distinguishes unavailable source identity from an identified source and does not infer a mapping from diagnostic text. The presentation remains read-only; action dispatch and fail-closed interlock behavior are unchanged.
 - This completes source-level diagnostic presentation only. Interactive operator navigation, live Control workflow and visual acceptance remain unverified. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Master commercial workbench balance — tranche control (2026-12-18)
+
+The authoritative remaining-work checklist is audit/WORKBENCH_REMAINING_TASK_REGISTER.md. It records stable task IDs and bounded tranches for:
+- shared application shell/navigation and four-region panel ergonomics;
+- SLD placement, topology, routing, reconnect, deletion, undo/redo, save/reopen, CT first/middle/last insertion, stacked instruments, PT/CVT phase-neutral-earth projection and conductor/solver boundaries;
+- Control authoring, typed signal mapping, project-scoped diagnostic navigation, scheduler lifecycle, authenticated readback, interlocks, provenance, persistence and history;
+- Protection workspace, relay settings, fault authoring, evaluation, coordination, evidence and archive integration;
+- Studies workspace, reproducibility/provenance, lifecycle, case authoring, results, archive comparison and exports;
+- Libraries, Reports, cross-workspace integration and final acceptance/main merge gate.
+
+The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, NOT IMPLEMENTED, UNVERIFIED, BLOCKED and COMPLETE. The current commercial workbench is not complete or accepted as a whole; PR #1696 remains Draft and main is not updated by this work. Tests/imports/compile/CI/workflows/startup/runtime/GUI/numerical checks remain deferred under the user's current instruction. Tranche updates must preserve every remaining task and synchronize this register, Modification_Register.txt and the master checklist.
