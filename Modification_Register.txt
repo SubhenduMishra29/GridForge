@@ -22142,3 +22142,9 @@ Core intermediate conductor — distinct segment endpoint incidence (2026-12-18)
 - Tightened the two-sided continuity invariant: an intermediate conductor must connect exactly two active CONTINUITY edges whose opposite endpoint identities are distinct.
 - Duplicate parallel incidences from one neighboring node can no longer masquerade as a physical split point. Existing conductor-role and edge-kind checks remain in force.
 - This is graph-structure validation only; it does not create stacked CT/PT/CVT primary-path equivalents or relax insertion guards. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+Phase-domain projection — fail closed on unprojected Simple Wire topology (2026-12-18)
+- The SLD-derived phase-domain builder now rejects a Network containing Simple Wire relationships until each endpoint is explicitly projected to physical conductor roles and segments.
+- TopologySnapshot currently reduces Simple Wire/Junction connectivity to Bus-level relationships; this builder does not yet reconstruct conductor-specific continuity from those edges. Publishing a phase graph anyway could silently omit a real connection, so the builder now reports the affected connection IDs and fails closed.
+- No topology or insertion guard was relaxed. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
