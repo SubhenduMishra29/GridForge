@@ -24,6 +24,9 @@ class ControlDiagnostic:
     stage: str
     message: str
     control_id: str | None = None
+    interlock_id: str | None = None
+    input_names: tuple[str, ...] = ()
+    quality: str | None = None
 
     def __post_init__(self) -> None:
         if self.stage not in {"evaluation", "blocked", "execution"}:
@@ -32,6 +35,14 @@ class ControlDiagnostic:
             raise ValueError("message must not be empty.")
         if self.control_id is not None and not self.control_id:
             raise ValueError("control_id must not be empty when provided.")
+        if self.interlock_id is not None and not self.interlock_id:
+            raise ValueError("interlock_id must be non-empty when provided.")
+        names = tuple(str(name).strip() for name in self.input_names)
+        if any(not name for name in names) or len(set(names)) != len(names):
+            raise ValueError("input_names must contain unique non-empty names.")
+        object.__setattr__(self, "input_names", names)
+        if self.quality is not None and not str(self.quality).strip():
+            raise ValueError("quality must be non-empty when provided.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,8 +187,16 @@ class ControlCycleResult:
     def diagnostic_records(self) -> tuple[ControlDiagnostic, ...]:
         records = [ControlDiagnostic(stage="evaluation", message=message) for message in self.evaluation.diagnostics]
         records.extend(
-            ControlDiagnostic(stage="blocked", control_id=control_id, message=message)
-            for control_id, message in self.blocked_diagnostics
+            ControlDiagnostic(
+                stage="blocked",
+                control_id=decision.control_id,
+                interlock_id=decision.interlock_id,
+                input_names=decision.interlock_input_names,
+                quality=decision.interlock_quality,
+                message=decision.diagnostic or "Control action blocked.",
+            )
+            for decision in self.execution.blocked_decisions
+            if decision.diagnostic
         )
         records.extend(
             ControlDiagnostic(stage="execution", control_id=control_id, message=message)
