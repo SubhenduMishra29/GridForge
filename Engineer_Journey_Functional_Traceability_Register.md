@@ -2214,3 +2214,9 @@ This contribution is code hardening and integration against the latest fetched #
 ### Four-region workbench — Project Explorer selection observer teardown (2026-12-18)
 - Disposing the project hierarchy projection now explicitly detaches the Project Explorer from its canonical SelectionManager before clearing the hierarchy.
 - This aligns projection teardown with the Explorer's explicit bind/unbind lifecycle and prevents stale signal delivery after the UI projection coordinator is disposed. Interactive project-switch and GUI lifecycle acceptance remains outstanding; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### Project-switch consistency — selection ownership and stale hierarchy fencing (2026-12-18)
+- ProjectLoaded/ProjectClosed now invalidate SLD node, connection and terminal selections without clearing selections held in other discipline domains.
+- Workbench discipline switches apply the same SLD-only invalidation rule.
+- Project Explorer hierarchy callbacks reject superseded workspace snapshots; hierarchy building rejects inactive or mismatched Application project scope before reading live network elements. This prevents cross-project Explorer/network mixing from delayed or stale workspace notifications.
+- Source-level correction committed and fetched back. Interactive project-switch, Inspector and four-region GUI acceptance remains outstanding. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
