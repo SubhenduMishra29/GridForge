@@ -2214,6 +2214,7 @@ class SLDService:
         elif (
             isinstance(raw_insertion_lineage, (tuple, list))
             and all(isinstance(item, str) and item.strip() for item in raw_insertion_lineage)
+            and len({item.strip() for item in raw_insertion_lineage}) == len(raw_insertion_lineage)
         ):
             insertion_lineage = [item.strip() for item in raw_insertion_lineage]
         else:
@@ -2240,6 +2241,12 @@ class SLDService:
                 else str(properties.get("insertion_parent_connection_id") or connection_id)
             )
         )
+        if insertion_lineage and insertion_lineage[0] != insertion_root_connection_id:
+            raise ValidationError(
+                code="INSERTION_LINEAGE_INVALID",
+                message="The selected SLD connection's insertion root disagrees with its ancestry.",
+                details={"connection_id": str(connection_id)},
+            )
         if not insertion_lineage:
             insertion_lineage.append(insertion_root_connection_id)
         if insertion_lineage[-1] != str(connection_id):
