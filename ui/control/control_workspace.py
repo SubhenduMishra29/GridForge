@@ -360,12 +360,13 @@ class ControlWorkspace(QWidget):
         if self._disposed:
             self._scheduler_timer.stop()
             return
-        snapshot = self._application.control_scheduler_snapshot
-        if snapshot["state"] != "running":
+        state = self._application.control_scheduler_state
+        if state != "running":
             self._scheduler_timer.stop()
-            self._refresh_scheduler_controls(str(snapshot["state"]))
-            if snapshot.get("error"):
-                self._status.set_status(str(snapshot["error"]))
+            self._refresh_scheduler_controls(str(state))
+            error = self._application.control_scheduler_error
+            if error:
+                self._status.set_status(str(error))
             return
         try:
             completed = self._application.poll_control_scheduler_async()
