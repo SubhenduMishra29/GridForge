@@ -535,6 +535,29 @@ def build_phase_domain_conductor_network_from_sld(
         raise TypeError("An authoritative Network is required.")
     if not isinstance(topology_snapshot, TopologySnapshot):
         raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
+
+    # CT/PT/CVT primary paths are not yet projected into this graph. Refuse
+    # to publish a seemingly complete conductor network while an active
+    # instrument would be silently bypassed by the Bus-level topology.
+    unsupported_instruments = (
+        ("current_transformers", "CurrentTransformer"),
+        ("potential_transformers", "PT"),
+        ("capacitive_voltage_transformers", "CVT"),
+    )
+    for collection_name, display_name in unsupported_instruments:
+        active_ids = tuple(
+            str(item.id)
+            for item in getattr(network, collection_name, ())
+            if getattr(item, "in_service", True)
+        )
+        if active_ids:
+            raise ValueError(
+                f"Phase-domain conductor graph cannot be built while in-service "
+                f"{display_name} primary paths are present: {', '.join(active_ids)}. "
+                "Explicit instrument terminal-to-conductor projection is not "
+                "implemented; refusing to bypass instrument topology."
+            )
+
     physical = build_physical_conductor_topology_snapshot(network, topology_snapshot)
     additional_nodes = tuple(additional_nodes)
     additional_connections = tuple(additional_connections)
