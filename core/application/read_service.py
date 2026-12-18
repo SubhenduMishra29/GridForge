@@ -866,13 +866,21 @@ def _transformer_earth_return_comparison(
         left_segments = tuple(get(left_return, "earth_return_segments", ()) or ())
         right_segments = tuple(get(right_return, "earth_return_segments", ()) or ())
 
-        def segment_basis(segments: tuple[Any, ...]) -> tuple[Any, ...]:
+        def segment_topology(segments: tuple[Any, ...]) -> tuple[Any, ...]:
+            return tuple(
+                (
+                    get(segment, "connection_id"),
+                    get(segment, "from_node_id"),
+                    get(segment, "to_node_id"),
+                )
+                for segment in segments
+            )
+
+        def segment_configuration(segments: tuple[Any, ...]) -> tuple[Any, ...]:
             return tuple(
                 (
                     get(segment, "connection_id"),
                     get(segment, "source_reference"),
-                    get(segment, "from_node_id"),
-                    get(segment, "to_node_id"),
                     get(segment, "impedance_ohm"),
                 )
                 for segment in segments
@@ -888,7 +896,10 @@ def _transformer_earth_return_comparison(
             get(right_electrode, "source_reference"),
             get(right_electrode, "impedance_ohm"),
         )
-        return_basis_left, return_basis_right = segment_basis(left_segments), segment_basis(right_segments)
+        return_topology_left = segment_topology(left_segments)
+        return_topology_right = segment_topology(right_segments)
+        return_configuration_left = segment_configuration(left_segments)
+        return_configuration_right = segment_configuration(right_segments)
         winding_basis_left = (
             get(left, "transformer_id"), get(left, "winding"),
             get(left, "neutral_terminal_label"), get(left, "neutral_node_id"),
@@ -899,26 +910,54 @@ def _transformer_earth_return_comparison(
             get(right, "neutral_terminal_label"), get(right, "neutral_node_id"),
             get(right, "earth_node_id"),
         )
+        winding_identity_compatible = (
+            winding_basis_left == winding_basis_right and all(winding_basis_left)
+        )
+        electrode_configuration_changed = electrode_basis_left != electrode_basis_right
+        return_topology_changed = return_topology_left != return_topology_right
+        return_path_configuration_changed = (
+            return_configuration_left != return_configuration_right
+        )
+        reconciled = (
+            str(get(left, "status", "")).upper() == "RECONCILED"
+            and str(get(right, "status", "")).upper() == "RECONCILED"
+        )
         basis_compatible = (
             allow_deltas
-            and str(get(left, "status", "")).upper() == "RECONCILED"
-            and str(get(right, "status", "")).upper() == "RECONCILED"
-            and winding_basis_left == winding_basis_right
-            and all(winding_basis_left)
-            and electrode_basis_left == electrode_basis_right
-            and return_basis_left == return_basis_right
+            and reconciled
+            and winding_identity_compatible
+            and not electrode_configuration_changed
+            and not return_topology_changed
+            and not return_path_configuration_changed
             and bool(electrode_basis_left[0])
-            and bool(return_basis_left)
+            and bool(return_topology_left)
         )
+        if not allow_deltas:
+            structural_status = "EXECUTION_NOT_ELIGIBLE"
+        elif not reconciled:
+            structural_status = "UNRECONCILED_EVIDENCE"
+        elif not winding_identity_compatible:
+            structural_status = "WINDING_IDENTITY_CHANGED"
+        elif electrode_configuration_changed:
+            structural_status = "ELECTRODE_CONFIGURATION_CHANGED"
+        elif return_topology_changed:
+            structural_status = "RETURN_TOPOLOGY_CHANGED"
+        elif return_path_configuration_changed:
+            structural_status = "RETURN_PATH_CONFIGURATION_CHANGED"
+        elif not electrode_basis_left[0] or not return_topology_left:
+            structural_status = "GROUNDING_BASIS_INCOMPLETE"
+        else:
+            structural_status = "BASE_COMPATIBLE"
         item: dict[str, Any] = {
             "winding_id": str(winding_id),
             "transformer_id": get(left, "transformer_id"),
             "winding": get(left, "winding"),
-            "status": (
-                "BASE_COMPATIBLE" if basis_compatible else
-                "EXECUTION_NOT_ELIGIBLE" if not allow_deltas else
-                "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH"
-            ),
+            "status": structural_status,
+            "configuration_status": structural_status,
+            "electrode_configuration_changed": electrode_configuration_changed,
+            "return_topology_changed": return_topology_changed,
+            "return_path_configuration_changed": return_path_configuration_changed,
+            "operating_values_comparable": basis_compatible,
             "basis_compatible": basis_compatible,
             "left": left,
             "right": right,
@@ -2719,7 +2758,7 @@ class StudyReadService:
         output = io.StringIO(newline="")
         columns = (
             "record_type", "transformer_id", "winding", "winding_id",
-            "comparison_status", "evidence_side", "element_id", "source_reference",
+            "comparison_status", "configuration_status", "electrode_configuration_changed",\n            "return_topology_changed", "return_path_configuration_changed",\n            "operating_values_comparable", "evidence_side", "element_id", "source_reference",
             "from_node_id", "to_node_id", "impedance_ohm", "current_a",
             "voltage_drop_v", "voltage_drop_residual_v",
             "current_reconciliation_residual_a", "earth_node_kcl",
