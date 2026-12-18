@@ -126,6 +126,72 @@ class ProtectionConfigurationService:
     ) -> tuple[str, ...]:
         """Revalidate persisted CT P1/P2 association identities against live topology."""
         active = self._require_configuration()
+        if active_channels is not None and code == "64REF":
+            expected_inputs = {
+                "phase_residual_current": MeasurementPhase.ZERO_SEQUENCE,
+                "neutral_current": MeasurementPhase.N,
+            }
+            if set(configuration.input_channel_ids) != set(expected_inputs):
+                raise DomainError(
+                    code="PROTECTION_64REF_INPUT_SET_INVALID",
+                    message="ANSI 64REF requires exactly separate phase_residual_current and neutral_current channels.",
+                    details={"element_id": configuration.element_id,
+                             "configured_inputs": sorted(configuration.input_channel_ids),
+                             "required_inputs": sorted(expected_inputs)},
+                )
+            active_network_for_64ref = network
+            if active_network_for_64ref is None and self._network_provider is not None:
+                active_network_for_64ref = self._network_provider()
+            if active_network_for_64ref is None:
+                raise DomainError(
+                    code="PROTECTION_64REF_NETWORK_UNAVAILABLE",
+                    message="ANSI 64REF source validation requires the authoritative Core Network.",
+                    details={"element_id": configuration.element_id},
+                )
+            source_instruments = set()
+            for input_name, expected_phase in expected_inputs.items():
+                channel_id = configuration.input_channel_ids[input_name]
+                channel = active_channels.get(channel_id)
+                if (
+                    channel is None
+                    or channel.signal_type is not MeasurementSignalType.CURRENT
+                    or channel.phase is not expected_phase
+                    or channel.unit != "A"
+                    or not channel.available
+                    or channel.quality is not MeasurementQuality.GOOD
+                    or not channel.source_id
+                ):
+                    raise DomainError(
+                        code="PROTECTION_64REF_CHANNEL_CONTRACT_INVALID",
+                        message=f"ANSI 64REF input {input_name!r} violates its current/phase/unit/quality contract.",
+                        details={"element_id": configuration.element_id, "input_name": input_name,
+                                 "channel_id": channel_id},
+                    )
+                try:
+                    source_instrument = active_network_for_64ref.get_by_identity(channel.source_id)
+                except (KeyError, ValueError) as exc:
+                    raise ResourceError(
+                        code="PROTECTION_64REF_INSTRUMENT_NOT_FOUND",
+                        message=f"ANSI 64REF source CT not found: {channel.source_id}",
+                        details={"element_id": configuration.element_id, "input_name": input_name,
+                                 "instrument_id": channel.source_id},
+                    ) from exc
+                if not isinstance(source_instrument, CurrentTransformer):
+                    raise DomainError(
+                        code="PROTECTION_64REF_SOURCE_NOT_CT",
+                        message="ANSI 64REF inputs must reference authoritative CurrentTransformer instruments.",
+                        details={"element_id": configuration.element_id, "input_name": input_name,
+                                 "instrument_id": channel.source_id,
+                                 "actual_type": type(source_instrument).__name__},
+                    )
+                source_instruments.add(channel.source_id)
+            if len(source_instruments) != 2:
+                raise DomainError(
+                    code="PROTECTION_64REF_SOURCE_IDENTITY_COLLISION",
+                    message="ANSI 64REF phase-residual and neutral-current inputs must come from distinct CT instruments.",
+                    details={"element_id": configuration.element_id,
+                             "source_instrument_ids": sorted(source_instruments)},
+                )
         active_network = network
         if active_network is None and self._network_provider is not None:
             active_network = self._network_provider()
