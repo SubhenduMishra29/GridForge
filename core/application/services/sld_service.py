@@ -2816,12 +2816,19 @@ class SLDService:
 
         snapshot = connection.to_dict()
         original = connection
+        rebound_snapshot: dict[str, Any] | None = None
 
         def restore_orphaned_snapshot() -> None:
             current = self.document.model.get_connection_optional(presentation_id)
             if current is not original:
                 raise ValueError(
                     "Cannot roll back Simple Wire rebind; canonical presentation identity changed."
+                )
+            if rebound_snapshot is None or current.to_dict() != rebound_snapshot:
+                raise ValueError(
+                    "Cannot roll back Simple Wire rebind; the rebound connection state "
+                    "changed after this transaction. Refusing to overwrite newer route, "
+                    "endpoint, or presentation edits."
                 )
             source = snapshot.get("source_endpoint")
             target = snapshot.get("target_endpoint")
@@ -2842,6 +2849,7 @@ class SLDService:
         properties["lifecycle_state"] = "BOUND"
         properties["projection_source"] = "core_transaction"
         self.document.mark_modified()
+        rebound_snapshot = connection.to_dict()
         return True
 
     def reconcile_branch_model_replacement(
