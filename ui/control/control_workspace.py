@@ -293,6 +293,9 @@ class ControlWorkspace(QWidget):
     def _reset_execution_presentation(self) -> None:
         """Clear cycle output when the active project or Control program changes."""
         self._execution_report.clear()
+        self._diagnostic_list.clear()
+        self._diagnostic_records = ()
+        self._locate_diagnostic_button.setEnabled(False)
         self._last_cycle_result = None
         self._feedback_button.setEnabled(False)
         self._status.set_status("Control: Ready")
@@ -548,6 +551,9 @@ class ControlWorkspace(QWidget):
                     items = (diagnostics,)
             lines.extend(f"  {item}" for item in items)
             self._execution_report.setPlainText("\n".join(lines))
+            self._diagnostic_list.clear()
+            self._diagnostic_records = ()
+            self._locate_diagnostic_button.setEnabled(False)
             return
 
         self._present_cycle_result(result)
