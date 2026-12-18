@@ -21923,3 +21923,13 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Short-Circuit supplied-snapshot validation now compares the instrument-primary path records against the captured Network snapshot, preventing stale or substituted path metadata from passing the existing content check.
 - The record is topology provenance only. It does not create an intermediate conductor node, assign primary impedance, or provide a phase-domain/sequence solver stamp. Stacked instrumentation, PT/CVT earth/neutral conductor projection, persistence round-trip and numerical acceptance remain outstanding.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+
+### Protection — typed ANSI 24/32 runtime snapshot boundary (2026-12-18)
+- Added `core/application/protection_runtime_state.py` with immutable, versioned `ProtectionRuntimeIdentity` and `ProtectionRuntimeStateSnapshot` contracts.
+- Captures only the documented ANSI 24/32 accepted-sample timestamp, producer sequence tuple, timestamp domain, pickup-start timer and operated latch. It does not serialize RelayBase's generic runtime mapping.
+- Restore validates schema, project/session/configuration/relay/element/function/generator identity, sequence shape, timestamp invariants and expected clock domain before mutating the target relay.
+- Added focused regressions for ANSI 24/32 round trips, stale activation identity, clock-domain mismatch, unsupported schema, invalid sequence shape and impossible pickup timing.
+- Scope boundary: this is the typed capture/restore contract only. It is not yet wired to project save/open, transactional persistence, rollback, generator OEM ANSI 24 damage curves or full ANSI 32 startup/synchronization supervision.
+- Source and test files committed to a clean branch created from exact #1696 head `84edd9c67a1420c078ddd6cc793b558e92b182db`. Tests have not been executed; no CI, imports, runtime or GUI acceptance is claimed.
