@@ -13,6 +13,7 @@ from core.application.protection_runtime_state import (
 
 class _Relay:
     def __init__(self, function_code: str = "32") -> None:
+        self.relay_id = "relay-1"
         self.element_id = "element-1"
         self.function_code = function_code
         self.state = {}
@@ -214,6 +215,41 @@ def test_restore_still_rejects_configuration_change_across_activation_generation
     with pytest.raises(ValueError, match="identity"):
         restore_protection_runtime_state(
             relay, snapshot, expected_identity=changed_configuration,
+            expected_timestamp_domain="clock",
+        )
+
+    assert relay.state == before
+
+
+def test_capture_rejects_mismatched_physical_relay_identity():
+    relay = _Relay("32")
+    relay.relay_id = "different-relay"
+    relay.runtime_set("ansi32_sample", (2.0, (7,), "clock"))
+
+    with pytest.raises(ValueError, match="physical relay identity"):
+        capture_protection_runtime_state(relay, identity=_identity("32"))
+
+
+def test_restore_rejects_mismatched_target_physical_relay_without_mutation():
+    relay = _Relay("32")
+    relay.relay_id = "different-relay"
+    relay.state["ansi32_sample"] = (1.0, (1,), "clock")
+    snapshot = ProtectionRuntimeStateSnapshot(
+        schema_version=SCHEMA_VERSION,
+        identity=_identity("32"),
+        timestamp_domain="clock",
+        last_timestamp=2.0,
+        sample_sequences=(2,),
+        pickup_started_at=None,
+        operated_latched=True,
+    )
+    before = dict(relay.state)
+
+    with pytest.raises(ValueError, match="physical relay identity"):
+        restore_protection_runtime_state(
+            relay,
+            snapshot,
+            expected_identity=_identity("32"),
             expected_timestamp_domain="clock",
         )
 
