@@ -2723,6 +2723,23 @@ class StudyReadService:
         )
         writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n")
         writer.writeheader()
+        write_metadata = {
+            "comparison": payload.get("comparison", {}),
+            "project_id": payload.get("project_id"),
+        }
+        write(
+            record_type="comparison_metadata",
+            comparison_status="COMPATIBLE" if payload["comparison"].get("compatible") else "INCOMPATIBLE",
+            evidence_json=write_metadata,
+        )
+        for side in ("left", "right"):
+            execution = payload.get(side, {})
+            write(
+                record_type="execution_metadata",
+                evidence_side=side,
+                comparison_status=execution.get("status"),
+                evidence_json=execution,
+            )
 
         def compact(value: Any) -> str:
             return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
