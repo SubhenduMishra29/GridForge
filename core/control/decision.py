@@ -54,6 +54,7 @@ class ControlDecision:
     interlock_id: str | None = None
     interlock_input_names: tuple[str, ...] = ()
     interlock_quality: str | None = None
+    interlock_sources: tuple[tuple[str, str, str, str], ...] = ()
 
     def __post_init__(self) -> None:
         control_id = str(self.control_id).strip()
@@ -97,6 +98,10 @@ class ControlDecision:
         if any(not name for name in input_names) or len(set(input_names)) != len(input_names):
             raise ValueError("interlock_input_names must contain unique non-empty names.")
         object.__setattr__(self, "interlock_input_names", input_names)
+        sources = tuple(tuple(str(part).strip() for part in item) for item in self.interlock_sources)
+        if any(len(item) != 4 or any(not part for part in item) for item in sources):
+            raise ValueError("interlock_sources must contain four-part non-empty source identities.")
+        object.__setattr__(self, "interlock_sources", sources)
         if self.interlock_quality is not None:
             quality = str(self.interlock_quality).strip().lower()
             if not quality:
@@ -138,6 +143,7 @@ class ControlDecision:
         interlock_id: str | None = None,
         interlock_input_names: tuple[str, ...] = (),
         interlock_quality: str | None = None,
+        interlock_sources: tuple[tuple[str, str, str, str], ...] = (),
     ) -> "ControlDecision":
         """Create an explicit blocked intent for diagnostics."""
         return cls(
@@ -152,6 +158,7 @@ class ControlDecision:
             interlock_id=interlock_id,
             interlock_input_names=interlock_input_names,
             interlock_quality=interlock_quality,
+            interlock_sources=interlock_sources,
         )
 
 
