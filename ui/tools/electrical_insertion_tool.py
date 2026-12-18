@@ -773,8 +773,11 @@ class ElectricalInsertionTool(ToolBase):
         polyline = [source, *route, destination]
         if segment >= len(polyline) - 1:
             return
-        first = [*polyline[:segment + 1], position, input_anchor]
-        second = [output_anchor, position, *polyline[segment + 1:]]
+        # Match the committed SLDService route split exactly: each
+        # replacement lead terminates at the real equipment terminal anchor.
+        # The symbol centre is a placement coordinate, never a conductor bend.
+        first = [*polyline[:segment + 1], input_anchor]
+        second = [output_anchor, *polyline[segment + 1:]]
         items = []
         for points in (first, second):
             for a, b in zip(points, points[1:]):
