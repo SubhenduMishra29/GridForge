@@ -62,6 +62,7 @@ class ControlCycleResult:
     activation_generation: int | None = None
     feedback_not_before: float | None = None
     feedback_timestamp_domain: str | None = None
+    control_runtime_generation: int | None = None
 
     def __post_init__(self) -> None:
         if (self.project_id is None) != (self.activation_generation is None):
@@ -91,6 +92,12 @@ class ControlCycleResult:
             or self.feedback_timestamp_domain != self.feedback_timestamp_domain.strip()
         ):
             raise ValueError("Control feedback timestamp domain must be canonical.")
+        if self.control_runtime_generation is not None and (
+            isinstance(self.control_runtime_generation, bool)
+            or not isinstance(self.control_runtime_generation, int)
+            or self.control_runtime_generation < 1
+        ):
+            raise ValueError("control_runtime_generation must be a positive integer or None.")
         if not isinstance(self.evaluation, ControlEvaluationResult):
             raise TypeError("evaluation must be a ControlEvaluationResult.")
         if not isinstance(self.execution, ControlExecutionResult):
