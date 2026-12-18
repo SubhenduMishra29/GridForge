@@ -21862,3 +21862,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - The inserted equipment SLD node stores the same lineage snapshot, allowing the Engineer Explorer/Inspector and later delete/reconnect/persistence work to trace each instrument back to the original feeder segment.
 - Existing documents without lineage metadata are upgraded in-memory from their available immediate parent/current connection identity; malformed lineage metadata fails closed before presentation mutation.
 - Source correction only. No tests, imports, CI/workflows, runtime, GUI, save/reopen or numerical checks executed.
+
+
+### SLD multi-instrument series insertion — fail-closed topology guard (2026-12-18)
+- Source reconciliation exposed a topology hazard in sequential insertion: the current `EndpointResolver` resolves an equipment-terminal reference to its attached Bus, while `Terminal.endpoint` stores a Bus attachment. Reusing that resolved Bus for a second instrument at an existing CT/PT/CVT primary lead can collapse the new instrument's two primary sides onto one Bus and silently bypass its series impedance.
+- Added an Application insertion preflight that rejects insertion when either selected connection endpoint is an existing CT/PT/CVT primary terminal. It emits `MULTI_INSTRUMENT_SERIES_NODE_UNSUPPORTED` before terminal connection, original-wire removal, or replacement-wire creation.
+- This is an intentional fail-closed guard, not completion of stacked instrumentation. Correct support requires a Core-owned explicit internal series-node/attachment contract and topology projection that preserves intermediate series nodes without treating them as shared Bus attachments.
+- No tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
