@@ -1667,3 +1667,49 @@ def test_unconnected_branch_creation_with_placement_projects_symbol_without_lead
     assert application._sld_service._audit_committed_branch_presentations(
         network, (application.presentation,)
     ) == ()
+
+
+def test_sld_node_removal_rejects_implicit_attached_connection_cascade():
+    application, document = _application()
+    application.execute(AddSLDNodeCommand(node_id="explicit-delete-a"))
+    application.execute(AddSLDNodeCommand(node_id="explicit-delete-b"))
+    application.execute(AddSLDConnectionCommand(
+        connection_id="explicit-delete-link",
+        source_node_id="explicit-delete-a",
+        target_node_id="explicit-delete-b",
+        presentation_owner="engineer",
+    ))
+    application.clear_history()
+
+    with pytest.raises(ExecutionError):
+        application.execute(RemoveSLDNodeCommand(node_id="explicit-delete-a"))
+
+    assert document.model.has_node("explicit-delete-a")
+    assert document.model.has_node("explicit-delete-b")
+    assert document.model.has_connection("explicit-delete-link")
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
+
+
+def test_sld_selection_delete_requires_explicit_attached_connection_child():
+    application, document = _application()
+    application.execute(AddSLDNodeCommand(node_id="dependency-delete-a"))
+    application.execute(AddSLDNodeCommand(node_id="dependency-delete-b"))
+    application.execute(AddSLDConnectionCommand(
+        connection_id="dependency-delete-link",
+        source_node_id="dependency-delete-a",
+        target_node_id="dependency-delete-b",
+        presentation_owner="engineer",
+    ))
+    application.clear_history()
+
+    with pytest.raises(ExecutionError, match="Include every attached connection"):
+        application.execute(DeleteSelectionBatchCommand(
+            document_id=document.document_id,
+            commands=(RemoveSLDNodeCommand(node_id="dependency-delete-a"),),
+        ))
+
+    assert document.model.has_node("dependency-delete-a")
+    assert document.model.has_connection("dependency-delete-link")
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
