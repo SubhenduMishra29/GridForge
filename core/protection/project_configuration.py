@@ -499,6 +499,7 @@ class ProtectionProjectConfiguration:
         self._elements: dict[str, ProtectionFunctionConfiguration] = {}
         self._bindings: dict[str, ProtectionMeasurementBinding] = {}
         self._differential_schemes: dict[str, DifferentialProtectionSchemeConfiguration] = {}
+        self._zones: dict[str, ProtectionZoneConfiguration] = {}
         self._synchronism_check_configuration: Mapping[str, Any] | None = None
         self._revision = 0
 
@@ -577,6 +578,66 @@ class ProtectionProjectConfiguration:
     def differential_schemes(self) -> tuple[DifferentialProtectionSchemeConfiguration, ...]:
         return tuple(self._differential_schemes.values())
 
+    @property
+    @_synchronized
+    def zones(self) -> tuple[ProtectionZoneConfiguration, ...]:
+        return tuple(self._zones.values())
+
+    @_synchronized
+    def get_zone(self, zone_id: str) -> ProtectionZoneConfiguration:
+        try:
+            return self._zones[zone_id]
+        except KeyError as exc:
+            raise KeyError(f"Protection zone is not configured: {zone_id}") from exc
+
+    def _validate_zone_membership(self, zone: ProtectionZoneConfiguration) -> None:
+        if zone.project_id != self.project_id:
+            raise ValueError("Protection zone belongs to a different project.")
+        elements = {element_id: self._elements.get(element_id) for element_id in zone.protection_element_ids}
+        if any(element is None for element in elements.values()):
+            missing = sorted(element_id for element_id, element in elements.items() if element is None)
+            raise ValueError("Protection zone references unknown protection element(s): " + ", ".join(missing))
+        configured_relays = {element.relay_id for element in elements.values() if element is not None}
+        if not set(zone.relay_ids).issubset(configured_relays):
+            raise ValueError("Protection zone relay membership does not match its configured Protection elements.")
+        for binding_id in zone.measurement_binding_ids:
+            binding = self._bindings.get(binding_id)
+            if binding is None:
+                raise ValueError(f"Protection zone references unknown measurement binding {binding_id!r}.")
+            if binding.protection_element_id not in zone.protection_element_ids:
+                raise ValueError(
+                    f"Protection zone measurement binding {binding_id!r} belongs to an element outside the zone."
+                )
+
+    @_synchronized
+    def add_zone(self, zone: ProtectionZoneConfiguration) -> None:
+        if not isinstance(zone, ProtectionZoneConfiguration):
+            raise TypeError("zone must be ProtectionZoneConfiguration.")
+        if zone.zone_id in self._zones:
+            raise ValueError(f"Protection zone already exists: {zone.zone_id}")
+        self._validate_zone_membership(zone)
+        self._zones[zone.zone_id] = zone
+        self._mark_changed()
+
+    @_synchronized
+    def replace_zone(self, zone: ProtectionZoneConfiguration) -> None:
+        if not isinstance(zone, ProtectionZoneConfiguration):
+            raise TypeError("zone must be ProtectionZoneConfiguration.")
+        if zone.zone_id not in self._zones:
+            raise KeyError(zone.zone_id)
+        self._validate_zone_membership(zone)
+        self._zones[zone.zone_id] = zone
+        self._mark_changed()
+
+    @_synchronized
+    def remove_zone(self, zone_id: str) -> ProtectionZoneConfiguration:
+        try:
+            zone = self._zones.pop(zone_id)
+        except KeyError as exc:
+            raise KeyError(f"Protection zone is not configured: {zone_id}") from exc
+        self._mark_changed()
+        return zone
+
     @_synchronized
     def add(self, configuration: ProtectionFunctionConfiguration) -> None:
         if not isinstance(configuration, ProtectionFunctionConfiguration):
@@ -637,6 +698,10 @@ class ProtectionProjectConfiguration:
         if any(scheme.protection_element_id == element_id for scheme in self._differential_schemes.values()):
             raise ValueError(
                 f"Cannot remove protection element {element_id!r} while a differential scheme is owned by it."
+            )
+        if any(element_id in zone.protection_element_ids for zone in self._zones.values()):
+            raise ValueError(
+                f"Cannot remove protection element {element_id!r} while a protection zone references it."
             )
         try:
             value = self._elements.pop(element_id)
@@ -777,6 +842,8 @@ class ProtectionProjectConfiguration:
 
     @_synchronized
     def remove_measurement_binding(self, binding_id: str) -> ProtectionMeasurementBinding:
+        if any(binding_id in zone.measurement_binding_ids for zone in self._zones.values()):
+            raise ValueError(f"Cannot remove measurement binding {binding_id!r} while a protection zone references it.")
         if any(binding_id in scheme.measurement_binding_ids for scheme in self._differential_schemes.values()):
             raise ValueError(f"Cannot remove measurement binding {binding_id!r} while a differential scheme references it.")
         for configuration in self._elements.values():
@@ -798,6 +865,7 @@ class ProtectionProjectConfiguration:
             "elements": [item.to_dict() for item in self.elements],
             "measurement_bindings": [item.to_dict() for item in self.measurement_bindings],
             "differential_schemes": [item.to_dict() for item in self.differential_schemes],
+            "zones": [item.to_dict() for item in self.zones],
         }
         if self._synchronism_check_configuration is not None:
             payload["synchronism_check_configuration"] = _thaw_value(self._synchronism_check_configuration)
@@ -826,7 +894,12 @@ class ProtectionProjectConfiguration:
             raise TypeError("differential_schemes must be a list or tuple.")
         for item in schemes:
             result.add_differential_scheme(DifferentialProtectionSchemeConfiguration.from_dict(item))
+        zones = data.get("zones", ())
+        if not isinstance(zones, (list, tuple)):
+            raise TypeError("protection zones must be a list or tuple.")
+        for item in zones:
+            result.add_zone(ProtectionZoneConfiguration.from_dict(item))
         return result
 
 
-__all__ = ["ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration", "ProtectionProjectConfiguration", "ProtectionProjectConfigurationSnapshot"]
+__all__ = ["ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration", "ProtectionZoneConfiguration", "ProtectionProjectConfiguration", "ProtectionProjectConfigurationSnapshot"]
