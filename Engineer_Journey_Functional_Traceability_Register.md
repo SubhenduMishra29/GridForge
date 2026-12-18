@@ -2149,3 +2149,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Save is fenced by active project ID and activation generation and supplies the manager's immutable configuration export to `ProjectPersistenceService`.
 - Application command/undo ownership, Inspector authoring, study/relay integration, and actual save/reopen acceptance remain open. Direct manager mutation is not yet routed through the command journal.
 - Source-only; no tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
+
+
+### CT transient model — command journal ownership (2026-12-18)
+- CT model configure/remove now route through `CTTransientModelApplicationService` and `Application.execute`. Immutable before/after snapshots and project ID/activation-generation fences are carried by each command.
+- Command handlers use manager compare-and-swap and register inverse state restoration with the shared Application `Transaction`. This uses the existing CommandManager rollback/undo/redo journal; no separate CT history is present.
+- An extension handler factory reinstalls handlers on replacement project CommandManagers. The mutable manager is kept inside the composition root/service; the public service exposes immutable model snapshots.
+- Project-scoped undo/redo is required because these are project configuration changes. Inspector UI, read-model/events, study/relay integration and end-to-end save/reopen acceptance remain open.
+- No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
