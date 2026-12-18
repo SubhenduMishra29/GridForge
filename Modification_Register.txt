@@ -21942,3 +21942,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Scope boundary: typed capture/restore contract only. Project save/open wiring, canonical package serialization, lifecycle rollback, OEM ANSI 24 damage curves and full ANSI 32 startup/synchronization supervision remain open.
 - Lifecycle integration is blocked pending authoritative protected-generator identity mapping and clock-domain continuity contract; do not infer generator identity from relay IDs or unvalidated metadata.
 - Static GitHub fetch-back only; tests have not been executed and no CI/runtime/GUI acceptance is claimed.
+
+
+### Protection — ANSI 24/32 runtime snapshot physical relay identity guard (2026-12-18)
+- Corrected the typed runtime snapshot adapter to validate the authoritative physical `RelayBase.relay_id` during both capture and restore; matching only the ProtectionElement identity and function code was insufficient to prevent cross-relay state transfer.
+- Added regressions proving capture rejects a mismatched physical relay and restore rejects a mismatched target relay without mutating its existing runtime state.
+- The adapter continues to accept generator identity only as caller-supplied provenance; authoritative generator-to-relay association and lifecycle/save-open wiring remain separate integration gates.
+- Static source/test review and GitHub fetch-back only. Tests and CI have not been executed.
