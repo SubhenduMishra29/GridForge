@@ -2229,6 +2229,37 @@ class SLDService:
                 message="The selected SLD connection has malformed insertion ancestry.",
                 details={"connection_id": str(connection_id)},
             )
+        if insertion_lineage:
+            stored_depth = properties.get("insertion_depth")
+            if stored_depth is not None and (
+                isinstance(stored_depth, bool)
+                or not isinstance(stored_depth, int)
+                or stored_depth != len(insertion_lineage)
+            ):
+                raise ValidationError(
+                    code="INSERTION_LINEAGE_INVALID",
+                    message="The selected SLD connection's insertion depth disagrees with its ancestry.",
+                    details={
+                        "connection_id": str(connection_id),
+                        "stored_depth": stored_depth,
+                        "lineage_depth": len(insertion_lineage),
+                    },
+                )
+            stored_parent = properties.get("insertion_parent_connection_id")
+            if stored_parent is not None and (
+                not isinstance(stored_parent, str)
+                or not stored_parent.strip()
+                or stored_parent.strip() != insertion_lineage[-1]
+            ):
+                raise ValidationError(
+                    code="INSERTION_LINEAGE_INVALID",
+                    message="The selected SLD connection's immediate parent disagrees with its ancestry.",
+                    details={
+                        "connection_id": str(connection_id),
+                        "stored_parent_connection_id": stored_parent,
+                        "lineage_parent_connection_id": insertion_lineage[-1],
+                    },
+                )
         inherited_root = properties.get("insertion_root_connection_id")
         if inherited_root is not None and (
             not isinstance(inherited_root, str) or not inherited_root.strip()
