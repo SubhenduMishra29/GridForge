@@ -22148,3 +22148,9 @@ Phase-domain projection — fail closed on unprojected Simple Wire topology (202
 - The SLD-derived phase-domain builder now rejects a Network containing Simple Wire relationships until each endpoint is explicitly projected to physical conductor roles and segments.
 - TopologySnapshot currently reduces Simple Wire/Junction connectivity to Bus-level relationships; this builder does not yet reconstruct conductor-specific continuity from those edges. Publishing a phase graph anyway could silently omit a real connection, so the builder now reports the affected connection IDs and fails closed.
 - No topology or insertion guard was relaxed. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+SLD reconnect — prevalidate both orphaned-wire endpoints atomically (2026-12-18)
+- `rebind_orphaned_simple_wire` now parses both restored endpoint descriptors and verifies each parsed endpoint retains its corresponding preserved SLD node identity, with distinct source/target nodes, before recording undo or mutating the presentation connection.
+- This prevents a malformed target descriptor from leaving the source endpoint partially rebound if the caller handles the error within a larger transaction. The existing full endpoint identity, canonical presentation ID, and insertion-ancestry checks remain in force.
+- Source-level change only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
