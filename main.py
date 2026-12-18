@@ -2264,13 +2264,19 @@ def _build_application_impl(
     if callable(bind_project_selection):
         bind_project_selection(canvas_composition.selection_manager)
     def _on_selection_changed(ids: object) -> None:
-        # The shared SelectionManager represents SLD selection only. Ignore
-        # late/hidden-canvas selection notifications while another discipline
-        # owns the active editor context.
+        # The shared SelectionManager may retain other discipline domains.
+        # Only SLD-owned identities may enter SLD action/toolbar context.
+        del ids
         if engineering_context.current.discipline != "sld":
             return
-        engineering_context.update(selected_ids=ids)
-        workspace_surface_host.refresh_selection_context(ids)
+        manager = canvas_composition.selection_manager
+        selected_sld_ids = tuple(dict.fromkeys(
+            identity
+            for domain in (manager.NODE, manager.CONNECTION, manager.TERMINAL)
+            for identity in manager.get_selected_ids(domain=domain)
+        ))
+        engineering_context.update(selected_ids=selected_sld_ids)
+        workspace_surface_host.refresh_selection_context(selected_sld_ids)
 
     canvas_composition.selection_manager.selection_changed.connect(_on_selection_changed)
 
