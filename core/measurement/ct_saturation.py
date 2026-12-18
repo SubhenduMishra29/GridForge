@@ -166,6 +166,40 @@ class CTTransientModelManager:
         """Return immutable records for project serialization."""
         return self.list_models()
 
+    def restore_models(
+        self,
+        *,
+        expected_current: Iterable[CTTransientModel],
+        replacement: Iterable[CTTransientModel],
+    ) -> tuple[CTTransientModel, ...]:
+        """Atomically compare-and-swap the complete configuration snapshot.
+
+        This is the reversible state boundary for Application transactions,
+        project activation compensation, and history replay. It deliberately
+        does not apply configure()'s forward-only per-model revision rule:
+        callers must supply the exact snapshot they expect to replace, so an
+        undo cannot overwrite a later edit or a different project activation.
+        """
+        expected = tuple(expected_current)
+        candidate = tuple(replacement)
+        for label, models in (("expected_current", expected), ("replacement", candidate)):
+            if any(not isinstance(model, CTTransientModel) for model in models):
+                raise TypeError(f"{label} must contain only CTTransientModel values.")
+            identities = tuple(model.ct_id for model in models)
+            if len(identities) != len(set(identities)):
+                raise ValueError(f"{label} contains duplicate CT identities.")
+        expected_by_id = {model.ct_id: model for model in expected}
+        replacement_by_id = {model.ct_id: model for model in candidate}
+        with self._lock:
+            current = tuple(self._models[key] for key in sorted(self._models))
+            if current != tuple(expected_by_id[key] for key in sorted(expected_by_id)):
+                raise RuntimeError(
+                    "CT transient configuration changed since the expected snapshot; "
+                    "refusing stale restore."
+                )
+            self._models = replacement_by_id
+            return tuple(self._models[key] for key in sorted(self._models))
+
 
 class CTTransientModelEngine:
     """Backward-Euler nonlinear CT equivalent-circuit integrator.
