@@ -22030,3 +22030,11 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Added canonical project validation support and migration defaulting to an empty CT transient model collection for existing projects.
 - This is the persistence representation/API only. The Application bootstrap save callback does not yet supply the active manager snapshot, project activation does not yet restore it, and no Application command/undo integration exists. Do not claim end-to-end .gridforge persistence or save/reopen acceptance.
 - No tests, imports, CI/workflows, runtime, GUI, numerical checks, or persistence round-trip executed.
+
+
+### CT transient model — project activation and save lifecycle wiring (2026-12-18)
+- Composition root now owns a `CTTransientModelManager` and exposes it on the Application facade.
+- Project activation atomically replaces the manager configuration from `LoadedProject.ct_transient_models`; project close clears it. The lifecycle compensation snapshot restores the previous immutable model set and project/generation scope if activation fails.
+- Project save verifies the active CT model scope matches the captured project ID and activation generation, then supplies the manager's immutable export to canonical persistence.
+- This closes project activation/save wiring for the configuration payload, but does not add Application commands, undo/redo, Inspector authoring, or study/relay consumption. The manager remains a directly exposed mutable service until command ownership is added; do not represent it as transaction-controlled yet.
+- No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or save/reopen round-trip executed.
