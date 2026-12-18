@@ -22068,3 +22068,9 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - After a committed Core Simple Wire reconnect and exact Network endpoint read-back, the SLD presentation refresh now receives at most one immediate retry, matching the DraftNetwork reconnect path.
 - The retry is projection-only. The reconnect command is never re-executed; if both refresh attempts fail, the UI reports that Core connectivity is committed and verified and instructs reconciliation rather than retrying the electrical mutation.
 - Source fetch-back confirms the change in `ui/tools/select_tool.py`. No tests, imports, CI/workflows, startup, runtime, GUI or end-to-end reconnect acceptance were run.
+
+
+### SLD series insertion — reject degenerate route segments (2026-12-18)
+- `SLDService._validate_insertion_geometry` now rejects a selected route segment whose endpoints are identical. A zero-length segment has no unique insertion direction and must not be accepted as a valid first, middle or last feeder segment.
+- Non-degenerate segment projection and the existing route snapshot, terminal-anchor and route-split contracts are unchanged. This is a fail-closed geometry guard, not acceptance of all CT insertion positions.
+- Source-only change; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
