@@ -552,6 +552,17 @@ class ControlWorkspace(QWidget):
                 prefix += f" | Interlock {interlock_id}"
             if inputs:
                 prefix += f" | Inputs: {', '.join(inputs)}"
+            quality = getattr(record, "quality", None)
+            if quality:
+                prefix += f" | Quality: {getattr(quality, 'value', quality)}"
+            sources = tuple(getattr(record, "source_identities", ()) or ())
+            if sources:
+                source_labels = [
+                    "/".join(str(part) for part in source)
+                    for source in sources if len(source) == 4
+                ]
+                if source_labels:
+                    prefix += f" | Sources: {'; '.join(source_labels)}"
             self._diagnostic_list.addItem(f"{prefix} — {record.message}")
         self._update_diagnostic_navigation_state()
 
