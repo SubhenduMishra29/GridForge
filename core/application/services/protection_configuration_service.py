@@ -448,6 +448,58 @@ class ProtectionConfigurationService:
             affected_relay_ids=(previous.relay_id, configuration.relay_id),
         )
 
+    def commission_measurement_binding(
+        self, *, binding_id: str, commissioning: Any, transaction: Transaction
+    ) -> ApplicationResult[ProtectionMeasurementBinding]:
+        """Persist validated CT/PT/CVT commissioning evidence transactionally.
+
+        The binding remains the canonical persistence owner; instrument and
+        MeasurementChannel objects remain authoritative in Core/measurement.
+        """
+        self._require_transaction(transaction)
+        from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+        if not isinstance(commissioning, ProtectionInstrumentCommissioning):
+            raise TypeError("commissioning must be ProtectionInstrumentCommissioning.")
+        active = self._require_configuration()
+        try:
+            previous = active.get_measurement_binding(str(binding_id).strip())
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_MEASUREMENT_BINDING_NOT_FOUND",
+                message=f"Protection measurement binding not found: {binding_id}",
+                details={"binding_id": binding_id},
+            ) from exc
+        channels = self._measurement_channel_provider() if self._measurement_channel_provider is not None else None
+        if channels is None:
+            raise DomainError(
+                code="PROTECTION_COMMISSIONING_CHANNEL_REGISTRY_UNAVAILABLE",
+                message="Instrument commissioning requires the authoritative MeasurementChannel registry.",
+                details={"binding_id": previous.binding_id},
+            )
+        channel = channels.get(previous.channel_id)
+        if channel is None:
+            raise ResourceError(
+                code="PROTECTION_CHANNEL_NOT_FOUND",
+                message=f"Measurement channel not found: {previous.channel_id}",
+                details={"binding_id": previous.binding_id, "channel_id": previous.channel_id},
+            )
+        diagnostics = commissioning.validate_binding(previous, channel)
+        if diagnostics:
+            raise DomainError(
+                code="PROTECTION_INSTRUMENT_COMMISSIONING_INVALID",
+                message="Commissioning evidence does not match the configured protection binding and channel.",
+                details={"binding_id": previous.binding_id, "diagnostics": diagnostics},
+            )
+        updated = previous.with_commissioning(commissioning)
+        active.replace_measurement_binding(updated)
+        transaction.record_undo(
+            lambda previous=previous: active.replace_measurement_binding(previous)
+        )
+        return self._success(
+            updated,
+            f"Protection instrument commissioning recorded: {previous.binding_id}",
+        )
+
     def bind_measurement(self, *, element_id: str, input_name: str, channel_id: str,
                          transaction: Transaction) -> ApplicationResult[ProtectionFunctionConfiguration]:
         """Atomically bind a MeasurementChannel to a configured Relay input.
