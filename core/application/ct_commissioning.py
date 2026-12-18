@@ -5,11 +5,16 @@ results, manufacturer limits, or approval from CT nameplate/transient models.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from math import isfinite
+from threading import RLock
 from typing import Any, Mapping
 from uuid import UUID, uuid4
+
+from .command import Command
+from .results import ApplicationResult
 
 
 CT_COMMISSIONING_TEST_TYPES = frozenset({
@@ -122,10 +127,6 @@ class CTCommissioningEvidence:
         return cls(**dict(data))
 
 
-from threading import RLock
-from collections.abc import Iterable, Callable
-from .command import Command
-from .results import ApplicationResult
 
 
 class CTCommissioningEvidenceManager:
