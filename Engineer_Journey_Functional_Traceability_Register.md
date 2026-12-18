@@ -2040,3 +2040,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Added an endpoint-identity preflight before intermediate-conductor incidence traversal. A connection referencing a missing node is rejected through the graph's explicit ValueError boundary, including when the other endpoint is an INTERMEDIATE_CONDUCTOR.
 - This is validation error-path hardening only; it does not connect instrument terminals, create solver projection, or enable stacked CT/PT/CVT insertion.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-48 Prevent silent instrumentation bypass in phase-domain graph (2026-12-18)
+- Phase-domain graph construction now fails closed when any in-service CT, PT or CVT is present because explicit primary-terminal/conductor projection is not implemented yet.
+- This prevents downstream phase-domain consumers from receiving an apparently valid graph that silently omits an instrument's primary path.
+- CT/PT/CVT conductor-node mapping, solver projection, persistence, stacked insertion and engineer-journey acceptance remain outstanding. This guard is not a substitute for that implementation.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
