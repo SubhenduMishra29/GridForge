@@ -1204,8 +1204,10 @@ class ProjectPersistenceService:
         ProjectPersistenceService._deserialize_ct_transient_models(
             project.get("ct_transient_models", [])
         )
+        metadata_for_evidence = project.get("project", {})
+        evidence_project_id = metadata_for_evidence.get("project_id", "") if isinstance(metadata_for_evidence, Mapping) else ""
         ProjectPersistenceService._deserialize_ct_commissioning_evidence(
-            project.get("ct_commissioning_evidence", []), str(project.get("project_id", ""))
+            project.get("ct_commissioning_evidence", []), evidence_project_id
         )
         configuration_reviews = project.get("configuration_reviews")
         if not isinstance(configuration_reviews, list) or any(not isinstance(item, Mapping) for item in configuration_reviews):
