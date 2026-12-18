@@ -2157,3 +2157,9 @@ This contribution is code hardening and integration against the latest fetched #
 - An extension handler factory reinstalls handlers on replacement project CommandManagers. The mutable manager is kept inside the composition root/service; the public service exposes immutable model snapshots.
 - Project-scoped undo/redo is required because these are project configuration changes. Inspector UI, read-model/events, study/relay integration and end-to-end save/reopen acceptance remain open.
 - No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
+
+
+### CT transient model — read projection and semantic event boundary (2026-12-18)
+- Added detached immutable Application read models for CT transient configuration and excitation-curve points. The authoring service exposes these read-side records instead of Core manager/model objects.
+- Configure/remove command completion now publishes `CTTransientModelChanged` with CT identity, project ID, activation generation, operation and command correlation/causation. The Application event bus is the refresh boundary for future Inspector/read projections, including history operations.
+- Inspector UI, study/relay consumption, and end-to-end save/reopen acceptance remain open. No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
