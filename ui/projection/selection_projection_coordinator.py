@@ -105,7 +105,14 @@ class SelectionProjectionCoordinator:
     def refresh(self, event: ApplicationEvent | None = None) -> None:
         self._ensure_active()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
-            self.selection_manager.clear()
+            # Project lifecycle invalidates SLD presentation identities only.
+            # Keep transient selections owned by other discipline domains intact.
+            for domain in (
+                getattr(self.selection_manager, "NODE", "node"),
+                getattr(self.selection_manager, "CONNECTION", "connection"),
+                getattr(self.selection_manager, "TERMINAL", "terminal"),
+            ):
+                self.selection_manager.clear(domain=domain)
             self.clear_projection()
             return
 
