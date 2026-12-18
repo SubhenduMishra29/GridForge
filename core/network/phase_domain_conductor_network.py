@@ -264,6 +264,12 @@ class PhaseDomainConductorNetwork:
         if len(connection_ids) != len(set(connection_ids)):
             raise ValueError("Phase-domain graph contains duplicate connection identities.")
         by_id = {x.node_id: x for x in nodes}
+        # Validate all endpoint identities before specialized incidence
+        # checks so malformed references retain the graph's public ValueError
+        # boundary rather than leaking an incidental dictionary KeyError.
+        for edge in connections:
+            if edge.from_node_id not in by_id or edge.to_node_id not in by_id:
+                raise ValueError(f"Connection {edge.connection_id!r} references an unknown node.")
         # An intermediate conductor is a split point in one physical
         # conductor, not an unconstrained graph junction. It must have
         # exactly two active continuity incidences of the same conductor
