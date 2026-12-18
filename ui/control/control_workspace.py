@@ -526,6 +526,12 @@ class ControlWorkspace(QWidget):
         )
 
     def _present_cycle_result(self, result: Any) -> None:
+        if getattr(result, "control_runtime_generation", None) != self._application.control_runtime_generation:
+            self._reset_execution_presentation()
+            self._status.set_status(
+                "Discarded a stale Control cycle result from a previous program/runtime generation."
+            )
+            return
         self._last_cycle_result = result
         self._feedback_button.setEnabled(bool(result.execution.executed_decisions))
         execution = result.execution
