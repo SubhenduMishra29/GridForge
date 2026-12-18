@@ -183,3 +183,8 @@ Rules:
 - **SLD-45:** main composition now requires populated Tool Shelf, Explorer, Canvas, Inspector and Diagnostics regions before SLD workspace activation. Existing canonical ToolDefinition/UIActionRouter, CanvasComposition/SLDController, Application read-model Inspector and Messages diagnostic navigation are preserved.
 - Source-only regressions and fetch-back verification are authored. No tests, imports, CI, runtime, GUI or numerical checks were executed. PR #1696 remains Draft.
 - **Still pending:** interactive endpoint reconnect and route preview/commit; end-to-end deletion/rollback and undo/redo; repeated local GUI save/reopen with real equipment identities; four-region visual acceptance; project/revision/save chrome, command/equipment search, accessibility and full engineer-journey acceptance.
+
+
+### SLD-43 follow-up — endpoint replacement and rollback
+- Source regressions now cover both committed reconnect ends, route and opposite-end preservation, stable SLD companion identity, undo/redo, and Core rollback when SLD reconciliation fails.
+- Existing exact endpoint/Bus snap and stale-context checks remain in the canonical SelectTool flow. Interactive GUI acceptance remains pending.
