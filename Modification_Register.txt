@@ -22258,3 +22258,16 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Engineering source identity carried into Control interlock diagnostics
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- Measurement-backed Control interlock envelopes now retain the canonical source identity as a structured four-part tuple: source domain, engineering element type, source object/channel ID and source signal name.
+- Interlock evaluation attaches source identities for the exact input(s) responsible for missing, invalid-quality, stale/freshness or false-permissive blocks. Multi-input blocks preserve all available source identities.
+- Blocked Control decisions carry the source identities through the Control engine. Application diagnostics expose them alongside Control ID, interlock ID, input names and quality. No Core object or UI object crosses the boundary; source metadata remains detached read-model data.
+
+Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
