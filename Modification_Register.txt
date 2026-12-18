@@ -21933,3 +21933,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Added focused regressions for ANSI 24/32 round trips, stale activation identity, clock-domain mismatch, unsupported schema, invalid sequence shape and impossible pickup timing.
 - Scope boundary: this is the typed capture/restore contract only. It is not yet wired to project save/open, transactional persistence, rollback, generator OEM ANSI 24 damage curves or full ANSI 32 startup/synchronization supervision.
 - Source and test files committed to a clean branch created from exact #1696 head `84edd9c67a1420c078ddd6cc793b558e92b182db`. Tests have not been executed; no CI, imports, runtime or GUI acceptance is claimed.
+
+
+### Protection — cross-activation restore identity correction (2026-12-18)
+- Corrected the ANSI 24/32 restore identity comparison: persisted activation generation remains source provenance, while restoration may target a newly activated generation only when project, configuration revision, physical relay, protection element, function code and generator identity all match exactly.
+- Added regression coverage for legitimate close/reopen generation change and rejection when configuration revision changes across generations.
+- Static fetch-back confirms the source and test updates. No tests have been executed.
+- Lifecycle persistence wiring remains intentionally blocked pending an authoritative mapping from each ANSI 24/32 ProtectionElement to its protected generator identity and a verified clock-domain continuity contract. Do not infer generator identity from relay IDs or unvalidated metadata.
