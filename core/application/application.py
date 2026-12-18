@@ -6565,8 +6565,8 @@ class Application:
     @property
     def control_scheduler_state(self) -> str:
         """Return scheduler state without waiting for an active cycle."""
-        if self._control_scheduler_state == "running" and self._control_scheduler_cycle_in_flight:
-            if self._control_scheduler_cancel.is_set():
+        if self._control_scheduler_state == "running":
+            if self._control_scheduler_cancel.is_set() and self._control_scheduler_cycle_in_flight:
                 return "stopping"
             if self._control_scheduler_pause_requested.is_set():
                 return "pausing"
@@ -6628,18 +6628,21 @@ class Application:
         if self._control_scheduler_state != "running":
             raise RuntimeError("Only a running Control scheduler can be paused.")
         self._control_scheduler_pause_requested.set()
-        if self._control_scheduler_cycle_in_flight:
-            snapshot = dict(self._control_scheduler_snapshot_unlocked())
-            snapshot["state"] = "pausing"
-            return MappingProxyType(snapshot)
-        due = self._control_scheduler_next_due
-        self._control_scheduler_remaining = (
-            max(0.0, due - monotonic()) if due is not None else self._control_scheduler_period
-        )
-        self._control_scheduler_next_due = None
-        self._control_scheduler_state = "paused"
-        self._control_scheduler_pause_requested.clear()
-        return self._control_scheduler_snapshot_unlocked()
+        with self._control_scheduler_future_lock:
+            future = self._control_scheduler_future
+            pending_worker = future is not None and not future.done()
+            if self._control_scheduler_cycle_in_flight or pending_worker:
+                snapshot = dict(self._control_scheduler_snapshot_unlocked())
+                snapshot["state"] = "pausing"
+                return MappingProxyType(snapshot)
+            due = self._control_scheduler_next_due
+            self._control_scheduler_remaining = (
+                max(0.0, due - monotonic()) if due is not None else self._control_scheduler_period
+            )
+            self._control_scheduler_next_due = None
+            self._control_scheduler_state = "paused"
+            self._control_scheduler_pause_requested.clear()
+            return self._control_scheduler_snapshot_unlocked()
 
     def resume_control_scheduler(self) -> Mapping[str, Any]:
         with self._execution_lock:
@@ -6731,6 +6734,14 @@ class Application:
             if future is None or not future.done():
                 return None
             self._control_scheduler_future = None
+            if (
+                self._control_scheduler_state == "running"
+                and self._control_scheduler_pause_requested.is_set()
+            ):
+                self._control_scheduler_state = "paused"
+                self._control_scheduler_next_due = None
+                self._control_scheduler_remaining = self._control_scheduler_period
+                self._control_scheduler_pause_requested.clear()
             return future
 
     def poll_control_scheduler(self) -> ControlCycleResult | None:
@@ -6747,6 +6758,12 @@ class Application:
             if due is None or monotonic() < due:
                 return None
             if self._control_scheduler_cycle_in_flight:
+                return None
+            if self._control_scheduler_pause_requested.is_set():
+                self._control_scheduler_state = "paused"
+                self._control_scheduler_next_due = None
+                self._control_scheduler_remaining = self._control_scheduler_period
+                self._control_scheduler_pause_requested.clear()
                 return None
             self._control_scheduler_cycle_in_flight = True
             try:
