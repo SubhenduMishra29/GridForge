@@ -4866,6 +4866,8 @@ class Application:
         Study scheduling, Control cycle execution and DraftNetwork commit
         execution have independent executors. All are released during shutdown.
         """
+        # Fence any in-flight Control scheduler cycle before executor teardown.
+        self._control_scheduler_cancel.set()
         try:
             self.shutdown_studies(wait=wait)
         finally:
