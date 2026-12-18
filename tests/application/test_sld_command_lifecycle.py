@@ -1797,3 +1797,65 @@ def test_committed_wire_reconnect_preserves_sld_route_and_identity_through_undo_
     assert presentation_connection.source_node_id == ("bus-3" if end == "source" else "bus-1")
     assert presentation_connection.target_node_id == ("bus-3" if end == "target" else "bus-2")
     assert presentation_connection.route.points == route_points
+
+
+def test_committed_wire_reconnect_rolls_back_core_when_sld_endpoint_reconciliation_fails(monkeypatch):
+    application, document = _application()
+    for bus_id in ("bus-2", "bus-3"):
+        application.execute(CreateBusCommand(
+            bus_id=bus_id, name=bus_id, nominal_voltage_kv=132.0,
+            voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+        ))
+    for bus_id, x in (("bus-1", 0.0), ("bus-2", 200.0), ("bus-3", 400.0)):
+        application.execute(AddSLDNodeCommand(
+            node_id=bus_id, equipment_id=bus_id, element_type="BUS", x=x, y=0.0,
+        ))
+    original_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
+    original_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
+    replacement = TopologyEndpointReference.bus("bus-3", "attachment-0")
+    bends = ((50.0, 0.0), (50.0, 75.0), (150.0, 75.0))
+    application.execute(CreateSimpleWireConnectionCommand(
+        connection_id="wire-reconnect-rollback",
+        endpoint_a=original_a,
+        endpoint_b=original_b,
+        presentation_route={
+            "routing_mode": "orthogonal",
+            "ownership": "engineer",
+            "points": [list(point) for point in bends],
+        },
+    ))
+    presentation_connection = document.model.get_connection(
+        "sld-wire-wire-reconnect-rollback"
+    )
+    application.clear_history()
+    lifecycle = application.project_lifecycle
+
+    def fail_reconciliation(**_kwargs):
+        raise RuntimeError("simulated SLD endpoint reconciliation failure")
+
+    monkeypatch.setattr(
+        application._sld_service,
+        "reconcile_simple_wire_endpoint_reconnection",
+        fail_reconciliation,
+    )
+    with pytest.raises(ExecutionError):
+        application.execute(ReconnectSimpleWireConnectionCommand(
+            connection_id="wire-reconnect-rollback",
+            expected_endpoint_a=original_a,
+            expected_endpoint_b=original_b,
+            replacement_endpoint=replacement,
+            end="target",
+            project_id=lifecycle.context.project_id,
+            activation_generation=lifecycle.activation_generation,
+            document_id=document.document_id,
+        ))
+
+    restored = lifecycle.network.get_simple_wire_connection("wire-reconnect-rollback")
+    assert restored.endpoint_a == original_a
+    assert restored.endpoint_b == original_b
+    assert document.model.get_connection("sld-wire-wire-reconnect-rollback") is presentation_connection
+    assert presentation_connection.source_node_id == "bus-1"
+    assert presentation_connection.target_node_id == "bus-2"
+    assert presentation_connection.route.points == bends
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
