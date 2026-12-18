@@ -2332,3 +2332,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Blocked `ControlDecision` records carry interlock ID, input names and signal quality. Application diagnostic records expose those fields alongside the originating Control ID and human-readable diagnostic.
 - Existing fail-closed interlock behavior and action dispatch boundary are unchanged; blocked decisions remain blocked and are not dispatched.
 - Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Control — engineering source-to-interlock provenance (2026-12-18)
+
+- Measurement-backed interlock input envelopes preserve source domain, engineering element type, source channel/object ID and signal name as structured metadata.
+- Interlock results identify the originating source(s) for the exact blocking input(s). The Control engine carries that identity into blocked decisions; Application diagnostic records expose it with Control ID, interlock ID, input names and quality.
+- This provides source-to-interlock attribution for measurement-backed mappings without moving read-model or UI objects into Core. It does not establish the end-to-end UI workflow or physical readback acceptance.
+- Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
