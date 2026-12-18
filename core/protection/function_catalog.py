@@ -30,7 +30,10 @@ from core.protection.overcurrent import (
 from core.protection.relay_functions import IEC_CURVES
 from core.protection.thermal import ThermalOverloadRelay
 from core.protection.frequency import FrequencyProtectionRelay, FrequencyProtectionSettings
-from core.protection.generator_protection import (\n    ReversePowerRelay, ReversePowerSettings, VoltsPerHertzRelay, VoltsPerHertzSettings,\n)\nfrom core.protection.generator_advanced import LossOfExcitationRelay, OutOfStepRelay
+from core.protection.generator_protection import (
+    ReversePowerRelay, ReversePowerSettings, VoltsPerHertzRelay, VoltsPerHertzSettings,
+)
+from core.protection.generator_advanced import LossOfExcitationRelay, OutOfStepRelay
 from core.protection.voltage import (
     OverVoltageRelay,
     OverVoltageSettings,
