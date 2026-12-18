@@ -2098,3 +2098,9 @@ This contribution is code hardening and integration against the latest fetched #
 - The SLD phase-domain conductor builder and direct single-terminal equipment conductor projection now require a topology-clean Network and exact agreement with its canonical TopologySnapshot, including project/activation/revision provenance and all topology content fields.
 - This closes stale/foreign snapshot injection at both public projection entry points. Existing active CT/PT/CVT refusal remains in place pending explicit instrument conductor mappings and solver stamps.
 - No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-54 Atomic intermediate-conductor subgraph lifecycle
+- Core Network now accepts complete phase-domain node/connection subgraphs atomically. Intermediate conductor nodes can be introduced together with their two same-role continuity segments, satisfying the existing exact-two-incidence invariant without exposing an invalid intermediate aggregate state.
+- The operation validates all candidate graph references and ownership before mutation and invalidates topology once. It does not yet replace the Bus-oriented Terminal endpoint contract or implement CT primary solver projection.
+- No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
