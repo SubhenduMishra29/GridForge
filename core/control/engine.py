@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from threading import Event
 from typing import Any, Mapping
 
 from .action import ControlActionBinding
@@ -10,7 +11,7 @@ from .configuration import ControlConfiguration
 from .context import ControlExecutionContext
 from .decision import ControlActionType, ControlDecision
 from .interlock import ControlInterlock
-from .logic.engine import LogicEngine, LogicEngineResult
+from .logic.engine import LogicEngine, LogicEngineResult, LogicEvaluationCancelled
 
 
 _ACTION_PRIORITY = {ControlActionType.TRIP:900, ControlActionType.BLOW:850, ControlActionType.OPEN:800, ControlActionType.STOP:700, ControlActionType.CLOSE:600, ControlActionType.START:550, ControlActionType.TAKE_OUT_OF_SERVICE:500, ControlActionType.RESET:400, ControlActionType.PUT_IN_SERVICE:300}
@@ -190,6 +191,7 @@ class ControlEngine:
         external_inputs: Mapping[str, Mapping[str, Any]] | None = None,
         context: ControlExecutionContext | None = None,
         interlock_inputs: Mapping[str, Any] | None = None,
+        cancellation_event: Event | None = None,
     ) -> ControlEvaluationResult:
         """Evaluate logic, gate asserted actions, and emit deterministic intents."""
         if self._configuration is None or self._logic_engine is None:
@@ -202,13 +204,19 @@ class ControlEngine:
                 raise ValueError("simulation_time or context is required.")
             context = ControlExecutionContext(simulation_time=simulation_time, external_inputs=external_inputs or {})
 
-        logic_result = self._logic_engine.evaluate(time=context.simulation_time, external_inputs=context.external_inputs)
+        logic_result = self._logic_engine.evaluate(
+            time=context.simulation_time,
+            external_inputs=context.external_inputs,
+            cancellation_event=cancellation_event,
+        )
         candidates: list[ControlDecision] = []
         blocked: list[ControlDecision] = []
         diagnostics: list[str] = []
         supplied_interlocks = interlock_inputs
 
         for binding in self._bindings:
+            if cancellation_event is not None and cancellation_event.is_set():
+                raise LogicEvaluationCancelled("Control evaluation cancelled before action decision completion.")
             outputs = logic_result.signals.get(binding.source_component, {})
             if outputs.get(binding.source_output) is not True:
                 continue
