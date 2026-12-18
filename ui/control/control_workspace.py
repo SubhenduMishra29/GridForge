@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from ui.core.qt import (
     QDoubleValidator, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
-    QPlainTextEdit, QVBoxLayout, QWidget, Qt,
+    QPlainTextEdit, QPushButton, QTimer, QVBoxLayout, QWidget, Qt,
 )
 from core.application.errors import ApplicationError
 from core.application.commands.control_commands import (
@@ -94,6 +94,17 @@ class ControlWorkspace(QWidget):
         self._cycle_time_input.setValidator(
             QDoubleValidator(0.000000001, 1e12, 9, self._cycle_time_input)
         )
+        self._cycle_period_input = QLineEdit(self)
+        self._cycle_period_input.setObjectName("ControlCyclePeriod")
+        self._cycle_period_input.setText("0.1")
+        self._cycle_period_input.setMaximumWidth(100)
+        self._cycle_period_input.setValidator(
+            QDoubleValidator(0.001, 86400.0, 3, self._cycle_period_input)
+        )
+        self._scheduler_timer = QTimer(self)
+        self._scheduler_timer.setObjectName("ControlSchedulerWakeup")
+        self._scheduler_timer.setInterval(20)
+        self._scheduler_timer.timeout.connect(self._poll_scheduler)
         self._execution_report = QPlainTextEdit(self)
         self._execution_report.setObjectName("ControlExecutionReport")
         self._execution_report.setReadOnly(True)
@@ -135,7 +146,22 @@ class ControlWorkspace(QWidget):
         cycle_time_layout.setContentsMargins(6, 3, 6, 3)
         cycle_time_layout.addWidget(QLabel("Cycle step (s)", self._editor_surface))
         cycle_time_layout.addWidget(self._cycle_time_input)
+        cycle_time_layout.addWidget(QLabel("Period (s)", self._editor_surface))
+        cycle_time_layout.addWidget(self._cycle_period_input)
+        self._scheduler_start_button = QPushButton("Start", self._editor_surface)
+        self._scheduler_pause_button = QPushButton("Pause", self._editor_surface)
+        self._scheduler_resume_button = QPushButton("Resume", self._editor_surface)
+        self._scheduler_stop_button = QPushButton("Stop", self._editor_surface)
+        self._scheduler_start_button.clicked.connect(self._start_scheduler)
+        self._scheduler_pause_button.clicked.connect(self._pause_scheduler)
+        self._scheduler_resume_button.clicked.connect(self._resume_scheduler)
+        self._scheduler_stop_button.clicked.connect(self._stop_scheduler)
+        cycle_time_layout.addWidget(self._scheduler_start_button)
+        cycle_time_layout.addWidget(self._scheduler_pause_button)
+        cycle_time_layout.addWidget(self._scheduler_resume_button)
+        cycle_time_layout.addWidget(self._scheduler_stop_button)
         cycle_time_layout.addStretch(1)
+        self._refresh_scheduler_controls("stopped")
         surface_layout.addLayout(cycle_time_layout)
         surface_layout.addWidget(self._toolbar, 0)
         surface_layout.addWidget(self._view, 1)
@@ -245,6 +271,83 @@ class ControlWorkspace(QWidget):
         """Clear cycle output when the active project or Control program changes."""
         self._execution_report.clear()
         self._status.set_status("Control: Ready")
+
+    def _refresh_scheduler_controls(self, state: str) -> None:
+        running = state == "running"
+        paused = state == "paused"
+        self._scheduler_start_button.setEnabled(state in {"stopped", "failed"})
+        self._scheduler_pause_button.setEnabled(running)
+        self._scheduler_resume_button.setEnabled(paused)
+        self._scheduler_stop_button.setEnabled(running or paused or state == "failed")
+        self._cycle_time_input.setEnabled(not (running or paused))
+        self._cycle_period_input.setEnabled(not (running or paused))
+
+    def _start_scheduler(self) -> None:
+        try:
+            time_step = float(self._cycle_time_input.text().strip())
+            period = float(self._cycle_period_input.text().strip())
+            snapshot = self._application.start_control_scheduler(
+                time_step=time_step, period_seconds=period
+            )
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._status.set_status(f"Control scheduler could not start: {exc}")
+            return
+        self._refresh_scheduler_controls(str(snapshot["state"]))
+        self._scheduler_timer.start()
+        self._status.set_status(
+            f"Control scheduler running: Δt={time_step:g} s, period={period:g} s"
+        )
+
+    def _pause_scheduler(self) -> None:
+        try:
+            snapshot = self._application.pause_control_scheduler()
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._status.set_status(f"Control scheduler could not pause: {exc}")
+            return
+        self._scheduler_timer.stop()
+        self._refresh_scheduler_controls(str(snapshot["state"]))
+        self._status.set_status("Control scheduler paused; simulation state retained.")
+
+    def _resume_scheduler(self) -> None:
+        try:
+            snapshot = self._application.resume_control_scheduler()
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._status.set_status(f"Control scheduler could not resume: {exc}")
+            return
+        self._refresh_scheduler_controls(str(snapshot["state"]))
+        self._scheduler_timer.start()
+        self._status.set_status("Control scheduler resumed.")
+
+    def _stop_scheduler(self) -> None:
+        try:
+            snapshot = self._application.stop_control_scheduler()
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._status.set_status(f"Control scheduler could not stop: {exc}")
+            return
+        self._scheduler_timer.stop()
+        self._refresh_scheduler_controls(str(snapshot["state"]))
+        self._status.set_status("Control scheduler stopped.")
+
+    def _poll_scheduler(self) -> None:
+        if self._disposed:
+            self._scheduler_timer.stop()
+            return
+        try:
+            result = self._application.poll_control_scheduler()
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._scheduler_timer.stop()
+            snapshot = self._application.control_scheduler_snapshot
+            self._refresh_scheduler_controls(str(snapshot["state"]))
+            self._status.set_status(f"Control scheduler stopped: {exc}")
+            self._execution_report.setPlainText(
+                f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
+            )
+            return
+        if result is not None:
+            self._present_cycle_result(result)
+
+    def _present_cycle_result(self, result: Any) -> None:
+        self._present_cycle_result(result)
 
     def _execute_cycle(self) -> None:
         """Run one cycle through the Application-owned Control runtime."""
@@ -624,6 +727,11 @@ class ControlWorkspace(QWidget):
         if self._disposed:
             return
         self._disposed = True
+        self._scheduler_timer.stop()
+        try:
+            self._application.stop_control_scheduler()
+        except (ApplicationError, RuntimeError, ValueError):
+            pass
         self.bind_instrumentation_navigator(None)
         try:
             self._selection_manager.selection_state_changed.disconnect(self._on_canonical_selection)
