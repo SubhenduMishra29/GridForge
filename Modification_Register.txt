@@ -22329,3 +22329,12 @@ Target: PR #1696 / ui-rebuild/engineering-workbench-foundation
 - Blocked-decision report rows preserve interlock ID, blocking input names, signal quality and exact engineering source identity tuples. Locate selected diagnostic resolves the mapping destination component and presents matched input/source evidence; only a unique current-project target reaches SelectionManager.
 - CTL-19 is IMPLEMENTED—UNACCEPTED. Live operator navigation, project-switch and GUI acceptance remain deferred. CTL-20..23 remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-20 — Control project persistence and save/reopen source reconciliation (2026-12-18)
+
+- Already present on the active PR #1696 branch; no duplicate persistence serializer was added.
+- `core/control/configuration.py` serializes/restores the Control program, rungs, components and component configuration, connections/dependencies, action bindings, interlocks, dynamic associations and feedback bindings. `core/application/control_signal_mapping.py` serializes/restores exact source/destination and signal type/phase/unit contracts.
+- `core/persistence/project_persistence.py` persists/loads the Control configuration and mapping. `core/application/bootstrap.py` activates the loaded configuration/mapping and saves detached snapshots with project/generation ownership checks.
+- CTL-20 is IMPLEMENTED—UNACCEPTED; save/reopen identity acceptance remains deferred. CTL-21 undo/redo, CTL-22 reset/restart and CTL-23 full journey remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
