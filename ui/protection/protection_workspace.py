@@ -631,6 +631,245 @@ class ProtectionExplorer(QListWidget):
                 return
 
 
+class ProtectionFunctionAuthoringDialog(QDialog):
+    """Create one relay function from canonical input/settings contracts."""
+
+    _RESIDUAL_FUNCTIONS = frozenset({"50N", "51N", "64"})
+
+    def __init__(self, *, application: Any, relay_id: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Add Protection Function")
+        self._application = application
+        self._relay_id = str(relay_id)
+        self.created_element_id: str | None = None
+        self._specifications: dict[str, Any] = {}
+        self._input_controls: dict[str, QComboBox] = {}
+        self._setting_controls: dict[str, Any] = {}
+        self._setting_definitions: dict[str, Any] = {}
+        self._channels = tuple(application.read_measurement_channel_configurations())
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(f"Physical relay: {self._relay_id}", self))
+        self._function = QComboBox(self)
+        self._function.setObjectName("ProtectionFunctionAuthoringCode")
+        for code in list_protection_functions():
+            specification = get_protection_function(code)
+            if (
+                specification.status is not ProtectionFunctionStatus.IMPLEMENTED
+                or specification.input_contract is None
+                or not specification.input_contract.supported
+                or specification.settings_contract is None
+                or code in self._RESIDUAL_FUNCTIONS
+            ):
+                continue
+            self._specifications[code] = specification
+            self._function.addItem(f"ANSI {code} — {specification.name}", code)
+        layout.addWidget(QLabel("Protection function", self))
+        layout.addWidget(self._function)
+        self._form = QFormLayout()
+        layout.addLayout(self._form)
+        self._status = QLabel("", self)
+        self._status.setWordWrap(True)
+        layout.addWidget(self._status)
+        self._buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+            self,
+        )
+        self._buttons.accepted.connect(self._commit)
+        self._buttons.rejected.connect(self.reject)
+        layout.addWidget(self._buttons)
+        self._function.currentIndexChanged.connect(self._rebuild_contract_fields)
+        self._rebuild_contract_fields()
+
+    @staticmethod
+    def _enum_value(value: Any) -> str:
+        return str(getattr(value, "value", value)).strip().upper()
+
+    def _compatible_channels(self, contract: Any) -> tuple[Any, ...]:
+        allowed_signals = {self._enum_value(item) for item in contract.signal_types}
+        allowed_phases = {self._enum_value(item) for item in contract.phases}
+        allowed_units = {str(item).strip().upper() for item in contract.compatible_units}
+        compatible = []
+        for channel in self._channels:
+            if self._enum_value(channel.signal_type) not in allowed_signals:
+                continue
+            if self._enum_value(channel.phase) not in allowed_phases:
+                continue
+            unit = str(getattr(channel, "unit", "") or "").strip().upper()
+            if contract.require_unit and unit not in allowed_units:
+                continue
+            compatible.append(channel)
+        return tuple(sorted(compatible, key=lambda item: str(item.channel_id)))
+
+    def _rebuild_contract_fields(self, *_: Any) -> None:
+        while self._form.rowCount():
+            self._form.removeRow(0)
+        self._input_controls.clear()
+        self._setting_controls.clear()
+        self._setting_definitions.clear()
+        code = self._function.currentData()
+        specification = self._specifications.get(str(code)) if code else None
+        if specification is None:
+            self._status.setText("No implemented Protection function has a complete authoring contract.")
+            self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(False)
+            return
+        for input_name, contract in specification.input_contract.inputs.items():
+            combo = QComboBox(self)
+            combo.setObjectName(f"ProtectionInput_{input_name}")
+            combo.addItem("Select compatible MeasurementChannel…", None)
+            compatible = self._compatible_channels(contract)
+            for channel in compatible:
+                label = (
+                    f"{channel.channel_id} | {channel.name} | "
+                    f"{self._enum_value(channel.signal_type)} / "
+                    f"{self._enum_value(channel.phase)} / {channel.unit} | {channel.source_id}"
+                )
+                combo.addItem(label, str(channel.channel_id))
+            self._input_controls[input_name] = combo
+            self._form.addRow(f"{input_name} ({contract.representation})", combo)
+
+        defaults = specification.settings_contract.default_values
+        for definition in specification.settings_contract.fields:
+            self._setting_definitions[definition.key] = definition
+            default = defaults.get(definition.key)
+            if definition.choices or definition.choices_by_value is not None:
+                control = QComboBox(self)
+                control.setObjectName(f"ProtectionSetting_{definition.key}")
+                control.addItem("Select explicitly…", None)
+                options = definition.choices
+                if definition.choices_by_value is not None:
+                    options = tuple(sorted({
+                        option
+                        for values in definition.choices_by_value.values()
+                        for option in values
+                    }))
+                for option in options:
+                    control.addItem(str(option), str(option))
+                if default is not None:
+                    control.setCurrentText(str(default))
+            else:
+                control = QLineEdit(self)
+                control.setObjectName(f"ProtectionSetting_{definition.key}")
+                if default is not None:
+                    control.setText(str(default))
+                if definition.datatype == "number":
+                    control.setValidator(QDoubleValidator(-1.0e15, 1.0e15, 9, self))
+                elif definition.datatype == "integer":
+                    control.setValidator(QIntValidator(-2147483647, 2147483647, self))
+                control.setPlaceholderText(
+                    "Required by the function settings contract" if definition.required else "Optional"
+                )
+            self._setting_controls[definition.key] = control
+            label = f"{definition.label} ({definition.unit})" if definition.unit else definition.label
+            self._form.addRow(label, control)
+
+        for key, definition in self._setting_definitions.items():
+            if definition.choices_by is not None:
+                selector = self._setting_controls.get(definition.choices_by)
+                if isinstance(selector, QComboBox):
+                    selector.currentIndexChanged.connect(self._refresh_conditional_choices)
+        self._refresh_conditional_choices()
+        missing_inputs = [
+            name for name, control in self._input_controls.items()
+            if control.count() <= 1
+        ]
+        self._status.setText(
+            "Select a compatible channel for every required input. "
+            + (
+                "No compatible channel exists for: " + ", ".join(missing_inputs) + "."
+                if missing_inputs else
+                "Settings are initialized only from catalog-declared defaults; required values without defaults must be entered."
+            )
+        )
+        self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not missing_inputs)
+
+    def _refresh_conditional_choices(self, *_: Any) -> None:
+        for key, definition in self._setting_definitions.items():
+            if definition.choices_by is None or definition.choices_by_value is None:
+                continue
+            selector = self._setting_controls.get(definition.choices_by)
+            control = self._setting_controls.get(key)
+            if not isinstance(selector, QComboBox) or not isinstance(control, QComboBox):
+                continue
+            selected = selector.currentData()
+            previous = control.currentData()
+            options = definition.choices_by_value.get(str(selected), ())
+            control.blockSignals(True)
+            control.clear()
+            control.addItem("Select explicitly…", None)
+            for option in options:
+                control.addItem(str(option), str(option))
+            if previous is not None and previous in options:
+                control.setCurrentText(str(previous))
+            control.blockSignals(False)
+
+    def _collect_settings(self) -> dict[str, Any]:
+        values: dict[str, Any] = {}
+        for key, definition in self._setting_definitions.items():
+            control = self._setting_controls[key]
+            if isinstance(control, QComboBox):
+                value = control.currentData()
+                if value is None:
+                    if definition.required:
+                        raise ValueError(f"Protection setting {key!r} requires an explicit selection.")
+                    continue
+            else:
+                text = control.text().strip()
+                if not text:
+                    if definition.required:
+                        raise ValueError(f"Protection setting {key!r} is required.")
+                    continue
+                if definition.datatype == "number":
+                    value = float(text)
+                    if not math.isfinite(value):
+                        raise ValueError(f"Protection setting {key!r} must be finite.")
+                elif definition.datatype == "integer":
+                    value = int(text)
+                else:
+                    value = text
+            values[key] = value
+        return values
+
+    def _commit(self) -> None:
+        specification = self._specifications.get(str(self._function.currentData()))
+        if specification is None:
+            self._status.setText("Select an implemented Protection function.")
+            return
+        try:
+            input_channel_ids = {
+                name: str(control.currentData())
+                for name, control in self._input_controls.items()
+                if control.currentData() is not None
+            }
+            missing = set(specification.input_contract.inputs) - set(input_channel_ids)
+            if missing:
+                raise ValueError("Select a compatible channel for: " + ", ".join(sorted(missing)))
+            settings = self._collect_settings()
+            configuration = ProtectionFunctionConfiguration(
+                element_id=str(uuid4()),
+                relay_id=self._relay_id,
+                function_code=specification.code,
+                settings=settings,
+                input_channel_ids=input_channel_ids,
+                enabled=True,
+                blocked=False,
+                priority=0,
+                name=specification.name,
+            )
+            result = self._application.execute(
+                CreateProtectionConfigurationCommand(configuration=configuration)
+            )
+            if not getattr(result, "success", False):
+                raise RuntimeError(
+                    getattr(result, "message", "Application rejected Protection function configuration.")
+                )
+        except (KeyError, RuntimeError, TypeError, ValueError, OverflowError) as exc:
+            self._status.setText(f"Protection function creation rejected: {type(exc).__name__}: {exc}")
+            return
+        self.created_element_id = configuration.element_id
+        self.accept()
+
+
 class ProtectionInspector(QGroupBox):
     """Dedicated Protection configuration editor over Application commands."""
 
