@@ -1883,3 +1883,9 @@ This contribution is code hardening and integration against the latest fetched #
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Numerical, archive-consumer and GUI acceptance remain open. PR #1696 remains Draft; main is untouched.
 
 - SLD-37 follow-up: comparison deltas are suppressed unless both Study executions are eligible, in addition to exact reconciled winding/electrode/return basis matching; source evidence and residuals remain visible. Added unexecuted source regression.
+
+### SLD-38 — Transformer earth-return comparison report (2026-12-18)
+- Archive comparison presentation is now winding-grouped and side-explicit: reference/left and candidate/right electrode and return-segment evidence are displayed beneath each transformer winding.
+- Added archived CSV report export with execution/revision/integrity metadata, winding comparison status, electrode provenance/impedance/current/voltage-drop, return-segment identity/endpoints/provenance/impedance/current/voltage-drop, reconciliation residuals, local earth-node KCL evidence and only the deltas permitted by SLD-37's comparison basis gates.
+- CSV preserves full evidence JSON alongside tabular fields. Mismatched or missing evidence remains labelled and no missing delta is represented as zero. Source-only regression coverage added; unexecuted.
+- No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. PR #1696 remains Draft; main is untouched.
