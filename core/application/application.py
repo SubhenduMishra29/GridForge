@@ -249,6 +249,7 @@ class Application:
         # configuration, not a live execution session.
         self._control_clock_scope: tuple[str, int, int] | None = None
         self._control_simulation_time = 0.0
+        self._control_runtime_generation = 1
         # Scheduling policy and deadlines are Application-owned. The UI may
         # poll this state, but it does not choose cycle deadlines or advance time.
         self._control_scheduler_state = "stopped"
@@ -718,6 +719,11 @@ class Application:
         if self._control_cycle is None:
             raise RuntimeError("Application Control-cycle runtime is not configured.")
         return self._control_cycle
+
+    @property
+    def control_runtime_generation(self) -> int:
+        """Return the lock-free generation fencing stale Control cycle results."""
+        return self._control_runtime_generation
 
     @property
     def control_simulation_time(self) -> float | None:
@@ -4116,6 +4122,7 @@ class Application:
         self._control_manual_cancel.set()
         self._control_scheduler_pause_requested.clear()
         with self._execution_lock:
+            self._control_runtime_generation += 1
             self._control_scheduler_state = "stopped"
             self._control_scheduler_next_due = None
             self._control_scheduler_remaining = 0.0
@@ -6472,6 +6479,7 @@ class Application:
             active_context = lifecycle.context
             if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
                 raise RuntimeError("Control cycle execution requires an active project.")
+            runtime_generation = self._control_runtime_generation
             configuration = self.control_service.configuration
             if configuration.project_id != active_context.project_id:
                 raise RuntimeError("Control configuration project_id does not match the active project.")
@@ -6575,6 +6583,7 @@ class Application:
                 activation_generation=lifecycle.activation_generation,
                 feedback_not_before=feedback_not_before,
                 feedback_timestamp_domain=feedback_timestamp_domain,
+                control_runtime_generation=runtime_generation,
             )
 
     def _control_scheduler_snapshot_unlocked(self) -> Mapping[str, Any]:
@@ -9032,6 +9041,7 @@ class Application:
         self._control_scheduler_cancel.set()
         self._control_manual_cancel.set()
         self._control_scheduler_pause_requested.clear()
+        self._control_runtime_generation += 1
         self._control_scheduler_state = "stopped"
         self._control_scheduler_next_due = None
         self._control_scheduler_remaining = 0.0
@@ -9282,6 +9292,8 @@ class Application:
                 or cycle_result.activation_generation != lifecycle.activation_generation
             ):
                 raise RuntimeError("Control cycle result belongs to a stale or different project activation.")
+            if cycle_result.control_runtime_generation != self._control_runtime_generation:
+                raise RuntimeError("Control cycle result belongs to a stale or reset Control runtime generation.")
             configuration = self.control_service.configuration
             if configuration.project_id != context.project_id:
                 raise RuntimeError("Control configuration does not belong to the active project.")
@@ -9352,6 +9364,7 @@ class Application:
             if engine.activation_generation != lifecycle.activation_generation:
                 raise RuntimeError("ControlEngine activation generation is stale for the active project.")
             scope = self._project_scope_metadata()
+            self._control_runtime_generation += 1
             engine.reset()
             self._control_scheduler_state = "stopped"
             self._control_scheduler_next_due = None
