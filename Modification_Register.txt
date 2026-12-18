@@ -21938,3 +21938,12 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - If any active CT, PT or CVT primary path is present, preparation raises a descriptive ValueError listing the instrument type and ID. This prevents a sequence study from silently omitting CT primary series behavior or PT/CVT primary measurement-shunt behavior.
 - No sequence impedance, magnetizing branch, grounding return, or equivalent is inferred from nameplate ratio/burden data. Sequence study support remains unavailable for networks containing active instrument-primary paths until explicit sequence equivalents and conductor/grounding mappings are implemented.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### Protection — ANSI 24/32 runtime persistence boundary audit (2026-12-18)
+- Reconciled the typed runtime snapshot contribution against the latest Engineering Workbench #1696 head.
+- Confirmed the ANSI 24 and ANSI 32 settings contracts carry an explicit `generator_id`; source-terminal validation checks `source_terminal.equipment_id` against that configured generator. Physical relay ID, protection-element ID and generator ID remain distinct identity dimensions.
+- Confirmed `ProtectionContext.time` is only an evaluation-time scalar and does not own or identify a simulation clock. The Application `SimulationSessionService` separately scopes sessions by project, activation generation and source revision, and exposes the current exchange-frame epoch. Measurement samples independently carry timestamp domain and producer sequence.
+- Therefore timestamp-domain equality alone does not prove clock continuity across project close/reopen or a new simulation session. Do not resume a saved in-progress ANSI 24/32 pickup timer across a new session without an explicit, authoritative session/clock continuity contract.
+- Keep the typed snapshot contract isolated from canonical project persistence until that contract exists. A future safe policy must distinguish restorable latched protection outcome from non-restorable in-progress timing state, with explicit engineering approval and lifecycle semantics.
+- Static GitHub source audit/fetch-back only; tests have not been executed and no CI/runtime/GUI acceptance is claimed.
