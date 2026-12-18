@@ -116,6 +116,52 @@ class ConductiveEdge:
 
 
 @dataclass(frozen=True, slots=True)
+class InstrumentPrimaryPath:
+    """Canonical primary-terminal boundary for an in-service CT, PT or CVT.
+
+    This record preserves the instrument identity between its two resolved
+    Bus attachments. It is topology provenance only: it does not invent an
+    intermediate conductor node, series impedance, or solver equivalent.
+    """
+
+    equipment_id: str
+    equipment_type: str
+    first_terminal_role: str
+    second_terminal_role: str
+    first_bus_id: str
+    second_bus_id: str
+    in_service: bool = True
+
+    def __post_init__(self) -> None:
+        for name in (
+            "equipment_id", "equipment_type", "first_terminal_role",
+            "second_terminal_role", "first_bus_id", "second_bus_id",
+        ):
+            _require_non_empty_string(getattr(self, name), name)
+        expected_roles = {
+            "ct": ("P1", "P2"),
+            "pt": ("primary_a", "primary_b"),
+            "cvt": ("H1", "H2"),
+        }
+        if self.equipment_type not in expected_roles:
+            raise ValueError("Instrument primary path supports only CT, PT and CVT.")
+        if (self.first_terminal_role, self.second_terminal_role) != expected_roles[self.equipment_type]:
+            raise ValueError("Instrument primary path must use canonical terminal-role order.")
+        if self.first_bus_id == self.second_bus_id:
+            raise ValueError("Instrument primary path cannot collapse onto the same Bus.")
+        if type(self.in_service) is not bool or not self.in_service:
+            raise ValueError("Only in-service instrument primary paths belong in the canonical snapshot.")
+
+    @property
+    def identity(self) -> tuple[str, str, str, str, str, str]:
+        return (
+            self.equipment_id, self.equipment_type,
+            self.first_terminal_role, self.second_terminal_role,
+            self.first_bus_id, self.second_bus_id,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class TopologyProvenance:
     project_id: str
     activation_generation: int
@@ -144,6 +190,7 @@ class TopologySnapshot:
     conductive_edges: tuple[ConductiveEdge, ...]
     islands: tuple[tuple[str, ...], ...]
     normalization_status: str = "VALID"
+    instrument_primary_paths: tuple[InstrumentPrimaryPath, ...] = ()
 
     def __post_init__(self) -> None:
         _require_non_empty_string(self.project_id, "project_id")
@@ -234,6 +281,25 @@ class TopologySnapshot:
             raise ValueError("conductive_edges must use deterministic ordering.")
         object.__setattr__(self, "conductive_edges", edges)
 
+        instrument_paths = tuple(self.instrument_primary_paths)
+        if any(not isinstance(item, InstrumentPrimaryPath) for item in instrument_paths):
+            raise TypeError("instrument_primary_paths must contain InstrumentPrimaryPath values.")
+        if any(
+            item.first_bus_id not in bus_set or item.second_bus_id not in bus_set
+            for item in instrument_paths
+        ):
+            raise ValueError("instrument_primary_paths references an unknown Bus.")
+        path_ids = [item.identity for item in instrument_paths]
+        if len(path_ids) != len(set(path_ids)):
+            raise ValueError("instrument_primary_paths contains duplicate instrument paths.")
+        path_order = tuple(sorted(instrument_paths, key=lambda item: item.identity))
+        if instrument_paths != path_order:
+            raise ValueError("instrument_primary_paths must use deterministic ordering.")
+        equipment_ids = [item.equipment_id for item in instrument_paths]
+        if len(equipment_ids) != len(set(equipment_ids)):
+            raise ValueError("An instrument may contribute only one canonical primary path.")
+        object.__setattr__(self, "instrument_primary_paths", instrument_paths)
+
         raw_islands = tuple(self.islands)
         normalized_islands: list[tuple[str, ...]] = []
         seen_buses: set[str] = set()
@@ -286,6 +352,7 @@ class TopologySnapshot:
                 for item in self.equipment_bus_attachments
             ),
             "conductive_edges": tuple(edge.edge_identity for edge in self.conductive_edges),
+            "instrument_primary_paths": tuple(item.identity for item in self.instrument_primary_paths),
             "islands": self.islands,
         }
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -306,6 +373,7 @@ class TopologySnapshot:
 __all__ = [
     "ConductiveEdge",
     "EquipmentBusAttachment",
+    "InstrumentPrimaryPath",
     "TopologyProvenance",
     "TopologySnapshot",
 ]
