@@ -8707,7 +8707,17 @@ class Application:
         elif effective==REMOVE_CONTROL_COMPONENT: self._event_bus.publish(ControlComponentRemoved(component_id=str(payload["component_id"]),metadata=payload,correlation_id=cid,causation_id=caid))
         elif effective==CONNECT_CONTROL_SIGNALS: self._event_bus.publish(ControlConnectionCreated(source_id=str(command.payload["source_component"]),target_id=str(command.payload["target_component"]),metadata=payload,correlation_id=cid,causation_id=caid))
         elif effective==DISCONNECT_CONTROL_SIGNALS: self._event_bus.publish(ControlConnectionRemoved(source_id=str(command.payload["source_component"]),target_id=str(command.payload["target_component"]),metadata=payload,correlation_id=cid,causation_id=caid))
-        elif command_type.startswith("control."): self._event_bus.publish(ControlProgramChanged(metadata={**payload,"command_type":command_type,"effective_event":effective},correlation_id=cid,causation_id=caid))
+        elif command_type.startswith("control."):
+            # Any persistent Control graph/configuration mutation invalidates
+            # the current periodic run, including undo/redo semantic events.
+            self._control_scheduler_state = "stopped"
+            self._control_scheduler_next_due = None
+            self._control_scheduler_remaining = 0.0
+            self._control_scheduler_scope = None
+            self._control_scheduler_error = (
+                "Control scheduler stopped because the Control program changed."
+            )
+            self._event_bus.publish(ControlProgramChanged(metadata={**payload,"command_type":command_type,"effective_event":effective},correlation_id=cid,causation_id=caid))
 
     def _publish_history_events(self, command: Command | None, result: ApplicationResult, *, operation: str) -> None:
         if command is not None: self._publish_semantic_events(command, result, operation=operation)
