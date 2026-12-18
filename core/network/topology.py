@@ -104,59 +104,23 @@ class TopologyManager:
                 graph.setdefault(bus_b,set()).add(bus_a)
                 adjacency[bus_a.id].add(bus_b.id)
                 adjacency[bus_b.id].add(bus_a.id)
-        # CT/PT/CVT primary terminals form explicit series boundaries.
-        # Secondary measurement terminals never enter the power topology.
-        primary_pairs = (
-            (CurrentTransformer, ("P1", "P2")),
-            (PT, ("primary_a", "primary_b")),
-            (CVT, ("H1", "H2")),
+        # Instrument primary paths have different electrical semantics:
+        # CT primary is a series boundary; PT/CVT primaries are shunt
+        # measurement branches. All are retained in TopologySnapshot, but
+        # only the CT series path contributes to Bus reachability adjacency.
+        primary_specs = (
+            (CurrentTransformer, ("P1", "P2"), "SERIES"),
+            (PT, ("primary_a", "primary_b"), "SHUNT"),
+            (CVT, ("H1", "H2"), "SHUNT"),
         )
         for instrument in self._registered_equipment():
-            roles = next(
-                (pair for instrument_type, pair in primary_pairs if isinstance(instrument, instrument_type)),
+            spec = next(
+                (item for item in primary_specs if isinstance(instrument, item[0])),
                 None,
             )
-            if roles is None or not getattr(instrument, "in_service", True):
+            if spec is None or not getattr(instrument, "in_service", True):
                 continue
-            resolved = tuple(
-                boundary.resolve(self._reference_for_terminal(instrument, role))
-                for role in roles
-            )
-            if any(item.attached_bus_id is None for item in resolved):
-                raise EndpointCompatibilityError(
-                    f"In-service {type(instrument).__name__} '{instrument.id}' has an unresolved primary terminal."
-                )
-            bus_a = self.network.get_by_identity(resolved[0].attached_bus_id)
-            bus_b = self.network.get_by_identity(resolved[1].attached_bus_id)
-            if bus_a not in active_buses or bus_b not in active_buses:
-                raise EndpointCompatibilityError(
-                    f"In-service {type(instrument).__name__} '{instrument.id}' primary terminals resolve outside the active Bus set."
-                )
-            if bus_a is bus_b:
-                raise EndpointCompatibilityError(
-                    f"{type(instrument).__name__} '{instrument.id}' primary terminals resolve to the same Bus."
-                )
-            graph.setdefault(bus_a, set()).add(bus_b)
-            graph.setdefault(bus_b, set()).add(bus_a)
-            adjacency[bus_a.id].add(bus_b.id)
-            adjacency[bus_b.id].add(bus_a.id)
-        # Primary instrumentation is a series electrical boundary, not a
-        # shunt that may collapse onto one Bus. Validate the canonical primary
-        # terminal pair at the Core topology boundary as well as in the
-        # Application insertion workflow. This also protects imported or
-        # otherwise reconstructed Networks that bypass the insertion command.
-        primary_pairs = (
-            (CurrentTransformer, ("P1", "P2")),
-            (PT, ("primary_a", "primary_b")),
-            (CVT, ("H1", "H2")),
-        )
-        for instrument in self._registered_equipment():
-            roles = next(
-                (pair for instrument_type, pair in primary_pairs if isinstance(instrument, instrument_type)),
-                None,
-            )
-            if roles is None or not getattr(instrument, "in_service", True):
-                continue
+            _, roles, connection_kind = spec
             owned = {
                 terminal.role: terminal
                 for terminal in getattr(instrument, "terminals", ())
@@ -164,28 +128,44 @@ class TopologyManager:
             }
             if any(role not in owned for role in roles):
                 raise EndpointCompatibilityError(
-                    f"{type(instrument).__name__} '{instrument.id}' is missing a canonical primary terminal pair {roles!r}."
+                    f"{type(instrument).__name__} '{instrument.id}' is missing "
+                    f"its canonical primary terminal pair {roles!r}."
                 )
-            primary_boundaries = tuple(
+            resolved = tuple(
                 boundary.resolve(self._reference_for_terminal(instrument, role))
                 for role in roles
             )
-            bus_ids = tuple(item.attached_bus_id for item in primary_boundaries)
+            bus_ids = tuple(item.attached_bus_id for item in resolved)
             if any(bus_id is None for bus_id in bus_ids):
                 unresolved = tuple(
                     role for role, bus_id in zip(roles, bus_ids) if bus_id is None
                 )
                 raise EndpointCompatibilityError(
-                    f"In-service {type(instrument).__name__} '{instrument.id}' has unresolved primary terminal attachment(s) {unresolved!r}; topology rebuild is rejected until both sides of its series boundary are connected."
+                    f"In-service {type(instrument).__name__} '{instrument.id}' "
+                    f"has unresolved primary terminal attachment(s) {unresolved!r}."
                 )
             if any(str(bus_id) not in active_bus_ids for bus_id in bus_ids):
                 raise EndpointCompatibilityError(
-                    f"In-service {type(instrument).__name__} '{instrument.id}' primary terminals resolve outside the active Bus set."
+                    f"In-service {type(instrument).__name__} '{instrument.id}' "
+                    "primary terminals resolve outside the active Bus set."
                 )
             if str(bus_ids[0]) == str(bus_ids[1]):
                 raise EndpointCompatibilityError(
-                    f"{type(instrument).__name__} '{instrument.id}' primary terminals {roles[0]!r} and {roles[1]!r} resolve to the same Bus '{bus_ids[0]}'. A primary series instrument cannot be represented as a zero-length same-Bus connection; topology rebuild is rejected to prevent impedance bypass."
+                    f"{type(instrument).__name__} '{instrument.id}' primary "
+                    f"terminals {roles[0]!r} and {roles[1]!r} resolve to the "
+                    f"same Bus '{bus_ids[0]}'; the instrument requires two "
+                    "distinct electrical attachment points."
                 )
+            # A PT/CVT is a shunt measurement branch. Adding its two
+            # attachment Buses to adjacency would falsely make phase and
+            # neutral (or other measured nodes) galvanically continuous.
+            if connection_kind == "SERIES":
+                bus_a = self.network.get_by_identity(bus_ids[0])
+                bus_b = self.network.get_by_identity(bus_ids[1])
+                graph.setdefault(bus_a, set()).add(bus_b)
+                graph.setdefault(bus_b, set()).add(bus_a)
+                adjacency[bus_a.id].add(bus_b.id)
+                adjacency[bus_b.id].add(bus_a.id)
 
         for e in self._topology_elements():
             if conduction_state(e) and isinstance(e,(Line,Cable,Transformer)):
