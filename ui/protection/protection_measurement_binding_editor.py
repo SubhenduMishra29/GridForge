@@ -636,7 +636,127 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 f"Source {source_id} / {binding.electrical_side} / {endpoint_label}\n"
                 f"{detail}"
             )
+            self._existing_bindings.item(self._existing_bindings.count() - 1).setData(
+                Qt.ItemDataRole.UserRole, str(binding.binding_id)
+            )
 
+
+
+    def _select_binding_for_commissioning(self, *_: Any) -> None:
+        if self._refreshing:
+            return
+        item = self._existing_bindings.currentItem()
+        binding_id = str(item.data(Qt.ItemDataRole.UserRole)) if item is not None else ""
+        binding = self._persisted_bindings.get(binding_id)
+        if binding is None:
+            self._commission.setEnabled(False)
+            self._commission_status.setText("Select a persisted binding.")
+            return
+        endpoint = binding.source_endpoint_reference
+        if str(endpoint.get("kind", "")).strip().lower() != "terminal":
+            self._commission.setEnabled(False)
+            self._commission_status.setText(
+                "Commissioning requires an explicit equipment terminal endpoint; Bus attachment bindings are not accepted by this commissioning record."
+            )
+            return
+        instrument = self._network_elements.get(str(binding.instrument_id))
+        instrument_type = self._instrument_kind(instrument) if instrument is not None else None
+        if instrument_type not in {"CT", "PT", "CVT"}:
+            self._commission.setEnabled(False)
+            self._commission_status.setText("The physical instrument is unavailable or unsupported.")
+            return
+        choices = (
+            ("P1_TO_P2", "P2_TO_P1")
+            if instrument_type == "CT"
+            else ("H1_TO_H2", "H2_TO_H1")
+        )
+        self._commission_polarity.clear()
+        self._commission_polarity.addItems(list(choices))
+        record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
+        if isinstance(record, Mapping):
+            self._commission_primary.setText(str(record.get("primary_rating", "")))
+            self._commission_secondary.setText(str(record.get("secondary_rating", "")))
+            self._commission_revision.setText(str(record.get("commissioning_revision", "")))
+            self._commission_polarity.setCurrentText(str(record.get("polarity_convention", choices[0])))
+            self._commission_status.setText(
+                "Existing commissioning evidence loaded; update only against an approved revision."
+            )
+        else:
+            self._commission_primary.clear()
+            self._commission_secondary.clear()
+            self._commission_revision.clear()
+            self._commission_status.setText(
+                f"{instrument_type} commissioning requires explicit primary/secondary ratings, polarity and revision."
+            )
+        self._commission_ratio.setText(
+            f"{instrument_type} {binding.instrument_id} | required ratio: "
+            f"{binding.instrument_ratio:g} | phase {binding.phase_or_sequence}"
+        )
+        self._commission.setEnabled(True)
+
+    def _record_commissioning(self) -> None:
+        item = self._existing_bindings.currentItem()
+        binding_id = str(item.data(Qt.ItemDataRole.UserRole)) if item is not None else ""
+        binding = self._persisted_bindings.get(binding_id)
+        if binding is None:
+            self._commission_status.setText("Select a current persisted binding.")
+            return
+        endpoint = binding.source_endpoint_reference
+        if str(endpoint.get("kind", "")).strip().lower() != "terminal":
+            self._commission_status.setText("Commissioning requires a terminal-backed binding.")
+            return
+        instrument = self._network_elements.get(str(binding.instrument_id))
+        instrument_type = self._instrument_kind(instrument) if instrument is not None else None
+        try:
+            primary_rating = float(self._commission_primary.text().strip())
+            secondary_rating = float(self._commission_secondary.text().strip())
+            if not math.isfinite(primary_rating) or not math.isfinite(secondary_rating):
+                raise ValueError("Primary and secondary ratings must be finite.")
+            if secondary_rating <= 0:
+                raise ValueError("Secondary rating must be positive.")
+            ratio = primary_rating / secondary_rating
+            if not math.isfinite(ratio) or not math.isclose(
+                ratio, float(binding.instrument_ratio), rel_tol=1e-9, abs_tol=1e-9
+            ):
+                raise ValueError(
+                    f"Commissioned ratio {ratio:g} does not match the persisted binding ratio {binding.instrument_ratio:g}."
+                )
+            commissioning = ProtectionInstrumentCommissioning(
+                commissioning_id=str(uuid4()),
+                schema_version=1,
+                instrument_type=str(instrument_type),
+                instrument_id=str(binding.instrument_id),
+                binding_id=str(binding.binding_id),
+                channel_id=str(binding.channel_id),
+                primary_rating=primary_rating,
+                secondary_rating=secondary_rating,
+                ratio=ratio,
+                polarity_convention=self._commission_polarity.currentText(),
+                phase_or_sequence=str(binding.phase_or_sequence),
+                terminal_id=str(endpoint.get("object_id", "")),
+                terminal_role=str(endpoint.get("terminal_role", "")),
+                commissioning_revision=self._commission_revision.text().strip(),
+                metadata={"source": "ProtectionMeasurementBindingEditor"},
+            )
+            result = self._application.execute(
+                CommissionProtectionMeasurementBindingCommand(
+                    binding_id=binding_id,
+                    commissioning=commissioning,
+                )
+            )
+            if not getattr(result, "success", False):
+                raise RuntimeError(
+                    getattr(result, "message", "Application rejected instrument commissioning.")
+                )
+        except (KeyError, RuntimeError, TypeError, ValueError, OverflowError) as exc:
+            self._commission_status.setText(
+                f"Commissioning rejected: {type(exc).__name__}: {exc}"
+            )
+            return
+        self.refresh()
+        self._commission_status.setText(
+            getattr(result, "message", "CT/PT/CVT commissioning evidence recorded.")
+        )
 
 
 __all__ = ["ProtectionMeasurementBindingEditor"]
