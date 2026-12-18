@@ -21847,3 +21847,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - The preview now uses `TopologyEndpointReference.from_terminal()` for terminal targets and `TopologyEndpointReference.from_bus()` for Bus attachment targets; unsupported or draft-scoped identities remain rejected.
 - This fixes the false-invalid preview for valid Bus reconnection targets without changing Core topology commands, route preservation, connection identity, or transaction/history behavior.
 - Source change only. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
+
+
+### SLD series insertion preview — route leads terminate at equipment terminals (2026-12-18)
+- Corrected the electrical insertion preview to use the same route split as the persistent SLD insertion reconciliation: source-side route ends at the inserted input terminal anchor and target-side route begins at the output terminal anchor.
+- Removed the insertion symbol centre from both preview polylines. The centre remains a placement coordinate and is no longer rendered as a conductor bend or intermediate wire point.
+- This aligns the live first/middle/last segment preview with the committed route geometry and avoids visually routing conductors through the equipment symbol centre.
+- Source correction only. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
