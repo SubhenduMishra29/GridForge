@@ -2361,3 +2361,15 @@ The authoritative remaining-work checklist is audit/WORKBENCH_REMAINING_TASK_REG
 - Libraries, Reports, cross-workspace integration and final acceptance/main merge gate.
 
 The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, NOT IMPLEMENTED, UNVERIFIED, BLOCKED and COMPLETE. The current commercial workbench is not complete or accepted as a whole; PR #1696 remains Draft and main is not updated by this work. Tests/imports/compile/CI/workflows/startup/runtime/GUI/numerical checks remain deferred under the user's current instruction. Tranche updates must preserve every remaining task and synchronize this register, Modification_Register.txt and the master checklist.
+
+
+## Control — project-scoped diagnostic navigation (CTL-17 / CTL-18, 2026-12-18)
+
+**Status: IMPLEMENTED—UNACCEPTED.**
+
+- Application navigation resolution is scoped to the current project ID and activation generation. It resolves the exact Control decision ID together with structured interlock input names and source identities through the active project's signal mapping and Control read model.
+- Resolution outcomes are explicit: resolved, partial, ambiguous or unavailable. A stale mapped component, missing mapping, incomplete provenance or multiple candidate components does not trigger a guessed selection.
+- ControlWorkspace renders structured diagnostic records and routes a uniquely resolved component through SelectionManager's control.component domain. The existing Control canvas selection and Inspector read-model path then receive the same identity.
+- Runtime/project reset and failed-cycle paths clear prior diagnostic targets. A cycle from an earlier project activation is rejected.
+- Source commits: a32bc85ff0661718ca6305d26cef8f44c60d48e6; f24fc1aedd4df0ad1ba91ff1ca8a9842c03ea94c; a99af45bec24fb4b7ed06a81c592be6d4ae9d1f9; 0d8d0d5829aef8fbf1b84f8ec429474abd32f0e7; e47813750c0c24faf21cfbbd6a74fbe994d53c54; 337064d919415ae880cc3235dff486b36e5e7182.
+- Deferred acceptance: no tests/imports/compile/CI/workflows/startup/runtime/GUI/numerical checks were run. Live selection, project-switch and operator navigation journeys remain open pending the user's later verification window.
