@@ -2047,7 +2047,7 @@ def _build_application_impl(
     )
     workspace_surface_host.validate_required_region_widgets(
         "sld",
-        ("explorer", "sidebar", "diagnostics"),
+        ("tool_shelf", "explorer", "canvas", "sidebar", "diagnostics"),
     )
     workspace_surface_host.set_region_widgets(
         "control",
