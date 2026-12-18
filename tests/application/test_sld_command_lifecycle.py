@@ -7,7 +7,11 @@ from core.application.bootstrap import create_application
 from core.application.command import Command
 from core.network.network import Network
 from core.network import Junction, SimpleWireConnection, TopologyEndpointReference
-from core.application.commands.simple_wire_commands import RemoveSimpleWireConnectionCommand
+from core.application.commands.simple_wire_commands import (
+    CreateSimpleWireConnectionCommand,
+    ReconnectSimpleWireConnectionCommand,
+    RemoveSimpleWireConnectionCommand,
+)
 from core.model.bus import Bus
 from core.application.services.sld_service import SLDService
 from core.application.commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand, RemoveSLDNodeCommand, RemoveSLDConnectionCommand, SetSLDNodePositionCommand, SetSLDNodeTransformsCommand, CreateSLDLayerCommand, UpdateSLDLayerCommand, DeleteSLDLayerCommand, ReorderSLDLayersCommand
@@ -1713,3 +1717,77 @@ def test_sld_selection_delete_requires_explicit_attached_connection_child():
     assert document.model.has_connection("dependency-delete-link")
     assert application.undo_count() == 0
     assert application.redo_count() == 0
+
+
+def test_committed_wire_reconnect_preserves_sld_route_and_identity_through_undo_redo():
+    application, document = _application()
+    for bus_id in ("bus-2", "bus-3"):
+        application.execute(CreateBusCommand(
+            bus_id=bus_id,
+            name=bus_id,
+            nominal_voltage_kv=132.0,
+            voltage_pu=1.0,
+            angle_deg=0.0,
+            frequency_hz=50.0,
+            in_service=True,
+        ))
+    for bus_id, x in (("bus-1", 0.0), ("bus-2", 200.0), ("bus-3", 400.0)):
+        application.execute(AddSLDNodeCommand(
+            node_id=bus_id, equipment_id=bus_id, element_type="BUS", x=x, y=0.0,
+        ))
+
+    original_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
+    original_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
+    replacement_b = TopologyEndpointReference.bus("bus-3", "attachment-0")
+    route_points = ((60.0, 0.0), (60.0, 80.0), (160.0, 80.0))
+    application.execute(CreateSimpleWireConnectionCommand(
+        connection_id="wire-reconnect-route",
+        endpoint_a=original_a,
+        endpoint_b=original_b,
+        presentation_route={
+            "routing_mode": "orthogonal",
+            "ownership": "engineer",
+            "points": [list(point) for point in route_points],
+        },
+    ))
+    presentation_connection = document.model.get_connection(
+        "sld-wire-wire-reconnect-route"
+    )
+    assert presentation_connection.route.points == route_points
+    application.clear_history()
+
+    lifecycle = application.project_lifecycle
+    result = application.execute(ReconnectSimpleWireConnectionCommand(
+        connection_id="wire-reconnect-route",
+        expected_endpoint_a=original_a,
+        expected_endpoint_b=original_b,
+        replacement_endpoint=replacement_b,
+        end="target",
+        project_id=lifecycle.context.project_id,
+        activation_generation=lifecycle.activation_generation,
+        document_id=document.document_id,
+    ))
+    assert result.success
+    committed = lifecycle.network.get_simple_wire_connection("wire-reconnect-route")
+    assert committed.endpoint_a == original_a
+    assert committed.endpoint_b == replacement_b
+    assert document.model.get_connection("sld-wire-wire-reconnect-route") is presentation_connection
+    assert presentation_connection.target_node_id == "bus-3"
+    assert presentation_connection.route.points == route_points
+    assert presentation_connection.route.routing_mode == "orthogonal"
+    assert presentation_connection.properties["core_connection_id"] == "wire-reconnect-route"
+
+    application.undo()
+    restored = lifecycle.network.get_simple_wire_connection("wire-reconnect-route")
+    assert restored.endpoint_a == original_a
+    assert restored.endpoint_b == original_b
+    assert document.model.get_connection("sld-wire-wire-reconnect-route") is presentation_connection
+    assert presentation_connection.target_node_id == "bus-2"
+    assert presentation_connection.route.points == route_points
+
+    application.redo()
+    redone = lifecycle.network.get_simple_wire_connection("wire-reconnect-route")
+    assert redone.endpoint_a == original_a
+    assert redone.endpoint_b == replacement_b
+    assert presentation_connection.target_node_id == "bus-3"
+    assert presentation_connection.route.points == route_points
