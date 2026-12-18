@@ -407,6 +407,19 @@ class MeasurementChannelService:
         """Trusted clock-domain identity used for authenticated live sample ingress."""
         return self._clock_domain
 
+    def trusted_time(self) -> tuple[float, str]:
+        """Capture a validated timestamp from the configured trusted source clock."""
+        with self._execution_lock:
+            if self._clock is None or not isinstance(self._clock_domain, str) or not self._clock_domain.strip():
+                raise PermissionError("Trusted measurement clock authority is not configured.")
+            try:
+                value = self._clock()
+            except Exception as exc:
+                raise PermissionError("Trusted measurement clock is unavailable.") from exc
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise PermissionError("Trusted measurement clock returned an invalid timestamp.")
+            return float(value), self._clock_domain
+
     @property
     def project_id(self) -> str | None:
         return self._project_id
