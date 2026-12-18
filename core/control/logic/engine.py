@@ -83,6 +83,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 import math
+from threading import Event
 from typing import Any
 
 from .base import (
@@ -148,6 +149,10 @@ class LogicEvaluationError(
     LogicEngineError,
 ):
     """Logic component evaluation failed."""
+
+
+class LogicEvaluationCancelled(LogicEngineError):
+    """Raised at a safe boundary when an in-flight evaluation is cancelled."""
 
 
 class LogicSignalError(
@@ -1306,6 +1311,7 @@ class LogicEngine:
             str,
             Mapping[str, Any],
         ] | None = None,
+        cancellation_event: Event | None = None,
     ) -> LogicEngineResult:
         """
         Evaluate the complete Logic network.
@@ -1314,9 +1320,10 @@ class LogicEngine:
         time = _finite_float(time, "time")
         if self._last_evaluation_time is not None and time < self._last_evaluation_time: raise LogicEvaluationError(f"Logic evaluation time cannot move backwards from {self._last_evaluation_time} to {time}.")
         external = self._normalize_external_inputs(external_inputs)
+        self._raise_if_cancelled(cancellation_event)
         self._validate_all_graph_contracts()
         previous_states, previous_signals, previous_time = self.states(), self._signal_snapshot(), self._last_evaluation_time
-        try: result = self._evaluate_pass(time=time, external_inputs=external, iteration=1) if self._mode is LogicEvaluationMode.SINGLE_PASS else self._evaluate_propagated(time=time, external_inputs=external)
+        try: result = self._evaluate_pass(time=time, external_inputs=external, iteration=1, cancellation_event=cancellation_event) if self._mode is LogicEvaluationMode.SINGLE_PASS else self._evaluate_propagated(time=time, external_inputs=external, cancellation_event=cancellation_event)
         except Exception:
             self._states = {k: dict(v) for k,v in previous_states.items()}; self._signals = {k: dict(v) for k,v in previous_signals.items()}; self._last_evaluation_time = previous_time
             raise
@@ -1330,18 +1337,25 @@ class LogicEngine:
             str,
             Mapping[str, Any],
         ] | None = None,
+        cancellation_event: Event | None = None,
     ) -> LogicEngineResult:
         """Force exactly one deterministic evaluation pass."""
 
         time = _finite_float(time, "time")
         if self._last_evaluation_time is not None and time < self._last_evaluation_time: raise LogicEvaluationError(f"Logic evaluation time cannot move backwards from {self._last_evaluation_time} to {time}.")
-        external = self._normalize_external_inputs(external_inputs); self._validate_all_graph_contracts()
+        external = self._normalize_external_inputs(external_inputs); self._raise_if_cancelled(cancellation_event); self._validate_all_graph_contracts()
         previous_states, previous_signals, previous_time = self.states(), self._signal_snapshot(), self._last_evaluation_time
-        try: result = self._evaluate_pass(time=time, external_inputs=external, iteration=1)
+        try: result = self._evaluate_pass(time=time, external_inputs=external, iteration=1, cancellation_event=cancellation_event)
         except Exception:
             self._states = {k: dict(v) for k,v in previous_states.items()}; self._signals = {k: dict(v) for k,v in previous_signals.items()}; self._last_evaluation_time = previous_time; raise
         self._last_evaluation_time = time
         return result
+
+    @staticmethod
+    def _raise_if_cancelled(cancellation_event: Event | None) -> None:
+        """Abort only between component evaluations so outer rollback stays atomic."""
+        if cancellation_event is not None and cancellation_event.is_set():
+            raise LogicEvaluationCancelled("Logic evaluation cancelled at a component boundary.")
 
     # ========================================================================
     # SINGLE PASS
@@ -1356,6 +1370,7 @@ class LogicEngine:
             Mapping[str, Any],
         ],
         iteration: int,
+        cancellation_event: Event | None = None,
     ) -> LogicEngineResult:
         previous_states = self.states()
         previous_signals = self._signal_snapshot()
@@ -1370,6 +1385,7 @@ class LogicEngine:
         ] = []
 
         for component in self._evaluation_order():
+            self._raise_if_cancelled(cancellation_event)
             component_id = str(
                 component.component_id
             )
@@ -1457,6 +1473,7 @@ class LogicEngine:
             str,
             Mapping[str, Any],
         ],
+        cancellation_event: Event | None = None,
     ) -> LogicEngineResult:
         last_result: LogicEngineResult | None = None
 
@@ -1464,10 +1481,12 @@ class LogicEngine:
             1,
             self._max_iterations + 1,
         ):
+            self._raise_if_cancelled(cancellation_event)
             result = self._evaluate_pass(
                 time=time,
                 external_inputs=external_inputs,
                 iteration=iteration,
+                cancellation_event=cancellation_event,
             )
 
             last_result = result
