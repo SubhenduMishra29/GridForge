@@ -4658,6 +4658,19 @@ class Application:
             left_record_id, right_record_id, project_id=context.project_id,
         )
 
+    def export_archived_transformer_earth_return_comparison_csv(
+        self, left_record_id: UUID, right_record_id: UUID,
+    ) -> str:
+        """Export a grouped CSV report for two archived transformer earth-return executions."""
+        context = self.project_lifecycle.context
+        if context is None or not self.project_lifecycle.has_project or self.project_lifecycle.state != "ACTIVE":
+            raise RuntimeError("An active project is required to export archived Study comparisons.")
+        if not isinstance(left_record_id, UUID) or not isinstance(right_record_id, UUID):
+            raise TypeError("Archived Study Result record identities must be UUID values.")
+        return self._study_read_service.export_transformer_earth_return_comparison_csv(
+            left_record_id, right_record_id, project_id=context.project_id,
+        )
+
     def export_archived_study_comparison(self, left_record_id: UUID, right_record_id: UUID) -> str:
         """Return the Application-owned versioned JSON export for two archived transient runs."""
         context = self.project_lifecycle.context
