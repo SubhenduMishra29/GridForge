@@ -71,6 +71,7 @@ class ControlInspector(QWidget):
         self._interlock_button.clicked.connect(lambda _checked=False: self._create_interlock())
         self._signal_sources = QListWidget(self)
         self._signal_inputs = QListWidget(self)
+        self._signal_inputs.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self._signal_actions = QListWidget(self)
         self._signal_bindings = QListWidget(self)
         self._signal_status = QLabel("Signal mapping: select a source, Control input and action binding.", self)
@@ -412,9 +413,20 @@ class ControlInspector(QWidget):
             )
             if component is None:
                 raise ValueError("Selected Control component is no longer present.")
-            required_inputs = tuple(component.inputs)
+            selected_ports = tuple(
+                item.data(Qt.ItemDataRole.UserRole)
+                for item in self._signal_inputs.selectedItems()
+            )
+            required_inputs = tuple(
+                dict.fromkeys(
+                    str(port[1])
+                    for port in selected_ports
+                    if isinstance(port, (tuple, list)) and len(port) >= 2
+                    and str(port[0]) == component.component_id
+                )
+            )
             if not required_inputs:
-                raise ValueError("Select a logic component with at least one input port for an action interlock.")
+                raise ValueError("Select one or more Control input ports to require for this action interlock.")
             result = self._application.execute(AddControlInterlock(
                 configuration={
                     "interlock_id": f"interlock-{uuid4().hex[:12]}",
