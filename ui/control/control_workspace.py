@@ -411,7 +411,16 @@ class ControlWorkspace(QWidget):
     def _present_cycle_result(self, result: Any) -> None:
         self._last_cycle_result = result
         self._feedback_button.setEnabled(bool(result.execution.executed_decisions))
-        self._present_cycle_result(result)
+        execution = result.execution
+        evaluation = result.evaluation
+        self._status.set_status(
+            f"Control cycle t={evaluation.simulation_time:g}: "
+            f"{len(execution.executed_decisions)} executed, "
+            f"{len(execution.failed_decisions)} failed, "
+            f"{len(execution.invalid_decisions)} invalid, "
+            f"{len(execution.blocked_decisions)} blocked."
+        )
+        self._execution_report.setPlainText(self._format_execution_report(result))
 
     def _execute_cycle(self) -> None:
         """Run one cycle through the Application-owned Control runtime."""
@@ -439,16 +448,7 @@ class ControlWorkspace(QWidget):
             self._execution_report.setPlainText("\n".join(lines))
             return
 
-        execution = result.execution
-        evaluation = result.evaluation
-        self._status.set_status(
-            f"Control cycle t={evaluation.simulation_time:g}: "
-            f"{len(execution.executed_decisions)} executed, "
-            f"{len(execution.failed_decisions)} failed, "
-            f"{len(execution.invalid_decisions)} invalid, "
-            f"{len(execution.blocked_decisions)} blocked."
-        )
-        self._execution_report.setPlainText(self._format_execution_report(result))
+        self._present_cycle_result(result)
 
     @staticmethod
     def _format_execution_report(result: Any) -> str:
