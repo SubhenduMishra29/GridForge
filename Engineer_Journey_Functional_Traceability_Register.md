@@ -2288,3 +2288,12 @@ This contribution is code hardening and integration against the latest fetched #
 - Direct explicit-time cycles remain available for deterministic integrations but cannot move backwards within the current runtime epoch. Failed calls that raise do not advance the clock; completed evaluation results with individual action failures do.
 - ControlWorkspace now exposes a cycle-step input rather than an absolute simulation-time input. The time base remains ephemeral and is not persisted as project configuration.
 - Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Scheduling cadence, pause/resume, continuous real-time execution and interactive acceptance remain open.
+
+
+### Control — periodic scheduler and operator lifecycle controls (2026-12-18)
+
+- Added Application-owned Start/Pause/Resume/Stop and polling APIs. Scheduler state is project/runtime scoped and exposes an immutable status snapshot.
+- Wall-clock period and simulation-time step are independent. Application owns monotonic deadlines; one due poll runs at most one cycle. Missed periods are skipped, preventing catch-up bursts. A single in-flight gate plus the Application execution lock prevents overlapping cycles and project transitions from interleaving with evaluation/dispatch.
+- Manual stepping is fenced while the scheduler is running. Control program semantic changes, runtime reset, project/runtime scope mismatch and workspace disposal stop the schedule. A cycle exception transitions the scheduler to failed and stops future cycles.
+- UI provides Start/Pause/Resume/Stop, a simulation step and a wall-clock period. The 20 ms Qt timer is only a wake-up poll; it does not calculate deadlines or advance simulation time. Cycles remain synchronous on the UI thread to preserve Qt/event-bus thread affinity. Slow cycles delay polling and missed periods are skipped.
+- Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Interactive responsiveness and timing acceptance remain open.
