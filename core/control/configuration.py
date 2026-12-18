@@ -204,7 +204,20 @@ class ControlConfiguration:
         for item in self.feedback_bindings:
             if item.control_id not in action_ids:
                 raise ValueError(f"Feedback binding {item.control_id!r} references no configured Control action.")
-        component_ids = {record.component_id for record in self.program.engine.records()}
+        records = tuple(self.program.engine.records())
+        component_ids = {record.component_id for record in records}
+        for record in records:
+            capability = control_component_capability(record.component_type)
+            if (
+                capability is None
+                or not capability.execution_supported
+                or not capability.persistence_supported
+            ):
+                raise ValueError(
+                    f"Control component {record.component_id!r} has no canonical "
+                    f"executable/persistable capability for type {record.component_type!r}."
+                )
+            control_component_configuration(record.component)
         interlock_ids = {item.interlock_id for item in self.interlocks}
         for binding in self.action_bindings:
             if binding.source_component not in component_ids:
