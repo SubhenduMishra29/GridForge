@@ -200,3 +200,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - ControlConfiguration includes program/rungs/components/configuration/connections/dependencies, action bindings, interlocks, dynamic associations and feedback bindings; signal mapping preserves source/destination and typed contracts.
 - Project activation/save paths retain project ownership and mapping snapshots. CTL-20 status: IMPLEMENTED—UNACCEPTED; save/reopen identity acceptance remains deferred. CTL-21..23 remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-11 — responsive cancellation architecture gap (2026-12-18)
+
+- Current scheduler polling and cycle execution are synchronous on the UI thread; Application holds its execution lock across evaluation and dispatch. Stop rejects while a cycle is in flight, and the logic/control engines do not accept a cancellation contract.
+- ApplicationEventBus publication is synchronous and ControlUpdateCoordinator invokes Qt projection callbacks directly. Responsive cancellation therefore requires a deliberate worker/queued-event boundary that preserves command dispatch ordering, project fencing and Qt thread affinity.
+- CTL-11 remains PARTIAL and is the next implementation priority. No worker-thread rewrite was made without a safe event-delivery design.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
