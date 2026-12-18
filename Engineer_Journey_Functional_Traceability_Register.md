@@ -2225,3 +2225,7 @@ This contribution is code hardening and integration against the latest fetched #
 - Inspector and SLD action context now consume only SLD-owned NODE, CONNECTION and TERMINAL selections. Other discipline domains remain intact without leaking into SLD context.
 - SLD node/connection selection ownership is preserved when draft network commit, redo or undo remaps presentation identities to Core/draft identities.
 - Combined with project lifecycle domain-specific clearing and hierarchy stale-snapshot/project-ID fencing, this prevents cross-discipline selection contamination and stale Explorer/network mixing at source level. Interactive acceptance remains pending; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+### CT insertion — canonical selected-segment placement (2026-12-18)
+- After validating the selected route segment and confirming the pointer is within the configured hit tolerance, SLD insertion now persists the orthogonal projection onto that segment rather than the unprojected pointer coordinate.
+- This prevents a near-segment click from placing the inserted CT symbol centre off the conductor route. The rule is independent of whether the selected segment is first, middle or last.
+- This is a source-level geometry correction only. It does not prove CT first/middle/last engineer acceptance, route-split visual acceptance, Core electrical continuity, multiple instruments on one feeder, undo/redo or save/reopen. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
