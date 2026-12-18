@@ -11,7 +11,7 @@ from .configuration import ControlConfiguration
 from .context import ControlExecutionContext
 from .decision import ControlActionType, ControlDecision
 from .interlock import ControlInterlock
-from .logic.engine import LogicEngine, LogicEngineResult, LogicEvaluationCancelled
+from .logic.engine import LogicEngine, LogicEngineResult
 
 
 _ACTION_PRIORITY = {ControlActionType.TRIP:900, ControlActionType.BLOW:850, ControlActionType.OPEN:800, ControlActionType.STOP:700, ControlActionType.CLOSE:600, ControlActionType.START:550, ControlActionType.TAKE_OUT_OF_SERVICE:500, ControlActionType.RESET:400, ControlActionType.PUT_IN_SERVICE:300}
@@ -215,8 +215,6 @@ class ControlEngine:
         supplied_interlocks = interlock_inputs
 
         for binding in self._bindings:
-            if cancellation_event is not None and cancellation_event.is_set():
-                raise LogicEvaluationCancelled("Control evaluation cancelled before action decision completion.")
             outputs = logic_result.signals.get(binding.source_component, {})
             if outputs.get(binding.source_output) is not True:
                 continue
