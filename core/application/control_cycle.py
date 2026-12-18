@@ -218,7 +218,7 @@ class ControlCycleResult:
 
 
 class ControlCycleCancelled(RuntimeError):
-    """Raised when a scheduler stop request fences dispatch for the active cycle."""
+    """Raised when cancellation is observed before the LogicEngine evaluation commit."""
 
 
 class ControlCycleService:
