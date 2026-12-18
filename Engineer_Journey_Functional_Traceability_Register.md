@@ -2271,3 +2271,11 @@ This contribution is code hardening and integration against the latest fetched #
 - The orphaned Simple Wire rebind inverse now compares the complete live connection snapshot against the captured post-rebind state before restoring the original orphan snapshot.
 - The comparison includes route geometry/ownership, endpoint descriptors, connection identity fields, layer and properties. A stale or out-of-order inverse refuses to overwrite a newer edit; the canonical connection object identity is still required.
 - This protects route/presentation preservation and transaction rollback. Interactive reconnect, history ordering, and save/reopen acceptance remain unverified; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Control cycle UI boundary cleanup (2026-12-18)
+
+- Removed duplicate ControlWorkspace definitions for cycle execution, report formatting and execution-output reset so the class has one canonical handler for each operation.
+- The cycle action now presents expected Application errors, active-project/runtime rejections and validation failures, while unexpected exceptions are not swallowed by a broad catch. Application remains the only execution authority.
+- Explicit simulation time, immutable execution outcome reporting and the distinction between command dispatch and physical acknowledgement are retained.
+- Source/fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run; interactive Control cycle acceptance remains open.
