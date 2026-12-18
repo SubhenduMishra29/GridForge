@@ -199,15 +199,17 @@ class SLDController:
             raise TypeError("document must be an SLDDocument")
         lifecycle = self._require_workspace_lifecycle()
         existing = lifecycle.documents.get(document.document_id)
-        if existing is not document:
+        replaced = existing is not document
+        if replaced:
             self._active_layer_by_document.pop(document.document_id, None)
-            # Replacing a document establishes a new persisted-document
-            # baseline for transient local-view dirtiness. The DocumentManager
+        lifecycle.replace_document(document)
+        self.reconcile_presentation()
+        if replaced:
+            # Reset transient local-view dirtiness only after replacement and
+            # presentation reconciliation succeed. The DocumentManager
             # remains authoritative for persistent dirty state and derives it
             # from the replacement document's own modified flag.
             self._state.local_view_dirty = False
-        lifecycle.replace_document(document)
-        self.reconcile_presentation()
         return document
 
     def get_document(self, document_id: str) -> Optional[SLDDocument]:
