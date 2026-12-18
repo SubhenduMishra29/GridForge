@@ -2081,3 +2081,83 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
     assert network.connectivity.contains("wire-series-insertion-B")
     assert network.get_by_identity(equipment_id).id == equipment_id
     assert document.model.has_node(f"sld-core-{equipment_id}")
+
+
+def test_connected_bus_selection_delete_is_dependency_closed_and_one_project_undo_redo():
+    from types import SimpleNamespace
+
+    from ui.sld.sld_controller import SLDController
+
+    application, document = _application()
+    application.execute(CreateBusCommand(
+        bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+        voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=200.0, y=0.0,
+    ))
+    endpoint_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
+    application.execute(CreateSimpleWireConnectionCommand(
+        connection_id="wire-delete-connected-bus",
+        endpoint_a=endpoint_a,
+        endpoint_b=endpoint_b,
+        presentation_route={
+            "routing_mode": "orthogonal",
+            "ownership": "engineer",
+            "points": [[80.0, 0.0], [80.0, 40.0]],
+        },
+    ))
+    application.clear_history()
+
+    class _SelectionState:
+        selected_node_ids = {"bus-1"}
+        selected_connection_ids = set()
+        dirty = False
+
+        def clear_selection(self):
+            self.selected_node_ids.clear()
+            self.selected_connection_ids.clear()
+
+        def mark_dirty(self):
+            self.dirty = True
+
+    controller = object.__new__(SLDController)
+    controller._state = _SelectionState()
+    controller._require_active_document = lambda: document
+    controller._require_application = lambda: application
+
+    assert controller.delete_selection() is True
+    assert application.project_lifecycle.network.get_by_id("bus", "bus-1") is None
+    assert not application.project_lifecycle.network.connectivity.contains(
+        "wire-delete-connected-bus"
+    )
+    assert not document.model.has_node("bus-1")
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-delete-connected-bus"
+    ) is None
+    assert application.undo_count(scope_kind="project") == 1
+
+    undone = application.undo(scope_kind="project")
+    assert undone is not None and undone.success
+    assert application.project_lifecycle.network.get_by_id("bus", "bus-1").id == "bus-1"
+    assert application.project_lifecycle.network.connectivity.contains(
+        "wire-delete-connected-bus"
+    )
+    assert document.model.has_node("bus-1")
+    restored_presentation = document.model.get_connection(
+        "sld-wire-wire-delete-connected-bus"
+    )
+    assert restored_presentation.properties["core_connection_id"] == "wire-delete-connected-bus"
+    assert restored_presentation.route.points == ((80.0, 0.0), (80.0, 40.0))
+
+    redone = application.redo(scope_kind="project")
+    assert redone is not None and redone.success
+    assert application.project_lifecycle.network.get_by_id("bus", "bus-1") is None
+    assert not application.project_lifecycle.network.connectivity.contains(
+        "wire-delete-connected-bus"
+    )
+    assert not document.model.has_node("bus-1")
