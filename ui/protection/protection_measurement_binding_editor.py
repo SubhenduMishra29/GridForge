@@ -37,7 +37,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
     }
 
     def __init__(self, *, application: Any, parent: Any | None = None) -> None:
-        super().__init__("PT/CVT Protection Measurement Binding", parent)
+        super().__init__("CT/PT/CVT Protection Measurement Binding", parent)
         if application is None or not callable(getattr(application, "execute", None)):
             raise TypeError("Protection binding editor requires Application.execute().")
         self._application = application
@@ -186,7 +186,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._channels = {str(item.channel_id): item for item in channel_configs}
             self._instruments = {
                 object_id: item for object_id, item in self._network_elements.items()
-                if self._instrument_kind(item) in {"PT", "CVT"}
+                if self._instrument_kind(item) in {"CT", "PT", "CVT"}
             }
             for configuration in sorted(functions, key=lambda item: (str(item.relay_id), str(item.element_id))):
                 self._function_configurations[str(configuration.element_id)] = configuration
@@ -294,13 +294,15 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 instrument = self._instruments.get(str(getattr(channel, "source_id", ""))) if channel else None
                 if (
                     channel is None
-                    or str(channel.signal_type).strip().lower() != "voltage"
                     or instrument is None
+                    or str(channel.signal_type).strip().lower() != (
+                        "current" if self._instrument_kind(instrument) == "CT" else "voltage"
+                    )
                 ):
                     continue
                 self._relay_input.addItem(str(input_name), (str(input_name), str(channel_id)))
             self._create.setEnabled(False)
-            self._status.setText("Select a RelayInput, its configured channel, and the physical PT/CVT explicitly.")
+            self._status.setText("Select a RelayInput, its configured channel, and the physical CT/PT/CVT explicitly.")
         finally:
             self._refreshing = False
 
@@ -337,7 +339,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._refresh_ratio_reference()
             self._status.setText(
                 "Channel and physical instrument are identified from the configured source; "
-                "select each explicitly and enter the exact phase and ratio."
+                "select each explicitly and enter the exact phase and instrument ratio."
             )
         finally:
             self._refreshing = False
@@ -346,11 +348,14 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         instrument_id = self._instrument.currentData()
         instrument = self._instruments.get(str(instrument_id)) if instrument_id else None
         if instrument is None:
-            self._ratio_reference.setText("Select a PT/CVT to inspect its authoritative model ratio.")
+            self._ratio_reference.setText("Select a CT/PT/CVT to inspect its authoritative model ratio.")
             return
-        ratio = instrument.attributes.get("voltage_ratio")
+        instrument_kind = self._instrument_kind(instrument)
+        ratio_key = "ratio" if instrument_kind == "CT" else "voltage_ratio"
+        ratio_label = "current" if instrument_kind == "CT" else "voltage"
+        ratio = instrument.attributes.get(ratio_key)
         self._ratio_reference.setText(
-            "Authoritative model voltage ratio: "
+            f"Authoritative model {ratio_label} ratio: "
             + (str(ratio) if ratio is not None else "not exposed — Application validation will reject unavailable ratio")
         )
 
@@ -413,8 +418,14 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 raise ValueError("Instrument ratio must be positive.")
             channel = self._channels[str(channel_id)]
             instrument = self._instruments[str(instrument_id)]
+            instrument_kind = self._instrument_kind(instrument)
+            expected_measurement_type = "current" if instrument_kind == "CT" else "voltage"
+            if instrument_kind not in {"CT", "PT", "CVT"}:
+                raise ValueError("Selected physical instrument is not a supported CT/PT/CVT.")
             if str(channel.source_id) != str(instrument_id):
-                raise ValueError("Selected channel is not sourced by the selected physical PT/CVT.")
+                raise ValueError("Selected channel is not sourced by the selected physical CT/PT/CVT.")
+            if str(channel.signal_type).strip().lower() != expected_measurement_type:
+                raise ValueError("Selected channel signal type does not match the physical instrument family.")
             if str(channel.phase).strip().upper() != str(phase).strip().upper():
                 raise ValueError("Selected phase/sequence does not match the configured physical channel.")
             binding = ProtectionMeasurementBinding(
@@ -423,7 +434,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 source_equipment_id=str(endpoint.object_id),
                 source_endpoint_reference=endpoint,
                 electrical_side=str(electrical_side),
-                measurement_type="voltage",
+                measurement_type=expected_measurement_type,
                 phase_or_sequence=str(phase),
                 result_quantity=result_quantity,
                 instrument_id=str(instrument_id),
@@ -522,7 +533,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                     issues.append("current binding instrument is not a CT")
                 model_ratio = (getattr(instrument, "attributes", {}) or {}).get(
                     "voltage_ratio" if str(binding.measurement_type).lower() == "voltage"
-                    else "current_ratio"
+                    else "ratio"
                 )
                 if model_ratio is None:
                     review.append("model ratio not exposed; explicit ratio retained without inference")
