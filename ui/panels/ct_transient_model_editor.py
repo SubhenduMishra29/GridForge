@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 from weakref import ref
 
-from core.application.events import CTTransientModelChanged
+from core.application.events import CTTransientModelChanged, ProjectClosed, ProjectLoaded
 from core.measurement.ct_saturation import CTExcitationPoint, CTTransientModel
 from ui.core.qt import (
     QFormLayout,
@@ -31,6 +31,7 @@ class CTTransientModelEditor(QGroupBox):
         self._ct_id: str | None = None
         self._model: Any | None = None
         self._event_callback: Any | None = None
+        self._lifecycle_callback: Any | None = None
         self._refreshing = False
 
         self._ratio = QLineEdit(self)
@@ -94,6 +95,15 @@ class CTTransientModelEditor(QGroupBox):
 
         self._event_callback = refresh_owner
         application.event_bus.subscribe(CTTransientModelChanged, refresh_owner)
+
+        def refresh_lifecycle(event: Any) -> None:
+            owner = owner_ref()
+            if owner is not None:
+                owner._on_project_lifecycle(event)
+
+        self._lifecycle_callback = refresh_lifecycle
+        application.event_bus.subscribe(ProjectLoaded, refresh_lifecycle)
+        application.event_bus.subscribe(ProjectClosed, refresh_lifecycle)
         self._refresh_model()
 
     def set_target(self, projection: Any | None) -> None:
@@ -122,11 +132,17 @@ class CTTransientModelEditor(QGroupBox):
             return
         self._refresh_model()
 
+    def _on_project_lifecycle(self, event: Any) -> None:
+        if isinstance(event, (ProjectLoaded, ProjectClosed)):
+            self._refresh_model()
+
     def _refresh_model(self) -> None:
-        if self._application is None or self._ct_id is None:
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        if self._application is None or self._ct_id is None or context is None:
             self._model = None
             self._set_enabled(False)
-            self._revision.setText("No model configured")
+            self._revision.setText("No active project / model")
             return
         models = self._application.ct_transient_model_service.models
         self._model = next((item for item in models if item.ct_id == self._ct_id), None)
@@ -209,7 +225,11 @@ class CTTransientModelEditor(QGroupBox):
         bus = getattr(self._application, "event_bus", None)
         if bus is not None and self._event_callback is not None:
             bus.unsubscribe(CTTransientModelChanged, self._event_callback)
+        if bus is not None and self._lifecycle_callback is not None:
+            bus.unsubscribe(ProjectLoaded, self._lifecycle_callback)
+            bus.unsubscribe(ProjectClosed, self._lifecycle_callback)
         self._event_callback = None
+        self._lifecycle_callback = None
         self._application = None
         self._ct_id = None
         self._model = None
