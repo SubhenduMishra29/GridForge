@@ -7675,6 +7675,7 @@ class Application:
                 context is None
                 or not isinstance(context.project_id, str)
                 or not context.project_id.strip()
+                or lifecycle.state != "ACTIVE"
                 or isinstance(generation, bool)
                 or not isinstance(generation, int)
                 or generation < 1
@@ -7683,6 +7684,10 @@ class Application:
                     "Control diagnostic navigation requires a valid active project activation."
                 )
             read_model = self.read_control()
+            if str(getattr(read_model, "project_id", "")).strip() != context.project_id:
+                raise RuntimeError(
+                    "Control diagnostic navigation read model does not belong to the active project."
+                )
             mapping = self.control_signal_mapping
             if mapping is None:
                 mapping = ControlSignalMapping()
