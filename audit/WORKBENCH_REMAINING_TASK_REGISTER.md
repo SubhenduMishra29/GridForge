@@ -125,7 +125,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 
 ## Tranche 5 — Protection workspace
 - [ ] PRO-01 Complete Protection activation, navigation, Explorer, Canvas/diagram and Inspector in shared shell. **Status: IMPLEMENTED—UNACCEPTED — registered in default workspace navigation; shared shell surfaces and contextual tools wired; Explorer/Canvas/Inspector/Diagnostics/Status use canonical Application and SelectionManager; queued events and disposal reconciled. GUI acceptance remains pending.**
-- [ ] PRO-02 Complete protection device catalog, settings editors, commissioning and explicit CT/PT/CVT association.
+- [ ] PRO-02 Complete protection device catalog, settings editors, commissioning and explicit CT/PT/CVT association. **Status: PARTIAL — CT current and PT/CVT voltage binding authoring, physical endpoint validation, binding inventory reconciliation and explicit commissioning evidence workflow are implemented. Remaining: end-to-end creation of new ProtectionFunctionConfiguration/relay/input/settings from catalog contracts; runtime commissioning acceptance.**
 - [ ] PRO-03 Complete source instrument, terminal, polarity, phase and unit validation for each supported relay function.
 - [ ] PRO-04 Complete protection zone/connectivity authoring with project-scoped references.
 - [ ] PRO-05 Complete fault scenario authoring, fault type/phase/ground configuration and validation.
@@ -334,3 +334,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - ProtectionWorkspace owns the read-model Explorer, diagram Canvas, Relay Details/Measurement Bindings/TCC/Analysis Coverage/Coordination Study Inspector tabs, Diagnostics and Status projections. Project events refresh/reset presentation; worker-published events are queued to the Qt owner thread; selection is shared through the canonical SelectionManager.
 - Disposal disconnects Application event subscriptions and queued signals, disposes Explorer/Canvas/Inspector/Status/TCC/interaction subscriptions and cancels the workspace state machine.
 - PRO-01 source status: IMPLEMENTED—UNACCEPTED. Static composition/source trace only; visual layout, navigation, selection and lifecycle GUI acceptance remains pending.
+
+
+### 2026-12-18 — PRO-02 CT/PT/CVT association and commissioning tranche (PARTIAL)
+
+- Protection measurement binding authoring now includes CT current channels as well as PT/CVT voltage channels. CT ratio is read from the authoritative physical instrument `ratio`; PT/CVT ratio remains `voltage_ratio`. Channel source identity, signal type and phase are checked against the selected physical instrument. Source endpoints are offered for every equipment family with declared terminal roles, plus explicit Bus attachment endpoints.
+- Corrected the binding inventory to consume detached Application read models whose `source_endpoint_reference` is a mapping, not a live EndpointReference object. It now validates source equipment/endpoint kind/role/electrical side and channel/instrument agreement, and displays commissioning state.
+- Added an Inspector commissioning workflow for persisted CT/PT/CVT bindings: explicit primary/secondary ratings, exact binding ratio, phase from the configured channel, explicit P1/P2 or H1/H2 polarity, approved commissioning revision and source terminal/Bus attachment identity. Application commissioning command validates the record against the authoritative binding and MeasurementChannel. Bus attachment commissioning is represented explicitly as `BUS_ATTACHMENT:<attachment_id>`; no terminal/polarity/ratio inference is performed.
+- Existing Protection Function Catalog and typed settings editors remain available for existing configurations. **Remaining PRO-02 gap:** no complete Inspector authoring flow yet creates a new ProtectionFunctionConfiguration, chooses a relay, binds all required channels and initializes its settings from the canonical function contracts. PRO-02 remains PARTIAL until that workflow and commissioning acceptance are complete.
