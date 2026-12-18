@@ -2235,3 +2235,11 @@ This contribution is code hardening and integration against the latest fetched #
 - `Network.remove_phase_domain_connection` validates the full post-removal phase-domain graph before changing the connection registry.
 - A removal that would break the exactly-two-active-continuity-incidence invariant of an intermediate conductor now fails without mutating the Network. Valid removals preserve existing topology invalidation behavior.
 - This is Core lifecycle hardening only. It does not yet provide a complete multi-instrument CT primary-path electrical equivalent or prove stacked CT insertion acceptance. No tests/imports/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Series insertion — endpoint preflight before Core creation (2026-12-18)
+
+- Reordered `ElectricalInsertionService.execute` so canonical topology endpoint normalization and the fail-closed stacked CT/PT/CVT primary-terminal guard complete before the canonical equipment creation command is executed.
+- Junction endpoints and unsupported multi-instrument series insertion now reject before Core Network membership is mutated. This avoids depending on rollback for a predictable preflight rejection while preserving the existing transaction path for valid insertion.
+- Existing-equipment identity reuse is unchanged. This is a transaction-boundary correction, not support for stacked primary paths; the Core intermediate-conductor and solver-equivalent contract remains open.
+- Source-level review/fetchback only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
