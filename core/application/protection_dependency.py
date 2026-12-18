@@ -447,7 +447,7 @@ def build_protection_dependency_registry(
                 element_diagnostics.append(
                     f"{prefix}: Protection function {element.function_code!r} has no dispatchable, supported input contract."
                 )
-            if element.function_code in {"50N", "51N"}:
+            if element.function_code in {"50N", "51N", "64"}:
                 # The live evaluator currently validates ordinary
                 # input_channel_ids but does not yet build an Application-
                 # authorized snapshot from the persisted residual-source
@@ -540,7 +540,7 @@ def build_protection_dependency_registry(
 
         owned_bindings = bindings_by_element.get(element_id, [])
         expected: dict[str, tuple[str, str | None]] = {}
-        if element.function_code in {"50N", "51N"}:
+        if element.function_code in {"50N", "51N", "64"}:
             residual = element.residual_current_input
             if residual is None:
                 element_diagnostics.append(f"{prefix}: residual-current configuration is missing.")
@@ -562,7 +562,7 @@ def build_protection_dependency_registry(
 
         selected_bindings: list[Any] = []
         for expected_key, (input_name, expected_channel_id) in expected.items():
-            if element.function_code in {"50N", "51N"}:
+            if element.function_code in {"50N", "51N", "64"}:
                 matches = [
                     item for item in owned_bindings
                     if item.binding_id == expected_key and item.relay_input_id == input_name
@@ -637,7 +637,7 @@ def build_protection_dependency_registry(
                     element_diagnostics.append(f"{binding_prefix}: physical channel has no canonical source terminal.")
                 if (
                     runtime_element is not None
-                    and element.function_code not in {"50N", "51N"}
+                    and element.function_code not in {"50N", "51N", "64"}
                 ):
                     relay_input = getattr(
                         getattr(runtime_element, "function", None),
