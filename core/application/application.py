@@ -12,7 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 import json
-from threading import RLock
+from threading import Event, RLock
 from types import MappingProxyType
 from typing import Any, Mapping
 from uuid import UUID, uuid4
@@ -50,7 +50,7 @@ from .commands.control_commands import (
 )
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
 from core.control.dynamic.runtime import DynamicControlRuntime, GlobalStateLayout
-from .control_cycle import ControlCycleResult, ControlCycleService
+from .control_cycle import ControlCycleCancelled, ControlCycleResult, ControlCycleService
 from .control_signal_mapping import ControlSignalMapping, ControlSignalResolutionError
 from .control_diagnostic_navigation import (
     ControlDiagnosticNavigationResolution,
@@ -255,6 +255,7 @@ class Application:
         self._control_scheduler_remaining = 0.0
         self._control_scheduler_error: str | None = None
         self._control_scheduler_cycle_in_flight = False
+        self._control_scheduler_cancel = Event()
         if control_service is not None:
             self._control_engine = ControlEngine(control_service.program.engine, control_service.configuration)
             self._control_cycle = ControlCycleService(
@@ -6394,6 +6395,7 @@ class Application:
         context: ControlExecutionContext | None = None,
         timestamp_domain: str | None = None,
         interlock_inputs: Mapping[str, Mapping[str, Any]] | None = None,
+        cancellation_event: Event | None = None,
     ) -> ControlCycleResult:
         """Execute one Control cycle through the canonical Application-owned runtime.
 
@@ -6473,7 +6475,10 @@ class Application:
                     context=context,
                     timestamp_domain=timestamp_domain,
                     interlock_inputs=interlock_inputs,
+                    cancellation_event=cancellation_event,
                 )
+            except ControlCycleCancelled:
+                raise
             except Exception as exc:
                 failure_metadata = {
                     **scope,
@@ -6580,6 +6585,7 @@ class Application:
             self._control_scheduler_next_due = monotonic()
             self._control_scheduler_remaining = 0.0
             self._control_scheduler_error = None
+            self._control_scheduler_cancel.clear()
             self._control_scheduler_state = "running"
             return self._control_scheduler_snapshot_unlocked()
 
@@ -6622,9 +6628,11 @@ class Application:
             raise RuntimeError(self._control_scheduler_error)
 
     def stop_control_scheduler(self) -> Mapping[str, Any]:
+        # Event.set() is thread-safe and deliberately precedes the Application
+        # lock: an external Stop request can fence dispatch while a cycle owns
+        # the lock, without mutating project state outside that lock.
+        self._control_scheduler_cancel.set()
         with self._execution_lock:
-            if self._control_scheduler_cycle_in_flight:
-                raise RuntimeError("Cannot stop Control scheduler during an executing cycle.")
             self._control_scheduler_state = "stopped"
             self._control_scheduler_next_due = None
             self._control_scheduler_remaining = 0.0
@@ -6649,8 +6657,14 @@ class Application:
             self._control_scheduler_cycle_in_flight = True
             try:
                 result = self.execute_control_cycle(
-                    simulation_time=self._control_simulation_time + self._control_scheduler_step
+                    simulation_time=self._control_simulation_time + self._control_scheduler_step,
+                    cancellation_event=self._control_scheduler_cancel,
                 )
+            except ControlCycleCancelled as exc:
+                self._control_scheduler_state = "stopped"
+                self._control_scheduler_next_due = None
+                self._control_scheduler_error = str(exc)
+                return None
             except Exception as exc:
                 self._control_scheduler_state = "failed"
                 self._control_scheduler_next_due = None
