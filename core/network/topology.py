@@ -114,6 +114,9 @@ class TopologyManager:
             (PT, ("primary_a", "primary_b"), "SHUNT"),
             (CVT, ("H1", "H2"), "SHUNT"),
         )
+        connectivity = ConnectivityResolver(self.network)
+        series_component_graph = {}
+        series_component_buses = {}
         for instrument in self._registered_equipment():
             spec = next(
                 (item for item in primary_specs if isinstance(instrument, item[0])),
@@ -132,41 +135,91 @@ class TopologyManager:
                     f"{type(instrument).__name__} '{instrument.id}' is missing "
                     f"its canonical primary terminal pair {roles!r}."
                 )
-            resolved = tuple(
-                boundary.resolve(self._reference_for_terminal(instrument, role))
-                for role in roles
-            )
-            bus_ids = tuple(item.attached_bus_id for item in resolved)
-            if any(bus_id is None for bus_id in bus_ids):
-                unresolved = tuple(
-                    role for role, bus_id in zip(roles, bus_ids) if bus_id is None
-                )
+            component_keys = []
+            resolved_bus_ids = []
+            for role in roles:
+                terminal_reference = self._reference_for_terminal(instrument, role)
+                topology_endpoint = TopologyEndpointReference.from_terminal(terminal_reference)
+                component = connectivity.topology_component(topology_endpoint)
+                component_key = tuple(component)
+                bus_ids = connectivity.bus_ids_for_terminal(topology_endpoint)
+                if len(bus_ids) > 1:
+                    raise EndpointCompatibilityError(
+                        f"In-service {type(instrument).__name__} '{instrument.id}' "
+                        f"primary terminal '{role}' reaches multiple Bus endpoints: {bus_ids!r}."
+                    )
+                bus_id = bus_ids[0] if bus_ids else None
+                if bus_id is not None and bus_id not in active_bus_ids:
+                    raise EndpointCompatibilityError(
+                        f"In-service {type(instrument).__name__} '{instrument.id}' "
+                        f"primary terminal '{role}' resolves outside the active Bus set."
+                    )
+                if connection_kind == "SHUNT" and bus_id is None:
+                    raise EndpointCompatibilityError(
+                        f"In-service {type(instrument).__name__} '{instrument.id}' "
+                        f"shunt primary terminal '{role}' has no resolved Bus attachment."
+                    )
+                component_keys.append(component_key)
+                resolved_bus_ids.append(bus_id)
+                if component_key not in series_component_graph:
+                    series_component_graph[component_key] = set()
+                series_component_buses.setdefault(component_key, set())
+                if bus_id is not None:
+                    series_component_buses[component_key].add(bus_id)
+
+            if component_keys[0] == component_keys[1]:
                 raise EndpointCompatibilityError(
-                    f"In-service {type(instrument).__name__} '{instrument.id}' "
-                    f"has unresolved primary terminal attachment(s) {unresolved!r}."
+                    f"{type(instrument).__name__} '{instrument.id}' primary terminals "
+                    "resolve to the same connected topology component; the instrument "
+                    "would be electrically bypassed."
                 )
-            if any(str(bus_id) not in active_bus_ids for bus_id in bus_ids):
+            if resolved_bus_ids[0] is not None and resolved_bus_ids[0] == resolved_bus_ids[1]:
                 raise EndpointCompatibilityError(
-                    f"In-service {type(instrument).__name__} '{instrument.id}' "
-                    "primary terminals resolve outside the active Bus set."
+                    f"{type(instrument).__name__} '{instrument.id}' primary terminals "
+                    f"resolve to the same Bus '{resolved_bus_ids[0]}'."
                 )
-            if str(bus_ids[0]) == str(bus_ids[1]):
-                raise EndpointCompatibilityError(
-                    f"{type(instrument).__name__} '{instrument.id}' primary "
-                    f"terminals {roles[0]!r} and {roles[1]!r} resolve to the "
-                    f"same Bus '{bus_ids[0]}'; the instrument requires two "
-                    "distinct electrical attachment points."
-                )
-            # A PT/CVT is a shunt measurement branch. Adding its two
-            # attachment Buses to adjacency would falsely make phase and
-            # neutral (or other measured nodes) galvanically continuous.
+
+            # A CT contributes a series edge between the two connected
+            # attachment components. Intermediate components need not resolve
+            # to a Bus; adjacent CTs can share that same conductor component.
             if connection_kind == "SERIES":
-                bus_a = self.network.get_by_identity(bus_ids[0])
-                bus_b = self.network.get_by_identity(bus_ids[1])
-                graph.setdefault(bus_a, set()).add(bus_b)
-                graph.setdefault(bus_b, set()).add(bus_a)
-                adjacency[bus_a.id].add(bus_b.id)
-                adjacency[bus_b.id].add(bus_a.id)
+                left, right = component_keys
+                series_component_graph[left].add(right)
+                series_component_graph[right].add(left)
+            # PT/CVT are shunt measurement branches. They are validated and
+            # retained, but must not join phase/neutral Bus reachability.
+
+        remaining_series_components = set(series_component_graph)
+        while remaining_series_components:
+            start_component = min(
+                remaining_series_components,
+                key=lambda value: tuple(
+                    (item.kind.value, item.object_id, item.terminal_role or "", item.attachment_id or "")
+                    for item in value
+                ),
+            )
+            connected_components = {start_component}
+            queue = [start_component]
+            while queue:
+                current = queue.pop(0)
+                for neighbour in series_component_graph[current]:
+                    if neighbour not in connected_components:
+                        connected_components.add(neighbour)
+                        queue.append(neighbour)
+            remaining_series_components -= connected_components
+            connected_buses = sorted({
+                bus_id
+                for component_key in connected_components
+                for bus_id in series_component_buses.get(component_key, ())
+            })
+            for index, bus_a in enumerate(connected_buses):
+                for bus_b in connected_buses[index + 1:]:
+                    adjacency[bus_a].add(bus_b)
+                    adjacency[bus_b].add(bus_a)
+                    bus_object_a = self.network.get_by_identity(bus_a)
+                    bus_object_b = self.network.get_by_identity(bus_b)
+                    graph.setdefault(bus_object_a, set()).add(bus_object_b)
+                    graph.setdefault(bus_object_b, set()).add(bus_object_a)
 
         for e in self._topology_elements():
             if conduction_state(e) and isinstance(e,(Line,Cable,Transformer)):
