@@ -88,11 +88,11 @@ class ControlWorkspace(QWidget):
         self._inspector = ControlInspector(application=application)
         self._status = ControlStatusBar()
         self._cycle_time_input = QLineEdit(self)
-        self._cycle_time_input.setObjectName("ControlSimulationTime")
-        self._cycle_time_input.setText("0.0")
+        self._cycle_time_input.setObjectName("ControlCycleTimeStep")
+        self._cycle_time_input.setText("0.01")
         self._cycle_time_input.setMaximumWidth(120)
         self._cycle_time_input.setValidator(
-            QDoubleValidator(0.0, 1e12, 9, self._cycle_time_input)
+            QDoubleValidator(0.000000001, 1e12, 9, self._cycle_time_input)
         )
         self._execution_report = QPlainTextEdit(self)
         self._execution_report.setObjectName("ControlExecutionReport")
@@ -133,7 +133,7 @@ class ControlWorkspace(QWidget):
         surface_layout.setSpacing(0)
         cycle_time_layout = QHBoxLayout()
         cycle_time_layout.setContentsMargins(6, 3, 6, 3)
-        cycle_time_layout.addWidget(QLabel("Simulation time (s)", self._editor_surface))
+        cycle_time_layout.addWidget(QLabel("Cycle step (s)", self._editor_surface))
         cycle_time_layout.addWidget(self._cycle_time_input)
         cycle_time_layout.addStretch(1)
         surface_layout.addLayout(cycle_time_layout)
@@ -249,11 +249,11 @@ class ControlWorkspace(QWidget):
     def _execute_cycle(self) -> None:
         """Run one cycle through the Application-owned Control runtime."""
         try:
-            simulation_time = float(self._cycle_time_input.text().strip())
-            if not math.isfinite(simulation_time) or simulation_time < 0.0:
-                raise ValueError("Simulation time must be finite and non-negative.")
-            result = self._application.execute_control_cycle(
-                simulation_time=simulation_time
+            time_step = float(self._cycle_time_input.text().strip())
+            if not math.isfinite(time_step) or time_step <= 0.0:
+                raise ValueError("Cycle step must be finite and positive.")
+            result = self._application.advance_control_cycle(
+                time_step=time_step
             )
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._status.set_status(f"Control cycle rejected: {exc}")
