@@ -199,6 +199,10 @@ class Application:
         self._draft_network_collection: DraftNetworkCollection | None = None
         self._execution_lock = RLock()
         self._commit_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gridforge-network-commit")
+        self._control_scheduler_executor = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="gridforge-control-cycle",
+        )
         self._commit_state_lock = RLock()
         self._commit_in_flight = False
         self._save_in_progress = False
@@ -256,6 +260,7 @@ class Application:
         self._control_scheduler_error: str | None = None
         self._control_scheduler_cycle_in_flight = False
         self._control_scheduler_cancel = Event()
+        self._control_scheduler_future: Future[ControlCycleResult | None] | None = None
         if control_service is not None:
             self._control_engine = ControlEngine(control_service.program.engine, control_service.configuration)
             self._control_cycle = ControlCycleService(
@@ -4858,9 +4863,8 @@ class Application:
     def shutdown(self, *, wait: bool = True) -> None:
         """Release all Application-owned background execution resources.
 
-        Study scheduling and DraftNetwork commit execution have independent
-        executors. Always shut down the commit executor even if StudyService
-        shutdown reports an error.
+        Study scheduling, Control cycle execution and DraftNetwork commit
+        execution have independent executors. All are released during shutdown.
         """
         try:
             self.shutdown_studies(wait=wait)
@@ -4868,10 +4872,16 @@ class Application:
             try:
                 self._multi_plugin_solver_orchestrator.close()
             finally:
-                self._commit_executor.shutdown(
-                    wait=wait,
-                    cancel_futures=not wait,
-                )
+                try:
+                    self._control_scheduler_executor.shutdown(
+                        wait=wait,
+                        cancel_futures=not wait,
+                    )
+                finally:
+                    self._commit_executor.shutdown(
+                        wait=wait,
+                        cancel_futures=not wait,
+                    )
 
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
@@ -6586,6 +6596,7 @@ class Application:
             self._control_scheduler_remaining = 0.0
             self._control_scheduler_error = None
             self._control_scheduler_cancel.clear()
+            self._control_scheduler_future = None
             self._control_scheduler_state = "running"
             return self._control_scheduler_snapshot_unlocked()
 
@@ -6638,6 +6649,31 @@ class Application:
             self._control_scheduler_remaining = 0.0
             self._control_scheduler_error = None
             return self._control_scheduler_snapshot_unlocked()
+
+    def poll_control_scheduler_async(self) -> Future[ControlCycleResult | None] | None:
+        """Submit one due scheduler cycle to the Application-owned worker.
+
+        A completed Future is returned once to the UI poller for result
+        collection. The worker publishes only canonical Application events;
+        UIUpdateBoundary is responsible for queued projection delivery.
+        """
+        with self._execution_lock:
+            if self._control_scheduler_state != "running":
+                return None
+            future = self._control_scheduler_future
+            if future is not None:
+                if not future.done():
+                    return None
+                self._control_scheduler_future = None
+                return future
+            self._assert_control_scheduler_scope_unlocked()
+            due = self._control_scheduler_next_due
+            if due is None or monotonic() < due:
+                return None
+            self._control_scheduler_future = self._control_scheduler_executor.submit(
+                self.poll_control_scheduler
+            )
+            return None
 
     def poll_control_scheduler(self) -> ControlCycleResult | None:
         """Execute at most one due cycle; the Application owns cadence and overlap fencing.
