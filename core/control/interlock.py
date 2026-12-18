@@ -30,12 +30,17 @@ class InterlockResult:
     diagnostic: str
     quality: SignalQuality = SignalQuality.VALID
     input_names: tuple[str, ...] = ()
+    source_identities: tuple[tuple[str, str, str, str], ...] = ()
 
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> None
         names = tuple(str(name).strip() for name in self.input_names)
         if any(not name for name in names) or len(set(names)) != len(names):
             raise ValueError("input_names must contain unique non-empty names.")
         object.__setattr__(self, "input_names", names)
+        identities = tuple(tuple(str(part).strip() for part in item) for item in self.source_identities)
+        if any(len(item) != 4 or any(not part for part in item) for item in identities):
+            raise ValueError("source_identities must contain four-part non-empty source identities.")
+        object.__setattr__(self, "source_identities", identities)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +104,14 @@ class ControlInterlock:
             )
 
         blocked: list[str] = []
+        def source_identities(names: tuple[str, ...]) -> tuple[tuple[str, str, str, str], ...]:
+            identities = []
+            for input_name in names:
+                signal = inputs.get(input_name)
+                identity = signal.get("source_identity") if isinstance(signal, Mapping) else None
+                if isinstance(identity, (tuple, list)) and len(identity) == 4:
+                    identities.append(tuple(str(part) for part in identity))
+            return tuple(identities)
         for name in self.required_inputs:
             if name not in inputs:
                 return InterlockResult(
@@ -106,6 +119,7 @@ class ControlInterlock:
                     f"Interlock '{self.interlock_id}' blocked: required input '{name}' is missing.",
                     SignalQuality.MISSING,
                     (name,),
+                    source_identities((name,)),
                 )
             signal = inputs[name]
             if not isinstance(signal, Mapping):
@@ -141,6 +155,7 @@ class ControlInterlock:
                     f"Interlock '{self.interlock_id}' input '{name}' quality is {quality.value}.",
                     quality,
                     (name,),
+                    source_identities((name,)),
                 )
             if "value" not in signal:
                 return InterlockResult(
@@ -234,6 +249,7 @@ class ControlInterlock:
                 f"Interlock '{self.interlock_id}' blocked by: {', '.join(blocked)}.",
                 SignalQuality.VALID,
                 tuple(blocked),
+                source_identities(tuple(blocked)),
             )
         return InterlockResult(True, f"Interlock '{self.interlock_id}' permissive.", SignalQuality.VALID)
 
