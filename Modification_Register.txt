@@ -21715,3 +21715,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Integrated on #1696 foundation branch only. No main merge claimed.
 
 - SLD-37 follow-up: winding deltas are also gated on both Study executions being eligible; ineligible executions retain source evidence but return `EXECUTION_NOT_ELIGIBLE` with no numerical delta. Added source-only regression coverage (unexecuted).
+
+### 2026-12-18 / SLD-38 — Winding-grouped transformer earth-return comparison report
+- Added Application ReadService and Application facade CSV export for two archived transformer earth-return executions.
+- CSV is grouped by transformer/winding and emits comparison metadata, each execution's revision/status/integrity metadata, winding summary, side-labelled grounding-electrode evidence, side-labelled return-segment evidence, per-winding deltas, and per-segment deltas. Full source evidence remains in deterministic JSON cells; residual and earth-node KCL evidence is retained.
+- Explicit statuses distinguish comparable, provenance/impedance mismatch, missing winding evidence and ineligible execution; withheld deltas are not serialized as zero. One-sided winding evidence retains transformer/winding identity.
+- Expanded archive comparison projection with side-specific electrode and return-segment evidence under each winding. Added source-only CSV regression coverage for comparable and mismatched provenance cases. Tests remain unexecuted.
+- No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated on PR #1696 foundation branch only; no main merge.
