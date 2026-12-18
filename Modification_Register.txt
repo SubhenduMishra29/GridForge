@@ -22046,3 +22046,10 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Registered the handlers through `Application.register_extension_handler_factory`, so candidate CommandManagers created during project runtime replacement receive fresh handler bindings. The mutable manager is no longer exposed as `application.ct_transient_model_manager`; the service exposes immutable model snapshots and command-producing methods.
 - Exported the Application service from `core.application`. Mutations are project-scoped history operations; consumers must use the project history undo/redo path.
 - Still outstanding: read-model/event presentation, Inspector authoring UI, study/relay consumption, and an actual save/reopen acceptance journey. Direct module source review only; no tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
+
+
+### CT transient model — detached read projection and semantic events (2026-12-18)
+- Added immutable `CTTransientModelReadModel` and `CTTransientExcitationPointReadModel` in the Application read-model layer. The CT authoring service now returns detached scalar/curve projections rather than exposing Core `CTTransientModel` instances.
+- Added `CTTransientModelChanged` semantic event and Application publication for configure/remove commands. Event metadata carries the active project/generation fence and stable CT identity; undo/redo publish through the same command semantic boundary.
+- This completes a headless Application read/event boundary for CT configuration. No UI Inspector/editor is connected yet; study/relay consumers and save/reopen acceptance remain outstanding.
+- No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
