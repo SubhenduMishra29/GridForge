@@ -9,6 +9,9 @@ from core.application.ct_commissioning import (
     CTCommissioningEvidenceCommandHandler,
 )
 from core.application.command import Command
+from core.application.project import ProjectContext
+from core.model.bus import Bus
+from core.network import Network
 from core.persistence.project_persistence import (
     ProjectPersistenceError,
     ProjectPersistenceService,
@@ -152,3 +155,25 @@ def test_evidence_command_registers_undo_and_restores_prior_snapshot():
 
     transaction.callback()
     assert manager.export_records() == ()
+
+
+
+def test_project_package_round_trips_ct_commissioning_evidence(tmp_path):
+    context = ProjectContext("project-a", "CT commissioning round trip", None)
+    network = Network()
+    network.add_bus(Bus("BUS-01", name="Bus 1", nominal_voltage_kv=11.0))
+    path = tmp_path / "ct-commissioning.gridforge"
+    record = evidence()
+
+    persistence = ProjectPersistenceService()
+    persistence.save(
+        context,
+        network,
+        None,
+        path,
+        ct_commissioning_evidence=(record,),
+    )
+    loaded = persistence.load(path)
+
+    assert loaded.context.project_id == "project-a"
+    assert loaded.ct_commissioning_evidence == (record,)
