@@ -21875,3 +21875,9 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - If both primary terminals resolve to the same Bus, topology rebuild now fails with `EndpointCompatibilityError` rather than accepting a same-Bus primary path that can bypass the instrument's series impedance.
 - This Core guard also protects imported/reconstructed Networks that do not pass through the Application insertion preflight. It does not implement intermediate series nodes or stacked instrument insertion; that remains blocked until a distinct Core node/terminal attachment contract is implemented.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+### Core topology — reject unresolved instrument primary attachments (2026-12-18)
+- Tightened the in-service CT/PT/CVT primary-pair validation in core/network/topology.py: both canonical primary terminals must resolve to active registered Buses before topology rebuild can proceed.
+- Rejects unresolved primary attachments and references outside the active Bus set, in addition to the existing same-Bus impedance-bypass rejection.
+- Does not enable stacked instrumentation or intermediate series nodes. The Application fail-closed insertion guard remains.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
