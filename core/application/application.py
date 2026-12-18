@@ -5405,6 +5405,41 @@ class Application:
                         equipment_id=equipment_id,
                         transaction=transaction,
                     )
+            deleted_protection_equipment = {
+                "model.delete_current_transformer",
+                "model.delete_pt",
+                "model.delete_potential_transformer",
+                "model.delete_capacitive_voltage_transformer",
+                "model.delete_relay",
+            }
+            if any(
+                child.command_type in deleted_protection_equipment
+                for child in selection_batch_children
+            ):
+                configuration_service = getattr(self, "protection_configuration_service", None)
+                channel_service = self._measurement_channel_service
+                if configuration_service is None or configuration_service.configuration is None:
+                    raise RuntimeError(
+                        "Protection configuration service is unavailable during equipment deletion."
+                    )
+                if channel_service is None:
+                    raise RuntimeError(
+                        "Measurement channel service is unavailable during equipment deletion."
+                    )
+                if network is None:
+                    raise RuntimeError("Active Network is unavailable during Protection equipment deletion.")
+                previous_runtime = getattr(self, "protection_runtime", None)
+                candidate_runtime = ProtectionRuntime(
+                    network,
+                    configuration_service.configuration,
+                    activation_generation=self.project_lifecycle.activation_generation,
+                    snapshot_issuance_capability=self._directional_snapshot_issuance_capability,
+                )
+                candidate_runtime.compose(channel_service.channels)
+                self.protection_runtime = candidate_runtime
+                transaction.record_undo(
+                    lambda previous=previous_runtime: setattr(self, "protection_runtime", previous)
+                )
             return
         draft_protection_equipment_changed = bool(
             draft_equipment_types
