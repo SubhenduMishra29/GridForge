@@ -1976,3 +1976,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Undo/redo of a selection batch re-evaluates its child command types and recomposes Protection runtime after restoring or reapplying CT/PT/CVT/Relay state.
 - RevisionService advances model revision for every Core delete, topology revision only for conductive-topology changes, instrumentation freshness for CT/PT/CVT deletion, and protection-equipment freshness for Relay deletion.
 - Added source regressions for all registered delete capabilities, distinct topology/model classification, freshness-domain updates and Protection runtime history reconciliation. Tests remain unexecuted.
+
+
+### SLD-43 reconnect UI correction — committed Bus attachment preview (2026-12-18)
+- The Select tool's committed Simple Wire reconnect preview now validates both Core terminal and Bus attachment targets using the matching canonical `TopologyEndpointReference` constructor. This aligns preview eligibility with the existing commit path, which already accepts both endpoint kinds.
+- Draft reconnect remains scoped to `DraftEndpointReference`; ambiguous terminal hits and unsupported endpoint identities remain fail-closed.
+- Source correction committed on the #1696 foundation branch. Undo/redo and save/close/reopen source coverage exists in the register above, but remains unexecuted. Interactive reconnect acceptance is still pending.
