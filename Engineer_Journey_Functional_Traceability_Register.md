@@ -2243,3 +2243,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Junction endpoints and unsupported multi-instrument series insertion now reject before Core Network membership is mutated. This avoids depending on rollback for a predictable preflight rejection while preserving the existing transaction path for valid insertion.
 - Existing-equipment identity reuse is unchanged. This is a transaction-boundary correction, not support for stacked primary paths; the Core intermediate-conductor and solver-equivalent contract remains open.
 - Source-level review/fetchback only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Core intermediate conductor — distinct segment endpoint incidence (2026-12-18)
+
+- `PhaseDomainConductorNetwork` now requires the two active continuity incidences of every `INTERMEDIATE_CONDUCTOR` node to terminate at two distinct neighboring node identities.
+- Two duplicate edges to the same neighboring endpoint can no longer satisfy the apparent degree-two condition. The existing exactly-two, in-service, `CONTINUITY`-only and same-conductor-role invariants are preserved.
+- This hardens the physical split-point contract but does not implement a CT primary-path electrical equivalent or enable stacked instruments. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
