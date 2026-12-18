@@ -52,6 +52,10 @@ from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycl
 from core.control.dynamic.runtime import DynamicControlRuntime, GlobalStateLayout
 from .control_cycle import ControlCycleResult, ControlCycleService
 from .control_signal_mapping import ControlSignalMapping, ControlSignalResolutionError
+from .control_diagnostic_navigation import (
+    ControlDiagnosticNavigationResolution,
+    resolve_control_diagnostic_navigation,
+)
 from .control_dispatch import ControlCommandDispatcher
 from .control_execution import ControlExecutionService
 from .control_events import (
@@ -7648,6 +7652,49 @@ class Application:
         if service is None:
             raise RuntimeError("Application MeasurementChannel read service is not configured.")
         return service.channels()
+
+    def resolve_control_diagnostic_navigation(
+        self,
+        *,
+        control_id: str | None,
+        interlock_id: str | None = None,
+        input_names: tuple[str, ...] = (),
+        source_identities: tuple[tuple[str, str, str, str], ...] = (),
+    ) -> ControlDiagnosticNavigationResolution:
+        """Resolve diagnostic targets against one current project activation.
+
+        This read-only API intentionally returns values rather than UI objects.
+        It rejects a missing/stale project scope and never searches other projects.
+        """
+        with self._execution_lock:
+            lifecycle = self._project_lifecycle
+            context = lifecycle.context if lifecycle is not None else None
+            generation = getattr(lifecycle, "activation_generation", None)
+            if (
+                context is None
+                or not isinstance(context.project_id, str)
+                or not context.project_id.strip()
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+            ):
+                raise RuntimeError(
+                    "Control diagnostic navigation requires a valid active project activation."
+                )
+            read_model = self.read_control()
+            mapping = self.control_signal_mapping
+            if mapping is None:
+                mapping = ControlSignalMapping()
+            return resolve_control_diagnostic_navigation(
+                read_model=read_model,
+                signal_mapping=mapping,
+                project_id=context.project_id,
+                activation_generation=generation,
+                control_id=control_id,
+                interlock_id=interlock_id,
+                input_names=input_names,
+                source_identities=source_identities,
+            )
 
     def read_control(self):
         service = getattr(self, "control_service", None)
