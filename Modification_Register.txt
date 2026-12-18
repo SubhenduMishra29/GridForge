@@ -21759,3 +21759,20 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 ### SLD-42 follow-up — Core connection matrix API
 - Added immutable Core API `EndpointCompatibility.connection_matrix()` as a read-only projection of the same terminal-domain policy used by Core Simple Wire validation, including Bus/primary/secondary/signal admissibility and explicit grounding edge rules.
 - Added source-only assertions that the public Core matrix is immutable and exposes the relevant Breaker, Disconnector, Transformer, CT, PT, CVT, Line, Cable and grounding contracts.
+
+
+### SLD-43 — Connection editing, reconnection and explicit deletion dependencies (2026-12-18)
+- Reconciled the existing SelectTool committed/draft endpoint reconnect paths, exact endpoint snap resolution, route-preserving replacement semantics, route editing and Application transaction/rollback boundaries; no parallel reconnect service was introduced.
+- Corrected SLD node deletion so a node cannot implicitly cascade-delete attached engineer-owned SLD connections. Every attached engineer-owned connection must be an explicit child in the same dependency-closed Application deletion batch; Core-backed relationships remain owned by their Core/Application deletion command.
+- SLDController.delete_selection now includes permitted attached engineer-owned SLD connections explicitly before the node child. Bootstrap preflight rejects a node-only batch that omits attached connection identities. Added source-only rejection and rollback-history regressions.
+- Tests, imports, CI, runtime, GUI and numerical checks were not executed.
+
+### SLD-44 — SLD persistence and dirty-baseline reconciliation (2026-12-18)
+- Reconciled the existing .gridforge save/reopen implementation and source regressions for equipment/node identity, endpoint terminal identity, symbol transform and engineer route geometry across repeated package cycles.
+- Corrected SLDController document replacement/project-load reconciliation so transient local-view dirtiness is reset at the restored-document baseline without clearing the replacement SLDDocument's persistent modified state. DocumentManager remains the persistent dirty-state authority.
+- Added source-only dirty-baseline regressions and repeated save/reopen identity/route coverage. Tests remain unexecuted.
+
+### SLD-45 — Four-region workbench composition integration (2026-12-18)
+- Tightened the production composition-root gate: SLD activation now requires populated Tool Shelf, Explorer, Canvas, Inspector and Diagnostics regions rather than validating only the latter three.
+- Added source-only editor-layout coverage that each of the four engineering regions (plus Diagnostics) contains a real widget. Existing canonical ToolDefinition/UIActionRouter, CanvasComposition/SLDController, SelectionProjectionCoordinator/Properties and Messages diagnostic navigation remain the sole integration paths.
+- This is a source/composition gate, not live visual acceptance. Project/revision/save chrome, command/equipment search ergonomics, accessibility and local interactive GUI acceptance remain pending. No tests/imports/CI/runtime/GUI/numerical checks executed.
