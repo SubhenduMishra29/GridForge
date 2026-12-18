@@ -42,13 +42,24 @@ class ProjectHierarchyProjection:
         self._panel.set_hierarchy(self._hierarchy(self._adapter.state))
 
     def _on_workspace_changed(self, change) -> None:
-        if not self._disposed:
-            self._panel.set_hierarchy(self._hierarchy(change.state))
+        if self._disposed:
+            return
+        # Workspace notifications are snapshots. Ignore an older notification
+        # if a newer transition has already become authoritative.
+        if getattr(change, "state", None) is not self._adapter.state:
+            return
+        self._panel.set_hierarchy(self._hierarchy(change.state))
 
     def _hierarchy(self, state):
         project = getattr(state, "project", None)
         document = getattr(state, "document", None)
         if project is None:
+            return None
+        # Never combine a stale workspace snapshot with the live network from
+        # a different Application project.
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        if context is not None and str(getattr(context, "project_id", "")) != str(project.project_id):
             return None
         documents = () if document is None else ({
             "id": str(document.document_id),
