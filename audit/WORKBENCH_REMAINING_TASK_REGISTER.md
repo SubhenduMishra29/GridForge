@@ -19,7 +19,7 @@ Purpose: master backlog for tranche-based completion of the agreed commercial en
 ## Current balance
 The branch contains a substantial SLD four-region foundation, canonical Tool Shelf/action routing, Explorer/Inspector composition and Application-backed projections; substantial Control Core/Application/UI capabilities including scheduler, feedback fencing, component capability metadata, typed signal contracts and structured interlock provenance; and selected Protection/Studies/Core/persistence work. It also contains source-only regression additions and historical CI evidence for older code heads.
 
-**The agreed workbench is not complete, not accepted as a whole, and not merged to main.** PR #1696 was re-fetched immediately before the source correction on 2026-12-18 as Open, Draft, mergeable, base main at 46c5917915b0abf9a179cbfcffca4ee8cb922022 and head efdc10539df084fb47b23cb0a8d9b858ce35e79e. The source correction advanced the head to c934c0de378398396381c7849caeb9abca0b7e84; subsequent register-only commits advance it further. No merge or issue closure is authorized.
+**The agreed workbench is not complete, not accepted as a whole, and not merged to main.** PR #1696 was re-fetched before this persistence reconciliation on 2026-12-18 as Open, Draft, mergeable, base main at 46c5917915b0abf9a179cbfcffca4ee8cb922022 and head f11dbe7237db9b175b0e508750eb86729d26a4e4. The source/register commits remain on the Draft branch; no merge or issue closure is authorized.
 
 ## Tranche 0 — Baseline, inventory and integration control
 - [ ] T0-01 Re-fetch authoritative PR #1696, current branch head, base/main head, open PRs and issue links before each integration tranche.
@@ -118,7 +118,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] CTL-17 Implement project-scoped diagnostic navigation resolver for Control ID, component ID, interlock ID, input name and source identity; handle unique, missing, partial and ambiguous targets explicitly. **Status: IMPLEMENTED—UNACCEPTED; static re-audit correction recorded 2026-12-18.** Source: `core/application/control_diagnostic_navigation.py`, `Application.resolve_control_diagnostic_navigation()`.
 - [ ] CTL-18 Wire diagnostic navigation to validated Control Inspector/Canvas selection paths without global caches or cross-project lookup. **Status: IMPLEMENTED—UNACCEPTED; project/read-model/generation fences corrected 2026-12-18.** Source: `ui/control/control_workspace.py`; exact unique active-project targets only.
 - [ ] CTL-19 Complete read-only execution report and operator navigation to responsible component, mapping and source. **Status: IMPLEMENTED—UNACCEPTED—read-only execution report and structured diagnostic list expose execution outcome, mapping/input/source provenance and exact responsible-component navigation; engineer-journey/runtime acceptance remains pending.**
-- [ ] CTL-20 Complete Control persistence/save-reopen of program, component configuration, connections, mappings, interlocks and action bindings.
+- [ ] CTL-20 Complete Control persistence/save-reopen of program, component configuration, connections, mappings, interlocks and action bindings. **Status: IMPLEMENTED—UNACCEPTED; existing branch serialization/activation path reconciled 2026-12-18.** Save/reopen identity acceptance remains pending.
 - [ ] CTL-21 Complete Control undo/redo for component create/configure/move/remove, wiring, mappings, interlocks and action bindings.
 - [ ] CTL-22 Complete reset/restart semantics; ensure no stale runtime, scheduler, feedback or project context survives.
 - [ ] CTL-23 Complete Control journey: create → configure → connect → map → evaluate → interlock → dispatch → readback → save/reopen.
@@ -203,3 +203,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Extended the UI path to accept structured component-only diagnostics, recheck the same project/read-model/activation generation immediately before SelectionManager selection, and report matched input/source identities to the operator.
 - CTL-17/18/19 are IMPLEMENTED—UNACCEPTED. CTL-20 persistence, CTL-21 undo/redo, CTL-22 reset/restart and CTL-23 full journey remain open.
 - Verification boundary: source inspection and GitHub fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. No merge or issue closure was performed.
+
+### 2026-12-18 — Control project persistence reconciliation (CTL-20)
+
+- The active PR branch already contains ControlConfiguration and ControlSignalMapping persistence; this tranche reconciled the source path rather than adding a duplicate serializer.
+- ControlConfiguration round-trips program/rungs/components/configuration/connections/dependencies, action bindings, interlocks, dynamic associations and feedback bindings. ControlSignalMapping round-trips source/destination contracts and typed signal/phase/unit expectations.
+- ProjectPersistenceService loads and saves both `control` and `control_signal_mapping`; Application bootstrap activates the loaded configuration/mapping and snapshots them for save with project/generation ownership checks.
+- CTL-20 is IMPLEMENTED—UNACCEPTED. Save/reopen identity acceptance remains deferred. CTL-21 undo/redo, CTL-22 reset/restart and CTL-23 full journey remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
