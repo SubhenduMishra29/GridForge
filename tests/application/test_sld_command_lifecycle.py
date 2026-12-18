@@ -1719,7 +1719,8 @@ def test_sld_selection_delete_requires_explicit_attached_connection_child():
     assert application.redo_count() == 0
 
 
-def test_committed_wire_reconnect_preserves_sld_route_and_identity_through_undo_redo():
+@pytest.mark.parametrize("end", ("source", "target"))
+def test_committed_wire_reconnect_preserves_sld_route_and_identity_through_undo_redo(end):
     application, document = _application()
     for bus_id in ("bus-2", "bus-3"):
         application.execute(CreateBusCommand(
@@ -1738,7 +1739,7 @@ def test_committed_wire_reconnect_preserves_sld_route_and_identity_through_undo_
 
     original_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
     original_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
-    replacement_b = TopologyEndpointReference.bus("bus-3", "attachment-0")
+    replacement_endpoint = TopologyEndpointReference.bus("bus-3", "attachment-0")
     route_points = ((60.0, 0.0), (60.0, 80.0), (160.0, 80.0))
     application.execute(CreateSimpleWireConnectionCommand(
         connection_id="wire-reconnect-route",
@@ -1761,18 +1762,21 @@ def test_committed_wire_reconnect_preserves_sld_route_and_identity_through_undo_
         connection_id="wire-reconnect-route",
         expected_endpoint_a=original_a,
         expected_endpoint_b=original_b,
-        replacement_endpoint=replacement_b,
-        end="target",
+        replacement_endpoint=replacement_endpoint,
+        end=end,
         project_id=lifecycle.context.project_id,
         activation_generation=lifecycle.activation_generation,
         document_id=document.document_id,
     ))
     assert result.success
     committed = lifecycle.network.get_simple_wire_connection("wire-reconnect-route")
-    assert committed.endpoint_a == original_a
-    assert committed.endpoint_b == replacement_b
+    expected_a = replacement_endpoint if end == "source" else original_a
+    expected_b = replacement_endpoint if end == "target" else original_b
+    assert committed.endpoint_a == expected_a
+    assert committed.endpoint_b == expected_b
     assert document.model.get_connection("sld-wire-wire-reconnect-route") is presentation_connection
-    assert presentation_connection.target_node_id == "bus-3"
+    assert presentation_connection.source_node_id == ("bus-3" if end == "source" else "bus-1")
+    assert presentation_connection.target_node_id == ("bus-3" if end == "target" else "bus-2")
     assert presentation_connection.route.points == route_points
     assert presentation_connection.route.routing_mode == "orthogonal"
     assert presentation_connection.properties["core_connection_id"] == "wire-reconnect-route"
@@ -1782,12 +1786,14 @@ def test_committed_wire_reconnect_preserves_sld_route_and_identity_through_undo_
     assert restored.endpoint_a == original_a
     assert restored.endpoint_b == original_b
     assert document.model.get_connection("sld-wire-wire-reconnect-route") is presentation_connection
+    assert presentation_connection.source_node_id == "bus-1"
     assert presentation_connection.target_node_id == "bus-2"
     assert presentation_connection.route.points == route_points
 
     application.redo()
     redone = lifecycle.network.get_simple_wire_connection("wire-reconnect-route")
-    assert redone.endpoint_a == original_a
-    assert redone.endpoint_b == replacement_b
-    assert presentation_connection.target_node_id == "bus-3"
+    assert redone.endpoint_a == expected_a
+    assert redone.endpoint_b == expected_b
+    assert presentation_connection.source_node_id == ("bus-3" if end == "source" else "bus-1")
+    assert presentation_connection.target_node_id == ("bus-3" if end == "target" else "bus-2")
     assert presentation_connection.route.points == route_points
