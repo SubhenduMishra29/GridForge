@@ -1915,8 +1915,8 @@ def test_bus_branch_bus_replacement_is_core_and_sld_atomic(
     assert not network.connectivity.contains("wire-bus-branch-bus")
     branch = network.get_by_identity(branch_id)
     assert branch.id == branch_id
-    assert branch.endpoint_from is not None
-    assert branch.endpoint_to is not None
+    assert branch.from_endpoint is not None
+    assert branch.to_endpoint is not None
     assert application._sld_service._audit_committed_branch_presentations(
         network, (document,)
     ) == ()
