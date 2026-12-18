@@ -368,7 +368,10 @@ class ControlWorkspace(QWidget):
                 self._status.set_status(str(snapshot["error"]))
             return
         try:
-            result = self._application.poll_control_scheduler()
+            completed = self._application.poll_control_scheduler_async()
+            if completed is None:
+                return
+            result = completed.result()
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._scheduler_timer.stop()
             snapshot = self._application.control_scheduler_snapshot
