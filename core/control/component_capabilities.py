@@ -17,7 +17,7 @@ from .logic.gates.not_gate import NOTGate
 from .logic.gates.or_gate import ORGate
 from .logic.gates.xor_gate import XORGate
 from .logic.interlocks import LogicInterlock
-from .logic.latches import LogicLatch, LogicRSLatch, LogicSRLatch
+from .logic.latches import LatchMode, LogicLatch, LogicRSLatch, LogicSRLatch
 from .logic.timers import LogicTOFTimer, LogicTONTimer, LogicTPTimer
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +86,21 @@ class ControlComponentCapability:
             if timer_factory is None:
                 raise ValueError(f"Unsupported timer mode {mode!r}.")
             return timer_factory(component_id, preset=float(values.get("preset", 1.0)))
+        if self.component_type in {"normally_open_contact", "normally_closed_contact"}:
+            expected_contact = (
+                "normally_open" if self.component_type == "normally_open_contact"
+                else "normally_closed"
+            )
+            configured_contact = values.get("contact_type")
+            if configured_contact is not None and str(getattr(configured_contact, "value", configured_contact)).lower() != expected_contact:
+                raise ValueError(
+                    f"Contact configuration {configured_contact!r} conflicts with component type {self.component_type!r}."
+                )
+        if self.component_type == "latch":
+            return LogicLatch(
+                component_id,
+                mode=LatchMode(str(values.get("mode", "sr")).lower()),
+            )
         if self.component_type == "interlock":
             return LogicInterlock(component_id, condition_count=int(values.get("condition_count", 1)))
         if self.component_type == "undervoltage_comparator":
@@ -122,8 +137,8 @@ class ControlComponentCapability:
         )
 
 _CAPABILITY_ITEMS = (
-    ControlComponentCapability("normally_open_contact", "normally_open_contact", NormallyOpenContact, "Normally Open Contact", "Contacts", "contact.no", "normally_open_contact"),
-    ControlComponentCapability("normally_closed_contact", "normally_closed_contact", NormallyClosedContact, "Normally Closed Contact", "Contacts", "contact.nc", "normally_closed_contact"),
+    ControlComponentCapability("normally_open_contact", "normally_open_contact", NormallyOpenContact, "Normally Open Contact", "Contacts", "contact.no", "normally_open_contact", configuration_fields=("contact_type",)),
+    ControlComponentCapability("normally_closed_contact", "normally_closed_contact", NormallyClosedContact, "Normally Closed Contact", "Contacts", "contact.nc", "normally_closed_contact", configuration_fields=("contact_type",)),
     ControlComponentCapability("coil", "coil", LogicCoil, "Coil", "Coils", "coil", "coil"),
     ControlComponentCapability("set_coil", "set_coil", LogicSetCoil, "Set Coil", "Coils", "set", "set_coil"),
     ControlComponentCapability("reset_coil", "reset_coil", LogicResetCoil, "Reset Coil", "Coils", "reset", "reset_coil"),
@@ -131,7 +146,7 @@ _CAPABILITY_ITEMS = (
     ControlComponentCapability("ton_timer", "timer", LogicTONTimer, "TON Timer", "Timers", "timer.ton", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("tof_timer", "timer", LogicTOFTimer, "TOF Timer", "Timers", "timer.tof", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("tp_timer", "timer", LogicTPTimer, "TP Timer", "Timers", "timer.tp", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
-    ControlComponentCapability("latch", "latch", LogicLatch, "Latch / SR", "Memory", "latch", "latch"),
+    ControlComponentCapability("latch", "latch", LogicLatch, "Latch / SR", "Memory", "latch", "latch", configuration_fields=("mode",), default_configuration={"mode": "sr"}, probe_configuration={"mode": "sr"}),
     ControlComponentCapability("sr_latch", "sr_latch", LogicSRLatch, "SR Latch", "Memory", "latch.sr", "sr_latch"),
     ControlComponentCapability("rs_latch", "rs_latch", LogicRSLatch, "RS Latch", "Memory", "latch.rs", "rs_latch"),
     ControlComponentCapability("and_gate", "and_gate", ANDGate, "AND", "Logic", "and", "and_gate"),
