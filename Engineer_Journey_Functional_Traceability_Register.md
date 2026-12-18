@@ -2002,3 +2002,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Added a fail-closed preflight (`MULTI_INSTRUMENT_SERIES_NODE_UNSUPPORTED`) for CT/PT/CVT primary terminal endpoints before any terminal mutation or original connection removal.
 - Stacked instrument insertion remains NOT IMPLEMENTED. Required next Core boundary: explicit intermediate series-node identity and topology traversal/attachment semantics, with persistence and undo/redo support. Do not report multi-instrument feeder insertion as complete based on lineage metadata alone.
 - Source-only correction; no tests were run.
+
+### SLD-43 Core topology guard — collapsed primary instrument rejection (2026-12-18)
+- Core `TopologyManager` now validates the in-service CT (P1/P2), PT (primary_a/primary_b) and CVT (H1/H2) primary terminal pair after resolving their physical Bus boundaries.
+- A fully resolved pair that lands on the same Bus is rejected during topology rebuild. This prevents malformed/imported topology from silently treating a primary series instrument as a same-Bus zero-length path and bypassing its impedance.
+- This is defensive validation, not intermediate series-node support. Stacked CT/PT/CVT insertion remains NOT IMPLEMENTED; the Application fail-closed guard remains until distinct internal series-node identity, attachment, traversal, persistence and history semantics are delivered.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
