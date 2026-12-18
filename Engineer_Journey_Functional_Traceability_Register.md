@@ -2200,3 +2200,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Project Explorer selection binding is now idempotent, validates both selection mutation and snapshot APIs, detaches the previous manager's signal before replacement, and hydrates the tree from the current canonical selection.
 - Explicit unbinding disconnects the selection observer and clears stale tree highlighting under a feedback-suppression guard. This addresses stale/duplicate selection observers during workbench composition replacement.
 - Canvas-to-explorer-to-inspector synchronization and complete four-region interaction remain subject to integrated GUI acceptance. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### Four-region workbench — Project Explorer selection identity boundary (2026-12-18)
+- Project and navigation rows no longer expose project/workspace/document/group IDs as equipment selections. Only equipment leaves are selectable.
+- If a non-equipment row nevertheless becomes selected, the tree restores its highlight from the canonical selection snapshot instead of leaving a false local selection.
+- This prevents invalid project IDs reaching the equipment projection coordinator and prevents stale Explorer highlighting. Full interactive four-region acceptance remains open; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
