@@ -22062,3 +22062,9 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip were run. UI interaction and editor lifecycle remain unverified.
 
 - Follow-up: CT transient Inspector now refreshes on project load/close and disables authoring when no active project exists, preventing stale cross-project display or edits after project retirement.
+
+
+### Committed Simple Wire reconnect — bounded SLD projection refresh (2026-12-18)
+- After a committed Core Simple Wire reconnect and exact Network endpoint read-back, the SLD presentation refresh now receives at most one immediate retry, matching the DraftNetwork reconnect path.
+- The retry is projection-only. The reconnect command is never re-executed; if both refresh attempts fail, the UI reports that Core connectivity is committed and verified and instructs reconciliation rather than retrying the electrical mutation.
+- Source fetch-back confirms the change in `ui/tools/select_tool.py`. No tests, imports, CI/workflows, startup, runtime, GUI or end-to-end reconnect acceptance were run.
