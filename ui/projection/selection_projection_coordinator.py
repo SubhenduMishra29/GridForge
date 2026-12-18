@@ -221,7 +221,14 @@ class SelectionProjectionCoordinator:
             # Draft IDs are intentionally distinct from deterministic Core IDs.
             # Reconcile transient selection across commit, undo and redo using
             # the identity mapping emitted by the authoritative commit handler.
-            selected_before_transition = self._selected_sld_ids()
+            selected_before_transition = tuple(
+                (domain, identity)
+                for domain in (
+                    getattr(self.selection_manager, "NODE", "node"),
+                    getattr(self.selection_manager, "CONNECTION", "connection"),
+                )
+                for identity in self.selection_manager.get_selected_ids(domain=domain)
+            )
             created_elements = event.payload.get("created_elements", ())
             core_ids_by_draft_id = {
                 str(item.get("draft_id")): str(item.get("core_id"))
@@ -239,17 +246,17 @@ class SelectionProjectionCoordinator:
                 for item in (draft_snapshot or {}).get("equipment", ())
                 if item.get("draft_id")
             }
-            for selected_id in selected_before_transition:
+            for domain, selected_id in selected_before_transition:
                 selected_key = str(selected_id)
                 if transition_operation in {"commit", "redo"}:
                     core_id = core_ids_by_draft_id.get(selected_key)
                     if core_id is not None:
-                        self.selection_manager.select_single(core_id)
+                        self.selection_manager.select_single(core_id, domain=domain)
                         return
                 elif transition_operation == "undo":
                     draft_id = draft_ids_by_core_id.get(selected_key)
                     if draft_id is not None and draft_id in existing_draft_ids:
-                        self.selection_manager.select_single(draft_id)
+                        self.selection_manager.select_single(draft_id, domain=domain)
                         return
 
         selected_ids = self._selected_sld_ids()
