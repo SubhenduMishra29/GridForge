@@ -59,7 +59,10 @@ class ProjectHierarchyProjection:
         # a different Application project.
         lifecycle = getattr(self._application, "project_lifecycle", None)
         context = getattr(lifecycle, "context", None)
-        if context is not None and str(getattr(context, "project_id", "")) != str(project.project_id):
+        if lifecycle is not None and (
+            context is None
+            or str(getattr(context, "project_id", "")) != str(project.project_id)
+        ):
             return None
         documents = () if document is None else ({
             "id": str(document.document_id),
