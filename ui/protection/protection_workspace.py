@@ -10,8 +10,17 @@ from __future__ import annotations
 import math
 from threading import Lock, get_ident
 from typing import Any
+from uuid import uuid4
 
-from core.protection import get_protection_function
+from core.protection import (
+    ProtectionFunctionStatus,
+    get_protection_function,
+    list_protection_functions,
+)
+from core.protection.project_configuration import ProtectionFunctionConfiguration
+from core.application.commands.protection_configuration_commands import (
+    CreateProtectionConfigurationCommand,
+)
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     ProtectionChanged, MeasurementChannelChanged, InstrumentationWiringChanged,
@@ -24,7 +33,7 @@ from ui.core.qt import (
     QAction, QGraphicsLineItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem,
     QGraphicsView, QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
     QVBoxLayout, QWidget, QComboBox, QLineEdit, QPushButton, QFormLayout, QCheckBox, QDoubleValidator,
-    Qt, Signal,
+    QDialog, QDialogButtonBox, QIntValidator, Qt, Signal,
 )
 from ui.core.selection_manager import SelectionManager
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
