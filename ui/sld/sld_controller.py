@@ -762,6 +762,29 @@ class SLDController:
                 continue
             if equipment_id:
                 raise ValueError(f"Selected SLD node {node_id!r} references unresolved equipment {equipment_id!r}.")
+            # Node removal is intentionally not a cascading presentation delete.
+            # Include every attached engineer-owned SLD-only connection as an
+            # explicit child so Application can preflight and order the whole
+            # dependency-closed deletion before any mutation.
+            for attached in document.model.connections:
+                if attached.source_node_id != node.node_id and attached.target_node_id != node.node_id:
+                    continue
+                attached_properties = attached.properties
+                if (
+                    attached_properties.get("core_connection_id")
+                    or attached_properties.get("projection_source") is not None
+                    or attached_properties.get("connection_kind") == "SIMPLE_WIRE"
+                    or attached_properties.get("orphaned_from_core_connection_id")
+                    or attached_properties.get("presentation_owner") != "engineer"
+                ):
+                    raise ValueError(
+                        f"Cannot delete SLD-only node {node.node_id!r}: attached connection "
+                        f"{attached.connection_id!r} is not an independently deletable engineer connection."
+                    )
+                append(
+                    RemoveSLDConnectionCommand(connection_id=attached.connection_id),
+                    attached.connection_id,
+                )
             append(RemoveSLDNodeCommand(node_id=node_id), node_id)
 
         for selected_id in selected_connection_ids:
