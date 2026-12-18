@@ -1995,7 +1995,7 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
         node_id="sld-bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
     ))
     application.execute(AddSLDNodeCommand(
-        node_id="sld-bus-2", equipment_id="bus-2", element_type="BUS", x=200.0, y=0.0,
+        node_id="sld-bus-2", equipment_id="bus-2", element_type="BUS", x=200.0, y=40.0,
     ))
     endpoint_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
     endpoint_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
