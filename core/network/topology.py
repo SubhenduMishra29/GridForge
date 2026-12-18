@@ -193,10 +193,7 @@ class TopologyManager:
         while remaining_series_components:
             start_component = min(
                 remaining_series_components,
-                key=lambda value: tuple(
-                    (item.kind.value, item.object_id, item.terminal_role or "", item.attachment_id or "")
-                    for item in value
-                ),
+                key=lambda value: tuple(str(item) for item in value),
             )
             connected_components = {start_component}
             queue = [start_component]
@@ -340,10 +337,6 @@ class TopologyManager:
             remaining -= part
             islands.append(tuple(sorted(part)))
 
-        attachment_by_terminal = {
-            (item.equipment_id, item.terminal_role): item
-            for item in attachments
-        }
         primary_pairs = (
             (CurrentTransformer, "ct", ("P1", "P2")),
             (PT, "pt", ("primary_a", "primary_b")),
@@ -359,40 +352,67 @@ class TopologyManager:
             if contract is None or not getattr(instrument, "in_service", True):
                 continue
             _, equipment_type, roles = contract
-            endpoints = tuple(
-                attachment_by_terminal.get((str(instrument.id), role))
-                for role in roles
-            )
-            if any(item is None for item in endpoints):
-                raise EndpointCompatibilityError(
-                    f"In-service {type(instrument).__name__} '{instrument.id}' "
-                    "has no complete canonical primary path in the topology attachments."
-                )
-            attachment_components = []
+            terminal_components = []
+            bus_ids = []
+            bus_attachment_ids = []
             for role in roles:
                 terminal_endpoint = TopologyEndpointReference.from_terminal(
                     self._reference_for_terminal(instrument, role)
                 )
                 component = connectivity.topology_component(terminal_endpoint)
-                # Keep every connected topology identity except the instrument
-                # terminal that anchors this side. In particular, retain
-                # intermediate Junctions and Bus-attachment slots rather than
-                # reducing the attachment to a Bus ID alone.
-                attachment_components.append(tuple(
-                    item for item in component if item != terminal_endpoint
-                ))
+                component_bus_ids = connectivity.bus_ids_for_terminal(terminal_endpoint)
+                if len(component_bus_ids) > 1:
+                    raise EndpointCompatibilityError(
+                        f"In-service {type(instrument).__name__} '{instrument.id}' "
+                        f"primary terminal '{role}' reaches multiple Bus endpoints: {component_bus_ids!r}."
+                    )
+                bus_id = component_bus_ids[0] if component_bus_ids else None
+                if equipment_type in {"pt", "cvt"} and bus_id is None:
+                    raise EndpointCompatibilityError(
+                        f"In-service {type(instrument).__name__} '{instrument.id}' "
+                        f"shunt primary terminal '{role}' has no resolved Bus attachment."
+                    )
+                if bus_id is not None and bus_id not in buses:
+                    raise EndpointCompatibilityError(
+                        f"In-service {type(instrument).__name__} '{instrument.id}' "
+                        f"primary terminal '{role}' resolves outside the active Bus set."
+                    )
+                bus_endpoints = tuple(
+                    item for item in component
+                    if item.is_bus and str(item.bus_reference.object_id) == str(bus_id)
+                ) if bus_id is not None else ()
+                if len(bus_endpoints) > 1:
+                    raise EndpointCompatibilityError(
+                        f"In-service {type(instrument).__name__} '{instrument.id}' "
+                        f"primary terminal '{role}' reaches multiple Bus attachment slots."
+                    )
+                terminal_components.append(component)
+                bus_ids.append(bus_id)
+                bus_attachment_ids.append(
+                    bus_endpoints[0].bus_reference.attachment_id if bus_endpoints else None
+                )
+            if terminal_components[0] == terminal_components[1]:
+                raise EndpointCompatibilityError(
+                    f"In-service {type(instrument).__name__} '{instrument.id}' "
+                    "primary terminals share one connected topology component."
+                )
+            if bus_ids[0] is not None and bus_ids[0] == bus_ids[1]:
+                raise EndpointCompatibilityError(
+                    f"In-service {type(instrument).__name__} '{instrument.id}' "
+                    f"primary terminals resolve to the same Bus '{bus_ids[0]}'."
+                )
             instrument_paths.append(
                 InstrumentPrimaryPath(
                     equipment_id=str(instrument.id),
                     equipment_type=equipment_type,
                     first_terminal_role=roles[0],
                     second_terminal_role=roles[1],
-                    first_bus_id=endpoints[0].bus_id,
-                    second_bus_id=endpoints[1].bus_id,
-                    first_bus_attachment_id=endpoints[0].bus_attachment_id,
-                    second_bus_attachment_id=endpoints[1].bus_attachment_id,
-                    first_attachment_component=attachment_components[0],
-                    second_attachment_component=attachment_components[1],
+                    first_bus_id=bus_ids[0],
+                    second_bus_id=bus_ids[1],
+                    first_bus_attachment_id=bus_attachment_ids[0],
+                    second_bus_attachment_id=bus_attachment_ids[1],
+                    first_attachment_component=terminal_components[0],
+                    second_attachment_component=terminal_components[1],
                 )
             )
 
