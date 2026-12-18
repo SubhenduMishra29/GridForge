@@ -888,6 +888,10 @@ def create_application(
     protection_execution_audit_store = ProtectionExecutionAuditStore(
         Path.home() / ".gridforge" / "audit" / "protection-execution.sqlite3"
     )
+    # Project-scoped CT managers must exist before their Application services and
+    # extension-handler factories capture them below.
+    ct_transient_model_manager = CTTransientModelManager()
+    ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
     application = Application(
         command_manager=command_manager,
         read_service=read_service,
@@ -1043,8 +1047,6 @@ def create_application(
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
-    ct_transient_model_manager = CTTransientModelManager()
-    ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
     active_ct_transient_scope: tuple[str, int] | None = (initial_context.project_id, 1)
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
