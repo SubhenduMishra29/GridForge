@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from ui.sld.sld_controller import SLDController
 from ui.sld.sld_document import SLDDocument
 from ui.sld.sld_state import SLDState
@@ -96,7 +98,6 @@ def test_failed_document_replacement_keeps_existing_local_view_dirty_state():
         raise RuntimeError("simulated workspace replacement failure")
 
     lifecycle.replace_document = fail_replacement
-    import pytest
     with pytest.raises(RuntimeError, match="simulated workspace replacement failure"):
         controller.replace_document(replacement)
 
