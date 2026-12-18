@@ -21881,3 +21881,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Rejects unresolved primary attachments and references outside the active Bus set, in addition to the existing same-Bus impedance-bypass rejection.
 - Does not enable stacked instrumentation or intermediate series nodes. The Application fail-closed insertion guard remains.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+### Core phase-domain graph — explicit intermediate conductor node (2026-12-18)
+- Added PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR in core/network/phase_domain_conductor_network.py.
+- The node requires a canonical physical conductor role and conductor identity through the existing PhaseDomainConductorNode contract, while explicitly forbidding Bus identity, equipment identity/terminal role, and SLD endpoint identity. It is therefore distinct from Bus, Busbar aggregate, equipment terminal, fault node, earth node, and Junction/presentation geometry.
+- The existing PhaseDomainConnection graph can connect this node through explicit conductor relationships and impedance. Serialization uses the existing kind discriminator.
+- This is a Core graph primitive only. No CT/PT/CVT SLD mapping, solver projection, persistence round-trip, insertion command, or UI journey is claimed complete. Application fail-closed stacked-instrument guard remains.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
