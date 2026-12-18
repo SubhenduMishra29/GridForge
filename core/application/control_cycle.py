@@ -6,6 +6,7 @@ Author: Subhendu Mishra
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any, Mapping
 
 from core.control.context import ControlExecutionContext
@@ -41,6 +42,8 @@ class ControlCycleResult:
     execution: ControlExecutionResult
     project_id: str | None = None
     activation_generation: int | None = None
+    feedback_not_before: float | None = None
+    feedback_timestamp_domain: str | None = None
 
     def __post_init__(self) -> None:
         if (self.project_id is None) != (self.activation_generation is None):
@@ -56,6 +59,20 @@ class ControlCycleResult:
             or self.activation_generation < 1
         ):
             raise ValueError("Control cycle activation_generation must be a positive integer.")
+        if (self.feedback_not_before is None) != (self.feedback_timestamp_domain is None):
+            raise ValueError("Control feedback time fence and timestamp domain must be provided together.")
+        if self.feedback_not_before is not None and (
+            isinstance(self.feedback_not_before, bool)
+            or not isinstance(self.feedback_not_before, (int, float))
+            or not isfinite(self.feedback_not_before)
+        ):
+            raise ValueError("Control feedback time fence must be finite.")
+        if self.feedback_timestamp_domain is not None and (
+            not isinstance(self.feedback_timestamp_domain, str)
+            or not self.feedback_timestamp_domain.strip()
+            or self.feedback_timestamp_domain != self.feedback_timestamp_domain.strip()
+        ):
+            raise ValueError("Control feedback timestamp domain must be canonical.")
         if not isinstance(self.evaluation, ControlEvaluationResult):
             raise TypeError("evaluation must be a ControlEvaluationResult.")
         if not isinstance(self.execution, ControlExecutionResult):
