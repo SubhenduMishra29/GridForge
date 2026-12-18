@@ -129,3 +129,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - **Preserved integration:** the existing foundation coordinator already handles project/program/cycle runtime invalidation and cross-workspace history/state refresh; no duplicate or stale coordinator hunk was applied.
 - **Still open:** Application-owned clock advancement/scheduling, authenticated feedback binding/evaluation, targeted regressions, Qt runtime and interactive Control-workbench acceptance.
 - **Verification:** static source/fetch-back only; no tests, imports, CI, runtime or GUI checks were run.
+
+
+### Control cycle UI boundary cleanup — 2026-12-18
+
+- Removed duplicate cycle execution/report/reset method definitions from `ControlWorkspace`; one canonical handler now owns each operation.
+- Narrowed operator-facing exception handling to `ApplicationError`, `RuntimeError` and `ValueError`. Unexpected exceptions propagate for diagnosis instead of being misreported as expected Control cycle rejection.
+- Preserved the Application-owned cycle API, finite non-negative simulation-time input, read-only detached report and explicit non-acknowledgement of physical readback.
+- **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime or GUI checks were run. Interactive cycle acceptance remains pending.
