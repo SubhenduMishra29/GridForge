@@ -391,13 +391,30 @@ class RevisionService:
                 raise ValueError("topology_revision must not move backwards.")
         elif topology_revision is not None:
             raise ValueError("A selection delete without topology mutation cannot supply topology_revision.")
+        deleted_types = {
+            child.command_type.removeprefix("model.delete_")
+            for child in tuple(command.payload.get("commands", ()))
+            if isinstance(child, Command)
+            and child.command_type.startswith("model.delete_")
+        }
+        instrumentation_types = {
+            "current_transformer", "potential_transformer", "pt",
+            "capacitive_voltage_transformer", "cvt",
+        }
+        protection_equipment_types = {"relay"}
         next_revision = ProjectRevision(
             model_revision=self._current.model_revision + int(has_core_mutation),
             topology_revision=(topology_revision if has_topology_mutation else self._current.topology_revision),
             presentation_revision=self._current.presentation_revision + 1,
             persisted_revision=self._current.persisted_revision,
-            instrumentation_revision=self._current.instrumentation_revision,
-            protection_equipment_revision=self._current.protection_equipment_revision,
+            instrumentation_revision=(
+                self._current.instrumentation_revision
+                + int(bool(deleted_types & instrumentation_types))
+            ),
+            protection_equipment_revision=(
+                self._current.protection_equipment_revision
+                + int(bool(deleted_types & protection_equipment_types))
+            ),
             protection_configuration_revision=self._current.protection_configuration_revision,
         )
         return self._record_transition(next_revision, command_id=str(command.command_id))
