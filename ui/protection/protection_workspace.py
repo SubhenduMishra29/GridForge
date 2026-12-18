@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import math
-from threading import Lock
+from threading import Lock, get_ident
 from typing import Any
 
 from core.protection import get_protection_function
@@ -1546,6 +1546,7 @@ class ProtectionWorkspace(QWidget):
     # Application events remain headless; this UI-owned signal is the only
     # boundary that transfers worker-published study events to Qt's thread.
     _queued_study_event = Signal(object)
+    _queued_application_event = Signal(object)
     workspace_id = "protection"
     _EVENT_TYPES = (
         ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
@@ -1564,6 +1565,11 @@ class ProtectionWorkspace(QWidget):
         self._application = application
         self._selection_manager = selection_manager
         self._disposed = False
+        self._owner_thread_id = get_ident()
+        self._queued_application_event.connect(
+            self._apply_queued_application_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._study_event_lock = Lock()
         self._study_event_sequences: dict[str, int] = {}
         self._applied_study_event_sequences: dict[str, int] = {}
@@ -1732,6 +1738,15 @@ class ProtectionWorkspace(QWidget):
             # thread. Project activation is rechecked after queue delivery.
             self._queued_study_event.emit((event, study_id, sequence))
             return
+        if get_ident() == self._owner_thread_id:
+            self._apply_application_event(event)
+        else:
+            self._queued_application_event.emit(event)
+
+    def _apply_queued_application_event(self, event: Any) -> None:
+        """Apply worker-published model/network events on the Qt owner thread."""
+        if self._disposed or get_ident() != self._owner_thread_id:
+            return
         self._apply_application_event(event)
 
     def _apply_queued_study_event(self, queued: Any) -> None:
@@ -1786,6 +1801,10 @@ class ProtectionWorkspace(QWidget):
         self._disposed = True
         try:
             self._queued_study_event.disconnect(self._apply_queued_study_event)
+        except (RuntimeError, TypeError):
+            pass
+        try:
+            self._queued_application_event.disconnect(self._apply_queued_application_event)
         except (RuntimeError, TypeError):
             pass
         self.bind_instrumentation_navigator(None)
