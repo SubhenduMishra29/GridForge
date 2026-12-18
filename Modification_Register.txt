@@ -21817,3 +21817,8 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Core model revision and conductive topology revision are now classified separately for selection batches. CT/PT/CVT and other non-conductive equipment deletion advances model revision and project history without falsely advancing topology revision or publishing a TopologyChanged event.
 - All deleted Core equipment identities reconcile to the SLD document. Line/Cable retain two-lead branch cleanup. Added parameterized source coverage across every supported delete capability.
 - Added reconnect → save → close → reopen source regression for canonical Core endpoints and SLD route identity/mode/ownership. Tests remain unexecuted; live GUI acceptance remains pending.
+
+
+### SLD Workbench — Explorer/Inspector interaction source coverage
+- Added `tests/ui/panels/test_project_panel_selection.py`: selecting a Core equipment item in the real ProjectPanelWidget tree updates the shared SelectionManager and Application-backed Inspector read model; changing canonical selection from the Canvas-side manager updates the Explorer tree and Inspector together.
+- This complements existing ToolShelf canonical UIActionRouter tests, CanvasComposition shared-service tests and Inspector selection/apply tests. No tests were executed; live four-region GUI acceptance remains pending.
