@@ -1938,3 +1938,9 @@ This contribution is code hardening and integration against the latest fetched #
 - SLD composition root now requires populated Tool Shelf, Explorer, Canvas, Inspector and Diagnostics regions before workspace activation.
 - Canonical tool routing, canvas/controller composition, Application-backed Inspector projection and Messages diagnostic navigation remain integrated without parallel registries or mutation paths.
 - Added source-only region population coverage. Live layout, visual ergonomics, persistent project/revision/save chrome, command/equipment search and accessibility acceptance remain open.
+
+
+### SLD-43 follow-up — committed reconnect route and rollback
+- Added Application-level source regressions for source and target endpoint replacement, preserving the unaffected endpoint, canonical connection identity, route bends/mode/ownership, and undo/redo.
+- Added failure injection at SLD companion reconciliation to require Core endpoint rollback, unchanged SLD route/identity and no history entry.
+- Existing UI reconnect tests cover exact Bus/terminal snap resolution and fail-closed ambiguous hits. Full interactive preview/commit acceptance remains open.
