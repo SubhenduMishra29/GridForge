@@ -99,7 +99,7 @@ class ControlWorkspace(QWidget):
         self._cycle_period_input.setText("0.1")
         self._cycle_period_input.setMaximumWidth(100)
         self._cycle_period_input.setValidator(
-            QDoubleValidator(0.001, 86400.0, 3, self._cycle_period_input)
+            QDoubleValidator(0.02, 86400.0, 3, self._cycle_period_input)
         )
         self._scheduler_timer = QTimer(self)
         self._scheduler_timer.setObjectName("ControlSchedulerWakeup")
