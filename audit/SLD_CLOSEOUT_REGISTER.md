@@ -220,3 +220,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### SLD-42 production correction — phase-domain Bus attachment identity reconciliation
 - The phase-domain builder now seeds its Bus attachment index from explicit `BUS_CONDUCTOR` nodes and reuses those nodes when deriving Line/Cable and switching-device conductor paths. It validates exact Bus ID, attachment ID and role; duplicate claims fail closed.
 - Added source-only graph-builder tests for reuse and ambiguous duplicate inventory. This closes the duplicate-vertex risk when explicit Bus phase inventory supports switching insertion. Verification remains deferred.
+
+
+### SLD-43 follow-up — end-to-end reconnect persistence and typed deletion
+- Added source coverage for committed wire reconnect followed by project save, close and reopen. Assertions cover the replaced endpoint, untouched endpoint, persistent SLD connection identity, route bends/mode/ownership and clean restored project state.
+- Corrected Application selection-batch revision tracking and SLD reconciliation to include all typed equipment delete commands, not only Bus/Transformer/Breaker. Line/Cable retain branch-specific connection cleanup.
+- Added a parameterized source regression over the full equipment deletion capability registry. Test execution and interactive GUI acceptance remain pending.
