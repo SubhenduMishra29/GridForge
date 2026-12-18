@@ -2316,3 +2316,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Timer aliases resolve to the intended TON/TOF/TP implementation. Latch SR/RS mode and contact identity are retained through persistence. Undervoltage comparator requires explicit pickup/unit commissioning and retains its voltage signal/phase/unit validation and TRIP output binding path.
 - `control_component_capability_matrix()` exposes exact Core port names/types and lifecycle metadata. Static audit matrix: `audit/CONTROL_COMPONENT_CAPABILITY_MATRIX.md`.
 - Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Round-trip and interactive acceptance remain open.
+
+
+### Control — typed signal validation and destination attribution (2026-12-18)
+
+- Numeric-only Control signal contracts now reject Boolean values explicitly; Python's `bool` subclass relationship can no longer make a Boolean sample pass an `int`/`float` expectation. Explicit Boolean contracts remain supported.
+- Source-read, quality and type diagnostics identify the mapped Control destination by control ID, component ID and input name, preserving the source-to-destination trace at the Application mapping boundary.
+- Invalid resolution continues to fail before evaluation/dispatch. This is a source-level contract correction, not proof of end-to-end mapping/interlock GUI acceptance.
+- Source/fetch-back only; no tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
