@@ -2798,6 +2798,22 @@ class SLDService:
                 "Cannot rebind orphaned Simple Wire presentation: full endpoint identity changed or is unavailable."
             )
 
+        # Parse and validate both endpoint descriptors before recording undo
+        # or mutating either side. A malformed target must never leave the
+        # source endpoint rebound when a caller handles the exception inside
+        # a larger transaction.
+        rebound_source = SLDEndpoint.from_dict(actual_source)
+        rebound_target = SLDEndpoint.from_dict(actual_target)
+        if (
+            rebound_source.node_id != source_node_id
+            or rebound_target.node_id != target_node_id
+            or source_node_id == target_node_id
+        ):
+            raise ValueError(
+                "Cannot rebind orphaned Simple Wire presentation: parsed endpoint "
+                "identities do not match the preserved distinct SLD node identities."
+            )
+
         snapshot = connection.to_dict()
         original = connection
 
@@ -2816,8 +2832,8 @@ class SLDService:
             self.document.mark_modified()
 
         transaction.record_undo(restore_orphaned_snapshot)
-        connection.source_endpoint = SLDEndpoint.from_dict(dict(source_endpoint))
-        connection.target_endpoint = SLDEndpoint.from_dict(dict(target_endpoint))
+        connection.source_endpoint = rebound_source
+        connection.target_endpoint = rebound_target
         properties.pop("orphaned_from_core_connection_id", None)
         properties.pop("orphaned_source_endpoint", None)
         properties.pop("orphaned_target_endpoint", None)
