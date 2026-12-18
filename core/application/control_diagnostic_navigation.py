@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +66,12 @@ def resolve_control_diagnostic_navigation(
         if len(identity) == 4 and all(identity):
             source_values.append(identity)
     requested_sources = tuple(dict.fromkeys(source_values))
+    if not any((control_id, component_id, interlock_id, requested_inputs, requested_sources)):
+        return ControlDiagnosticNavigationResolution(
+            status="unavailable", project_id=project_id,
+            activation_generation=activation_generation,
+            diagnostics=("No structured diagnostic identity was supplied for navigation.",),
+        )
     components = {
         str(item.component_id): item
         for item in getattr(read_model, "components", ())
