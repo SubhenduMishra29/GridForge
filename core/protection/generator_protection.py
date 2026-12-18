@@ -364,7 +364,7 @@ class ReversePowerRelay(_TimedGeneratorRelay):
             "generator_id": self._settings_32.generator_id,
             "terminal_id": self._settings_32.terminal_id,
             "operating_elapsed_seconds": elapsed,
-            "partial_function": True,
+            "partial_function": False,
         }
         if status == "OPERATED":
             return self.trip_decision(reason="ANSI 32 reverse-power pickup persisted for the configured delay.", timestamp=sample.timestamp, operating_time=elapsed, metadata=metadata)
@@ -488,7 +488,7 @@ class VoltsPerHertzRelay(_TimedGeneratorRelay):
             "generator_id": self._settings_24.generator_id,
             "terminal_id": self._settings_24.terminal_id,
             "operating_elapsed_seconds": elapsed,
-            "partial_function": True,
+            "partial_function": False,
         }
         if status == "OPERATED":
             return self.trip_decision(reason="ANSI 24 V/Hz pickup persisted for the configured delay.", timestamp=sample_time, operating_time=elapsed, metadata=metadata)
