@@ -22232,3 +22232,16 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Create/configure/connect/evaluate/save/reload acceptance remains pending the later test phase.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Control signal contract and diagnostic attribution hardening
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- Hardened `ControlSignalMapping` expected-type checks so Python Boolean values cannot satisfy numeric-only `int`/`float` source contracts through the `bool`-is-an-`int` subtype relationship. Explicit Boolean contracts remain valid.
+- Added the mapped Control destination identity (`control_id`, component ID and input name) to source-read, quality and expected-type diagnostics, so an invalid engineering signal can be traced to the exact consuming Control input.
+- Preserved fail-closed behavior: invalid signal resolution raises `ControlSignalResolutionError` before Control evaluation and action dispatch; no default or truthiness conversion is introduced.
+
+Verification: source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
