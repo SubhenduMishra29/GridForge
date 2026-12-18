@@ -14,7 +14,8 @@ from core.application.commands.insertion_commands import (
     AttachVoltageInstrumentShuntCommand,
     PrimaryConnectionArrangement,
 )
-from core.model.endpoint_reference import EndpointReference
+from core.model.endpoint_reference import EndpointReference, EquipmentType
+from core.network.electrical_boundary import EndpointCompatibility, EndpointCompatibilityError
 
 
 @pytest.mark.parametrize("equipment_type", ("potential_transformer", "cvt"))
@@ -795,3 +796,58 @@ def test_cvt_secondary_pair_is_measurement_only_and_never_primary_topology():
             unit="V",
             nominal_value=110.0,
         )
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "terminal_roles", "expected_domain"),
+    (
+        ("BREAKER", ("from", "to"), "primary"),
+        ("DISCONNECTOR", ("from", "to"), "primary"),
+        ("TRANSFORMER", ("FROM", "TO"), "primary"),
+        ("CURRENTTRANSFORMER", ("P1", "P2"), "primary"),
+        ("CURRENTTRANSFORMER", ("S1", "S2"), "secondary"),
+        ("PT", ("primary_a", "primary_b"), "primary"),
+        ("PT", ("secondary_a", "secondary_b"), "secondary"),
+        ("CVT", ("H1", "H2"), "primary"),
+        ("CVT", ("X1", "X2"), "secondary"),
+        ("LINE", ("FROM", "TO"), "primary"),
+        ("CABLE", ("FROM", "TO"), "primary"),
+    ),
+)
+def test_sld42_primary_and_measurement_secondary_connection_matrix_roles(
+    equipment_type, terminal_roles, expected_domain,
+):
+    for role in terminal_roles:
+        reference = EndpointReference.terminal(
+            equipment_type=EquipmentType[equipment_type],
+            equipment_id=f"EQ-{equipment_type}",
+            terminal_role=role,
+        )
+        assert EndpointCompatibility.domain(reference) == expected_domain
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "primary_roles", "secondary_roles"),
+    (
+        ("CURRENTTRANSFORMER", ("P1", "P2"), ("S1", "S2")),
+        ("PT", ("primary_a", "primary_b"), ("secondary_a", "secondary_b")),
+        ("CVT", ("H1", "H2"), ("X1", "X2")),
+    ),
+)
+def test_sld42_measurement_secondary_never_bypasses_ordinary_simple_wire_boundary(
+    equipment_type, primary_roles, secondary_roles,
+):
+    primary = EndpointReference.terminal(
+        equipment_type=EquipmentType[equipment_type],
+        equipment_id=f"{equipment_type}-PRIMARY",
+        terminal_role=primary_roles[0],
+    )
+    secondary = EndpointReference.terminal(
+        equipment_type=EquipmentType[equipment_type],
+        equipment_id=f"{equipment_type}-SECONDARY",
+        terminal_role=secondary_roles[0],
+    )
+    assert EndpointCompatibility.domain(primary) == "primary"
+    assert EndpointCompatibility.domain(secondary) == "secondary"
+    with pytest.raises(EndpointCompatibilityError, match="Measurement-secondary"):
+        EndpointCompatibility.validate_pair(primary, secondary)
