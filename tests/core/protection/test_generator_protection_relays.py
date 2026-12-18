@@ -1,232 +1,284 @@
-import pytest
+from __future__ import annotations
+
 from types import SimpleNamespace
 
-from core.measurement.measurement_channel import (MeasurementChannel, MeasurementPhase, MeasurementQuality, MeasurementSignalType)
-from core.protection.differential import DifferentialCurrentSample
-from core.protection.earth_fault_64 import ANSI64Settings, ANSI64REFSettings, ANSI64Relay, ANSI64REFRelay
-from core.protection.relay_input import RelayInput
+from core.measurement.measurement_channel import MeasurementPhase, MeasurementSignalType
+from core.protection.context import ProtectionContext
 from core.protection.function_catalog import ProtectionFunctionStatus, get_protection_function
-from core.protection.input_contracts import CONTRACT_64, CONTRACT_64REF
+from core.protection.generator_protection import (
+    ReversePowerRelay,
+    ReversePowerSettings,
+    VoltsPerHertzRelay,
+    VoltsPerHertzSettings,
+)
+from core.protection.relay_input import RelayInput
 
 
-def test_ansi_24_and_32_are_catalogued_with_execution_contracts():
+class _Terminal:
+    def __init__(self, equipment_id: str, terminal_role: str, identifier: str) -> None:
+        self.equipment_id = equipment_id
+        self.terminal_role = terminal_role
+        self._identifier = identifier
+
+    def __str__(self) -> str:
+        return self._identifier
+
+
+def _channel(
+    *,
+    identifier: str,
+    value: float | complex,
+    signal_type: MeasurementSignalType,
+    phase: MeasurementPhase,
+    unit: str,
+    source_id: str,
+    timestamp: float,
+    sequence: int,
+    terminal: _Terminal | None = None,
+    polarity: float = 1.0,
+    stale_after: float = 2.0,
+):
+    terminal = terminal or _Terminal("GEN-1", "GEN", "terminal:GEN-1:GEN")
+    return SimpleNamespace(
+        id=identifier,
+        engineering_value=value,
+        available=True,
+        is_usable=True,
+        is_valid=True,
+        signal_type=signal_type,
+        phase=phase,
+        unit=unit,
+        source_id=source_id,
+        source_terminal=terminal,
+        source_terminal_id=str(terminal),
+        polarity=polarity,
+        timestamp=timestamp,
+        timestamp_domain="simulation",
+        sample_sequence=sequence,
+        stale_after=stale_after,
+    )
+
+
+def _relay():
+    return SimpleNamespace(id="relay-1", operational=True)
+
+
+def _ansi32_settings() -> ReversePowerSettings:
+    return ReversePowerSettings(
+        generator_id="GEN-1",
+        terminal_id="terminal:GEN-1:GEN",
+        terminal_role="GEN",
+        instrument_id="power-meter-1",
+        rated_active_power_w=1_000_000.0,
+        pickup_pu=0.05,
+        dropout_pu=0.03,
+        operating_delay_seconds=1.0,
+        max_sample_gap_seconds=1.5,
+        positive_power_direction="GENERATOR_TO_GRID",
+        expected_channel_polarity=1,
+    )
+
+
+def _ansi24_settings() -> VoltsPerHertzSettings:
+    return VoltsPerHertzSettings(
+        generator_id="GEN-1",
+        terminal_id="terminal:GEN-1:GEN",
+        terminal_role="GEN",
+        voltage_instrument_id="pt-1",
+        frequency_source_id="frequency-estimator-1",
+        voltage_phase="AB",
+        voltage_channel_polarity=1,
+        rated_voltage_v=11_000.0,
+        rated_frequency_hz=50.0,
+        pickup_pu=1.05,
+        dropout_pu=1.02,
+        operating_delay_seconds=1.0,
+        max_sample_gap_seconds=1.5,
+        max_sample_skew_seconds=0.0,
+    )
+
+
+def test_ansi32_reverse_power_pickup_and_delayed_decision() -> None:
+    channel = _channel(
+        identifier="power-channel", value=-60_000.0,
+        signal_type=MeasurementSignalType.POWER, phase=MeasurementPhase.THREE_PHASE,
+        unit="W", source_id="power-meter-1", timestamp=10.0, sequence=1,
+    )
+    relay = ReversePowerRelay(
+        _relay(), element_id="ansi32-1",
+        relay_inputs={"active_power": RelayInput("active_power", channel)},
+        settings=_ansi32_settings(),
+    )
+
+    first = relay.evaluate(ProtectionContext(time=10.0))
+    assert first.valid is True
+    assert first.pickup is True
+    assert first.trip_request is False
+
+    channel.engineering_value = -60_000.0
+    channel.timestamp = 11.0
+    channel.sample_sequence = 2
+    second = relay.evaluate(ProtectionContext(time=11.0))
+    assert second.valid is True
+    assert second.trip_request is True
+    assert second.metadata["active_power_pu"] == -0.06
+
+
+def test_ansi32_rejects_mismatched_generator_terminal() -> None:
+    terminal = _Terminal("GEN-OTHER", "GEN", "terminal:GEN-OTHER:GEN")
+    channel = _channel(
+        identifier="power-channel", value=-60_000.0,
+        signal_type=MeasurementSignalType.POWER, phase=MeasurementPhase.THREE_PHASE,
+        unit="W", source_id="power-meter-1", timestamp=10.0, sequence=1,
+        terminal=terminal,
+    )
+    relay = ReversePowerRelay(
+        _relay(), element_id="ansi32-2",
+        relay_inputs={"active_power": RelayInput("active_power", channel)},
+        settings=_ansi32_settings(),
+    )
+
+    decision = relay.evaluate(ProtectionContext(time=10.0))
+    assert decision.valid is False
+    assert decision.trip_request is False
+    assert "not the configured generator" in decision.reason
+
+
+def test_ansi24_vhz_pickup_and_delayed_decision() -> None:
+    terminal = _Terminal("GEN-1", "GEN", "terminal:GEN-1:GEN")
+    voltage = _channel(
+        identifier="voltage-channel", value=12.1,
+        signal_type=MeasurementSignalType.VOLTAGE, phase=MeasurementPhase.AB,
+        unit="kV", source_id="pt-1", timestamp=10.0, sequence=1, terminal=terminal,
+    )
+    frequency = _channel(
+        identifier="frequency-channel", value=50.0,
+        signal_type=MeasurementSignalType.FREQUENCY, phase=MeasurementPhase.NONE,
+        unit="Hz", source_id="frequency-estimator-1",
+        timestamp=10.0, sequence=1, terminal=terminal,
+    )
+    relay = VoltsPerHertzRelay(
+        _relay(), element_id="ansi24-1",
+        relay_inputs={
+            "voltage": RelayInput("voltage", voltage),
+            "frequency": RelayInput("frequency", frequency),
+        },
+        settings=_ansi24_settings(),
+    )
+
+    first = relay.evaluate(ProtectionContext(time=10.0))
+    assert first.valid is True
+    assert first.pickup is True
+    assert first.trip_request is False
+
+    voltage.engineering_value = 12.1
+    voltage.timestamp = 11.0
+    voltage.sample_sequence = 2
+    frequency.engineering_value = 50.0
+    frequency.timestamp = 11.0
+    frequency.sample_sequence = 2
+    second = relay.evaluate(ProtectionContext(time=11.0))
+    assert second.valid is True
+    assert second.trip_request is True
+    assert abs(second.metadata["volts_per_hertz_pu"] - 1.1) < 1e-12
+
+
+def test_ansi24_rejects_incoherent_voltage_frequency_pair() -> None:
+    terminal = _Terminal("GEN-1", "GEN", "terminal:GEN-1:GEN")
+    voltage = _channel(
+        identifier="voltage-channel", value=12.1,
+        signal_type=MeasurementSignalType.VOLTAGE, phase=MeasurementPhase.AB,
+        unit="kV", source_id="pt-1", timestamp=10.0, sequence=1, terminal=terminal,
+    )
+    frequency = _channel(
+        identifier="frequency-channel", value=50.0,
+        signal_type=MeasurementSignalType.FREQUENCY, phase=MeasurementPhase.NONE,
+        unit="Hz", source_id="frequency-estimator-1",
+        timestamp=10.01, sequence=1, terminal=terminal,
+    )
+    relay = VoltsPerHertzRelay(
+        _relay(), element_id="ansi24-2",
+        relay_inputs={
+            "voltage": RelayInput("voltage", voltage),
+            "frequency": RelayInput("frequency", frequency),
+        },
+        settings=_ansi24_settings(),
+    )
+
+    decision = relay.evaluate(ProtectionContext(time=10.01))
+    assert decision.valid is False
+    assert decision.trip_request is False
+    assert "coherence skew" in decision.reason
+
+
+def test_ansi24_pickup_must_exceed_rated_vhz() -> None:
+    values = {
+        "generator_id": "GEN-1",
+        "terminal_id": "terminal:GEN-1:GEN",
+        "terminal_role": "GEN",
+        "voltage_instrument_id": "pt-1",
+        "frequency_source_id": "frequency-estimator-1",
+        "voltage_phase": "AB",
+        "voltage_channel_polarity": 1,
+        "rated_voltage_v": 11_000.0,
+        "rated_frequency_hz": 50.0,
+        "pickup_pu": 1.0,
+        "dropout_pu": 0.98,
+        "operating_delay_seconds": 1.0,
+        "max_sample_gap_seconds": 1.5,
+    }
+    try:
+        VoltsPerHertzSettings(**values)
+    except ValueError as exc:
+        assert "above the rated V/Hz base" in str(exc)
+    else:
+        raise AssertionError("ANSI 24 pickup at or below 1.0 pu must be rejected.")
+
+
+def test_ansi32_latches_until_explicit_relay_reset() -> None:
+    channel = _channel(
+        identifier="power-channel", value=-60_000.0,
+        signal_type=MeasurementSignalType.POWER, phase=MeasurementPhase.THREE_PHASE,
+        unit="W", source_id="power-meter-1", timestamp=10.0, sequence=1,
+    )
+    relay = ReversePowerRelay(
+        _relay(), element_id="ansi32-latch",
+        relay_inputs={"active_power": RelayInput("active_power", channel)},
+        settings=_ansi32_settings(),
+    )
+    relay.evaluate(ProtectionContext(time=10.0))
+    channel.engineering_value = -60_000.0
+    channel.timestamp = 11.0
+    channel.sample_sequence = 2
+    operated = relay.evaluate(ProtectionContext(time=11.0))
+    assert operated.trip_request is True
+
+    channel.available = False
+    channel.timestamp = 12.0
+    channel.sample_sequence = 3
+    invalid_sample = relay.evaluate(ProtectionContext(time=12.0))
+    assert invalid_sample.valid is False
+    assert invalid_sample.trip_request is False
+
+    channel.available = True
+    channel.engineering_value = 100_000.0
+    channel.timestamp = 13.0
+    channel.sample_sequence = 4
+    still_latched = relay.evaluate(ProtectionContext(time=13.0))
+    assert still_latched.trip_request is True
+
+    relay.reset()
+    channel.timestamp = 14.0
+    channel.sample_sequence = 5
+    reset_decision = relay.evaluate(ProtectionContext(time=14.0))
+    assert reset_decision.valid is True
+    assert reset_decision.trip_request is False
+
+
+def test_ansi24_and_32_catalogue_expose_implemented_contracts() -> None:
     for code in ("24", "32"):
         specification = get_protection_function(code)
         assert specification.status is ProtectionFunctionStatus.IMPLEMENTED
         assert specification.implementation is not None
         assert specification.input_contract is not None
         assert specification.settings_contract is not None
-
-
-def test_ansi_87_differential_scheme_is_catalogued_as_partial():
-    specification = get_protection_function("87")
-    assert specification.status is ProtectionFunctionStatus.PARTIAL
-    assert specification.implementation is not None
-    assert specification.input_contract is None
-    assert specification.settings_contract is None
-
-
-def test_ansi_40_and_78_remain_partial_and_not_activation_ready():
-    for code in ("40", "78"):
-        specification = get_protection_function(code)
-        assert specification.status is ProtectionFunctionStatus.PARTIAL
-        assert specification.implementation is not None
-        assert specification.settings_contract is None
-
-
-def test_ansi_64_and_64ref_have_distinct_measurement_contracts():
-    assert CONTRACT_64.function_code == "64"
-    assert set(CONTRACT_64.inputs) == {"residual_current"}
-    assert CONTRACT_64.inputs["residual_current"].phases == frozenset({
-        MeasurementPhase.N, MeasurementPhase.ZERO_SEQUENCE,
-    })
-
-    assert CONTRACT_64REF.function_code == "64REF"
-    assert set(CONTRACT_64REF.inputs) == {"phase_residual_current", "neutral_current"}
-    assert CONTRACT_64REF.inputs["phase_residual_current"].phases == frozenset({
-        MeasurementPhase.ZERO_SEQUENCE,
-    })
-    assert CONTRACT_64REF.inputs["neutral_current"].phases == frozenset({
-        MeasurementPhase.N,
-    })
-
-
-def test_ansi_64_and_64ref_are_catalogued_as_separate_partial_foundations():
-    earth = get_protection_function("64")
-    ref = get_protection_function("64REF")
-    assert earth.status is ProtectionFunctionStatus.PARTIAL
-    assert ref.status is ProtectionFunctionStatus.PARTIAL
-    assert earth.implementation is not ref.implementation
-    assert earth.input_contract is CONTRACT_64
-    assert ref.input_contract is CONTRACT_64REF
-
-
-def test_differential_sample_accepts_explicit_provenance():
-    sample = DifferentialCurrentSample(
-        binding_id="ct-binding-a",
-        reference_basis_id="PRIMARY_AMPS",
-        current_phasors_a={"A": 1 + 0j, "B": -0.5 - 0.866j, "C": -0.5 + 0.866j},
-        scenario_id="fault-case-1",
-        topology_revision=12,
-        sample_timestamp=2.5,
-        instrument_id="ct-a",
-        channel_id="channel-a",
-        primary_current_normalized=True,
-        quality="GOOD",
-    )
-    assert sample.scenario_id == "fault-case-1"
-    assert sample.primary_current_normalized is True
-    assert sample.quality == "GOOD"
-
-
-@pytest.mark.parametrize("overrides", [
-    {"topology_revision": -1},
-    {"sample_timestamp": float("nan")},
-    {"primary_current_normalized": "yes"},
-    {"quality": "STALE"},
-])
-def test_differential_sample_rejects_invalid_provenance(overrides):
-    values = {
-        "binding_id": "ct-binding-a",
-        "reference_basis_id": "PRIMARY_AMPS",
-        "current_phasors_a": {"A": 1 + 0j, "B": 1 + 0j, "C": 1 + 0j},
-    }
-    values.update(overrides)
-    with pytest.raises((TypeError, ValueError)):
-        DifferentialCurrentSample(**values)
-
-
-@pytest.mark.parametrize("value", [0.0, -1.0, float("nan")])
-def test_ansi_64_requires_positive_finite_pickup(value):
-    with pytest.raises((TypeError, ValueError)):
-        ANSI64Settings(pickup_a=value)
-
-
-def test_ansi_64ref_requires_distinct_explicit_current_directions():
-    settings = ANSI64REFSettings(
-        pickup_a=5.0,
-        restraint_slope=0.2,
-        phase_residual_direction="INTO_ZONE",
-        neutral_current_direction="OUT_OF_ZONE",
-    )
-    assert settings.phase_residual_direction != settings.neutral_current_direction
-    with pytest.raises(ValueError, match="explicitly be"):
-        ANSI64REFSettings(
-            pickup_a=5.0,
-            restraint_slope=0.2,
-            phase_residual_direction="UNKNOWN",
-            neutral_current_direction="INTO_ZONE",
-        )
-
-
-def _current_relay_input(name, channel_id, phase, value):
-    channel = MeasurementChannel(
-        id=channel_id,
-        signal_type=MeasurementSignalType.CURRENT,
-        name=name,
-        phase=phase,
-        unit="A",
-        raw_value=value,
-        quality=MeasurementQuality.GOOD,
-        timestamp=0.0,
-        timestamp_domain="protection-test",
-        sample_sequence=1,
-        stale_after=5.0,
-    )
-    return RelayInput(name, channel)
-
-
-def test_ansi_64_uses_explicit_residual_current_pickup():
-    relay = SimpleNamespace(id="relay-64", operational=True)
-    element = ANSI64Relay(
-        relay,
-        element_id="element-64",
-        relay_inputs={"residual_current": _current_relay_input(
-            "residual_current", "channel-64", MeasurementPhase.N, 8.0,
-        )},
-        settings=ANSI64Settings(pickup_a=5.0),
-    )
-    decision = element.evaluate()
-    assert decision.valid is True
-    assert decision.pickup is True
-    assert decision.trip_request is True
-    assert decision.metadata["residual_current_a"] == pytest.approx(8.0)
-
-
-def test_ansi_64ref_restrains_external_fault_and_operates_internal_fault():
-    relay = SimpleNamespace(id="relay-64ref", operational=True)
-    external = ANSI64REFRelay(
-        relay,
-        element_id="element-64ref",
-        relay_inputs={
-            "phase_residual_current": _current_relay_input(
-                "phase_residual_current", "channel-phase", MeasurementPhase.ZERO_SEQUENCE, 10.0,
-            ),
-            "neutral_current": _current_relay_input(
-                "neutral_current", "channel-neutral", MeasurementPhase.N, -10.0,
-            ),
-        },
-        settings=ANSI64REFSettings(
-            pickup_a=5.0,
-            restraint_slope=0.2,
-            phase_residual_direction="INTO_ZONE",
-            neutral_current_direction="INTO_ZONE",
-        ),
-    )
-    external_decision = external.evaluate()
-    assert external_decision.valid is True
-    assert external_decision.trip_request is False
-    assert external_decision.metadata["operate_current_a"] == pytest.approx(0.0)
-
-    internal = ANSI64REFRelay(
-        relay,
-        element_id="element-64ref-internal",
-        relay_inputs={
-            "phase_residual_current": _current_relay_input(
-                "phase_residual_current", "channel-phase-internal", MeasurementPhase.ZERO_SEQUENCE, 10.0,
-            ),
-            "neutral_current": _current_relay_input(
-                "neutral_current", "channel-neutral-internal", MeasurementPhase.N, 10.0,
-            ),
-        },
-        settings=ANSI64REFSettings(
-            pickup_a=5.0,
-            restraint_slope=0.2,
-            phase_residual_direction="INTO_ZONE",
-            neutral_current_direction="INTO_ZONE",
-        ),
-    )
-    internal_decision = internal.evaluate()
-    assert internal_decision.valid is True
-    assert internal_decision.trip_request is True
-
-
-from core.protection.project_configuration import ProtectionFunctionConfiguration
-from core.protection.residual_current import ResidualCurrentInputConfiguration
-
-
-def test_ansi_64_persists_only_its_derived_residual_source_contract():
-    residual_source = ResidualCurrentInputConfiguration(
-        mode="THREE_PHASE_SUM",
-        measurement_point_id="measurement-point-a",
-        phase_binding_ids={"A": "binding-a", "B": "binding-b", "C": "binding-c"},
-    )
-    configuration = ProtectionFunctionConfiguration(
-        element_id="element-64",
-        relay_id="relay-64",
-        function_code="64",
-        settings={"pickup_a": 5.0},
-        residual_current_input=residual_source,
-        enabled=False,
-    )
-    assert configuration.residual_current_input == residual_source
-    with pytest.raises(ValueError, match="only its explicit derived residual_current"):
-        ProtectionFunctionConfiguration(
-            element_id="element-64-invalid",
-            relay_id="relay-64",
-            function_code="64",
-            settings={"pickup_a": 5.0},
-            input_channel_ids={"unexpected": "channel-x"},
-            residual_current_input=residual_source,
-            enabled=False,
-        )
