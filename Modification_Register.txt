@@ -21722,3 +21722,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Explicit statuses distinguish comparable, provenance/impedance mismatch, missing winding evidence and ineligible execution; withheld deltas are not serialized as zero. One-sided winding evidence retains transformer/winding identity.
 - Expanded archive comparison projection with side-specific electrode and return-segment evidence under each winding. Added source-only CSV regression coverage for comparable and mismatched provenance cases. Tests remain unexecuted.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated on PR #1696 foundation branch only; no main merge.
+
+
+### 2026-12-18 / SLD-39 — Transformer earth-return structural comparison
+- Extended winding comparison to report structural status independently from operating-point deltas: winding identity, grounding-electrode configuration, ordered return-path topology, and return-path source/impedance configuration are classified separately.
+- Electrode changes, return-segment additions/removals/reordering/endpoints, and return-path provenance/impedance changes suppress operating-value deltas. A delta remains available only for eligible executions with reconciled evidence and an identical physical/configuration basis.
+- JSON comparison records expose the structural flags and operating-values-comparable decision; CSV winding summaries expose the same fields; Study projection distinguishes structural changes from operating-point deltas.
+- Added source-only regressions for electrode configuration changes, return topology changes, return impedance changes and unchanged-basis operating-point changes. Tests remain unexecuted.
+- No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated on PR #1696 foundation branch only; no main merge.
