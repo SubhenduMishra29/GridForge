@@ -233,3 +233,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - `Application` and `RevisionService` now distinguish any Core equipment deletion from a conductive topology change. Project history/model revision, topology revision, validation invalidation, and semantic Network/Topology events use the appropriate boundary.
 - SLD reconciliation removes/orphans the deleted equipment companion for every typed delete. Line/Cable keep their dedicated branch lead reconciliation.
 - Added source regression matrix for all equipment delete capabilities and an actual connected-Bus delete/undo/redo Application journey. Added reconnect → save → close → reopen route/identity regression. Tests not executed; live Qt interaction remains open.
+
+
+### SLD Workbench cross-region interaction source coverage
+- Project Explorer and Inspector now have a shared-selection Qt regression covering tree selection → SelectionManager → Application read model → Inspector, plus reverse selection projection back into the tree.
+- Existing source regressions cover Tool Shelf search and canonical action routing, CanvasComposition shared scene/controller/selection/snap services, and Inspector read-model/command apply behavior.
+- Source only; no tests/imports/CI/runtime/GUI checks executed. Pointer interaction, visual layout and end-to-end GUI acceptance remain open.
