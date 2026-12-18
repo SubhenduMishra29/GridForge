@@ -1944,3 +1944,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Added Application-level source regressions for source and target endpoint replacement, preserving the unaffected endpoint, canonical connection identity, route bends/mode/ownership, and undo/redo.
 - Added failure injection at SLD companion reconciliation to require Core endpoint rollback, unchanged SLD route/identity and no history entry.
 - Existing UI reconnect tests cover exact Bus/terminal snap resolution and fail-closed ambiguous hits. Full interactive preview/commit acceptance remains open.
+
+
+### SLD-42 follow-up — pairwise Bus topology journeys
+- Engineer Journey source coverage now includes Bus–Breaker–Bus, Bus–Disconnector–Bus and Bus–Transformer–Bus series insertion; Bus–Line–Bus and Bus–Cable–Bus branch replacement; and first/middle/last route-segment insertion geometry.
+- Each Application journey asserts canonical Core topology and persistent SLD companion identities, including undo/redo source expectations. These tests are authored but not executed.
+- Remaining gaps include reverse endpoint permutations, multi-phase and multi-device feeders, CT first/middle/last insertion, complete PT/CVT shunt and secondary instrumentation circuits, explicit grounding/bonding variants, persistence round-trip and interactive GUI acceptance.
