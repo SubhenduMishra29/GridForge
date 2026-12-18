@@ -142,6 +142,14 @@ def _type_from_name(name: str) -> type:
         raise ValueError(f"Unsupported persisted Control signal type {name!r}.") from exc
 
 
+def _matches_expected_type(value: Any, expected_type: type | tuple[type, ...]) -> bool:
+    """Apply the declared Python type contract without bool-as-number leakage."""
+    expected = expected_type if isinstance(expected_type, tuple) else (expected_type,)
+    if isinstance(value, bool) and bool not in expected and any(item in (int, float) for item in expected):
+        return False
+    return isinstance(value, expected_type)
+
+
 @dataclass(frozen=True, slots=True)
 class ControlSignalMapping:
     """Immutable canonical mapping owned by the Application layer."""
@@ -347,7 +355,8 @@ class ControlSignalMapping:
                 # can reach Control evaluation or command dispatch.
                 diagnostics.append(
                     f"Unable to read signal '{source.signal}' from "
-                    f"{source.element_type}:{source.object_id}: "
+                    f"{source.element_type}:{source.object_id} for destination "
+                    f"{destination.control_id}:{destination.component_id}.{destination.input_name}: "
                     f"{type(exc).__name__}: {exc}"
                 )
                 continue
@@ -506,9 +515,13 @@ class ControlSignalMapping:
             # interlock input will therefore fail closed as missing.
             quality[binding]=signal_quality
             if signal_quality is not ControlSignalQuality.VALID:
-                diagnostics.append(f"Signal '{source.signal}' on {source.element_type}:{source.object_id} has quality {signal_quality.value}.")
+                diagnostics.append(
+                    f"Signal '{source.signal}' on {source.element_type}:{source.object_id} "
+                    f"mapped to {destination.control_id}:{destination.component_id}.{destination.input_name} "
+                    f"has quality {signal_quality.value}."
+                )
                 continue
-            if source.expected_type is not None and not isinstance(value, source.expected_type):
+            if source.expected_type is not None and not _matches_expected_type(value, source.expected_type):
                 expected = source.expected_type
                 expected_name = (
                     ", ".join(item.__name__ for item in expected)
@@ -517,6 +530,7 @@ class ControlSignalMapping:
                 )
                 diagnostics.append(
                     f"Signal '{source.signal}' on {source.element_type}:{source.object_id} "
+                    f"mapped to {destination.control_id}:{destination.component_id}.{destination.input_name} "
                     f"has type {type(value).__name__}; expected {expected_name}."
                 )
                 continue
