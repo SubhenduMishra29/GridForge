@@ -8,7 +8,9 @@ from core.application.ct_commissioning import (
     CTCommissioningEvidenceApplicationService,
     CTCommissioningEvidenceCommandHandler,
 )
+from core.application.application import Application
 from core.application.command import Command
+from core.application.command_manager import CommandManager
 from core.application.project import ProjectContext
 from core.model.bus import Bus
 from core.network import Network
@@ -177,3 +179,36 @@ def test_project_package_round_trips_ct_commissioning_evidence(tmp_path):
 
     assert loaded.context.project_id == "project-a"
     assert loaded.ct_commissioning_evidence == (record,)
+
+
+
+def test_application_project_history_undoes_and_redoes_ct_evidence():
+    manager = CTCommissioningEvidenceManager()
+    handler = CTCommissioningEvidenceCommandHandler(
+        manager, lambda: ("project-a", 0)
+    )
+    command_manager = CommandManager(
+        context=object(),
+        handlers=handler.handlers(),
+    )
+    application = Application(command_manager=command_manager)
+    service = CTCommissioningEvidenceApplicationService(
+        manager,
+        execute=application.execute,
+        scope_provider=lambda: ("project-a", 0),
+    )
+    record = evidence()
+
+    result = service.record(record)
+    assert result.success
+    assert manager.export_records() == (record,)
+    assert application.can_undo_project() is True
+
+    undone = application.undo_project()
+    assert undone is not None and undone.success
+    assert manager.export_records() == ()
+    assert application.can_redo_project() is True
+
+    redone = application.redo_project()
+    assert redone is not None and redone.success
+    assert manager.export_records() == (record,)
