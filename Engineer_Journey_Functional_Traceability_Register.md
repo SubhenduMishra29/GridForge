@@ -2020,3 +2020,10 @@ This contribution is code hardening and integration against the latest fetched #
 - This creates a Core-owned representation for a non-Bus electrical intermediate node without reusing Junction as an electrical model or creating an ElectricalObject masquerading as a node.
 - Status: PRIMITIVE IMPLEMENTED; series-instrument incidence/cardinality, endpoint-to-node attachment mapping, CT/PT/CVT builder integration, topology/solver projection, transactional insertion, deletion dependencies, save/reopen and undo/redo remain NOT IMPLEMENTED / NOT ACCEPTED. The Application fail-closed guard remains.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+
+### SLD-46 CT/PT/CVT Network membership invalidates topology (2026-12-18)
+- Network membership changes for CurrentTransformer, PotentialTransformer and CapacitiveVoltageTransformer now invalidate the derived topology snapshot on both add and remove.
+- This ensures topology rebuild observes current in-service instrument membership and applies the existing primary-pair completeness/same-Bus safeguards rather than leaving a stale snapshot after instrumentation lifecycle changes.
+- This is lifecycle invalidation only. Intermediate series-node identity, stacked insertion, solver projection, save/reopen and undo/redo acceptance remain outstanding. Application fail-closed guard remains active.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
