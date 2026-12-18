@@ -22074,3 +22074,9 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - `SLDService._validate_insertion_geometry` now rejects a selected route segment whose endpoints are identical. A zero-length segment has no unique insertion direction and must not be accepted as a valid first, middle or last feeder segment.
 - Non-degenerate segment projection and the existing route snapshot, terminal-anchor and route-split contracts are unchanged. This is a fail-closed geometry guard, not acceptance of all CT insertion positions.
 - Source-only change; no tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+
+### SLD multi-instrument feeder — persisted insertion ancestry consistency (2026-12-18)
+- Before nested equipment insertion, `SLDService.reconcile_insertion` now rejects persisted insertion metadata when a present depth does not equal the ordered lineage length, or when a present immediate-parent identity does not equal the lineage's final ancestor.
+- This is a fail-closed consistency check on SLD presentation provenance. It does not change Core electrical topology, authorize stacked CT/PT/CVT primary paths, or claim multi-instrument interactive acceptance.
+- Legacy connections without an ordered lineage retain the existing migration/normalization path. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
