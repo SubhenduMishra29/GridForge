@@ -21754,3 +21754,8 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Added source-only contract coverage for the primary/secondary role matrix and explicit rejection of measurement-secondary ordinary Simple Wire paths.
 - The matrix is a source-reconciled contract inventory, not a claim that every GUI journey or every pairwise topology has been accepted. Open pairwise/runtime/GUI/electrical validation gaps are retained in the matrix.
 - Tests/imports/CI/workflows/runtime/GUI/numerical checks were not executed.
+
+
+### SLD-42 follow-up — Core connection matrix API
+- Added immutable Core API `EndpointCompatibility.connection_matrix()` as a read-only projection of the same terminal-domain policy used by Core Simple Wire validation, including Bus/primary/secondary/signal admissibility and explicit grounding edge rules.
+- Added source-only assertions that the public Core matrix is immutable and exposes the relevant Breaker, Disconnector, Transformer, CT, PT, CVT, Line, Cable and grounding contracts.
