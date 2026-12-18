@@ -1323,7 +1323,9 @@ class LogicEngine:
         self._raise_if_cancelled(cancellation_event)
         self._validate_all_graph_contracts()
         previous_states, previous_signals, previous_time = self.states(), self._signal_snapshot(), self._last_evaluation_time
-        try: result = self._evaluate_pass(time=time, external_inputs=external, iteration=1, cancellation_event=cancellation_event) if self._mode is LogicEvaluationMode.SINGLE_PASS else self._evaluate_propagated(time=time, external_inputs=external, cancellation_event=cancellation_event)
+        try:
+            result = self._evaluate_pass(time=time, external_inputs=external, iteration=1, cancellation_event=cancellation_event) if self._mode is LogicEvaluationMode.SINGLE_PASS else self._evaluate_propagated(time=time, external_inputs=external, cancellation_event=cancellation_event)
+            self._raise_if_cancelled(cancellation_event)
         except Exception:
             self._states = {k: dict(v) for k,v in previous_states.items()}; self._signals = {k: dict(v) for k,v in previous_signals.items()}; self._last_evaluation_time = previous_time
             raise
@@ -1345,7 +1347,9 @@ class LogicEngine:
         if self._last_evaluation_time is not None and time < self._last_evaluation_time: raise LogicEvaluationError(f"Logic evaluation time cannot move backwards from {self._last_evaluation_time} to {time}.")
         external = self._normalize_external_inputs(external_inputs); self._raise_if_cancelled(cancellation_event); self._validate_all_graph_contracts()
         previous_states, previous_signals, previous_time = self.states(), self._signal_snapshot(), self._last_evaluation_time
-        try: result = self._evaluate_pass(time=time, external_inputs=external, iteration=1, cancellation_event=cancellation_event)
+        try:
+            result = self._evaluate_pass(time=time, external_inputs=external, iteration=1, cancellation_event=cancellation_event)
+            self._raise_if_cancelled(cancellation_event)
         except Exception:
             self._states = {k: dict(v) for k,v in previous_states.items()}; self._signals = {k: dict(v) for k,v in previous_signals.items()}; self._last_evaluation_time = previous_time; raise
         self._last_evaluation_time = time
