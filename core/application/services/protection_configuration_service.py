@@ -25,6 +25,7 @@ from core.network.topology_endpoint_reference import TopologyEndpointReference
 from core.network.network import Network
 from core.measurement.measurement_channel import MeasurementChannel, MeasurementPhase, MeasurementQuality, MeasurementSignalType
 from core.protection.factory import ProtectionFactory
+from core.protection.earth_fault_64 import ANSI64Settings, ANSI64REFSettings
 from core.protection.differential import (
     DifferentialCurrentSample,
     DifferentialProtectionEvaluationReport,
@@ -281,9 +282,33 @@ class ProtectionConfigurationService:
     ) -> None:
         if not isinstance(configuration.settings, Mapping): raise TypeError("Protection configuration settings must be a mapping.")
         spec = get_protection_function(configuration.function_code)
-        if spec.status is not ProtectionFunctionStatus.IMPLEMENTED or spec.implementation is None:
-            raise DomainError(code="PROTECTION_FUNCTION_NOT_IMPLEMENTED", message=f"Protection function is not implemented: {configuration.function_code}", details={"function_code": configuration.function_code})
-        ProtectionFactory._build_settings(spec.implementation, configuration.settings)
+        code = str(configuration.function_code).strip().upper()
+        if code in {"64", "64REF"}:
+            if configuration.enabled:
+                raise DomainError(
+                    code="PROTECTION_PARTIAL_FUNCTION_NOT_ACTIVATION_READY",
+                    message=f"ANSI {code} is a partial foundation and cannot be enabled for protection execution.",
+                    details={"element_id": configuration.element_id, "function_code": code},
+                )
+            try:
+                if code == "64":
+                    ANSI64Settings(**dict(configuration.settings))
+                    if configuration.residual_current_input is None:
+                        raise ValueError("ANSI 64 requires an explicit residual_current_input source contract.")
+                else:
+                    ANSI64REFSettings(**dict(configuration.settings))
+                    if configuration.residual_current_input is not None:
+                        raise ValueError("ANSI 64REF requires separate phase-residual and neutral-current channels, not a derived residual source.")
+            except (TypeError, ValueError) as exc:
+                raise DomainError(
+                    code="PROTECTION_PARTIAL_FUNCTION_CONFIGURATION_INVALID",
+                    message=f"ANSI {code} configuration is invalid.",
+                    details={"element_id": configuration.element_id, "diagnostic": str(exc)},
+                ) from exc
+        else:
+            if spec.status is not ProtectionFunctionStatus.IMPLEMENTED or spec.implementation is None:
+                raise DomainError(code="PROTECTION_FUNCTION_NOT_IMPLEMENTED", message=f"Protection function is not implemented: {configuration.function_code}", details={"function_code": configuration.function_code})
+            ProtectionFactory._build_settings(spec.implementation, configuration.settings)
         for name, channel_id in configuration.input_channel_ids.items():
             if not isinstance(name, str) or not name.strip() or not isinstance(channel_id, str) or not channel_id.strip(): raise ValueError("Protection input channel names and IDs must be non-empty strings.")
         active_channels = channels
