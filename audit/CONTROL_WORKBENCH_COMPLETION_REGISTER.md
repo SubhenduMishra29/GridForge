@@ -192,3 +192,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Operator navigation uses the corrected project-scoped resolver and canonical Control selection path; matched input names and source identities are presented after a unique target is selected.
 - CTL-19 status: IMPLEMENTED—UNACCEPTED. Runtime/GUI engineer-journey acceptance remains deferred. CTL-20 persistence, CTL-21 undo/redo, CTL-22 reset/restart and CTL-23 full journey remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-20 — Control persistence source reconciliation (2026-12-18)
+
+- The active PR #1696 branch already persists and restores the project-owned ControlConfiguration and ControlSignalMapping through ProjectPersistenceService and Application bootstrap. No duplicate persistence implementation was introduced.
+- ControlConfiguration includes program/rungs/components/configuration/connections/dependencies, action bindings, interlocks, dynamic associations and feedback bindings; signal mapping preserves source/destination and typed contracts.
+- Project activation/save paths retain project ownership and mapping snapshots. CTL-20 status: IMPLEMENTED—UNACCEPTED; save/reopen identity acceptance remains deferred. CTL-21..23 remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
