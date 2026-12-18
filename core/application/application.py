@@ -6799,11 +6799,21 @@ class Application:
             "model.delete_capacitive_voltage_transformer",
             "model.create_potential_transformer",
             "model.delete_potential_transformer",
+            "model.delete_pt",
             "model.create_relay",
             "model.delete_relay",
             "network.commit_draft",
         }
-        if command_type not in in_place_equipment_commands | recompose_commands:
+        if command_type == "sld.delete_selection_batch":
+            batch_child_types = {
+                str(child.command_type)
+                for child in tuple(command.payload.get("commands", ()))
+            }
+            affected_recomposition_types = batch_child_types & recompose_commands
+            if not affected_recomposition_types:
+                return None
+            command_type = sorted(affected_recomposition_types)[0]
+        elif command_type not in in_place_equipment_commands | recompose_commands:
             return None
 
         configuration_service = getattr(self, "protection_configuration_service", None)
