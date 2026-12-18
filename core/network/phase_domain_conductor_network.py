@@ -51,6 +51,51 @@ def _impedance(value: complex) -> complex:
     return result
 
 
+def _require_current_topology_snapshot(network: object, supplied: object, *, consumer: str):
+    """Reject dirty, stale, or foreign topology before conductor projection."""
+    from .topology_snapshot import TopologySnapshot
+
+    if not isinstance(supplied, TopologySnapshot):
+        raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
+    if getattr(network, "topology_dirty", True):
+        raise ValueError(
+            f"{consumer} cannot use a supplied topology snapshot while the Network topology is dirty; "
+            "rebuild the captured Network topology first."
+        )
+    canonical = getattr(network, "topology_snapshot", None)
+    if not isinstance(canonical, TopologySnapshot):
+        raise ValueError(
+            f"{consumer} requires the captured Network's canonical TopologySnapshot; "
+            "the Network has no valid current topology."
+        )
+    provenance_fields = (
+        ("project_id", supplied.project_id, canonical.project_id),
+        ("activation_generation", supplied.activation_generation, canonical.activation_generation),
+        ("topology_revision", supplied.topology_revision, canonical.topology_revision),
+    )
+    for name, actual, expected in provenance_fields:
+        if actual != expected:
+            raise ValueError(
+                f"{consumer} topology provenance mismatch for {name}: "
+                f"supplied={actual!r}, Network={expected!r}."
+            )
+    content_fields = (
+        ("bus_ids", supplied.bus_ids, canonical.bus_ids),
+        ("bus_adjacency", dict(supplied.bus_adjacency), dict(canonical.bus_adjacency)),
+        ("equipment_bus_attachments", supplied.equipment_bus_attachments, canonical.equipment_bus_attachments),
+        ("conductive_edges", supplied.conductive_edges, canonical.conductive_edges),
+        ("instrument_primary_paths", supplied.instrument_primary_paths, canonical.instrument_primary_paths),
+        ("islands", supplied.islands, canonical.islands),
+    )
+    for name, actual, expected in content_fields:
+        if actual != expected:
+            raise ValueError(
+                f"{consumer} topology content mismatch for {name}; "
+                "the supplied snapshot does not describe the captured Network."
+            )
+    return canonical
+
+
 @dataclass(frozen=True, slots=True)
 class PhaseDomainConductorNode:
     """One electrical node for one explicitly identified physical conductor."""
@@ -533,8 +578,11 @@ def build_phase_domain_conductor_network_from_sld(
 
     if network is None or not hasattr(network, "get_by_identity"):
         raise TypeError("An authoritative Network is required.")
-    if not isinstance(topology_snapshot, TopologySnapshot):
-        raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
+    topology_snapshot = _require_current_topology_snapshot(
+        network,
+        topology_snapshot,
+        consumer="Phase-domain conductor graph",
+    )
 
     # CT/PT/CVT primary paths are not yet projected into this graph. Refuse
     # to publish a seemingly complete conductor network while an active
@@ -1164,8 +1212,11 @@ def build_single_terminal_equipment_conductor_nodes(
 
     if network is None or not callable(getattr(network, "get_by_identity", None)):
         raise TypeError("An authoritative Network is required.")
-    if not isinstance(topology_snapshot, TopologySnapshot):
-        raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
+    topology_snapshot = _require_current_topology_snapshot(
+        network,
+        topology_snapshot,
+        consumer="Single-terminal conductor projection",
+    )
     if not isinstance(conductor_roles_by_equipment, Mapping):
         raise TypeError("conductor_roles_by_equipment must be an explicit mapping.")
 
