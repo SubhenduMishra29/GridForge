@@ -104,6 +104,7 @@ from core.protection.runtime import ProtectionRuntime
 from core.protection.input_contracts import APPLICATION_MEASUREMENT_SNAPSHOT_AUTHORITY, validate_protection_input_contracts, validate_directional_context, validate_sample_representation, input_contract_for, normalize_protection_input_unit
 from core.measurement.measurement_channel import MeasurementQuality, MeasurementValidity
 from math import isfinite
+from time import monotonic
 from pathlib import Path
 from .services.control_service import ControlApplicationService
 from .services.validation_service import ValidationService
@@ -239,6 +240,16 @@ class Application:
         # configuration, not a live execution session.
         self._control_clock_scope: tuple[str, int, int] | None = None
         self._control_simulation_time = 0.0
+        # Scheduling policy and deadlines are Application-owned. The UI may
+        # poll this state, but it does not choose cycle deadlines or advance time.
+        self._control_scheduler_state = "stopped"
+        self._control_scheduler_scope: tuple[str, int, int] | None = None
+        self._control_scheduler_step = 0.0
+        self._control_scheduler_period = 0.0
+        self._control_scheduler_next_due: float | None = None
+        self._control_scheduler_remaining = 0.0
+        self._control_scheduler_error: str | None = None
+        self._control_scheduler_cycle_in_flight = False
         if control_service is not None:
             self._control_engine = ControlEngine(control_service.program.engine, control_service.configuration)
             self._control_cycle = ControlCycleService(
@@ -6484,6 +6495,152 @@ class Application:
                 activation_generation=lifecycle.activation_generation,
             )
 
+    def _control_scheduler_snapshot_unlocked(self) -> Mapping[str, Any]:
+        return MappingProxyType({
+            "state": self._control_scheduler_state,
+            "time_step": self._control_scheduler_step,
+            "period_seconds": self._control_scheduler_period,
+            "next_due_in": (
+                max(0.0, self._control_scheduler_next_due - monotonic())
+                if self._control_scheduler_next_due is not None else None
+            ),
+            "error": self._control_scheduler_error,
+            "project_id": (
+                self._control_scheduler_scope[0]
+                if self._control_scheduler_scope is not None else None
+            ),
+            "activation_generation": (
+                self._control_scheduler_scope[1]
+                if self._control_scheduler_scope is not None else None
+            ),
+        })
+
+    @property
+    def control_scheduler_snapshot(self) -> Mapping[str, Any]:
+        """Return detached status for the active Application-owned cycle scheduler."""
+        with self._execution_lock:
+            return self._control_scheduler_snapshot_unlocked()
+
+    def start_control_scheduler(
+        self, *, time_step: float, period_seconds: float
+    ) -> Mapping[str, Any]:
+        """Start periodic Control stepping; the caller only supplies policy values."""
+        for name, value in (("time_step", time_step), ("period_seconds", period_seconds)):
+            if (
+                isinstance(value, bool) or not isinstance(value, (int, float))
+                or not isfinite(value) or value <= 0.0
+            ):
+                raise ValueError(f"Control scheduler {name} must be finite and positive.")
+        with self._execution_lock:
+            if self._control_scheduler_state == "running":
+                raise RuntimeError(
+                    "Manual Control stepping is unavailable while the periodic scheduler is running."
+                )
+            current_time = self.control_simulation_time
+            if current_time is None:
+                raise RuntimeError("Control scheduling requires an active project runtime.")
+            if self._control_scheduler_state in {"running", "paused"}:
+                raise RuntimeError(
+                    f"Control scheduler is already {self._control_scheduler_state}."
+                )
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            assert context is not None
+            self._control_scheduler_scope = (
+                context.project_id, lifecycle.activation_generation,
+                id(self.control_service.configuration),
+            )
+            self._control_scheduler_step = float(time_step)
+            self._control_scheduler_period = float(period_seconds)
+            self._control_scheduler_next_due = monotonic()
+            self._control_scheduler_remaining = 0.0
+            self._control_scheduler_error = None
+            self._control_scheduler_state = "running"
+            return self._control_scheduler_snapshot_unlocked()
+
+    def pause_control_scheduler(self) -> Mapping[str, Any]:
+        with self._execution_lock:
+            if self._control_scheduler_state != "running":
+                raise RuntimeError("Only a running Control scheduler can be paused.")
+            due = self._control_scheduler_next_due
+            self._control_scheduler_remaining = (
+                max(0.0, due - monotonic()) if due is not None else 0.0
+            )
+            self._control_scheduler_next_due = None
+            self._control_scheduler_state = "paused"
+            return self._control_scheduler_snapshot_unlocked()
+
+    def resume_control_scheduler(self) -> Mapping[str, Any]:
+        with self._execution_lock:
+            if self._control_scheduler_state != "paused":
+                raise RuntimeError("Only a paused Control scheduler can be resumed.")
+            self._assert_control_scheduler_scope_unlocked()
+            self._control_scheduler_next_due = monotonic() + self._control_scheduler_remaining
+            self._control_scheduler_remaining = 0.0
+            self._control_scheduler_state = "running"
+            return self._control_scheduler_snapshot_unlocked()
+
+    def _assert_control_scheduler_scope_unlocked(self) -> None:
+        lifecycle = self.project_lifecycle
+        context = lifecycle.context
+        current = (
+            context.project_id, lifecycle.activation_generation,
+            id(self.control_service.configuration),
+        ) if context is not None and lifecycle.has_project and lifecycle.state == "ACTIVE" else None
+        if current is None or current != self._control_scheduler_scope:
+            self._control_scheduler_state = "stopped"
+            self._control_scheduler_next_due = None
+            self._control_scheduler_remaining = 0.0
+            self._control_scheduler_error = (
+                "Control scheduler stopped because the active project/runtime changed."
+            )
+            raise RuntimeError(self._control_scheduler_error)
+
+    def stop_control_scheduler(self) -> Mapping[str, Any]:
+        with self._execution_lock:
+            if self._control_scheduler_cycle_in_flight:
+                raise RuntimeError("Cannot stop Control scheduler during an executing cycle.")
+            self._control_scheduler_state = "stopped"
+            self._control_scheduler_next_due = None
+            self._control_scheduler_remaining = 0.0
+            self._control_scheduler_error = None
+            return self._control_scheduler_snapshot_unlocked()
+
+    def poll_control_scheduler(self) -> ControlCycleResult | None:
+        """Execute at most one due cycle; the Application owns cadence and overlap fencing.
+
+        UI timers may call this as a lightweight wake-up. Deadlines, simulation
+        stepping, project scope and the single-cycle gate remain here.
+        """
+        with self._execution_lock:
+            if self._control_scheduler_state != "running":
+                return None
+            self._assert_control_scheduler_scope_unlocked()
+            due = self._control_scheduler_next_due
+            if due is None or monotonic() < due:
+                return None
+            if self._control_scheduler_cycle_in_flight:
+                return None
+            self._control_scheduler_cycle_in_flight = True
+            try:
+                result = self.execute_control_cycle(
+                    simulation_time=self._control_simulation_time + self._control_scheduler_step
+                )
+            except Exception as exc:
+                self._control_scheduler_state = "failed"
+                self._control_scheduler_next_due = None
+                self._control_scheduler_error = (
+                    f"{type(exc).__name__}: {str(exc).strip() or 'Control cycle failed.'}"
+                )
+                raise
+            else:
+                # Skip missed wall-clock periods instead of replaying a burst of
+                # stale cycles after a slow evaluation or a blocked UI thread.
+                self._control_scheduler_next_due = monotonic() + self._control_scheduler_period
+                return result
+            finally:
+                self._control_scheduler_cycle_in_flight = False
+
     def advance_control_cycle(
         self,
         *,
@@ -8840,6 +8997,11 @@ class Application:
                 raise RuntimeError("ControlEngine activation generation is stale for the active project.")
             scope = self._project_scope_metadata()
             engine.reset()
+            self._control_scheduler_state = "stopped"
+            self._control_scheduler_next_due = None
+            self._control_scheduler_remaining = 0.0
+            self._control_scheduler_error = None
+            self._control_scheduler_scope = None
             self._control_clock_scope = (
                 active_context.project_id,
                 lifecycle.activation_generation,
