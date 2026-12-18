@@ -190,9 +190,32 @@ def control_component_configuration(component: Any) -> dict[str, Any]:
 def supported_control_component_types() -> tuple[str, ...]:
     return tuple(sorted(CONTROL_COMPONENT_CAPABILITIES))
 
+def control_component_capability_matrix() -> tuple[Mapping[str, Any], ...]:
+    """Return a detached matrix of Core ports, configuration and lifecycle support."""
+    rows = []
+    for component_type in supported_control_component_types():
+        capability = CONTROL_COMPONENT_CAPABILITIES[component_type]
+        inputs, outputs = capability.port_contract()
+        rows.append(MappingProxyType({
+            "component_type": capability.component_type,
+            "persistence_type": capability.persistence_type,
+            "core_factory": capability.factory.__name__,
+            "inputs": tuple((port.name, port.value_type) for port in inputs),
+            "outputs": tuple((port.name, port.value_type) for port in outputs),
+            "configuration": capability.configuration_contract(),
+            "execution_supported": capability.execution_supported,
+            "persistence_supported": capability.persistence_supported,
+            "palette_available": capability.palette_available,
+            "presentation_key": capability.presentation_key,
+            "inspector_editor": capability.inspector_editor,
+            "commissioning_required": capability.commissioning_required,
+        }))
+    return tuple(rows)
+
 __all__ = [
     "ControlPortCapability", "ControlComponentCapability",
     "CONTROL_COMPONENT_CAPABILITIES", "control_component_capability",
     "create_control_component", "control_component_configuration",
     "supported_control_component_types",
+    "control_component_capability_matrix",
 ]
