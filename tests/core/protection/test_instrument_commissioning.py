@@ -2,7 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.model import EndpointReference, EquipmentType\nfrom core.measurement.measurement_channel import MeasurementPhase, MeasurementSignalType\nfrom core.protection.instrument_commissioning import ProtectionInstrumentCommissioning\nfrom core.protection.protection_measurement_binding import ProtectionMeasurementBinding
+from core.model import EndpointReference, EquipmentType
+from core.measurement.measurement_channel import MeasurementPhase, MeasurementSignalType
+from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+from core.protection.protection_measurement_binding import ProtectionMeasurementBinding
 
 
 def _record(**overrides):
