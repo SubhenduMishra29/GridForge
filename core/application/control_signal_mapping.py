@@ -486,6 +486,12 @@ class ControlSignalMapping:
                 # The resolver has already normalized and validated the source
                 # quality. Preserve the source marker separately for diagnostics.
                 interlock_envelope["source_quality"] = interlock_envelope.get("quality")
+                interlock_envelope["source_identity"] = (
+                    source.domain,
+                    source.element_type,
+                    source.object_id,
+                    source.signal,
+                )
                 interlock_envelope["quality"] = signal_quality.value
                 interlock_inputs.setdefault(destination.control_id, {})[destination.input_name] = interlock_envelope
                 value = envelope.get("value")
