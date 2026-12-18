@@ -22000,3 +22000,17 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - InstrumentPrimaryPath now allows nullable Bus IDs for CT only, retains the full component including its canonical terminal anchor, rejects identical endpoint components and mismatched Bus/attachment provenance, and keeps PT/CVT Bus requirements. Topology snapshot fingerprint schema advanced to v4.
 - Scope is topology reachability/provenance only. It does not implement the Application insertion workflow, ordered conductor route, phase-domain conductor projection, CT impedance/numerical study stamps, or remove the existing sequence/phase-domain fail-closed guards. Reconnect, delete/dependency handling, undo/redo, save/reopen and GUI acceptance remain open.
 - Source-only implementation. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
+
+
+======================================================================
+GridForge V2 — Selective integration of CT nonlinear transient model
+Date: 2026-12-18
+Source contribution: PR #1652 / issue #842
+Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
+
+- Selectively integrated the standalone Core module core/measurement/ct_saturation.py from PR #1652. It contains typed engineer-authored excitation curves, transient model parameters, primary-current samples, immutable secondary-current results, a revisioned in-memory manager, and a backward-Euler nonlinear flux-linkage engine.
+- The model requires explicit excitation-curve and secondary-circuit resistance/inductance data. No manufacturer data, CT accuracy-class-derived curve, or primary impedance is inferred.
+- This is an independent CT transient measurement-model contribution. It does not provide the missing CT primary phase-domain conductor mapping or primary series impedance required by SLD-58; the phase-domain and sequence-network fail-closed guards remain active.
+- Application command/undo integration, project-package persistence, Inspector authoring, activation lifecycle integration, and end-to-end study/relay integration remain outstanding. Do not treat manager export_models() as persistence integration.
+- Source file selectively copied; no wholesale PR merge. Tests/imports/CI, numerical reference validation, persistence round-trip, Qt runtime and GUI acceptance were not run.
+======================================================================
