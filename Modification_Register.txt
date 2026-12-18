@@ -21809,3 +21809,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - SLD element deletion reconciliation now runs for every typed deleted equipment identity, including CT/PT/CVT, switchgear, machines, auxiliaries and other registered capabilities. Line/Cable retain their specialized two-lead branch deletion reconciliation and are not reconciled twice.
 - Added a parameterized source regression over the complete `supported_equipment_delete_types()` registry, asserting Core mutation revision fencing and SLD element reconciliation. No tests/imports/CI/runtime/GUI/numerical checks executed.
 - Added a project lifecycle regression that reconnects a committed wire, saves, closes and reopens the project, then checks the canonical endpoint identities, SLD companion identity, route bends/mode/ownership and clean state. Authored only; not executed.
+
+
+### SLD-43 closeout follow-up — dependency-closed engineer delete and history (2026-12-18)
+- Extended semantic deletion preflight from the former Bus/Transformer/Breaker subset to every registered typed equipment deletion command. Canonical command identity is checked against the Core read model and shared deletion capability registry; incident Simple Wires are explicit dependencies and are removed before equipment.
+- Connected Bus delete now has an authored Application/SLDController regression for one project-scoped operation and complete undo/redo, including restoration of the same Core wire and SLD route companion.
+- Core model revision and conductive topology revision are now classified separately for selection batches. CT/PT/CVT and other non-conductive equipment deletion advances model revision and project history without falsely advancing topology revision or publishing a TopologyChanged event.
+- All deleted Core equipment identities reconcile to the SLD document. Line/Cable retain two-lead branch cleanup. Added parameterized source coverage across every supported delete capability.
+- Added reconnect → save → close → reopen source regression for canonical Core endpoints and SLD route identity/mode/ownership. Tests remain unexecuted; live GUI acceptance remains pending.
