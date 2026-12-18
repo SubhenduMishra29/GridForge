@@ -52,6 +52,7 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
         commands=(child,),
         document_id="sld-document-1",
     )
+    assert Application._selection_batch_contains_core_mutation(batch) is True
     reconciled = []
     revision_calls = []
 
