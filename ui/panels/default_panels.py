@@ -37,6 +37,7 @@ from .properties_panel import PropertiesPanel
 from .engineering_parameter_editor import EngineeringParameterEditor
 from .transformer_configuration_editor import TransformerConfigurationEditor
 from .ct_secondary_channel_editor import CTSecondaryChannelEditor
+from .ct_transient_model_editor import CTTransientModelEditor
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
 from .study_cases_panel import StudyCasesPanelWidget
 from ui.phase_domain.phase_domain_conductor_panel import PhaseDomainConductorPanel
@@ -364,6 +365,7 @@ class PropertiesPanelWidget(QWidget):
         self._engineering_editor: EngineeringParameterEditor | None = None
         self._transformer_configuration_editor = TransformerConfigurationEditor(self)
         self._ct_secondary_channel_editor = CTSecondaryChannelEditor(self)
+        self._ct_transient_model_editor = CTTransientModelEditor(self)
         self._voltage_transformer_secondary_circuit_panel = VoltageTransformerSecondaryCircuitPanel(self)
         self._phase_domain_conductor_panel = PhaseDomainConductorPanel(self)
         self._application: Any | None = None
@@ -408,6 +410,7 @@ class PropertiesPanelWidget(QWidget):
         single_layout.addLayout(self._form_layout)
         single_layout.addWidget(self._transformer_configuration_editor)
         single_layout.addWidget(self._ct_secondary_channel_editor)
+        single_layout.addWidget(self._ct_transient_model_editor)
         single_layout.addWidget(self._voltage_transformer_secondary_circuit_panel)
         single_layout.addWidget(self._phase_domain_conductor_panel)
         self._annotation_layout = QFormLayout()
@@ -513,6 +516,7 @@ class PropertiesPanelWidget(QWidget):
         self._engineering_editor = EngineeringParameterEditor(application)
         self._transformer_configuration_editor.bind_application(application)
         self._ct_secondary_channel_editor.bind_application(application)
+        self._ct_transient_model_editor.bind_application(application)
         self._ct_secondary_channel_editor.set_target(self.logical_panel.target)
         self._voltage_transformer_secondary_circuit_panel.bind_application(application)
         self._phase_domain_conductor_panel.bind_application(application)
@@ -2144,6 +2148,7 @@ class PropertiesPanelWidget(QWidget):
     def _render_projection(self, target: ProjectionState | None) -> None:
         self._transformer_configuration_editor.set_target(target)
         self._ct_secondary_channel_editor.set_target(target)
+        self._ct_transient_model_editor.set_target(target)
         self._voltage_transformer_secondary_circuit_panel.set_target(target)
         self._clear_parameter_controls()
         if target is None:
@@ -2758,6 +2763,7 @@ class PropertiesPanelWidget(QWidget):
     def _render_creation_draft(self, draft: CreationDraft) -> None:
         self._transformer_configuration_editor.set_target(None)
         self._ct_secondary_channel_editor.set_target(None)
+        self._ct_transient_model_editor.set_target(None)
         self._voltage_transformer_secondary_circuit_panel.set_target(None)
         self._clear_parameter_controls()
         assert self._form_layout is not None
@@ -3231,6 +3237,7 @@ __all__ = [
     "PropertiesPanelWidget",
     "TransformerConfigurationEditor",
     "CTSecondaryChannelEditor",
+    "CTTransientModelEditor",
     "VoltageTransformerSecondaryCircuitPanel",
     "ElementListPanelWidget",
     "MessagesPanelWidget",
