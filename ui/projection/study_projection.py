@@ -1112,6 +1112,20 @@ class StudyProjection:
                     f"  {winding.get('winding_id')}: {winding.get('status')}; "
                     f"transformer={winding.get('transformer_id')}; winding={winding.get('winding')}"
                 )
+                for side_label in ("left", "right"):
+                    source = winding.get(side_label)
+                    if not isinstance(source, Mapping):
+                        lines.append(f"    {side_label.upper()} winding evidence: MISSING")
+                        continue
+                    lines.append(f"    {side_label.upper()} physical evidence:")
+                    electrode = source.get("electrode")
+                    if isinstance(electrode, Mapping):
+                        lines.extend(_flatten_result_value(electrode, prefix=f"{side_label}.electrode"))
+                    earth_return = source.get("earth_return")
+                    if isinstance(earth_return, Mapping):
+                        lines.extend(_flatten_result_value(
+                            earth_return, prefix=f"{side_label}.earth_return",
+                        ))
                 if winding.get("basis_compatible"):
                     for field_name, label in (
                         ("electrode_current_delta_a", "electrode current delta"),
