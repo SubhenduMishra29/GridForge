@@ -211,3 +211,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - ProjectPersistenceService loads and saves both `control` and `control_signal_mapping`; Application bootstrap activates the loaded configuration/mapping and snapshots them for save with project/generation ownership checks.
 - CTL-20 is IMPLEMENTED—UNACCEPTED. Save/reopen identity acceptance remains deferred. CTL-21 undo/redo, CTL-22 reset/restart and CTL-23 full journey remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-18 — CTL-19 Inspector mapping/source focus refinement
+
+- Extended the structured diagnostic display to show the exact four-part engineering source identity.
+- After the existing Application resolver returns one unique active-project component, the workspace selects the canonical Control component and focuses exactly one project signal mapping matching the resolved component plus matched input/source identities.
+- The Inspector selects the corresponding mapping row and exact source row when present. Multiple matches remain unselected; absent mapping/source rows are reported rather than inferred.
+- CTL-19 remains IMPLEMENTED—UNACCEPTED; operator journey and interactive acceptance remain pending. No prohibited checks were run.
