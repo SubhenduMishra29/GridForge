@@ -45,6 +45,7 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
     from core.application.application import Application
     from core.application.commands.selection_commands import DeleteSelectionBatchCommand
     from core.application.transaction import Transaction
+    from core.application.revision_service import RevisionService
 
     object_id = f"{equipment_type.lower()}-delete-1"
     child = create_equipment_delete_command(equipment_type, object_id)
@@ -53,6 +54,11 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
         document_id="sld-document-1",
     )
     assert Application._selection_batch_contains_core_mutation(batch) is True
+    expected_topology_mutation = RevisionService.is_topology_command(child)
+    assert (
+        Application._selection_batch_contains_topology_mutation(batch)
+        is expected_topology_mutation
+    )
     reconciled = []
     revision_calls = []
 
@@ -63,8 +69,13 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
         def restore_state(self, state):
             revision_calls.append(("restore", state))
 
-        def record_selection_batch(self, command, *, has_core_mutation, topology_revision):
-            revision_calls.append(("selection", has_core_mutation, topology_revision))
+        def record_selection_batch(
+            self, command, *, has_core_mutation, has_topology_mutation, topology_revision
+        ):
+            revision_calls.append((
+                "selection", has_core_mutation, has_topology_mutation, topology_revision
+            ))
+        is_topology_command = staticmethod(RevisionService.is_topology_command)
 
     application = object.__new__(Application)
     application._revision_service = _RevisionService()
@@ -90,7 +101,12 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
         Transaction(),
     )
 
-    assert revision_calls == [("selection", True, 17)]
+    assert revision_calls == [(
+        "selection",
+        True,
+        expected_topology_mutation,
+        17 if expected_topology_mutation else None,
+    )]
     assert ("element", object_id) in reconciled
     if equipment_type in {"LINE", "CABLE"}:
         assert ("connection", object_id) in reconciled
