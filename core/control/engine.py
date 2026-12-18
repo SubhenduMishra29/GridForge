@@ -233,6 +233,9 @@ class ControlEngine:
                             reason=decision.reason,
                             simulation_time=context.simulation_time,
                             diagnostic=result.diagnostic,
+                            interlock_id=binding.interlock_id,
+                            interlock_input_names=result.input_names,
+                            interlock_quality=result.quality.value,
                         )
                     )
                     diagnostics.append(result.diagnostic)
