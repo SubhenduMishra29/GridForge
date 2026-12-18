@@ -22080,3 +22080,8 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Before nested equipment insertion, `SLDService.reconcile_insertion` now rejects persisted insertion metadata when a present depth does not equal the ordered lineage length, or when a present immediate-parent identity does not equal the lineage's final ancestor.
 - This is a fail-closed consistency check on SLD presentation provenance. It does not change Core electrical topology, authorize stacked CT/PT/CVT primary paths, or claim multi-instrument interactive acceptance.
 - Legacy connections without an ordered lineage retain the existing migration/normalization path. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
+
+### SLD orphaned-wire rebind — insertion ancestry validation (2026-12-18)
+- Before an authored orphaned Simple Wire is rebound to a recreated Core connection, the SLD service now validates any persisted ordered insertion lineage and checks each present root, depth and immediate-parent field for consistency.
+- Contradictory ancestry fails closed before endpoint rebinding. Legacy orphan records with no lineage, and older lineage records that omit optional metadata fields, retain compatibility; present fields must still agree.
+- Route geometry and authored presentation are preserved. This does not claim deletion/rebind/undo/redo acceptance. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
