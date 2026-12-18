@@ -12,6 +12,7 @@ from threading import Event
 
 from core.control.context import ControlExecutionContext
 from core.control.engine import ControlEngine, ControlEvaluationResult
+from core.control.logic.engine import LogicEvaluationCancelled
 
 from .control_execution import ControlExecutionResult, ControlExecutionService
 from .control_signal_mapping import ControlSignalMapping
@@ -271,6 +272,8 @@ class ControlCycleService:
         cancellation_event: Event | None = None,
     ) -> ControlCycleResult:
         """Resolve engineering inputs when configured, then evaluate and execute Control intent."""
+        if cancellation_event is not None and cancellation_event.is_set():
+            raise ControlCycleCancelled("Control cycle cancelled before signal resolution; no equipment commands were issued.")
         if self._signal_mapping is not None:
             if context is not None or external_inputs is not None:
                 raise ValueError("signal_mapping cannot be combined with context or external_inputs.")
@@ -307,17 +310,29 @@ class ControlCycleService:
         if context is not None:
             # Context owns simulation time and ordinary inputs. Do not pass
             # mutually exclusive legacy arguments alongside it.
-            evaluation = self._control_engine.evaluate(
-                context=context,
-                interlock_inputs=interlock_inputs,
-            )
+            try:
+                evaluation = self._control_engine.evaluate(
+                    context=context,
+                    interlock_inputs=interlock_inputs,
+                    cancellation_event=cancellation_event,
+                )
+            except LogicEvaluationCancelled as exc:
+                raise ControlCycleCancelled(
+                    "Control cycle cancelled during logic evaluation; no equipment commands were issued."
+                ) from exc
         else:
             # Preserve the legacy path for callers without an explicit context.
-            evaluation = self._control_engine.evaluate(
-                simulation_time=simulation_time,
-                external_inputs=external_inputs,
-                interlock_inputs=interlock_inputs,
-            )
+            try:
+                evaluation = self._control_engine.evaluate(
+                    simulation_time=simulation_time,
+                    external_inputs=external_inputs,
+                    interlock_inputs=interlock_inputs,
+                    cancellation_event=cancellation_event,
+                )
+            except LogicEvaluationCancelled as exc:
+                raise ControlCycleCancelled(
+                    "Control cycle cancelled during logic evaluation; no equipment commands were issued."
+                ) from exc
         if cancellation_event is not None and cancellation_event.is_set():
             raise ControlCycleCancelled(
                 "Control cycle cancelled before command dispatch; no equipment commands were issued."
