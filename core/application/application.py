@@ -6709,6 +6709,13 @@ class Application:
             )
             return None
 
+    @property
+    def control_scheduler_future_pending(self) -> bool:
+        """Return whether a scheduler Future is still running without taking the execution lock."""
+        with self._control_scheduler_future_lock:
+            future = self._control_scheduler_future
+            return future is not None and not future.done()
+
     def collect_control_scheduler_future(self) -> Future[ControlCycleResult | None] | None:
         """Take a completed scheduler Future without waiting for cycle execution."""
         with self._control_scheduler_future_lock:
