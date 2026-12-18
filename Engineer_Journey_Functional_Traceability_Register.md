@@ -2121,3 +2121,10 @@ This contribution is code hardening and integration against the latest fetched #
 - CT snapshot records permit a null Bus ID on an intermediate endpoint and retain the full component including the canonical instrument terminal anchor. PT/CVT shunt branches remain Bus-resolved and do not join phase/neutral Bus adjacency. Fingerprint schema is v4.
 - This is not yet an ordered conductor route or phase-domain graph. No CT primary impedance/solver equivalent has been added. Existing sequence and phase-domain preparation guards remain active and continue to reject unsupported instrument study projections. The Application stacked-CT insertion guard remains active pending complete insertion/history/persistence support.
 - Source-level only; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
+
+
+### CT transient model contribution — selective source integration (2026-12-18)
+- Integrated the standalone Core core/measurement/ct_saturation.py module from PR #1652: typed engineer-configured CT excitation points/model, timestamped primary samples, immutable secondary waveform results, revision-controlled in-memory manager, and backward-Euler nonlinear flux-linkage engine.
+- This is a separate CT secondary transient/saturation model. It does not supply CT primary series impedance, conductor-role mapping, phase-domain topology projection, or solve the SLD-58 stacked-CT topology gap. No accuracy-class or manufacturer data is inferred; engineers must provide excitation and secondary-circuit parameters.
+- Still outstanding: Application command/undo and project activation lifecycle, .gridforge persistence, Inspector authoring, study/relay integration, numerical reference validation, and full SLD insertion/persistence acceptance. Existing sequence/phase-domain guards and stacked-CT insertion guard remain active.
+- Selective source integration only; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
