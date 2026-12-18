@@ -12,6 +12,8 @@ from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
 from enum import Enum
+import csv
+import io
 import json
 import math
 from datetime import datetime, timezone
@@ -2698,6 +2700,127 @@ class StudyReadService:
             return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"Transformer earth-return comparison export is not canonical JSON: {exc}") from exc
+
+    def export_transformer_earth_return_comparison_csv(
+        self, left_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel,
+        right_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel, *,
+        project_id: str, activation_generation: int | None = None,
+        current_revision: ProjectRevision | None = None,
+    ) -> str:
+        """Export a winding-grouped, side-explicit CSV engineering comparison report."""
+        payload = json.loads(self.export_transformer_earth_return_comparison(
+            left_record_id, right_record_id, project_id=project_id,
+            activation_generation=activation_generation, current_revision=current_revision,
+        ))
+        output = io.StringIO(newline="")
+        columns = (
+            "record_type", "transformer_id", "winding", "winding_id",
+            "comparison_status", "evidence_side", "element_id", "source_reference",
+            "from_node_id", "to_node_id", "impedance_ohm", "current_a",
+            "voltage_drop_v", "voltage_drop_residual_v",
+            "current_reconciliation_residual_a", "earth_node_kcl",
+            "delta_name", "delta_value", "evidence_json",
+        )
+        writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n")
+        writer.writeheader()
+
+        def compact(value: Any) -> str:
+            return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+        def write(**values: Any) -> None:
+            writer.writerow({key: compact(value) if isinstance(value, (dict, list, tuple)) else value
+                             for key, value in values.items()})
+
+        for winding in payload["comparison"]["winding_comparisons"]:
+            transformer_id = winding.get("transformer_id")
+            winding_name = winding.get("winding")
+            winding_id = winding.get("winding_id", "")
+            status = winding.get("status", "UNKNOWN")
+            write(
+                record_type="winding_summary", transformer_id=transformer_id,
+                winding=winding_name, winding_id=winding_id,
+                comparison_status=status,
+                current_reconciliation_residual_a={
+                    "left": winding.get("left_current_residual_a"),
+                    "right": winding.get("right_current_residual_a"),
+                },
+                earth_node_kcl={
+                    "left": winding.get("left_earth_node_kcl"),
+                    "right": winding.get("right_earth_node_kcl"),
+                },
+                evidence_json=winding,
+            )
+            for side in ("left", "right"):
+                record = winding.get(side)
+                if not isinstance(record, Mapping):
+                    write(
+                        record_type="missing_winding_evidence", transformer_id=transformer_id,
+                        winding=winding_name, winding_id=winding_id,
+                        comparison_status=status, evidence_side=side,
+                    )
+                    continue
+                electrode = record.get("electrode")
+                if isinstance(electrode, Mapping):
+                    write(
+                        record_type="grounding_electrode", transformer_id=transformer_id,
+                        winding=winding_name, winding_id=winding_id,
+                        comparison_status=status, evidence_side=side,
+                        element_id=electrode.get("connection_id"),
+                        source_reference=electrode.get("source_reference"),
+                        impedance_ohm=electrode.get("impedance_ohm"),
+                        current_a=electrode.get("current_leaving_neutral_a"),
+                        voltage_drop_v=electrode.get("voltage_drop_v"),
+                        voltage_drop_residual_v=electrode.get("voltage_drop_residual_v"),
+                        evidence_json=electrode,
+                    )
+                earth_return = record.get("earth_return")
+                segments = earth_return.get("earth_return_segments", ()) if isinstance(earth_return, Mapping) else ()
+                for segment in segments:
+                    if not isinstance(segment, Mapping):
+                        continue
+                    write(
+                        record_type="earth_return_segment", transformer_id=transformer_id,
+                        winding=winding_name, winding_id=winding_id,
+                        comparison_status=status, evidence_side=side,
+                        element_id=segment.get("connection_id"),
+                        source_reference=segment.get("source_reference"),
+                        from_node_id=segment.get("from_node_id"),
+                        to_node_id=segment.get("to_node_id"),
+                        impedance_ohm=segment.get("impedance_ohm"),
+                        current_a=segment.get("current_a"),
+                        voltage_drop_v=segment.get("voltage_drop_v"),
+                        voltage_drop_residual_v=segment.get("voltage_drop_residual_v"),
+                        evidence_json=segment,
+                    )
+            for delta_name in (
+                "electrode_current_delta_a", "electrode_voltage_drop_delta_v",
+                "earth_return_voltage_drop_delta_v",
+            ):
+                if delta_name in winding:
+                    write(
+                        record_type="winding_delta", transformer_id=transformer_id,
+                        winding=winding_name, winding_id=winding_id,
+                        comparison_status=status, delta_name=delta_name,
+                        delta_value=winding.get(delta_name),
+                    )
+            for segment in winding.get("segment_deltas", ()):
+                write(
+                    record_type="segment_delta", transformer_id=transformer_id,
+                    winding=winding_name, winding_id=winding_id,
+                    comparison_status=status, element_id=segment.get("connection_id"),
+                    delta_name="current_delta_a",
+                    delta_value=segment.get("current_delta_a"),
+                    evidence_json=segment,
+                )
+                write(
+                    record_type="segment_delta", transformer_id=transformer_id,
+                    winding=winding_name, winding_id=winding_id,
+                    comparison_status=status, element_id=segment.get("connection_id"),
+                    delta_name="voltage_drop_delta_v",
+                    delta_value=segment.get("voltage_drop_delta_v"),
+                    evidence_json=segment,
+                )
+        return output.getvalue()
 
     def export_study_comparison(
         self, left_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel,
