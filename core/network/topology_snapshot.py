@@ -161,7 +161,7 @@ class InstrumentPrimaryPath:
             raise ValueError("Only in-service instrument primary paths belong in the canonical snapshot.")
 
     @property
-    def identity(self) -> tuple[str, str, str, str, str, str]:
+    def identity(self) -> tuple[str, str, str, str, str, str, str, str]:
         return (
             self.equipment_id, self.equipment_type,
             self.first_terminal_role, self.second_terminal_role,
