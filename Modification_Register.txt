@@ -22022,3 +22022,11 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - This supplies a reversible state primitive for a future Application transaction/undo journal and project-activation compensation. It does not itself register Application commands, establish project identity/generation fencing, or provide .gridforge serialization.
 - Existing configure() forward-only revision validation remains unchanged. No model parameters, manufacturer data, primary impedance, or transient simulation samples are inferred or added.
 - Source-only; no tests, imports, CI/workflows, runtime, GUI, numerical checks, or persistence round-trip executed.
+
+
+### CT transient project-package serialization contract (2026-12-18)
+- Added an explicit `LoadedProject.ct_transient_models` immutable configuration collection and the optional `ProjectPersistenceService.save(..., ct_transient_models=...)` contract.
+- Added deterministic, identity-sorted serialization/deserialization of engineer-authored CT model parameters and typed excitation-curve points. Model construction reuses Core validation; duplicate CT identities, malformed records, and unknown model fields fail closed. Transient primary/secondary sample data and simulation results are deliberately excluded.
+- Added canonical project validation support and migration defaulting to an empty CT transient model collection for existing projects.
+- This is the persistence representation/API only. The Application bootstrap save callback does not yet supply the active manager snapshot, project activation does not yet restore it, and no Application command/undo integration exists. Do not claim end-to-end .gridforge persistence or save/reopen acceptance.
+- No tests, imports, CI/workflows, runtime, GUI, numerical checks, or persistence round-trip executed.
