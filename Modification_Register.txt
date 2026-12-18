@@ -22271,3 +22271,17 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Control Workbench interlock provenance presentation
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- Control execution reports now render structured blocked-decision interlock metadata: interlock ID, exact blocking input names, signal quality and available engineering source identities (source domain, element type, object/channel ID and signal name).
+- The UI consumes immutable decision metadata; it does not parse diagnostic prose, read engineering source objects directly or perform Core/Application mutations.
+- Missing source identity is explicitly presented as unavailable rather than inferred. Blocked decisions remain blocked and are not dispatched.
+
+Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
