@@ -236,6 +236,7 @@ class ControlEngine:
                             interlock_id=binding.interlock_id,
                             interlock_input_names=result.input_names,
                             interlock_quality=result.quality.value,
+                            interlock_sources=result.source_identities,
                         )
                     )
                     diagnostics.append(result.diagnostic)
