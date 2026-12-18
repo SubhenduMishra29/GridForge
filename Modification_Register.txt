@@ -22148,3 +22148,18 @@ Phase-domain projection — fail closed on unprojected Simple Wire topology (202
 - The SLD-derived phase-domain builder now rejects a Network containing Simple Wire relationships until each endpoint is explicitly projected to physical conductor roles and segments.
 - TopologySnapshot currently reduces Simple Wire/Junction connectivity to Bus-level relationships; this builder does not yet reconstruct conductor-specific continuity from those edges. Publishing a phase graph anyway could silently omit a real connection, so the builder now reports the affected connection IDs and fails closed.
 - No topology or insertion guard was relaxed. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+
+### CT commissioning evidence — project-scoped record and lifecycle foundation (2026-12-18, reconciled to #1696 head ede609fa)
+- Added immutable Application-owned `CTCommissioningEvidence` records for CT ratio, polarity, secondary-winding resistance, burden and excitation observations. Records retain CT/project identity, observed value/unit, acceptance criteria, instrument and calibration reference, performed timestamp, operator, review disposition and project revision. Accepted/rejected dispositions require reviewer identity and review timestamp; no test outcome or manufacturer limit is inferred.
+- Added an Application command-journal service and compare-and-swap evidence manager. Commands are fenced by active project activation identity, carry a command UUID, and participate in the shared transaction undo journal. Snapshot validation prevents a command from changing unrelated evidence identities.
+- Extended canonical project persistence with deterministic evidence serialization, strict field decoding, duplicate evidence-ID rejection and project-identity validation. Project activation and rollback restore the evidence register alongside CT transient configuration; project save includes the evidence snapshot.
+- Corrected CT manager initialization ordering so the managers exist before Application services and extension-handler factories capture them.
+- Added focused contract/codec and command-boundary tests, including a full project-package save/reopen round-trip. Tests, import checks, Application undo/redo, activation rollback, CI and GUI acceptance have not yet been executed. This is a foundation only; CT/instrument inventory binding, calibration-source verification, commissioning measurement capture, approval policy and end-to-end protection provenance remain open.
+
+
+### CT commissioning evidence reconciliation refresh — 2026-12-18
+- Rebased the five-file CT commissioning evidence contribution onto the latest authoritative #1696 integration head `8528308cb6d0908b5f8aa1b37b828f22ceb0d2a4`.
+- The single upstream commit since the prior base changes only `core/application/services/sld_service.py` (orphaned Simple Wire endpoint rebind prevalidation); no file overlap with this CT commissioning contribution was found.
+- Reconciliation refresh preserves the existing CT commissioning implementation and tests without importing or overwriting the upstream SLD service correction. Tests remain unexecuted; no runtime or CI acceptance is claimed.
