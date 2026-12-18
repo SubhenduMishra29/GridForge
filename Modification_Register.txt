@@ -22202,3 +22202,18 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Interactive acceptance, stop/pause responsiveness during a long synchronous cycle, and hardware/real-time timing remain unverified.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Post-dispatch authenticated Control readback fence
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- MeasurementChannelService now exposes `trusted_time()` from its configured trusted clock/domain; it does not accept caller-supplied clock labels as authority.
+- ControlCycleResult carries an optional immutable post-dispatch time fence and trusted timestamp domain. Application captures this fence only when feedback bindings are configured and a trusted MeasurementChannel clock is available. If the clock is unavailable, the cycle still completes but physical acknowledgement remains disabled.
+- ControlFeedbackEvaluator now rejects readback samples whose timestamp is not strictly later than cycle completion, or whose timestamp domain differs from the trusted post-dispatch domain. A retained pre-command sample can no longer satisfy the configured postcondition and be reported as an acknowledgement.
+- ControlWorkspace adds an explicit Evaluate Readback action for the latest cycle. It only evaluates bindings for successfully executed decisions, reports stale/unavailable/untrusted outcomes separately, and never equates Application dispatch with physical acknowledgement. Feedback is not auto-evaluated at cycle completion; operators can evaluate after a newer measurement sample arrives.
+- Corrected and source-inspected the Control cycle presentation handoff so periodic and manual cycles share one non-recursive report path.
+
+Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
