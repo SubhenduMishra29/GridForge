@@ -191,3 +191,73 @@ def test_earth_return_csv_report_withholds_deltas_and_keeps_both_provenance_side
     assert not any(row["record_type"] == "winding_delta" for row in rows)
     electrode_rows = [row for row in rows if row["record_type"] == "grounding_electrode"]
     assert {row["source_reference"] for row in electrode_rows} == {"LEFT", "RIGHT"}
+
+
+
+def test_earth_return_comparison_classifies_electrode_configuration_change_separately():
+    left = {"transformer_earth_return": {"TX1:HV": _record(source="TX1", impedance=2.0)}}
+    changed = _record(source="TX1-ALT", impedance=3.0)
+    right = {"transformer_earth_return": {"TX1:HV": changed}}
+
+    (comparison,) = _transformer_earth_return_comparison(left, right)
+
+    assert comparison["configuration_status"] == "ELECTRODE_CONFIGURATION_CHANGED"
+    assert comparison["electrode_configuration_changed"] is True
+    assert comparison["return_topology_changed"] is False
+    assert comparison["operating_values_comparable"] is False
+    assert "electrode_current_delta_a" not in comparison
+
+
+def test_earth_return_comparison_classifies_return_topology_changes_and_withholds_deltas():
+    left_record = _record()
+    right_record = _record()
+    right_record["earth_return"]["earth_return_segments"] = (
+        {
+            "connection_id": "TX1-HV-RETURN-2",
+            "source_reference": "TX1",
+            "from_node_id": "TX1-HV-EARTH",
+            "to_node_id": "GRID-EARTH",
+            "impedance_ohm": 0.5,
+            "current_a": 12.0,
+            "voltage_drop_v": 6.0,
+            "voltage_drop_residual_v": 0.0,
+        },
+    )
+    left = {"transformer_earth_return": {"TX1:HV": left_record}}
+    right = {"transformer_earth_return": {"TX1:HV": right_record}}
+
+    (comparison,) = _transformer_earth_return_comparison(left, right)
+
+    assert comparison["configuration_status"] == "RETURN_TOPOLOGY_CHANGED"
+    assert comparison["return_topology_changed"] is True
+    assert comparison["operating_values_comparable"] is False
+    assert "electrode_current_delta_a" not in comparison
+
+
+def test_earth_return_comparison_identifies_return_impedance_change_without_calling_it_topology():
+    left_record = _record()
+    right_record = _record()
+    right_record["earth_return"]["earth_return_segments"][0]["impedance_ohm"] = 0.75
+    left = {"transformer_earth_return": {"TX1:HV": left_record}}
+    right = {"transformer_earth_return": {"TX1:HV": right_record}}
+
+    (comparison,) = _transformer_earth_return_comparison(left, right)
+
+    assert comparison["configuration_status"] == "RETURN_PATH_CONFIGURATION_CHANGED"
+    assert comparison["return_topology_changed"] is False
+    assert comparison["return_path_configuration_changed"] is True
+    assert comparison["operating_values_comparable"] is False
+    assert "electrode_current_delta_a" not in comparison
+
+
+def test_earth_return_comparison_keeps_operating_delta_when_only_reconciled_values_change():
+    left = {"transformer_earth_return": {"TX1:HV": _record(current=10.0, voltage=20.0)}}
+    right = {"transformer_earth_return": {"TX1:HV": _record(current=12.0, voltage=24.0)}}
+
+    (comparison,) = _transformer_earth_return_comparison(left, right)
+
+    assert comparison["configuration_status"] == "BASE_COMPATIBLE"
+    assert comparison["operating_values_comparable"] is True
+    assert comparison["electrode_configuration_changed"] is False
+    assert comparison["return_topology_changed"] is False
+    assert comparison["electrode_current_delta_a"] == 2.0
