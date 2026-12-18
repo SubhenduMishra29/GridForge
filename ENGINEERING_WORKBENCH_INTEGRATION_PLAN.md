@@ -174,3 +174,12 @@ Rules:
 ## 8. Change log
 
 - 2026-12-14: Initial integrated SLD/Control/Protection/Studies behavior, cross-discipline contracts, parallel ownership and delivery sequence recorded for both implementation workspaces.
+
+
+## SLD-43 to SLD-45 implementation reconciliation — 2026-12-18
+
+- **SLD-43:** committed and DraftNetwork reconnect paths already provide canonical endpoint selection, stale-context rejection and route/opposite-end preservation. The deletion path was hardened: attached engineer-owned SLD connections are now explicit deletion-batch children; node removal no longer silently cascades those connections; bootstrap preflight enforces dependency closure. Core-backed connections continue through Core/Application ownership.
+- **SLD-44:** package serialization and existing regressions cover Core equipment/terminal ownership and SLD node, endpoint, transform and route state. Controller replacement/load reconciliation now resets only transient local-view dirtiness while preserving each replacement document's persistent modified state.
+- **SLD-45:** main composition now requires populated Tool Shelf, Explorer, Canvas, Inspector and Diagnostics regions before SLD workspace activation. Existing canonical ToolDefinition/UIActionRouter, CanvasComposition/SLDController, Application read-model Inspector and Messages diagnostic navigation are preserved.
+- Source-only regressions and fetch-back verification are authored. No tests, imports, CI, runtime, GUI or numerical checks were executed. PR #1696 remains Draft.
+- **Still pending:** interactive endpoint reconnect and route preview/commit; end-to-end deletion/rollback and undo/redo; repeated local GUI save/reopen with real equipment identities; four-region visual acceptance; project/revision/save chrome, command/equipment search, accessibility and full engineer-journey acceptance.
