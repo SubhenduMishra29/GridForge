@@ -1,5 +1,7 @@
 """Regression coverage for the shared semantic equipment-delete capability registry."""
 
+import pytest
+
 from core.application.commands.equipment_deletion import (
     create_equipment_delete_command,
     supports_equipment_delete,
