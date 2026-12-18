@@ -20,6 +20,7 @@ from core.application.commands.model_commands import CreateBusCommand
 from core.application.commands.model_commands import (
     CreateLineCommand, CreateCableCommand, DeleteLineCommand, DeleteCableCommand,
 )
+from core.application.commands.committed_branch_replacement_commands import ReplaceCommittedSimpleWireCommand
 from core.model.endpoint_reference import EndpointReference
 from core.model.line import Line
 from core.model.cable import Cable
@@ -1859,3 +1860,81 @@ def test_committed_wire_reconnect_rolls_back_core_when_sld_endpoint_reconciliati
     assert presentation_connection.route.points == bends
     assert application.undo_count() == 0
     assert application.redo_count() == 0
+
+
+@pytest.mark.parametrize(
+    ("branch_kind", "branch_id", "parameters"),
+    (
+        ("line", "LINE-BUS-BUS", {"resistance_ohm": 0.12, "reactance_ohm": 0.24}),
+        ("cable", "CABLE-BUS-BUS", {"length_km": 0.8, "r1_ohm_per_km": 0.08, "x1_ohm_per_km": 0.16}),
+    ),
+    ids=("bus-line-bus", "bus-cable-bus"),
+)
+def test_bus_branch_bus_replacement_is_core_and_sld_atomic(
+    branch_kind, branch_id, parameters
+):
+    application, document = _application()
+    network = application.project_lifecycle.network
+    application.execute(CreateBusCommand(
+        bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+        voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="sld-bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="sld-bus-2", equipment_id="bus-2", element_type="BUS", x=200.0, y=0.0,
+    ))
+
+    endpoint_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
+    application.execute(CreateSimpleWireConnectionCommand(
+        connection_id="wire-bus-branch-bus",
+        endpoint_a=endpoint_a,
+        endpoint_b=endpoint_b,
+        presentation_route={
+            "routing_mode": "orthogonal",
+            "ownership": "engineer",
+            "points": [[100.0, 0.0], [100.0, 60.0]],
+        },
+    ))
+    application.clear_history()
+
+    result = application.execute(ReplaceCommittedSimpleWireCommand(
+        connection_id="wire-bus-branch-bus",
+        endpoint_a=endpoint_a,
+        endpoint_b=endpoint_b,
+        branch_kind=branch_kind,
+        branch_id=branch_id,
+        parameters=parameters,
+        name=f"{branch_kind.title()} between buses",
+    ))
+
+    assert result.success
+    assert not network.connectivity.contains("wire-bus-branch-bus")
+    branch = network.get_by_identity(branch_id)
+    assert branch.id == branch_id
+    assert branch.endpoint_from is not None
+    assert branch.endpoint_to is not None
+    assert application._sld_service._audit_committed_branch_presentations(
+        network, (document,)
+    ) == ()
+
+    branch_node = document.model.get_node(f"sld-branch-{branch_id}")
+    assert branch_node.equipment_id == branch_id
+    assert document.model.has_connection(f"sld-branch-{branch_id}-from")
+    assert document.model.has_connection(f"sld-branch-{branch_id}-to")
+
+    application.undo()
+    assert network.connectivity.contains("wire-bus-branch-bus")
+    with pytest.raises(KeyError):
+        network.get_by_identity(branch_id)
+    assert document.model.has_connection("sld-wire-wire-bus-branch-bus")
+    assert not document.model.has_node(f"sld-branch-{branch_id}")
+
+    application.redo()
+    assert not network.connectivity.contains("wire-bus-branch-bus")
+    assert network.get_by_identity(branch_id).id == branch_id
+    assert application._sld_service._audit_committed_branch_presentations(
+        network, (document,)
+    ) == ()
