@@ -2195,3 +2195,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Orphaned authored Simple Wire presentations now undergo insertion-lineage consistency checks before rebinding to a recreated Core connection. A present ordered lineage must be well-formed and unique; any present root, depth or immediate-parent metadata must agree with it.
 - The guard runs before endpoint mutation and retains legacy compatibility when ancestry metadata is absent. Existing route/presentation restoration and endpoint-identity checks remain unchanged.
 - This is a source-level fail-closed safeguard only. Explicit dependency handling, remaining feeder connectivity, full deletion undo/redo and save/reopen engineer journeys remain unaccepted. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### Four-region workbench — Project Explorer selection authority lifecycle (2026-12-18)
+- Project Explorer selection binding is now idempotent, validates both selection mutation and snapshot APIs, detaches the previous manager's signal before replacement, and hydrates the tree from the current canonical selection.
+- Explicit unbinding disconnects the selection observer and clears stale tree highlighting under a feedback-suppression guard. This addresses stale/duplicate selection observers during workbench composition replacement.
+- Canvas-to-explorer-to-inspector synchronization and complete four-region interaction remain subject to integrated GUI acceptance. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
