@@ -1910,3 +1910,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Traceability now distinguishes physically matched winding records, diagnostic archive-key pairing after physical identity drift, one-sided additions/removals and duplicate-identity ambiguity.
 - JSON, CSV and Study projection retain the same evidence disposition and archive-key provenance; ambiguous/one-sided records remain non-comparable and produce no numeric deltas.
 - Regression source covers mixed one-sided and ambiguous archive evidence. Execution and GUI acceptance remain pending; no tests/imports/CI/runtime/numerical checks executed.
+
+
+### SLD-42 — Electrical connection and insertion reconciliation
+- Added a consolidated connection/insertion matrix covering Bus-Bus, Bus-to-primary-terminal, primary-terminal pairs, series switching/transformer/CT insertion, PT/CVT shunt attachment, Line/Cable branch endpoints, measurement-secondary isolation and explicit grounding/earth-return paths.
+- Matrix distinguishes direct Simple Wire topology from equipment insertion, branch asset creation and phase-domain grounding; no implicit transformer winding coupling, CT secondary wire, PT/CVT secondary wire or equipotential earth path is authorized.
+- Added source-only role/domain regressions for Breaker, Disconnector, Transformer, CT, PT, CVT, Line and Cable, including secondary-domain rejection.
+- Functional completeness remains pending for each pairwise electrical combination and GUI engineer journey. No tests/imports/CI/runtime/GUI/numerical checks executed.
