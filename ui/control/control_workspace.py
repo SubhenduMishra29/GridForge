@@ -312,8 +312,8 @@ class ControlWorkspace(QWidget):
         self._scheduler_pause_button.setEnabled(running)
         self._scheduler_resume_button.setEnabled(paused)
         self._scheduler_stop_button.setEnabled(running or paused or state == "failed" or manual_running)
-        self._cycle_time_input.setEnabled(not (running or paused))
-        self._cycle_period_input.setEnabled(not (running or paused))
+        self._cycle_time_input.setEnabled(not (running or paused or manual_running))
+        self._cycle_period_input.setEnabled(not (running or paused or manual_running))
 
     def _start_scheduler(self) -> None:
         try:
@@ -362,19 +362,36 @@ class ControlWorkspace(QWidget):
         self._scheduler_timer.stop()
         if manual_future is not None:
             self._manual_cycle_future = None
-            if manual_running:
+            try:
+                result = manual_future.result()
+            except (ApplicationError, RuntimeError, ValueError) as exc:
+                self._execution_report.setPlainText(
+                    f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
+                )
+                self._status.set_status(
+                    "Manual Control cycle stopped before evaluation commit."
+                    if manual_running else f"Manual Control cycle failed: {exc}"
+                )
+            else:
+                self._present_cycle_result(result)
+                self._status.set_status(
+                    "Stop arrived after evaluation commit; the active Control cycle completed atomically."
+                    if manual_running else "Manual Control cycle completed."
+                )
+        else:
+            scheduled_future = self._application.collect_control_scheduler_future()
+            if scheduled_future is not None:
                 try:
-                    result = manual_future.result()
+                    result = scheduled_future.result()
                 except (ApplicationError, RuntimeError, ValueError) as exc:
                     self._execution_report.setPlainText(
-                        f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
+                        f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
                     )
-                    self._status.set_status("Manual Control cycle stopped before evaluation commit.")
                 else:
-                    self._present_cycle_result(result)
-                    self._status.set_status("Stop arrived after evaluation commit; the active Control cycle completed atomically.")
+                    if result is not None:
+                        self._present_cycle_result(result)
         self._refresh_scheduler_controls(str(snapshot["state"]))
-        if not manual_running:
+        if not manual_running and manual_future is None:
             self._status.set_status("Control scheduler stopped.")
 
     def _poll_scheduler(self) -> None:
@@ -614,8 +631,8 @@ class ControlWorkspace(QWidget):
 
     def _execute_cycle(self) -> None:
         """Submit one manual cycle to the Application-owned worker."""
-        if self._manual_cycle_future is not None and not self._manual_cycle_future.done():
-            self._status.set_status("A manual Control cycle is already in flight.")
+        if self._manual_cycle_future is not None:
+            self._status.set_status("The previous manual Control cycle result is still awaiting presentation.")
             return
         try:
             time_step = float(self._cycle_time_input.text().strip())
