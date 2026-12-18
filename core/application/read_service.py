@@ -901,7 +901,7 @@ def _transformer_earth_return_comparison(
     # For remaining records, a shared storage key is useful only as a diagnostic
     # pairing. If its physical identity changed, the result is explicitly withheld.
     right_by_key: dict[Any, list[int]] = {}
-    for index in unmatched_right:
+    for index in unmatched_right - ambiguous_right:
         right_by_key.setdefault(right_items[index][0], []).append(index)
     for left_index in sorted(unmatched_left - ambiguous_left):
         left_key, left_record = left_items[left_index]
