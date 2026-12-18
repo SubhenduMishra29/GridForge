@@ -11,7 +11,7 @@ from core.model.endpoint_reference import EndpointReference
 from .connectivity import ConnectivityResolver
 from .electrical_boundary import ElectricalBoundaryResolver,ElectricalBoundaryType,EndpointCompatibilityError,conduction_state
 from .electrical_boundary import EndpointCompatibility
-from .topology_snapshot import ConductiveEdge,EquipmentBusAttachment,TopologySnapshot
+from .topology_snapshot import ConductiveEdge,EquipmentBusAttachment,InstrumentPrimaryPath,TopologySnapshot
 class TopologyManager:
     """Build and expose topology through the Network-owned lifecycle only.
 
@@ -104,25 +104,42 @@ class TopologyManager:
                 graph.setdefault(bus_b,set()).add(bus_a)
                 adjacency[bus_a.id].add(bus_b.id)
                 adjacency[bus_b.id].add(bus_a.id)
-        # CTs have four terminals, but only P1/P2 form the primary series path.
-        # S1/S2 are measurement interfaces and must never enter power topology.
-        for ct in self._registered_equipment():
-            if not isinstance(ct, CurrentTransformer) or not getattr(ct, "in_service", True):
+        # CT/PT/CVT primary terminals form explicit series boundaries.
+        # Secondary measurement terminals never enter the power topology.
+        primary_pairs = (
+            (CurrentTransformer, ("P1", "P2")),
+            (PT, ("primary_a", "primary_b")),
+            (CVT, ("H1", "H2")),
+        )
+        for instrument in self._registered_equipment():
+            roles = next(
+                (pair for instrument_type, pair in primary_pairs if isinstance(instrument, instrument_type)),
+                None,
+            )
+            if roles is None or not getattr(instrument, "in_service", True):
                 continue
-            primary = {t.role: t for t in getattr(ct, "terminals", ()) if t.owner is ct}
-            if set(("P1", "P2")) - set(primary):
-                raise EndpointCompatibilityError(f"CurrentTransformer '{ct.id}' must expose primary terminals P1 and P2.")
-            primary_refs = tuple(self._reference_for_terminal(ct, role) for role in ("P1", "P2"))
-            resolved = tuple(boundary.resolve(ref) for ref in primary_refs)
+            resolved = tuple(
+                boundary.resolve(self._reference_for_terminal(instrument, role))
+                for role in roles
+            )
             if any(item.attached_bus_id is None for item in resolved):
-                raise EndpointCompatibilityError(f"In-service CurrentTransformer '{ct.id}' has an unresolved primary terminal.")
+                raise EndpointCompatibilityError(
+                    f"In-service {type(instrument).__name__} '{instrument.id}' has an unresolved primary terminal."
+                )
             bus_a = self.network.get_by_identity(resolved[0].attached_bus_id)
             bus_b = self.network.get_by_identity(resolved[1].attached_bus_id)
-            if bus_a in active_buses and bus_b in active_buses and bus_a is not bus_b:
-                graph.setdefault(bus_a, set()).add(bus_b)
-                graph.setdefault(bus_b, set()).add(bus_a)
-                adjacency[bus_a.id].add(bus_b.id)
-                adjacency[bus_b.id].add(bus_a.id)
+            if bus_a not in active_buses or bus_b not in active_buses:
+                raise EndpointCompatibilityError(
+                    f"In-service {type(instrument).__name__} '{instrument.id}' primary terminals resolve outside the active Bus set."
+                )
+            if bus_a is bus_b:
+                raise EndpointCompatibilityError(
+                    f"{type(instrument).__name__} '{instrument.id}' primary terminals resolve to the same Bus."
+                )
+            graph.setdefault(bus_a, set()).add(bus_b)
+            graph.setdefault(bus_b, set()).add(bus_a)
+            adjacency[bus_a.id].add(bus_b.id)
+            adjacency[bus_b.id].add(bus_a.id)
         # Primary instrumentation is a series electrical boundary, not a
         # shunt that may collapse onto one Bus. Validate the canonical primary
         # terminal pair at the Core topology boundary as well as in the
@@ -272,16 +289,72 @@ class TopologyManager:
                     )
                 )
         return tuple(sorted(out, key=lambda edge: edge.edge_identity))
-    def _make_snapshot(self,adjacency,attachments,resolver):
-        buses=tuple(sorted(adjacency));remaining=set(buses);islands=[]
+    def _make_snapshot(self, adjacency, attachments, resolver):
+        buses = tuple(sorted(adjacency))
+        remaining = set(buses)
+        islands = []
         while remaining:
-            start=min(remaining);part={start};q=[start]
-            while q:
-                cur=q.pop(0)
-                for n in sorted(adjacency[cur]):
-                    if n not in part:part.add(n);q.append(n)
-            remaining-=part;islands.append(tuple(sorted(part)))
-        return TopologySnapshot(str(getattr(self.network,"project_id","UNSCOPED")),int(getattr(self.network,"activation_generation",1)),self.network.state.topology_revision,buses,{k:tuple(sorted(v)) for k,v in adjacency.items()},attachments,self._conductive_edges(resolver),tuple(islands))
+            start = min(remaining)
+            part = {start}
+            queue = [start]
+            while queue:
+                current = queue.pop(0)
+                for neighbour in sorted(adjacency[current]):
+                    if neighbour not in part:
+                        part.add(neighbour)
+                        queue.append(neighbour)
+            remaining -= part
+            islands.append(tuple(sorted(part)))
+
+        attachment_by_terminal = {
+            (item.equipment_id, item.terminal_role): item
+            for item in attachments
+        }
+        primary_pairs = (
+            (CurrentTransformer, "ct", ("P1", "P2")),
+            (PT, "pt", ("primary_a", "primary_b")),
+            (CVT, "cvt", ("H1", "H2")),
+        )
+        instrument_paths = []
+        for instrument in self._registered_equipment():
+            contract = next(
+                (item for item in primary_pairs if isinstance(instrument, item[0])),
+                None,
+            )
+            if contract is None or not getattr(instrument, "in_service", True):
+                continue
+            _, equipment_type, roles = contract
+            endpoints = tuple(
+                attachment_by_terminal.get((str(instrument.id), role))
+                for role in roles
+            )
+            if any(item is None for item in endpoints):
+                raise EndpointCompatibilityError(
+                    f"In-service {type(instrument).__name__} '{instrument.id}' "
+                    "has no complete canonical primary path in the topology attachments."
+                )
+            instrument_paths.append(
+                InstrumentPrimaryPath(
+                    equipment_id=str(instrument.id),
+                    equipment_type=equipment_type,
+                    first_terminal_role=roles[0],
+                    second_terminal_role=roles[1],
+                    first_bus_id=endpoints[0].bus_id,
+                    second_bus_id=endpoints[1].bus_id,
+                )
+            )
+
+        return TopologySnapshot(
+            project_id=str(getattr(self.network, "project_id", "UNSCOPED")),
+            activation_generation=int(getattr(self.network, "activation_generation", 1)),
+            topology_revision=self.network.state.topology_revision,
+            bus_ids=buses,
+            bus_adjacency={key: tuple(sorted(value)) for key, value in adjacency.items()},
+            equipment_bus_attachments=attachments,
+            conductive_edges=self._conductive_edges(resolver),
+            islands=tuple(islands),
+            instrument_primary_paths=tuple(sorted(instrument_paths, key=lambda item: item.identity)),
+        )
     def invalidate(self):self._graph={};self._edges={};self._snapshot=None
     def _ensure_built(self):
         if self.network.state.topology_dirty or self._snapshot is None:self.network.rebuild_topology()
