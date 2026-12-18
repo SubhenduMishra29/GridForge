@@ -653,11 +653,10 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._commission_status.setText("Select a persisted binding.")
             return
         endpoint = binding.source_endpoint_reference
-        if str(endpoint.get("kind", "")).strip().lower() != "terminal":
+        endpoint_kind = str(endpoint.get("kind", "")).strip().lower()
+        if endpoint_kind not in {"terminal", "bus"}:
             self._commission.setEnabled(False)
-            self._commission_status.setText(
-                "Commissioning requires an explicit equipment terminal endpoint; Bus attachment bindings are not accepted by this commissioning record."
-            )
+            self._commission_status.setText("Commissioning requires an explicit terminal or Bus attachment endpoint.")
             return
         instrument = self._network_elements.get(str(binding.instrument_id))
         instrument_type = self._instrument_kind(instrument) if instrument is not None else None
@@ -702,8 +701,9 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._commission_status.setText("Select a current persisted binding.")
             return
         endpoint = binding.source_endpoint_reference
-        if str(endpoint.get("kind", "")).strip().lower() != "terminal":
-            self._commission_status.setText("Commissioning requires a terminal-backed binding.")
+        endpoint_kind = str(endpoint.get("kind", "")).strip().lower()
+        if endpoint_kind not in {"terminal", "bus"}:
+            self._commission_status.setText("Commissioning requires a terminal or Bus attachment binding.")
             return
         instrument = self._network_elements.get(str(binding.instrument_id))
         instrument_type = self._instrument_kind(instrument) if instrument is not None else None
@@ -734,7 +734,11 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 polarity_convention=self._commission_polarity.currentText(),
                 phase_or_sequence=str(binding.phase_or_sequence),
                 terminal_id=str(endpoint.get("object_id", "")),
-                terminal_role=str(endpoint.get("terminal_role", "")),
+                terminal_role=(
+                    f"BUS_ATTACHMENT:{endpoint.get('attachment_id', '')}"
+                    if endpoint_kind == "bus"
+                    else str(endpoint.get("terminal_role", ""))
+                ),
                 commissioning_revision=self._commission_revision.text().strip(),
                 metadata={"source": "ProtectionMeasurementBindingEditor"},
             )
