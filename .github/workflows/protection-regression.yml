@@ -1,0 +1,56 @@
+name: Protection regression verification
+
+on:
+  pull_request:
+    branches:
+      - main
+      - ui-rebuild/engineering-workbench-foundation
+    paths:
+      - "core/protection/**"
+      - "core/application/**"
+      - "tests/core/protection/**"
+      - ".github/workflows/protection-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  protection-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install GridForge development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install pytest
+
+      - name: Compile changed Application integration modules
+        run: |
+          python -m py_compile \
+            core/application/application.py \
+            core/application/commands/__init__.py \
+            core/application/commands/protection_configuration_commands.py \
+            core/application/protection_configuration_handlers.py \
+            core/application/services/protection_configuration_service.py \
+            core/application/instrumentation_wiring_endpoint_resolver.py \
+            core/application/protection_dependency.py
+
+      - name: Compile protection package
+        run: python -m compileall -q core/protection
+
+      - name: Run protection contract and commissioning regressions
+        run: |
+          python -m pytest -q \
+            tests/core/protection/test_protection_function_contracts.py \
+            tests/core/protection/test_instrument_commissioning.py \
+            tests/core/protection/test_generator_advanced_foundations.py
