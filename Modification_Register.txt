@@ -21795,3 +21795,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Switching insertion journeys now explicitly register A/B/C phase-domain Bus attachment nodes on both ends before inserting Breaker or Disconnector. This matches the existing fail-closed insertion contract: endpoint roles must be equal and explicit; a plain Bus/Simple Wire never implies ABC.
 - Breaker, Disconnector and Transformer series insertion source journeys are parameterized across first, middle and last route segments, asserting Core terminal ownership, two replacement connections, SLD companion replacement and undo/redo.
 - Line/Cable branch journeys and route-prefix/suffix split coverage remain in the same SLD-42 acceptance set. Tests remain unexecuted.
+
+
+### SLD-42 production correction — explicit Bus attachment conductor reuse
+- Corrected `build_phase_domain_conductor_network_from_sld()` to index explicit Bus-conductor nodes by the exact `(bus_id, attachment_id, conductor_role)` identity before deriving branch terminal paths.
+- Branch-derived phase-domain construction now reuses the explicit Bus attachment node instead of creating a duplicate electrical vertex. Conflicting explicit nodes claiming the same Bus attachment/role are rejected.
+- Added source-only regressions for exact-node reuse and duplicate-claim rejection. This supports explicit Bus phase inventory required by Bus–Breaker–Bus and Bus–Disconnector–Bus insertion without inferring conductor roles.
+- No tests/imports/CI/runtime/GUI/numerical checks executed.
