@@ -318,8 +318,10 @@ class ReversePowerRelay(_TimedGeneratorRelay):
             return self.no_operation(reason="ANSI 32 function, relay or static supervision is not operational.", timestamp=timestamp)
         try:
             source = self.get_input(self.ACTIVE_POWER_INPUT)
-            if str(source.unit).strip().upper() != "W" or getattr(source.signal_type, "value", None) != "POWER" or getattr(source.phase, "value", None) != "THREE_PHASE":
-                raise ValueError("ANSI 32 requires a signed THREE_PHASE POWER channel in watts.")
+            power_unit = str(source.unit).strip().upper()
+            power_factors = {"W": 1.0, "KW": 1_000.0, "MW": 1_000_000.0}
+            if power_unit not in power_factors or getattr(source.signal_type, "value", None) != "POWER" or getattr(source.phase, "value", None) != "THREE_PHASE":
+                raise ValueError("ANSI 32 requires a signed THREE_PHASE POWER channel in W, kW or MW.")
             _validate_terminal(
                 source, generator_id=self._settings_32.generator_id,
                 terminal_id=self._settings_32.terminal_id,
@@ -329,7 +331,8 @@ class ReversePowerRelay(_TimedGeneratorRelay):
                 name="active power",
             )
             sample = _read_sample(source, context, name="active power")
-            power_pu = sample.value / self._settings_32.rated_active_power_w
+            active_power_w = sample.value * power_factors[power_unit]
+            power_pu = active_power_w / self._settings_32.rated_active_power_w
             if not math.isfinite(power_pu):
                 raise ValueError("ANSI 32 per-unit active power is non-finite.")
             status, elapsed = self._advance(
@@ -348,7 +351,9 @@ class ReversePowerRelay(_TimedGeneratorRelay):
                 metadata={"input": self.ACTIVE_POWER_INPUT, "operating_enabled": False},
             )
         metadata = {
-            "active_power_w": sample.value,
+            "active_power_w": active_power_w,
+            "active_power_source_value": sample.value,
+            "active_power_source_unit": power_unit,
             "rated_active_power_w": self._settings_32.rated_active_power_w,
             "active_power_pu": power_pu,
             "reverse_power_pickup_pu": self._settings_32.pickup_pu,
