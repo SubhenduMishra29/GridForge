@@ -2128,3 +2128,10 @@ This contribution is code hardening and integration against the latest fetched #
 - This is a separate CT secondary transient/saturation model. It does not supply CT primary series impedance, conductor-role mapping, phase-domain topology projection, or solve the SLD-58 stacked-CT topology gap. No accuracy-class or manufacturer data is inferred; engineers must provide excitation and secondary-circuit parameters.
 - Still outstanding: Application command/undo and project activation lifecycle, .gridforge persistence, Inspector authoring, study/relay integration, numerical reference validation, and full SLD insertion/persistence acceptance. Existing sequence/phase-domain guards and stacked-CT insertion guard remain active.
 - Selective source integration only; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
+
+
+### CT transient model — reversible configuration snapshot primitive (2026-12-18)
+- Added CTTransientModelManager.restore_models(expected_current, replacement) as an atomic compare-and-swap boundary over the complete immutable configuration set.
+- Type/identity validation occurs before mutation; the manager lock protects the full expected-state comparison and replacement. A stale expected snapshot is rejected rather than overwriting newer model configuration. Forward configure() revision sequencing is unchanged.
+- This is a Core manager primitive for later Application transaction compensation and undo/redo integration, not an Application command or project-persistence implementation.
+- Project activation identity/generation fencing, command registration, canonical .gridforge serialization/deserialization, Inspector authoring, and study/relay integration remain outstanding. No tests, imports, CI/workflows, runtime, GUI, numerical checks, or persistence round-trip executed.
