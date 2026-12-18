@@ -5496,6 +5496,7 @@ class Application:
             "model.delete_capacitive_voltage_transformer",
             "model.create_potential_transformer",
             "model.delete_potential_transformer",
+            "model.delete_pt",
             "model.create_relay",
             "model.delete_relay",
         }
