@@ -880,24 +880,30 @@ def _transformer_earth_return_comparison(
         identity = physical_identity(record)
         if identity is not None:
             right_by_identity.setdefault(identity, []).append(index)
-    for identity in sorted(set(left_by_identity) & set(right_by_identity), key=repr):
-        left_matches, right_matches = left_by_identity[identity], right_by_identity[identity]
-        if len(left_matches) != 1 or len(right_matches) != 1:
+    ambiguous_left: set[int] = set()
+    ambiguous_right: set[int] = set()
+    for identity in set(left_by_identity) | set(right_by_identity):
+        left_matches = left_by_identity.get(identity, ())
+        right_matches = right_by_identity.get(identity, ())
+        if len(left_matches) > 1 or len(right_matches) > 1:
+            ambiguous_left.update(left_matches)
+            ambiguous_right.update(right_matches)
             continue
-        left_index, right_index = left_matches[0], right_matches[0]
-        pairs.append((
-            left_items[left_index][0], left_items[left_index][1],
-            right_items[right_index][0], right_items[right_index][1], None,
-        ))
-        unmatched_left.discard(left_index)
-        unmatched_right.discard(right_index)
+        if len(left_matches) == 1 and len(right_matches) == 1:
+            left_index, right_index = left_matches[0], right_matches[0]
+            pairs.append((
+                left_items[left_index][0], left_items[left_index][1],
+                right_items[right_index][0], right_items[right_index][1], None,
+            ))
+            unmatched_left.discard(left_index)
+            unmatched_right.discard(right_index)
 
     # For remaining records, a shared storage key is useful only as a diagnostic
     # pairing. If its physical identity changed, the result is explicitly withheld.
     right_by_key: dict[Any, list[int]] = {}
     for index in unmatched_right:
         right_by_key.setdefault(right_items[index][0], []).append(index)
-    for left_index in sorted(unmatched_left):
+    for left_index in sorted(unmatched_left - ambiguous_left):
         left_key, left_record = left_items[left_index]
         candidates = right_by_key.get(left_key, ())
         if len(candidates) == 1:
@@ -910,10 +916,12 @@ def _transformer_earth_return_comparison(
 
     for index in sorted(unmatched_left):
         key, record = left_items[index]
-        pairs.append((key, record, None, None, "WINDING_REMOVED"))
+        status = "AMBIGUOUS_WINDING_IDENTITY" if index in ambiguous_left else "WINDING_REMOVED"
+        pairs.append((key, record, None, None, status))
     for index in sorted(unmatched_right):
         key, record = right_items[index]
-        pairs.append((None, None, key, record, "WINDING_ADDED"))
+        status = "AMBIGUOUS_WINDING_IDENTITY" if index in ambiguous_right else "WINDING_ADDED"
+        pairs.append((None, None, key, record, status))
 
     comparisons: list[Mapping[str, Any]] = []
     for left_key, left, right_key, right, one_sided_status in sorted(
@@ -970,8 +978,6 @@ def _transformer_earth_return_comparison(
         return_topology_right = segment_topology(right_segments)
         return_configuration_left = segment_configuration(left_segments)
         return_configuration_right = segment_configuration(right_segments)
-        winding_basis_left = tuple(get(left, field) for field in identity_fields)
-        winding_basis_right = tuple(get(right, field) for field in identity_fields)
         winding_identity_compatible = (
             physical_identity(left) is not None
             and physical_identity(left) == physical_identity(right)
