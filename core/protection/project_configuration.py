@@ -368,6 +368,92 @@ class DifferentialProtectionSchemeConfiguration:
 
 
 @dataclass(frozen=True, slots=True)
+class ProtectionZoneConfiguration:
+    """Project-scoped protection boundary and its explicit relay/measurement membership."""
+
+    zone_id: str
+    project_id: str
+    protected_object_type: str
+    protected_object_id: str
+    relay_ids: tuple[str, ...]
+    protection_element_ids: tuple[str, ...]
+    measurement_binding_ids: tuple[str, ...]
+    topology_revision: int
+    trip_target_ids: tuple[str, ...] = ()
+    enabled: bool = False
+    commissioned: bool = False
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for name in ("zone_id", "project_id", "protected_object_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        object_type = str(self.protected_object_type).strip().lower()
+        if not object_type or object_type != self.protected_object_type:
+            raise ValueError("protected_object_type must be canonical lowercase text.")
+        object.__setattr__(self, "protected_object_type", object_type)
+        for name in ("relay_ids", "protection_element_ids", "measurement_binding_ids", "trip_target_ids"):
+            values = tuple(getattr(self, name))
+            if any(not isinstance(value, str) or not value.strip() or value != value.strip() for value in values):
+                raise ValueError(f"{name} must contain canonical non-empty identities.")
+            if len(set(values)) != len(values):
+                raise ValueError(f"{name} cannot contain duplicate identities.")
+            object.__setattr__(self, name, values)
+        if not self.relay_ids or not self.protection_element_ids:
+            raise ValueError("A protection zone requires at least one relay and one configured protection element.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        if not isinstance(self.enabled, bool) or not isinstance(self.commissioned, bool):
+            raise TypeError("enabled and commissioned must be booleans.")
+        if self.enabled and (not self.commissioned or not self.measurement_binding_ids):
+            raise ValueError("A protection zone cannot be enabled before commissioning with measurement boundaries.")
+        if not isinstance(self.metadata, Mapping):
+            raise TypeError("metadata must be a mapping.")
+        detached = _thaw_value(self.metadata)
+        try:
+            json.dumps(detached, sort_keys=True, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Protection zone metadata must be finite JSON data: {exc}") from exc
+        object.__setattr__(self, "metadata", _freeze_value(detached))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "zone_id": self.zone_id,
+            "project_id": self.project_id,
+            "protected_object_type": self.protected_object_type,
+            "protected_object_id": self.protected_object_id,
+            "relay_ids": list(self.relay_ids),
+            "protection_element_ids": list(self.protection_element_ids),
+            "measurement_binding_ids": list(self.measurement_binding_ids),
+            "topology_revision": self.topology_revision,
+            "trip_target_ids": list(self.trip_target_ids),
+            "enabled": self.enabled,
+            "commissioned": self.commissioned,
+            "metadata": _thaw_value(self.metadata),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ProtectionZoneConfiguration":
+        if not isinstance(data, Mapping):
+            raise TypeError("protection zone configuration must be a mapping.")
+        return cls(
+            zone_id=data["zone_id"],
+            project_id=data["project_id"],
+            protected_object_type=data["protected_object_type"],
+            protected_object_id=data["protected_object_id"],
+            relay_ids=tuple(data.get("relay_ids", ())),
+            protection_element_ids=tuple(data.get("protection_element_ids", ())),
+            measurement_binding_ids=tuple(data.get("measurement_binding_ids", ())),
+            topology_revision=data["topology_revision"],
+            trip_target_ids=tuple(data.get("trip_target_ids", ())),
+            enabled=data.get("enabled", False),
+            commissioned=data.get("commissioned", False),
+            metadata=dict(data.get("metadata") or {}),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class ProtectionProjectConfigurationSnapshot:
     """Detached, immutable persistence snapshot for one project activation."""
 
