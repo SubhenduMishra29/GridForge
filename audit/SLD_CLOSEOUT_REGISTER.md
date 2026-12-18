@@ -226,3 +226,10 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added source coverage for committed wire reconnect followed by project save, close and reopen. Assertions cover the replaced endpoint, untouched endpoint, persistent SLD connection identity, route bends/mode/ownership and clean restored project state.
 - Corrected Application selection-batch revision tracking and SLD reconciliation to include all typed equipment delete commands, not only Bus/Transformer/Breaker. Line/Cable retain branch-specific connection cleanup.
 - Added a parameterized source regression over the full equipment deletion capability registry. Test execution and interactive GUI acceptance remain pending.
+
+
+### SLD-43 follow-up — complete connected deletion and reconnect persistence
+- `bootstrap.execute_selection_delete_batch` now accepts all registered `model.delete_*` commands, verifies each command matches the actual Core element type, includes every selected equipment identity in incident-wire dependency closure, and orders connection removal before equipment removal.
+- `Application` and `RevisionService` now distinguish any Core equipment deletion from a conductive topology change. Project history/model revision, topology revision, validation invalidation, and semantic Network/Topology events use the appropriate boundary.
+- SLD reconciliation removes/orphans the deleted equipment companion for every typed delete. Line/Cable keep their dedicated branch lead reconciliation.
+- Added source regression matrix for all equipment delete capabilities and an actual connected-Bus delete/undo/redo Application journey. Added reconnect → save → close → reopen route/identity regression. Tests not executed; live Qt interaction remains open.
