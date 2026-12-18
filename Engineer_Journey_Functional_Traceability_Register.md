@@ -2402,3 +2402,11 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Current scheduler polling and Control cycle execution are synchronous on the UI thread while Application holds its execution lock; Stop rejects an in-flight cycle and LogicEngine has no cooperative cancellation contract.
 - ApplicationEventBus delivery is synchronous and ControlUpdateCoordinator directly refreshes Qt canvas/UI projections. A worker-thread cycle therefore requires queued UI projection delivery and an explicit atomic dispatch boundary; a bare background thread or cancellation flag is not safe.
 - CTRL-11 remains PARTIAL and is the next implementation priority. No worker-thread or UI-thread behavior was changed in this batch.
+
+### 2026-12-18 — CTL-21 Control undo/redo operator boundary (PARTIAL)
+
+- Control Undo/Redo remains routed through the canonical Application project-scoped CommandManager history; no duplicate UI-owned history was introduced.
+- Before replay, ControlWorkspace stops the active scheduler and clears stale execution report, diagnostic navigation and physical-readback state. It handles no-entry and unsuccessful results explicitly, then refreshes the current Control read model and history availability.
+- The shared ControlUpdateCoordinator reconciles selection against the refreshed read model.
+- Remaining: source-level reconciliation of each mutation's inverse journal and redo replay (component lifecycle/configuration, rung edits, wiring, signal mappings, interlocks and action bindings), followed by authorized acceptance. CTL-21 is PARTIAL, not complete.
+- Source commit: 0b6039f4f1b3187a5a905a833add9aafbae3d785. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
