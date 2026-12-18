@@ -50,6 +50,7 @@ from .acquisition_profile_serializer import (
 )
 from core.model.temperature_instrument import TemperatureInstrumentInventory
 from core.model.instrument_wiring import InstrumentationWiringInventory
+from core.measurement.ct_saturation import CTExcitationPoint, CTTransientModel
 from .migration import ProjectPersistenceMigration, ProjectMigrationError, SLDMigrationError, validate_canonical_sld
 from .project_package import (
     MANIFEST_NAME,
@@ -85,6 +86,7 @@ class LoadedProject:
     temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    ct_transient_models: tuple[CTTransientModel, ...] = ()
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -283,6 +285,9 @@ class ProjectPersistenceService:
             temperature_instruments=temperature_instruments,
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
+            ct_transient_models=self._deserialize_ct_transient_models(
+                project.get("ct_transient_models", [])
+            ),
         )
 
     def save(self, context: ProjectContext, network: Network,
@@ -301,7 +306,8 @@ class ProjectPersistenceService:
              instrumentation_wiring: InstrumentationWiringInventory | None = None,
              temperature_instruments: TemperatureInstrumentInventory | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
-             acquisition_profiles: Sequence[Mapping[str, Any]] = ()) -> None:
+             acquisition_profiles: Sequence[Mapping[str, Any]] = (),
+             ct_transient_models: Sequence[CTTransientModel] = ()) -> None:
         if path is None:
             path = presentation
             presentation = None
@@ -475,6 +481,7 @@ class ProjectPersistenceService:
             "temperature_instruments": serialize_temperature_instruments(temperature_instruments),
             "acquisition_profiles": acquisition_profile_data,
             "configuration_reviews": [item.to_dict() for item in configuration_reviews],
+            "ct_transient_models": self._serialize_ct_transient_models(ct_transient_models),
         }
         if protection_snapshot is not None:
             project["protection"] = protection_snapshot.to_dict()
@@ -1073,6 +1080,79 @@ class ProjectPersistenceService:
         return configuration
 
     @staticmethod
+    def _serialize_ct_transient_models(models: Sequence[CTTransientModel]) -> list[dict[str, Any]]:
+        """Serialize engineer-authored CT transient configurations deterministically."""
+        if not isinstance(models, Sequence) or isinstance(models, (str, bytes)):
+            raise TypeError("ct_transient_models must be a sequence.")
+        if any(not isinstance(model, CTTransientModel) for model in models):
+            raise TypeError("ct_transient_models contains an invalid model.")
+        identities = [model.ct_id for model in models]
+        if len(identities) != len(set(identities)):
+            raise ProjectPersistenceError("ct_transient_models contains duplicate CT identities.")
+        return [
+            {
+                "ct_id": model.ct_id,
+                "primary_to_secondary_ratio": model.primary_to_secondary_ratio,
+                "total_secondary_resistance_ohm": model.total_secondary_resistance_ohm,
+                "total_secondary_inductance_h": model.total_secondary_inductance_h,
+                "initial_flux_linkage_vs": model.initial_flux_linkage_vs,
+                "revision": model.revision,
+                "excitation_curve": [
+                    {
+                        "flux_linkage_vs": point.flux_linkage_vs,
+                        "magnetizing_current_a": point.magnetizing_current_a,
+                    }
+                    for point in model.excitation_curve
+                ],
+            }
+            for model in sorted(models, key=lambda item: item.ct_id)
+        ]
+
+    @staticmethod
+    def _deserialize_ct_transient_models(data: Any) -> tuple[CTTransientModel, ...]:
+        """Restore validated engineer-authored CT configurations; no result samples are persisted."""
+        if not isinstance(data, list) or any(not isinstance(item, Mapping) for item in data):
+            raise ProjectPersistenceError("ct_transient_models must be an array of objects.")
+        models: list[CTTransientModel] = []
+        for index, item in enumerate(data):
+            try:
+                allowed = {
+                    "ct_id", "primary_to_secondary_ratio",
+                    "total_secondary_resistance_ohm", "total_secondary_inductance_h",
+                    "initial_flux_linkage_vs", "revision", "excitation_curve",
+                }
+                unknown = set(item) - allowed
+                if unknown:
+                    raise ValueError("unknown fields: " + ", ".join(sorted(str(key) for key in unknown)))
+                points_data = item["excitation_curve"]
+                if not isinstance(points_data, list) or any(not isinstance(point, Mapping) for point in points_data):
+                    raise ValueError("excitation_curve must be an array of objects")
+                points = tuple(
+                    CTExcitationPoint(
+                        flux_linkage_vs=point["flux_linkage_vs"],
+                        magnetizing_current_a=point["magnetizing_current_a"],
+                    )
+                    for point in points_data
+                )
+                models.append(CTTransientModel(
+                    ct_id=item["ct_id"],
+                    primary_to_secondary_ratio=item["primary_to_secondary_ratio"],
+                    total_secondary_resistance_ohm=item["total_secondary_resistance_ohm"],
+                    total_secondary_inductance_h=item["total_secondary_inductance_h"],
+                    excitation_curve=points,
+                    initial_flux_linkage_vs=item.get("initial_flux_linkage_vs", 0.0),
+                    revision=item.get("revision", 1),
+                ))
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(
+                    f"Invalid persisted CT transient model at index {index}: {exc}"
+                ) from exc
+        identities = [model.ct_id for model in models]
+        if len(identities) != len(set(identities)):
+            raise ProjectPersistenceError("Persisted CT transient models contain duplicate CT identities.")
+        return tuple(sorted(models, key=lambda model: model.ct_id))
+
+    @staticmethod
     def _validate_canonical_project_data(project: Mapping[str, Any]) -> None:
         """Validate the current persistence representation before deserialization."""
         if not isinstance(project, Mapping):
@@ -1081,7 +1161,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles",
+            "configuration_reviews", "acquisition_profiles", "ct_transient_models",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -1089,6 +1169,9 @@ class ProjectPersistenceService:
                 "Unknown canonical project fields are rejected to prevent silent data loss: "
                 + ", ".join(str(item) for item in unknown)
             )
+        ProjectPersistenceService._deserialize_ct_transient_models(
+            project.get("ct_transient_models", [])
+        )
         configuration_reviews = project.get("configuration_reviews")
         if not isinstance(configuration_reviews, list) or any(not isinstance(item, Mapping) for item in configuration_reviews):
             raise ProjectPersistenceError("Canonical configuration_reviews must be an array of objects.")
