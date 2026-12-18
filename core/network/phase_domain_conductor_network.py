@@ -342,6 +342,16 @@ class PhaseDomainConductorNetwork:
                     f"Intermediate conductor node {node_id!r} may only join "
                     "physical conductor segments by CONTINUITY."
                 )
+            opposite_endpoints = tuple(
+                edge.to_node_id if edge.from_node_id == node_id else edge.from_node_id
+                for edge in incident
+            )
+            if len(set(opposite_endpoints)) != 2:
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} must join two "
+                    "distinct conductor-segment endpoints; duplicate incidence "
+                    "to one endpoint is not a valid split."
+                )
             node = by_id[node_id]
             if any(
                 by_id[edge.to_node_id if edge.from_node_id == node_id else edge.from_node_id].conductor_role
