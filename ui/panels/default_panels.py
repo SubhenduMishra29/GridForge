@@ -68,8 +68,33 @@ class ProjectPanelWidget(QWidget):
     def bind_selection_manager(self, selection_manager: Any) -> None:
         if selection_manager is None or not callable(getattr(selection_manager, "select_single", None)):
             raise TypeError("selection_manager must provide select_single().")
+        signal = getattr(selection_manager, "selection_changed", None)
+        connect = getattr(signal, "connect", None)
+        if not callable(connect):
+            raise TypeError("selection_manager must expose selection_changed.connect().")
+        if self._selection_manager is selection_manager:
+            return
+        self.unbind_selection_manager()
+        connect(self._on_canonical_selection)
         self._selection_manager = selection_manager
-        selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._on_canonical_selection(selection_manager.get_selected_ids())
+
+    def unbind_selection_manager(self) -> None:
+        """Detach the Project Explorer from a replaced/disposed selection authority."""
+        manager = self._selection_manager
+        signal = getattr(manager, "selection_changed", None) if manager is not None else None
+        disconnect = getattr(signal, "disconnect", None)
+        if callable(disconnect):
+            try:
+                disconnect(self._on_canonical_selection)
+            except (RuntimeError, TypeError):
+                pass
+        self._selection_manager = None
+        self._updating_selection = True
+        try:
+            self._tree.clearSelection()
+        finally:
+            self._updating_selection = False
 
     @property
     def hierarchy(self) -> Any | None:
