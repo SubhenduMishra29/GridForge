@@ -520,6 +520,24 @@ class ControlWorkspace(QWidget):
                 "Diagnostic component is no longer present in the active Control program."
             )
             return
+        try:
+            lifecycle = self._application.project_lifecycle
+            active_context = lifecycle.context
+            active_project_id = getattr(active_context, "project_id", None)
+            active_generation = getattr(lifecycle, "activation_generation", None)
+        except (AttributeError, RuntimeError, TypeError):
+            self._status.set_status(
+                "Diagnostic target lost its active project context before selection."
+            )
+            return
+        if (
+            active_project_id != resolution.project_id
+            or active_generation != resolution.activation_generation
+        ):
+            self._status.set_status(
+                "Project activation changed during diagnostic navigation; no selection was applied."
+            )
+            return
         self._selection_manager.select_single(
             component_id, domain="control.component"
         )
