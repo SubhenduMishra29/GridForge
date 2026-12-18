@@ -2292,6 +2292,11 @@ class SLDService:
                 "rotation": float(orientation),
                 "insertion_parent_connection_id": connection_id,
             }
+        node_properties.update({
+            "insertion_root_connection_id": insertion_root_connection_id,
+            "insertion_lineage": list(insertion_lineage),
+            "insertion_depth": len(insertion_lineage),
+        })
         # Capture exact identities as each object is successfully inserted.
         # The inverse is registered before mutation, so signature checks are
         # limited to the narrow window where construction may have inserted an
