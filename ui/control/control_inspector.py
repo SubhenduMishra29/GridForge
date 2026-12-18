@@ -10,6 +10,7 @@ from uuid import uuid4
 from typing import Any
 
 from ui.core.qt import QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, Qt, QLineEdit
+from core.control.component_capabilities import control_component_capability
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
 from core.application.commands.control_commands import (
     AddControlActionBinding,
@@ -202,6 +203,8 @@ class ControlInspector(QWidget):
             return
 
         self._selected_type = component.component_type
+        capability = control_component_capability(component.component_type)
+        inspector_editor = capability.inspector_editor if capability is not None else None
         configuration = dict(component.configuration)
         self._preset = float(configuration.get("preset", 1.0))
         self._mode = str(configuration.get("mode", "ton")).lower()
@@ -230,16 +233,16 @@ class ControlInspector(QWidget):
         self._update_locate_wiring_state()
         self._set_enabled(True)
         self._apply.setText(
-            "Apply Timer Configuration" if component.component_type == "timer"
-            else "Apply Undervoltage Settings" if component.component_type == "undervoltage_comparator"
+            "Apply Timer Configuration" if inspector_editor == "timer"
+            else "Apply Undervoltage Settings" if inspector_editor == "undervoltage"
             else "Apply Configuration"
         )
         self._apply.setEnabled(
-            component.component_type in {"timer", "undervoltage_comparator"}
+            inspector_editor in {"timer", "undervoltage"}
             and self._application.supports("control.update_component")
         )
-        self._pickup_input.setEnabled(component.component_type == "undervoltage_comparator")
-        self._pickup_unit_input.setEnabled(component.component_type == "undervoltage_comparator")
+        self._pickup_input.setEnabled(inspector_editor == "undervoltage")
+        self._pickup_unit_input.setEnabled(inspector_editor == "undervoltage")
         self._bind_button.setEnabled(
             bool(self._outputs.currentItem())
             and bool(self._targets.count())
@@ -308,10 +311,12 @@ class ControlInspector(QWidget):
     def _apply_configuration(self) -> None:
         if self._selected_id is None:
             return
-        if self._selected_type == "timer":
-            component_type = "timer"
+        capability = control_component_capability(self._selected_type or "")
+        inspector_editor = capability.inspector_editor if capability is not None else None
+        if inspector_editor == "timer":
+            component_type = capability.component_type
             configuration = {"preset": self._preset, "mode": self._mode}
-        elif self._selected_type == "undervoltage_comparator":
+        elif inspector_editor == "undervoltage":
             component_type = "undervoltage_comparator"
             try:
                 pickup = float(self._pickup_input.text().strip())
