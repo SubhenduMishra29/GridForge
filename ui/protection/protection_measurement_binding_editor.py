@@ -69,7 +69,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._ratio = QLineEdit(self)
         self._ratio.setObjectName("ProtectionBindingInstrumentRatio")
         self._ratio.setValidator(QDoubleValidator(0.000000001, 1.0e15, 9, self))
-        self._ratio.setPlaceholderText("Enter the physical instrument voltage ratio explicitly")
+        self._ratio.setPlaceholderText("Enter the physical instrument ratio explicitly")
         self._ratio_reference = QLabel("Select a PT/CVT to inspect its authoritative model ratio.", self)
         self._status = QLabel("", self)
         self._status.setWordWrap(True)
@@ -82,9 +82,9 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         form = QFormLayout()
         form.addRow("Protection element", self._element)
         form.addRow("RelayInput", self._relay_input)
-        form.addRow("Physical PT/CVT", self._instrument)
-        form.addRow("Configured voltage channel", self._channel)
-        form.addRow("Measured Bus / line endpoint", self._source_endpoint)
+        form.addRow("Physical CT/PT/CVT", self._instrument)
+        form.addRow("Configured measurement channel", self._channel)
+        form.addRow("Measured equipment endpoint", self._source_endpoint)
         form.addRow("Electrical side", self._electrical_side)
         form.addRow("Phase / sequence", self._phase)
         form.addRow("Result quantity key", self._result_quantity)
@@ -212,8 +212,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             has_eligible_elements = self._element.count() > 1
             if not has_eligible_elements:
                 self._status.setText(
-                    "No configured protection RelayInput is currently backed by a PT/CVT voltage channel. "
-                    "Configure the function input and PT/CVT secondary channel first."
+                    "No configured protection RelayInput is currently backed by a compatible CT current or PT/CVT voltage channel. "
+                    "Configure the function input and physical instrument secondary channel first."
                 )
             self._refresh_existing_bindings()
         finally:
@@ -260,7 +260,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                         f"BUS {element.object_id} | attachment-{slot}", endpoint
                     )
                 continue
-            if kind not in self._SOURCE_TYPES:
+            if kind not in roles_by_type:
                 continue
             try:
                 equipment_type = EquipmentType(kind)
