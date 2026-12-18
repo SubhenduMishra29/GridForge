@@ -21888,3 +21888,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - The existing PhaseDomainConnection graph can connect this node through explicit conductor relationships and impedance. Serialization uses the existing kind discriminator.
 - This is a Core graph primitive only. No CT/PT/CVT SLD mapping, solver projection, persistence round-trip, insertion command, or UI journey is claimed complete. Application fail-closed stacked-instrument guard remains.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI or numerical checks executed.
+
+
+### Core topology lifecycle — invalidate on CT/PT/CVT membership changes (2026-12-18)
+- Corrected Network.add/remove_current_transformer, add/remove_potential_transformer and add/remove_capacitive_voltage_transformer to invalidate the derived topology snapshot when primary instrumentation enters or leaves the Network.
+- Before this correction, these six membership operations used affects_topology=False even though TopologyManager validates in-service CT/PT/CVT primary terminal pairs and includes CT primary paths in topology construction. A previously valid snapshot could therefore remain marked current after instrument membership changed, and a newly added unresolved in-service instrument might not trigger the fail-closed primary-attachment guard until an unrelated topology mutation.
+- The correction uses the existing Network-owned invalidation lifecycle; it does not introduce intermediate-node support or relax the Application stacked-instrument guard.
+- Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
