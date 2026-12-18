@@ -21908,3 +21908,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Validate every PhaseDomainConnection endpoint identity against the frozen node index before running specialized INTERMEDIATE_CONDUCTOR incidence checks.
 - Malformed references now consistently raise the graph's declared ValueError validation failure instead of leaking an incidental KeyError from intermediate-neighbour lookup. General edge validation remains in place for all other connection invariants.
 - No topology semantics or accepted electrical paths were broadened. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### Fail-closed phase-domain projection for instrumentation (2026-12-18)
+- `build_phase_domain_conductor_network_from_sld` now refuses to publish a phase-domain conductor graph when in-service CurrentTransformer, PT or CVT equipment is registered.
+- These primary paths are not yet mapped into the conductor graph. Previously the builder could construct a graph from the Bus-level topology while omitting the instrument path, creating a risk that downstream consumers would see a misleadingly complete graph that bypassed instrumentation.
+- The guard is intentionally conservative and identifies the unsupported equipment IDs. It does not implement CT/PT/CVT terminal projection or enable stacked insertion.
+- No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
