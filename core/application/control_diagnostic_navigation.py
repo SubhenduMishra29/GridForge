@@ -21,7 +21,12 @@ class ControlDiagnosticNavigationResolution:
     def __post_init__(self) -> None:
         if self.status not in {"resolved", "partial", "ambiguous", "unavailable"}:
             raise ValueError("Unsupported Control diagnostic navigation status.")
-        if not self.project_id or isinstance(self.activation_generation, bool) or self.activation_generation < 1:
+        if (
+            not isinstance(self.project_id, str) or not self.project_id.strip()
+            or isinstance(self.activation_generation, bool)
+            or not isinstance(self.activation_generation, int)
+            or self.activation_generation < 1
+        ):
             raise ValueError("A valid project activation identity is required.")
         for name in ("component_ids", "matched_inputs", "diagnostics"):
             values = tuple(str(value).strip() for value in getattr(self, name))
@@ -41,6 +46,7 @@ def resolve_control_diagnostic_navigation(
     project_id: str,
     activation_generation: int,
     control_id: str | None,
+    component_id: str | None = None,
     interlock_id: str | None = None,
     input_names: Iterable[str] = (),
     source_identities: Iterable[tuple[str, str, str, str]] = (),
@@ -78,6 +84,25 @@ def resolve_control_diagnostic_navigation(
     matched_sources: set[tuple[str, str, str, str]] = set()
     stale_destinations: set[str] = set()
 
+    if component_id:
+        requested_component = str(component_id).strip()
+        if requested_component in components:
+            candidates.add(requested_component)
+        else:
+            stale_destinations.add(requested_component)
+
+    interlock_matches = tuple(
+        item for item in getattr(read_model, "interlocks", ())
+        if interlock_id and str(getattr(item, "interlock_id", "")) == str(interlock_id)
+    )
+    if interlock_id and not interlock_matches:
+        stale_destinations.add(f"interlock:{interlock_id}")
+    if interlock_matches and not requested_inputs and not requested_sources:
+        for required_id in tuple(getattr(interlock_matches[0], "required_inputs", ()) or ()):
+            required_id = str(required_id)
+            if required_id in components:
+                candidates.add(required_id)
+
     for binding in bindings:
         destination = getattr(binding, "destination", None)
         source = getattr(binding, "source", None)
@@ -106,7 +131,7 @@ def resolve_control_diagnostic_navigation(
 
     # Without interlock input attribution, the action binding's source component
     # is a valid secondary target. Never use this fallback when an input was named.
-    if not candidates and not requested_inputs and control_id:
+    if not candidates and not requested_inputs and not requested_sources and control_id:
         for action in getattr(read_model, "action_bindings", ()):
             if str(getattr(action, "control_id", "")) != str(control_id):
                 continue
