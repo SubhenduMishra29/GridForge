@@ -2034,3 +2034,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Dangling, branched, inactive-only and non-continuity intermediate nodes fail closed during immutable graph construction.
 - This is not yet CT/PT/CVT series insertion support. Instrument terminal mapping, path traversal, solver projection, persistence lifecycle, undo/redo and save/reopen acceptance remain outstanding. Application stacked-instrument guard remains active.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-48 Phase-domain malformed-endpoint validation boundary (2026-12-18)
+- Added an endpoint-identity preflight before intermediate-conductor incidence traversal. A connection referencing a missing node is rejected through the graph's explicit ValueError boundary, including when the other endpoint is an INTERMEDIATE_CONDUCTOR.
+- This is validation error-path hardening only; it does not connect instrument terminals, create solver projection, or enable stacked CT/PT/CVT insertion.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
