@@ -1917,3 +1917,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Matrix distinguishes direct Simple Wire topology from equipment insertion, branch asset creation and phase-domain grounding; no implicit transformer winding coupling, CT secondary wire, PT/CVT secondary wire or equipotential earth path is authorized.
 - Added source-only role/domain regressions for Breaker, Disconnector, Transformer, CT, PT, CVT, Line and Cable, including secondary-domain rejection.
 - Functional completeness remains pending for each pairwise electrical combination and GUI engineer journey. No tests/imports/CI/runtime/GUI/numerical checks executed.
+
+
+### SLD-42 follow-up — Core connection matrix API
+- Added immutable Core API `EndpointCompatibility.connection_matrix()` as a read-only projection of the same terminal-domain policy used by Core Simple Wire validation, including Bus/primary/secondary/signal admissibility and explicit grounding edge rules.
+- Added source-only assertions that the public Core matrix is immutable and exposes the relevant Breaker, Disconnector, Transformer, CT, PT, CVT, Line, Cable and grounding contracts.
