@@ -22136,3 +22136,9 @@ SLD series insertion — endpoint preflight before Core creation (2026-12-18)
 - Unsupported Junction endpoints and unsupported multi-instrument series nodes now reject before Network membership is mutated, rather than relying on transaction rollback to remove a transiently created instrument.
 - Existing-equipment insertion remains identity-preserving; valid new-equipment insertion still uses the canonical creation command and transaction.
 - Source-level change only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+Core intermediate conductor — distinct segment endpoint incidence (2026-12-18)
+- Tightened the two-sided continuity invariant: an intermediate conductor must connect exactly two active CONTINUITY edges whose opposite endpoint identities are distinct.
+- Duplicate parallel incidences from one neighboring node can no longer masquerade as a physical split point. Existing conductor-role and edge-kind checks remain in force.
+- This is graph-structure validation only; it does not create stacked CT/PT/CVT primary-path equivalents or relax insertion guards. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
