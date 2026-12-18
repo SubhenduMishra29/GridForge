@@ -1969,3 +1969,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Generic SLD element reconciliation now applies to every deleted Core equipment identity. Line/Cable continue through their specialized branch connection/lead cleanup path.
 - Added a parameterized regression for all supported typed equipment deletion capabilities and a save → close → reopen regression after committed-wire reconnection, preserving Core endpoint identities, SLD companion identity and engineer route metadata.
 - Tests remain unexecuted; interactive canvas, Inspector/Explorer/Diagnostics and GUI acceptance remain open.
+
+
+### SLD-43 follow-up — protection runtime and freshness on equipment deletion
+- Selection deletion now recomposes the Protection runtime transactionally when CT, PT, CVT or Relay is deleted. A missing/stale active channel or incompatible protection configuration fails the batch before commit rather than leaving a stale runtime.
+- Undo/redo of a selection batch re-evaluates its child command types and recomposes Protection runtime after restoring or reapplying CT/PT/CVT/Relay state.
+- RevisionService advances model revision for every Core delete, topology revision only for conductive-topology changes, instrumentation freshness for CT/PT/CVT deletion, and protection-equipment freshness for Relay deletion.
+- Added source regressions for all registered delete capabilities, distinct topology/model classification, freshness-domain updates and Protection runtime history reconciliation. Tests remain unexecuted.
