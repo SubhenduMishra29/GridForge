@@ -180,3 +180,19 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Extended solver current reconciliation to reject foreign-provenance EARTH_RETURN segments attached anywhere along the winding's owned series path, in addition to existing path continuity/current equality checks.
 - Added source-only regressions for valid independent dual-neutral networks, shared local earth-node rejection, cross-connected winding-return rejection, and foreign segments attached at an intermediate or local earth node.
 - Tests/imports/CI/runtime/numerical/GUI checks were not executed. Electrical numerical acceptance remains open.
+
+
+### SLD-43 — Connection editing and explicit deletion (2026-12-18)
+- Committed and draft Simple Wire reconnect already use exact canonical terminal/Bus snaps, project/document/activation snapshot checks and Application-owned endpoint replacement; opposite endpoint and authored route are preserved.
+- Fixed the node-removal cascade defect: SLD-only node deletion now requires every attached engineer-owned connection to be explicitly removed in the same Application batch. The controller composes those children; bootstrap preflight rejects omitted dependencies; Core-backed wires remain owned by Core/Application deletion.
+- Added source-only fail-closed and dependency-closure regressions. No tests or runtime checks executed.
+
+### SLD-44 — Persistence dirty-baseline and identity round trip (2026-12-18)
+- Project persistence already serializes Core Network and SLD presentation separately, preserving node/equipment references, terminal endpoint identities, symbol transforms, route mode/ownership/bends, layers and document collection state.
+- Corrected transient local-view dirty-state carryover on document replacement and project load without clearing persistent SLDDocument.modified state.
+- Added source-only repeated package round-trip coverage for endpoint identity and route geometry. Runtime save/reopen acceptance remains pending.
+
+### SLD-45 — Four-region workbench integration gate (2026-12-18)
+- Production SLD composition now validates that Tool Shelf, Explorer, Canvas, Inspector and Diagnostics are all populated before activation.
+- Added editor-layout regression source for the populated region contract. Existing canonical tool router, CanvasComposition, Application-backed Inspector and Messages diagnostic navigation are retained.
+- Visual GUI acceptance, project/revision/save chrome and command/equipment search remain pending.
