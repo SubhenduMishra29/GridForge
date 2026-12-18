@@ -200,3 +200,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - ControlConfiguration includes program/rungs/components/configuration/connections/dependencies, action bindings, interlocks, dynamic associations and feedback bindings; signal mapping preserves source/destination and typed contracts.
 - Project activation/save paths retain project ownership and mapping snapshots. CTL-20 status: IMPLEMENTED—UNACCEPTED; save/reopen identity acceptance remains deferred. CTL-21..23 remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-19 — Inspector mapping/source focus refinement (2026-12-18)
+
+- **Implemented — unaccepted:** the structured diagnostic row exposes the exact engineering source identity. After the Application resolver returns one unique active-project component, ControlWorkspace selects it through the canonical SelectionManager and focuses exactly one matching project signal mapping in ControlInspector.
+- The Inspector selects the exact source row when present. Duplicate mapping candidates remain unselected; missing mapping/source projections are reported explicitly and never inferred.
+- The read-only report, project/read-model/activation-generation fencing and Core → Application → UI ownership boundary are preserved.
+- **Acceptance pending:** engineer-journey and interactive navigation across component, mapping and source, including missing/ambiguous targets and project-switch cases. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
