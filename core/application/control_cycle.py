@@ -333,10 +333,9 @@ class ControlCycleService:
                 raise ControlCycleCancelled(
                     "Control cycle cancelled during logic evaluation; no equipment commands were issued."
                 ) from exc
-        if cancellation_event is not None and cancellation_event.is_set():
-            raise ControlCycleCancelled(
-                "Control cycle cancelled before command dispatch; no equipment commands were issued."
-            )
+        # LogicEngine checks cancellation immediately before committing its
+        # evaluation snapshot. Once that boundary has passed, finish this cycle's
+        # command dispatch atomically; a later Stop applies to the next cycle.
         execution = self._execution_service.execute(evaluation)
         return ControlCycleResult(evaluation=evaluation, execution=execution)
 
