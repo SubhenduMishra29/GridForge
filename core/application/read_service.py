@@ -2723,14 +2723,20 @@ class StudyReadService:
         )
         writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n")
         writer.writeheader()
-        write_metadata = {
-            "comparison": payload.get("comparison", {}),
-            "project_id": payload.get("project_id"),
-        }
+        def compact(value: Any) -> str:
+            return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+        def write(**values: Any) -> None:
+            writer.writerow({key: compact(value) if isinstance(value, (dict, list, tuple)) else value
+                             for key, value in values.items()})
+
         write(
             record_type="comparison_metadata",
             comparison_status="COMPATIBLE" if payload["comparison"].get("compatible") else "INCOMPATIBLE",
-            evidence_json=write_metadata,
+            evidence_json={
+                "comparison": payload.get("comparison", {}),
+                "project_id": payload.get("project_id"),
+            },
         )
         for side in ("left", "right"):
             execution = payload.get(side, {})
@@ -2740,13 +2746,6 @@ class StudyReadService:
                 comparison_status=execution.get("status"),
                 evidence_json=execution,
             )
-
-        def compact(value: Any) -> str:
-            return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
-
-        def write(**values: Any) -> None:
-            writer.writerow({key: compact(value) if isinstance(value, (dict, list, tuple)) else value
-                             for key, value in values.items()})
 
         for winding in payload["comparison"]["winding_comparisons"]:
             transformer_id = winding.get("transformer_id")
