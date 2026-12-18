@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 from typing import Any, Mapping
+from threading import Event
 
 from core.control.context import ControlExecutionContext
 from core.control.engine import ControlEngine, ControlEvaluationResult
@@ -215,6 +216,10 @@ class ControlCycleResult:
         return self.evaluation.diagnostics + self.execution.diagnostics
 
 
+class ControlCycleCancelled(RuntimeError):
+    """Raised when a scheduler stop request fences dispatch for the active cycle."""
+
+
 class ControlCycleService:
     """Coordinate Application signal resolution, Control evaluation, and command execution."""
 
@@ -263,6 +268,7 @@ class ControlCycleService:
         context: ControlExecutionContext | None = None,
         interlock_inputs: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
         timestamp_domain: str | None = None,
+        cancellation_event: Event | None = None,
     ) -> ControlCycleResult:
         """Resolve engineering inputs when configured, then evaluate and execute Control intent."""
         if self._signal_mapping is not None:
@@ -312,8 +318,12 @@ class ControlCycleService:
                 external_inputs=external_inputs,
                 interlock_inputs=interlock_inputs,
             )
+        if cancellation_event is not None and cancellation_event.is_set():
+            raise ControlCycleCancelled(
+                "Control cycle cancelled before command dispatch; no equipment commands were issued."
+            )
         execution = self._execution_service.execute(evaluation)
         return ControlCycleResult(evaluation=evaluation, execution=execution)
 
 
-__all__ = ["ControlDiagnostic", "ControlCycleResult", "ControlCycleService"]
+__all__ = ["ControlDiagnostic", "ControlCycleResult", "ControlCycleService", "ControlCycleCancelled"]
