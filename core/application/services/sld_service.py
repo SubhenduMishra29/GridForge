@@ -3438,17 +3438,16 @@ class SLDService:
                 connection for connection in self.document.model.connections
                 if connection.source_node_id == node_id or connection.target_node_id == node_id
             )
-            for connection in attached_connections:
-                if (
-                    connection.properties.get("core_connection_id")
-                    or connection.properties.get("projection_source") is not None
-                    or connection.properties.get("connection_kind") == "SIMPLE_WIRE"
-                    or connection.properties.get("orphaned_from_core_connection_id")
-                ):
-                    raise ValueError(
-                        f"SLD node {node_id!r} cannot be removed while Core-backed or "
-                        f"projection-owned connection {connection.connection_id!r} is attached."
-                    )
+            if attached_connections:
+                attached_ids = tuple(
+                    sorted(connection.connection_id for connection in attached_connections)
+                )
+                raise ValueError(
+                    f"SLD node {node_id!r} cannot be removed while connections remain attached: "
+                    f"{attached_ids!r}. Remove each permitted engineer-owned connection explicitly "
+                    "in the same Application deletion batch; Core-backed relationships must be "
+                    "removed through their owning Core/Application command."
+                )
         if projection_source is None:
             self._require_engineer_owned_node(node)
         else:
