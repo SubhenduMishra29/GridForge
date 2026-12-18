@@ -486,6 +486,8 @@ def build_phase_domain_conductor_network_from_sld(
     if not isinstance(topology_snapshot, TopologySnapshot):
         raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
     physical = build_physical_conductor_topology_snapshot(network, topology_snapshot)
+    additional_nodes = tuple(additional_nodes)
+    additional_connections = tuple(additional_connections)
 
     def stable_id(*parts: str) -> str:
         import json
@@ -508,6 +510,41 @@ def build_phase_domain_conductor_network_from_sld(
 
     busbar_nodes: dict[tuple[str, str], str] = {}
     bus_attachment_nodes: dict[tuple[str, str, str], str] = {}
+
+    # Explicit Bus attachment conductor nodes are authoritative physical
+    # inventory. Reuse them when a Line/Cable or switching construction
+    # reaches the same attachment slot; do not manufacture a second node
+    # with the same electrical identity from the branch's conductor list.
+    for node in additional_nodes:
+        if node.kind is not PhaseDomainNodeKind.BUS_CONDUCTOR:
+            continue
+        reference = node.topology_reference
+        if reference is None or not reference.is_bus:
+            raise ValueError(
+                f"Explicit Bus conductor node {node.node_id!r} requires a canonical Bus attachment reference."
+            )
+        bus_reference = reference.bus_reference
+        if (
+            bus_reference is None
+            or bus_reference.attachment_id is None
+            or node.bus_id != bus_reference.object_id
+        ):
+            raise ValueError(
+                f"Explicit Bus conductor node {node.node_id!r} does not match its Bus attachment identity."
+            )
+        slot_key = (
+            str(bus_reference.object_id),
+            str(bus_reference.attachment_id),
+            str(node.conductor_role).strip().upper(),
+        )
+        existing_node_id = bus_attachment_nodes.get(slot_key)
+        if existing_node_id is not None and existing_node_id != node.node_id:
+            raise ValueError(
+                "Multiple explicit physical conductor nodes claim the same Bus attachment role: "
+                f"{slot_key!r}."
+            )
+        bus_attachment_nodes[slot_key] = node.node_id
+        add_node(node)
 
     for branch in physical.branches:
         if not branch.in_service:
