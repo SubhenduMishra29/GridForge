@@ -2070,3 +2070,11 @@ This contribution is code hardening and integration against the latest fetched #
 - If any active CT, PT or CVT primary path is present, preparation raises a descriptive ValueError listing the instrument type and ID. This prevents a sequence study from silently omitting CT primary series behavior or PT/CVT primary measurement-shunt behavior.
 - No sequence impedance, magnetizing branch, grounding return, or equivalent is inferred from nameplate ratio/burden data. Sequence study support remains unavailable for networks containing active instrument-primary paths until explicit sequence equivalents and conductor/grounding mappings are implemented.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### Protection Study scenario measurement evidence — Madhuri PR #278 reconciliation (2026-12-18)
+- The authoritative workbench branch already retains detached immutable measurement samples per Protection fault scenario, validates scenario identity and unique binding IDs, and attaches immutable evidence describing the validated snapshots presented to each relay input.
+- Evidence includes source bindings/channels/instruments, quantities, phase or sequence, sample values/units, sample provenance, presented value/provenance, reference basis and project/activation/topology provenance. It is explicitly not proof of causal relay reads.
+- Detailed Results and Study Reports support both live dataclass results and detached archived dataclass mappings, including explicit absence indicators for scenarios with no calculated samples or relay decisions. Historical values are read from the archive payload, not reconstructed from current live channels.
+- Madhuri PR #278 was reconciled path-by-path; its source behavior was already present in the target branch, so no duplicate patch or divergent-branch merge was applied. Archive export and interactive live/archive acceptance remain pending.
+- No tests, imports, CI/workflows, runtime or GUI checks executed.
