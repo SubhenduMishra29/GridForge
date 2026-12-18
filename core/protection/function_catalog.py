@@ -36,10 +36,6 @@ from core.protection.generator_protection import (
 )
 from core.protection.generator_advanced import LossOfExcitationRelay, OutOfStepRelay
 from core.protection.differential import DifferentialProtectionSchemeEvaluator
-from core.protection.generator_protection import (
-    ReversePowerRelay, ReversePowerSettings, VoltsPerHertzRelay, VoltsPerHertzSettings,
-)
-from core.protection.generator_advanced import LossOfExcitationRelay, OutOfStepRelay
 from core.protection.voltage import (
     OverVoltageRelay,
     OverVoltageSettings,
@@ -49,7 +45,7 @@ from core.protection.voltage import (
 from core.protection.input_contracts import (
     ProtectionFunctionInputContract,
     CONTRACT_50, CONTRACT_51, CONTRACT_50N, CONTRACT_51N,
-    CONTRACT_27, CONTRACT_59, CONTRACT_24, CONTRACT_32, CONTRACT_81, CONTRACT_46, CONTRACT_49, CONTRACT_67, CONTRACT_21,
+    CONTRACT_27, CONTRACT_59, CONTRACT_24, CONTRACT_32, CONTRACT_64, CONTRACT_64REF, CONTRACT_81, CONTRACT_46, CONTRACT_49, CONTRACT_67, CONTRACT_21,
 )
 
 
