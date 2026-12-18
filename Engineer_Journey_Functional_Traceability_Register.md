@@ -1904,3 +1904,9 @@ This contribution is code hardening and integration against the latest fetched #
 - A reused archive key whose transformer/winding/neutral/earth identity changes is classified as WINDING_IDENTITY_CHANGED and cannot produce operating-point deltas.
 - Left/right storage keys are exposed for audit traceability. Duplicate physical identities remain unmatched rather than being paired by traversal order.
 - Added source-only regression cases for storage-key rename, winding addition/removal and physical identity drift. Tests remain unexecuted; runtime, numerical and GUI acceptance are not claimed.
+
+
+### SLD-41 — Archive comparison completeness
+- Traceability now distinguishes physically matched winding records, diagnostic archive-key pairing after physical identity drift, one-sided additions/removals and duplicate-identity ambiguity.
+- JSON, CSV and Study projection retain the same evidence disposition and archive-key provenance; ambiguous/one-sided records remain non-comparable and produce no numeric deltas.
+- Regression source covers mixed one-sided and ambiguous archive evidence. Execution and GUI acceptance remain pending; no tests/imports/CI/runtime/numerical checks executed.
