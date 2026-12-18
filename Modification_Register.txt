@@ -22085,3 +22085,8 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Before an authored orphaned Simple Wire is rebound to a recreated Core connection, the SLD service now validates any persisted ordered insertion lineage and checks each present root, depth and immediate-parent field for consistency.
 - Contradictory ancestry fails closed before endpoint rebinding. Legacy orphan records with no lineage, and older lineage records that omit optional metadata fields, retain compatibility; present fields must still agree.
 - Route geometry and authored presentation are preserved. This does not claim deletion/rebind/undo/redo acceptance. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
+
+### Four-region workbench — Project Explorer selection binding lifecycle (2026-12-18)
+- `ProjectPanelWidget.bind_selection_manager` now validates the canonical selection snapshot contract, is idempotent for the same manager, detaches the prior signal subscription before rebinding, and initializes the tree from the manager's current selected IDs.
+- Added `unbind_selection_manager` to disconnect the old signal safely and clear stale tree selection without feeding a false selection mutation back into the canonical manager.
+- This prevents replaced/disposed selection managers from continuing to drive the Project Explorer and avoids duplicate signal subscriptions. It is a source-level lifecycle correction, not proof of end-to-end four-region synchronization. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
