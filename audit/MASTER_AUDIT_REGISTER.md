@@ -153,6 +153,7 @@ The following `GF-INT` findings are the authoritative current-head batch entries
 | GF-INT-086 | SLDDocument dirty state and SLDState local-view dirty state have unclear load semantics | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | `ui/sld/sld_controller.py`; document replacement and ProjectLoaded reconciliation reset only transient `local_view_dirty`; replacement document `modified` state remains untouched and DocumentManager remains the persistent dirty authority. Source regressions cover replacement, document switch and failed replacement; not executed. | GF-INT-074; GF-INT-083; GF-INT-084; persistence/load lifecycle |
 | GF-INT-087 | Remove-node command can implicitly remove multiple SLD connections | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | `core/application/services/sld_service.py`; `ui/sld/sld_controller.py`; `core/application/bootstrap.py`; node removal now rejects any attached connection unless it is explicitly removed as a child in the same dependency-closed Application batch. Controller composes engineer-owned connection children; bootstrap preflight rejects omissions; Core-backed relationships remain Core/Application-owned. Source regressions added; not executed. | GF-INT-079; GF-INT-080; GF-MASTER-0037 |
 | GF-INT-088 | Explicit Bus attachment conductor inventory can be duplicated when the phase-domain graph derives connected branch paths | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | `core/network/phase_domain_conductor_network.py`; the SLD-derived graph now indexes explicit `BUS_CONDUCTOR` nodes by exact Bus ID, attachment ID and conductor role, then reuses that canonical node when branch construction reaches the same slot. Duplicate explicit claims for one attachment/role fail closed. Source regressions cover reuse and ambiguity; not executed. | SLD-42; physical conductor topology; GF-INT-087 |
+| GF-INT-089 | Semantic SLD selection deletion omits supported equipment types from topology revision tracking and SLD node reconciliation | HIGH | REMEDIATED — VERIFICATION DEFERRED | `core/application/application.py`; selection-batch Core mutation detection now covers every typed `model.delete_*` command, and SLD element reconciliation consumes the canonical deleted identity set for all supported equipment. Line/Cable retain their branch lead reconciliation path. Parameterized source regressions cover the full typed deletion registry; not executed. | SLD-43; equipment deletion capability registry; GF-INT-086 / GF-INT-087 |
 
 ## Batch 8/9 cross-reference register
 
@@ -166,6 +167,7 @@ The following `GF-INT` findings are the authoritative current-head batch entries
 - `GF-INT-086 ↔ persistence/load lifecycle`
 - `GF-INT-087 ↔ GF-INT-079 / GF-INT-080`
 - `GF-INT-088 ↔ SLD-42 / physical conductor topology`
+- `GF-INT-089 ↔ SLD-43 / typed equipment deletion / project revision tracking`
 
 Earlier relationships retained:
 
