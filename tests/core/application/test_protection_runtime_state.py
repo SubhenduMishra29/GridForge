@@ -152,3 +152,69 @@ def test_snapshot_rejects_pickup_start_after_last_sample():
             pickup_started_at=3.0,
             operated_latched=False,
         )
+
+
+def test_restore_allows_new_activation_generation_when_all_other_identity_matches():
+    relay = _Relay("32")
+    snapshot = ProtectionRuntimeStateSnapshot(
+        schema_version=SCHEMA_VERSION,
+        identity=_identity("32"),
+        timestamp_domain="simulation-clock-A",
+        last_timestamp=12.5,
+        sample_sequences=(41,),
+        pickup_started_at=10.0,
+        operated_latched=True,
+    )
+    reopened_identity = ProtectionRuntimeIdentity(
+        project_id="project-1",
+        activation_generation="activation-8",
+        configuration_revision="revision-12",
+        relay_id="relay-1",
+        element_id="element-1",
+        function_code="32",
+        generator_id="generator-1",
+    )
+
+    restore_protection_runtime_state(
+        relay,
+        snapshot,
+        expected_identity=reopened_identity,
+        expected_timestamp_domain="simulation-clock-A",
+    )
+
+    assert relay.state == {
+        "ansi32_sample": (12.5, (41,), "simulation-clock-A"),
+        "ansi32_pickup_started": 10.0,
+        "ansi32_latched": True,
+    }
+
+
+def test_restore_still_rejects_configuration_change_across_activation_generations():
+    relay = _Relay("32")
+    snapshot = ProtectionRuntimeStateSnapshot(
+        schema_version=SCHEMA_VERSION,
+        identity=_identity("32"),
+        timestamp_domain="clock",
+        last_timestamp=2.0,
+        sample_sequences=(2,),
+        pickup_started_at=None,
+        operated_latched=False,
+    )
+    changed_configuration = ProtectionRuntimeIdentity(
+        project_id="project-1",
+        activation_generation="activation-8",
+        configuration_revision="revision-13",
+        relay_id="relay-1",
+        element_id="element-1",
+        function_code="32",
+        generator_id="generator-1",
+    )
+    before = dict(relay.state)
+
+    with pytest.raises(ValueError, match="identity"):
+        restore_protection_runtime_state(
+            relay, snapshot, expected_identity=changed_configuration,
+            expected_timestamp_domain="clock",
+        )
+
+    assert relay.state == before
