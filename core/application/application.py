@@ -63,7 +63,7 @@ from .events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkCommitted,
     NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved, ProjectTransitionFailed,
     SLDPresentationChanged, TopologyChanged, ProtectionChanged,
-    MeasurementChannelChanged, InstrumentationWiringChanged,
+    MeasurementChannelChanged, CTTransientModelChanged, InstrumentationWiringChanged,
     ValidationChanged, DraftChanged, StudyCaseCreated, StudyCaseUpdated,
     SimpleWireConnectionCreated, SimpleWireConnectionRemoved,
     JunctionCreated, JunctionRemoved,
@@ -8049,6 +8049,35 @@ class Application:
                 channel_id=channel_id,
                 source_id=str(source_id) if source_id is not None else None,
                 terminal_role=str(terminal_role) if terminal_role is not None else None,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+                metadata=metadata,
+            ))
+            return
+        if command.command_type in {
+            "measurement.configure_ct_transient_model",
+            "measurement.remove_ct_transient_model",
+        }:
+            ct_id = str(
+                result.metadata.get("ct_id")
+                or command.payload.get("ct_id")
+                or ""
+            ).strip()
+            project_id = result.metadata.get("project_id")
+            activation_generation = result.metadata.get("activation_generation")
+            if not ct_id:
+                raise RuntimeError("CT transient model event lacks a stable CT identity.")
+            if not isinstance(project_id, str) or not project_id.strip():
+                raise RuntimeError("CT transient model event lacks the active project identity.")
+            if (
+                isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
+                raise RuntimeError("CT transient model event lacks the active generation.")
+            self._event_bus.publish(CTTransientModelChanged(
+                operation=operation,
+                ct_id=ct_id,
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
                 metadata=metadata,
