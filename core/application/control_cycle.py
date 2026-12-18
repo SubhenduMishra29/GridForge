@@ -27,6 +27,7 @@ class ControlDiagnostic:
     interlock_id: str | None = None
     input_names: tuple[str, ...] = ()
     quality: str | None = None
+    source_identities: tuple[tuple[str, str, str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if self.stage not in {"evaluation", "blocked", "execution"}:
@@ -43,6 +44,10 @@ class ControlDiagnostic:
         object.__setattr__(self, "input_names", names)
         if self.quality is not None and not str(self.quality).strip():
             raise ValueError("quality must be non-empty when provided.")
+        identities = tuple(tuple(str(part).strip() for part in item) for item in self.source_identities)
+        if any(len(item) != 4 or any(not part for part in item) for item in identities):
+            raise ValueError("source_identities must contain four-part non-empty source identities.")
+        object.__setattr__(self, "source_identities", identities)
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +198,7 @@ class ControlCycleResult:
                 interlock_id=decision.interlock_id,
                 input_names=decision.interlock_input_names,
                 quality=decision.interlock_quality,
+                source_identities=decision.interlock_sources,
                 message=decision.diagnostic or "Control action blocked.",
             )
             for decision in self.execution.blocked_decisions
