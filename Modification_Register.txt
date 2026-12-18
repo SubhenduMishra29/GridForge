@@ -22245,3 +22245,16 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Structured Control interlock-block provenance
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- `InterlockResult` now preserves the exact required input name(s) responsible for a block, including missing, malformed, invalid-quality, absent-value, timestamp/freshness and false-permissive cases. Multi-input false conditions retain every blocking input.
+- `ControlDecision` carries optional immutable interlock ID, blocking input names and signal quality for blocked intents. `ControlEngine` attaches these fields at the interlock gate without changing permissive evaluation or action priority.
+- Application `ControlDiagnostic` records now expose control ID, interlock ID, input names and quality as structured fields instead of requiring consumers to parse diagnostic text. Existing diagnostic messages remain available.
+
+Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
