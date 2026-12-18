@@ -39,13 +39,27 @@ def test_remaining_sld_palette_equipment_have_typed_delete_capabilities():
     "equipment_type",
     sorted(supported_equipment_delete_types()),
 )
-def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconciles_sld(equipment_type):
+def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconciles_sld(equipment_type, monkeypatch):
     from types import SimpleNamespace
 
     from core.application.application import Application
     from core.application.commands.selection_commands import DeleteSelectionBatchCommand
     from core.application.transaction import Transaction
     from core.application.revision_service import RevisionService
+    import core.application.application as application_module
+
+    class _Runtime:
+        def __init__(self, network, configuration, *, activation_generation, snapshot_issuance_capability):
+            self.network = network
+            self.configuration = configuration
+            self.activation_generation = activation_generation
+            self.snapshot_issuance_capability = snapshot_issuance_capability
+            self.composed_channels = None
+
+        def compose(self, channels):
+            self.composed_channels = tuple(channels)
+
+    monkeypatch.setattr(application_module, "ProtectionRuntime", _Runtime)
 
     object_id = f"{equipment_type.lower()}-delete-1"
     child = create_equipment_delete_command(equipment_type, object_id)
@@ -85,6 +99,12 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
         ))
     )
     application._configuration_reviews = {}
+    previous_runtime = object()
+    application.protection_runtime = previous_runtime
+    application.protection_configuration_service = SimpleNamespace(configuration=object())
+    application._measurement_channel_service = SimpleNamespace(channels=("channel-1",))
+    application.project_lifecycle = SimpleNamespace(activation_generation=4)
+    application._directional_snapshot_issuance_capability = object()
     application._sld_service = SimpleNamespace(
         reconcile_connection_delete=lambda **kwargs: reconciled.append(
             ("connection", kwargs["connection_id"])
@@ -110,6 +130,23 @@ def test_selection_batch_marks_every_typed_equipment_delete_as_core_and_reconcil
     assert ("element", object_id) in reconciled
     if equipment_type in {"LINE", "CABLE"}:
         assert ("connection", object_id) in reconciled
+
+    protection_types = {
+        "CURRENT_TRANSFORMER", "POTENTIAL_TRANSFORMER", "PT",
+        "CAPACITIVE_VOLTAGE_TRANSFORMER", "CVT", "RELAY",
+    }
+    if equipment_type in protection_types:
+        assert isinstance(application.protection_runtime, _Runtime)
+        assert application.protection_runtime.composed_channels == ("channel-1",)
+        # Undo/redo history reconciliation must also rebuild the runtime from
+        # the restored Core Network and active measurement-channel collection.
+        assert Application._reconcile_protection_runtime_after_history(
+            application, batch, application._command_manager.context.network
+        ) is None
+        assert isinstance(application.protection_runtime, _Runtime)
+        assert application.protection_runtime.composed_channels == ("channel-1",)
+    else:
+        assert application.protection_runtime is previous_runtime
 
 
 @pytest.mark.parametrize(
