@@ -359,6 +359,14 @@ class ControlWorkspace(QWidget):
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._status.set_status(f"Control execution could not stop: {exc}")
             return
+        if manual_future is not None and not manual_future.done():
+            self._status.set_status("Stop requested; waiting for the Control cycle's safe cancellation boundary.")
+            self._scheduler_timer.start()
+            return
+        if snapshot["state"] == "stopping" or self._application.control_scheduler_future_pending:
+            self._status.set_status("Stop requested; the active scheduled cycle is finishing safely.")
+            self._scheduler_timer.start()
+            return
         self._scheduler_timer.stop()
         if manual_future is not None:
             self._manual_cycle_future = None
@@ -416,12 +424,32 @@ class ControlWorkspace(QWidget):
                 self._present_cycle_result(result)
             return
         state = self._application.control_scheduler_state
-        if state != "running":
+        if state in {"stopping", "stopped", "failed"}:
+            completed = self._application.collect_control_scheduler_future()
+            if completed is None and self._application.control_scheduler_future_pending:
+                return
             self._scheduler_timer.stop()
-            self._refresh_scheduler_controls(str(state))
+            self._refresh_scheduler_controls(str(self._application.control_scheduler_state))
+            if completed is not None:
+                try:
+                    result = completed.result()
+                except (ApplicationError, RuntimeError, ValueError) as exc:
+                    self._status.set_status(f"Control scheduler stopped: {exc}")
+                    self._execution_report.setPlainText(
+                        f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
+                    )
+                else:
+                    if result is not None:
+                        self._present_cycle_result(result)
             error = self._application.control_scheduler_error
             if error:
                 self._status.set_status(str(error))
+            elif self._application.control_scheduler_state != "failed":
+                self._status.set_status("Control scheduler stopped.")
+            return
+        if state != "running":
+            self._scheduler_timer.stop()
+            self._refresh_scheduler_controls(str(state))
             return
         try:
             completed = self._application.poll_control_scheduler_async()
