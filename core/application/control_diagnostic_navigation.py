@@ -152,10 +152,15 @@ def resolve_control_diagnostic_navigation(
         component_id = next(iter(candidates))
         requested_source_match = not requested_sources or set(requested_sources).issubset(matched_sources)
         requested_input_match = not requested_inputs or set(requested_inputs).issubset(matched_inputs)
-        status = "resolved" if requested_source_match and requested_input_match else "partial"
+        requested_interlock_match = not interlock_id or bool(interlock_matches)
+        status = (
+            "resolved"
+            if requested_source_match and requested_input_match and requested_interlock_match
+            else "partial"
+        )
         notes = []
         if status == "partial":
-            notes.append("A Control component was identified, but not every requested input/source identity matched.")
+            notes.append("A Control component was identified, but not every requested component/interlock/input/source identity matched.")
         if interlock_id:
             notes.append(f"Interlock identity retained: {interlock_id}.")
         return ControlDiagnosticNavigationResolution(
