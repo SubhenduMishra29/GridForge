@@ -1,8 +1,10 @@
 import pytest
+from types import SimpleNamespace
 
-from core.measurement.measurement_channel import MeasurementPhase
+from core.measurement.measurement_channel import (MeasurementChannel, MeasurementPhase, MeasurementQuality, MeasurementSignalType)
 from core.protection.differential import DifferentialCurrentSample
-from core.protection.earth_fault_64 import ANSI64Settings, ANSI64REFSettings
+from core.protection.earth_fault_64 import ANSI64Settings, ANSI64REFSettings, ANSI64Relay, ANSI64REFRelay
+from core.protection.relay_input import RelayInput
 from core.protection.function_catalog import ProtectionFunctionStatus, get_protection_function
 from core.protection.input_contracts import CONTRACT_64, CONTRACT_64REF
 
@@ -115,3 +117,85 @@ def test_ansi_64ref_requires_distinct_explicit_current_directions():
             phase_residual_direction="UNKNOWN",
             neutral_current_direction="INTO_ZONE",
         )
+
+
+def _current_relay_input(name, channel_id, phase, value):
+    channel = MeasurementChannel(
+        id=channel_id,
+        signal_type=MeasurementSignalType.CURRENT,
+        name=name,
+        phase=phase,
+        unit="A",
+        raw_value=value,
+        quality=MeasurementQuality.GOOD,
+        timestamp=0.0,
+        timestamp_domain="protection-test",
+        sample_sequence=1,
+        stale_after=5.0,
+    )
+    return RelayInput(name, channel)
+
+
+def test_ansi_64_uses_explicit_residual_current_pickup():
+    relay = SimpleNamespace(id="relay-64", operational=True)
+    element = ANSI64Relay(
+        relay,
+        element_id="element-64",
+        relay_inputs={"residual_current": _current_relay_input(
+            "residual_current", "channel-64", MeasurementPhase.N, 8.0,
+        )},
+        settings=ANSI64Settings(pickup_a=5.0),
+    )
+    decision = element.evaluate()
+    assert decision.valid is True
+    assert decision.pickup is True
+    assert decision.trip_request is True
+    assert decision.metadata["residual_current_a"] == pytest.approx(8.0)
+
+
+def test_ansi_64ref_restrains_external_fault_and_operates_internal_fault():
+    relay = SimpleNamespace(id="relay-64ref", operational=True)
+    external = ANSI64REFRelay(
+        relay,
+        element_id="element-64ref",
+        relay_inputs={
+            "phase_residual_current": _current_relay_input(
+                "phase_residual_current", "channel-phase", MeasurementPhase.ZERO_SEQUENCE, 10.0,
+            ),
+            "neutral_current": _current_relay_input(
+                "neutral_current", "channel-neutral", MeasurementPhase.N, -10.0,
+            ),
+        },
+        settings=ANSI64REFSettings(
+            pickup_a=5.0,
+            restraint_slope=0.2,
+            phase_residual_direction="INTO_ZONE",
+            neutral_current_direction="INTO_ZONE",
+        ),
+    )
+    external_decision = external.evaluate()
+    assert external_decision.valid is True
+    assert external_decision.trip_request is False
+    assert external_decision.metadata["operate_current_a"] == pytest.approx(0.0)
+
+    internal = ANSI64REFRelay(
+        relay,
+        element_id="element-64ref-internal",
+        relay_inputs={
+            "phase_residual_current": _current_relay_input(
+                "phase_residual_current", "channel-phase-internal", MeasurementPhase.ZERO_SEQUENCE, 10.0,
+            ),
+            "neutral_current": _current_relay_input(
+                "neutral_current", "channel-neutral-internal", MeasurementPhase.N, 10.0,
+            ),
+        },
+        settings=ANSI64REFSettings(
+            pickup_a=5.0,
+            restraint_slope=0.2,
+            phase_residual_direction="INTO_ZONE",
+            neutral_current_direction="INTO_ZONE",
+        ),
+    )
+    internal_decision = internal.evaluate()
+    assert internal_decision.valid is True
+    assert internal_decision.trip_request is True
