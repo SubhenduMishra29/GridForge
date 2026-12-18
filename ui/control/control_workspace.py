@@ -835,15 +835,53 @@ class ControlWorkspace(QWidget):
         self._interaction.cancel()
         self._status.set_status("Control tool cancelled.")
 
+    def _apply_project_history_transition(self, *, redo: bool) -> None:
+        """Apply project-scoped history and refresh every dependent Control projection."""
+        operation = "redo" if redo else "undo"
+        action_name = "redo_project" if redo else "undo_project"
+        action = getattr(self._controller, action_name, None)
+        if not callable(action):
+            action = getattr(self._application, action_name)
+
+        # A history transition can replace the active Control program. Retire
+        # the current scheduler and its readback presentation before replay so
+        # no subsequent poll can execute against the pre-transition program.
+        try:
+            scheduler = self._application.control_scheduler_snapshot
+            if scheduler.get("state") in {"running", "paused", "failed"}:
+                self._application.stop_control_scheduler()
+            self._scheduler_timer.stop()
+            self._refresh_scheduler_controls("stopped")
+            self._reset_execution_presentation()
+            result = action()
+            if result is None:
+                self._status.set_status(
+                    f"Control {operation}: no project-scoped history entry is available."
+                )
+            elif not bool(getattr(result, "success", False)):
+                self._status.set_status(
+                    f"Control {operation} was not applied: "
+                    f"{getattr(result, 'message', '') or 'Application history operation failed.'}"
+                )
+            else:
+                self._status.set_status(
+                    str(getattr(result, "message", "") or f"Control project {operation} completed.")
+                )
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            self._status.set_status(
+                f"Control {operation} failed: {type(exc).__name__}: {exc}"
+            )
+        finally:
+            # Re-read the Application projection even after a rejected
+            # transition; preserve selection only if its identity still exists.
+            self._coordinator.refresh_current()
+            self._refresh_history_actions()
+
     def _undo_project(self) -> None:
-        action = getattr(self._controller, "undo_project", None)
-        (action if callable(action) else self._application.undo_project)()
-        self._coordinator.refresh_current()
+        self._apply_project_history_transition(redo=False)
 
     def _redo_project(self) -> None:
-        action = getattr(self._controller, "redo_project", None)
-        (action if callable(action) else self._application.redo_project)()
-        self._coordinator.refresh_current()
+        self._apply_project_history_transition(redo=True)
 
     def _tool_selected(self, descriptor: ControlToolDescriptor) -> None:
         if descriptor.tool_id == "action_binding":
