@@ -23,6 +23,7 @@ from core.application.commands.model_commands import (
 )
 from core.application.commands.committed_branch_replacement_commands import ReplaceCommittedSimpleWireCommand
 from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
+from core.application.commands.phase_domain_conductor_commands import CreatePhaseDomainNodeCommand
 from core.model.endpoint_reference import EndpointReference
 from core.model.line import Line
 from core.model.cable import Cable
@@ -2003,13 +2004,15 @@ def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
     # A plain Bus/Simple Wire does not imply ABC construction.
     for bus_id, endpoint in (("bus-1", endpoint_a), ("bus-2", endpoint_b)):
         for role in ("A", "B", "C"):
-            network.add_phase_domain_node(PhaseDomainConductorNode(
-                node_id=f"{bus_id}:{role}",
-                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
-                conductor_role=role,
-                conductor_id=f"{bus_id}:{role}",
-                bus_id=bus_id,
-                topology_reference=endpoint,
+            application.execute(CreatePhaseDomainNodeCommand(
+                node=PhaseDomainConductorNode(
+                    node_id=f"{bus_id}:{role}",
+                    kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                    conductor_role=role,
+                    conductor_id=f"{bus_id}:{role}",
+                    bus_id=bus_id,
+                    topology_reference=endpoint,
+                )
             ))
     application.execute(CreateSimpleWireConnectionCommand(
         connection_id="wire-series-insertion",
