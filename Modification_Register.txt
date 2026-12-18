@@ -21931,3 +21931,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Canonical primary-terminal ownership, active-Bus attachment and distinct-attachment validation remain enforced for all three instrument types. The snapshot exposes the derived SERIES/SHUNT classification from equipment type.
 - Phase-domain conductor projection and numerical PT/CVT shunt primitives remain unimplemented; the existing fail-closed phase-domain guard remains active. No impedance, earth path, neutral path or solver equivalent is inferred.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-51 Fail closed on unstamped CT/PT/CVT sequence paths (2026-12-18)
+- SequenceNetworkPreparation now checks the canonical TopologySnapshot instrument_primary_paths before assembling sequence matrices.
+- If any active CT, PT or CVT primary path is present, preparation raises a descriptive ValueError listing the instrument type and ID. This prevents a sequence study from silently omitting CT primary series behavior or PT/CVT primary measurement-shunt behavior.
+- No sequence impedance, magnetizing branch, grounding return, or equivalent is inferred from nameplate ratio/burden data. Sequence study support remains unavailable for networks containing active instrument-primary paths until explicit sequence equivalents and conductor/grounding mappings are implemented.
+- Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
