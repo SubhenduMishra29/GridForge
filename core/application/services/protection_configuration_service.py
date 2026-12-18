@@ -745,7 +745,7 @@ class ProtectionConfigurationService:
                 else frozenset((residual.direct_binding_id,))
             )
         is_residual_source = (
-            element.function_code in {"50N", "51N"}
+            element.function_code in {"50N", "51N", "64"}
             and binding.relay_input_id == "residual_current"
             and binding.binding_id in residual_binding_ids
         )
