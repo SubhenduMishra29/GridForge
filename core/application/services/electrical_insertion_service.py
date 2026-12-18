@@ -508,6 +508,43 @@ class ElectricalInsertionService:
                 )
             terminal_targets.append(target_reference)
 
+        # A second series instrument cannot yet be inserted into a lead whose
+        # endpoint is another CT/PT/CVT primary terminal. The current Core
+        # attachment contract resolves a terminal reference to its attached
+        # Bus; blindly reusing that Bus would collapse both sides of the new
+        # instrument onto one electrical node and silently bypass the series
+        # device. Until the Core topology has an explicit internal series-node
+        # contract, reject this topology before changing any terminal state.
+        instrument_primary_roles = {
+            "ct": {"P1", "P2"},
+            "current_transformer": {"P1", "P2"},
+            "pt": {"primary_a", "primary_b"},
+            "potential_transformer": {"primary_a", "primary_b"},
+            "cvt": {"H1", "H2"},
+        }
+        for target_reference in terminal_targets:
+            target_type = (
+                target_reference.equipment_type.value
+                if target_reference.equipment_type is not None
+                else ""
+            )
+            if target_reference.is_terminal and target_reference.terminal_role in instrument_primary_roles.get(target_type, set()):
+                raise ValidationError(
+                    code="MULTI_INSTRUMENT_SERIES_NODE_UNSUPPORTED",
+                    message=(
+                        "Series insertion into an existing CT/PT/CVT primary lead is "
+                        "blocked because the Core topology does not yet represent an "
+                        "independent internal series node. This prevents the new "
+                        "instrument from being silently attached in parallel."
+                    ),
+                    details={
+                        "connection_id": connection_id,
+                        "endpoint_equipment_id": target_reference.object_id,
+                        "endpoint_terminal_role": target_reference.terminal_role,
+                        "endpoint_equipment_type": target_type,
+                    },
+                )
+
         # Synchronize the inserted Core terminals through the canonical
         # Application connection path. Simple Wire relationships intentionally
         # remain separate topology records; the terminal endpoint is owned by
