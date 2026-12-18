@@ -21730,3 +21730,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - JSON comparison records expose the structural flags and operating-values-comparable decision; CSV winding summaries expose the same fields; Study projection distinguishes structural changes from operating-point deltas.
 - Added source-only regressions for electrode configuration changes, return topology changes, return impedance changes and unchanged-basis operating-point changes. Tests remain unexecuted.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated on PR #1696 foundation branch only; no main merge.
+
+
+### 2026-12-18 / SLD-40 — Stable transformer winding matching and completeness
+- Reworked archived earth-return comparison matching to use complete physical winding identity (transformer, winding, neutral terminal, neutral node and local earth node) before considering archive mapping keys. A changed storage key no longer creates a false removal/addition when the physical winding is unchanged.
+- Explicitly reports winding additions and removals as one-sided records, preserving the available source evidence and withholding operating deltas. Reuse of a storage key for a different physical winding is reported as a winding-identity change, not paired as comparable operating evidence.
+- Each comparison record retains left/right archive keys for traceability. Duplicate or incomplete physical identity is not promoted to a numerical match.
+- Added source-only regression coverage for renamed keys, added/removed windings and same-key physical identity changes. Tests remain unexecuted.
+- No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated on PR #1696 foundation branch only; no main merge.
