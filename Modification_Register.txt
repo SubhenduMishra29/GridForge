@@ -21738,3 +21738,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Each comparison record retains left/right archive keys for traceability. Duplicate or incomplete physical identity is not promoted to a numerical match.
 - Added source-only regression coverage for renamed keys, added/removed windings and same-key physical identity changes. Tests remain unexecuted.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated on PR #1696 foundation branch only; no main merge.
+
+
+### SLD-41 — Archive comparison evidence completeness (2026-12-18)
+- Added explicit evidence dispositions for physically matched, archive-key-paired identity changes, left-only, right-only and ambiguous winding records.
+- JSON now includes a disposition count summary while retaining complete left/right evidence and archive storage keys.
+- CSV winding summaries expose disposition, both archive keys, physical-identity completeness and ambiguity as dedicated columns; one-sided evidence remains side-labelled and does not emit operating deltas.
+- Study projection now displays evidence disposition and both archive keys. Added source-only regression coverage for mixed added/removed/ambiguous evidence across JSON and CSV.
+- Tests remain unexecuted. No imports, CI, runtime, GUI or numerical checks performed.
