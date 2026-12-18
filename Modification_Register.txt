@@ -22285,3 +22285,16 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Master workbench balance and tranche backlog
+Date: 2026-12-18
+
+- Created audit/WORKBENCH_REMAINING_TASK_REGISTER.md as the authoritative master checklist for the agreed commercial workbench.
+- The register inventories shared shell, four-region panel ergonomics, SLD placement/topology/reconnect/instrumentation/persistence, Control authoring/mapping/execution/diagnostics/readback, Protection, Studies, Libraries, Reports, cross-workspace integration and final main-branch acceptance.
+- Tasks are grouped into bounded tranches with stable IDs. Status rules distinguish source implemented from engineer-journey accepted; explicit NOT IMPLEMENTED and UNVERIFIED gaps remain open.
+- Current balance: substantial SLD foundation and Control source capabilities exist; the complete shared shell and all-workspace engineer journeys are not accepted; instrument conductor topology/stacked insertion and several persistence/solver/UI workflows remain incomplete; Protection/Studies and Libraries/Reports require further integration and acceptance.
+- PR #1696 remains Draft and unmerged to main. Current user instruction still defers tests/imports/compile/CI/workflows/startup/runtime/GUI/numerical checks until separately authorized.
+- Tranche protocol requires fetch, selective implementation, fetch-back, contribution reconciliation and synchronized register updates. No task may be silently dropped or closed on source presence alone.
+======================================================================
