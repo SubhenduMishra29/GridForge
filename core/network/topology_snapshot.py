@@ -185,7 +185,19 @@ class InstrumentPrimaryPath:
                     raise ValueError(f"{name} must be a canonical Bus attachment identity or None.")
         if type(self.in_service) is not bool or not self.in_service:
             raise ValueError("Only in-service instrument primary paths belong in the canonical snapshot.")
-        for name in ("first_attachment_component", "second_attachment_component"):
+        attachment_contracts = (
+            (
+                "first_attachment_component",
+                self.first_bus_id,
+                self.first_bus_attachment_id,
+            ),
+            (
+                "second_attachment_component",
+                self.second_bus_id,
+                self.second_bus_attachment_id,
+            ),
+        )
+        for name, expected_bus_id, expected_attachment_id in attachment_contracts:
             component = tuple(getattr(self, name))
             if any(not isinstance(item, TopologyEndpointReference) for item in component):
                 raise TypeError(f"{name} must contain TopologyEndpointReference values.")
@@ -194,6 +206,25 @@ class InstrumentPrimaryPath:
                 raise ValueError(f"{name} cannot contain duplicate topology endpoint identities.")
             if identities != tuple(sorted(identities)):
                 raise ValueError(f"{name} must use deterministic topology endpoint ordering.")
+            bus_endpoints = tuple(item for item in component if item.is_bus)
+            if len(bus_endpoints) > 1:
+                raise ValueError(f"{name} cannot resolve through multiple Bus attachment vertices.")
+            if bus_endpoints:
+                actual = bus_endpoints[0].bus_reference
+                if str(actual.object_id) != expected_bus_id:
+                    raise ValueError(
+                        f"{name} Bus endpoint '{actual.object_id}' contradicts resolved Bus '{expected_bus_id}'."
+                    )
+                if actual.attachment_id != expected_attachment_id:
+                    raise ValueError(
+                        f"{name} Bus attachment '{actual.attachment_id}' contradicts "
+                        f"resolved attachment '{expected_attachment_id}'."
+                    )
+            elif expected_attachment_id is not None:
+                raise ValueError(
+                    f"{name} records Bus attachment '{expected_attachment_id}' "
+                    "without retaining its Bus topology endpoint."
+                )
             object.__setattr__(self, name, component)
 
     @property
