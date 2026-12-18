@@ -21993,3 +21993,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - This prevents internally inconsistent immutable topology snapshots while retaining direct Terminal.endpoint-to-Bus compatibility where no explicit Bus attachment slot exists.
 - Junction/terminal component membership remains a connected-component provenance set, not an ordered conductor route or solver equivalent. No new electrical continuity or impedance is inferred.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
+
+### SLD-58 — CT series topology through intermediate conductor components (2026-12-18)
+- Core TopologyManager now resolves each in-service CT primary terminal to its complete Simple Wire/Junction connected component. A CT primary endpoint may be an intermediate conductor component with no direct or indirect Bus attachment; PT/CVT shunt primary endpoints continue to require two resolved Bus attachments.
+- CT primary paths are represented as edges between connected topology components. Adjacent CTs can share the same intermediate component, allowing the series chain to be traversed and its connected Bus set projected into the legacy Bus adjacency/island view. Bus identity is not fabricated for Junctions or bus-less conductor components.
+- InstrumentPrimaryPath now allows nullable Bus IDs for CT only, retains the full component including its canonical terminal anchor, rejects identical endpoint components and mismatched Bus/attachment provenance, and keeps PT/CVT Bus requirements. Topology snapshot fingerprint schema advanced to v4.
+- Scope is topology reachability/provenance only. It does not implement the Application insertion workflow, ordered conductor route, phase-domain conductor projection, CT impedance/numerical study stamps, or remove the existing sequence/phase-domain fail-closed guards. Reconnect, delete/dependency handling, undo/redo, save/reopen and GUI acceptance remain open.
+- Source-only implementation. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip, or numerical checks executed.
