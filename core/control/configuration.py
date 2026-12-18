@@ -40,8 +40,10 @@ class InterlockConfiguration:
         if not ident:
             raise ValueError("interlock_id must be non-empty.")
         inputs = tuple(str(item).strip() for item in self.required_inputs)
-        if any(not item for item in inputs):
-            raise ValueError("required_inputs cannot contain empty identities.")
+        if not inputs:
+            raise ValueError("Control interlocks require at least one configured input.")
+        if any(not item for item in inputs) or len(set(inputs)) != len(inputs):
+            raise ValueError("required_inputs must contain unique non-empty identities.")
         condition = str(self.condition).strip()
         quality_policy = str(self.quality_policy).strip()
         if condition not in SUPPORTED_INTERLOCK_CONDITIONS:
