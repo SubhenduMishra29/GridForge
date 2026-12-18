@@ -2190,3 +2190,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Nested SLD insertion now fails closed when an existing ordered lineage disagrees with its persisted depth or immediate-parent identity. This prevents stale or contradictory presentation ancestry from being silently rewritten during a subsequent insertion.
 - The guard preserves the existing lineage/root semantics and legacy normalization for connections without a lineage record. It does not prove that multiple CT/PT/CVT devices can be inserted and electrically solved on one feeder; stacked primary paths remain separately constrained by Core/Application topology guards.
 - Source-only correction and register fetch-back; no tests, imports, CI/workflows, startup, runtime, GUI or end-to-end engineer journey checks were run.
+
+### Equipment deletion and authored-wire rebind — insertion ancestry safeguard (2026-12-18)
+- Orphaned authored Simple Wire presentations now undergo insertion-lineage consistency checks before rebinding to a recreated Core connection. A present ordered lineage must be well-formed and unique; any present root, depth or immediate-parent metadata must agree with it.
+- The guard runs before endpoint mutation and retains legacy compatibility when ancestry metadata is absent. Existing route/presentation restoration and endpoint-identity checks remain unchanged.
+- This is a source-level fail-closed safeguard only. Explicit dependency handling, remaining feeder connectivity, full deletion undo/redo and save/reopen engineer journeys remain unaccepted. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
