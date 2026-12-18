@@ -266,9 +266,9 @@ def validate_protection_input_contracts(
         if not contract.supported:
             diagnostics.append(f"{prefix}: no defensible input contract: {contract.unsupported_reason}.")
             continue
-        if code in {"50N", "51N"}:
+        if code in {"50N", "51N", "64"}:
             if getattr(element, "input_channel_ids", {}):
-                diagnostics.append(f"{prefix}: ANSI 50N/51N must use only the derived residual_current input; physical input_channel_ids are forbidden.")
+                diagnostics.append(f"{prefix}: ANSI 50N/51N/64 must use only the derived residual_current input; physical input_channel_ids are forbidden.")
                 continue
             residual = getattr(element, "residual_current_input", None)
             if residual is None:
