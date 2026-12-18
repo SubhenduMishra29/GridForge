@@ -261,3 +261,42 @@ def test_earth_return_comparison_keeps_operating_delta_when_only_reconciled_valu
     assert comparison["electrode_configuration_changed"] is False
     assert comparison["return_topology_changed"] is False
     assert comparison["electrode_current_delta_a"] == 2.0
+
+
+def test_earth_return_comparison_detects_endpoint_change_and_segment_order_change():
+    left_record = _record()
+    second = dict(left_record["earth_return"]["earth_return_segments"][0])
+    second.update({
+        "connection_id": "TX1-HV-RETURN-2",
+        "from_node_id": "GRID-EARTH",
+        "to_node_id": "EARTH-REFERENCE",
+    })
+    first = dict(left_record["earth_return"]["earth_return_segments"][0])
+    first.update({
+        "connection_id": "TX1-HV-RETURN-1A",
+        "from_node_id": "TX1-HV-EARTH",
+        "to_node_id": "MID-EARTH",
+    })
+    left_record["earth_return"]["earth_return_segments"] = (first, second)
+
+    endpoint_changed = _record()
+    endpoint_changed["earth_return"]["earth_return_segments"] = (
+        dict(first, to_node_id="OTHER-MID-EARTH"),
+        second,
+    )
+    (endpoint_comparison,) = _transformer_earth_return_comparison(
+        {"transformer_earth_return": {"TX1:HV": left_record}},
+        {"transformer_earth_return": {"TX1:HV": endpoint_changed}},
+    )
+    assert endpoint_comparison["return_topology_changed"] is True
+    assert endpoint_comparison["operating_values_comparable"] is False
+    assert "electrode_current_delta_a" not in endpoint_comparison
+
+    reordered = _record()
+    reordered["earth_return"]["earth_return_segments"] = (second, first)
+    (order_comparison,) = _transformer_earth_return_comparison(
+        {"transformer_earth_return": {"TX1:HV": left_record}},
+        {"transformer_earth_return": {"TX1:HV": reordered}},
+    )
+    assert order_comparison["return_topology_changed"] is True
+    assert order_comparison["operating_values_comparable"] is False
