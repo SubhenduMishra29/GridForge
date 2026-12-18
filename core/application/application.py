@@ -6695,6 +6695,15 @@ class Application:
             )
             return None
 
+    def collect_control_scheduler_future(self) -> Future[ControlCycleResult | None] | None:
+        """Take a completed scheduler Future without waiting for cycle execution."""
+        with self._control_scheduler_future_lock:
+            future = self._control_scheduler_future
+            if future is None or not future.done():
+                return None
+            self._control_scheduler_future = None
+            return future
+
     def poll_control_scheduler(self) -> ControlCycleResult | None:
         """Execute at most one due cycle; the Application owns cadence and overlap fencing.
 
