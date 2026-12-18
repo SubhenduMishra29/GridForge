@@ -253,6 +253,31 @@ class InstrumentationWiringChanged(ApplicationEvent):
 
 
 @dataclass(frozen=True)
+class CTTransientModelChanged(ApplicationEvent):
+    """Semantic fact that an engineer-authored CT transient model changed."""
+
+    def __init__(
+        self,
+        *,
+        operation: str,
+        ct_id: str,
+        correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
+        if not isinstance(ct_id, str) or not ct_id.strip():
+            raise ValueError("ct_id must be a non-empty string.")
+        payload = dict(metadata or {})
+        payload.update({"operation": operation, "ct_id": ct_id.strip()})
+        super().__init__(
+            "measurement.ct_transient_model_changed",
+            payload,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
+@dataclass(frozen=True)
 class ProtectionChanged(ApplicationEvent):
     """Semantic fact that Application-owned protection read state changed."""
 
@@ -401,7 +426,7 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "ApplicationEvent", "ElementCreated", "ElementRemoved", "ElementUpdated",
-    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "InstrumentationWiringChanged", "ProtectionChanged", "SLDPresentationChanged", "OperationCompleted",
+    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "InstrumentationWiringChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
     "ProtectionTripRequested",
     "ProjectLoaded", "ProjectSaved", "ProjectClosed", "ProjectTransitionFailed", "DraftChanged",
     "StudyCaseCreated", "StudyQueued", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
