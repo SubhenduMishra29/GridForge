@@ -1039,11 +1039,23 @@ class SelectTool(ToolBase):
         refresh = getattr(sld_controller, "refresh_presentation", None)
         refresh_error = None
         if callable(refresh):
-            try:
-                if refresh() is False:
-                    refresh_error = RuntimeError("SLD presentation refresh was not accepted.")
-            except Exception as exc:
-                refresh_error = exc
+            # The Core reconnect has already committed and its endpoint
+            # identities have been read back exactly. Refresh is a projection
+            # operation, so one immediate retry is safe; never repeat the
+            # electrical mutation when presentation refresh fails.
+            for attempt in range(2):
+                try:
+                    refreshed = refresh()
+                    if refreshed is not False:
+                        refresh_error = None
+                        break
+                    refresh_error = RuntimeError(
+                        "SLD presentation refresh was not accepted."
+                    )
+                except Exception as exc:
+                    refresh_error = exc
+                if attempt == 0:
+                    continue
         else:
             refresh_error = RuntimeError("SLD controller does not expose presentation refresh.")
         self._clear_draft_wire_reconnect_preview()
