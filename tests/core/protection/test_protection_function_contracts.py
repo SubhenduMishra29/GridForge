@@ -7,6 +7,8 @@ from core.protection.earth_fault_64 import ANSI64Settings, ANSI64REFSettings, AN
 from core.protection.relay_input import RelayInput
 from core.protection.function_catalog import ProtectionFunctionStatus, get_protection_function
 from core.protection.input_contracts import CONTRACT_64, CONTRACT_64REF
+from core.protection.project_configuration import ProtectionFunctionConfiguration
+from core.protection.residual_current import ResidualCurrentInputConfiguration
 
 
 def test_ansi_24_and_32_are_catalogued_with_execution_contracts():
@@ -200,9 +202,6 @@ def test_ansi_64ref_restrains_external_fault_and_operates_internal_fault():
     assert internal_decision.valid is True
     assert internal_decision.trip_request is True
 
-
-from core.protection.project_configuration import ProtectionFunctionConfiguration
-from core.protection.residual_current import ResidualCurrentInputConfiguration
 
 
 def test_ansi_64_persists_only_its_derived_residual_source_contract():
