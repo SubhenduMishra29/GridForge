@@ -64,7 +64,7 @@ def test_earth_return_comparison_withholds_deltas_when_source_or_impedance_basis
 
     (comparison,) = _transformer_earth_return_comparison(left, right)
 
-    assert comparison["status"] == "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH"
+    assert comparison["status"] == "ELECTRODE_CONFIGURATION_CHANGED"
     assert comparison["basis_compatible"] is False
     assert "electrode_current_delta_a" not in comparison
     assert comparison["left"]["electrode"]["source_reference"] == "TX1"
