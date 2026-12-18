@@ -22,6 +22,7 @@ from .component_capabilities import (
     control_component_capability,
     create_control_component,
     supported_control_component_types,
+    control_component_capability_matrix,
 )
 
 __all__ = [
@@ -45,6 +46,7 @@ __all__ = [
     "control_component_capability",
     "create_control_component",
     "supported_control_component_types",
+    "control_component_capability_matrix",
 ]
 
 from .configuration import ControlConfiguration, InterlockConfiguration, DynamicControlAssociation
