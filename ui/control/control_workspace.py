@@ -337,8 +337,13 @@ class ControlWorkspace(QWidget):
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._status.set_status(f"Control scheduler could not pause: {exc}")
             return
+        state = str(snapshot["state"])
+        if state == "pausing":
+            self._status.set_status("Pause requested; the active Control cycle will finish atomically before pausing.")
+            self._scheduler_timer.start()
+            return
         self._scheduler_timer.stop()
-        self._refresh_scheduler_controls(str(snapshot["state"]))
+        self._refresh_scheduler_controls(state)
         self._status.set_status("Control scheduler paused; simulation state retained.")
 
     def _resume_scheduler(self) -> None:
@@ -424,12 +429,13 @@ class ControlWorkspace(QWidget):
                 self._present_cycle_result(result)
             return
         state = self._application.control_scheduler_state
-        if state in {"stopping", "stopped", "failed"}:
+        if state in {"stopping", "pausing", "stopped", "paused", "failed"}:
             completed = self._application.collect_control_scheduler_future()
             if completed is None and self._application.control_scheduler_future_pending:
                 return
             self._scheduler_timer.stop()
-            self._refresh_scheduler_controls(str(self._application.control_scheduler_state))
+            final_state = self._application.control_scheduler_state
+            self._refresh_scheduler_controls(str(final_state))
             if completed is not None:
                 try:
                     result = completed.result()
@@ -444,7 +450,9 @@ class ControlWorkspace(QWidget):
             error = self._application.control_scheduler_error
             if error:
                 self._status.set_status(str(error))
-            elif self._application.control_scheduler_state != "failed":
+            elif final_state == "paused":
+                self._status.set_status("Control scheduler paused; simulation state retained.")
+            elif final_state != "failed":
                 self._status.set_status("Control scheduler stopped.")
             return
         if state != "running":
