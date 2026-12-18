@@ -5219,13 +5219,20 @@ class Application:
                 or getattr(child, "command_type", None) == "connectivity.remove_simple_wire"
                 for child in selection_batch_children
             )
+            has_topology_mutation = any(
+                self._revision_service.is_topology_command(child)
+                for child in selection_batch_children
+                if isinstance(child, Command)
+            )
             topology_revision = None
-            if has_core_mutation:
+            if has_topology_mutation:
                 if network is None:
-                    raise RuntimeError("A semantic SLD selection containing Core deletes requires the active Network.")
+                    raise RuntimeError("A topology-changing SLD selection requires the active Network.")
                 topology_revision = int(network.state.topology_revision)
             self._revision_service.record_selection_batch(
-                command, has_core_mutation=has_core_mutation,
+                command,
+                has_core_mutation=has_core_mutation,
+                has_topology_mutation=has_topology_mutation,
                 topology_revision=topology_revision,
             )
         elif command.command_type.startswith("sld."):
@@ -7930,6 +7937,16 @@ class Application:
             str(getattr(child, "command_type", "")).startswith("model.delete_")
             or getattr(child, "command_type", None) == "connectivity.remove_simple_wire"
             for child in tuple(command.payload.get("commands", ()))
+        )
+
+    @staticmethod
+    def _selection_batch_contains_topology_mutation(command: Command | None) -> bool:
+        if command is None or command.command_type != "sld.delete_selection_batch":
+            return False
+        return any(
+            RevisionService.is_topology_command(child)
+            for child in tuple(command.payload.get("commands", ()))
+            if isinstance(child, Command)
         )
 
     def _publish_semantic_events(self, command: Command, result: ApplicationResult, *, operation: str) -> None:
