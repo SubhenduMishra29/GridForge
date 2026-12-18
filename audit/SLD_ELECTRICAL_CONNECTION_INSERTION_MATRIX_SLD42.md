@@ -84,7 +84,7 @@
 
 Source contracts inspected for this matrix:
 - core/model/endpoint_reference.py
-- core/network/electrical_boundary.py
+- core/network/electrical_boundary.py — immutable `EndpointCompatibility.connection_matrix()` read-only projection of the validator's terminal-domain, Simple Wire and grounding policy
 - core/network/connectivity.py
 - core/network/phase_domain_conductor_network.py
 - core/application/services/insertion_contract.py
