@@ -2163,3 +2163,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Added detached immutable Application read models for CT transient configuration and excitation-curve points. The authoring service exposes these read-side records instead of Core manager/model objects.
 - Configure/remove command completion now publishes `CTTransientModelChanged` with CT identity, project ID, activation generation, operation and command correlation/causation. The Application event bus is the refresh boundary for future Inspector/read projections, including history operations.
 - Inspector UI, study/relay consumption, and end-to-end save/reopen acceptance remain open. No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
+
+
+### Contribution reconciliation and CT transient Inspector authoring (2026-12-18)
+- Source-reconciled #1768/#1769/#1770 against the current #1696 head: ladder move preview/retry and bounds, project-scoped Control feedback contracts, and transactional project-scoped Control runtime reset are already present. Older contributor snapshots were not allowed to overwrite newer target files.
+- Source-reconciled fork #263/#262 and #257 focused contracts: headless SLD document history, optional SLD standard-reference persistence, canonical DraftConnection kind and draft snapshot normalization are already represented in the current target. Fork PR #231 remains a broad stale-baseline reconciliation candidate; it was not merged wholesale.
+- CT transient Inspector authoring is now wired to the detached Application read model and command service. The editor supports engineer-supplied equivalent-circuit parameters and measured excitation-curve points, revisioned configure/remove, semantic-event refresh, and active-project/generation fencing. It does not generate manufacturer data or infer primary impedance from ratio/burden.
+- Static source updates and fetch-back only. No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip were run; interactive acceptance remains pending.
