@@ -780,6 +780,7 @@ class ProtectionFunctionAuthoringDialog(QDialog):
                 if missing_inputs else
                 "Settings are initialized only from catalog-declared defaults; required values without defaults must be entered."
             )
+            + " ANSI 50N/51N/64 remain unavailable in this authoring dialog until their dedicated residual-current source configuration is completed."
         )
         self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not missing_inputs)
 
