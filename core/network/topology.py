@@ -12,6 +12,7 @@ from .connectivity import ConnectivityResolver
 from .electrical_boundary import ElectricalBoundaryResolver,ElectricalBoundaryType,EndpointCompatibilityError,conduction_state
 from .electrical_boundary import EndpointCompatibility
 from .topology_snapshot import ConductiveEdge,EquipmentBusAttachment,InstrumentPrimaryPath,TopologySnapshot
+from .topology_endpoint_reference import TopologyEndpointReference
 class TopologyManager:
     """Build and expose topology through the Network-owned lifecycle only.
 
@@ -296,6 +297,7 @@ class TopologyManager:
             (CVT, "cvt", ("H1", "H2")),
         )
         instrument_paths = []
+        connectivity = ConnectivityResolver(self.network)
         for instrument in self._registered_equipment():
             contract = next(
                 (item for item in primary_pairs if isinstance(instrument, item[0])),
@@ -313,6 +315,19 @@ class TopologyManager:
                     f"In-service {type(instrument).__name__} '{instrument.id}' "
                     "has no complete canonical primary path in the topology attachments."
                 )
+            attachment_components = []
+            for role in roles:
+                terminal_endpoint = TopologyEndpointReference.from_terminal(
+                    self._reference_for_terminal(instrument, role)
+                )
+                component = connectivity.topology_component(terminal_endpoint)
+                # Keep every connected topology identity except the instrument
+                # terminal that anchors this side. In particular, retain
+                # intermediate Junctions and Bus-attachment slots rather than
+                # reducing the attachment to a Bus ID alone.
+                attachment_components.append(tuple(
+                    item for item in component if item != terminal_endpoint
+                ))
             instrument_paths.append(
                 InstrumentPrimaryPath(
                     equipment_id=str(instrument.id),
@@ -323,6 +338,8 @@ class TopologyManager:
                     second_bus_id=endpoints[1].bus_id,
                     first_bus_attachment_id=endpoints[0].bus_attachment_id,
                     second_bus_attachment_id=endpoints[1].bus_attachment_id,
+                    first_attachment_component=attachment_components[0],
+                    second_attachment_component=attachment_components[1],
                 )
             )
 
