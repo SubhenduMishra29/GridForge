@@ -264,6 +264,42 @@ class PhaseDomainConductorNetwork:
         if len(connection_ids) != len(set(connection_ids)):
             raise ValueError("Phase-domain graph contains duplicate connection identities.")
         by_id = {x.node_id: x for x in nodes}
+        # An intermediate conductor is a split point in one physical
+        # conductor, not an unconstrained graph junction. It must have
+        # exactly two active continuity incidences of the same conductor
+        # role. This prevents dangling, branching, or implicit cross-domain
+        # attachment from being represented as a valid conductor split.
+        intermediate_incidence: dict[str, list[PhaseDomainConnection]] = {
+            node.node_id: []
+            for node in nodes
+            if node.kind is PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR
+        }
+        for edge in connections:
+            if not edge.in_service:
+                continue
+            for endpoint_id in (edge.from_node_id, edge.to_node_id):
+                if endpoint_id in intermediate_incidence:
+                    intermediate_incidence[endpoint_id].append(edge)
+        for node_id, incident in intermediate_incidence.items():
+            if len(incident) != 2:
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} requires exactly "
+                    "two in-service conductor incidences."
+                )
+            if any(edge.kind is not PhaseDomainConnectionKind.CONTINUITY for edge in incident):
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} may only join "
+                    "physical conductor segments by CONTINUITY."
+                )
+            node = by_id[node_id]
+            if any(
+                by_id[edge.to_node_id if edge.from_node_id == node_id else edge.from_node_id].conductor_role
+                != node.conductor_role
+                for edge in incident
+            ):
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} cannot change physical conductor role."
+                )
         for edge in connections:
             if edge.from_node_id not in by_id or edge.to_node_id not in by_id:
                 raise ValueError(f"Connection {edge.connection_id!r} references an unknown node.")
