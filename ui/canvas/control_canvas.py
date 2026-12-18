@@ -12,6 +12,7 @@ import math
 from typing import Any
 
 from .grid_scene import GridScene
+from core.control.component_capabilities import control_component_capability
 from ui.core.qt import QGraphicsLineItem, QGraphicsObject, QPainter, QRectF, QPointF
 from ui.control.ladder.ladder_geometry import LadderGeometryPolicy
 from ..items.control_items import ControlPortDirection, ControlPortPresentation
@@ -139,11 +140,21 @@ class ControlCanvas(GridScene):
             self.addItem(item)
 
         for component in read_model.components:
-            item_class = _ITEM_TYPES.get(component.component_type)
+            capability = control_component_capability(component.component_type)
+            if (
+                capability is None
+                or not capability.execution_supported
+                or not capability.persistence_supported
+            ):
+                raise ValueError(
+                    f"Control read model contains a component without an executable, "
+                    f"persistable capability: {component.component_type!r}."
+                )
+            item_class = _ITEM_TYPES.get(capability.presentation_key)
             if item_class is None:
                 raise ValueError(
-                    f"Control read model contains unsupported component type "
-                    f"{component.component_type!r}; refusing generic operational rendering."
+                    f"Control component {component.component_type!r} has no dedicated "
+                    f"canvas presentation for key {capability.presentation_key!r}."
                 )
             if item_class is ControlLogicItem:
                 item = item_class(
