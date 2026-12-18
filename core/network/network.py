@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from .connectivity import ConnectivityError, ConnectivityStore, SimpleWireConnection
 from .electrical_boundary import EndpointCompatibility, conduction_state
@@ -381,6 +381,97 @@ class Network:
                     )
 
         self._phase_domain_nodes[node.node_id] = node
+        self._invalidate_topology()
+
+    def add_phase_domain_subgraph(
+        self,
+        *,
+        nodes: Iterable[PhaseDomainConductorNode],
+        connections: Iterable[PhaseDomainConnection],
+    ) -> None:
+        """Atomically add a fully connected phase-domain subgraph.
+
+        Intermediate conductor nodes have a two-sided continuity incidence
+        invariant. They cannot be registered through the single-node API
+        because the graph would be invalid until both segment connections
+        exist. This operation validates the complete candidate graph and
+        Core ownership references before mutating either registry.
+        """
+        from .phase_domain_conductor_network import PhaseDomainConductorNetwork
+
+        added_nodes = tuple(nodes)
+        added_connections = tuple(connections)
+        if not added_nodes and not added_connections:
+            raise ValueError("A phase-domain subgraph must add at least one node or connection.")
+        if any(not isinstance(item, PhaseDomainConductorNode) for item in added_nodes):
+            raise TypeError("nodes must contain only PhaseDomainConductorNode records.")
+        if any(not isinstance(item, PhaseDomainConnection) for item in added_connections):
+            raise TypeError("connections must contain only PhaseDomainConnection records.")
+
+        new_node_ids = tuple(item.node_id for item in added_nodes)
+        new_connection_ids = tuple(item.connection_id for item in added_connections)
+        if len(new_node_ids) != len(set(new_node_ids)):
+            raise ValueError("A phase-domain subgraph cannot contain duplicate node identities.")
+        if len(new_connection_ids) != len(set(new_connection_ids)):
+            raise ValueError("A phase-domain subgraph cannot contain duplicate connection identities.")
+        if set(new_node_ids).intersection(self._phase_domain_nodes):
+            raise ValueError("A phase-domain subgraph contains an already registered node identity.")
+        if set(new_connection_ids).intersection(self._phase_domain_connections):
+            raise ValueError("A phase-domain subgraph contains an already registered connection identity.")
+
+        candidate_nodes_by_id = {
+            item.node_id: item for item in (*self.phase_domain_nodes, *added_nodes)
+        }
+        candidate_connections = tuple(sorted(
+            (*self.phase_domain_connections, *added_connections),
+            key=lambda item: item.connection_id,
+        ))
+        PhaseDomainConductorNetwork(
+            project_id="NETWORK_VALIDATION",
+            activation_generation=1,
+            topology_revision=self.topology_revision,
+            nodes=tuple(candidate_nodes_by_id[key] for key in sorted(candidate_nodes_by_id)),
+            connections=candidate_connections,
+        )
+
+        registered = {element.id: element for element in self.registry._objects.values()}
+        for node in added_nodes:
+            if node.bus_id is not None:
+                bus = registered.get(node.bus_id)
+                if bus is None or str(getattr(bus, "element_type", "")).strip().lower() not in {"bus", "buses"}:
+                    raise ValueError(
+                        f"Phase-domain node '{node.node_id}' references a missing or non-Bus identity '{node.bus_id}'."
+                    )
+            if node.equipment_id is not None:
+                owner = registered.get(node.equipment_id)
+                if owner is None:
+                    raise ValueError(
+                        f"Phase-domain node '{node.node_id}' references unregistered equipment '{node.equipment_id}'."
+                    )
+                roles = {
+                    str(getattr(item, "role", "")).strip().upper()
+                    for item in getattr(owner, "terminals", ())
+                }
+                if node.terminal_role not in roles:
+                    raise ValueError(
+                        f"Phase-domain node '{node.node_id}' references unknown terminal role on '{node.equipment_id}'."
+                    )
+                if node.kind.value == "BRANCH_TERMINAL":
+                    system = getattr(owner, "conductor_system", None)
+                    if system is None:
+                        raise ValueError(
+                            f"Branch terminal node '{node.node_id}' has no explicit Core conductor inventory."
+                        )
+                    declared = {item.conductor_id: item.role.value for item in system.conductors}
+                    if declared.get(node.conductor_id) != node.conductor_role:
+                        raise ValueError(
+                            f"Branch terminal node '{node.node_id}' contradicts the Core conductor inventory."
+                        )
+
+        self._phase_domain_nodes.update((item.node_id, item) for item in added_nodes)
+        self._phase_domain_connections.update(
+            (item.connection_id, item) for item in added_connections
+        )
         self._invalidate_topology()
 
     def replace_phase_domain_node(self, node: PhaseDomainConductorNode) -> PhaseDomainConductorNode:
