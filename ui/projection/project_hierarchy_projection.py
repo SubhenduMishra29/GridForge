@@ -81,6 +81,9 @@ class ProjectHierarchyProjection:
         if self._disposed:
             return
         self._adapter.unsubscribe(self._on_workspace_changed)
+        unbind_selection = getattr(self._panel, "unbind_selection_manager", None)
+        if callable(unbind_selection):
+            unbind_selection()
         self._panel.clear_hierarchy()
         self._disposed = True
 
