@@ -21,6 +21,7 @@ from core.application.commands.model_commands import (
     CreateLineCommand, CreateCableCommand, DeleteLineCommand, DeleteCableCommand,
 )
 from core.application.commands.committed_branch_replacement_commands import ReplaceCommittedSimpleWireCommand
+from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
 from core.model.endpoint_reference import EndpointReference
 from core.model.line import Line
 from core.model.cable import Cable
@@ -1938,3 +1939,119 @@ def test_bus_branch_bus_replacement_is_core_and_sld_atomic(
     assert application._sld_service._audit_committed_branch_presentations(
         network, (document,)
     ) == ()
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "equipment_id", "creation_parameters", "terminal_roles"),
+    (
+        (
+            "breaker", "BREAKER-BUS-BUS",
+            {"voltage_kv": 132.0, "current_a": 2000.0, "interrupting_ka": 31.5, "closed": True},
+            ("from", "to"),
+        ),
+        (
+            "disconnector", "DISCONNECTOR-BUS-BUS",
+            {"voltage_kv": 132.0, "rated_current_a": 2000.0},
+            ("from", "to"),
+        ),
+        (
+            "transformer", "TRANSFORMER-BUS-BUS",
+            {
+                "r": 0.01, "x": 0.08, "impedance_basis": "engineering",
+                "impedance_base_voltage_kv": 132.0, "impedance_base_mva": 100.0,
+            },
+            ("FROM", "TO"),
+        ),
+    ),
+    ids=("bus-breaker-bus", "bus-disconnector-bus", "bus-transformer-bus"),
+)
+def test_bus_switching_or_transformer_bus_series_insertion_is_atomic(
+    equipment_type, equipment_id, creation_parameters, terminal_roles
+):
+    application, document = _application()
+    network = application.project_lifecycle.network
+    service = application._sld_service
+    service._endpoint_anchor_resolver = lambda node, _endpoint: tuple(node.position)
+    service._symbol_presentation_factory = lambda kind: SymbolBase(
+        str(kind).lower(), str(kind).lower()
+    ).to_dict()
+
+    application.execute(CreateBusCommand(
+        bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+        voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="sld-bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="sld-bus-2", equipment_id="bus-2", element_type="BUS", x=200.0, y=0.0,
+    ))
+    endpoint_a = TopologyEndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = TopologyEndpointReference.bus("bus-2", "attachment-0")
+    application.execute(CreateSimpleWireConnectionCommand(
+        connection_id="wire-series-insertion",
+        endpoint_a=endpoint_a,
+        endpoint_b=endpoint_b,
+        presentation_route={
+            "routing_mode": "orthogonal",
+            "ownership": "engineer",
+            "points": [],
+        },
+    ))
+    original_presentation = document.model.get_connection("sld-wire-wire-series-insertion")
+    route_geometry = {
+        "presentation_id": original_presentation.connection_id,
+        "core_connection_id": "wire-series-insertion",
+        "source_endpoint": original_presentation.source_endpoint.to_dict(),
+        "target_endpoint": original_presentation.target_endpoint.to_dict(),
+        "source": (0.0, 0.0),
+        "target": (200.0, 0.0),
+        "points": (),
+        "route_ownership": "engineer",
+        "routing_mode": "orthogonal",
+    }
+    application.clear_history()
+
+    result = application.execute(InsertEquipmentIntoConnectionCommand(
+        connection_id="wire-series-insertion",
+        equipment_type=equipment_type,
+        equipment_id=equipment_id,
+        insertion_position=(100.0, 0.0),
+        orientation=0.0,
+        creation_parameters=creation_parameters,
+        segment_index=0,
+        terminal_anchors={
+            terminal_roles[0]: (-12.0, 0.0),
+            terminal_roles[1]: (12.0, 0.0),
+        },
+        route_geometry=route_geometry,
+    ))
+
+    assert result.success
+    assert not network.connectivity.contains("wire-series-insertion")
+    assert network.connectivity.contains("wire-series-insertion-A")
+    assert network.connectivity.contains("wire-series-insertion-B")
+    inserted = network.get_by_identity(equipment_id)
+    terminals = {terminal.role: terminal for terminal in inserted.terminals}
+    assert terminals[terminal_roles[0]].endpoint is network.get_by_identity("bus-1")
+    assert terminals[terminal_roles[1]].endpoint is network.get_by_identity("bus-2")
+    assert not document.model.has_connection("sld-wire-wire-series-insertion")
+    assert document.model.has_node(f"sld-core-{equipment_id}")
+    assert document.model.has_connection("sld-wire-wire-series-insertion-A")
+    assert document.model.has_connection("sld-wire-wire-series-insertion-B")
+
+    application.undo()
+    assert network.connectivity.contains("wire-series-insertion")
+    assert not network.connectivity.contains("wire-series-insertion-A")
+    assert not network.connectivity.contains("wire-series-insertion-B")
+    with pytest.raises(KeyError):
+        network.get_by_identity(equipment_id)
+    assert document.model.has_connection("sld-wire-wire-series-insertion")
+    assert not document.model.has_node(f"sld-core-{equipment_id}")
+
+    application.redo()
+    assert not network.connectivity.contains("wire-series-insertion")
+    assert network.connectivity.contains("wire-series-insertion-A")
+    assert network.connectivity.contains("wire-series-insertion-B")
+    assert network.get_by_identity(equipment_id).id == equipment_id
+    assert document.model.has_node(f"sld-core-{equipment_id}")
