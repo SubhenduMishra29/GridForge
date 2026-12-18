@@ -21931,3 +21931,14 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Canonical primary-terminal ownership, active-Bus attachment and distinct-attachment validation remain enforced for all three instrument types. The snapshot exposes the derived SERIES/SHUNT classification from equipment type.
 - Phase-domain conductor projection and numerical PT/CVT shunt primitives remain unimplemented; the existing fail-closed phase-domain guard remains active. No impedance, earth path, neutral path or solver equivalent is inferred.
 - Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### Protection — typed ANSI 24/32 runtime snapshot boundary (2026-12-18)
+- Added `core/application/protection_runtime_state.py` with immutable, versioned `ProtectionRuntimeIdentity` and `ProtectionRuntimeStateSnapshot` contracts.
+- Captures only the documented ANSI 24/32 accepted-sample timestamp, producer sequence tuple, timestamp domain, pickup-start timer and operated latch. It does not serialize RelayBase's generic runtime mapping.
+- Restore validates schema, project/configuration/relay/element/function/generator identity, sequence shape, timestamp invariants and expected clock domain before mutating the target relay.
+- Preserves the source activation generation as provenance while permitting restore into a new activation generation only when all other identity dimensions match exactly.
+- Added focused regressions for ANSI 24/32 round trips, close/reopen generation change, stale configuration rejection, clock-domain mismatch, unsupported schema, invalid sequence shape and impossible pickup timing.
+- Scope boundary: typed capture/restore contract only. Project save/open wiring, canonical package serialization, lifecycle rollback, OEM ANSI 24 damage curves and full ANSI 32 startup/synchronization supervision remain open.
+- Lifecycle integration is blocked pending authoritative protected-generator identity mapping and clock-domain continuity contract; do not infer generator identity from relay IDs or unvalidated metadata.
+- Static GitHub fetch-back only; tests have not been executed and no CI/runtime/GUI acceptance is claimed.
