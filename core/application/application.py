@@ -234,6 +234,11 @@ class Application:
         self._control_execution = ControlExecutionService(ControlCommandDispatcher(command_manager, command_executor=self.execute))
         self._control_engine: ControlEngine | None = None
         self._control_cycle: ControlCycleService | None = None
+        # Simulation time is an Application-owned, project/runtime-scoped clock.
+        # It is deliberately ephemeral: project files persist Control logic and
+        # configuration, not a live execution session.
+        self._control_clock_scope: tuple[str, int, int] | None = None
+        self._control_simulation_time = 0.0
         if control_service is not None:
             self._control_engine = ControlEngine(control_service.program.engine, control_service.configuration)
             self._control_cycle = ControlCycleService(
@@ -687,6 +692,31 @@ class Application:
         if self._control_cycle is None:
             raise RuntimeError("Application Control-cycle runtime is not configured.")
         return self._control_cycle
+
+    @property
+    def control_simulation_time(self) -> float | None:
+        """Return the active project's Application-owned Control simulation time."""
+        with self._execution_lock:
+            lifecycle = self._project_lifecycle
+            context = lifecycle.context if lifecycle is not None else None
+            if (
+                lifecycle is None
+                or context is None
+                or not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+                or self._control_service is None
+            ):
+                return None
+            configuration = self.control_service.configuration
+            scope = (
+                context.project_id,
+                lifecycle.activation_generation,
+                id(configuration),
+            )
+            if self._control_clock_scope != scope:
+                self._control_clock_scope = scope
+                self._control_simulation_time = 0.0
+            return self._control_simulation_time
 
     @property
     def control_signal_mapping(self) -> ControlSignalMapping | None:
@@ -6381,6 +6411,23 @@ class Application:
             if engine.activation_generation != lifecycle.activation_generation:
                 raise RuntimeError("ControlEngine activation generation is stale for the active project.")
             t = context.simulation_time if context is not None else simulation_time
+            clock_scope = (
+                active_context.project_id,
+                lifecycle.activation_generation,
+                id(configuration),
+            )
+            if self._control_clock_scope != clock_scope:
+                self._control_clock_scope = clock_scope
+                self._control_simulation_time = 0.0
+            if t is not None:
+                if isinstance(t, bool) or not isinstance(t, (int, float)) or not isfinite(t):
+                    raise ValueError("Control simulation_time must be a finite numeric value.")
+                if float(t) < self._control_simulation_time:
+                    raise ValueError(
+                        "Control simulation time cannot move backwards within the active "
+                        f"project/runtime clock (current={self._control_simulation_time:g}, requested={float(t):g})."
+                    )
+                t = float(t)
             measurement_bound = (
                 self._control_signal_mapping is not None
                 and any(binding.source.domain == "measurement" for binding in self._control_signal_mapping.bindings)
@@ -6418,6 +6465,7 @@ class Application:
                     failure_metadata["diagnostics"] = exc.diagnostics
                 self._event_bus.publish(ControlExecutionFailed(metadata=failure_metadata))
                 raise
+            self._control_simulation_time = result.simulation_time
             self._event_bus.publish(ControlExecutionCompleted(metadata={
                 **scope,
                 "simulation_time": result.simulation_time,
@@ -6434,6 +6482,42 @@ class Application:
                 result,
                 project_id=active_context.project_id,
                 activation_generation=lifecycle.activation_generation,
+            )
+
+    def advance_control_cycle(
+        self,
+        *,
+        time_step: float,
+        external_inputs: Mapping[str, Mapping[str, Any]] | None = None,
+        timestamp_domain: str | None = None,
+        interlock_inputs: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> ControlCycleResult:
+        """Advance the active Control simulation clock and execute exactly one cycle.
+
+        The Application serializes clock advancement with project transitions,
+        runtime reset, evaluation and command dispatch. A failed cycle does not
+        advance the Application clock; an evaluated cycle advances it even when
+        individual action dispatches report failures.
+        """
+        if (
+            isinstance(time_step, bool)
+            or not isinstance(time_step, (int, float))
+            or not isfinite(time_step)
+            or time_step <= 0.0
+        ):
+            raise ValueError("Control time_step must be a finite positive number.")
+        with self._execution_lock:
+            current_time = self.control_simulation_time
+            if current_time is None:
+                raise RuntimeError("Control clock advancement requires an active project runtime.")
+            next_time = current_time + float(time_step)
+            if not isfinite(next_time):
+                raise ValueError("Advanced Control simulation time must remain finite.")
+            return self.execute_control_cycle(
+                simulation_time=next_time,
+                external_inputs=external_inputs,
+                timestamp_domain=timestamp_domain,
+                interlock_inputs=interlock_inputs,
             )
 
     def prepare_creation_command(self, intent: CreationCommitIntent) -> Command:
@@ -8756,6 +8840,12 @@ class Application:
                 raise RuntimeError("ControlEngine activation generation is stale for the active project.")
             scope = self._project_scope_metadata()
             engine.reset()
+            self._control_clock_scope = (
+                active_context.project_id,
+                lifecycle.activation_generation,
+                id(configuration),
+            )
+            self._control_simulation_time = 0.0
             self._event_bus.publish(ControlStateChanged(metadata={
                 **scope,
                 "state": "reset",
