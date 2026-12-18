@@ -21915,3 +21915,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - These primary paths are not yet mapped into the conductor graph. Previously the builder could construct a graph from the Bus-level topology while omitting the instrument path, creating a risk that downstream consumers would see a misleadingly complete graph that bypassed instrumentation.
 - The guard is intentionally conservative and identifies the unsupported equipment IDs. It does not implement CT/PT/CVT terminal projection or enable stacked insertion.
 - No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-49 Canonical CT/PT/CVT primary-path topology projection (2026-12-18)
+- Added immutable `InstrumentPrimaryPath` records to `TopologySnapshot`, preserving instrument ID/type, canonical primary terminal roles, and the two resolved Bus attachment IDs.
+- Topology rebuild now emits one deterministic primary-path record for each in-service CT, PT and CVT. It also projects each validated primary boundary into Bus adjacency; CT/PT/CVT secondary terminals remain excluded.
+- Short-Circuit supplied-snapshot validation now compares the instrument-primary path records against the captured Network snapshot, preventing stale or substituted path metadata from passing the existing content check.
+- The record is topology provenance only. It does not create an intermediate conductor node, assign primary impedance, or provide a phase-domain/sequence solver stamp. Stacked instrumentation, PT/CVT earth/neutral conductor projection, persistence round-trip and numerical acceptance remain outstanding.
+- Source-only correction. No tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
