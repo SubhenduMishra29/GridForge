@@ -616,6 +616,28 @@ def build_phase_domain_conductor_network_from_sld(
                 "implemented; refusing to bypass instrument topology."
             )
 
+    # Simple Wire/Junction connectivity is currently collapsed to Bus
+    # relationships by the topology snapshot. This builder does not yet map
+    # each Simple Wire endpoint to a conductor role and explicit conductor
+    # segment, so accepting such a Network would publish a graph that silently
+    # omits physical continuity. Fail closed until that projection exists.
+    connectivity = getattr(network, "connectivity", None)
+    simple_wire_connections = tuple(
+        getattr(connectivity, "connections", ()) if connectivity is not None else ()
+    )
+    if simple_wire_connections:
+        connection_ids = tuple(
+            str(getattr(item, "connection_id", "<unknown>"))
+            for item in simple_wire_connections
+        )
+        raise ValueError(
+            "Phase-domain conductor graph cannot be built while Simple Wire "
+            "relationships are present: "
+            f"{', '.join(connection_ids)}. Explicit endpoint-to-conductor "
+            "projection, including Junction continuity, is not implemented; "
+            "refusing to omit physical conductor connectivity."
+        )
+
     physical = build_physical_conductor_topology_snapshot(network, topology_snapshot)
     additional_nodes = tuple(additional_nodes)
     additional_connections = tuple(additional_connections)
