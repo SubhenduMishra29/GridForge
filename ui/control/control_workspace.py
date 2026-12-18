@@ -463,7 +463,13 @@ class ControlWorkspace(QWidget):
         index = self._diagnostic_list.row(item) if item is not None else -1
         record = self._diagnostic_records[index] if 0 <= index < len(self._diagnostic_records) else None
         self._locate_diagnostic_button.setEnabled(
-            record is not None and bool(getattr(record, "control_id", None))
+            record is not None and any((
+                getattr(record, "control_id", None),
+                getattr(record, "component_id", None),
+                getattr(record, "interlock_id", None),
+                tuple(getattr(record, "input_names", ()) or ()),
+                tuple(getattr(record, "source_identities", ()) or ()),
+            ))
         )
 
     def _locate_selected_diagnostic(self) -> None:
@@ -474,9 +480,13 @@ class ControlWorkspace(QWidget):
             return
         record = self._diagnostic_records[index]
         control_id = getattr(record, "control_id", None)
-        if not control_id:
+        component_id = getattr(record, "component_id", None)
+        interlock_id = getattr(record, "interlock_id", None)
+        input_names = tuple(getattr(record, "input_names", ()) or ())
+        source_identities = tuple(getattr(record, "source_identities", ()) or ())
+        if not any((control_id, component_id, interlock_id, input_names, source_identities)):
             self._status.set_status(
-                "This diagnostic has no Control decision identity; no navigation target is inferred."
+                "This diagnostic has no structured Control/component/interlock/input/source identity."
             )
             return
         cycle = self._last_cycle_result
@@ -487,10 +497,11 @@ class ControlWorkspace(QWidget):
             return
         try:
             resolution = self._application.resolve_control_diagnostic_navigation(
-                control_id=str(control_id),
-                interlock_id=getattr(record, "interlock_id", None),
-                input_names=tuple(getattr(record, "input_names", ()) or ()),
-                source_identities=tuple(getattr(record, "source_identities", ()) or ()),
+                control_id=str(control_id) if control_id else None,
+                component_id=str(component_id) if component_id else None,
+                interlock_id=str(interlock_id) if interlock_id else None,
+                input_names=input_names,
+                source_identities=source_identities,
             )
         except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
             self._status.set_status(f"Diagnostic navigation unavailable: {exc}")
@@ -515,9 +526,12 @@ class ControlWorkspace(QWidget):
         except RuntimeError as exc:
             self._status.set_status(f"Diagnostic target is no longer available: {exc}")
             return
-        if not any(str(component.component_id) == component_id for component in current.components):
+        if (
+            str(getattr(current, "project_id", "")).strip() != resolution.project_id
+            or not any(str(component.component_id) == component_id for component in current.components)
+        ):
             self._status.set_status(
-                "Diagnostic component is no longer present in the active Control program."
+                "Diagnostic component is no longer present in the same active Control project."
             )
             return
         try:
@@ -525,6 +539,7 @@ class ControlWorkspace(QWidget):
             active_context = lifecycle.context
             active_project_id = getattr(active_context, "project_id", None)
             active_generation = getattr(lifecycle, "activation_generation", None)
+            active_state = getattr(lifecycle, "state", None)
         except (AttributeError, RuntimeError, TypeError):
             self._status.set_status(
                 "Diagnostic target lost its active project context before selection."
@@ -533,6 +548,7 @@ class ControlWorkspace(QWidget):
         if (
             active_project_id != resolution.project_id
             or active_generation != resolution.activation_generation
+            or active_state != "ACTIVE"
         ):
             self._status.set_status(
                 "Project activation changed during diagnostic navigation; no selection was applied."
@@ -541,8 +557,17 @@ class ControlWorkspace(QWidget):
         self._selection_manager.select_single(
             component_id, domain="control.component"
         )
+        identity_label = control_id or component_id or interlock_id or "mapped input/source"
+        details = []
+        if resolution.matched_inputs:
+            details.append(f"inputs: {', '.join(resolution.matched_inputs)}")
+        if resolution.matched_sources:
+            details.append(
+                "sources: " + "; ".join(" | ".join(source) for source in resolution.matched_sources)
+            )
+        detail_text = f" ({'; '.join(details)})" if details else ""
         self._status.set_status(
-            f"Located Control component {component_id} from diagnostic {control_id}."
+            f"Located Control component {component_id} from diagnostic {identity_label}{detail_text}."
         )
 
     def _execute_cycle(self) -> None:
