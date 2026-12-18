@@ -93,7 +93,7 @@ class CTTransientModelApplicationService:
         if model.revision != expected_revision:
             raise ValueError(f"CT model {model.ct_id!r} revision must be {expected_revision}.")
         after = tuple(sorted(
-            (item for item in before if item.ct_id != model.ct_id) + (model,),
+            tuple(item for item in before if item.ct_id != model.ct_id) + (model,),
             key=lambda item: item.ct_id,
         ))
         return self._submit(CONFIGURE_CT_TRANSIENT_MODEL, model.ct_id, before, after, scope)
