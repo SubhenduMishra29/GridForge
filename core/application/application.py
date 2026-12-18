@@ -6484,6 +6484,17 @@ class Application:
                 self._event_bus.publish(ControlExecutionFailed(metadata=failure_metadata))
                 raise
             self._control_simulation_time = result.simulation_time
+            feedback_not_before = None
+            feedback_timestamp_domain = None
+            if configuration.feedback_bindings and self._measurement_channel_service is not None:
+                try:
+                    feedback_not_before, feedback_timestamp_domain = (
+                        self._measurement_channel_service.trusted_time()
+                    )
+                except PermissionError:
+                    # Control execution remains valid, but no physical
+                    # acknowledgement can be issued without a trusted fence.
+                    pass
             self._event_bus.publish(ControlExecutionCompleted(metadata={
                 **scope,
                 "simulation_time": result.simulation_time,
@@ -6500,6 +6511,8 @@ class Application:
                 result,
                 project_id=active_context.project_id,
                 activation_generation=lifecycle.activation_generation,
+                feedback_not_before=feedback_not_before,
+                feedback_timestamp_domain=feedback_timestamp_domain,
             )
 
     def _control_scheduler_snapshot_unlocked(self) -> Mapping[str, Any]:
@@ -8977,6 +8990,14 @@ class Application:
             )
             if decision is None or decision not in cycle_result.execution.executed_decisions:
                 raise RuntimeError("Physical feedback can only be evaluated for an exactly executed Control decision.")
+            if (
+                cycle_result.feedback_not_before is None
+                or cycle_result.feedback_timestamp_domain is None
+            ):
+                raise PermissionError(
+                    "Control feedback acknowledgement is disabled because the cycle "
+                    "has no trusted post-dispatch clock fence."
+                )
             snapshot = self.measurement_channel_service.read_feedback_snapshot(
                 binding.measurement_channel_id
             )
@@ -8987,6 +9008,8 @@ class Application:
                 executed_decisions=cycle_result.execution.executed_decisions,
                 project_id=context.project_id,
                 activation_generation=lifecycle.activation_generation,
+                not_before=cycle_result.feedback_not_before,
+                timestamp_domain=cycle_result.feedback_timestamp_domain,
             )
 
     def reset_control_runtime(self) -> None:
