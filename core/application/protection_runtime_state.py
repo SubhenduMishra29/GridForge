@@ -12,7 +12,7 @@ coordinating persistence with project lifecycle and rollback.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from typing import Any
 
@@ -135,10 +135,26 @@ def restore_protection_runtime_state(
     expected_identity: ProtectionRuntimeIdentity,
     expected_timestamp_domain: str,
 ) -> None:
-    """Validate the complete snapshot, then replace only ANSI 24/32 state."""
+    """Restore into the current activation after validating saved provenance.
+
+    The snapshot's activation_generation identifies the session that produced
+    it. expected_identity must describe the currently active session; only
+    this generation field may differ. Project, configuration revision,
+    physical relay, element, function and generator identities must still
+    match exactly.
+    """
     if not isinstance(snapshot, ProtectionRuntimeStateSnapshot):
         raise TypeError("snapshot must be ProtectionRuntimeStateSnapshot.")
-    if snapshot.identity != expected_identity:
+    # A persisted snapshot records the source activation generation. Opening
+    # the same project creates a new generation, so generation provenance must
+    # be retained but must not be mistaken for project/configuration identity.
+    # Every other identity dimension remains exact; the caller supplies the
+    # currently active generation in expected_identity.
+    comparable_source = replace(
+        snapshot.identity,
+        activation_generation=expected_identity.activation_generation,
+    )
+    if comparable_source != expected_identity:
         raise ValueError("Protection runtime snapshot identity is stale or incompatible.")
     if snapshot.timestamp_domain != _text(expected_timestamp_domain, "expected_timestamp_domain"):
         raise ValueError("Protection runtime timestamp domain is incompatible.")
