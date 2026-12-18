@@ -22038,3 +22038,11 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Project save verifies the active CT model scope matches the captured project ID and activation generation, then supplies the manager's immutable export to canonical persistence.
 - This closes project activation/save wiring for the configuration payload, but does not add Application commands, undo/redo, Inspector authoring, or study/relay consumption. The manager remains a directly exposed mutable service until command ownership is added; do not represent it as transaction-controlled yet.
 - No tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or save/reopen round-trip executed.
+
+
+### CT transient model — Application command and history integration (2026-12-18)
+- Added `CTTransientModelApplicationService` with configure/remove operations that create immutable `Command` envelopes and submit exclusively through `Application.execute`.
+- Added project/generation-fenced command handlers. Each command carries exact before/after immutable CT model snapshots; the handler performs manager compare-and-swap and records its inverse in the existing `Transaction` undo journal. CommandManager therefore owns rollback, undo and redo; no parallel history stack was introduced.
+- Registered the handlers through `Application.register_extension_handler_factory`, so candidate CommandManagers created during project runtime replacement receive fresh handler bindings. The mutable manager is no longer exposed as `application.ct_transient_model_manager`; the service exposes immutable model snapshots and command-producing methods.
+- Exported the Application service from `core.application`. Mutations are project-scoped history operations; consumers must use the project history undo/redo path.
+- Still outstanding: read-model/event presentation, Inspector authoring UI, study/relay consumption, and an actual save/reopen acceptance journey. Direct module source review only; no tests, imports, CI/workflows, startup, runtime, GUI, numerical checks or persistence round-trip executed.
