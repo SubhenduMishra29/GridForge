@@ -118,75 +118,100 @@ def _invoke_cleanup(
         errors.append((context, exc))
 
 
-def _cleanup_startup_failure(resources: dict[str, object]) -> None:
+def _run_cleanup_queue(
+    owner: dict[str, object],
+    *,
+    key: str,
+    operations: list[tuple[str, Cleanup]],
+) -> list[tuple[str, BaseException]]:
+    """Attempt every pending cleanup and retain only failures for a later pass."""
+    pending = owner.get(key)
+    if pending is None:
+        pending = list(operations)
+        owner[key] = pending
+    if not isinstance(pending, list):
+        raise TypeError(f"Cleanup queue {key!r} is not a list.")
+
     errors: list[tuple[str, BaseException]] = []
-    # Stop event ingress first, then release workspace-owned subscribers before
-    # closing publishers or destroying the shell widgets.
+    remaining: list[tuple[str, Cleanup]] = []
+    for context, cleanup in pending:
+        try:
+            cleanup()
+        except BaseException as exc:
+            try:
+                exc.add_note(f"Cleanup operation: {context}")
+            except BaseException:
+                pass
+            errors.append((context, exc))
+            remaining.append((context, cleanup))
+
+    if remaining:
+        owner[key] = remaining
+    else:
+        owner.pop(key, None)
+    return errors
+
+
+def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, BaseException]]:
+    operations: list[tuple[str, Cleanup]] = []
     ui_update_boundary = resources.get("ui_update_boundary")
     if isinstance(ui_update_boundary, UIUpdateBoundary):
-        _invoke_cleanup(ui_update_boundary.dispose, errors, context="UIUpdateBoundary.dispose")
+        operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
     for key, workspace_type in (
         ("control_workspace", ControlWorkspace),
         ("protection_workspace", ProtectionWorkspace),
     ):
         workspace = resources.get(key)
         if isinstance(workspace, workspace_type):
-            _invoke_cleanup(workspace.dispose, errors, context=f"{key}.dispose")
+            operations.append((f"{key}.dispose", workspace.dispose))
+
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
-        _invoke_cleanup(ui_lifecycle.close, errors, context="UILifecycle.close")
+        operations.append(("UILifecycle.close", ui_lifecycle.close))
         if not ui_lifecycle.closed and isinstance(workspace_controller, WorkspaceController):
-            _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
+            operations.append(("WorkspaceController.close", workspace_controller.close))
     else:
         adapter = resources.get("project_workspace_adapter")
         if isinstance(adapter, ProjectWorkspaceApplicationAdapter):
-            _invoke_cleanup(adapter.close_project, errors, context="ProjectWorkspaceApplicationAdapter.close_project")
+            operations.append(("ProjectWorkspaceApplicationAdapter.close_project", adapter.close_project))
         if isinstance(workspace_controller, WorkspaceController):
-            _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
+            operations.append(("WorkspaceController.close", workspace_controller.close))
 
-    # The workspace lifecycle normally unregisters the SLD editor and
-    # disposes its CanvasComposition. Startup can fail after canvas composition
-    # succeeds but before that lifecycle/editor ownership is fully installed;
-    # in that case the registered composition still needs an explicit release.
-    # CanvasComposition.dispose() is idempotent, so this is also a safe fallback
-    # after a successful editor-host teardown.
     canvas_composition = resources.get("canvas_composition")
     if isinstance(canvas_composition, CanvasComposition):
-        _invoke_cleanup(
-            canvas_composition.dispose,
-            errors,
-            context="CanvasComposition.dispose",
-        )
-
-    # Dispose the SLD controller only after the canvas/editor consumers have
-    # released their document and interaction bindings.
+        operations.append(("CanvasComposition.dispose", canvas_composition.dispose))
     sld_controller = resources.get("sld_controller")
     if isinstance(sld_controller, SLDController):
-        _invoke_cleanup(sld_controller.dispose, errors, context="SLDController.dispose")
+        operations.append(("SLDController.dispose", sld_controller.dispose))
 
-    # Keep the shell alive until all editor/workspace teardown has completed.
     window = resources.get("window")
     if isinstance(window, MainWindow):
-        _invoke_cleanup(window.hide, errors, context="MainWindow.hide")
-        _invoke_cleanup(window.deleteLater, errors, context="MainWindow.deleteLater")
+        operations.extend((
+            ("MainWindow.hide", window.hide),
+            ("MainWindow.deleteLater", window.deleteLater),
+        ))
     startup_splash = resources.get("startup_splash")
     if isinstance(startup_splash, StartupSplash):
-        _invoke_cleanup(startup_splash.close, errors, context="StartupSplash.close")
+        operations.append(("StartupSplash.close", startup_splash.close))
     motor_dynamics_dashboard = resources.get("motor_dynamics_dashboard")
     if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
-        _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
+        operations.append(("MotorTelemetryDashboardWidget.close", motor_dynamics_dashboard.close))
     plugin_manager = resources.get("plugin_manager")
     if isinstance(plugin_manager, PluginManager):
-        _invoke_cleanup(plugin_manager.shutdown_all, errors, context="PluginManager.shutdown_all")
+        operations.append(("PluginManager.shutdown_all", plugin_manager.shutdown_all))
     engineering_plugin_host = resources.get("engineering_plugin_host")
     if isinstance(engineering_plugin_host, EngineeringPluginHost):
-        _invoke_cleanup(engineering_plugin_host.shutdown_all, errors, context="EngineeringPluginHost.shutdown_all")
-    # Plugin teardown unregisters study handlers and event-bus callbacks from
-    # Application-owned services. Keep those services alive until plugins release.
+        operations.append(("EngineeringPluginHost.shutdown_all", engineering_plugin_host.shutdown_all))
     application = resources.get("application")
     if isinstance(application, Application):
-        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
+        operations.append(("Application.shutdown", application.shutdown))
+
+    errors = _run_cleanup_queue(
+        resources,
+        key="_gridforge_startup_cleanup_pending",
+        operations=operations,
+    )
     logger = logging.getLogger(__name__)
     for context, error in errors:
         try:
@@ -197,37 +222,53 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
                 exc_info=(type(error), error, error.__traceback__),
             )
         except BaseException:
-            # Reporting must never replace the original startup exception.
             pass
+    return errors
 
 
-def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: WorkspaceController, ui_update_boundary: UIUpdateBoundary, plugin_manager: PluginManager, engineering_plugin_host: EngineeringPluginHost | None = None, motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None, application: Application | None = None, control_workspace: ControlWorkspace | None = None, protection_workspace: ProtectionWorkspace | None = None) -> None:
-    errors: list[tuple[str, BaseException]] = []
-    # Stop the central event ingress before disposing workspace subscribers.
-    _invoke_cleanup(ui_update_boundary.dispose, errors, context="UIUpdateBoundary.dispose")
-    for workspace, label in (
-        (control_workspace, "ControlWorkspace.dispose"),
-        (protection_workspace, "ProtectionWorkspace.dispose"),
-    ):
-        if workspace is not None:
-            _invoke_cleanup(workspace.dispose, errors, context=label)
-    _invoke_cleanup(ui_lifecycle.close, errors, context="UILifecycle.close")
+def _shutdown_components(
+    *,
+    ui_lifecycle: UILifecycle,
+    workspace_controller: WorkspaceController,
+    ui_update_boundary: UIUpdateBoundary,
+    plugin_manager: PluginManager,
+    engineering_plugin_host: EngineeringPluginHost | None = None,
+    motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None,
+    application: Application | None = None,
+    control_workspace: ControlWorkspace | None = None,
+    protection_workspace: ProtectionWorkspace | None = None,
+    sld_controller: SLDController | None = None,
+    cleanup_state: dict[str, object] | None = None,
+) -> None:
+    owner = cleanup_state if cleanup_state is not None else {}
+    operations: list[tuple[str, Cleanup]] = [
+        ("UIUpdateBoundary.dispose", ui_update_boundary.dispose),
+    ]
+    if control_workspace is not None:
+        operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
+    if protection_workspace is not None:
+        operations.append(("ProtectionWorkspace.dispose", protection_workspace.dispose))
+    operations.append(("UILifecycle.close", ui_lifecycle.close))
     if not ui_lifecycle.closed:
-        _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
-    # UI subscribers are closed before their headless engineering publishers.
+        operations.append(("WorkspaceController.close", workspace_controller.close))
+    if sld_controller is not None:
+        operations.append(("SLDController.dispose", sld_controller.dispose))
     if motor_dynamics_dashboard is not None:
-        _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
-    _invoke_cleanup(plugin_manager.shutdown_all, errors, context="PluginManager.shutdown_all")
+        operations.append(("MotorTelemetryDashboardWidget.close", motor_dynamics_dashboard.close))
+    operations.append(("PluginManager.shutdown_all", plugin_manager.shutdown_all))
     if engineering_plugin_host is not None:
-        _invoke_cleanup(engineering_plugin_host.shutdown_all, errors, context="EngineeringPluginHost.shutdown_all")
-    # Engineering plugin shutdown unregisters callbacks and study handlers
-    # from Application-owned services; stop executors only after those owners
-    # have released their registrations.
+        operations.append(("EngineeringPluginHost.shutdown_all", engineering_plugin_host.shutdown_all))
     if application is not None:
-        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
+        operations.append(("Application.shutdown", application.shutdown))
+
+    errors = _run_cleanup_queue(
+        owner,
+        key="_gridforge_shutdown_cleanup_pending",
+        operations=operations,
+    )
     if errors:
         raise BaseExceptionGroup(
-            "One or more application shell resources failed to dispose.",
+            "One or more application shell resources failed to dispose; failed operations remain retryable.",
             [error for _context, error in errors],
         )
 
