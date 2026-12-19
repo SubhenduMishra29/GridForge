@@ -485,6 +485,17 @@ class ControlApplicationService:
             raise ValueError(
                 f"Control component '{component_id}' is unknown or is not placed in a Ladder rung."
             )
+        record = next(
+            (item for item in self.program.engine.records() if item.component_id == component_id),
+            None,
+        )
+        if record is None:
+            raise ValueError(f"Unknown Control component '{component_id}'.")
+        expected_instance_id = payload.get("component_instance_id")
+        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
+            raise ValueError(
+                f"Stale Control component reference '{component_id}': incarnation identity has changed."
+            )
         # Resolve the destination before mutation so a stale rung identity fails
         # closed without changing the source rung or its component order.
         self.program.rung(target_rung_id)
