@@ -1870,10 +1870,14 @@ class Application:
         try:
             pending_runtime_state = tuple(getattr(self, "_pending_protection_runtime_state", ()))
             if pending_runtime_state:
+                if str(getattr(self, "protection_runtime_restore_status", "")).startswith("REJECTED_"):
+                    return None
                 from core.application.protection_runtime_state import ProtectionRuntimeRestorePending
                 try:
-                    self.restore_pending_protection_runtime_state()
+                    restore_status = self.restore_pending_protection_runtime_state()
                 except ProtectionRuntimeRestorePending:
+                    return None
+                if restore_status != "RESTORED":
                     return None
             measurement_service = self._measurement_channel_service
             active_channels = measurement_service.channels if measurement_service is not None else {}
@@ -1893,6 +1897,8 @@ class Application:
                 event_type="measurement_sample",
             )
         except Exception as exc:
+            if tuple(getattr(self, "_pending_protection_runtime_state", ())):
+                self.protection_runtime_restore_status = "REJECTED_INCOMPATIBLE_SNAPSHOT"
             project = lifecycle.context
             self._event_bus.publish(ProtectionChanged(
                 operation="cycle_failed",
@@ -1900,6 +1906,7 @@ class Application:
                     "project_id": None if project is None else str(project.project_id),
                     "activation_generation": lifecycle.activation_generation,
                     "channel_id": channel_id,
+                    "acquisition_frame_id": acquisition_frame_id,
                     "sample_timestamp": float(sample_timestamp),
                     "evaluation_time": float(trusted_evaluation_time),
                     "diagnostic": f"{type(exc).__name__}: {exc}",
