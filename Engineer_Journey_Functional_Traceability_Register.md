@@ -3233,3 +3233,10 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Code present — unverified: `ControlUpdateCoordinator` now rejects every non-`ProjectClosed` Application event unless the payload explicitly identifies the exact active `project_id` and positive integer `activation_generation`.
 - Missing, malformed, coercible or foreign-project provenance cannot refresh Control history, state, runtime or canvas projections.
 - Source-only fetch-back is required; no tests, imports, compilation, CI, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending producer/consumer coverage and stale asynchronous-result/document-switch acceptance.
+
+
+### SH-06 — Protection and Studies activation fencing (2026-12-19)
+
+- `StudyProjection` rejects unscoped, malformed, coercible or foreign-project lifecycle and mutation events before refreshing Study Cases/results; Study result activation identity is strictly typed.
+- `ProtectionWorkspace` validates exact project ID and positive integer activation generation at its final UI mutation boundary, including queued worker-thread deliveries; only `ProjectClosed` is exempt while no project is active.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains PARTIAL pending producer/consumer coverage, stale async completion fencing and document-switch acceptance.
