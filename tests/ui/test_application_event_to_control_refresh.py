@@ -113,6 +113,7 @@ def test_control_canvas_reset_scene_clears_read_model_and_transient_items(qapp):
 
 def test_rollback_complete_transition_failure_refreshes_execution_state_only():
     application = create_application(Network())
+    application.new_project("Rollback-complete Control test")
     context = application.project_lifecycle.context
     generation = application.project_lifecycle.activation_generation
     canvas = ControlCanvas()
@@ -154,6 +155,7 @@ def test_rollback_complete_transition_failure_refreshes_execution_state_only():
 
 def test_incomplete_transition_rollback_clears_control_projection():
     application = create_application(Network())
+    application.new_project("Rollback-incomplete Control test")
     context = application.project_lifecycle.context
     generation = application.project_lifecycle.activation_generation
     canvas = ControlCanvas()
