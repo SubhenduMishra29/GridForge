@@ -3100,3 +3100,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - `SLDUpdateCoordinator.reconcile_background_documents()` now scopes its cached topology fingerprints and diagnostics by project ID, ProjectLifecycle activation generation and Application revision.
 - A project reopen or activation-generation change clears prior document diagnostics/fingerprints. The read-model refresh verifies that project and activation identity did not change before publishing the refreshed cache.
 - This closes one stale-background-projection reuse path; it does not establish a complete audit of every asynchronous workspace or event producer. Project/document lifecycle and GUI acceptance remain open. No tests or runtime checks were run.
+
+### SH-06 — Control event projection activation identity (2026-12-19)
+- ControlUpdateCoordinator now fences event handling and Control read-model publication by active project ID plus ProjectLifecycle activation_generation.
+- Explicitly mismatched event metadata is rejected; a delayed close cannot reset a replacement project; activation is rechecked after read_control() before the canvas is updated.
+- This closes a stale Control projection path, not the complete asynchronous event-producer audit. GUI and project-transition acceptance remain outstanding. No tests or runtime checks were run.
