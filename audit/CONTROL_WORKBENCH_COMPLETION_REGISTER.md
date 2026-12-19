@@ -368,3 +368,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Component move captures the UUID when the gesture begins, rechecks it during preview and commit, and includes it in MoveLadderElement. The Application handler rejects a stale incarnation before changing rung/position.
 - Added tests/ui/test_control_component_incarnation_selection.py for selection identity, replacement/deselection, stale projection rejection and expected UUID command payloads. Regression source only; not run.
 - Remaining: whole-project package clone/fork workflow integration, stale-safe Inspector/other UI mutation callers, complete undo/redo and save/reopen acceptance. CTL-06 remains IN PROGRESS / UNACCEPTED. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-09 — MeasurementChannel-to-Control mapping regression reconciliation (2026-12-19)
+- Integrated the reviewed regression source from Madhuri PR #1915 into canonical PR #1696: exact channel identity/provenance, no Core element fallback, signal family/phase/unit, quality/availability, freshness, timestamp-domain, publication sequence and finite analog value rejection.
+- The canonical Application resolver was already enforcing these contracts; no production change was justified in this test-focused contribution.
+- Tests are authored only and were not run. CTL-09 remains IMPLEMENTED—UNACCEPTED pending authorized verification and end-to-end signal-mapping acceptance.
