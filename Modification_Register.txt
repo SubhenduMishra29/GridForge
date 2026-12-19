@@ -22745,3 +22745,10 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 - Reconciled only the non-overlapping regression coverage against canonical #1696 head `de8252aa763fe296c9c9afc483f46806afb041b6`; contribution branch was based on `8ac5fee517a1ec594aefdb6ce1a6b417cd2d445e` and therefore was not merged wholesale.
 - Added Application history/persistence/rollback regressions and current project Undo/Redo toolbar regressions; extended ladder movement coverage for post-removal ordering, cross-rung identity/connection preservation with rollback, and stale destination/unknown component rejection.
 - No production code was changed. Regression source is authored only and remains unexecuted/unaccepted. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+
+### CTL-06 component-family typed-port matrix — 2026-12-19
+- Added a generated source regression that enumerates every canonical `CONTROL_COMPONENT_CAPABILITIES` source output and target input pair, compares `LadderInteraction._validate_connection()` with the actual Core `LogicEngine.connect()` acceptance result, and reports the exact component/port/type pair on mismatch.
+- The matrix derives from Core component factories and their real input/output definitions; it does not introduce a UI-side port registry or duplicate compatibility rules.
+- This is authored coverage only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. CTL-06 remains IMPLEMENTED—UNACCEPTED pending authorized regression execution, interactive connect/disconnect and undo/redo/save-reopen engineer journeys.
