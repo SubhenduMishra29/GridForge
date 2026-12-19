@@ -22520,3 +22520,30 @@ Target: PR #1696 / ui-rebuild/engineering-workbench-foundation
 
 
 [2026-12-19] Selectively integrated Madhuri PR #1894 CT commissioning evidence foundation into #1696: added immutable Application-owned evidence/manager/command/service in core/application/ct_commissioning.py; registered the project-scoped handler/service in core/application/bootstrap.py; included activation candidate/rollback snapshots and project save; extended core/persistence/project_persistence.py with strict project-bound serialization/deserialization and duplicate identity checks; added tests/core/application/test_ct_commissioning.py. Updated PRO-02 and Engineer Journey traceability. Foundation remains partial: no acquisition workflow, CT inventory binding, manufacturer acceptance criteria, approval UI/policy, or multi-CT authoring; authored tests are not executed. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+## Contribution reconciliation — 2026-12-19
+
+### Selectively integrated into canonical PR #1696
+- Madhuri PR #1895: Control CTL-19 exact mapping/source Inspector focus; Control completion, master and journey registers updated.
+- Madhuri PR #1894: project-scoped CT commissioning evidence record, Application command/service, undo, activation rollback and strict project-package persistence; regression source added. This remains a foundation, not a complete commissioning workflow.
+- Madhuri PR #1874: ANSI 64 derived-only residual-current source guard and regression source. Equivalent duplicate refreshes #1880 and #1882 were not integrated separately.
+- The above contribution PRs were closed as superseded after their changes were ported to this canonical branch. Their stale branches were not merged wholesale.
+
+### Already represented in the canonical #1696 source; no duplicate port required
+- Control reset/feedback foundations from PRs #1770/#1769.
+- Protection CT phase-to-channel isolation from fork PR #232.
+- DraftNetwork revision/snapshot fencing from fork PR #257.
+- Nullable SLD standard-reference persistence from fork PR #262.
+- Headless SLD document history scope from fork PR #263.
+- Optional transient telemetry channel handling from fork PR #264.
+- Protection Study measurement-sample evidence and live/archive presentation from fork PR #278.
+- These were checked against the current canonical source; the relevant contracts are already present.
+
+### Deferred — retain open or reconcile later; do not merge wholesale
+- PRs #1879/#1876: Protection runtime snapshot/producer-clock epoch work remains incomplete for durable project close/open continuity and activation/producer lifecycle acceptance.
+- PRs #1881/#1885: duplicate ANSI 24/32 regression-only contributions; PR #1886: CT transient persistence regression-only contribution. Test execution is deferred under the current no-test instruction.
+- Fork PR #231: broad 561-commit/56-path fork synchronization; divergent and unsafe to merge wholesale.
+- Fork PR #232 and #257: broad 516/537-commit branches; the relevant phase-isolation and DraftNetwork revision contracts are already present, but their unrelated branch deltas are not imported.
+- Fork PRs #265–#267: test-fixture-only transient/study corrections on a stacked fork baseline; defer until the verification window.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft; no merge to main or issue closure is justified by this source-only reconciliation.
