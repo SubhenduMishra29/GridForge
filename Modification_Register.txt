@@ -22739,3 +22739,12 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 
 
 2026-12-19 | CTL-07 signal mapping lifecycle hardening | `ui/control/control_inspector.py` on canonical PR #1696 | Re-resolve Control component/input/type, action binding ownership, equipment target, Core signal existence and MeasurementChannel type/phase/unit contract before mapping; store immutable mapping identity in list rows; exact identity-based diagnostic focus and stale-safe removal; explicit mapping command success/failure with post-commit refresh and structured error feedback | Source change committed as 7b6fa8a9ae24adbae4ceacc7ad8b5c5a70a59339; fetch-back/source review only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; CTL-07 remains implemented-unaccepted pending regression authoring and journey acceptance
+
+
+
+### CTL-03 selection/removal journey source correction — 2026-12-19
+- Source review found that selecting a ladder rung cleared the connection selection but retained the previously selected component identity. This could leave the Control Inspector/workspace projection focused on a component after the engineer selected the rung background.
+- Updated `LadderInteraction.select_at()` to clear the component selection through the canonical SelectionManager domain before publishing the rung selection. No Core/Application state is mutated by this presentation transition.
+- Added source regressions for component → rung selection clearing, component/connection/rung/empty-canvas selection transitions, and component removal dispatch through immutable `RemoveControlComponent` via `Application.execute()`.
+- Existing CTL-03 source coverage includes dynamic rail geometry, Insert Before, transient reorder preview/commit and insertion undo. CTL-03 remains in progress: removal/selection source regressions are authored but unexecuted; complete engineer-journey acceptance and verification remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
