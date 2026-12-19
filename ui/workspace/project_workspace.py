@@ -244,10 +244,13 @@ class ProjectWorkspaceLifecycle:
                 self._documents.register(document)
             else:
                 self._documents.replace(document)
-            self._documents.activate(document.document_id)
-            views = self._views.views_for_document(document.document_id)
-            if views:
-                self._views.activate(views[0].view_id)
+            # DocumentManager.replace() preserves whether this document was
+            # active. Do not activate an inactive replacement or disturb the
+            # view currently representing another document.
+            if existing is not None and self._documents.active_document_id == document.document_id:
+                views = self._views.views_for_document(document.document_id)
+                if views:
+                    self._views.activate(views[0].view_id)
             return self.state
         except BaseException:
             self._restore_transition_snapshot(snapshot)
