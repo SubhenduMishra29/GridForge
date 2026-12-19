@@ -23239,3 +23239,16 @@ Date: 2026-12-19
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup,
   runtime or GUI checks were run. No issue closed; acceptance remains pending.
 ======================================================================
+
+======================================================================
+GridForge V2 — Plugin cleanup-pending registry enforcement
+Date: 2026-12-19
+- Reconciled Panda #1936 failed-initialization cleanup state with the current
+  PluginRegistry boundary. Registry.initialize now rejects a plugin while its
+  failed-init compensation is pending; unregister likewise refuses to discard
+  the runtime instance until compensation succeeds.
+- PluginManager retry and PluginStateStore cleanup-pending state were already
+  present on #1696; this adds the missing direct-registry fail-closed guards.
+- Source fetch-back only. Tests/imports/compile/CI/startup/runtime/GUI checks
+  were not run. No issue closed; SH-06 remains PARTIAL.
+======================================================================
