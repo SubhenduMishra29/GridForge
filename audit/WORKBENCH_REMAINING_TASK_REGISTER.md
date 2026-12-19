@@ -105,14 +105,14 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ## Tranche 4 — Control workspace
 
 ### Workspace and component authoring
-- [ ] CTL-01 Complete Control activation through shared shell and canonical Tool Shelf/action routing.
-- [ ] CTL-02 Complete Control Explorer hierarchy and project-scoped program/routine/component navigation.
+- [ ] CTL-01 Complete Control activation through shared shell and canonical Tool Shelf/action routing. **IMPLEMENTED — UNACCEPTED (source-reviewed):** canonical Control workspace, editor-scoped ToolShelf activation and active-tool projection route through the shared WorkspaceController. Runtime/GUI acceptance pending.
+- [ ] CTL-02 Complete Control Explorer hierarchy and project-scoped program/routine/component navigation. **IN PROGRESS:** read-only Project → Ladder Program → Rungs → Components projection and workspace selection bridge are reconciled onto the latest canonical workspace source; `ControlWorkspace.editor_explorer` is exposed. Subhendu-owned `ControlSurfaceHost` still needs to inject it into `ControlEditor(explorer=...)`. Current read model has no routine collection.
 - [ ] CTL-03 Complete ladder canvas layout, rung authoring, insertion, move preview/commit, removal, selection and zoom.
 - [ ] CTL-04 Complete palette-to-canvas journeys for NO/NC contacts, coils, set/reset, TON/TOF/TP timers, latches, logic gates, interlocks and undervoltage comparator.
 - [ ] CTL-05 Complete configuration Inspector editors and validation for every capability descriptor.
 - [ ] CTL-06 Complete component connection/disconnection with typed port validation and clear diagnostics.
 - [ ] CTL-07 Complete action binding create/edit/remove with correct distinction between Control ID, component ID and input/output identity.
-- [ ] CTL-08 Complete SnapIntent normalization, Control tool activation ownership, zoom-step caller contract, UI-boundary ExecutionError handling and unresolved icon registration audit.
+- [ ] CTL-08 Complete SnapIntent normalization, Control tool activation ownership, zoom-step caller contract, UI-boundary ExecutionError handling and unresolved icon registration audit. **PARTIAL:** structured ApplicationError/ExecutionError handling for placement, removal, move and signal connect/disconnect implemented and source-reviewed; status feedback and transient-preview cleanup added. Remaining: SnapIntent normalization, activation ownership contract, zoom-step caller contract and icon-registration audit.
 - [ ] CTL-09 Complete signal mapping authoring from engineering source to exact Control destination, including signal type, phase/basis, unit, quality and timestamp-domain validation.
 
 ### Control execution, feedback and interlocks
@@ -400,3 +400,12 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Fork PR #232 and #257: broad 516/537-commit branches; the relevant phase-isolation and DraftNetwork revision contracts are already present, but their unrelated branch deltas are not imported.
 - Fork PRs #265–#267: test-fixture-only transient/study corrections on a stacked fork baseline; defer until the verification window.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft; no merge to main or issue closure is justified by this source-only reconciliation.
+
+
+### 2026-12-19 — CTL-02 / CTL-08 reconciliation onto latest canonical workbench head
+
+- Rebased the bounded Madhuri Control contribution onto canonical PR #1696 head `03d62d2836dc245a2dd16d259b11e675903d2d20`; preserved the latest canonical ControlWorkspace, LadderInteraction, shared shell and all intervening Subhendu work.
+- Ported the read-only Control Explorer projection and selection bridge into the latest ControlWorkspace without editing Subhendu-owned `ControlSurfaceHost`. The existing host still needs to pass `control_workspace.editor_explorer` into the existing `ControlEditor(explorer=...)` slot.
+- Reapplied CTL-08 structured `ApplicationError` feedback to the latest LadderInteraction source; authored regression coverage remains unexecuted.
+- Added Explorer and interaction regression source files. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Reconciled source commit: `ab3dab70ba95e829fc245927b9e82b9d8bea350f`. CTL-02 remains **IN PROGRESS** pending shared-host injection and acceptance; CTL-08 remains **PARTIAL**, with the structured-error subtask **IMPLEMENTED — UNACCEPTED**.
