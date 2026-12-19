@@ -6,6 +6,8 @@ persisted. Generic RelayBase runtime mappings are never serialized.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 import math
 from typing import Any, Mapping
 
@@ -36,6 +38,56 @@ def _time(value: Any, name: str, *, optional: bool = False) -> float | None:
     if not math.isfinite(number) or number < 0.0:
         raise ValueError(f"{name} must be finite non-negative numeric data.")
     return number
+
+
+@dataclass(frozen=True, slots=True)
+class ProtectionRuntimeDispositionAuthorization:
+    """Signed operator decision to discard one exact incompatible timer snapshot set."""
+
+    authorization_id: str
+    authorized_by: str
+    reason: str
+    project_id: str
+    activation_generation: int
+    configuration_revision: str
+    snapshot_set_digest: str
+    signature: str
+
+    def __post_init__(self) -> None:
+        for name in (
+            "authorization_id", "authorized_by", "reason", "project_id",
+            "configuration_revision", "snapshot_set_digest", "signature",
+        ):
+            object.__setattr__(self, name, _text(getattr(self, name), name))
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if len(self.snapshot_set_digest) != 64 or any(ch not in "0123456789abcdef" for ch in self.snapshot_set_digest):
+            raise ValueError("snapshot_set_digest must be a lowercase SHA-256 digest.")
+
+    @property
+    def signed_payload(self) -> dict[str, Any]:
+        return {
+            "schema": "gridforge.protection-runtime-disposition.v1",
+            "action": "discard_incompatible_timer_state_and_reinitialize",
+            "authorization_id": self.authorization_id,
+            "authorized_by": self.authorized_by,
+            "reason": self.reason,
+            "project_id": self.project_id,
+            "activation_generation": self.activation_generation,
+            "configuration_revision": self.configuration_revision,
+            "snapshot_set_digest": self.snapshot_set_digest,
+        }
+
+    @property
+    def signed_payload_digest(self) -> str:
+        canonical = json.dumps(self.signed_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def protection_runtime_snapshot_set_digest(payloads: tuple[Mapping[str, Any], ...]) -> str:
+    """Digest the exact ordered pending snapshot set before operator disposition."""
+    canonical = json.dumps(list(payloads), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +283,7 @@ def restore_protection_runtime_state(
 
 __all__ = [
     "SCHEMA_VERSION", "ProtectionRuntimeIdentity", "ProtectionRuntimeStateSnapshot",
+    "ProtectionRuntimeDispositionAuthorization", "protection_runtime_snapshot_set_digest",
     "capture_protection_runtime_state", "validate_protection_runtime_state_restore",
     "restore_protection_runtime_state",
 ]
