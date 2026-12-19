@@ -924,3 +924,4 @@ def test_project_duplication_rebinds_study_case_revision_provenance(tmp_path, mo
     assert duplicated_document["project_id"] == duplicate_context.project_id
     assert preserved_source.study_cases[0].source_revision == source_revision
     assert preserved_source.study_cases[0].project_id == context.project_id
+    assert preserved_source.presentation_collection["documents"][0]["project_id"] == context.project_id
