@@ -61,6 +61,9 @@ class ProtectionAuditCheckpointService:
             raise ValueError("Checkpoint sequence must be a non-negative integer.")
         if not isinstance(record_hash, str) or not record_hash:
             raise ValueError("Checkpoint record_hash is required.")
+        audit_stream_id = checkpoint.get("audit_stream_id")
+        if not isinstance(audit_stream_id, str) or not audit_stream_id.strip():
+            raise ValueError("Checkpoint audit_stream_id is required.")
         signed = self._signer.sign_checkpoint(dict(checkpoint))
         if not isinstance(signed, Mapping):
             raise PermissionError("Trusted checkpoint signer returned an invalid envelope.")
@@ -86,4 +89,6 @@ class ProtectionAuditCheckpointService:
             raise PermissionError("Retained Protection audit checkpoint has no payload.")
         if checkpoint.get("schema") != "gridforge.protection-operator-audit-checkpoint.v1":
             raise PermissionError("Retained Protection audit checkpoint schema is unsupported.")
+        if checkpoint.get("audit_stream_id") != audit_stream_id:
+            raise PermissionError("Retained Protection audit checkpoint belongs to a different audit stream.")
         return dict(checkpoint)
