@@ -3010,3 +3010,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 [2026-12-19 — Study Case revision provenance across clone/fork]
 - Project duplication resets persisted StudyCaseDefinition.source_revision to ProjectRevision() for the new project, while preserving authored Study Case identity, typed configuration and fingerprint. This avoids stale source-project freshness counters crossing the project identity boundary.
 - Study Case codec now serializes/deserializes all seven revision dimensions. Added clone/fork regression source for full revision round-trip, new-project rebinding and source preservation. Not run; Study execution, save/reopen and GUI acceptance remain open.
+
+[2026-12-19 — Study Case authored revision and SLD identity persistence]
+- Study Case codec now serializes/deserializes case_revision and defaults absent legacy values to 1. Clone/fork preserves authored case_revision and case_fingerprint while resetting source_revision to the duplicate project's initial revision.
+- Clone/fork regression now also verifies SLD document_id and active_document_id remain stable while document project_id is rebound, and verifies the source package remains unchanged. Not run.
+- Reviewed Madhuri PR #1920: its test/register contribution is based on d0f8be6, 6 commits behind current canonical head. SLD identity coverage was reconciled locally; source_revision-preservation assertion was not adopted because it conflicts with new-project freshness scope. PR remains open for rebase; no wholesale merge.
