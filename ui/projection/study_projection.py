@@ -546,6 +546,14 @@ def _active_study_project_scope(application: Any) -> tuple[str, int] | None:
         return None
 
 
+def _study_result_matches_scope(result: Any, project_scope: tuple[str, int]) -> bool:
+    """Require live Study results to retain the project activation that produced them."""
+    return (
+        str(getattr(result, "project_id", "")) == project_scope[0]
+        and getattr(result, "activation_generation", None) == project_scope[1]
+    )
+
+
 def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
     """Reject lifecycle events emitted by a different project activation."""
     if not hasattr(payload, "get"):
@@ -1346,18 +1354,32 @@ class StudyProjection:
             )
             self._notify_result_changed(None)
             return
+        project_scope = _active_study_project_scope(self._application)
+        if project_scope is None:
+            self._show_empty_result()
+            return
         result = self._results.get(study_id)
         if result is None:
             try:
                 result = self._application.read_study_result(study_id)
             except (TypeError, ValueError):
                 result = None
-            if result is not None:
-                self._results[study_id] = result
+        if (
+            _active_study_project_scope(self._application) != project_scope
+            or result is not None and not _study_result_matches_scope(result, project_scope)
+        ):
+            self._results.pop(study_id, None)
+            self._set_result_details(
+                "Study Result",
+                ("The selected result belongs to a different or superseded project activation; it was withheld.",),
+            )
+            self._notify_result_changed(None)
+            return
         if result is None:
             self._set_result_details("Study Result", ("No result has been published for this study.",))
             self._notify_result_changed(None)
             return
+        self._results[study_id] = result
         if callable(export_setter):
             export_setter(result)
         if str(getattr(result, "study_type", "")).strip().lower() == "transient_stability":
@@ -1369,6 +1391,16 @@ class StudyProjection:
                 except Exception:
                     _LOGGER.exception("Live transient result presentation could not be loaded")
                     presentation = None
+                if (
+                    _active_study_project_scope(self._application) != project_scope
+                    or presentation is not None and not _study_result_matches_scope(presentation, project_scope)
+                ):
+                    self._set_result_details(
+                        "Transient Stability Result",
+                        ("The transient presentation belongs to a different or superseded project activation; it was withheld.",),
+                    )
+                    self._notify_result_changed(None)
+                    return
                 if presentation is not None:
                     setter(presentation)
                 else:
