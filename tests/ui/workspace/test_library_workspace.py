@@ -88,11 +88,18 @@ def test_library_workspace_uses_registry_identity_and_tool_manager(qapp):
     registry = _Registry()
     tool_manager = _ToolManager()
     selected_project_objects: list[str] = []
+    activation_handoffs: list[tuple[str, bool]] = []
+
+    def activate_from_sld(tool_id: str, cancel: bool):
+        activation_handoffs.append((tool_id, cancel))
+        return tool_manager.activate(tool_id, cancel_active_creation=cancel)
+
     view = LibraryWorkspaceView(
         application=_Application(),
         equipment_registry=registry,
         tool_manager=tool_manager,
         project_selection_handler=selected_project_objects.append,
+        tool_activation_handler=activate_from_sld,
     )
 
     assert view._equipment_table.rowCount() == 2
@@ -102,6 +109,7 @@ def test_library_workspace_uses_registry_identity_and_tool_manager(qapp):
 
     view._model_table.setCurrentCell(0, 0)
     view.activate_selected_model()
+    assert activation_handoffs == [("generator", False)]
     assert tool_manager.activated == [("generator", False)]
 
     view._project_table.setCurrentCell(0, 0)
