@@ -651,10 +651,16 @@ class PluginManager:
         failures: list[BaseException] = []
         failed_plugins: set[str] = set()
         for plugin_id in reversed(self.resolve_order()):
-            if not (
-                self._registry.contains(plugin_id)
-                and self._registry.is_initialized(plugin_id)
-            ):
+            if not self._registry.contains(plugin_id):
+                continue
+            if self._state_store.require(plugin_id).cleanup_pending:
+                try:
+                    self._retry_pending_cleanup(plugin_id)
+                except Exception as exc:
+                    failures.append(exc)
+                    failed_plugins.add(plugin_id)
+                continue
+            if not self._registry.is_initialized(plugin_id):
                 continue
             if any(
                 dependant in failed_plugins
