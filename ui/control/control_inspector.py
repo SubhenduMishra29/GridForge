@@ -446,7 +446,7 @@ class ControlInspector(QWidget):
                 f"Control configuration rejected [{exc.code}]: {exc.message}"
             )
             return
-        except (TypeError, ValueError) as exc:
+        except (RuntimeError, TypeError, ValueError) as exc:
             self._signal_status.setText(f"Invalid Control configuration: {exc}")
             return
 
@@ -723,8 +723,13 @@ class ControlInspector(QWidget):
                     + ", ".join(references)
                     + ". Reconfigure or remove those bindings first."
                 )
+            selected_component = self._resolve_selected_component(read_model)
             result = self._application.execute(
-                RemoveControlInterlock(interlock_id=interlock_id)
+                RemoveControlInterlock(
+                    interlock_id=interlock_id,
+                    source_component_id=selected_component.component_id,
+                    source_component_instance_id=selected_component.component_instance_id,
+                )
             )
             if not getattr(result, "success", False):
                 raise RuntimeError(
