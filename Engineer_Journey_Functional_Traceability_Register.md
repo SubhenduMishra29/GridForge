@@ -2916,7 +2916,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Application connection read models expose endpoint identities. Connect/disconnect command envelopes accept UUIDs; LadderInteraction captures the source UUID at gesture start, rejects replacement before commit, and sends both endpoint UUIDs. Disconnect undo recreates the exact original identity pair.
 - Action bindings persist `source_component_instance_id`; Application authoring validates it, read models expose it, and removal supports an expected source UUID. Runtime action binding normalizes identity-less legacy in-memory bindings to the active UUID and rejects explicit stale UUIDs.
 - Nested Control schema v2 persists all connection, dependency and action-binding source identities; v2 rejects missing identities, while v1 migration derives references from deterministic component UUIDs. Configuration validation checks current identity on all such references.
-- Regression source expanded for stale endpoint reuse, reference round-trip and missing v2 identity rejection. Tests authored only, not run. Canvas selection now carries the exact endpoint UUID pair into the shared selection key and stale disconnect preflight. Remaining: atomic independent-fork remapping and complete lifecycle/save-reopen acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+- Regression source expanded for stale endpoint reuse, reference round-trip and missing v2 identity rejection. Tests authored only, not run. Canvas selection now carries the exact endpoint UUID pair into the shared selection key and stale disconnect preflight. ControlConfiguration now implements detached clone-preserve and independent-fork-remap operations across every Control-owned component identity reference. Remaining: wire them into whole-project duplication and complete lifecycle/save-reopen acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
 
 
 ### CTL-06 — canvas connection selection incarnation fence (2026-12-19)
@@ -2925,3 +2925,11 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The disconnect gesture compares the selected UUID pair captured from the canvas projection with the current Application read model before constructing the command. A stale selection is rejected rather than disconnecting a newly recreated connection that happens to reuse endpoint names.
 - Added tests/ui/test_control_connection_incarnation_selection.py for graphics-item identity, selection-manager identity, and stale-selection rejection. Tests are authored only; not run.
 - Atomic independent-project-fork UUID remapping remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-06 — Control clone/fork identity mapping (2026-12-19)
+- Added ControlConfiguration.clone_for_project(project_id): produces a detached Control aggregate for a new project identity while preserving every component incarnation UUID (clone policy).
+- Added ControlConfiguration.fork_for_project(project_id): creates one old-to-new UUID mapping and applies it to component records, Ladder element references, logical connection endpoints, explicit dependency endpoints, and action-binding source references. Semantic component IDs, rung IDs, action IDs, equipment IDs and measurement-channel IDs remain unchanged.
+- Both operations build a detached serialized payload and rehydrate/validate a new ControlConfiguration before returning it; the source aggregate is not mutated. A failed validation therefore cannot publish a partially remapped aggregate.
+- Added authored regressions for clone preservation, independent-fork remapping across all Control-owned component references, source immutability, and distinct project identity requirements. Tests were not run.
+- Boundary: these APIs implement the Control aggregate clone/fork behavior; they are not yet wired into a whole-project package duplication workflow in ProjectPersistence/ProjectLifecycle. CTL-06 remains IN PROGRESS / UNACCEPTED pending that integration and lifecycle acceptance.
