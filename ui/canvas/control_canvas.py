@@ -315,6 +315,17 @@ class ControlCanvas(GridScene):
         self._connection_preview = None
         self._rung_preview_item = None
 
+    def component_incarnation_identity(self, component_id: str) -> str | None:
+        """Resolve the incarnation UUID for a component in this canvas projection."""
+        model = self._control_read_model
+        if model is None:
+            return None
+        component = next(
+            (item for item in model.components if str(item.component_id) == str(component_id)),
+            None,
+        )
+        return str(component.component_instance_id) if component is not None else None
+
     def connection_incarnation_identity(self, identity: tuple[str, str, str, str]) -> tuple[str, str] | None:
         model = self._control_read_model
         if model is None:
