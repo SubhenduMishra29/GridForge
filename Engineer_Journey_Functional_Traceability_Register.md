@@ -2852,3 +2852,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### CTL-06 typed-port matrix regression — 2026-12-19
 - Added generated component-family output/input compatibility regression comparing UI `LadderInteraction._validate_connection()` against Core `LogicEngine.connect()` using canonical capability factories and actual signal definitions. Coverage is authored only, not executed; CTL-06 remains implemented-unaccepted pending authorized verification and engineer-journey acceptance.
+
+
+### CTL-06 — interactive signal connection journeys (2026-12-19)
+- Added source regressions for the engineer-facing two-click OUTPUT-to-INPUT connection journey and exact `ConnectControlSignals` Application dispatch; stale target type changes are re-read from the current Control projection and rejected before command submission.
+- Added disconnect gesture coverage for exact canonical connection identity and stale canvas identity rejection before `DisconnectControlSignals` dispatch.
+- The generated component-family port matrix is already present on the latest canonical #1696 head. Existing Application source regressions separately cover disconnect undo/redo and complete Control save/reopen preservation of connection identities and Control configuration.
+- Evidence status: regression source authored and statically fetched back; no tests or GUI interaction were executed. CTL-06 remains IN PROGRESS / UNACCEPTED. Remove/re-add component incarnation identity and full interactive, undo/redo and persistence acceptance remain open.

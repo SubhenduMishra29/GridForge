@@ -22760,3 +22760,11 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 - Selectively reconciled Madhuri PR #1909 after its source branch became stale relative to the canonical head. Added `tests/ui/test_control_signal_component_family_matrix.py`, deriving source outputs and target inputs from `CONTROL_COMPONENT_CAPABILITIES` and actual Core component definitions, then comparing UI preflight with Core `LogicEngine.connect()` for each advertised pair.
 - The matrix adds no UI-side port registry and no duplicate Core compatibility policy. It is regression source only; not executed or accepted. CTL-06 remains open for authorized verification, component incarnation identity, interactive connection/disconnection, undo/redo and save/reopen acceptance.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-06 interactive connect/disconnect journey regressions — 2026-12-19
+- Added `tests/ui/test_control_signal_connection_journeys.py` for the actual two-click connect gesture, exact immutable Application command identity, stale target signal-contract revalidation before dispatch, exact-identity disconnect dispatch, and fail-closed rejection of a stale canvas connection identity.
+- The generated component-family typed-port matrix was already present on the latest canonical #1696 branch (identical blob to the stale #1909 contribution); it was not duplicated.
+- Existing Application-level source regressions cover disconnect undo/redo and complete Control save/reopen connection identity preservation. Those tests remain authored/unexecuted; this UI addition does not claim runtime or GUI acceptance.
+- CTL-06 remains IMPLEMENTED — UNACCEPTED. Component remove/re-add incarnation identity and authorized end-to-end verification remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
