@@ -2298,6 +2298,7 @@ class Application:
                 if sample_snapshot is None:
                     sequence_before = getattr(channel, "sample_sequence", None)
                     domain_before = getattr(channel, "timestamp_domain", None)
+                    producer_epoch_before = getattr(channel, "producer_clock_epoch", None)
                     timestamp = getattr(channel, "timestamp", None)
                     raw_value = channel.engineering_value
                     quality = getattr(channel, "quality", None)
@@ -2316,6 +2317,7 @@ class Application:
                         and bool(getattr(channel, "is_usable", False)) is usable
                         and sequence_before == sequence_after
                         and domain_before == getattr(channel, "timestamp_domain", None)
+                        and producer_epoch_before == getattr(channel, "producer_clock_epoch", None)
                         and producer_id == getattr(channel, "producer_id", None)
                         and acquisition_frame_id == getattr(channel, "acquisition_frame_id", None)
                     )
@@ -2323,6 +2325,7 @@ class Application:
                         "raw_value": raw_value,
                         "timestamp": timestamp,
                         "timestamp_domain": domain_before,
+                        "producer_clock_epoch": producer_epoch_before,
                         "quality": quality,
                         "available": available,
                         "usable": usable,
@@ -2430,6 +2433,7 @@ class Application:
                     "value": value,
                     "timestamp": timestamp,
                     "timestamp_domain": sample_domain,
+                    "producer_clock_epoch": sample_snapshot["producer_clock_epoch"],
                     "quality": quality,
                     "available": available,
                     "usable": usable,
