@@ -110,6 +110,27 @@ def test_focus_area_context_retains_workspace_and_discipline():
     assert context.engineering.discipline == "control"
 
 
+def test_focus_area_uses_first_visible_region_when_canvas_is_absent():
+    editor = EditorDefinition(
+        editor_id="overview-editor",
+        editor_type="overview",
+        title="Overview Editor",
+        regions=(RegionDefinition("overview", "overview"),),
+    )
+    area = AreaDefinition("overview-area", editor, metadata={"role": "main"})
+    definition = WorkspaceDefinition("overview", "Overview Workspace", (area,))
+    host = _Host()
+    manager = WorkspaceManager({"overview": definition}, default_workspace_id="overview")
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+
+    controller.activate("overview")
+    realizer.focus_area("overview-area")
+
+    assert host.activations[-1][2] == "overview"
+    assert realizer.focused_area_id == "overview-area"
+
+
 def test_failed_switch_and_failed_restore_clear_untrusted_realization_identity():
     host = _Host()
     manager = WorkspaceManager(
