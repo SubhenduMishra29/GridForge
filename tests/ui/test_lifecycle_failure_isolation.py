@@ -41,7 +41,7 @@ def test_startup_rollback_runs_all_acquired_owners():
     assert calls == ["boundary", "project", "workspace", "plugins"]
 
 
-def test_shutdown_continues_after_failure_and_raises_first_error():
+def test_shutdown_continues_after_failure_and_retains_retryable_errors():
     calls = []
     first_error = RuntimeError("lifecycle failure")
     second_error = RuntimeError("boundary failure")
