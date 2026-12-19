@@ -849,3 +849,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Cable aliases are translated to canonical update parameter IDs. Canonical CreationDefinition validation remains authoritative; the UI does not mutate Core or shared library definitions.
 - Corrected two integration defects while reconciling: Line/Cable selection now also invokes the canonical project-selection/SLD Inspector handler (the contribution had suppressed it); a project refresh with no surviving selected row now clears and hides stale branch-editor state. Narrowed rejection handling to expected Application/validation/type/runtime errors rather than masking arbitrary programming exceptions.
 - Status: **PARTIAL — SOURCE ONLY**. Manufacturer/model/serial/asset-register identity, nameplate and test-evidence provenance, versioned model references, explicit optional-field clearing, interactive and save/reopen acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### PR #1927 disposition — closed unmerged after selective integration
+PR #1927 is closed with `merged=false`; its Line/Cable source was selectively integrated and corrected directly on #1696. The stale contribution branch was not merged. #1696 remains the canonical integration target.
