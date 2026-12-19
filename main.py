@@ -1745,6 +1745,38 @@ def _build_application_impl(
 
     action_router.set_checked_provider(_action_checked)
     action_router.set_enabled_provider(_action_enabled)
+
+    # The contextual toolbar is a projection of canonical ActionDefinitions.
+    # Every visible command dispatches through UIActionRouter, and each editor
+    # receives only actions declared for its own discipline.
+    contextual_actions_by_workspace: dict[str, tuple[str, ...]] = {
+        "sld": (
+            "select", "move", "sld_wire", "zoom_in", "zoom_out", "fit_view",
+            "copy", "paste", "delete", "undo", "redo",
+            "edit.rotate", "edit.rotate_ccw",
+            "sld.rotate_symbol_cw", "sld.rotate_symbol_ccw",
+        ),
+        "control": (),
+        "protection": (),
+        "studies": (),
+    }
+    for workspace_id, editor_type in (
+        ("control", "control"),
+        ("protection", "protection"),
+        ("studies", "study"),
+    ):
+        contextual_actions_by_workspace[workspace_id] = tuple(
+            action_id
+            for action_id, definition in action_router.definitions.items()
+            if definition.metadata.get("editor_type") == editor_type
+            and definition.tool_id is not None
+        )
+    window.configure_contextual_toolbar(
+        action_router,
+        contextual_actions_by_workspace,
+        active_workspace_id=workspace_controller.active_workspace_id,
+    )
+
     # Install editor-owned shortcuts only after the complete canonical action
     # catalogue and its enabled-state provider are available.
     canvas_composition.view.bind_action_router(action_router)
