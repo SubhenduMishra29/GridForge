@@ -74,7 +74,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                 state_detail += " Affected elements: " + ", ".join(element_ids[:12]) + "."
             runtime_text = (
                 f"Saved timer state · Project {runtime_status.get('project_id')} · "
-                f"Activation {runtime_status.get('activation_generation')}\\n{state_detail}"
+                f"Activation {runtime_status.get('activation_generation')}\n{state_detail}"
             )
 
             protection = self._application.read_protection()
@@ -134,7 +134,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             if not _project_scope_is_current(self._application, scope):
                 return
             self._runtime_restore.setText(runtime_text)
-            self._summary.setText("\\n".join(lines))
+            self._summary.setText("\n".join(lines))
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             if _project_scope_is_current(self._application, scope):
                 self._summary.setText(
@@ -204,11 +204,11 @@ class ProtectionStatusPanel(QGroupBox):
                 for relay in protection.relays
             )
             summary = (
-                f"Project: {scope[0]}\\n"
+                f"Project: {scope[0]}\n"
                 f"Relays: {len(protection.relays)} · Configured: {len(configured)} · "
-                f"Not configured: {max(0, len(protection.relays) - len(configured))}\\n"
-                f"Projected decisions: {decision_count}\\n"
-                f"Trip requests: {trip_requests} · Invalid: {invalid_decisions} · Blocked: {blocked_decisions}\\n"
+                f"Not configured: {max(0, len(protection.relays) - len(configured))}\n"
+                f"Projected decisions: {decision_count}\n"
+                f"Trip requests: {trip_requests} · Invalid: {invalid_decisions} · Blocked: {blocked_decisions}\n"
                 f"Selected: {selected_text}"
             )
             if not _project_scope_is_current(self._application, scope):
