@@ -2722,7 +2722,6 @@ class PropertiesPanelWidget(QWidget):
         try:
             result = future.result()
         except ExecutionError as exc:
-            self._abort_async_commit()
             cause = exc.cause or exc.__cause__
             reason = str(cause).strip() if cause is not None else ""
             normalized_reason = reason.lower()
@@ -2753,7 +2752,6 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText(message)
                 self._validation_label.setProperty("role", "validationError")
         except (RuntimeError, TypeError, ValueError) as exc:
-            self._abort_async_commit()
             diagnostics = getattr(exc, "diagnostics", ())
             if diagnostics:
                 self._last_commit_diagnostics = tuple(diagnostics)
@@ -2762,7 +2760,6 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText(str(exc))
                 self._validation_label.setProperty("role", "validationError")
         except BaseException as exc:
-            self._abort_async_commit()
             logging.getLogger(__name__).exception("DraftNetwork background commit failed")
             if self._validation_label is not None:
                 self._validation_label.setText(f"Network commit failed: {exc}")
