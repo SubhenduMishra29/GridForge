@@ -407,3 +407,8 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Destination selection and success/error feedback are UI-owned. The duplicated package remains detached; no project activation, workspace publication, active document switch or current-project mutation is requested.
 - Added source regressions for saved-package delegation, unsaved-state rejection and the absence of a saved active project. Not executed.
 - Acceptance remains open for GUI interaction, source/target package reopen and identity/provenance review. No runtime or GUI acceptance is claimed.
+### CTL-06 provenance correction — Protection runtime snapshots (2026-12-19)
+- Whole-project duplication now resets source-bound Protection runtime timer snapshots instead of copying them under a rewritten project_id. Their configuration digest and acquisition incarnation are source-project provenance, not reusable engineering configuration.
+- Persisted Protection configuration is retained and rebound to the new project. The source package and its timer snapshots remain unchanged.
+- Added a source regression covering valid ANSI 32 snapshot persistence, clone/reload, runtime-state reset and source preservation. Not executed.
+- Broader identity/provenance inventory, save/reopen acceptance and authorized verification remain open.
