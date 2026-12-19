@@ -166,7 +166,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ## Tranche 7 — Libraries, Reports and commercial integration
 - [ ] LIB-01 Complete equipment/model libraries and searchable catalog navigation.
 - [ ] LIB-02 Complete library editors, validation, versioning and project-scoped model references.
-- [ ] LIB-03 Complete line/cable electrical data editors and manufacturer/nameplate data lifecycle.
+- [ ] LIB-03 Complete line/cable electrical data editors and manufacturer/nameplate data lifecycle. **PARTIAL —** added project-scoped Line/Cable engineering data editing through the Libraries → Project Equipment surface, canonical Application update preparation and immutable commands; manufacturer/model/serial/nameplate provenance, configuration versioning and full lifecycle acceptance remain open.
 - [ ] LIB-04 Complete transformer, generator, motor, instrument and protection model editors with explicit units and commissioning state.
 - [ ] REP-01 Complete unified Reports workspace and report catalog.
 - [ ] REP-02 Complete report generation for SLD, Control, Protection and Studies.
@@ -840,3 +840,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Source review of merged Madhuri PR #1898 found that `_LadderView` owned a `NavigationController` and advertised middle-button pan support in that controller, but did not forward mouse press/move/release events to `start_pan`, `update_pan` and `end_pan`. As a result, Control ladder middle-button pan was not connected.
 - Wired middle-button gesture lifecycle to the existing UI-only NavigationController; pan movement is consumed while active, and release/disposal clears pan state. Left-button rung reorder and tool placement paths remain separate.
 - CTL-03 remains **IN PROGRESS — SOURCE-REVIEWED, UNACCEPTED**: insertion/reorder/zoom/fit and pan wiring are present, but removal, selection, project lifecycle, full ladder layout and interactive GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### LIB-03 — Line/Cable project engineering editor (2026-12-19)
+- Added editable Line and Cable engineering fields to the canonical Libraries → Project Equipment surface. The editor exposes explicit units and positive-/zero-sequence electrical parameters, ratings and Cable length/conductor data.
+- Updates are submitted as typed engineering intents through Application.prepare_engineering_update(), validated against the canonical creation schema and executed as immutable Application commands. The UI does not mutate Core objects or shared catalogue definitions.
+- Project identity and activation-generation scope are captured at selection and revalidated immediately before commit. Missing/ambiguous targets fail closed; editor state is cleared on project-scope changes.
+- Cable read-model aliases (r1/x1/b1 and r0/x0/b0) are translated to canonical Application update field names. Zero-sequence R/X must be entered as a pair.
+- Status: PARTIAL / SOURCE ONLY. Manufacturer/model/serial/asset-register identity, nameplate/test evidence provenance, versioned model references, explicit clearing of optional sequence data, and interactive/save-reopen acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
