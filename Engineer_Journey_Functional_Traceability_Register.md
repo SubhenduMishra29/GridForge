@@ -3095,3 +3095,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The Line/Cable project editor now exposes an explicit opt-in to clear optional physical conductor inventory. It delegates `clear_conductor_system=True` through the existing Application engineering-update preparer and immutable UpdateLine/UpdateCable command; existing transactional services own clearing and undo restoration.
 - The checkbox resets on equipment reselection. Empty numeric fields remain unchanged and are not interpreted as deletion.
 - V2 manufacturer/nameplate/test provenance remains unimplemented pending an approved V2 data contract; the available lifecycle architecture records this as proposed V3 scope requiring approval.
+
+### SH-06 — SLD background reconciliation activation identity (2026-12-19)
+- `SLDUpdateCoordinator.reconcile_background_documents()` now scopes its cached topology fingerprints and diagnostics by project ID, ProjectLifecycle activation generation and Application revision.
+- A project reopen or activation-generation change clears prior document diagnostics/fingerprints. The read-model refresh verifies that project and activation identity did not change before publishing the refreshed cache.
+- This closes one stale-background-projection reuse path; it does not establish a complete audit of every asynchronous workspace or event producer. Project/document lifecycle and GUI acceptance remain open. No tests or runtime checks were run.
