@@ -199,7 +199,6 @@ class ControlInspector(QWidget):
 
         self._selected_type = component.component_type
         capability = control_component_capability(component.component_type)
-        inspector_editor = capability.inspector_editor if capability is not None else None
         configuration = dict(component.configuration)
         self._build_configuration_editor(capability, configuration)
         self._component_label.setText(f"Component: {component.component_id} ({component.component_type})")
@@ -309,8 +308,8 @@ class ControlInspector(QWidget):
             return
 
         identity_fields = (
-            {"contact_type"}
-            if capability.component_type in {"normally_open_contact", "normally_closed_contact"}
+            set(capability.configuration_fields)
+            if capability.inspector_editor == "identity"
             else set()
         )
         for field_name, value_type, _required in capability.configuration_contract():
