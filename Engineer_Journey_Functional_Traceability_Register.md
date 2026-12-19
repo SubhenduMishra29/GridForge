@@ -2532,3 +2532,13 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Commissioning evidence additionally binds the exact instrument, measurement binding, channel, ratio, phase/sequence, terminal/Bus attachment and explicit P1/P2 or H1/H2 polarity to the authoritative channel's source, signal type and polarity sign. ANSI 87 and other instrument-dependent paths require commissioned evidence before acceptance/evaluation.
 - CT/PT/CVT binding Inspector now applies matching UI filters for signal family and phase and displays physical ratio/commissioning state; Application remains the final validation authority.
 - PRO-03 source status: IMPLEMENTED—UNACCEPTED. Static contract/service review only; per-function physical wiring/phase/polarity commissioning acceptance remains pending.
+
+
+### 2026-12-19 — SH-01/SH-02/SH-03 persistent application chrome (PARTIAL)
+
+- Added a persistent, non-movable top engineering navigation toolbar to `ui/main_window.py`. The toolbar presents Project, SLD, Control, Protection, Studies, Libraries and Reports, with exclusive active-workspace indication and an accessible project-state label.
+- Wired SLD, Control, Protection and Studies actions in `main.py` to the existing canonical `WorkspaceController.activate()` path. The toolbar reflects committed workspace activation; MainWindow remains a presentation host and does not own workspace definitions or activation.
+- Project, Libraries and Reports entries are intentionally disabled with explanatory tooltips because independent canonical workspace definitions and activation routes are not yet implemented. They are not represented as functional workspaces.
+- Project name, optional ProjectContext revision/revision ID, dirty/save state and active workspace are refreshed from the composition-owned project/workspace adapters. No Core/Application state was moved into MainWindow.
+- Source-only fetch-back completed at PR head `86252e8c07717d20a34e3d21781ace5f908cc6a4`. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Visual and interaction acceptance remains pending.
+- Status: SH-01 PARTIAL; SH-02 PARTIAL; SH-03 PARTIAL. SH-04 through SH-12 remain open.
