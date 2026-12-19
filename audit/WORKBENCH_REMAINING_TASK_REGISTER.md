@@ -853,3 +853,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 
 ### PR #1927 disposition — closed unmerged after selective integration
 PR #1927 is closed with `merged=false`; its Line/Cable source was selectively integrated and corrected directly on #1696. The stale contribution branch was not merged. #1696 remains the canonical integration target.
+
+
+### LIB-03 explicit physical conductor inventory clearing — 2026-12-19
+- Added a dedicated, unchecked-by-default confirmation checkbox to the project-scoped Line/Cable editor for clearing optional physical conductor inventory.
+- When selected, the view sends `clear_conductor_system=True` through `Application.prepare_engineering_update()` and the existing `UpdateLineCommand` / `UpdateCableCommand` contract. Application services already snapshot, clear, validate and restore this field transactionally; no Core mutation was added to the UI.
+- Blank optional numeric fields continue to mean unchanged, not cleared. The checkbox is the explicit destructive operation and is reset whenever a different branch editor is configured.
+- Manufacturer/model/serial/nameplate and test-evidence provenance is deliberately not added to V2: the only located lifecycle architecture defines that as proposed V3 work and explicitly requires approval before implementation. Keep that item open pending a V2 data-contract decision.
+- LIB-03 remains **PARTIAL — SOURCE ONLY**; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
