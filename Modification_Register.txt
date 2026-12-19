@@ -23066,3 +23066,66 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
   not included and remain subject to separate source reconciliation.
 - No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks run.
 ======================================================================
+
+======================================================================
+GridForge V2 — SH-06 failed-initialization cleanup retry and observer teardown
+Date: 2026-12-19
+Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
+Implementation: Panda branch panda/sh06-plugin-cleanup-retry-1696-20261219
+
+Bounded changes:
+- Added immutable PluginState.cleanup_pending and state-store guards. A plugin
+  with failed initialization compensation remains registered and enabled but
+  uninitialized; it cannot be reinitialized, enabled/disabled or unregistered.
+- PluginManager records failed compensation as cleanup-pending, retains the
+  instance during rollback, and retries through shutdown(), shutdown_all() and
+  unload(). Pending state is cleared only after successful compensation.
+- PanelsPlugin now attempts Properties observer teardown even when initialized
+  is false. It retains ownership on teardown failure so the retry path can
+  invoke the same exact cleanup again.
+- PropertiesPanelWidget records exact controller signal/callback pairs and
+  disconnects those exact callbacks. CT and PT/CVT editors expose explicit
+  Application event-bus unsubscription.
+- StatusPlugin tracks partial acquisition of signal, Application event-bus
+  and project-adapter observers; failed disconnects remain owned for retry.
+- ShellPlugin tracks engineering-context subscription acquisition and
+  unsubscribes during both failed initialization compensation and shutdown.
+- Added regression source for cleanup-pending state, reinitialization blocking,
+  unload/shutdown retry, retry/failure/completion events and PanelsPlugin
+  failed-init observer teardown.
+- Updated audit/WORKBENCH_REMAINING_TASK_REGISTER.md.
+
+Verification boundary:
+- Changed source and regression files fetched back from Panda branch.
+- Tests were authored but NOT executed. No imports, compilation, CI/workflows,
+  application startup, runtime, GUI or numerical checks were run.
+- Further audit of other Properties child-editor observer subscriptions and
+  runtime acceptance remain open. SH-06 remains PARTIAL.
+======================================================================
+
+======================================================================
+GridForge V2 — SH-06 CT transient partial observer acquisition
+Date: 2026-12-19
+- PropertiesPanelWidget teardown now includes CTTransientModelEditor.dispose().
+- CTTransientModelEditor records each successful event-bus subscription separately;
+  partial ProjectLoaded/ProjectClosed acquisition can be cleaned without
+  unsubscribing an event that was never registered. Failed unsubscriptions
+  retain the exact callback and event-type ownership for retry.
+- Added regression source for failure of the second lifecycle subscription and
+  cleanup of the two successfully acquired subscriptions.
+- Fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime
+  and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
+======================================================================
+GridForge V2 — SH-06 Properties child-editor observer inventory
+Date: 2026-12-19
+- Static inspection of the remaining currently bound Properties child editors
+  found no additional Application event-bus subscriptions in
+  TransformerConfigurationEditor or PhaseDomainConductorPanel.
+- CTTransientModelEditor was the remaining independent subscriber and its
+  exact/partial observer teardown is now included in this branch.
+- Source inspection only; no tests or runtime/GUI checks were run. SH-06
+  remains PARTIAL pending acceptance.
+======================================================================
+

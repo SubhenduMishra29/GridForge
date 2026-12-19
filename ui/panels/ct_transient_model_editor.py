@@ -32,6 +32,8 @@ class CTTransientModelEditor(QGroupBox):
         self._model: Any | None = None
         self._event_callback: Any | None = None
         self._lifecycle_callback: Any | None = None
+        self._event_subscribed = False
+        self._lifecycle_event_types: list[type] = []
         self._refreshing = False
 
         self._ratio = QLineEdit(self)
@@ -82,9 +84,7 @@ class CTTransientModelEditor(QGroupBox):
         service = getattr(application, "ct_transient_model_service", None)
         if application is None or not callable(getattr(service, "configure", None)):
             raise TypeError("CT transient editor requires the Application CT transient model service.")
-        previous_bus = getattr(self._application, "event_bus", None)
-        if previous_bus is not None and self._event_callback is not None:
-            previous_bus.unsubscribe(CTTransientModelChanged, self._event_callback)
+        self.dispose()
         self._application = application
         owner_ref = ref(self)
 
@@ -95,6 +95,7 @@ class CTTransientModelEditor(QGroupBox):
 
         self._event_callback = refresh_owner
         application.event_bus.subscribe(CTTransientModelChanged, refresh_owner)
+        self._event_subscribed = True
 
         def refresh_lifecycle(event: Any) -> None:
             owner = owner_ref()
@@ -103,7 +104,9 @@ class CTTransientModelEditor(QGroupBox):
 
         self._lifecycle_callback = refresh_lifecycle
         application.event_bus.subscribe(ProjectLoaded, refresh_lifecycle)
+        self._lifecycle_event_types.append(ProjectLoaded)
         application.event_bus.subscribe(ProjectClosed, refresh_lifecycle)
+        self._lifecycle_event_types.append(ProjectClosed)
         self._refresh_model()
 
     def set_target(self, projection: Any | None) -> None:
@@ -222,12 +225,30 @@ class CTTransientModelEditor(QGroupBox):
         self._remove.setEnabled(enabled and self._model is not None)
 
     def dispose(self) -> None:
+        """Release exact Application observers, retaining failed cleanup for retry."""
         bus = getattr(self._application, "event_bus", None)
-        if bus is not None and self._event_callback is not None:
-            bus.unsubscribe(CTTransientModelChanged, self._event_callback)
-        if bus is not None and self._lifecycle_callback is not None:
-            bus.unsubscribe(ProjectLoaded, self._lifecycle_callback)
-            bus.unsubscribe(ProjectClosed, self._lifecycle_callback)
+        failures: list[BaseException] = []
+        if bus is not None and self._event_subscribed and self._event_callback is not None:
+            try:
+                bus.unsubscribe(CTTransientModelChanged, self._event_callback)
+            except BaseException as exc:
+                failures.append(exc)
+            else:
+                self._event_subscribed = False
+                self._event_callback = None
+        if bus is not None and self._lifecycle_event_types and self._lifecycle_callback is not None:
+            remaining: list[type] = []
+            for event_type in reversed(self._lifecycle_event_types):
+                try:
+                    bus.unsubscribe(event_type, self._lifecycle_callback)
+                except BaseException as exc:
+                    failures.append(exc)
+                    remaining.append(event_type)
+            self._lifecycle_event_types = list(reversed(remaining))
+            if not self._lifecycle_event_types:
+                self._lifecycle_callback = None
+        if failures:
+            raise BaseExceptionGroup("CT transient editor observer teardown failed.", failures)
         self._event_callback = None
         self._lifecycle_callback = None
         self._application = None

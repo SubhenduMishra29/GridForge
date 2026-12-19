@@ -1014,3 +1014,23 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Integrated the narrow PluginManager event-observer isolation correction from Panda #1936. Canonical lifecycle event history is recorded first; exceptions from the optional observer are retained separately and cannot interrupt lifecycle rollback/commit.
 - Added source regression coverage. Tests are authored, not executed.
 - Remaining Panda plugin lifecycle changes (cleanup-pending compensation state, dependency invariants and panel/status/shell observer teardown) remain open for separate file-by-file reconciliation. SH-06 remains PARTIAL.
+
+### SH-06 — failed plugin-initialization cleanup retry and exact observer teardown (2026-12-19)
+- Reconciled the failed-initialization compensation lifecycle against the current #1696 source rather than copying the older Panda #1936 files wholesale.
+- Added canonical `PluginState.cleanup_pending` state. A failed compensation retains the registered/enabled plugin instance with `initialized=False`; pending cleanup blocks initialization, enablement, disablement and unregistration.
+- Added retry through `PluginManager.shutdown()`, `shutdown_all()` and `unload()`. A retry failure retains pending state and registration; only successful compensation clears the pending flag. Rollback no longer discards an instance whose cleanup failed.
+- Made PanelsPlugin always attempt Properties observer teardown even when `initialized=False`, preserving its references when teardown fails so a later manager retry can release them.
+- Added exact observer ownership/disconnection for Properties controller signals, CT and PT/CVT Application event subscriptions, StatusPlugin signals/Application/project observers, and ShellPlugin engineering-context subscription. Failed disconnections retain callback ownership for retry.
+- Added regression source for cleanup-pending state transitions, shutdown/unload retries, retry lifecycle observations and PanelsPlugin failed-init observer teardown.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending static audit of any additional bound child-editor observers and runtime acceptance.
+
+### SH-06 follow-up — CT transient editor partial-subscription cleanup (2026-12-19)
+- Extended Properties panel teardown to include the CT transient model editor, which independently subscribes to CTTransientModelChanged, ProjectLoaded and ProjectClosed.
+- Replaced implicit two-event lifecycle subscription assumptions with an exact list of successfully acquired event types. A partial acquisition failure now leaves the acquired callback/type pairs available for deterministic retry.
+- Added a regression source case where ProjectClosed subscription fails after CTTransientModelChanged and ProjectLoaded have succeeded; the test asserts exact release of the acquired subscriptions.
+- Disposition remains **REMEDIATED — VERIFICATION REQUIRED**; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run. SH-06 remains PARTIAL.
+
+### SH-06 observer inventory follow-up (2026-12-19)
+- Completed the remaining static inspection of the Properties child editors bound by the current panel composition. TransformerConfigurationEditor and PhaseDomainConductorPanel do not acquire additional Application event-bus subscriptions; CTTransientModelEditor was the remaining independent subscriber and is now covered by the preceding correction.
+- This closes that bounded source-inventory question only. No runtime observer leak test or GUI lifecycle acceptance has been run; SH-06 remains PARTIAL.
+

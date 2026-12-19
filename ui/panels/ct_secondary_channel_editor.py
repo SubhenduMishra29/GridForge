@@ -192,6 +192,19 @@ class CTSecondaryChannelEditor(QGroupBox):
         application.event_bus.subscribe(MeasurementChannelChanged, refresh_owner)
         self._refresh_channels()
 
+    def unbind_application(self) -> None:
+        """Release the exact Application event subscription owned by this editor."""
+        application = self._application
+        callback = self._event_callback
+        if application is not None and callback is not None:
+            event_bus = getattr(application, "event_bus", None)
+            unsubscribe = getattr(event_bus, "unsubscribe", None)
+            if not callable(unsubscribe):
+                raise RuntimeError("Application event bus does not expose unsubscribe().")
+            unsubscribe(MeasurementChannelChanged, callback)
+        self._event_callback = None
+        self._application = None
+
     def _on_measurement_channel_changed(self, event: MeasurementChannelChanged) -> None:
         if get_ident() != self._owner_thread_id:
             self._queued_measurement_event.emit(event)
