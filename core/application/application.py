@@ -1841,21 +1841,35 @@ class Application:
             acknowledgement_id=acknowledgement_id, payload=payload,
         )
 
-    def seal_protection_audit_checkpoint(self, checkpoint: Mapping[str, Any]) -> Mapping[str, Any]:
-        """Sign and independently retain an audit checkpoint through deployment services."""
+    def seal_protection_audit_checkpoint(self) -> Mapping[str, Any]:
+        """Create, sign and independently retain the active project's audit-chain anchor."""
+        lifecycle = self._project_lifecycle
+        if lifecycle is None or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+            raise PermissionError("Protection audit checkpointing requires an active project.")
+        audit_store = getattr(self, "protection_operator_authorization_audit_sink", None)
         service = getattr(self, "protection_audit_checkpoint_service", None)
-        if service is None:
-            raise PermissionError("Trusted Protection audit checkpoint signing and retention are not configured.")
+        create_checkpoint = getattr(audit_store, "create_integrity_checkpoint", None)
+        if not callable(create_checkpoint) or service is None:
+            raise PermissionError("Project audit storage and trusted checkpoint signing/retention are not configured.")
+        stream_id = str(lifecycle.context.project_id)
+        checkpoint = create_checkpoint(stream_id)
         return service.seal_checkpoint(checkpoint)
 
-    def read_verified_protection_audit_checkpoint(
-        self, audit_stream_id: str,
-    ) -> Mapping[str, Any] | None:
-        """Load the latest independently retained checkpoint only after signature verification."""
+    def verify_protection_audit_integrity(self) -> Mapping[str, Any]:
+        """Verify the active project's local chain against its independently retained signed anchor."""
+        lifecycle = self._project_lifecycle
+        if lifecycle is None or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+            raise PermissionError("Protection audit verification requires an active project.")
+        audit_store = getattr(self, "protection_operator_authorization_audit_sink", None)
         service = getattr(self, "protection_audit_checkpoint_service", None)
-        if service is None:
-            raise PermissionError("Trusted Protection audit checkpoint signing and retention are not configured.")
-        return service.read_verified_checkpoint(audit_stream_id)
+        verify_integrity = getattr(audit_store, "verify_integrity", None)
+        if not callable(verify_integrity) or service is None:
+            raise PermissionError("Project audit storage and trusted checkpoint signing/retention are not configured.")
+        stream_id = str(lifecycle.context.project_id)
+        checkpoint = service.read_verified_checkpoint(stream_id)
+        if checkpoint is None:
+            raise PermissionError("No independently retained trusted checkpoint exists for the active project.")
+        return verify_integrity(checkpoint, audit_stream_id=stream_id)
 
     def request_protection_operator_authorization(
         self, action: str, request: Mapping[str, Any]
