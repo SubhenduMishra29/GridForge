@@ -564,3 +564,14 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] CTL-03 engineer-journey acceptance remains outstanding after PR #1898 merge; verify full ladder layout/removal/selection journeys and required source review before marking accepted.
 - [ ] CTL-04 engineer-journey acceptance remains outstanding; verify all palette-to-canvas component journeys and exact variant identity before marking accepted.
 - CTL-05 continuation: required-field flags from `configuration_contract()` are enforced and labeled; commissioning-required capability guidance is visible; regressions authored for missing required pickup and commissioning notice. Tests remain unexecuted.
+
+
+### CTL-06 — Control component connection/disconnection and typed port validation (2026-12-19)
+
+- Source audit confirmed Core LogicEngine owns canonical endpoint existence, typed compatibility, single-source input occupancy, cycle detection, and connection-derived dependency management. Core accepts Boolean only into Boolean and numeric int/float pairs; it performs no implicit Boolean/numeric conversion.
+- Closed a UI preflight gap: unknown/unsupported port types no longer pass merely because both sides carry the same fallback label. Supported Boolean and numeric pairings remain aligned with Core; Core remains the final authority.
+- Closed an Application undo defect for exact duplicate connect requests: because Core connection creation is idempotent, the Application service now treats an existing identical connection as a no-op and does not register an undo callback that could delete the pre-existing connection.
+- Added source regressions for typed port matrix, unknown endpoints, exact duplicate connection undo safety, disconnect undo restoration, and preservation of independent explicit execution dependencies. Tests are authored, not run.
+- Connection and disconnection continue through immutable Application commands; no direct UI/Core mutation or parallel port registry introduced.
+- Added a final pre-command read of the current Application Control read model. A removed component, removed port, or changed signal-type contract rejects the stale gesture and clears its source and preview; the engineer must start a new gesture from the current projection.
+- CTL-06 status: IMPLEMENTED — UNACCEPTED for this bounded source slice. Remaining acceptance includes the full component-family port matrix, component replacement identity policy, interactive connect/disconnect, undo/redo and project save/reopen journeys. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
