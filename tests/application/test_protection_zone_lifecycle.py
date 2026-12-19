@@ -117,3 +117,17 @@ def test_protection_zone_rejects_unresolved_or_mismatched_core_targets(zone, exp
     assert getattr(captured.value, "code", None) == expected_code
     assert configuration.zones == ()
     assert transaction.undo_count == 0
+
+
+def test_protection_zone_accepts_generic_core_branch_target():
+    service, configuration = _service()
+    transaction = Transaction()
+
+    result = service.create_protection_zone(
+        zone=_zone(target_type="branch", target_id="branch-1"),
+        transaction=transaction,
+    )
+
+    assert result.value.protected_object_type == "branch"
+    assert configuration.zones[0].protected_object_id == "branch-1"
+    assert transaction.undo_count == 1
