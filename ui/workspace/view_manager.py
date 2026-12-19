@@ -163,6 +163,10 @@ class ViewManager:
             == document_id
         )
 
+    def clear_active(self) -> None:
+        """Clear the active view without unregistering any view records."""
+        self._active_view_id = None
+
     def clear(self) -> None:
         self._views.clear()
         self._active_view_id = None

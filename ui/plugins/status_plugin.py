@@ -315,6 +315,8 @@ class StatusPlugin(QObject):
         self._status_callbacks: list[tuple[Any, Any]] = []
         self._application_event_handler: Any = None
         self._project_change_handler: Any = None
+        self._application_event_subscribed = False
+        self._project_change_subscribed = False
 
     def bind_authoritative_state(
         self,
@@ -333,31 +335,37 @@ class StatusPlugin(QObject):
             raise ValueError("controller and application are required.")
 
         refresh = self.refresh_authoritative_state
-        controller_tool = lambda *_: refresh()
-        controller_state = lambda: refresh()
-        selection_changed = lambda *_: refresh()
-        selection_cleared = lambda: refresh()
-        cursor_changed = lambda *_: refresh()
+        bindings = (
+            (controller.tool_changed, lambda *_: refresh()),
+            (controller.state_changed, lambda: refresh()),
+            (selection_manager.selection_changed, lambda *_: refresh()),
+            (selection_manager.selection_cleared, lambda: refresh()),
+            (graphics_view.cursor_scene_position, lambda: refresh()),
+        )
         application_event = self._handle_application_event
         project_changed = lambda _change: refresh()
-        controller.tool_changed.connect(controller_tool)
-        controller.state_changed.connect(controller_state)
-        selection_manager.selection_changed.connect(selection_changed)
-        selection_manager.selection_cleared.connect(selection_cleared)
-        graphics_view.cursor_scene_position.connect(cursor_changed)
-        application.event_bus.subscribe(ApplicationEvent, application_event)
-        project_adapter.subscribe(project_changed)
-        self._status_callbacks = [
-            (controller.tool_changed, controller_tool),
-            (controller.state_changed, controller_state),
-            (selection_manager.selection_changed, selection_changed),
-            (selection_manager.selection_cleared, selection_cleared),
-            (graphics_view.cursor_scene_position, cursor_changed),
-        ]
+        event_bus = application.event_bus
+        self._status_sources = (event_bus, application, project_adapter)
         self._application_event_handler = application_event
         self._project_change_handler = project_changed
-        self._status_sources = (application.event_bus, application, project_adapter)
-        self.refresh_authoritative_state()
+        try:
+            for signal, callback in bindings:
+                signal.connect(callback)
+                self._status_callbacks.append((signal, callback))
+            event_bus.subscribe(ApplicationEvent, application_event)
+            self._application_event_subscribed = True
+            project_adapter.subscribe(project_changed)
+            self._project_change_subscribed = True
+            self.refresh_authoritative_state()
+        except BaseException as exc:
+            try:
+                self._unbind_authoritative_state()
+            except BaseException as cleanup_exc:
+                raise BaseExceptionGroup(
+                    "StatusPlugin authoritative-state binding and compensation failed.",
+                    [exc, cleanup_exc],
+                ) from exc
+            raise
 
     def _handle_application_event(self, event: ApplicationEvent) -> None:
         self.refresh_authoritative_state()
@@ -396,25 +404,43 @@ class StatusPlugin(QObject):
         self.set_status("workspace", f"Workspace: {workspace_id or 'None'}")
 
     def _unbind_authoritative_state(self) -> None:
-        for signal, callback in getattr(self, "_status_callbacks", ()):
+        """Release every observer, retaining failed subscriptions for retry."""
+        failures: list[BaseException] = []
+        remaining: list[tuple[Any, Any]] = []
+        for signal, callback in reversed(getattr(self, "_status_callbacks", ())):
             try:
                 signal.disconnect(callback)
             except (RuntimeError, TypeError):
+                # Qt reports an already-disconnected signal this way.
                 pass
-        self._status_callbacks = []
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((signal, callback))
+        self._status_callbacks = list(reversed(remaining))
+
         sources = getattr(self, "_status_sources", None)
         if sources is not None:
             event_bus, _application, project_adapter = sources
-            if self._application_event_handler is not None:
-                event_bus.unsubscribe(ApplicationEvent, self._application_event_handler)
-            if self._project_change_handler is not None:
+            if self._application_event_subscribed and self._application_event_handler is not None:
+                try:
+                    event_bus.unsubscribe(ApplicationEvent, self._application_event_handler)
+                except BaseException as exc:
+                    failures.append(exc)
+                else:
+                    self._application_event_subscribed = False
+            if self._project_change_subscribed and self._project_change_handler is not None:
                 try:
                     project_adapter.unsubscribe(self._project_change_handler)
-                except (AttributeError, RuntimeError, TypeError):
-                    pass
-        self._application_event_handler = None
-        self._project_change_handler = None
-        self._status_sources = None
+                except BaseException as exc:
+                    failures.append(exc)
+                else:
+                    self._project_change_subscribed = False
+        if not self._status_callbacks and not self._application_event_subscribed and not self._project_change_subscribed:
+            self._application_event_handler = None
+            self._project_change_handler = None
+            self._status_sources = None
+        if failures:
+            raise BaseExceptionGroup("StatusPlugin observer teardown failed; cleanup remains retryable.", failures)
 
     # ========================================================
     # PROPERTIES
@@ -566,10 +592,17 @@ class StatusPlugin(QObject):
 
             return self._status_bar
 
-        except Exception:
+        except Exception as exc:
             # ------------------------------------------------
             # Transactional rollback
             # ------------------------------------------------
+            try:
+                self._unbind_authoritative_state()
+            except BaseException as cleanup_exc:
+                raise BaseExceptionGroup(
+                    "StatusPlugin initialization and observer compensation failed.",
+                    [exc, cleanup_exc],
+                ) from exc
 
             self._remove_plugin_statuses()
 
@@ -590,6 +623,7 @@ class StatusPlugin(QObject):
         Only status fields created by this plugin are removed.
         """
 
+        self._unbind_authoritative_state()
         if not self._initialized:
             return
 

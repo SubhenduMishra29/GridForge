@@ -160,7 +160,7 @@ All other requested OPEN IDs are recorded as `REMEDIATED — VERIFICATION DEFERR
 
 Earlier metadata sections are retained as historical chronology. The current effective status is governed by `audit/MASTER_AUDIT_REGISTER.csv` plus the superseding 2026-09-28 section of `MASTER_AUDIT_REGISTER.md`.
 
-Current CSV integrity: **139 unique Master IDs; 0 duplicate IDs; highest ID GF-MASTER-0104; 0 OPEN/PARTIAL/BLOCKED/CONFIRMED rows.** Runtime/GUI-dependent evidence remains explicitly deferred.
+Current CSV integrity as reconciled 2026-12-19: **124 unique GF-MASTER IDs; 0 duplicate IDs; highest ID GF-MASTER-0124.** GF-PROT-042 remains a separate non-GF-MASTER identifier. Runtime/GUI-dependent evidence remains explicitly deferred.
 
 The final source correction extended the canonical `PaletteSymbolAdapter` to render SymbolDefinition text primitives and to use the canonical StyleTokens presentation authority. GF-MASTER-0040 and GF-SLD-CANVAS-042 are therefore recorded as **REMEDIATED — VERIFICATION DEFERRED**, not runtime-closed.
 
@@ -232,3 +232,30 @@ Historical references to `madhuri196mishra-cpu/GridForge`, `pandaraseswari03-col
 
 
 | GF-PROT-042 | `core/application/application.py`; `core/application/protection_execution.py`; `core/application/services/measurement_channel_service.py`; `core/measurement/measurement_channel.py`; `core/protection/relay_input.py`; `core/protection/runtime.py`; `core/protection/protection_system.py`; `core/protection/context.py`; `core/persistence/project_persistence.py` | 2026-09-23 | 2026-10-10 | GF-PROT-035..040; GF-MASTER-0027; GF-MASTER-0028; GF-MASTER-0118; GF-MASTER-0121 | Application project activation/rollback; active channel collection; explicit evaluation time; configured signal contract; explicit action resolver | Verified protection decisions and authoritative equipment feedback | No runtime resolution evidence | Retain original finding identifier and OPEN state; Batch 72 added evaluation gate and runtime channel-reference provenance without claiming full integration | OPEN — INTEGRATION GAP; Application evaluation gate additionally requires runtime.configuration is the exact active service configuration and rejects an in-place configuration mutation when the runtime composition snapshot differs; active project/network/generation, GOOD-only quality, timestamp/freshness, finite-value and exact channel-reference guards remain. Function-specific signal-contract compatibility and full action-to-command-to-feedback path remain unproven | Static source review only; tests/CI/runtime not run. Verify project switch, missing/unavailable/invalid/suspect/unknown/stale/nonfinite samples, signal-contract mismatch, relay evaluation, explicit action resolution, command history and feedback/read-model update end to end |
+
+
+
+## 2026-12-19 — Application event, SLD asynchronous completion, and project/document lifecycle reconciliation
+
+**Implementation source:** `pandaraseswari03-collab/GridForge`, branch `fix/project-transition-clean-cancel`.  
+**Contribution:** `SubhenduMishra29/GridForge` PR #1936, OPEN and not merged.  
+**Verification:** static source/fetch-back only; tests, imports, compilation, CI, startup, GUI, and runtime were not executed.
+
+| Finding | Source / symbols | Related lifecycle | Correction / evidence | Status | Verification boundary |
+|---|---|---|---|---|---|
+| GF-MASTER-0016 | `core/application/application.py`; `ui/editors/common/editor_host.py`; `ui/workspace/project_workspace.py`; `ui/workspace/project_workspace_adapter.py`; `ui/workspace/workspace_controller.py`; `ui/workspace/workspace_realizer.py`; `ui/workspace/view_manager.py` | Panda #1936 project/document lifecycle | Static reconciliation confirms cancellation, candidate activation, rollback, focus/maximization, active document/view identity, and dirty-state restoration corrections are present on the PR head. | REMEDIATED — VERIFICATION DEFERRED | PR is open/unmerged; runtime lifecycle not verified. |
+| GF-MASTER-0059 | `core/application/application.py`; `core/application/services/sld_service.py`; `ui/workspace/project_workspace_adapter.py` | Application-authoritative SLD document binding | Existing effective document-binding disposition retained. #1936 does not replace the SLDService authority contract. Historical terminal-identity wording is not merged into this document-lifecycle finding. | REMEDIATED — VERIFICATION DEFERRED | Runtime project/document switching remains deferred. |
+| GF-MASTER-0123 | `ui/workspace/document_manager.py`; `DocumentManager.replace()` | Stable document identity and manager dirty projection | Capture and preserve the manager-owned dirty marker across unregister/replacement; regression test added in `tests/ui/workspace/test_project_workspace_lifecycle_canonical_document.py`. | REMEDIATED — VERIFICATION DEFERRED | Test added, not executed. |
+| GF-MASTER-0124 | `main.py`; `Application.commit_draft_network_async()`; `Application.complete_async_commit()`; `UIUpdateBoundary(queued=True)` | SLD asynchronous DraftNetwork commit | SLD Commit Network action now polls the Future on a Qt-owned timer and calls the explicit semantic completion boundary on the UI thread; regression test added in `tests/core/application/test_draft_core_commit_boundary.py`. | REMEDIATED — VERIFICATION DEFERRED | Thread/Qt runtime and test execution deferred. |
+
+### Non-Study Application event producer audit
+
+Static inspection of Application event publication, ApplicationEventBus, relevant Application services, and UI plugins found no additional non-Study service/plugin event-bus publisher bypass. Non-Study semantic event production remains in the Application facade; StudyService remains the separate Study lifecycle producer. GF-MASTER-0037 remains STATICALLY VERIFIED — CLOSED. Runtime delivery remains unverified.
+
+### Libraries asynchronous completion audit
+
+Neither current repository tree contains a Library/Libraries-named source module, package, or workspace path. The visible EquipmentPanel compatibility class is not a Libraries execution subsystem. The Libraries workstream remains OPEN — SOURCE ENTRY POINT REQUIRED; no speculative source correction or finding ID was created.
+
+### Register inventory note
+
+No SH-06-named register file was located in either repository tree or the searched Library artifacts. The canonical audit artifacts updated are the master Markdown/CSV, this metadata file, and Modification_Register.txt. Preserve this distinction until the exact SH-06 register path/identifier is supplied.

@@ -36,6 +36,9 @@ class _WorkspaceTransitionSnapshot:
     workspace_id: str | None
     workspace_state: object | None
     realized_layout: WorkspaceLayout | None
+    focused_area_id: str | None
+    maximized_area_id: str | None
+    dirty_document_ids: tuple[str, ...]
 
 
 class ProjectWorkspaceLifecycle:
@@ -149,11 +152,19 @@ class ProjectWorkspaceLifecycle:
         if self._project is None: raise RuntimeError("Cannot activate a document without an active project.")
         if document.project_id not in (None, self._project.project_id): raise ValueError("document belongs to a different project.")
         existing = self._documents.get(document.document_id)
-        if existing is None:
-            self._documents.register(document)
-        else:
+        if existing is not None:
             return self.activate_document_id(document.document_id)
-        return self.state
+
+        # Capture before registration: register() may make the first document
+        # active automatically, but activation still has to pass through the
+        # same view-selection and rollback path as an already-registered one.
+        snapshot = self._capture_transition_snapshot()
+        try:
+            self._documents.register(document)
+            return self.activate_document_id(document.document_id)
+        except BaseException:
+            self._restore_transition_snapshot(snapshot)
+            raise
 
     def activate_document_id(self, document_id: str) -> ProjectWorkspaceState:
         if self._project is None:
@@ -204,9 +215,21 @@ class ProjectWorkspaceLifecycle:
         if self._documents.get(document_id) is None:
             raise KeyError(document_id)
         snapshot = self._capture_transition_snapshot()
+        was_active = self._documents.active_document_id == document_id
         try:
             self._remove_document_views(document_id)
-            return self._documents.unregister(document_id)
+            removed = self._documents.unregister(document_id)
+            if was_active:
+                active_document = self._documents.active_document
+                if active_document is None:
+                    self._views.clear_active()
+                else:
+                    active_views = self._views.views_for_document(active_document.document_id)
+                    if active_views:
+                        self._views.activate(active_views[0].view_id)
+                    else:
+                        self._views.clear_active()
+            return removed
         except BaseException:
             self._restore_transition_snapshot(snapshot)
             raise
@@ -216,16 +239,23 @@ class ProjectWorkspaceLifecycle:
         if self._project is None: raise RuntimeError("Cannot replace a document without an active project.")
         if document.project_id not in (None, self._project.project_id): raise ValueError("document belongs to a different project.")
         existing = self._documents.get(document.document_id)
+        was_active = self._documents.active_document_id == document.document_id
         snapshot = self._capture_transition_snapshot()
         try:
             if existing is None:
                 self._documents.register(document)
+                self._documents.activate(document.document_id)
+                should_activate_view = True
             else:
                 self._documents.replace(document)
-            self._documents.activate(document.document_id)
-            views = self._views.views_for_document(document.document_id)
-            if views:
-                self._views.activate(views[0].view_id)
+                # Replacing an inactive document must not steal the active
+                # document or its view. DocumentManager.replace() preserves
+                # active identity when the replaced record was active.
+                should_activate_view = was_active
+            if should_activate_view:
+                views = self._views.views_for_document(document.document_id)
+                if views:
+                    self._views.activate(views[0].view_id)
             return self.state
         except BaseException:
             self._restore_transition_snapshot(snapshot)
@@ -263,6 +293,13 @@ class ProjectWorkspaceLifecycle:
             workspace_id=self._workspace_controller.active_workspace_id,
             workspace_state=self._workspace_controller.state,
             realized_layout=self._workspace_controller.realized_layout,
+            focused_area_id=self._workspace_controller.realizer.focused_area_id,
+            maximized_area_id=getattr(
+                self._workspace_controller.realizer.editor_host,
+                "maximized_area_id",
+                None,
+            ),
+            dirty_document_ids=self._documents.dirty_document_ids,
         )
 
     def _restore_transition_snapshot(self, snapshot: _WorkspaceTransitionSnapshot) -> None:
@@ -293,6 +330,20 @@ class ProjectWorkspaceLifecycle:
                 lambda: self._documents.activate(snapshot.active_document_id),
             )
 
+        # Document.modified does not represent every manager-owned dirty
+        # reason (for example, document ordering changes). Restore the exact
+        # manager dirty projection captured before the transition.
+        for document in tuple(self._documents.documents()):
+            attempt(
+                f"document dirty-state reset {document.document_id!r}",
+                lambda document=document: self._documents.mark_clean(document.document_id),
+            )
+        for document_id in snapshot.dirty_document_ids:
+            attempt(
+                f"document dirty-state restoration {document_id!r}",
+                lambda document_id=document_id: self._documents.mark_dirty(document_id),
+            )
+
         for view in snapshot.views:
             attempt(
                 f"view registration {view.view_id!r}",
@@ -321,6 +372,23 @@ class ProjectWorkspaceLifecycle:
                     "previous workspace layout restoration",
                     lambda: self._workspace_controller.apply_layout(snapshot.workspace_state.layout),
                 )
+            if snapshot.focused_area_id is not None:
+                attempt(
+                    "previous focused Area restoration",
+                    lambda: self._workspace_controller.realizer.focus_area(snapshot.focused_area_id),
+                )
+            if snapshot.maximized_area_id is not None:
+                def restore_maximized_area() -> None:
+                    maximize = getattr(
+                        self._workspace_controller.realizer.editor_host,
+                        "set_area_maximized",
+                        None,
+                    )
+                    if not callable(maximize):
+                        raise RuntimeError("Editor host does not support area maximization restoration.")
+                    maximize(snapshot.maximized_area_id, True)
+
+                attempt("previous maximized Area restoration", restore_maximized_area)
         elif snapshot.realized_layout is not None:
             failures.append((
                 "snapshot consistency",

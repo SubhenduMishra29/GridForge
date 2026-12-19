@@ -375,6 +375,7 @@ class PropertiesPanelWidget(QWidget):
         self._creation_context: CreationContext | None = None
         self._creation_mode = False
         self._creation_controller: Any | None = None
+        self._configuration_signal_bindings: list[tuple[Any, Callable[..., Any]]] = []
         self._apply_changes_connected = True
         self._place_draft_connected = False
         self._commit_network_button: QPushButton | None = None
@@ -509,6 +510,8 @@ class PropertiesPanelWidget(QWidget):
             QWidget.setTabOrder(previous, current)
 
     def bind_configuration_runtime(self, application: Any, creation_context: CreationContext | None = None, controller: Any | None = None) -> None:
+        if self._application is not None or self._creation_controller is not None or self._configuration_signal_bindings:
+            self.unbind_configuration_runtime()
         self._application = application
         self._engineering_editor = EngineeringParameterEditor(application)
         self._transformer_configuration_editor.bind_application(application)
@@ -520,14 +523,51 @@ class PropertiesPanelWidget(QWidget):
         self._creation_context = creation_context
         self._creation_controller = controller
         if controller is not None:
-            signal = getattr(controller, "tool_changed", None)
-            connect = getattr(signal, "connect", None)
-            if callable(connect):
-                connect(self._on_tool_changed)
-            state_signal = getattr(controller, "state_changed", None)
-            state_connect = getattr(state_signal, "connect", None)
-            if callable(state_connect):
-                state_connect(self._refresh_commit_network_action)
+            for signal_name, callback in (
+                ("tool_changed", self._on_tool_changed),
+                ("state_changed", self._refresh_commit_network_action),
+            ):
+                signal = getattr(controller, signal_name, None)
+                connect = getattr(signal, "connect", None)
+                if callable(connect):
+                    connect(callback)
+                    self._configuration_signal_bindings.append((signal, callback))
+        self._refresh_commit_network_action()
+
+    def unbind_configuration_runtime(self) -> None:
+        """Disconnect runtime observers before the Properties panel is detached."""
+        failures: list[BaseException] = []
+        remaining_bindings: list[tuple[Any, Callable[..., Any]]] = []
+        for signal, callback in reversed(self._configuration_signal_bindings):
+            disconnect = getattr(signal, "disconnect", None)
+            if not callable(disconnect):
+                remaining_bindings.append((signal, callback))
+                continue
+            try:
+                disconnect(callback)
+            except (RuntimeError, TypeError):
+                # Already disconnected is the idempotent teardown case.
+                pass
+            except BaseException as exc:
+                failures.append(exc)
+                remaining_bindings.append((signal, callback))
+        self._configuration_signal_bindings = list(reversed(remaining_bindings))
+
+        for editor in (
+            self._ct_secondary_channel_editor,
+            self._voltage_transformer_secondary_circuit_panel,
+        ):
+            try:
+                editor.unbind_application()
+            except BaseException as exc:
+                failures.append(exc)
+        if failures:
+            raise BaseExceptionGroup("Properties panel runtime observer teardown failed.", failures)
+
+        self._engineering_editor = None
+        self._application = None
+        self._creation_context = None
+        self._creation_controller = None
         self._refresh_commit_network_action()
 
     def bind_sld_annotation_runtime(self, *, controller: Any, selection_manager: Any) -> None:
