@@ -3220,3 +3220,7 @@ The scheduler activation-race path now requests Application-owned cancellation a
 
 ### Control execution active-project gating — 2026-12-19
 Control scheduler/cycle controls now require an active Application project; they remain disabled after close and become available only on an active project after stale Future collection. Added regression source for the no-project state. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Control scheduler stop/session retirement — 2026-12-19
+The synchronous scheduler stop path now clears its UI session/activation marker after Application Future collection, including stopping from Paused with no pending Future. Stale completion presentation remains fenced. Added regression source. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
