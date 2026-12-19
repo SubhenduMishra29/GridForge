@@ -964,3 +964,7 @@ Static re-audit found the Inspector's interlock owner check was present on the c
 
 ### CTL-07 action-binding selection refresh — 2026-12-19
 Static review found `_refresh_signal_mapping_lists()` cleared the selected action-binding item after a successful edit refresh. It now captures the selected binding ID and restores selection only when the refreshed binding still belongs to the same selected component ID and incarnation; a removed/replaced binding is not reselected. Focused UI regression source for selection preservation and incarnation mismatch clearing is present in Panda PR #1933 and deferred from canonical integration under the current no-tests tranche. Tests remain unexecuted; CTL-07 is still PARTIAL / UNACCEPTED.
+
+
+### SH-06 follow-up — direct StatusPlugin event activation fence (2026-12-19)
+- `ui/plugins/status_plugin.py`: the direct ApplicationEventBus subscriber now revalidates `project_id` and `activation_generation` against the live ProjectLifecycle before applying a queued `validation.changed` status transition. The authoritative status refresh still reads current Application/UI state; a stale or unscoped event cannot mark the replacement project's validation state as changed. This closes the identified direct-subscriber stale-validation path. SH-06 remains PARTIAL pending remaining event-producer/consumer and document-transition audit plus GUI acceptance. Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
