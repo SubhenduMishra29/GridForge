@@ -667,14 +667,14 @@ class ProjectWorkspaceApplicationAdapter:
             recovery: list[tuple[str, Callable[[], None]]] = [
                 ("workspace lifecycle restoration", lambda: self._lifecycle.restore_last_state(snapshot)),
             ]
-            if previous is not None:
+            if replacing_active_document and previous is not None:
                 recovery.append(
                     ("Application presentation restoration", lambda: self._application.activate_presentation(previous))
                 )
-            if self._presentation_activation_bridge is not None:
-                recovery.append(
-                    ("presentation bridge restoration", lambda: self._presentation_activation_bridge(previous))
-                )
+                if self._presentation_activation_bridge is not None:
+                    recovery.append(
+                        ("presentation bridge restoration", lambda: self._presentation_activation_bridge(previous))
+                    )
             self._recover_independently(primary, tuple(recovery))
             self._restore_interaction_after_failure(None, operation="replace_document")
             raise
