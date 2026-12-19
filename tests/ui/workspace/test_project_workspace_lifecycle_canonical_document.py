@@ -1,3 +1,5 @@
+import pytest
+
 from core.application import Application
 from core.application.bootstrap import create_application
 from core.network.network import Network
@@ -84,3 +86,28 @@ def test_collection_deserializer_uses_configured_symbol_presentation_factory(mon
 
     assert captured["factory"] is factory
     assert restored.active_document.document_id == "restored-sld"
+
+
+def test_failed_workspace_bridge_restores_application_and_workspace_identity():
+    application = create_application(Network())
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    adapter = ProjectWorkspaceApplicationAdapter(application, lifecycle)
+    original_context = application.project_lifecycle.context
+    original_presentation = application.presentation
+
+    def fail_activation(_document):
+        raise RuntimeError("workspace bridge activation failed")
+
+    adapter.configure_presentation_activation_bridge(fail_activation)
+
+    with pytest.raises(RuntimeError, match="workspace bridge activation failed"):
+        adapter.new_project(name="Candidate Project", project_id="candidate-project")
+
+    assert application.project_lifecycle.context is original_context
+    assert application.presentation is original_presentation
+    assert lifecycle.project is None
+    assert lifecycle.document is None
+    assert lifecycle.documents.documents() == ()
+    assert lifecycle.active_view is None
+    assert lifecycle.state.workspace_id is None
+    assert lifecycle.state.view_id is None
