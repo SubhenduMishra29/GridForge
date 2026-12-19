@@ -289,3 +289,28 @@ def test_transition_rollback_restores_manager_owned_document_dirty_state():
     assert lifecycle.documents.is_dirty("document-B")
     assert not second.modified
 
+
+
+
+def test_replacing_document_preserves_manager_owned_dirty_state():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    first = SLDDocument("document-A", project_id="project-1", name="A")
+    second = SLDDocument("document-B", project_id="project-1", name="B")
+    lifecycle.new_project(Project(project_id="project-1", name="GridForge Project"), document=first)
+    lifecycle.create_document(
+        "sld", name="B", document_id=second.document_id,
+        factory=lambda *_: second,
+    )
+
+    lifecycle.documents.move("document-B", 0, mark_dirty=True)
+    assert lifecycle.documents.is_dirty("document-B")
+    assert not second.modified
+
+    replacement = SLDDocument(
+        "document-B", project_id="project-1", name="B replacement"
+    )
+    lifecycle.replace_document(replacement)
+
+    assert lifecycle.documents.get("document-B") is replacement
+    assert lifecycle.documents.is_dirty("document-B")
+    assert not replacement.modified
