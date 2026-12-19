@@ -238,9 +238,31 @@ class ControlApplicationService:
         return ApplicationResult.success_result(value=component, message=f"Control component '{component_id}' removed.", metadata={"component_id": component_id, "component_type": component.component_type})
 
     def connect_signals(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        requested = LogicConnection(**payload)
+        existing = self.program.engine.connection_for_input(
+            requested.target_component, requested.target_input
+        )
+        if existing == requested:
+            # LogicEngine.connect is intentionally idempotent for an exact
+            # duplicate. Do not register an inverse for a no-op: undoing that
+            # inverse would otherwise remove the pre-existing connection.
+            return ApplicationResult.success_result(
+                value=existing,
+                message="Control signal connection already exists; no change made.",
+                metadata={"connection": existing, "already_exists": True},
+            )
         connection = self.program.engine.connect(**payload)
-        transaction.record_undo(lambda: self.program.engine.disconnect(connection.source_component, connection.source_output, connection.target_component, connection.target_input))
-        return ApplicationResult.success_result(value=connection, message="Control signal connection created.", metadata={"connection": connection})
+        transaction.record_undo(lambda: self.program.engine.disconnect(
+            connection.source_component,
+            connection.source_output,
+            connection.target_component,
+            connection.target_input,
+        ))
+        return ApplicationResult.success_result(
+            value=connection,
+            message="Control signal connection created.",
+            metadata={"connection": connection, "already_exists": False},
+        )
 
     def disconnect_signals(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         existing = self.program.engine.connection_for_input(payload["target_component"], payload["target_input"])
