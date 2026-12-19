@@ -8454,12 +8454,23 @@ class Application:
         return current, changes
 
     def read_protection_configuration(self) -> tuple[Any, ...]:
-        """Return the immutable project-scoped domain configuration for compatibility."""
+        """Return the immutable project-scoped function configuration."""
         service = getattr(self, "protection_configuration_service", None)
         configuration = getattr(service, "configuration", None) if service is not None else None
         if configuration is None:
             return ()
         return tuple(configuration.elements)
+
+    def read_protection_zones(self) -> tuple[Any, ...]:
+        """Return immutable Protection zones from the active project's configuration."""
+        lifecycle = self.project_lifecycle
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+            raise RuntimeError("Protection zone reads require an active project.")
+        service = getattr(self, "protection_configuration_service", None)
+        configuration = getattr(service, "configuration", None) if service is not None else None
+        if configuration is None:
+            return ()
+        return tuple(configuration.zones)
 
 
     def read_protection_measurement_bindings(
