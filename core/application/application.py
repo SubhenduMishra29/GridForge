@@ -8500,7 +8500,50 @@ class Application:
     def _measurement_channel_commissioning_qualification(
         self, channel: Any
     ) -> tuple[str, tuple[str, ...]]:
-        """Resolve instrument commissioning against the active Application-owned Protection bindings."""
+        """Resolve commissioning only within one active Application project activation."""
+        try:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            if (
+                lifecycle.state != "ACTIVE"
+                or not lifecycle.has_project
+                or context is None
+                or not isinstance(getattr(context, "project_id", None), str)
+                or not context.project_id.strip()
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+            ):
+                return "NOT COMMISSIONED", ("Commissioning qualification requires an active project activation.",)
+            scope = (context.project_id.strip(), generation)
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return "NOT COMMISSIONED", ("Active project commissioning scope is unavailable.",)
+
+        def scoped_result(status: str, diagnostics: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
+            try:
+                current = self.project_lifecycle
+                current_context = current.context
+                current_generation = current.activation_generation
+                current_scope = (
+                    current_context.project_id.strip(),
+                    current_generation,
+                ) if (
+                    current.state == "ACTIVE"
+                    and current.has_project
+                    and current_context is not None
+                    and isinstance(getattr(current_context, "project_id", None), str)
+                    and current_context.project_id.strip()
+                    and isinstance(current_generation, int)
+                    and not isinstance(current_generation, bool)
+                    and current_generation > 0
+                ) else None
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                current_scope = None
+            if current_scope != scope:
+                return "INVALID", ("Project activation changed during commissioning qualification; evidence was withheld.",)
+            return status, diagnostics
+
         reference = getattr(channel, "source_terminal", None)
         equipment_type = getattr(getattr(reference, "equipment_type", None), "value", None)
         normalized_type = str(equipment_type or "").strip().casefold()
@@ -8511,19 +8554,19 @@ class Application:
             "capacitive_voltage_transformers": "CVT",
         }.get(normalized_type)
         if instrument_kind is None:
-            return "NOT_REQUIRED", ()
+            return scoped_result("NOT_REQUIRED", ())
         service = getattr(self, "protection_configuration_service", None)
         configuration = getattr(service, "configuration", None) if service is not None else None
         if configuration is None:
-            return "NOT COMMISSIONED", ("Active Protection configuration is unavailable.",)
+            return scoped_result("NOT COMMISSIONED", ("Active Protection configuration is unavailable.",))
         bindings = tuple(
             item for item in configuration.measurement_bindings
             if item.channel_id == str(getattr(channel, "id", ""))
         )
         if not bindings:
-            return "NOT COMMISSIONED", (
+            return scoped_result("NOT COMMISSIONED", (
                 "No persisted Protection measurement binding carries commissioning evidence for this instrument channel.",
-            )
+            ))
         failures: list[str] = []
         statuses: list[str] = []
         expected_unit = "A" if instrument_kind == "CT" else "V"
@@ -8573,12 +8616,12 @@ class Application:
             else:
                 statuses.append("QUALIFIED")
         if statuses and all(item == "QUALIFIED" for item in statuses):
-            return "QUALIFIED", ()
+            return scoped_result("QUALIFIED", ())
         if "INVALID" in statuses:
-            return "INVALID", tuple(failures)
+            return scoped_result("INVALID", tuple(failures))
         if "LEGACY-UNQUALIFIED" in statuses:
-            return "LEGACY-UNQUALIFIED", tuple(failures)
-        return "NOT COMMISSIONED", tuple(failures)
+            return scoped_result("LEGACY-UNQUALIFIED", tuple(failures))
+        return scoped_result("NOT COMMISSIONED", tuple(failures))
 
     def read_protection_measurement_bindings(
         self, *, protection_element_id: str | None = None, relay_id: str | None = None
