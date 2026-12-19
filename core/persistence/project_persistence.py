@@ -235,6 +235,24 @@ class ProjectPersistenceService:
             except (TypeError, ValueError, KeyError) as exc:
                 raise ProjectPersistenceError(f"Invalid protection configuration: {exc}") from exc
 
+        if protection_runtime_state:
+            if protection_configuration is None:
+                raise ProjectPersistenceError("Protection runtime state cannot be loaded without its Protection configuration.")
+            configured_elements = {item.element_id: item for item in protection_configuration.elements}
+            for snapshot_data in protection_runtime_state:
+                identity = ProtectionRuntimeStateSnapshot.from_dict(snapshot_data).identity
+                configured = configured_elements.get(identity.element_id)
+                expected_revision = protection_configuration.create_snapshot(identity.activation_generation).content_identity
+                settings = configured.settings if configured is not None else {}
+                if (
+                    identity.configuration_revision != expected_revision
+                    or configured is None
+                    or configured.relay_id != identity.relay_id
+                    or configured.function_code != identity.function_code
+                    or settings.get("generator_id") != identity.generator_id
+                ):
+                    raise ProjectPersistenceError("Protection runtime snapshot identity does not match the persisted Protection configuration.")
+
         try:
             study_cases = tuple(
                 self._deserialize_study_case(item, project_id=project_id, network=network)
@@ -396,6 +414,23 @@ class ProjectPersistenceService:
                 protection_configuration = ProtectionProjectConfiguration.from_dict(protection_snapshot.to_dict())
             except (TypeError, ValueError, KeyError) as exc:
                 raise ProjectPersistenceError(f"Invalid Protection snapshot payload: {exc}") from exc
+        if canonical_protection_runtime_state:
+            if protection_configuration is None:
+                raise ProjectPersistenceError("Protection runtime state cannot be saved without its Protection configuration.")
+            configured_elements = {item.element_id: item for item in protection_configuration.elements}
+            for snapshot_data in canonical_protection_runtime_state:
+                identity = ProtectionRuntimeStateSnapshot.from_dict(snapshot_data).identity
+                configured = configured_elements.get(identity.element_id)
+                expected_revision = protection_configuration.create_snapshot(identity.activation_generation).content_identity
+                settings = configured.settings if configured is not None else {}
+                if (
+                    identity.configuration_revision != expected_revision
+                    or configured is None
+                    or configured.relay_id != identity.relay_id
+                    or configured.function_code != identity.function_code
+                    or settings.get("generator_id") != identity.generator_id
+                ):
+                    raise ProjectPersistenceError("Protection runtime snapshot identity does not match the saved Protection configuration.")
         if not isinstance(measurement_definitions, Sequence) or any(
             not isinstance(item, Mapping) for item in measurement_definitions
         ):
