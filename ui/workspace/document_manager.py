@@ -131,7 +131,12 @@ class DocumentManager:
         if callable(setter):
             setter(self._on_document_dirty_changed)
 
-        if bool(getattr(document, "modified", False)):
+        # Preserve manager-owned dirty reasons (for example, document-order
+        # changes) when replacing the object behind the same stable identity.
+        # Document.modified only captures object-level edits and is not a
+        # complete representation of the DocumentManager dirty projection.
+        was_dirty = document_id in self._dirty_document_ids
+        if was_dirty or bool(getattr(document, "modified", False)):
             self._dirty_document_ids.add(document_id)
         else:
             self._dirty_document_ids.discard(document_id)
