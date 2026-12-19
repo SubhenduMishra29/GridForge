@@ -23184,3 +23184,18 @@ Date: 2026-12-19
   and GUI checks were not run. SH-06 remains PARTIAL.
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 ControlWorkspace teardown retry
+Date: 2026-12-19
+- ControlWorkspace.dispose() now retains failed labeled cleanup operations
+  for retry rather than returning early after a partial failure.
+- It attempts all cleanup operations, removes successful operations from
+  the pending queue, and retries only failures on subsequent dispose() calls.
+- Existing handling for an already-stopped/unavailable Application scheduler
+  and already-disconnected Qt signals is preserved.
+- Added regression source for a transient Control view disposal failure and
+  verified by source inspection that successful operations are not repeated.
+- Fetch-back only; tests, imports, compilation, CI/workflows, startup, runtime
+  and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
