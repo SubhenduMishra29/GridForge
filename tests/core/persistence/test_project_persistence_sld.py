@@ -4,12 +4,16 @@ import pytest
 
 from core.application.project import ProjectContext
 from core.application.protection_runtime_state import ProtectionRuntimeIdentity, ProtectionRuntimeStateSnapshot
+from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
+from core.solver.dynamics.machine_models import ClassicalMachineParameters
 from core.protection.project_configuration import ProtectionFunctionConfiguration, ProtectionProjectConfiguration
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
 from core.control.logic import LadderProgram
 from core.model.bus import Bus
 from core.model.line import Line
+from core.model.relay import Relay
+from core.model.synchronous_machine import SynchronousMachine
 from core.network import Network
 from core.persistence.project_persistence import LoadedProject, ProjectPersistenceError, ProjectPersistenceService
 from core.persistence.migration import ProjectPersistenceMigration, SLDMigrationError, validate_canonical_sld
@@ -773,27 +777,46 @@ def test_project_duplication_rejects_existing_target_and_invalid_mode_without_to
     assert (source_path / "project.json").read_bytes() == source_before
 
 
-def test_project_duplication_resets_source_bound_protection_runtime_state(tmp_path):
+@pytest.mark.parametrize("mode", ("clone", "fork"))
+def test_project_duplication_resets_source_bound_runtime_provenance(tmp_path, mode):
     service = ProjectPersistenceService()
     source_path = tmp_path / "source.gridforge"
-    clone_path = tmp_path / "clone.gridforge"
+    target_path = tmp_path / f"{mode}.gridforge"
     source_context = ProjectContext("PROJECT-001", "Source", None)
 
+    network = _network()
+    generator = SynchronousMachine(
+        "GEN-001",
+        name="Generator 1",
+        endpoint=network.get_by_id("bus", "BUS-001"),
+    )
+    network.add_synchronous_machine(generator)
+    network.add_relay(Relay(id="RELAY-001", relay_type="numeric", name="Relay 1"))
+    network.rebuild_topology()
+
+    dynamic_model = DynamicMachineModelAssociation(
+        machine_id="GEN-001",
+        bus_id="BUS-001",
+        model_type="classical",
+        parameters=ClassicalMachineParameters(H=3.0, Xd_prime=0.3),
+        project_id=source_context.project_id,
+        activation_generation=9,
+    )
     protection = ProtectionProjectConfiguration(source_context.project_id)
     protection.add(ProtectionFunctionConfiguration(
-        element_id="PROTECTION-32",
-        relay_id="RELAY-32",
+        element_id="GEN-001",
+        relay_id="RELAY-001",
         function_code="32",
         settings={"generator_id": "GEN-001"},
     ))
-    protection_snapshot = protection.create_snapshot(activation_generation=1)
+    protection_snapshot = protection.create_snapshot(activation_generation=9)
     runtime_state = ProtectionRuntimeStateSnapshot(
         identity=ProtectionRuntimeIdentity(
             project_id=source_context.project_id,
-            activation_generation=1,
+            activation_generation=9,
             configuration_revision=protection_snapshot.content_identity,
-            relay_id="RELAY-32",
-            element_id="PROTECTION-32",
+            relay_id="RELAY-001",
+            element_id="GEN-001",
             function_code="32",
             generator_id="GEN-001",
         ),
@@ -807,21 +830,29 @@ def test_project_duplication_resets_source_bound_protection_runtime_state(tmp_pa
 
     service.save(
         source_context,
-        _network(),
+        network,
         _sld().to_dict(),
         source_path,
+        dynamic_models=(dynamic_model,),
         protection_configuration=protection_snapshot,
         protection_runtime_state=(runtime_state.to_dict(),),
     )
     source_before = service.load(source_path)
     assert source_before.protection_runtime_state == (runtime_state.to_dict(),)
+    assert source_before.dynamic_models[0].activation_generation == 9
 
-    cloned_context = service.duplicate_project(source_path, clone_path, mode="clone")
-    cloned = service.load(clone_path)
+    duplicate_context = service.duplicate_project(
+        source_path, target_path, mode=mode
+    )
+    duplicated = service.load(target_path)
     source_after = service.load(source_path)
 
-    assert cloned.context.project_id == cloned_context.project_id
-    assert cloned.protection_configuration is not None
-    assert cloned.protection_configuration.project_id == cloned_context.project_id
-    assert cloned.protection_runtime_state == ()
+    assert duplicated.context.project_id == duplicate_context.project_id
+    assert duplicated.protection_configuration is not None
+    assert duplicated.protection_configuration.project_id == duplicate_context.project_id
+    assert duplicated.protection_runtime_state == ()
+    assert duplicated.dynamic_models[0].project_id == duplicate_context.project_id
+    assert duplicated.dynamic_models[0].activation_generation == 1
     assert source_after.protection_runtime_state == (runtime_state.to_dict(),)
+    assert source_after.dynamic_models[0].project_id == source_context.project_id
+    assert source_after.dynamic_models[0].activation_generation == 9
