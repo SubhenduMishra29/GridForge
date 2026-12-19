@@ -647,14 +647,18 @@ class ProjectWorkspaceApplicationAdapter:
             raise TypeError("Only an existing SLDDocument can be replaced by this adapter.")
         snapshot = self._lifecycle.capture_transition_state()
         previous = self._lifecycle.document
+        replacing_active_document = (
+            previous is not None and previous.document_id == document.document_id
+        )
         previous_collection_dirty = self._document_collection_dirty
         try:
             if self._document_transition_guard is not None:
                 self._document_transition_guard()
             self._lifecycle.replace_document(document)
-            self._application.activate_presentation(document)
-            if self._presentation_activation_bridge is not None:
-                self._presentation_activation_bridge(document)
+            if replacing_active_document:
+                self._application.activate_presentation(document)
+                if self._presentation_activation_bridge is not None:
+                    self._presentation_activation_bridge(document)
             self._document_collection_dirty = True
             self._publish("replace_document", self._lifecycle.state, self._lifecycle.project.project_id)
             return self._lifecycle.state
