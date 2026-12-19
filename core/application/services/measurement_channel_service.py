@@ -116,6 +116,9 @@ class ProducerClockEpochTransitionAuthorization:
     timestamp_domain: str
     previous_epoch: str
     new_epoch: str
+    previous_sample_sequence: int
+    first_sample_sequence: int
+    minimum_timestamp: float
     signature: str
 
     def __post_init__(self) -> None:
@@ -130,6 +133,12 @@ class ProducerClockEpochTransitionAuthorization:
             raise ValueError("A producer epoch transition must change the epoch.")
         if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
             raise ValueError("activation_generation must be a positive integer.")
+        for name in ("previous_sample_sequence", "first_sample_sequence"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} must be a non-negative integer.")
+        if isinstance(self.minimum_timestamp, bool) or not isinstance(self.minimum_timestamp, (int, float)) or not math.isfinite(self.minimum_timestamp):
+            raise ValueError("minimum_timestamp must be finite.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -334,6 +343,11 @@ class MeasurementChannelService:
                 or authorization.producer_id != getattr(channel, "producer_id", None)
                 or authorization.timestamp_domain != self._clock_domain
                 or authorization.previous_epoch != current_epoch
+                or authorization.previous_sample_sequence != channel.sample_sequence
+                or not isinstance(channel.sample_sequence, int)
+                or isinstance(channel.sample_sequence, bool)
+                or channel.timestamp is None
+                or authorization.minimum_timestamp <= channel.timestamp
                 or not isinstance(current_epoch, str) or not current_epoch.strip()
             ):
                 raise PermissionError("Producer epoch-transition authorization does not match the active project, channel or current producer incarnation.")
@@ -752,8 +766,12 @@ class MeasurementChannelService:
                     or staged_transition.activation_generation != self._activation_generation
                     or staged_transition.producer_id != attestation.producer_id
                     or staged_transition.timestamp_domain != attestation.timestamp_domain
+                    or staged_transition.previous_sample_sequence != channel.sample_sequence
+                    or attestation.sample_sequence != staged_transition.first_sample_sequence
+                    or attestation.timestamp < staged_transition.minimum_timestamp
+                    or (channel.timestamp is not None and attestation.timestamp <= channel.timestamp)
                 ):
-                    raise PermissionError("Measurement producer clock epoch changed without an explicit authenticated recommissioning authorization.")
+                    raise PermissionError("Measurement producer clock epoch changed without a matching, authenticated recommissioning authorization and first-sample baseline.")
             if attestation.project_id != self._project_id or attestation.activation_generation != self._activation_generation:
                 raise PermissionError("Measurement attestation belongs to a different project activation.")
             if attestation.timestamp_domain != self._clock_domain or channel.timestamp_domain != self._clock_domain:
@@ -780,8 +798,8 @@ class MeasurementChannelService:
             # acquisition layer can report loss of source availability.
             if available and self._is_voltage_instrument_channel(channel):
                 self._validate_live_voltage_source(channel)
-            if channel.sample_sequence is not None and attestation.sample_sequence <= channel.sample_sequence:
-                raise ValueError("Measurement sample sequence must increase monotonically.")
+            if not epoch_transition and channel.sample_sequence is not None and attestation.sample_sequence <= channel.sample_sequence:
+                raise ValueError("Measurement sample sequence must increase monotonically within a producer clock epoch.")
             if channel.timestamp is not None and attestation.timestamp < channel.timestamp:
                 raise ValueError("Measurement source timestamp cannot move backwards.")
             channel.update(
