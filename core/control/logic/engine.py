@@ -977,8 +977,8 @@ class LogicEngine:
             source_output=source_output,
             target_component=target_component,
             target_input=target_input,
-            source_component_instance_id=source_component_instance_id or self.component_instance_id(source_component),
-            target_component_instance_id=target_component_instance_id or self.component_instance_id(target_component),
+            source_component_instance_id=self.component_instance_id(source_component) if source_component_instance_id is None else source_component_instance_id,
+            target_component_instance_id=self.component_instance_id(target_component) if target_component_instance_id is None else target_component_instance_id,
         )
 
         self._validate_connection_endpoints(
