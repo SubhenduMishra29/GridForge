@@ -162,13 +162,13 @@ def capture_protection_runtime_state(
     )
 
 
-def restore_protection_runtime_state(
+def validate_protection_runtime_state_restore(
     relay: Any, snapshot: ProtectionRuntimeStateSnapshot, *,
     expected_identity: ProtectionRuntimeIdentity,
     expected_timestamp_domain: str,
     expected_producer_clock_epochs: tuple[str, ...],
-) -> None:
-    """Restore only after exact project/configuration/relay/producer validation."""
+) -> tuple[str, str, str, tuple[Any, ...]]:
+    """Validate a restore completely and return a mutation plan without changing state."""
     if not isinstance(snapshot, ProtectionRuntimeStateSnapshot):
         raise TypeError("snapshot must be ProtectionRuntimeStateSnapshot.")
     source = snapshot.identity
@@ -192,21 +192,40 @@ def restore_protection_runtime_state(
         raise ValueError("Target physical relay identity does not match.")
     prefix = f"ansi{expected_identity.function_code}"
     sample_key, pickup_key, latch_key = f"{prefix}_sample", f"{prefix}_pickup_started", f"{prefix}_latched"
+    sample = (
+        snapshot.last_timestamp, snapshot.sample_sequences,
+        snapshot.timestamp_domain, snapshot.producer_clock_epochs,
+    )
+    return sample_key, pickup_key, latch_key, sample
+
+
+def restore_protection_runtime_state(
+    relay: Any, snapshot: ProtectionRuntimeStateSnapshot, *,
+    expected_identity: ProtectionRuntimeIdentity,
+    expected_timestamp_domain: str,
+    expected_producer_clock_epochs: tuple[str, ...],
+) -> None:
+    """Restore only after exact project/configuration/relay/producer validation."""
+    sample_key, pickup_key, latch_key, sample = validate_protection_runtime_state_restore(
+        relay, snapshot,
+        expected_identity=expected_identity,
+        expected_timestamp_domain=expected_timestamp_domain,
+        expected_producer_clock_epochs=expected_producer_clock_epochs,
+    )
     # All identity and payload checks complete before the first mutation.
     for key in (sample_key, pickup_key, latch_key):
         if relay.runtime_has(key):
             relay.runtime_remove(key)
-    relay.runtime_set(sample_key, (
-        snapshot.last_timestamp, snapshot.sample_sequences,
-        snapshot.timestamp_domain, snapshot.producer_clock_epochs,
-    ))
+    relay.runtime_set(sample_key, sample)
     if snapshot.pickup_started_at is not None:
         relay.runtime_set(pickup_key, snapshot.pickup_started_at)
     if snapshot.operated_latched:
         relay.runtime_set(latch_key, True)
 
 
+
 __all__ = [
     "SCHEMA_VERSION", "ProtectionRuntimeIdentity", "ProtectionRuntimeStateSnapshot",
-    "capture_protection_runtime_state", "restore_protection_runtime_state",
+    "capture_protection_runtime_state", "validate_protection_runtime_state_restore",
+    "restore_protection_runtime_state",
 ]
