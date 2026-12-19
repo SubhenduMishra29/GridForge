@@ -411,6 +411,22 @@ class ProjectPersistenceService:
                     "Duplicated dynamic model associations must be canonical objects."
                 )
             association["activation_generation"] = 1
+        # Study Cases retain authored inputs, but their source revision belongs
+        # to the source project revision namespace. Rebind the case to the
+        # new project initial revision rather than carrying stale freshness
+        # provenance across the project identity boundary.
+        for study_case in duplicated.get("study_cases", ()):
+            if not isinstance(study_case, dict):
+                raise ProjectPersistenceError("Duplicated Study Cases must be canonical objects.")
+            revision = study_case.get("source_revision")
+            if not isinstance(revision, dict):
+                raise ProjectPersistenceError("Duplicated Study Case source_revision must be an object.")
+            for revision_name in (
+                "model_revision", "topology_revision", "presentation_revision",
+                "persisted_revision", "instrumentation_revision",
+                "protection_equipment_revision", "protection_configuration_revision",
+            ):
+                revision[revision_name] = 0
         if control_copy is not None:
             duplicated["control"] = control_copy.to_dict()
         self._validate_canonical_project_data(duplicated)
@@ -1105,6 +1121,9 @@ class ProjectPersistenceService:
                 "topology_revision": revision.topology_revision,
                 "presentation_revision": revision.presentation_revision,
                 "persisted_revision": revision.persisted_revision,
+                "instrumentation_revision": revision.instrumentation_revision,
+                "protection_equipment_revision": revision.protection_equipment_revision,
+                "protection_configuration_revision": revision.protection_configuration_revision,
             },
             "configuration": typed,
             "options": extras,
@@ -1165,6 +1184,9 @@ class ProjectPersistenceService:
                 topology_revision=revision_data.get("topology_revision", 0),
                 presentation_revision=revision_data.get("presentation_revision", 0),
                 persisted_revision=revision_data.get("persisted_revision", 0),
+                instrumentation_revision=revision_data.get("instrumentation_revision", 0),
+                protection_equipment_revision=revision_data.get("protection_equipment_revision", 0),
+                protection_configuration_revision=revision_data.get("protection_configuration_revision", 0),
             )
             options = data.get("options", {})
             if not isinstance(options, Mapping):
