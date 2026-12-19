@@ -457,10 +457,17 @@ class LadderInteraction:
             return False, "self-connections are not allowed"
         source_type = source.signal_type
         target_type = target.signal_type
-        numeric = {"int", "float"}
-        if source_type == target_type:
-            return True, ""
-        if source_type in numeric and target_type in numeric:
+        supported = {"bool", "int", "float"}
+        if source_type not in supported or target_type not in supported:
+            return False, (
+                f"unsupported or unknown signal type: "
+                f"{source_type!r} -> {target_type!r}"
+            )
+        if source_type == "bool" or target_type == "bool":
+            if source_type == target_type:
+                return True, ""
+            return False, f"{source_type} cannot feed {target_type}"
+        if source_type in {"int", "float"} and target_type in {"int", "float"}:
             return True, ""
         return False, f"{source_type} cannot feed {target_type}"
 

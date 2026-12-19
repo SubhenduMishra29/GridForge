@@ -561,3 +561,13 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added `tests/ui/test_control_inspector_configuration.py` covering all 18 creation descriptors plus timer mode/preset, latch priority, interlock condition-count and invalid-input rejection. The tests are authored but not executed.
 - Reconciled the contribution against live PR #1696 head `353d40a01cba5ed53d2a9fac85b6a5f8971166e`. No CTL-05 implementation paths overlap the 34 intervening target commits; only the three shared registers were rebuilt from the latest target versions and the CTL-05 entries reapplied.
 - CTL-05 remains in progress pending authorized regression execution, source review and engineer-journey acceptance. No imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-06 — Control component connection/disconnection and typed port validation (2026-12-19)
+
+- Source audit confirmed Core LogicEngine owns canonical endpoint existence, typed compatibility, single-source input occupancy, cycle detection, and connection-derived dependency management. Core accepts Boolean only into Boolean and numeric int/float pairs; it performs no implicit Boolean/numeric conversion.
+- Closed a UI preflight gap: unknown/unsupported port types no longer pass merely because both sides carry the same fallback label. Supported Boolean and numeric pairings remain aligned with Core; Core remains the final authority.
+- Closed an Application undo defect for exact duplicate connect requests: because Core connection creation is idempotent, the Application service now treats an existing identical connection as a no-op and does not register an undo callback that could delete the pre-existing connection.
+- Added source regressions for typed port matrix, unknown endpoints, exact duplicate connection undo safety, disconnect undo restoration, and preservation of independent explicit execution dependencies. Tests are authored, not run.
+- Connection and disconnection continue through immutable Application commands; no direct UI/Core mutation or parallel port registry introduced.
+- CTL-06 status: IMPLEMENTED — UNACCEPTED for this bounded source slice. Remaining acceptance includes full component-family port matrix, stale endpoint/replacement behavior, interactive connect/disconnect, undo/redo and project save/reopen journeys. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
