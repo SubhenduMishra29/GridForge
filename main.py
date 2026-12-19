@@ -101,23 +101,6 @@ from ui.splash_screen import StartupSplash
 Cleanup = Callable[[], None]
 
 
-def _invoke_cleanup(
-    cleanup: Cleanup,
-    errors: list[tuple[str, BaseException]],
-    *,
-    context: str,
-) -> None:
-    """Attempt one cleanup action and retain its resource/operation context."""
-    try:
-        cleanup()
-    except BaseException as exc:
-        try:
-            exc.add_note(f"Cleanup operation: {context}")
-        except BaseException:
-            pass
-        errors.append((context, exc))
-
-
 def _run_cleanup_queue(
     owner: dict[str, object],
     *,
