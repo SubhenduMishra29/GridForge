@@ -2191,6 +2191,7 @@ def _build_application_impl(
     )
     workspace_surface_host.set_region_widgets(
         "control",
+        explorer=control_workspace.editor_explorer,
         inspector=control_workspace.editor_inspector,
         status=control_workspace.editor_status,
     )
