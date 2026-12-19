@@ -1846,6 +1846,7 @@ class Application:
         channel_id: str,
         sample_timestamp: float,
         trusted_evaluation_time: float,
+        acquisition_frame_id: str = "",
     ) -> ProtectionExecutionResult | None:
         """Drive protection using trusted time, not the source sample's age-zero timestamp."""
         lifecycle = self._project_lifecycle
@@ -1867,6 +1868,13 @@ class Application:
         ):
             return None
         try:
+            pending_runtime_state = tuple(getattr(self, "_pending_protection_runtime_state", ()))
+            if pending_runtime_state:
+                from core.application.protection_runtime_state import ProtectionRuntimeRestorePending
+                try:
+                    self.restore_pending_protection_runtime_state()
+                except ProtectionRuntimeRestorePending:
+                    return None
             measurement_service = self._measurement_channel_service
             active_channels = measurement_service.channels if measurement_service is not None else {}
             sample = active_channels.get(channel_id)
