@@ -432,19 +432,28 @@ class ControlWorkspace(QWidget):
             and self._activation_is_current(self._scheduler_activation)
         )
         busy = manual_pending or scheduled_future_pending or scheduled_collect_pending
+        project_active = self._capture_project_activation() is not None
         self._scheduler_start_button.setEnabled(
-            state in {"stopped", "failed"} and not busy
+            project_active and state in {"stopped", "failed"} and not busy
         )
-        self._scheduler_pause_button.setEnabled(running and not manual_pending)
+        self._scheduler_pause_button.setEnabled(
+            project_active and running and not manual_pending
+        )
         self._scheduler_resume_button.setEnabled(
-            paused and not manual_pending and not scheduled_future_pending
+            project_active and paused and not manual_pending and not scheduled_future_pending
         )
         self._scheduler_stop_button.setEnabled(
-            running or paused or state == "failed" or manual_current
-            or (scheduled_collect_pending and scheduler_current)
+            project_active and (
+                running or paused or state == "failed" or manual_current
+                or (scheduled_collect_pending and scheduler_current)
+            )
         )
-        self._cycle_time_input.setEnabled(not (running or paused or busy))
-        self._cycle_period_input.setEnabled(not (running or paused or busy))
+        self._cycle_time_input.setEnabled(
+            project_active and not (running or paused or busy)
+        )
+        self._cycle_period_input.setEnabled(
+            project_active and not (running or paused or busy)
+        )
 
     def _start_scheduler(self) -> None:
         activation = self._capture_project_activation()
