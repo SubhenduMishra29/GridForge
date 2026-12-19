@@ -396,6 +396,11 @@ class ProjectPersistenceService:
         duplicated = rebind_project_identity(canonical)
         duplicated["project"]["project_id"] = new_project_id
         duplicated["project"]["name"] = new_name
+        # Protection timer snapshots are bound to the source project's
+        # configuration digest and acquisition incarnation. They are runtime
+        # state, not reusable engineering configuration, so a clone/fork must
+        # reinitialize them rather than carry source-project execution identity.
+        duplicated.pop("protection_runtime_state", None)
         if control_copy is not None:
             duplicated["control"] = control_copy.to_dict()
         self._validate_canonical_project_data(duplicated)
