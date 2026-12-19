@@ -178,11 +178,14 @@ class EngineeringEditorHost(QWidget):
             if callable(deactivate):
                 deactivate()
         finally:
+            # Editor teardown can fail after partially releasing its canvas.
+            # Clear every host identity field together so callers cannot observe
+            # a half-active editor context and can attempt a later activation.
             self._active_editor_id = None
-        self._active_area = None
-        self._active_region_id = None
-        self._editor_context = None
-        self._maximized_area_id = None
+            self._active_area = None
+            self._active_region_id = None
+            self._editor_context = None
+            self._maximized_area_id = None
 
     def set_editor_context(self, context: Any | None) -> None:
         """Install the current immutable EditorContext snapshot."""
