@@ -7157,9 +7157,34 @@ class Application:
             if not self._commit_in_flight or command is None:
                 raise RuntimeError("No asynchronous DraftNetwork commit awaits completion.")
         try:
-            # The worker has completed before this UI-thread callback; the lock
-            # preserves the normal Application command/event serialization order.
+            # The worker may finish, then a project/document transition may
+            # complete before this UI-thread callback is delivered. Never
+            # publish the captured command's semantic events into that newer
+            # activation (even when the same project ID has been reopened).
             with self._execution_lock:
+                lifecycle = self.project_lifecycle
+                context = lifecycle.context
+                payload = getattr(command, "payload", {})
+                command_project_id = payload.get("project_id") if hasattr(payload, "get") else None
+                command_generation = payload.get("activation_generation") if hasattr(payload, "get") else None
+                command_document_id = payload.get("document_id") if hasattr(payload, "get") else None
+                active_document_id = getattr(self.presentation, "document_id", None)
+                if (
+                    lifecycle.state != "ACTIVE"
+                    or not lifecycle.has_project
+                    or context is None
+                    or command_project_id != context.project_id
+                    or isinstance(command_generation, bool)
+                    or not isinstance(command_generation, int)
+                    or command_generation != lifecycle.activation_generation
+                    or not isinstance(command_document_id, str)
+                    or not command_document_id.strip()
+                    or command_document_id != active_document_id
+                ):
+                    raise RuntimeError(
+                        "DraftNetwork commit completed for a stale project activation or SLD document; "
+                        "its semantic events were not published into the active workspace."
+                    )
                 if result.success:
                     if self._validation_service is not None:
                         self._validation_service.invalidate()
