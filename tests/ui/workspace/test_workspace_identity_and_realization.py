@@ -4,6 +4,9 @@ from ui.workspace.area import AreaDefinition
 from ui.workspace.editor import EditorDefinition
 from ui.workspace.region import RegionDefinition
 from ui.workspace.workspace_controller import WorkspaceController
+from ui.workspace.document import Document
+from ui.workspace.project import Project
+from ui.workspace.project_workspace import ProjectWorkspaceLifecycle
 from ui.workspace.workspace_definition import WorkspaceDefinition
 from ui.workspace.workspace_layout import WorkspaceLayout
 from ui.workspace.workspace_manager import WorkspaceManager
@@ -141,6 +144,40 @@ def test_focus_area_uses_first_visible_region_when_canvas_is_absent():
 
     assert host.activations[-1][2] == "overview"
     assert realizer.focused_area_id == "overview-area"
+
+
+def test_project_transition_rollback_restores_focused_and_maximized_area():
+    host = _Host()
+    manager = WorkspaceManager(
+        {"sld": _workspace("sld"), "control": _workspace("control")},
+        default_workspace_id="sld",
+    )
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+    lifecycle = ProjectWorkspaceLifecycle(controller)
+    lifecycle.new_project(
+        Project("sld-project"),
+        document=Document("sld-document", "sld", project_id="sld-project"),
+        workspace_id="sld",
+    )
+    realizer.focus_area("main-sld")
+    realizer.maximize_area("main-sld")
+
+    host.fail_editor_ids.add("control-editor")
+    with pytest.raises(RuntimeError, match="failed editor: control-editor"):
+        lifecycle.open_project(
+            Project("control-project"),
+            document=Document("control-document", "sld", project_id="control-project"),
+            workspace_id="control",
+        )
+
+    assert lifecycle.project.project_id == "sld-project"
+    assert lifecycle.document.document_id == "sld-document"
+    assert controller.active_workspace_id == "sld"
+    assert realizer.realized_workspace_id == "sld"
+    assert realizer.focused_area_id == "main-sld"
+    assert host.active_area_id == "main-sld"
+    assert host.maximized_area_id == "main-sld"
 
 
 def test_manager_commit_failure_rolls_back_realized_workspace_and_presentation():
