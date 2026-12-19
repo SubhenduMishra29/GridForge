@@ -3071,3 +3071,9 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Extended Model Library details to expose the full canonical creation and engineering parameter schema. Shared definitions remain read-only and project mutations remain on ToolManager/Application command paths.
 - Corrected navigation to Project Equipment, provider table refresh duplication, and missing provider detail selection binding.
 - Source-only reconciliation from PR #1925. Regression tests were not copied or run. Dynamic provider registration refresh, Libraries interactive navigation/detail acceptance and GUI comparison remain open.
+
+
+### CTL-02 Explorer host injection — 2026-12-19
+- `ControlSurfaceHost` now accepts the canonical `ControlWorkspace.editor_explorer` widget and passes it directly into `ControlEditor(explorer=...)` during construction. It no longer relies on replacing a hidden placeholder region after editor creation.
+- Composition validates that Control Explorer, Inspector and Status regions are populated before the workspace is activated.
+- Source integration is implemented; interactive visibility, project-scoped selection, stale identity handling and engineer-journey GUI acceptance remain open. Routine-level navigation is unavailable because the current Control read model exposes no routine collection. No tests or runtime checks were run.
