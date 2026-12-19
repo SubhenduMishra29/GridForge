@@ -3167,3 +3167,5 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### SH-06 — Selection and validation activation-scoped projections (2026-12-19)
 - SLD selection/Properties and validation diagnostics now reject stale lifecycle events and prevent read results from a superseded activation being published. Selection clear/target writes are activation-fenced; validation diagnostics and navigation targets publish only while the captured scope remains current. Code present — unverified; no GUI acceptance claimed.
+
+- Follow-up refinement: batch Inspector/navigation publication rechecks activation; validation diagnostics clear when there is no active project.
