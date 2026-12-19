@@ -22749,3 +22749,6 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 - The legacy #1700 Qt workspace module remains excluded because its assertions target superseded editor-canvas, cycle scheduling and toolbar contracts. Protection selection-domain changes remain excluded because the canonical workspace uses the default domain consistently.
 - Verification: static source/API review and GitHub fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run. New regression coverage remains authored/unaccepted.
 ======================================================================
+
+
+- Follow-up UI recovery: added `tests/ui/test_control_workspace_history_toolbar.py` against the current `Undo Project` / `Redo Project` actions, project-scoped availability gates, Application history dispatch and post-transition refresh. This replaces—not copies—the stale #1700 toolbar assertions. Test authored only; not executed.
