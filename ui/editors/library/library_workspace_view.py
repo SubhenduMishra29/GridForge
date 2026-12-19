@@ -444,6 +444,8 @@ class LibraryWorkspaceView(QWidget):
         if scope != self._project_scope:
             self._selected_project_object_id = None
             self._project_details.clear()
+            self._branch_editor_target = None
+            self._branch_editor.setVisible(False)
             self._project_scope = scope
         selected = self._selected_project_object_id
         network = self._application.read_network()
@@ -488,6 +490,8 @@ class LibraryWorkspaceView(QWidget):
         if row < 0:
             self._selected_project_object_id = None
             self._project_details.clear()
+            self._branch_editor_target = None
+            self._branch_editor.setVisible(False)
             return
         item = self._project_table.item(row, 0)
         object_id = None if item is None else item.data(Qt.ItemDataRole.UserRole)
