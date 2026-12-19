@@ -3248,3 +3248,10 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - The SLD Commit Network UI action now uses Application.commit_draft_network_async(); a MainWindow-owned QTimer polls the Future and calls complete_async_commit() on the UI thread. The Application completion boundary rejects stale project activation or SLD document results before semantic event publication.
 - Source and Modification_Register changes were fetched back. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
 - Panda #1936 remains open/unmerged. Remaining workspace transition, editor host and plugin lifecycle hunks remain candidates, not integrated claims, pending detailed per-file reconciliation.
+
+
+## 2026-12-19 — Plugin lifecycle observer isolation (selective Panda #1936)
+
+- PluginManager now isolates exceptions from its optional lifecycle event observer after recording canonical lifecycle events. Observer failures remain available through a separate diagnostic collection; they cannot interrupt plugin lifecycle commit or rollback.
+- Focused regression source added for define, rollback and observer-failure retention. Not executed.
+- Failed-initialization cleanup retry, dependency invariants and plugin/panel teardown remain open; no broader plugin lifecycle acceptance is claimed.
