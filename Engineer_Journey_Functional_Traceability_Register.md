@@ -3077,3 +3077,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - `ControlSurfaceHost` now accepts the canonical `ControlWorkspace.editor_explorer` widget and passes it directly into `ControlEditor(explorer=...)` during construction. It no longer relies on replacing a hidden placeholder region after editor creation.
 - Composition validates that Control Explorer, Inspector and Status regions are populated before the workspace is activated.
 - Source integration is implemented; interactive visibility, project-scoped selection, stale identity handling and engineer-journey GUI acceptance remain open. Routine-level navigation is unavailable because the current Control read model exposes no routine collection. No tests or runtime checks were run.
+
+
+### CTL-03 ladder middle-button pan correction — 2026-12-19
+- Connected `_LadderView` middle-button press/move/release events to the existing `NavigationController` pan lifecycle. The controller already owned fractional scroll-delta handling; the missing view event bridge prevented it from being usable in Control.
+- Left-click placement/selection and rung reorder remain distinct. Source-only correction; interactive pan/zoom and canvas navigation acceptance remains pending.
