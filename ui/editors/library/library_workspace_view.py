@@ -112,7 +112,7 @@ class LibraryWorkspaceView(QWidget):
 
         self._project_table = QTableWidget(0, 4, self)
         self._project_table.setHorizontalHeaderLabels(
-            ("Project Object ID", "Equipment Type", "Status", "Model Parameters")
+            ("Project Object ID", "Equipment Type", "Status", "Attribute Count")
         )
         self._project_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._project_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -131,7 +131,7 @@ class LibraryWorkspaceView(QWidget):
             project_page,
         ))
         project_layout.addWidget(project_split)
-        self._tabs.addTab(project_page, "Project Models")
+        self._tabs.addTab(project_page, "Project Equipment")
 
         self._status = QLabel("Library definitions are project-independent; project models are project-scoped.", self)
         self._status.setWordWrap(True)
