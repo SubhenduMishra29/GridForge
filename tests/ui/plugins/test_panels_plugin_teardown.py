@@ -4,6 +4,9 @@ from types import SimpleNamespace
 
 from ui.panels.ct_secondary_channel_editor import CTSecondaryChannelEditor
 from ui.panels.default_panels import PropertiesPanelWidget
+from core.application.events import ApplicationEvent
+from ui.plugins.shell_plugin import ShellPlugin
+from ui.plugins.status_plugin import StatusPlugin
 from ui.panels.voltage_transformer_secondary_circuit_panel import (
     VoltageTransformerSecondaryCircuitPanel,
 )
@@ -127,3 +130,67 @@ def test_properties_panel_retains_failed_disconnect_for_retry(qapp) -> None:
     panel.unbind_configuration_runtime()
     assert signal.callbacks == []
     assert panel._configuration_signal_bindings == []
+
+def test_status_plugin_shutdown_unsubscribes_authoritative_observers(qapp) -> None:
+    plugin = StatusPlugin()
+    signal = _Signal()
+    callback = lambda: None
+    signal.connect(callback)
+    bus = _EventBus()
+    event_callback = lambda event: None
+    bus.subscribe(ApplicationEvent, event_callback)
+
+    class _ProjectAdapter:
+        def __init__(self) -> None:
+            self.callbacks = [lambda change: None]
+
+        def unsubscribe(self, handler: object) -> None:
+            self.callbacks.remove(handler)
+
+    adapter = _ProjectAdapter()
+    project_callback = adapter.callbacks[0]
+    plugin._status_callbacks = [(signal, callback)]
+    plugin._application_event_handler = event_callback
+    plugin._project_change_handler = project_callback
+    plugin._status_sources = (bus, object(), adapter)
+
+    plugin.shutdown()
+
+    assert signal.callbacks == []
+    assert bus.subscriptions == []
+    assert adapter.callbacks == []
+    assert plugin._status_callbacks == []
+    assert plugin._status_sources is None
+
+
+def test_shell_plugin_retries_context_unsubscribe_after_failed_cleanup() -> None:
+    plugin = ShellPlugin()
+
+    class _ContextStore:
+        def __init__(self) -> None:
+            self.callbacks = [plugin._refresh_engineering_context_label]
+            self.fail = True
+
+        def unsubscribe(self, callback: object) -> None:
+            if self.fail:
+                raise RuntimeError("unsubscribe failed")
+            self.callbacks.remove(callback)
+
+    store = _ContextStore()
+    plugin._engineering_context_store = store
+
+    try:
+        plugin.shutdown()
+    except RuntimeError as exc:
+        assert "unsubscribe failed" in str(exc)
+    else:
+        raise AssertionError("Expected context-store unsubscribe failure")
+
+    assert plugin._engineering_context_store is store
+    assert store.callbacks == [plugin._refresh_engineering_context_label]
+
+    store.fail = False
+    plugin.shutdown()
+    assert store.callbacks == []
+    assert plugin._engineering_context_store is None
+
