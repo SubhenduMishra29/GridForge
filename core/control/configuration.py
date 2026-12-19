@@ -236,6 +236,8 @@ class ControlConfiguration:
                     f"Action binding {binding.control_id!r} references missing output "
                     f"{binding.source_component}.{binding.source_output}."
                 )
+            if binding.source_component_instance_id != self.program.engine.component_instance_id(binding.source_component):
+                raise ValueError(f"Action binding {binding.control_id!r} references a stale component incarnation.")
             if binding.interlock_id is not None and binding.interlock_id not in interlock_ids:
                 raise ValueError(f"Action binding {binding.control_id!r} references missing interlock {binding.interlock_id!r}.")
         for rung in self.program.rungs():
@@ -249,7 +251,7 @@ class ControlConfiguration:
         self.validate()
         components = [{"component_id": record.component_id, "component_instance_id": record.component_instance_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records()]
         rungs = [{"rung_id": rung.rung_id, "order": rung.order, "enabled": rung.enabled, "elements": [{"component_id": e.component_id, "component_instance_id": self.program.engine.component_instance_id(e.component_id), "position": e.position} for e in rung.elements]} for rung in self.program.rungs()]
-        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections()], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies()]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings]}
+        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input, "source_component_instance_id": c.source_component_instance_id, "target_component_instance_id": c.target_component_instance_id} for c in self.program.connections()], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component, "source_component_instance_id": d.source_component_instance_id, "target_component_instance_id": d.target_component_instance_id} for d in self.program.engine.explicit_dependencies()]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id, "source_component_instance_id": b.source_component_instance_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings]}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
@@ -287,10 +289,18 @@ class ControlConfiguration:
                 raise ValueError(f"Ladder reference for {component_id!r} has a mismatched component_instance_id.")
             program.restore_component(component, rung_id=str(rung["rung_id"]), position=int(element["position"]), order=int(item.get("order", 0)), state=component.initial_state(), component_instance_id=component_instance_id)
         for connection in program_data.get("connections", ()):
-            program.engine.connect(**dict(connection))
+            connection_data = dict(connection)
+            if schema_version == 1:
+                connection_data["source_component_instance_id"] = program.engine.component_instance_id(connection_data["source_component"])
+                connection_data["target_component_instance_id"] = program.engine.component_instance_id(connection_data["target_component"])
+            program.engine.connect(**connection_data)
         for dependency in program_data.get("dependencies", ()):
-            program.engine.add_dependency(**dict(dependency))
-        bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id")) for item in data.get("action_bindings", ()))
+            dependency_data = dict(dependency)
+            if schema_version == 1:
+                dependency_data["source_component_instance_id"] = program.engine.component_instance_id(dependency_data["source_component"])
+                dependency_data["target_component_instance_id"] = program.engine.component_instance_id(dependency_data["target_component"])
+            program.engine.add_dependency(**dependency_data)
+        bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id"), source_component_instance_id=(program.engine.component_instance_id(str(item["source_component"])) if schema_version == 1 else item.get("source_component_instance_id"))) for item in data.get("action_bindings", ()))
         interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
         associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
         feedback_bindings = tuple(ControlFeedbackBinding.from_dict(item) for item in data.get("feedback_bindings", ()))
