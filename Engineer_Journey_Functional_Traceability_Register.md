@@ -2809,3 +2809,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added Application regression source for compatible NO-to-NC replacement preserving component identity and signal connection, undo restoring the original component object, and incompatible contact-to-undervoltage-comparator replacement rolling back without topology mutation or an undo entry. Tests are authored, not run.
 - This establishes same-ID semantics for UpdateControlComponent. It does not establish a persistent incarnation token for remove-then-add reuse of an identical component ID; that cross-lifecycle stale-reference case remains open pending an explicit persisted identity/generation contract.
 - CTL-06 remains IMPLEMENTED — UNACCEPTED. Full component-family port matrix, remove/re-add incarnation identity, interactive connection journeys, undo/redo and save/reopen acceptance remain open.
+
+
+### Stale Control contribution reconciliation — 2026-12-19
+
+- PRs #1766 (cycle execution surface), #1768 (ladder move retry), #1769 (feedback contract), #1770 (transactional runtime reset), and #1700 (broad Control workspace integration) were compared against the current canonical #1696 branch.
+- The production capabilities from all five stale branches are already represented in newer canonical source. The relevant cycle UI/coordinator, ladder move preview/retry, feedback evidence and project-generation validation, feedback-channel freshness/persistence, and transactional reset paths were confirmed by source inspection.
+- The branches were closed as superseded, not merged wholesale. PR #1700's legacy history-persistence and Qt-toolbar regression modules were not copied because their old paths are absent from the current branch and their assumptions need review against current APIs.
+- This reconciliation is not functional acceptance. Existing Control journey acceptance and all authorized verification gates remain open.
+- Verification: branch comparison and source/fetch-back only; no tests, imports, CI, startup, runtime or GUI checks.
