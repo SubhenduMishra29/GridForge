@@ -136,3 +136,54 @@ def test_activate_document_registers_and_activates_new_document():
     assert lifecycle.documents.get("second-sld") is second
     assert lifecycle.document is second
     assert state.active_document_id == "second-sld"
+
+
+def test_removing_active_document_selects_a_view_for_the_new_active_document():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    first = SLDDocument(
+        document_id="document-A",
+        project_id="project-1",
+        name="Document A",
+    )
+    lifecycle.new_project(
+        Project(project_id="project-1", name="GridForge Project"),
+        document=first,
+    )
+    second = lifecycle.create_document("sld", name="Document B", document_id="document-B")
+    third = lifecycle.create_document("sld", name="Document C", document_id="document-C")
+
+    # Deliberately make view order differ from document registration order.
+    lifecycle.add_view(ViewRecord("view-C", third.document_id))
+    lifecycle.add_view(ViewRecord("view-B", second.document_id))
+    lifecycle.add_view(ViewRecord("view-A", first.document_id))
+    lifecycle.views.activate("view-A")
+
+    lifecycle.remove_document("document-A")
+
+    assert lifecycle.document is second
+    assert lifecycle.state.active_document_id == "document-B"
+    assert lifecycle.active_view is not None
+    assert lifecycle.active_view.view_id == "view-B"
+    assert lifecycle.active_view.document_id == lifecycle.document.document_id
+
+
+def test_removing_active_document_clears_view_when_next_document_has_no_view():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    first = SLDDocument(
+        document_id="document-A",
+        project_id="project-1",
+        name="Document A",
+    )
+    lifecycle.new_project(
+        Project(project_id="project-1", name="GridForge Project"),
+        document=first,
+    )
+    lifecycle.add_view(ViewRecord("view-A", first.document_id))
+    lifecycle.create_document("sld", name="Document B", document_id="document-B")
+    lifecycle.views.activate("view-A")
+
+    lifecycle.remove_document("document-A")
+
+    assert lifecycle.document.document_id == "document-B"
+    assert lifecycle.active_view is None
+    assert lifecycle.state.view_id is None
