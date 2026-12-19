@@ -71,6 +71,8 @@ class LibraryWorkspaceView(QWidget):
         self._event_callback = self._on_application_event
         self._refresh_requested.connect(self._refresh_from_event)
         self._subscriptions: list[tuple[type, Any]] = []
+        self._accept_events = True
+        self._disposed = False
         self._definitions: tuple[Any, ...] = ()
         self._selected_definition_type: str | None = None
         self._selected_model_type: str | None = None
@@ -215,13 +217,32 @@ class LibraryWorkspaceView(QWidget):
         self._model_activate.clicked.connect(self.activate_selected_model)
         self._model_inspect_instances.clicked.connect(self.inspect_selected_model_instances)
         self._project_show_all.clicked.connect(self.clear_project_type_filter)
+        # Install the fallback before acquiring the first subscription so a
+        # partially constructed view still has a deterministic cleanup path.
+        self.destroyed.connect(self._dispose_event_subscriptions)
         if self._event_bus is not None:
             subscribe = getattr(self._event_bus, "subscribe", None)
+            unsubscribe = getattr(self._event_bus, "unsubscribe", None)
+            if callable(subscribe) and not callable(unsubscribe):
+                raise TypeError("Library event bus must provide unsubscribe() when subscribe() is available.")
             if callable(subscribe):
-                for event_type in self._event_types:
-                    subscribe(event_type, self._event_callback)
-                    self._subscriptions.append((event_type, self._event_callback))
-        self.destroyed.connect(self._dispose_event_subscriptions)
+                try:
+                    for event_type in self._event_types:
+                        subscribe(event_type, self._event_callback)
+                        self._subscriptions.append((event_type, self._event_callback))
+                except BaseException as subscribe_error:
+                    try:
+                        self.dispose()
+                    except BaseException as cleanup_error:
+                        failure = BaseExceptionGroup(
+                            "Library event subscription acquisition and rollback failed.",
+                            [subscribe_error, cleanup_error],
+                        )
+                        # Keep the still-owning widget reachable to the caller;
+                        # its dispose() method can retry only the failed releases.
+                        failure.cleanup_owner = self
+                        raise failure from subscribe_error
+                    raise
         self.refresh()
 
     @staticmethod
@@ -813,17 +834,39 @@ class LibraryWorkspaceView(QWidget):
 
     def _on_application_event(self, event: object) -> None:
         """Marshal project/network lifecycle refreshes onto this widget thread."""
+        if not self._accept_events:
+            return
         self._refresh_requested.emit(event)
 
     def _refresh_from_event(self, _event: object) -> None:
-        self.refresh()
+        if self._accept_events:
+            self.refresh()
+
+    def dispose(self) -> None:
+        """Stop event ingress and release subscriptions, retaining failures for retry."""
+        self._accept_events = False
+        unsubscribe = getattr(self._event_bus, "unsubscribe", None)
+        if self._subscriptions and not callable(unsubscribe):
+            raise RuntimeError("Library event subscriptions remain owned but unsubscribe() is unavailable.")
+
+        failures: list[BaseException] = []
+        remaining: list[tuple[type, Any]] = []
+        for event_type, callback in reversed(self._subscriptions):
+            try:
+                unsubscribe(event_type, callback)
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((event_type, callback))
+        self._subscriptions = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "Library event subscription teardown failed; cleanup remains retryable.",
+                failures,
+            )
+        self._disposed = True
 
     def _dispose_event_subscriptions(self, _object: object | None = None) -> None:
-        unsubscribe = getattr(self._event_bus, "unsubscribe", None)
-        if callable(unsubscribe):
-            for event_type, callback in self._subscriptions:
-                unsubscribe(event_type, callback)
-        self._subscriptions.clear()
+        self.dispose()
 
     def activate_tab(self, tab_id: str) -> None:
         """Select one stable library navigation destination."""
