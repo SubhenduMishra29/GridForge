@@ -1142,8 +1142,8 @@ class LogicEngine:
         dependency = LogicDependency(
             source_component=source_component,
             target_component=target_component,
-            source_component_instance_id=source_component_instance_id or self.component_instance_id(source_component),
-            target_component_instance_id=target_component_instance_id or self.component_instance_id(target_component),
+            source_component_instance_id=self.component_instance_id(source_component) if source_component_instance_id is None else source_component_instance_id,
+            target_component_instance_id=self.component_instance_id(target_component) if target_component_instance_id is None else target_component_instance_id,
         )
 
         self._validate_component_exists(
