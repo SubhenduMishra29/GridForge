@@ -893,3 +893,8 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - Added an active-project scope helper to the Protection diagnostics/status panels. Each refresh captures `(project_id, activation_generation)` before reading Protection runtime status, relay/configuration read models and execution-audit records.
 - Both panels recheck that exact activation immediately before publishing widget text; an activation transition during the read sequence discards the result, and stale-scope read failures cannot overwrite the replacement project's status.
 - SH-06 remains PARTIAL: Protection canvas/read-model and other plugin consumers still require audit, alongside project-transition GUI acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — Protection canvas, Explorer and Inspector activation fence (2026-12-19)
+- ProtectionGraphicsSurface, ProtectionExplorer and ProtectionInspector now capture the active project ID and activation generation before reading relay/configuration read models, then recheck the same scope before building or publishing their projections.
+- The canvas clears stale scene state and withholds rendering on a missing/changed activation. Explorer restores its signal/refresh guard state on a scope change; Inspector withholds details and wiring navigation state.
+- SH-06 remains PARTIAL: other Protection subpanels and plugin consumers plus project-transition GUI acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
