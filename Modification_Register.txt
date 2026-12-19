@@ -23010,3 +23010,22 @@ Updated `ui/events/control_update_coordinator.py`. `ControlUpdateCoordinator._ev
 
 [2026-12-19 — SH-06 Protection and Studies projection activation fencing]
 Updated `ui/projection/study_projection.py` and `ui/protection/protection_workspace.py`. Study project scope, event provenance and result activation generation now require exact nonblank project identity and positive non-boolean integer generations; Study mutation-event invalidation is ignored unless event provenance matches the live activation. Protection event handling now applies the same fail-closed provenance check at the final UI mutation boundary for both direct owner-thread and queued delivery, and activation capture no longer coerces generation values. `ProjectClosed` remains the sole projectless lifecycle exception. Updated the canonical remaining-task and Engineer Journey traceability registers. Source-only fetch-back verification; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-06 remains PARTIAL.
+
+
+======================================================================
+GridForge V2 — Panda #1936 selective reconciliation: document dirty identity
+Date: 2026-12-19
+Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
+Source contribution: Panda PR #1936 (not merged wholesale)
+
+- Integrated the isolated DocumentManager.replace() correction: preserve the
+  manager-owned dirty marker for the stable document identity when replacing
+  its Document object, even if the replacement object's modified flag is false.
+- This retains collection/order dirty reasons that are not represented by
+  Document.modified. The change is applied to the current #1696 source rather
+  than copying Panda's divergent workspace files.
+- Remaining #1936 workspace, plugin and async-completion changes require
+  per-file reconciliation against the current #1696 composition before use.
+- Verification: source fetched back after update. No tests, imports,
+  compilation, CI/workflows, startup, runtime or GUI checks were run.
+======================================================================
