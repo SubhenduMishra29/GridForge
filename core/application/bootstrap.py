@@ -2230,6 +2230,7 @@ def recover_application(
     measurement_solver_result_verifier: Callable[[SolverMeasurementResultAttestation, SolverMeasurementBinding, float | complex], bool] | None = None,
     producer_epoch_transition_verifier: Callable[[ProducerClockEpochTransitionAuthorization, Any], bool] | None = None,
     protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
+    protection_operator_authorization_provider: Any | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
