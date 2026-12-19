@@ -211,6 +211,9 @@ class ControlConfiguration:
                 raise ValueError(f"Feedback binding {item.control_id!r} references no configured Control action.")
         records = tuple(self.program.engine.records())
         component_ids = {record.component_id for record in records}
+        instance_ids = {record.component_instance_id for record in records}
+        if len(instance_ids) != len(records):
+            raise ValueError("Control component_instance_id values must be unique within a program.")
         for record in records:
             capability = control_component_capability(record.component_type)
             if (
@@ -239,6 +242,8 @@ class ControlConfiguration:
             for element in rung.elements:
                 if element.component_id not in component_ids:
                     raise ValueError(f"Rung {rung.rung_id!r} references missing component {element.component_id!r}.")
+                if element.component_instance_id != self.program.engine.component_instance_id(element.component_id):
+                    raise ValueError(f"Rung {rung.rung_id!r} contains a stale component incarnation reference for {element.component_id!r}.")
 
     def to_dict(self) -> dict[str, Any]:
         self.validate()
