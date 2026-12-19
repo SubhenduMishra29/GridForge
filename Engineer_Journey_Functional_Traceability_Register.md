@@ -3038,3 +3038,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Follow-up integration: zone create/update/delete command IDs are included in Protection runtime recomposition and semantic ProtectionChanged event publication, so existing workspace projections receive the lifecycle event and runtime composition is not left on a prior zone snapshot. UI authoring and zone-aware execution/coverage semantics remain pending. No tests run.
 
 - Added explicit generic-Core-Branch target coverage to the Protection zone regression source. Concrete line/cable TYPE identity and generic `branch` identity are reconciled through the Core Branch abstraction. Test not run.
+
+
+### CTL-06 — DraftNetwork duplicate provenance (2026-12-19)
+- Clone/fork now rebases DraftNetworkCollection and each child snapshot activation_generation to 1 and clears cached validation_state derived from the source Core Network. Pending draft authoring content and stable identities are retained; source package bytes remain unchanged.
+- Added raw package regression assertions for both duplicate modes. Tests not executed. Madhuri PR #1922 was selectively integrated and is superseded; no wholesale merge.
