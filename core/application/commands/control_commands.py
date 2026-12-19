@@ -228,8 +228,18 @@ class AddControlInterlock(Command):
         super().__init__(**_envelope(ADD_CONTROL_INTERLOCK, {"configuration": dict(configuration)}, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 class RemoveControlInterlock(Command):
-    def __init__(self, *, interlock_id: str, command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        super().__init__(**_envelope(REMOVE_CONTROL_INTERLOCK, {"interlock_id": str(interlock_id)}, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
+    def __init__(
+        self, *, interlock_id: str, source_component_id: str | None = None,
+        source_component_instance_id: str | None = None,
+        command_id: UUID | None = None, correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        payload = {"interlock_id": str(interlock_id)}
+        if source_component_id is not None:
+            payload["source_component_id"] = str(source_component_id)
+        if source_component_instance_id is not None:
+            payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
+        super().__init__(**_envelope(REMOVE_CONTROL_INTERLOCK, payload, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 class AddDynamicControlAssociation(Command):
     def __init__(self, *, association: Mapping[str, Any], command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
