@@ -3169,3 +3169,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - SLD selection/Properties and validation diagnostics now reject stale lifecycle events and prevent read results from a superseded activation being published. Selection clear/target writes are activation-fenced; validation diagnostics and navigation targets publish only while the captured scope remains current. Code present — unverified; no GUI acceptance claimed.
 
 - Follow-up refinement: batch Inspector/navigation publication rechecks activation; validation diagnostics clear when there is no active project.
+
+
+### CTL-07 correction — Application-authoritative edit validation (2026-12-19)
+- Canonical PR #1696 includes the Action Binding edit command, handler, service and Inspector workflow.
+- The public command export is complete. Application rejects malformed update payloads and validates interlock ownership against source component ID and incarnation UUID before mutation.
+- Stable binding and component identity are preserved. Undo/redo and user interaction remain unaccepted; regression source is not executed under the current project instruction.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
