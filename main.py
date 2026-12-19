@@ -1427,6 +1427,31 @@ def _build_application_impl(
     }
 
     def _navigate_from_application_chrome(workspace_id: str) -> None:
+        # Project and Libraries are focused surfaces hosted by the canonical
+        # SLD Explorer; they do not create parallel workspace/editor owners.
+        if workspace_id in {"project", "libraries"}:
+            _activate_workspace(SLD_WORKSPACE_ID, "sld")
+            target_panel = (
+                detached.get("project")
+                if workspace_id == "project"
+                else detached.get("equipment")
+            )
+            if explorer_tabs is not None and target_panel is not None:
+                explorer_tabs.setCurrentWidget(target_panel)
+            workspace_surface_host.set_region_visible("sld", "explorer", True)
+            return
+        if workspace_id == "reports":
+            # Published Study Results and report/export actions are owned by
+            # the Study workspace. Refresh the existing result projection
+            # before focusing it; never construct a second result registry.
+            _activate_workspace(STUDY_WORKSPACE_ID, "study")
+            workspace_controller.realizer.focus_area("main-study")
+            refresh_results = getattr(
+                workspace_surface_host, "refresh_study_results", None
+            )
+            if callable(refresh_results):
+                refresh_results()
+            return
         target = workspace_navigation_targets.get(workspace_id)
         if target is None:
             return
@@ -1444,16 +1469,13 @@ def _build_application_impl(
         ),
         activate_workspace=_navigate_from_application_chrome,
         active_workspace_id=workspace_controller.active_workspace_id,
+        navigation_workspace_ids={
+            "project": SLD_WORKSPACE_ID,
+            "libraries": SLD_WORKSPACE_ID,
+            "studies": STUDY_WORKSPACE_ID,
+            "reports": STUDY_WORKSPACE_ID,
+        },
     )
-    # Project, Libraries and Reports do not yet have independent canonical
-    # WorkspaceDefinitions and activation routes. Keep their navigation visible
-    # but disabled rather than presenting an unrelated editor as a false target.
-    for workspace_id in ("project", "libraries", "reports"):
-        window.set_workspace_navigation_enabled(
-            workspace_id,
-            False,
-            reason=f"{workspace_id.title()} workspace is not implemented yet.",
-        )
 
     def _activate_surface(surface_id: str) -> None:
         # Topology and Map are compatibility surfaces outside WorkspaceController.
