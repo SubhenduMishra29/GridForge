@@ -131,6 +131,11 @@ class ValidationProjection:
         if self._disposed:
             return
         scope = self._active_project_scope()
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        if lifecycle is not None and scope is None:
+            self._messages = ()
+            self._panel.set_validation_messages(())
+            return
         if expected_scope is not None and scope != expected_scope:
             return
         if expected_scope is None and scope is not None:
