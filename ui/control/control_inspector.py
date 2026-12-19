@@ -1102,14 +1102,28 @@ class ControlInspector(QWidget):
                     ),
                     None,
                 )
-                previous_interlock = next(
-                    (
-                        item for item in getattr(read_model, "interlocks", ())
-                        if previous_action is not None
-                        and item.interlock_id == previous_action.interlock_id
-                    ),
-                    None,
-                )
+                if previous_action is None:
+                    raise ValueError(
+                        f"Cannot replace the existing mapping for {component_id}.{input_name}: "
+                        f"previous action binding {existing.destination.control_id} is stale. "
+                        "Refresh the Control configuration before remapping."
+                    )
+                previous_interlock = None
+                if previous_action.interlock_id is not None:
+                    previous_interlock = next(
+                        (
+                            item for item in getattr(read_model, "interlocks", ())
+                            if item.interlock_id == previous_action.interlock_id
+                        ),
+                        None,
+                    )
+                    if previous_interlock is None:
+                        raise ValueError(
+                            f"Cannot replace the existing mapping for {component_id}.{input_name}: "
+                            f"interlock {previous_action.interlock_id} on previous action "
+                            f"{existing.destination.control_id} is stale. Refresh the Control "
+                            "configuration before remapping."
+                        )
                 if (
                     previous_interlock is not None
                     and input_name in tuple(previous_interlock.required_inputs)
