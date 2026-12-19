@@ -181,9 +181,8 @@ class WorkspaceRealizer:
             editor = area.editor
             editor_id = editor.editor_id
             if area.metadata.get("role") == "main":
-                region_id = next((region.region_id for region in editor.regions if region.visible and region.region_id == "canvas"), None)
+                region_id = self._primary_visible_region_id(editor)
                 if region_id is None:
-                    region_id = next((region.region_id for region in editor.regions if region.visible), None)
                 if region_id is None:
                     raise WorkspaceRealizationError(f"Editor {editor_id!r} has no visible Region.")
                 activate = getattr(self._editor_host, "activate", None)
@@ -197,6 +196,17 @@ class WorkspaceRealizer:
                 activate(editor_id, area=area, region_id=region_id, context=context)
                 self._focused_area_id = area.area_id
 
+    @staticmethod
+    def _primary_visible_region_id(editor: Any) -> str | None:
+        """Choose the canonical canvas Region, falling back to the first visible Region."""
+        return next(
+            (region.region_id for region in editor.regions if region.visible and region.region_id == "canvas"),
+            None,
+        ) or next(
+            (region.region_id for region in editor.regions if region.visible),
+            None,
+        )
+
     def focus_area(self, area_id: str) -> None:
         if self._realized_layout is None:
             raise RuntimeError("No workspace is realized.")
@@ -208,7 +218,7 @@ class WorkspaceRealizer:
         activate = getattr(self._editor_host, "activate", None)
         if not callable(activate):
             raise WorkspaceRealizationError("Editor host does not expose activate().")
-        region_id = next((region.region_id for region in area.editor.regions if region.visible and region.region_id == "canvas"), None)
+        region_id = self._primary_visible_region_id(area.editor)
         if region_id is None:
             raise WorkspaceRealizationError(f"Editor {area.editor.editor_id!r} has no visible Region.")
         context = (
