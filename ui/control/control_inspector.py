@@ -532,6 +532,14 @@ class ControlInspector(QWidget):
                 )
                 if interlock is None:
                     raise ValueError("Selected interlock is stale; refresh the Control Inspector.")
+                if (
+                    interlock.source_component_id != component.component_id
+                    or str(interlock.source_component_instance_id or "")
+                    != str(component.component_instance_id)
+                ):
+                    raise ValueError(
+                        "Selected interlock belongs to another Control component or component incarnation."
+                    )
                 missing_ports = set(interlock.required_inputs) - set(component.inputs)
                 if missing_ports:
                     raise ValueError(
