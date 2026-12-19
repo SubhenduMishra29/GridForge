@@ -28,6 +28,7 @@ from .runtime import ProtectionRuntime
 from .project_configuration import (
     ProtectionFunctionConfiguration,
     DifferentialProtectionSchemeConfiguration,
+    ProtectionZoneConfiguration,
     ProtectionProjectConfiguration,
     ProtectionProjectConfigurationSnapshot,
 )
