@@ -162,17 +162,17 @@ class ControlCanvas(GridScene):
                     f"Control component {component.component_type!r} has no dedicated "
                     f"canvas presentation for key {capability.presentation_key!r}."
                 )
+            state = bool(component.state.get("energized", component.state.get("q", False)))
             if item_class is ControlLogicItem:
+                item = item_class(component.component_id, component.component_type, state=state)
+            elif item_class in (TimerItem, LatchItem):
                 item = item_class(
                     component.component_id,
-                    component.component_type,
-                    state=bool(component.state.get("energized", component.state.get("q", False))),
+                    component_type=component.component_type,
+                    state=state,
                 )
             else:
-                item = item_class(
-                    component.component_id,
-                    state=bool(component.state.get("energized", component.state.get("q", False))),
-                )
+                item = item_class(component.component_id, state=state)
 
             rung = next((r for r in read_model.rungs if r.rung_id == component.rung_id), None)
             if rung is None and component.rung_id is not None:
@@ -266,6 +266,8 @@ class ControlCanvas(GridScene):
         item_class = _ITEM_TYPES.get(component_type, ControlLogicItem)
         if item_class is ControlLogicItem:
             item = item_class("__control_preview__", component_type)
+        elif item_class in (TimerItem, LatchItem):
+            item = item_class("__control_preview__", component_type=component_type)
         else:
             item = item_class("__control_preview__")
         item.setOpacity(0.45)
