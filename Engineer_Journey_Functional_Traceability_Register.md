@@ -3032,3 +3032,5 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added transactional zone create/update/delete commands and a detached Application read API. The service validates project identity, protected-object existence/type, active Relay identities, Breaker trip targets, and canonical Protection element/measurement-binding membership.
 - Command handlers use immutable zone payloads and cross-check duplicated command identity metadata. Create/update/delete each register inverse operations for Application transaction rollback and undo history.
 - Not accepted: Protection zone UI authoring, topology revision freshness, coverage validation, trip-path/coordination integration, save/reopen and GUI acceptance. No tests or runtime checks run.
+
+- Added authored service regression source `tests/application/test_protection_zone_lifecycle.py` for transactional create/update/delete inverse journals and fail-closed protected-object type, target-existence and Breaker-trip-target validation. Not executed.
