@@ -872,3 +872,8 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - Updated ControlUpdateCoordinator to capture project ID and ProjectLifecycle activation_generation before processing an Application event and reject explicitly scoped events from another activation.
 - Delayed ProjectClosed events no longer clear a newly active project's Control canvas. Control read models are published only when the project/activation identity remains unchanged across the read; failed reads clear only the still-current activation.
 - SH-06 remains PARTIAL: the broader event-producer metadata audit and GUI/project-transition acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — asynchronous DraftNetwork failure cleanup race (2026-12-19)
+- Removed redundant UI-side abort_async_commit() calls from the three Future.result() failure handlers in PropertiesPanelWidget. The Application worker already releases the single-flight guard in execute_captured_commit() before its failed Future is observed.
+- The former second abort could race with a newer commit started after the worker released its guard, clearing that newer commit's pending state. UI completion now reports the failed Future without issuing a second, unscoped Application-wide abort.
+- Application.complete_async_commit() remains the authoritative success/stale-activation fence and owns its own finally-based guard release. SH-06 remains partial pending the broader event-producer and workspace transition audit. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
