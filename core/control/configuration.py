@@ -240,6 +240,14 @@ class ControlConfiguration:
                 raise ValueError(f"Action binding {binding.control_id!r} references a stale component incarnation.")
             if binding.interlock_id is not None and binding.interlock_id not in interlock_ids:
                 raise ValueError(f"Action binding {binding.control_id!r} references missing interlock {binding.interlock_id!r}.")
+        for dependency in self.program.engine.explicit_dependencies():
+            if dependency.source_component not in component_ids or dependency.target_component not in component_ids:
+                raise ValueError("Control dependency references a missing component.")
+            if dependency.source_component_instance_id != self.program.engine.component_instance_id(dependency.source_component) or dependency.target_component_instance_id != self.program.engine.component_instance_id(dependency.target_component):
+                raise ValueError("Control dependency references a stale component incarnation.")
+        for connection in self.program.connections():
+            if connection.source_component_instance_id != self.program.engine.component_instance_id(connection.source_component) or connection.target_component_instance_id != self.program.engine.component_instance_id(connection.target_component):
+                raise ValueError("Control connection references a stale component incarnation.")
         for rung in self.program.rungs():
             for element in rung.elements:
                 if element.component_id not in component_ids:
