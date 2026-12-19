@@ -28,6 +28,20 @@ from ui.core.qt import (
 )
 
 
+def _active_project_scope(application: Any) -> tuple[str, int] | None:
+    try:
+        lifecycle = application.project_lifecycle
+        context = lifecycle.context
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None:
+            return None
+        generation = int(lifecycle.activation_generation)
+        if generation <= 0:
+            return None
+        return str(context.project_id), generation
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        return None
+
+
 class ProtectionMeasurementBindingEditor(QGroupBox):
     """Author explicit CT/PT/CVT source-to-RelayInput associations through Application."""
 
@@ -429,13 +443,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
     def _create_binding(self) -> None:
         scope = self._project_scope
-        lifecycle = self._application.project_lifecycle
-        context = lifecycle.context
-        current_scope = (
-            (str(context.project_id), int(lifecycle.activation_generation))
-            if lifecycle.has_project and lifecycle.state == "ACTIVE" and context is not None
-            else None
-        )
+        current_scope = _active_project_scope(self._application)
         if scope is None or current_scope != scope:
             self._status.setText("Binding authoring stopped: the active project changed. Reload the editor and reselect every source.")
             self.refresh()
@@ -482,9 +490,14 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 channel_id=str(channel_id),
                 relay_input_id=str(input_selection[0]),
             )
+            if _active_project_scope(self._application) != scope:
+                raise RuntimeError("Project activation changed before the binding command could be submitted.")
             result = self._application.execute(
                 CreateProtectionMeasurementBindingCommand(binding=binding)
             )
+            if _active_project_scope(self._application) != scope:
+                self._status.setText("Binding command returned after the project activation changed; reload the editor before continuing.")
+                return
         except Exception as exc:
             self._status.setText(f"Binding rejected: {exc}")
             return
@@ -520,7 +533,13 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         try:
             bindings = self._application.read_protection_measurement_bindings()
         except (RuntimeError, AttributeError) as exc:
-            self._existing_bindings.addItem(f"Binding inventory unavailable: {exc}")
+            if _active_project_scope(self._application) == self._project_scope:
+                self._existing_bindings.addItem(f"Binding inventory unavailable: {exc}")
+            return
+        if _active_project_scope(self._application) != self._project_scope:
+            self._existing_bindings.clear()
+            self._persisted_bindings = {}
+            self._existing_bindings.addItem("Binding inventory withheld: project activation changed during the read.")
             return
 
         self._existing_bindings.clear()
@@ -705,6 +724,11 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._commission.setEnabled(True)
 
     def _record_commissioning(self) -> None:
+        scope = self._project_scope
+        if scope is None or _active_project_scope(self._application) != scope:
+            self._commission_status.setText("Commissioning stopped: the active project changed. Reload the editor and reselect the binding.")
+            self.refresh()
+            return
         item = self._existing_bindings.currentItem()
         binding_id = str(item.data(Qt.ItemDataRole.UserRole)) if item is not None else ""
         binding = self._persisted_bindings.get(binding_id)
@@ -755,12 +779,17 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 commissioning_revision=self._commission_revision.text().strip(),
                 metadata={"source": "ProtectionMeasurementBindingEditor"},
             )
+            if _active_project_scope(self._application) != scope:
+                raise RuntimeError("Project activation changed before commissioning could be submitted.")
             result = self._application.execute(
                 CommissionProtectionMeasurementBindingCommand(
                     binding_id=binding_id,
                     commissioning=commissioning,
                 )
             )
+            if _active_project_scope(self._application) != scope:
+                self._commission_status.setText("Commissioning command returned after the project activation changed; reload the editor before continuing.")
+                return
             if not getattr(result, "success", False):
                 raise RuntimeError(
                     getattr(result, "message", "Application rejected instrument commissioning.")
