@@ -223,6 +223,8 @@ def create_application(
     protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
     protection_operator_authorization_provider: Any | None = None,
     protection_operator_authorization_audit_sink: Any | None = None,
+    protection_audit_checkpoint_signer: Any | None = None,
+    protection_audit_checkpoint_repository: Any | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -244,6 +246,8 @@ def create_application(
         getattr(protection_operator_authorization_audit_sink, "append_authorization_record", None)
     ):
         raise TypeError("protection_operator_authorization_audit_sink must implement append_authorization_record.")
+    if (protection_audit_checkpoint_signer is None) != (protection_audit_checkpoint_repository is None):
+        raise ValueError("Protection audit checkpoint signer and repository must be configured together.")
 
     initial_context = ProjectContext(project_id=str(uuid4()), name="Untitled Project", path=None)
     # The protection service may resolve the active Network for its own
@@ -983,6 +987,13 @@ def create_application(
     application.protection_configuration_service = protection_configuration_service
     application.protection_operator_authorization_provider = protection_operator_authorization_provider
     application.protection_operator_authorization_audit_sink = protection_operator_authorization_audit_sink
+    if protection_audit_checkpoint_signer is not None:
+        from core.application.protection_audit_checkpoint import ProtectionAuditCheckpointService
+        application.protection_audit_checkpoint_service = ProtectionAuditCheckpointService(
+            protection_audit_checkpoint_signer, protection_audit_checkpoint_repository
+        )
+    else:
+        application.protection_audit_checkpoint_service = None
     initial_protection_runtime = ProtectionRuntime(
         network, protection_configuration_service.configuration, activation_generation=1
     )
@@ -2288,6 +2299,8 @@ def recover_application(
         protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
         protection_operator_authorization_provider=protection_operator_authorization_provider,
         protection_operator_authorization_audit_sink=protection_operator_authorization_audit_sink,
+        protection_audit_checkpoint_signer=protection_audit_checkpoint_signer,
+        protection_audit_checkpoint_repository=protection_audit_checkpoint_repository,
         measurement_clock=measurement_clock,        measurement_clock_domain=measurement_clock_domain,
         max_measurement_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
         synchronism_bypass_provider=synchronism_bypass_provider,
