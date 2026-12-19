@@ -145,6 +145,7 @@ class _ValidatedSample:
     timestamp: float
     sequence: int
     timestamp_domain: str
+    producer_clock_epoch: str
 
 
 def _read_sample(
@@ -177,13 +178,14 @@ def _read_sample(
     if timestamp > context.time:
         raise ValueError(f"{name} sample timestamp is later than Protection evaluation time.")
     domain = _required_text(relay_input.timestamp_domain, f"{name} timestamp_domain")
+    producer_epoch = _required_text(relay_input.producer_clock_epoch, f"{name} producer_clock_epoch")
     sequence = relay_input.sample_sequence
     if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
         raise ValueError(f"{name} sample requires a non-negative integer producer sequence.")
     stale_after = _finite_number(relay_input.stale_after, f"{name} stale_after", non_negative=True)
     if context.time - timestamp > stale_after:
         raise ValueError(f"{name} sample exceeds its declared freshness limit.")
-    return _ValidatedSample(value, timestamp, sequence, domain)
+    return _ValidatedSample(value, timestamp, sequence, domain, producer_epoch)
 
 
 def _validate_terminal(
@@ -238,6 +240,7 @@ class _TimedGeneratorRelay(RelayBase):
         timestamp: float,
         sequences: tuple[int, ...],
         timestamp_domain: str,
+        producer_clock_epoch: str,
         pickup: bool,
         dropout: bool,
         max_sample_gap_seconds: float,
@@ -245,7 +248,9 @@ class _TimedGeneratorRelay(RelayBase):
     ) -> tuple[str, float]:
         previous = self.runtime_get(f"{self._STATE_PREFIX}_sample")
         if previous is not None:
-            previous_time, previous_sequences, previous_domain = previous
+            previous_time, previous_sequences, previous_domain, previous_epoch = previous
+            if producer_clock_epoch != previous_epoch:
+                raise ValueError("Generator protection producer clock epoch changed during an operating episode.")
             if timestamp_domain != previous_domain:
                 raise ValueError("Generator protection sample clock domain changed during an operating episode.")
             if timestamp <= previous_time or timestamp - previous_time > max_sample_gap_seconds:
@@ -254,7 +259,7 @@ class _TimedGeneratorRelay(RelayBase):
                 current != prior + 1 for current, prior in zip(sequences, previous_sequences)
             ):
                 raise ValueError("Generator protection producer sequence is duplicate, skipped or non-monotonic.")
-        self.runtime_set(f"{self._STATE_PREFIX}_sample", (timestamp, sequences, timestamp_domain))
+        self.runtime_set(f"{self._STATE_PREFIX}_sample", (timestamp, sequences, timestamp_domain, producer_clock_epoch))
 
         if self.runtime_get(f"{self._STATE_PREFIX}_latched", False):
             started = self.runtime_get(f"{self._STATE_PREFIX}_pickup_started", timestamp)
@@ -338,6 +343,7 @@ class ReversePowerRelay(_TimedGeneratorRelay):
             status, elapsed = self._advance(
                 timestamp=sample.timestamp, sequences=(sample.sequence,),
                 timestamp_domain=sample.timestamp_domain,
+                producer_clock_epoch=sample.producer_clock_epoch,
                 pickup=power_pu <= -self._settings_32.pickup_pu,
                 dropout=power_pu >= -self._settings_32.dropout_pu,
                 max_sample_gap_seconds=self._settings_32.max_sample_gap_seconds,
