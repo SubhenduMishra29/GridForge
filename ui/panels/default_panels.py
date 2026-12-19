@@ -562,7 +562,7 @@ class PropertiesPanelWidget(QWidget):
             except BaseException as exc:
                 failures.append(exc)
         if failures:
-            raise ExceptionGroup("Properties panel runtime observer teardown failed.", failures)
+            raise BaseExceptionGroup("Properties panel runtime observer teardown failed.", failures)
 
         self._engineering_editor = None
         self._application = None
