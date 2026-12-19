@@ -480,6 +480,7 @@ def _build_application_impl(
         study_runtime=study_tool_runtime,
         equipment_registry=equipment_registry,
         tool_manager=tool_manager,
+        control_explorer=control_workspace.editor_explorer,
         project_selection_handler=_select_library_project_object,
         tool_activation_handler=_activate_library_tool,
         parent=None,
@@ -2304,9 +2305,12 @@ def _build_application_impl(
     )
     workspace_surface_host.set_region_widgets(
         "control",
-        explorer=control_workspace.editor_explorer,
         inspector=control_workspace.editor_inspector,
         status=control_workspace.editor_status,
+    )
+    workspace_surface_host.validate_required_region_widgets(
+        "control",
+        ("explorer", "sidebar", "status"),
     )
     workspace_surface_host.set_region_widgets(
         "protection",
