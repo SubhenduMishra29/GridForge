@@ -998,3 +998,7 @@ Scheduler and cycle controls now require a live Application project activation i
 
 ### Control scheduler stop/session retirement — 2026-12-19
 A follow-up lifecycle review found that the synchronous stop path could leave `_scheduler_session_pending` set after a paused scheduler was stopped without an in-flight Future, preventing a later restart. The stop path now retires the scheduler session and activation identity once Application-owned Future collection is complete; stale outcomes remain suppressed. Added an authored paused-stop regression. Tests not executed.
+
+
+### Control Inspector pending-edit invalidation regression — 2026-12-19
+Added an integrated ControlWorkspace regression that opens a project, seeds a selection-bound Inspector identity/edit affordance, closes the project through Application lifecycle, and asserts the selected component/incarnation/type, edit affordance, canvas read model and interaction selection are cleared. Authored only; not executed.
