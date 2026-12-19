@@ -18,15 +18,6 @@ from typing import Any, Protocol
 class ProtectionOperatorAuthorizationAuditSink(Protocol):
     """Deployment-owned sink for authorization issuance evidence."""
 
-    def _connect_readonly(self) -> sqlite3.Connection:
-        """Open an existing audit database without schema or journal mutations."""
-        path = Path(self.database_path).expanduser().resolve()
-        connection = sqlite3.connect(
-            f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2.0,
-        )
-        connection.execute("PRAGMA query_only=ON")
-        connection.execute("PRAGMA busy_timeout=2000")
-        return connection
     def append_authorization_record(self, record: Mapping[str, Any]) -> None:
         """Durably append one idempotent, immutable authorization audit record.
 
@@ -147,6 +138,7 @@ class ProtectionOperatorAuthorizationAuditStore:
 
     def verify_integrity(
         self, trusted_checkpoint: Mapping[str, Any] | None = None,
+        *, audit_stream_id: str | None = None,
     ) -> Mapping[str, Any]:
         """Verify every stored row and optionally anchor the chain to an external checkpoint.
 
@@ -154,11 +146,18 @@ class ProtectionOperatorAuthorizationAuditStore:
         deployment-owned signer/verifier outside this store. This method checks
         its exact sequence/hash binding; it does not authenticate the signer.
         """
+        if audit_stream_id is not None and (not isinstance(audit_stream_id, str) or not audit_stream_id.strip()):
+            raise ValueError("audit_stream_id must be a non-empty project identity.")
         if trusted_checkpoint is not None:
             if not isinstance(trusted_checkpoint, Mapping):
                 raise TypeError("trusted_checkpoint must be a mapping.")
             checkpoint_sequence = trusted_checkpoint.get("sequence")
             checkpoint_hash = trusted_checkpoint.get("record_hash")
+            checkpoint_stream_id = trusted_checkpoint.get("audit_stream_id")
+            if not isinstance(checkpoint_stream_id, str) or not checkpoint_stream_id.strip():
+                raise ValueError("Trusted checkpoint must identify its audit stream.")
+            if audit_stream_id is not None and checkpoint_stream_id != audit_stream_id:
+                raise ValueError("Trusted checkpoint belongs to a different audit stream.")
             if isinstance(checkpoint_sequence, bool) or not isinstance(checkpoint_sequence, int) or checkpoint_sequence < 0:
                 raise ValueError("Checkpoint sequence must be a non-negative integer.")
             if not isinstance(checkpoint_hash, str) or (
@@ -203,6 +202,8 @@ class ProtectionOperatorAuthorizationAuditStore:
                 ).hexdigest()
             except (TypeError, ValueError, json.JSONDecodeError) as error:
                 raise ValueError(f"Malformed Protection authorization audit record at sequence {sequence}.") from error
+            if audit_stream_id is not None and record.get("project_id") != audit_stream_id:
+                raise ValueError("Protection authorization audit database contains a record from another project stream.")
             if (
                 record.get("authorization_id") != authorization_id
                 or record.get("signed_payload_digest") != payload_digest
@@ -236,8 +237,11 @@ class ProtectionOperatorAuthorizationAuditStore:
             "checkpoint_verified": checkpoint_sequence is not None,
         }
 
-    def create_integrity_checkpoint(self) -> Mapping[str, Any]:
-        """Return an unsigned chain anchor for an external trusted signer to seal."""
+    def create_integrity_checkpoint(self, audit_stream_id: str) -> Mapping[str, Any]:
+        """Return an unsigned project-bound chain anchor for an external signer."""
+        if not isinstance(audit_stream_id, str) or not audit_stream_id.strip():
+            raise ValueError("audit_stream_id must be a non-empty project identity.")
+        self.verify_integrity(audit_stream_id=audit_stream_id)
         with self._lock:
             connection = self._connect_readonly()
             try:
@@ -250,6 +254,7 @@ class ProtectionOperatorAuthorizationAuditStore:
         sequence, record_hash = row if row is not None else (0, "GENESIS")
         return {
             "schema": "gridforge.protection-operator-audit-checkpoint.v1",
+            "audit_stream_id": audit_stream_id,
             "sequence": sequence,
             "record_hash": record_hash,
         }
