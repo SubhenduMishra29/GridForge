@@ -1841,6 +1841,22 @@ class Application:
             acknowledgement_id=acknowledgement_id, payload=payload,
         )
 
+    def seal_protection_audit_checkpoint(self, checkpoint: Mapping[str, Any]) -> Mapping[str, Any]:
+        """Sign and independently retain an audit checkpoint through deployment services."""
+        service = getattr(self, "protection_audit_checkpoint_service", None)
+        if service is None:
+            raise PermissionError("Trusted Protection audit checkpoint signing and retention are not configured.")
+        return service.seal_checkpoint(checkpoint)
+
+    def read_verified_protection_audit_checkpoint(
+        self, audit_stream_id: str,
+    ) -> Mapping[str, Any] | None:
+        """Load the latest independently retained checkpoint only after signature verification."""
+        service = getattr(self, "protection_audit_checkpoint_service", None)
+        if service is None:
+            raise PermissionError("Trusted Protection audit checkpoint signing and retention are not configured.")
+        return service.read_verified_checkpoint(audit_stream_id)
+
     def request_protection_operator_authorization(
         self, action: str, request: Mapping[str, Any]
     ) -> Any:
