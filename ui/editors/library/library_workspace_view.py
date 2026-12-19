@@ -7,6 +7,7 @@ shared catalogue definitions in place.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import math
 from types import SimpleNamespace
 from typing import Any
 
