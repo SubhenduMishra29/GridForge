@@ -381,3 +381,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Connected the API through ProjectLifecycleService and Application bootstrap; Application.duplicate_project() creates a detached package and does not activate it or change the current project.
 - Clone preserves Control component incarnation UUIDs; fork remaps component, Ladder element, connection, dependency and action-binding incarnation references atomically through ControlConfiguration.
 - Added regression source for clone/fork persistence, provenance rebinding, source immutability, collision handling and lifecycle composition. Not executed. CTL-06 remains IMPLEMENTED — UNACCEPTED pending full UI and save/reopen acceptance and authorized verification.
+
+### CTL-06 — engineer-facing whole-project clone/fork workflow (2026-12-19)
+- Added canonical File-surface actions for Clone Project and Fork Project. The UI routes through ProjectWorkspaceApplicationAdapter, which delegates to Application.duplicate_project() and requires a saved, clean active project.
+- Destination selection and success/error feedback are UI-owned. The duplicated package remains detached; no project activation, workspace publication, active document switch or current-project mutation is requested.
+- Added source regressions for saved-package delegation, unsaved-state rejection and the absence of a saved active project. Not executed.
+- Acceptance remains open for GUI interaction, source/target package reopen and identity/provenance review. No runtime or GUI acceptance is claimed.
