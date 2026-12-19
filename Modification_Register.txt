@@ -23010,3 +23010,22 @@ Updated `ui/events/control_update_coordinator.py`. `ControlUpdateCoordinator._ev
 
 [2026-12-19 — SH-06 Protection and Studies projection activation fencing]
 Updated `ui/projection/study_projection.py` and `ui/protection/protection_workspace.py`. Study project scope, event provenance and result activation generation now require exact nonblank project identity and positive non-boolean integer generations; Study mutation-event invalidation is ignored unless event provenance matches the live activation. Protection event handling now applies the same fail-closed provenance check at the final UI mutation boundary for both direct owner-thread and queued delivery, and activation capture no longer coerces generation values. `ProjectClosed` remains the sole projectless lifecycle exception. Updated the canonical remaining-task and Engineer Journey traceability registers. Source-only fetch-back verification; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-06 remains PARTIAL.
+
+
+[2026-12-19 — #836 isolated plugin worker execution (partial)]
+Added `core/plugin_sdk/isolated_container.py` and exported its public contracts
+from `core/plugin_sdk/__init__.py`. The explicit worker supervisor starts a
+spawned child process, passes configuration and requests only as bounded JSON
+bytes (never pickle payloads), validates protocol envelopes/request IDs, applies
+startup and request deadlines, terminates unresponsive/crashed workers, and
+applies best-effort POSIX CPU/address-space/open-file/core-dump limits before
+plugin import. The worker receives no Application, Core, Qt or live service
+object; its plugin contract is optional `initialize(config)`, required
+`handle(payload) -> dict`, and optional `shutdown()`. Existing trusted
+`EngineeringPluginHost` and UI `PluginManager` lifecycle paths are unchanged.
+Security boundary explicitly remains partial: process isolation alone does not
+deny network/filesystem access or provide a hardened hostile-code sandbox;
+external OS/container enforcement, Windows Job Object limits, Application-owned
+telemetry integration and acceptance review remain outstanding. No tests,
+imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks
+were run. Issue #836 remains open.
