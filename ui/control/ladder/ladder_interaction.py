@@ -310,6 +310,7 @@ class LadderInteraction:
                 return None
             if getattr(result, "success", True):
                 self._state_machine.transition(CanvasInteractionState.EQUIPMENT_COMMITTED)
+                self._select_component(None)
             self.cancel()
             return result
 
