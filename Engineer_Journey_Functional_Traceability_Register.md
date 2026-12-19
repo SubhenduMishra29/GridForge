@@ -3128,3 +3128,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Protection canvas, Explorer and Inspector refreshes now capture the active project identity and activation generation before reading Application relay/configuration models and revalidate before rendering.
 - A project activation transition during those reads prevents stale scene, inventory or Inspector details from being applied to the replacement project.
 - Source-only correction; remaining Protection subpanels/plugin consumers and interactive lifecycle acceptance remain open. No tests or runtime checks were run.
+
+### SH-06 — Protection TCC/coordination study activation-scoped projection (2026-12-19)
+- TCC and coordination-study panels capture `(project_id, activation_generation)` before their Application read-model queries and verify the same activation before updating their table, chart or summary projections.
+- Stale TCC curves and coordination grades are discarded if project activation changes during the read; stale-scope failures are not presented as current-project diagnostics.
+- Source-only correction; binding-editor command lifecycle and remaining plugin consumer audit plus GUI acceptance remain open. No tests or runtime checks were run.
