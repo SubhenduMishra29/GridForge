@@ -100,17 +100,6 @@ class EngineeringEditorHost(QWidget):
         previous_widget = self._editors.get(previous_id or "")
         previous_workspace = getattr(previous_context, "workspace", None)
         next_workspace = getattr(context, "workspace", None)
-        # Project-scoped canvas cleanup belongs to the committed
-        # ProjectWorkspaceChanged projection handler. Editor activation can
-        # still be part of a transition that later rolls back, so clearing
-        # state here would both duplicate cleanup and break rollback semantics.
-        if previous_widget is not None and (
-            previous_id != editor_id
-            or (previous_workspace is not None and next_workspace is not None and previous_workspace != next_workspace)
-        ):
-            deactivate = getattr(previous_widget, "deactivate_workspace", None)
-            if callable(deactivate):
-                deactivate()
         if context is not None and getattr(context, "editor", None) is not None:
             canonical_editor_id = getattr(context.editor, "editor_id", editor_id)
             if canonical_editor_id != editor_id:
@@ -129,6 +118,20 @@ class EngineeringEditorHost(QWidget):
                 raise KeyError(f"Editor {editor_id!r} does not realize Region {resolved_region_id!r}.")
         if context is not None and callable(getattr(context, "with_updates", None)):
             context = context.with_updates(view_state=self._read_view_state(widget))
+        # Validate the complete candidate before touching the currently active
+        # editor. Invalid context/region requests must not tear down a healthy
+        # workspace as a side effect.
+        # Project-scoped canvas cleanup belongs to the committed
+        # ProjectWorkspaceChanged projection handler. Editor activation can
+        # still be part of a transition that later rolls back, so clearing
+        # state here would both duplicate cleanup and break rollback semantics.
+        if previous_widget is not None and (
+            previous_id != editor_id
+            or (previous_workspace is not None and next_workspace is not None and previous_workspace != next_workspace)
+        ):
+            deactivate = getattr(previous_widget, "deactivate_workspace", None)
+            if callable(deactivate):
+                deactivate()
         self._stack.setCurrentWidget(widget)
         configure = getattr(widget, "apply_editor_definition", None)
         if callable(configure) and context is not None and getattr(context, "editor", None) is not None:
