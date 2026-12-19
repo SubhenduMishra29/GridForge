@@ -54,6 +54,8 @@ class ControlConnectionReadModel:
     source_output: str
     target_component: str
     target_input: str
+    source_component_instance_id: str
+    target_component_instance_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -262,6 +264,8 @@ class ControlApplicationService:
             connection.source_output,
             connection.target_component,
             connection.target_input,
+            source_component_instance_id=connection.source_component_instance_id,
+            target_component_instance_id=connection.target_component_instance_id,
         ))
         return ApplicationResult.success_result(
             value=connection,
@@ -271,10 +275,16 @@ class ControlApplicationService:
 
     def disconnect_signals(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         existing = self.program.engine.connection_for_input(payload["target_component"], payload["target_input"])
-        if existing is None or existing != LogicConnection(**payload):
+        if existing is None:
             raise ValueError("Control signal connection does not exist.")
-        self.program.engine.disconnect(**payload)
-        transaction.record_undo(lambda: self.program.engine.connect(**payload))
+        requested = LogicConnection(**{**payload, "source_component_instance_id": payload.get("source_component_instance_id"), "target_component_instance_id": payload.get("target_component_instance_id")})
+        if any((expected is not None and expected != actual) for expected, actual in ((requested.source_component_instance_id, existing.source_component_instance_id), (requested.target_component_instance_id, existing.target_component_instance_id))):
+            raise ValueError("Stale Control connection: component incarnation identity has changed.")
+        if (existing.source_component, existing.source_output, existing.target_component, existing.target_input) != (requested.source_component, requested.source_output, requested.target_component, requested.target_input):
+            raise ValueError("Control signal connection does not exist.")
+        restore_payload = {"source_component": existing.source_component, "source_output": existing.source_output, "target_component": existing.target_component, "target_input": existing.target_input, "source_component_instance_id": existing.source_component_instance_id, "target_component_instance_id": existing.target_component_instance_id}
+        self.program.engine.disconnect(**restore_payload)
+        transaction.record_undo(lambda: self.program.engine.connect(**restore_payload))
         return ApplicationResult.success_result(value=existing, message="Control signal connection removed.", metadata={"connection": existing})
 
     def add_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
@@ -300,7 +310,11 @@ class ControlApplicationService:
             reason=str(data.get("reason", "Control action")),
             target_equipment_type=str(data.get("target_equipment_type", "breaker")),
             interlock_id=data.get("interlock_id"),
+            source_component_instance_id=data.get("source_component_instance_id"),
         )
+        current_identity = self.program.engine.component_instance_id(binding.source_component)
+        if binding.source_component_instance_id != current_identity:
+            raise ValueError("Stale Control action binding source: component incarnation identity has changed.")
         if any(item.control_id == binding.control_id for item in self.action_bindings):
             raise ValueError(f"Control action binding '{binding.control_id}' already exists.")
         previous = self.action_bindings
