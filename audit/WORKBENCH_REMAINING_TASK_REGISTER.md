@@ -888,3 +888,8 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - ProtectionWorkspace now captures `(project_id, activation_generation)` at study-event ingress and carries it through the queued Qt signal envelope. The UI-thread consumer rejects a queued event if the active project/activation changed or if the event payload's own project provenance does not match.
 - Study-event sequence clocks are keyed by project ID, activation generation and study ID rather than study ID alone. ProjectLoaded/ProjectClosed retire both ingress and applied sequence state, preventing reused Study Case IDs from inheriting ordering state across activations.
 - SH-06 remains PARTIAL: other asynchronous consumers/producers and project-transition GUI acceptance remain to be audited. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — Protection status and diagnostics projection fence (2026-12-19)
+- Added an active-project scope helper to the Protection diagnostics/status panels. Each refresh captures `(project_id, activation_generation)` before reading Protection runtime status, relay/configuration read models and execution-audit records.
+- Both panels recheck that exact activation immediately before publishing widget text; an activation transition during the read sequence discards the result, and stale-scope read failures cannot overwrite the replacement project's status.
+- SH-06 remains PARTIAL: Protection canvas/read-model and other plugin consumers still require audit, alongside project-transition GUI acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
