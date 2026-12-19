@@ -374,3 +374,10 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Integrated the reviewed regression source from Madhuri PR #1915 into canonical PR #1696: exact channel identity/provenance, no Core element fallback, signal family/phase/unit, quality/availability, freshness, timestamp-domain, publication sequence and finite analog value rejection.
 - The canonical Application resolver was already enforcing these contracts; no production change was justified in this test-focused contribution.
 - Tests are authored only and were not run. CTL-09 remains IMPLEMENTED—UNACCEPTED pending authorized verification and end-to-end signal-mapping acceptance.
+
+
+### CTL-06 — whole-project clone/fork package lifecycle integration (2026-12-19)
+- Added the persistence-owned package duplication API with clone/fork mode selection, a new project identity, recursive rebinding of explicit project_id provenance, canonical source validation and fail-closed destination collision handling.
+- Connected the API through ProjectLifecycleService and Application bootstrap; Application.duplicate_project() creates a detached package and does not activate it or change the current project.
+- Clone preserves Control component incarnation UUIDs; fork remaps component, Ladder element, connection, dependency and action-binding incarnation references atomically through ControlConfiguration.
+- Added regression source for clone/fork persistence, provenance rebinding, source immutability, collision handling and lifecycle composition. Not executed. CTL-06 remains IMPLEMENTED — UNACCEPTED pending full UI and save/reopen acceptance and authorized verification.
