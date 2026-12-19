@@ -38,6 +38,9 @@ A component incarnation UUID is allocated at Application add-command creation an
 
 ## 5. Implementation and acceptance boundary
 
-The first two source tranches add Core record identity, Ladder identity propagation, schema v2 persistence for components, Ladder references, logical connections, explicit dependencies and action bindings, deterministic v1 migration, immutable add-command allocation, expected-identity removal, read-model exposure, and stale-safe connect/disconnect/action-binding command paths. Core validates that reference UUIDs still match active component incarnations. Atomic project-fork remapping and complete delayed-selection/canvas identity propagation remain follow-up work.
+The first two source tranches add Core record identity, Ladder identity propagation, schema v2 persistence for components, Ladder references, logical connections, explicit dependencies and action bindings, deterministic v1 migration, immutable add-command allocation, expected-identity removal, read-model exposure, and stale-safe connect/disconnect/action-binding command paths. Core validates that reference UUIDs still match active component incarnations. Atomic project-fork remapping remains follow-up work. Canvas selection now carries and compares the exact source/target incarnation UUID pair.
 
 Required authored regressions include fresh identity after remove/re-add, exact identity restoration on undo, identity preservation on in-place update, v1 deterministic migration, v2 round-trip for component/Ladder/connection/dependency/action-binding references, malformed/duplicate/missing/mismatched UUID rejection, stale endpoint/selection rejection, and clone/fork remapping. No tests are considered accepted until the user authorizes verification.
+
+
+The canvas selection tranche adds incarnation identity to the graphics connection item and shared selection key. The Inspector callback remains backward-compatible with the semantic endpoint tuple, while the disconnect command is fenced by the captured UUID pair. Independent fork remapping remains unimplemented.
