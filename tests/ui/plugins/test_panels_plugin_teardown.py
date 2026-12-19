@@ -197,3 +197,42 @@ def test_shell_plugin_retries_context_unsubscribe_after_failed_cleanup() -> None
     assert store.callbacks == []
     assert plugin._engineering_context_store is None
 
+def test_panels_plugin_retries_properties_observer_teardown_after_failed_initialization(
+    qapp, monkeypatch
+) -> None:
+    from ui.plugins.panels_plugin import PanelsPlugin
+
+    plugin = PanelsPlugin()
+    calls = 0
+
+    class _PropertiesPanel:
+        def unbind_configuration_runtime(self) -> None:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise RuntimeError("observer disconnect failed")
+
+    # Model the exact failed-initialization state: ownership was retained for
+    # compensation, but PluginManager correctly kept initialized=False.
+    plugin._panels = {"properties": _PropertiesPanel()}
+    plugin._initialized = False
+    monkeypatch.setattr(plugin, "_remove_dock", lambda dock: None)
+
+    try:
+        plugin.shutdown()
+    except RuntimeError as exc:
+        assert "observer disconnect failed" in str(exc)
+    else:
+        raise AssertionError("Expected first observer teardown attempt to fail")
+
+    assert plugin._panels["properties"] is not None
+    assert plugin.initialized is False
+
+    # The cleanup retry must run despite initialized=False and only release
+    # retained plugin ownership after the observer disconnect succeeds.
+    plugin.shutdown()
+
+    assert calls == 2
+    assert plugin._panels == {}
+    assert plugin.initialized is False
+
