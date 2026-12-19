@@ -719,3 +719,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added `ProjectLifecycleService.duplicate_project()` and composed it with `ProjectPersistenceService` in Application bootstrap; exposed `Application.duplicate_project()` without activating or mutating the source/current project.
 - Added authored package regressions for clone identity preservation, fork identity remapping, project provenance, target collision and source immutability, plus an Application lifecycle composition regression. Tests were authored and fetched back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full UI duplicate/fork journey, complete project-domain provenance audit, save/reopen acceptance and authorized verification remain outstanding.
+
+### CTL-06 follow-up — engineer-facing project clone/fork workflow (2026-12-19)
+- Added canonical Project Clone and Project Fork surface actions and routed both through the existing ProjectWorkspaceApplicationAdapter to Application.duplicate_project().
+- The workspace adapter accepts only a saved, clean active project package; it rejects an unsaved project or dirty workspace rather than copying stale persisted data. Duplication remains detached: it does not activate the duplicate or publish a project-workspace transition.
+- The composition root prompts for a destination package path, presents structured failure feedback, and confirms that the current project/workspace remains open. Both actions are disabled unless a saved clean project is active.
+- Added adapter-level regression source for delegation, dirty-state rejection and missing saved-project rejection. Tests were authored/fetched back only; no test, import, compilation, CI/workflow, startup, runtime, GUI or numerical checks were run.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full GUI journey, end-to-end project package provenance audit, save/reopen identity acceptance and authorized verification remain open.
