@@ -208,6 +208,8 @@ class LogicDependency:
 
     source_component: str
     target_component: str
+    source_component_instance_id: str | None = None
+    target_component_instance_id: str | None = None
 
     def __post_init__(self) -> None:
         source = str(
@@ -239,11 +241,15 @@ class LogicDependency:
             source,
         )
 
-        object.__setattr__(
-            self,
-            "target_component",
-            target,
-        )
+        object.__setattr__(self, "target_component", target)
+        for name in ("source_component_instance_id", "target_component_instance_id"):
+            value = getattr(self, name)
+            if value is not None:
+                try:
+                    value = str(UUID(str(value)))
+                except (TypeError, ValueError, AttributeError) as exc:
+                    raise LogicDependencyError(f"{name} must be a valid UUID.") from exc
+                object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True)
@@ -269,6 +275,8 @@ class LogicConnection:
     source_output: str
     target_component: str
     target_input: str
+    source_component_instance_id: str | None = None
+    target_component_instance_id: str | None = None
 
     def __post_init__(self) -> None:
         values = {
@@ -301,11 +309,15 @@ class LogicConnection:
             )
 
         for key, value in normalized.items():
-            object.__setattr__(
-                self,
-                key,
-                value,
-            )
+            object.__setattr__(self, key, value)
+        for name in ("source_component_instance_id", "target_component_instance_id"):
+            value = getattr(self, name)
+            if value is not None:
+                try:
+                    value = str(UUID(str(value)))
+                except (TypeError, ValueError, AttributeError) as exc:
+                    raise LogicConnectionError(f"{name} must be a valid UUID.") from exc
+                object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True)
@@ -949,6 +961,8 @@ class LogicEngine:
         source_output: str,
         target_component: str,
         target_input: str,
+        source_component_instance_id: str | None = None,
+        target_component_instance_id: str | None = None,
     ) -> LogicConnection:
         """
         Create an explicit source-output -> target-input connection.
@@ -963,6 +977,8 @@ class LogicEngine:
             source_output=source_output,
             target_component=target_component,
             target_input=target_input,
+            source_component_instance_id=source_component_instance_id or self.component_instance_id(source_component),
+            target_component_instance_id=target_component_instance_id or self.component_instance_id(target_component),
         )
 
         self._validate_connection_endpoints(
@@ -1030,6 +1046,8 @@ class LogicEngine:
         source_output: str,
         target_component: str,
         target_input: str,
+        source_component_instance_id: str | None = None,
+        target_component_instance_id: str | None = None,
     ) -> bool:
         """
         Remove one logical connection.
@@ -1044,7 +1062,16 @@ class LogicEngine:
             source_output=source_output,
             target_component=target_component,
             target_input=target_input,
+            source_component_instance_id=source_component_instance_id,
+            target_component_instance_id=target_component_instance_id,
         )
+
+        existing = next((item for item in self._connections if item.source_component == connection.source_component and item.source_output == connection.source_output and item.target_component == connection.target_component and item.target_input == connection.target_input), None)
+        if existing is None:
+            return False
+        if (connection.source_component_instance_id is not None and connection.source_component_instance_id != existing.source_component_instance_id) or (connection.target_component_instance_id is not None and connection.target_component_instance_id != existing.target_component_instance_id):
+            raise LogicConnectionError("Stale Control connection: component incarnation identity has changed.")
+        connection = existing
 
         if connection not in self._connections:
             return False
@@ -1105,6 +1132,8 @@ class LogicEngine:
         self,
         source_component: str,
         target_component: str,
+        source_component_instance_id: str | None = None,
+        target_component_instance_id: str | None = None,
     ) -> LogicDependency:
         """
         Add an explicit execution-order dependency.
@@ -1115,6 +1144,8 @@ class LogicEngine:
         dependency = LogicDependency(
             source_component=source_component,
             target_component=target_component,
+            source_component_instance_id=source_component_instance_id or self.component_instance_id(source_component),
+            target_component_instance_id=target_component_instance_id or self.component_instance_id(target_component),
         )
 
         self._validate_component_exists(
