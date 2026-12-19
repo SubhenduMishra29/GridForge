@@ -1645,6 +1645,98 @@ def create_application(
                 snapshots.append(snapshot.to_dict())
         return tuple(snapshots)
 
+    def restore_pending_protection_runtime_state():
+        """Restore saved ANSI 24/32 timers only after matching live producer epochs are re-authenticated."""
+        from core.application.protection_runtime_state import (
+            ProtectionRuntimeIdentity,
+            ProtectionRuntimeStateSnapshot,
+            restore_protection_runtime_state,
+            validate_protection_runtime_state_restore,
+        )
+        pending = tuple(getattr(application, "_pending_protection_runtime_state", ()))
+        if not pending:
+            application.protection_runtime_restore_status = "NO_PENDING_RUNTIME_STATE"
+            return application.protection_runtime_restore_status
+        context = lifecycle.context
+        runtime = application.protection_runtime
+        configuration = protection_configuration_service.configuration
+        generation = lifecycle.activation_generation
+        if (
+            context is None or runtime is None or configuration is None
+            or runtime.project_id != context.project_id
+            or runtime.activation_generation != generation
+            or runtime.network is not lifecycle.network
+            or runtime.configuration is not configuration
+            or not runtime.configuration_matches_composition
+        ):
+            raise RuntimeError("Protection runtime restore requires the active, composition-matched project runtime.")
+        revision = configuration.create_snapshot(generation).content_identity
+        configured = {item.element_id: item for item in configuration.elements}
+        elements = {str(item.id): item for item in runtime.system.elements}
+        plans = []
+        for payload in pending:
+            snapshot = ProtectionRuntimeStateSnapshot.from_dict(payload)
+            source = snapshot.identity
+            element = elements.get(source.element_id)
+            item = configured.get(source.element_id)
+            if element is None or item is None:
+                raise ValueError(f"Saved Protection runtime element {source.element_id!r} is not present in the active configuration.")
+            function = element.protection_function
+            code = str(getattr(function, "function_code", "")).strip().upper()
+            settings = getattr(function, "settings", {})
+            generator_id = settings.get("generator_id") if isinstance(settings, Mapping) else None
+            if (
+                code not in {"24", "32"} or code != item.function_code
+                or str(element.relay_id) != item.relay_id
+                or generator_id != source.generator_id
+            ):
+                raise ValueError("Saved Protection runtime function, physical relay or generator identity no longer matches.")
+            inputs = function.inputs
+            input_names = ("voltage", "frequency") if code == "24" else tuple(inputs)
+            if code == "32" and len(input_names) != 1:
+                raise ValueError("ANSI 32 restore requires exactly one authenticated input channel.")
+            try:
+                selected_inputs = tuple(inputs[name] for name in input_names)
+            except KeyError as exc:
+                raise ValueError(f"Protection runtime input {exc.args[0]!r} is not composed.") from exc
+            domains = tuple(channel.timestamp_domain for channel in selected_inputs)
+            epochs = tuple(channel.producer_clock_epoch for channel in selected_inputs)
+            if not domains or any(not isinstance(value, str) or not value.strip() for value in domains):
+                raise RuntimeError("Protection runtime restore is waiting for fresh authenticated sample clock domains.")
+            if len(set(domains)) != 1:
+                raise ValueError("Protection runtime restore inputs do not share one timestamp domain.")
+            if any(not isinstance(value, str) or not value.strip() for value in epochs):
+                raise RuntimeError("Protection runtime restore is waiting for fresh authenticated producer clock epochs.")
+            expected = ProtectionRuntimeIdentity(
+                project_id=context.project_id,
+                activation_generation=generation,
+                configuration_revision=revision,
+                relay_id=item.relay_id,
+                element_id=item.element_id,
+                function_code=code,
+                generator_id=generator_id,
+            )
+            validate_protection_runtime_state_restore(
+                element.protection_function, snapshot,
+                expected_identity=expected,
+                expected_timestamp_domain=domains[0],
+                expected_producer_clock_epochs=epochs,
+            )
+            plans.append((element.protection_function, snapshot, expected, domains[0], epochs))
+        # Preflight every snapshot before mutating any RelayBase runtime state.
+        for function, snapshot, expected, domain, epochs in plans:
+            restore_protection_runtime_state(
+                function, snapshot,
+                expected_identity=expected,
+                expected_timestamp_domain=domain,
+                expected_producer_clock_epochs=epochs,
+            )
+        application._pending_protection_runtime_state = ()
+        application.protection_runtime_restore_status = "RESTORED"
+        return application.protection_runtime_restore_status
+
+    application.restore_pending_protection_runtime_state = restore_pending_protection_runtime_state
+
     def control_snapshot_for_project(project_id: str, generation: int):
         context = lifecycle.context
         if (
