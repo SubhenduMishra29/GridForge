@@ -3151,3 +3151,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### SH-06 — Reports workspace activation-scoped projections (2026-12-19)
 - Reports refresh now fences multi-read live/transient/archive inventories by one active project activation. Archive verification checks activation and report project identity; historical transient inspection and execution comparison recheck activation before publishing. Code present — unverified; no runtime/GUI acceptance claimed.
+
+
+### SH-06 — Study Cases archive projections activation fence (2026-12-19)
+- Archive history/integrity refresh, search, comparison and selection now recheck active project scope before publishing. Historical records are retained across activations of the same project, while cross-project records and stale transient presentations are withheld. Code present — unverified; no runtime/GUI acceptance claimed.
