@@ -2596,3 +2596,11 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Application async DraftNetwork commit completion now verifies the captured command's project ID, activation generation and document ID against the live lifecycle/active SLD presentation under the execution lock before publishing validation or semantic events. A delayed completion from a previous project activation or SLD document is rejected; the `finally` path always releases the single-flight commit guard.
 - This supplements the existing worker-side pre-execution snapshot validation; it does not replace Core command transaction or project lifecycle authority.
 - Source-only review/fetch-back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains unaccepted pending other async path/producer audits and project/document acceptance.
+
+
+### 2026-12-19 — selective Control diagnostic Inspector navigation and ANSI 64 configuration guard
+
+- Control diagnostic Locate now resolves the exact mapping against the current project-scoped read model, selects the unique matching mapping row and its exact four-part source identity in the Inspector, and reports absent, duplicate or unavailable rows without substituting another mapping.
+- ANSI 64 project configuration now rejects any physical `input_channel_ids` when its explicit derived `ResidualCurrentInputConfiguration` is present. This prevents an ambiguous mixed physical/derived source contract.
+- The regression for the valid derived-only contract and rejected mixed-input contract is authored but not executed. These are source-level implementation updates, not engineer-journey or relay acceptance.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
