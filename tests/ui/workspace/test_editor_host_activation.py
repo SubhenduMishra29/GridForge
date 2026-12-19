@@ -13,6 +13,8 @@ class _EditorWidget(QWidget):
         self.fail_configuration = False
         self.fail_context = False
         self.fail_deactivation = False
+        self.fail_presentation = False
+        self.presentation_maximized = False
 
     def region_widget(self, region_id):
         return self if region_id == "canvas" else None
@@ -29,6 +31,11 @@ class _EditorWidget(QWidget):
         self.deactivation_count += 1
         if self.fail_deactivation:
             raise RuntimeError("editor teardown failed")
+
+    def set_presentation_maximized(self, maximized):
+        self.presentation_maximized = bool(maximized)
+        if self.fail_presentation:
+            raise RuntimeError("editor presentation failed")
 
 
 def _context(editor_id, area_id, workspace_id):
@@ -151,3 +158,48 @@ def test_failed_outgoing_teardown_invalidates_host_before_candidate_activation(q
     )
     assert host.active_editor_id == "candidate"
     assert host.editor_context.workspace == "control"
+
+
+
+def test_failed_maximize_callback_rolls_back_host_and_editor_presentation(qapp):
+    host = EngineeringEditorHost()
+    editor = _EditorWidget()
+    host.register_editor("sld", editor)
+    area = SimpleNamespace(area_id="main-area")
+    host.activate(
+        "sld",
+        area=area,
+        region_id="canvas",
+        context=_context("sld", "main-area", "sld"),
+    )
+    editor.fail_presentation = True
+
+    with pytest.raises(RuntimeError, match="editor presentation failed"):
+        host.set_area_maximized("main-area", True)
+
+    assert host.maximized_area_id is None
+    assert host.property("gridforge_area_maximized") is False
+    assert editor.presentation_maximized is False
+
+
+def test_failed_restore_callback_does_not_publish_unmaximized_state(qapp):
+    host = EngineeringEditorHost()
+    editor = _EditorWidget()
+    host.register_editor("sld", editor)
+    area = SimpleNamespace(area_id="main-area")
+    host.activate(
+        "sld",
+        area=area,
+        region_id="canvas",
+        context=_context("sld", "main-area", "sld"),
+    )
+    host.set_area_maximized("main-area", True)
+    editor.fail_presentation = True
+
+    with pytest.raises(RuntimeError, match="editor presentation failed"):
+        host.set_area_maximized("main-area", False)
+
+    # Host state is invalidated rather than claiming either presentation mode
+    # after both the requested restore and its best-effort rollback failed.
+    assert host.maximized_area_id is None
+    assert host.property("gridforge_area_maximized") is False
