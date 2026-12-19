@@ -531,6 +531,21 @@ def _result_lines(result: Any) -> tuple[str, ...]:
         lines.extend(_flatten_result_value(result.value))
     return tuple(lines)
 
+def _active_study_project_scope(application: Any) -> tuple[str, int] | None:
+    """Return the active project identity used to fence Study projections."""
+    try:
+        lifecycle = application.project_lifecycle
+        context = lifecycle.context
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None:
+            return None
+        generation = int(lifecycle.activation_generation)
+        if generation <= 0:
+            return None
+        return str(context.project_id), generation
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        return None
+
+
 def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
     """Reject lifecycle events emitted by a different project activation."""
     if not hasattr(payload, "get"):
@@ -828,6 +843,10 @@ class StudyProjection:
         if self._disposed:
             return
         if isinstance(event, ProjectClosed):
+            # A delayed close notification from the previous activation must
+            # not erase the Study Cases belonging to a newly active project.
+            if _active_study_project_scope(self._application) is not None:
+                return
             self._active.clear()
             self._results.clear()
             self._last_results.clear()
@@ -845,6 +864,10 @@ class StudyProjection:
             return
 
         if isinstance(event, ProjectLoaded):
+            if not _study_event_matches_active_project(
+                self._application, getattr(event, "payload", {})
+            ):
+                return
             self._active.clear()
             self._results.clear()
             self._last_results.clear()
@@ -974,17 +997,19 @@ class StudyProjection:
                 verification_setter(None, error=str(exc))
 
     def _refresh_all_results(self) -> None:
-        """Reload active Study Cases and project-scoped results after mutations."""
+        """Reload Study Cases only when every read belongs to one activation."""
+        project_scope = _active_study_project_scope(self._application)
+        if project_scope is None:
+            self._active.clear()
+            self._results.clear()
+            self._last_results.clear()
+            return
+
         read_network = getattr(self._application, "read_network", None)
-        set_available_buses = getattr(self._panel, "set_available_buses", None)
-        if callable(read_network) and callable(set_available_buses):
+        network = None
+        if callable(read_network):
             try:
                 network = read_network()
-                set_available_buses(
-                    element.object_id
-                    for element in getattr(network, "elements", ())
-                    if str(getattr(element, "element_type", "")).strip().lower() == "bus"
-                )
             except Exception:
                 _LOGGER.exception("Study Case Bus choices could not be refreshed")
 
@@ -993,9 +1018,23 @@ class StudyProjection:
             revision = getattr(self._application, "revision", None)
         except Exception:
             _LOGGER.exception("Study Case read-model refresh failed")
-            cases = ()
-            revision = None
+            return
 
+        reader = getattr(self._application, "read_study_results", None)
+        if not callable(reader):
+            return
+        try:
+            results = tuple(reader())
+        except Exception:
+            _LOGGER.exception("Study result read-model refresh failed")
+            return
+
+        # Stage all derived rows locally. No UI/cache mutation is allowed until
+        # the same project activation is still authoritative after every read.
+        if _active_study_project_scope(self._application) != project_scope:
+            return
+
+        active_updates: dict[str, dict[str, str]] = {}
         for case in cases:
             case_id = getattr(case, "study_id", None)
             if not isinstance(case_id, UUID):
@@ -1007,7 +1046,7 @@ class StudyProjection:
             )
             existing = self._active.get(str(case_id), {})
             status = "started" if existing.get("status") == "started" else "ready"
-            self._active[str(case_id)] = {
+            active_updates[str(case_id)] = {
                 "study_id": str(case_id),
                 "study_type": str(getattr(case, "study_type", "study")),
                 "status": status,
@@ -1018,39 +1057,38 @@ class StudyProjection:
                 ),
             }
 
-        reader = getattr(self._application, "read_study_results", None)
-        if not callable(reader):
-            return
-        try:
-            results = tuple(reader())
-        except Exception:
-            _LOGGER.exception("Study result read-model refresh failed")
-            return
-
-        self._results.clear()
+        result_updates: dict[UUID, Any] = {}
         for result in results:
             result_id = getattr(result, "study_id", None)
             if not isinstance(result_id, UUID):
                 continue
-            self._results[result_id] = result
-            self._last_results[result_id] = result
-            # A refresh during a rerun may still read the previous completed
-            # result from Application storage. Preserve the in-flight state
-            # until this execution publishes its terminal lifecycle event.
+            result_updates[result_id] = result
             existing = self._active.get(str(result_id), {})
             if existing.get("status") == "started":
                 continue
-            study_type = str(getattr(result, "study_type", "study"))
-            status = str(getattr(result, "status", "unknown"))
-            self._active[str(result_id)] = {
+            active_updates[str(result_id)] = {
                 "study_id": str(result_id),
-                "study_type": study_type,
-                "status": status,
+                "study_type": str(getattr(result, "study_type", "study")),
+                "status": str(getattr(result, "status", "unknown")),
                 "current": "true" if bool(getattr(result, "current", False)) else "false",
                 "message": str(getattr(result, "message", "") or ""),
             }
 
+        if _active_study_project_scope(self._application) != project_scope:
+            return
+        self._active = active_updates
+        self._results = result_updates
+        self._last_results.update(result_updates)
+        set_available_buses = getattr(self._panel, "set_available_buses", None)
+        if network is not None and callable(set_available_buses):
+            set_available_buses(
+                element.object_id
+                for element in getattr(network, "elements", ())
+                if str(getattr(element, "element_type", "")).strip().lower() == "bus"
+            )
         self._refresh_archive_projection()
+        if _active_study_project_scope(self._application) != project_scope:
+            return
         self._notify_results_changed()
 
     def search_archived_results(self, query: str) -> None:
