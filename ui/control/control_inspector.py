@@ -656,6 +656,14 @@ class ControlInspector(QWidget):
                 )
                 if interlock is None:
                     raise ValueError("Selected interlock is stale; refresh the Control Inspector.")
+                if (
+                    interlock.source_component_id != component.component_id
+                    or str(interlock.source_component_instance_id or "")
+                    != str(component.component_instance_id)
+                ):
+                    raise ValueError(
+                        "Selected interlock belongs to another Control component or component incarnation."
+                    )
                 missing_ports = set(interlock.required_inputs) - set(component.inputs)
                 if missing_ports:
                     raise ValueError(
@@ -924,6 +932,15 @@ class ControlInspector(QWidget):
             self._wiring_provenance.addItem(line)
 
     def _refresh_signal_mapping_lists(self, read_model: Any, component: Any | None) -> None:
+        selected_action = self._signal_actions.currentItem()
+        selected_action_id = (
+            selected_action.data(Qt.ItemDataRole.UserRole)
+            if selected_action is not None else None
+        )
+        component_id = str(component.component_id) if component is not None else None
+        component_instance_id = (
+            str(component.component_instance_id) if component is not None else None
+        )
         self._signal_sources.clear()
         self._signal_inputs.clear()
         self._signal_actions.clear()
@@ -993,9 +1010,15 @@ class ControlInspector(QWidget):
             self._signal_actions.addItem(
                 f"{action.binding_id} → {action.target_type}:{action.target_id}{interlock_label}"
             )
-            self._signal_actions.item(self._signal_actions.count() - 1).setData(
-                Qt.ItemDataRole.UserRole, str(action.control_id)
-            )
+            action_item = self._signal_actions.item(self._signal_actions.count() - 1)
+            action_item.setData(Qt.ItemDataRole.UserRole, str(action.control_id))
+            if (
+                component_id is not None
+                and selected_action_id == str(action.control_id)
+                and str(action.source_component_id) == component_id
+                and str(action.source_component_instance_id) == component_instance_id
+            ):
+                self._signal_actions.setCurrentItem(action_item)
         self._remove_action_binding_button.setEnabled(
             self._selected_id is not None and self._signal_actions.count() > 0
         )
