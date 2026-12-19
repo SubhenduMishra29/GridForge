@@ -160,3 +160,32 @@ def test_invalid_interlock_configuration_is_rejected_without_changing_read_model
     assert component.inputs == ("ENABLE", "CONDITION_1")
     assert "rejected" in inspector._signal_status.text().lower()
     assert app is not None
+
+def test_required_configuration_fields_are_enforced_before_application_command():
+    app = QApplication.instance() or QApplication([])
+    application = _application_with_components()
+    inspector = _inspector(application, "undervoltage_comparator")
+
+    assert inspector._required_configuration_fields == {"pickup", "pickup_unit"}
+    pickup_editor = inspector._configuration_fields["pickup"][1]
+    assert isinstance(pickup_editor, QLineEdit)
+    pickup_editor.clear()
+
+    inspector._apply_configuration()
+
+    component = next(
+        item for item in application.read_control().components
+        if item.component_id == "component-undervoltage_comparator"
+    )
+    assert component.configuration == {"pickup": 1.0, "pickup_unit": "V"}
+    assert "pickup is required" in inspector._signal_status.text()
+    assert app is not None
+
+
+def test_commissioning_required_capability_is_visible_in_inspector():
+    app = QApplication.instance() or QApplication([])
+    application = _application_with_components()
+    inspector = _inspector(application, "undervoltage_comparator")
+
+    assert "Commissioning required before execution" in inspector._configuration_label.text()
+    assert app is not None

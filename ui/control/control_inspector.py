@@ -46,6 +46,7 @@ class ControlInspector(QWidget):
         self._selected_id: str | None = None
         self._selected_type: str | None = None
         self._configuration_fields: dict[str, tuple[str, QWidget]] = {}
+        self._required_configuration_fields: set[str] = set()
         self._component_label = QLabel("Component: None", self)
         self._configuration_label = QLabel("", self)
         self._rung_label = QLabel("Rung: None", self)
@@ -203,7 +204,14 @@ class ControlInspector(QWidget):
         self._build_configuration_editor(capability, configuration)
         self._component_label.setText(f"Component: {component.component_id} ({component.component_type})")
         self._rung_label.setText(f"Rung: {component.rung_id or 'None'} | position={component.position}")
-        self._configuration_label.setText(f"Configuration: {configuration}")
+        commissioning_note = (
+            " | Commissioning required before execution"
+            if capability is not None and capability.commissioning_required
+            else ""
+        )
+        self._configuration_label.setText(
+            f"Configuration: {configuration}{commissioning_note}"
+        )
         self._outputs.clear()
         for output in component.outputs:
             self._outputs.addItem(output)
@@ -296,6 +304,7 @@ class ControlInspector(QWidget):
         while self._configuration_form.rowCount():
             self._configuration_form.removeRow(0)
         self._configuration_fields.clear()
+        self._required_configuration_fields.clear()
         self._apply.setText("Apply Configuration")
         self._apply.setEnabled(False)
 
@@ -312,7 +321,7 @@ class ControlInspector(QWidget):
             if capability.inspector_editor == "identity"
             else set()
         )
-        for field_name, value_type, _required in capability.configuration_contract():
+        for field_name, value_type, required in capability.configuration_contract():
             value = configuration.get(
                 field_name,
                 capability.default_configuration.get(field_name),
@@ -337,7 +346,12 @@ class ControlInspector(QWidget):
                 editor.setPlaceholderText(field_name.replace("_", " ").title())
 
             self._configuration_fields[field_name] = (value_type, editor)
-            self._configuration_form.addRow(field_name.replace("_", " ").title(), editor)
+            if required:
+                self._required_configuration_fields.add(field_name)
+            field_label = field_name.replace("_", " ").title()
+            if required:
+                field_label = f"{field_label} (required)"
+            self._configuration_form.addRow(field_label, editor)
 
         if not self._configuration_fields:
             self._configuration_form.addRow(
@@ -358,6 +372,8 @@ class ControlInspector(QWidget):
                 if not isinstance(editor, QLineEdit):
                     raise TypeError(f"Configuration field {field_name!r} requires a text editor.")
                 raw = editor.text().strip()
+                if field_name in self._required_configuration_fields and not raw:
+                    raise ValueError(f"{field_name} is required.")
                 if value_type == "number":
                     value = float(raw)
                     if not math.isfinite(value):
