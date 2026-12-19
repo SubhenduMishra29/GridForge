@@ -19,7 +19,9 @@ Purpose: master backlog for tranche-based completion of the agreed commercial en
 ## Current balance
 The branch contains a substantial SLD four-region foundation, canonical Tool Shelf/action routing, Explorer/Inspector composition and Application-backed projections; substantial Control Core/Application/UI capabilities including scheduler, feedback fencing, component capability metadata, typed signal contracts and structured interlock provenance; and selected Protection/Studies/Core/persistence work. It also contains source-only regression additions and historical CI evidence for older code heads.
 
-**The agreed workbench is not complete, not accepted as a whole, and not merged to main.** PR #1696 was re-fetched before this persistence reconciliation on 2026-12-18 as Open, Draft, mergeable, base main at 46c5917915b0abf9a179cbfcffca4ee8cb922022 and head f11dbe7237db9b175b0e508750eb86729d26a4e4. The source/register commits remain on the Draft branch; no merge or issue closure is authorized.
+**The agreed workbench is not complete, not accepted as a whole, and not merged to main.
+
+**2026-12-19 shell tranche update:** persistent top-level navigation and project/revision/save-state chrome have been added to `MainWindow` and wired to the composition-owned `WorkspaceController` / `ProjectWorkspaceApplicationAdapter`. SLD, Control, Protection and Studies navigation have activation routes. Project, Libraries and Reports remain visible but disabled because independent canonical workspace definitions/activation routes are not yet implemented. This is source implementation only; no execution or GUI acceptance is claimed.** PR #1696 was re-fetched at the start of the 2026-12-19 Subhendu shell tranche as Open, Draft, mergeable, base main at 46c5917915b0abf9a179cbfcffca4ee8cb922022 and head 6aa848dd058cba3f0779512cb3c13949e9e8ee21. The shell implementation below has since advanced the PR head; the latest head is recorded in the tranche entry. The source/register commits remain on the Draft branch; no merge or issue closure is authorized.
 
 ## Tranche 0 — Baseline, inventory and integration control
 - [ ] T0-01 Re-fetch authoritative PR #1696, current branch head, base/main head, open PRs and issue links before each integration tranche.
@@ -31,9 +33,9 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] T0-07 Keep PR #1696 Draft and main unchanged until merge gate is reviewed and authorized.
 
 ## Tranche 1 — Shared commercial application shell
-- [ ] SH-01 Complete persistent application chrome showing project identity, revision, dirty/save state and active workspace.
-- [ ] SH-02 Complete persistent top navigation: Project, SLD, Control, Protection, Studies, Libraries, Reports.
-- [ ] SH-03 Ensure navigation switches workspaces within one application shell, not disconnected mini-apps or duplicate shells.
+- [ ] SH-01 Complete persistent application chrome showing project identity, revision, dirty/save state and active workspace. **PARTIAL —** project identity, save/dirty state and active workspace are projected in the persistent top chrome; revision displays only when exposed by ProjectContext. Revision source and complete project/revision lifecycle acceptance remain open.
+- [ ] SH-02 Complete persistent top navigation: Project, SLD, Control, Protection, Studies, Libraries, Reports. **PARTIAL —** all seven entries are represented; SLD, Control, Protection and Studies are enabled; Project, Libraries and Reports are deliberately disabled until their canonical workspace routes exist.
+- [ ] SH-03 Ensure navigation switches workspaces within one application shell, not disconnected mini-apps or duplicate shells. **PARTIAL —** the four enabled engineering entries activate canonical workspaces in the same shell; the three disabled entries remain outstanding.
 - [ ] SH-04 Complete contextual toolbar/action routing for each workspace using canonical action definitions.
 - [ ] SH-05 Implement global command/equipment search with actionable results and correct workspace routing.
 - [ ] SH-06 Complete shared project/document switching and active-project scoping for all workspace services and diagnostics.
