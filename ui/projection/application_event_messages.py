@@ -112,11 +112,7 @@ class ApplicationEventMessagesProjection:
             if (
                 resolved_project_id is None
                 or current_project_id != resolved_project_id
-                or (
-                    resolved_generation is not None
-                    and current_generation is not None
-                    and resolved_generation != current_generation
-                )
+                or current_generation != resolved_generation
             ):
                 return
             self._clear_project_messages()
