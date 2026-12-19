@@ -752,3 +752,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added a persistence regression source that saves a valid ANSI 32 timer snapshot, duplicates the package, reloads the duplicate, and asserts the Protection configuration remains while runtime snapshots are absent and the source snapshot remains intact.
 - Source-only review/fetch-back. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 - Status: PARTIAL — one identified project-bound runtime-state domain corrected. Full inventory of all project-owned identity/provenance domains and save/reopen acceptance remain OPEN.
+
+ 
+### CTL-06 follow-up — dynamic-model activation provenance (2026-12-19)
+- Clone/fork now resets each persisted DynamicMachineModelAssociation.activation_generation to the new project's initial activation scope (1), while preserving authored machine-model parameters, machine/bus associations and rebinding project_id.
+- The source activation generation is a lifecycle fencing token and must not be inherited as if it were valid in the duplicated project's lifecycle.
+- Extended persistence regression source to exercise both clone and fork, retaining Protection engineering configuration, dropping source-bound Protection runtime timer snapshots, resetting dynamic-model activation generation, and confirming the source package remains unchanged.
+- Static audit classified acquisition profiles, temperature instruments, instrumentation wiring, CT transient model definitions and Protection presentation as authored configuration/presentation data rather than live runtime samples/adapters; CT transient result samples and live acquisition adapters are not serialized in those records.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full project-domain provenance inventory and authorized save/reopen/GUI/regression acceptance remain OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
