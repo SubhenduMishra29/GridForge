@@ -3,20 +3,29 @@
 from __future__ import annotations
 
 from uuid import uuid4
+from threading import get_ident
 
 from core.application.events import ProjectClosed, ProjectLoaded, SLDPresentationChanged
 from ui.core.qt import (
     QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
+    QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget, Qt, Signal,
 )
 
 
 class SLDLayerManagerWidget(QWidget):
     """Thin UI over the canonical SLDController layer-command API."""
 
+    _queued_application_event = Signal(object)
+
     def __init__(self, *, sld_controller, parent=None) -> None:
         super().__init__(parent)
         self._controller = sld_controller
+        self._owner_thread_id = get_ident()
+        self._disposed = False
+        self._queued_application_event.connect(
+            self._apply_application_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._event_bus = sld_controller.application.event_bus
         self._event_bus.subscribe(SLDPresentationChanged, self._on_presentation_changed)
         self._event_bus.subscribe(ProjectLoaded, self._on_project_lifecycle_changed)
@@ -79,13 +88,54 @@ class SLDLayerManagerWidget(QWidget):
         super().showEvent(event)
         self.refresh()
 
-    def _on_presentation_changed(self, _event) -> None:
-        self.refresh()
+    def _on_presentation_changed(self, event) -> None:
+        self._queue_application_event(event)
 
-    def _on_project_lifecycle_changed(self, _event) -> None:
+    def _on_project_lifecycle_changed(self, event) -> None:
+        self._queue_application_event(event)
+
+    def _queue_application_event(self, event) -> None:
+        if self._disposed:
+            return
+        if get_ident() != self._owner_thread_id:
+            self._queued_application_event.emit(event)
+            return
+        self._apply_application_event(event)
+
+    def _active_project_scope(self) -> tuple[str, int] | None:
+        lifecycle = getattr(self._controller.application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
+        project_id = getattr(context, "project_id", None)
+        generation = getattr(lifecycle, "activation_generation", None)
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or generation < 1
+        ):
+            return None
+        return project_id.strip(), generation
+
+    def _apply_application_event(self, event) -> None:
+        if self._disposed:
+            return
+        scope = self._active_project_scope()
+        if isinstance(event, ProjectClosed):
+            if scope is not None:
+                return
+        else:
+            payload = getattr(event, "payload", {}) or {}
+            if (
+                scope is None
+                or payload.get("project_id") != scope[0]
+                or payload.get("activation_generation") != scope[1]
+            ):
+                return
         self.refresh()
 
     def _dispose_event_subscriptions(self, *_args) -> None:
+        self._disposed = True
         event_bus = self._event_bus
         if event_bus is None:
             return
