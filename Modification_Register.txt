@@ -23220,3 +23220,22 @@ Date: 2026-12-19
   startup, runtime and GUI checks were not run. SH-06 remains PARTIAL.
 ======================================================================
 
+
+======================================================================
+GridForge V2 — Workspace realization/commit rollback reconciliation
+Date: 2026-12-19
+- Reconciled the new Panda #1936 workspace transition correction against the
+  current #1696 preference-aware WorkspaceController and WorkspaceRealizer.
+- WorkspaceController now routes activate, activate_default, apply_layout and
+  reset through one realization/commit boundary. If logical manager commit
+  fails after presentation realization, the previous layout, workspace,
+  preferences, focused Area and maximized Area are restored; failed restoration
+  clears untrusted realization metadata and annotates the primary failure.
+- WorkspaceRealizer now restores focus/maximize state during failed candidate
+  realization, clears realization metadata if restoration cannot be trusted,
+  and clears metadata in a finally block during explicit deactivation.
+- Canonical visible-region selection is shared by main-Area realization and
+  focus_area, retaining canvas preference with a first-visible fallback.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup,
+  runtime or GUI checks were run. No issue closed; acceptance remains pending.
+======================================================================
