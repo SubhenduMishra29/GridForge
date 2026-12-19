@@ -3109,3 +3109,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 ### SH-06 — DraftNetwork Future cleanup ownership (2026-12-19)
 - PropertiesPanelWidget no longer calls Application.abort_async_commit() redundantly after a failed worker Future. The worker's execute_captured_commit() already releases the in-flight guard on every execution exception.
 - This prevents a delayed UI callback from clearing a newer commit's application-wide pending state after the original worker has already released its guard. Successful completion and stale project/document rejection remain owned by Application.complete_async_commit(). Acceptance remains pending; no tests or runtime checks were run.
+
+### SH-06 — Motor telemetry activation-scoped projection (2026-12-19)
+- Motor telemetry read-model summaries now retain project_id and activation_generation. Publisher forwards those values from StudyCompleted; dashboard queued-event delivery compares both values with the stored summary before chart updates.
+- Missing, partial or mismatched provenance is not rendered as active telemetry. This is a UI projection fence; it does not alter solver calculations or engineering result ownership. Other plugin consumers and GUI acceptance remain outstanding. No tests/runtime checks run.
