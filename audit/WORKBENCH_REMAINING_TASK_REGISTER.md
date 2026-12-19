@@ -107,7 +107,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ### Workspace and component authoring
 - [ ] CTL-01 Complete Control activation through shared shell and canonical Tool Shelf/action routing. **IMPLEMENTED — UNACCEPTED (source-reviewed):** canonical Control workspace, editor-scoped ToolShelf activation and active-tool projection route through the shared WorkspaceController. Runtime/GUI acceptance pending.
 - [ ] CTL-02 Complete Control Explorer hierarchy and project-scoped program/routine/component navigation. **IN PROGRESS:** read-only Project → Ladder Program → Rungs → Components projection and workspace selection bridge are reconciled onto the latest canonical workspace source; `ControlWorkspace.editor_explorer` is exposed. Subhendu-owned `ControlSurfaceHost` still needs to inject it into `ControlEditor(explorer=...)`. Current read model has no routine collection.
-- [ ] CTL-03 Complete ladder canvas layout, rung authoring, insertion, move preview/commit, removal, selection and zoom.
+- [ ] CTL-03 Ladder authoring/insertion/reorder/navigation source contribution is present in Madhuri PR #1898; full ladder layout/removal/selection and engineer-journey acceptance remain open. Keep unaccepted until source review and required acceptance are complete.
 - [ ] CTL-04 Complete palette-to-canvas journeys for NO/NC contacts, coils, set/reset, TON/TOF/TP timers, latches, logic gates, interlocks and undervoltage comparator.
 - [ ] CTL-05 Complete configuration Inspector editors and validation for every capability descriptor.
 - [ ] CTL-06 Complete component connection/disconnection with typed port validation and clear diagnostics.
@@ -537,3 +537,8 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 
 
 - Source reconciliation follow-up: kept `_connect_readonly()` on the concrete SQLite store (not its Protocol), preserving the read-only verification/checkpoint path after tightening the interface boundary. Fetch-back confirms the helper is implemented by the store and absent from the Protocol. No execution or runtime checks performed.
+
+### CTL-03 contribution checkpoint — 2026-12-19
+- Madhuri PR #1898 carries the bounded Application insertion/move commands, transient reorder preview/commit, navigation zoom/fit lifecycle and projected dynamic rail extent.
+- Source regressions are authored but deliberately unexecuted under the current source-only review boundary.
+- PR remains Draft pending source review and engineer-journey acceptance; no tests or runtime checks are claimed.
