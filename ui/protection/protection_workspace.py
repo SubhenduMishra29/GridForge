@@ -2020,11 +2020,59 @@ class ProtectionWorkspace(QWidget):
         if get_ident() == self._owner_thread_id:
             self._apply_application_event(event)
         else:
-            self._queued_application_event.emit(event)
+            project_id, activation_generation = self._capture_project_activation()
+            self._queued_application_event.emit(
+                (event, project_id, activation_generation)
+            )
 
-    def _apply_queued_application_event(self, event: Any) -> None:
-        """Apply worker-published model/network events on the Qt owner thread."""
-        if self._disposed or get_ident() != self._owner_thread_id:
+    def _capture_project_activation(self) -> tuple[str | None, int]:
+        """Capture the Application project identity at the event ingress boundary."""
+        try:
+            lifecycle = self._application.project_lifecycle
+            context = lifecycle.context
+            generation = int(lifecycle.activation_generation)
+            if (
+                lifecycle.state == "ACTIVE"
+                and lifecycle.has_project
+                and context is not None
+            ):
+                return str(context.project_id), generation
+            return None, generation
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None, -1
+
+    def _apply_queued_application_event(self, queued: Any) -> None:
+        """Apply only events still belonging to the activation captured at ingress."""
+        if (
+            self._disposed
+            or get_ident() != self._owner_thread_id
+            or not isinstance(queued, tuple)
+            or len(queued) != 3
+        ):
+            return
+        event, queued_project_id, queued_generation = queued
+        current_project_id, current_generation = self._capture_project_activation()
+        if (
+            queued_generation != current_generation
+            or queued_project_id != current_project_id
+        ):
+            return
+        payload = getattr(event, "payload", {})
+        if hasattr(payload, "get"):
+            event_project_id = payload.get("project_id")
+            event_generation = payload.get("activation_generation")
+            if event_project_id is not None and str(event_project_id) != str(queued_project_id):
+                return
+            if event_generation is not None:
+                try:
+                    if int(event_generation) != queued_generation:
+                        return
+                except (TypeError, ValueError):
+                    return
+        # A model/network event without an active project cannot mutate the
+        # Protection presentation. ProjectClosed is the only lifecycle event
+        # intentionally applied in the no-project generation.
+        if queued_project_id is None and not isinstance(event, ProjectClosed):
             return
         self._apply_application_event(event)
 
