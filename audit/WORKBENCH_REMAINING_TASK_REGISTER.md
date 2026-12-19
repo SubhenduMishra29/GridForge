@@ -657,3 +657,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ### CTL-07 — stale prior mapping dependency rejection (2026-12-19)
 - Mapping replacement rejects an orphaned previous action binding or missing previous interlock identity before dispatch. Existing mappings remain intact; interlock-required inputs remain protected until explicit reconfiguration.
 - Added regression source for both stale dependency cases. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Acceptance remains pending.
+
+### CTL-08 contribution merge record — 2026-12-19
+- Madhuri PR #1912 was merged into canonical PR #1696 at `0406b4a6c154895dcb89aee7e71e01cebcf09c2b`. The contribution closes the source-level generic icon-ID fallback and SR/RS latch glyph metadata gap and adds parameterized icon-resolution regression source.
+- CTL-08 remains IMPLEMENTED — UNACCEPTED (SOURCE); no test execution or GUI acceptance is claimed. CTL-06 component remove/re-add incarnation identity remains separately blocked on the project clone/fork identity decision recorded above.
