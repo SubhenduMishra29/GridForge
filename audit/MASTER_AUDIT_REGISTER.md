@@ -2000,3 +2000,64 @@ The `QEvent` dependency is imported through `ui.core.qt`, and `QEvent` is export
 Static inspection supports the pending-state checks, geometry guard, flag-clear ordering, editor show/resize retry path, nested-splitter event filter, Qt-boundary export, and retained targeted/maximize-restore sizing logic. This does not establish actual Qt event ordering or rendered visual results. Initial sizing after visibility, nested-splitter realization, preservation of user-adjusted positions, and maximize/restore behavior remain runtime verification criteria. UI Batch 1 is not declared fully closed until those criteria are verified separately.
 
 **Change boundary:** no production source changes were made for this register reconciliation.
+
+
+## 2026-12-19 — SH-06 requested scope: Application event producers, SLD async completion, and Panda #1936 lifecycle reconciliation
+
+**Implementation source:** `pandaraseswari03-collab/GridForge`, branch `fix/project-transition-clean-cancel`.  
+**Contribution target:** `SubhenduMishra29/GridForge`, PR #1936 (OPEN; not merged).  
+**Verification:** static source inspection and fetch-back only. No tests, imports, compilation, CI, startup, GUI, or runtime execution.
+
+### 1. Non-Study Application event producer audit
+
+Static trace of `core/application/application.py`, `core/application/event_bus.py`, Application service modules, UI plugins, and the event ingress establishes:
+
+- Non-Study semantic event publication is centralized in the Application facade. Command-derived events are published after successful Application command/history operations; project lifecycle events follow successful transition/save/close boundaries; Validation, Control, and Protection lifecycle events are published by their Application-owned operations.
+- The inspected model, SLD, electrical-connection, instrumentation-wiring, validation, and protection configuration services do not publish directly to the Application event bus.
+- The inspected UI plugins subscribe/project events but do not publish Application semantic events.
+- `StudyService` remains the distinct Study lifecycle producer for StudyStarted/Completed/Failed/Cancelled. It is intentionally excluded from the non-Study producer set.
+- `ApplicationEventBus.publish()` snapshots subscribers and isolates ordinary observer exceptions, so one failing observer does not prevent later subscribers from receiving the same committed fact.
+
+**Disposition:** no additional non-Study producer bypass was established in the inspected source. Existing GF-MASTER-0037 remains **STATICALLY VERIFIED — CLOSED**; runtime delivery remains unverified. No new finding ID was created for a defect not evidenced by source.
+
+### 2. SLD asynchronous completion audit and correction
+
+**Finding GF-MASTER-0124 — REMEDIATED — VERIFICATION DEFERRED.**
+
+Root cause: Application exposed `commit_draft_network_async()` for worker-side transaction execution and required a separate `complete_async_commit()` call to publish semantic events, but the visible SLD Commit Network action used the synchronous method. No UI Future-completion bridge consumed the asynchronous result.
+
+Correction:
+- `main.py` now submits the DraftNetwork commit through `commit_draft_network_async()`.
+- A window-owned Qt timer polls the Future without blocking the UI thread.
+- The Future result is retrieved on the UI thread, then `complete_async_commit()` is called there; the worker thread does not publish UI-facing semantic completion.
+- The existing `UIUpdateBoundary(queued=True)` continues to marshal worker-originated Application events to the Qt owner thread.
+- Added a regression test proving the async worker result does not publish NetworkCommitted until the explicit completion boundary is called.
+
+**Affected files:** `main.py`; `tests/core/application/test_draft_core_commit_boundary.py`. Existing Application/event boundary sources were re-audited and remain unchanged.
+
+### 3. Panda #1936 project/document lifecycle reconciliation
+
+**Existing GF-MASTER-0016:** retain **REMEDIATED — VERIFICATION DEFERRED**. PR #1936 now supplies source and regression-test evidence for clean-transition cancellation, editor activation/teardown, workspace realization rollback, focus/maximization restoration, active-document/view synchronization, and dirty-state rollback. It is a contribution candidate, not merged root-main evidence.
+
+**Existing GF-MASTER-0059:** retain its effective **REMEDIATED — VERIFICATION DEFERRED** disposition for the SLDService/Application-authoritative document-binding invariant. Do not conflate it with historical GF-MASTER-0059 terminal-identity wording in older appendices; the terminal-identity history remains separately preserved.
+
+**Additional correction — GF-MASTER-0123 — REMEDIATED — VERIFICATION DEFERRED.**
+
+Root cause: `DocumentManager.replace()` called `unregister()`, which discarded a manager-owned dirty marker. A replacement object with `modified=False` could therefore lose a valid per-document dirty reason such as document-order changes.
+
+Correction: `DocumentManager.replace()` now captures and restores the manager-owned dirty marker for the stable document identity, while also respecting the replacement object's own `modified` state. Added a focused regression test through `ProjectWorkspaceLifecycle.replace_document()`.
+
+**Affected files:** `ui/workspace/document_manager.py`; `tests/ui/workspace/test_project_workspace_lifecycle_canonical_document.py`.
+
+### 4. Libraries asynchronous completion scope
+
+The recursive source trees of both the Panda implementation branch and Subhendu root `main` contain no Library/Libraries-named source module, package, or workspace path. The visible legacy `EquipmentPanel` is explicitly a state-only compatibility panel; the live Equipment Palette is not a separate Library lifecycle. No Libraries asynchronous completion path can be grounded from the current repository trees.
+
+**Disposition:** audit scope remains **OPEN — SOURCE ENTRY POINT REQUIRED**. No speculative subsystem or finding ID was created. The concrete Libraries feature/module path must be identified before this workstream can be closed.
+
+### 5. Register integrity and verification
+
+- Added GF-MASTER-0123 and GF-MASTER-0124; preserved all existing IDs.
+- CSV integrity after update: **124 unique GF-MASTER IDs; 0 duplicate IDs; highest ID GF-MASTER-0124**. GF-PROT-042 remains a separately identified finding, not a GF-MASTER ID.
+- No file named or explicitly identified as an `SH-06` register was found in either repository tree or the searched Library artifacts. The canonical files updated in this pass are `audit/MASTER_AUDIT_REGISTER.md`, `audit/MASTER_AUDIT_REGISTER.csv`, `audit/MASTER_AUDIT_REGISTER_METADATA.md`, and `Modification_Register.txt`.
+- PR #1936 remains OPEN and unmerged. All corrections are **REMEDIATED — VERIFICATION DEFERRED**; added regression tests were not executed.
