@@ -1166,6 +1166,8 @@ class MeasurementChannel:
         self.timestamp = self._validate_timestamp(
             timestamp
         )
+        self.timestamp_domain = None
+        self.producer_clock_epoch = None
 
         self.sample_sequence = (
             self._validate_sample_sequence(
