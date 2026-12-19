@@ -70,16 +70,13 @@ class WorkspaceController:
         preferences = self._load_preferences(workspace_id)
         candidate = self._manager.prepare_activate(workspace_id, preferences=preferences)
         try:
-            self._realizer.realize(
-                candidate.layout,
-                workspace_id=candidate.workspace_id,
-                preferences=preferences,
-            )
+            state = self._realize_and_commit(candidate, preferences=preferences)
         except WorkspacePreferenceRealizationError:
             self._discard_preferences(workspace_id)
             candidate = self._manager.prepare_activate(workspace_id)
-            self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
-        state = self._manager.commit(candidate)
+            state = self._realize_and_commit(candidate)
+        self._bind_visibility_signal()
+        return state
         self._bind_visibility_signal()
         return state
 
@@ -101,8 +98,7 @@ class WorkspaceController:
         except WorkspacePreferenceRealizationError:
             self._discard_preferences(workspace_id)
             candidate = self._manager.prepare_activate_default()
-            self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
-        state = self._manager.commit(candidate)
+            state = self._realize_and_commit(candidate)
         self._bind_visibility_signal()
         return state
 
@@ -121,20 +117,69 @@ class WorkspaceController:
         candidate = self._manager.prepare_reset_active()
         self._disconnect_visibility_signal()
         try:
-            self._realizer.realize(
-                candidate.layout,
-                workspace_id=candidate.workspace_id,
-                reset_preferences=True,
-            )
+            state = self._realize_and_commit(candidate, reset_preferences=True)
         except BaseException:
             self._bind_visibility_signal()
             raise
-        state = self._manager.commit(candidate)
         if workspace_id is not None and self._preference_store is not None:
             self._preference_store.reset(workspace_id)
             self._preference_store.sync()
         self._bind_visibility_signal()
         return state
+
+    def _realize_and_commit(
+        self,
+        candidate: WorkspaceState,
+        *,
+        preferences: WorkspacePreferences | None = None,
+        reset_preferences: bool = False,
+    ) -> WorkspaceState:
+        """Commit logical workspace state only after realization succeeds; restore the prior presentation if commit fails."""
+        previous_layout = self._realizer.realized_layout
+        previous_workspace_id = self._realizer.realized_workspace_id
+        previous_focused_area_id = self._realizer.focused_area_id
+        previous_maximized_area_id = getattr(self._realizer.editor_host, "maximized_area_id", None)
+        previous_preferences = self._realizer.capture_workspace_preferences()
+
+        self._realizer.realize(
+            candidate.layout,
+            workspace_id=candidate.workspace_id,
+            preferences=preferences,
+            reset_preferences=reset_preferences,
+        )
+        try:
+            return self._manager.commit(candidate)
+        except BaseException as commit_error:
+            try:
+                if previous_layout is None or previous_workspace_id is None:
+                    self._realizer.clear_realization()
+                else:
+                    self._realizer.realize(
+                        previous_layout,
+                        workspace_id=previous_workspace_id,
+                        preferences=previous_preferences,
+                    )
+                    if previous_focused_area_id is not None:
+                        self._realizer.focus_area(previous_focused_area_id)
+                    if previous_maximized_area_id is not None:
+                        maximize = getattr(self._realizer.editor_host, "set_area_maximized", None)
+                        if callable(maximize):
+                            maximize(previous_maximized_area_id, True)
+            except BaseException as rollback_error:
+                try:
+                    self._realizer.clear_realization()
+                except BaseException as teardown_error:
+                    try:
+                        commit_error.add_note(
+                            f"Presentation cleanup after workspace commit failure also failed: {teardown_error!r}"
+                        )
+                    except BaseException:
+                        pass
+                try:
+                    commit_error.add_note(f"Workspace presentation rollback failed: {rollback_error!r}")
+                except BaseException:
+                    pass
+            raise
 
     def deactivate(self) -> None:
         """Clear the active project workspace while keeping the controller reusable."""
