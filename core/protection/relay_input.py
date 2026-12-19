@@ -874,6 +874,8 @@ class RelayInput:
                 validity
             ),
             "timestamp": self.timestamp,
+            "timestamp_domain": self.timestamp_domain,
+            "producer_clock_epoch": self.producer_clock_epoch,
             "sample_sequence": self.sample_sequence,
             "source_id": self.source_id,
             "source_terminal_id": (
