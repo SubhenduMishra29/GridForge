@@ -183,7 +183,6 @@ class WorkspaceRealizer:
             if area.metadata.get("role") == "main":
                 region_id = self._primary_visible_region_id(editor)
                 if region_id is None:
-                if region_id is None:
                     raise WorkspaceRealizationError(f"Editor {editor_id!r} has no visible Region.")
                 activate = getattr(self._editor_host, "activate", None)
                 if not callable(activate):
