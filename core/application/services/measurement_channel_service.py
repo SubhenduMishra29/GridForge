@@ -105,7 +105,7 @@ class MeasurementSampleAttestation:
 
 @dataclass(frozen=True, slots=True)
 class ProducerClockEpochTransitionAuthorization:
-    """Explicit signed authorization for one producer clock-incarnation change."""
+    """Explicit signed authorization for one producer clock-incarnation change.\n\n    The configured verifier must authenticate signed_payload_digest and\n    authorize authorized_by for this project/channel operation.\n    """
 
     authorization_id: str
     authorized_by: str
@@ -120,6 +120,30 @@ class ProducerClockEpochTransitionAuthorization:
     first_sample_sequence: int
     minimum_timestamp: float
     signature: str
+
+    @property
+    def signed_payload(self) -> dict[str, Any]:
+        """Canonical authorization fields; the detached signature is excluded."""
+        return {
+            "schema": "gridforge.producer-clock-epoch-transition.v1",
+            "authorization_id": self.authorization_id,
+            "authorized_by": self.authorized_by,
+            "project_id": self.project_id,
+            "activation_generation": self.activation_generation,
+            "producer_id": self.producer_id,
+            "channel_id": self.channel_id,
+            "timestamp_domain": self.timestamp_domain,
+            "previous_epoch": self.previous_epoch,
+            "new_epoch": self.new_epoch,
+            "previous_sample_sequence": self.previous_sample_sequence,
+            "first_sample_sequence": self.first_sample_sequence,
+            "minimum_timestamp": float(self.minimum_timestamp),
+        }
+
+    @property
+    def signed_payload_digest(self) -> str:
+        canonical = json.dumps(self.signed_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def __post_init__(self) -> None:
         for name in (
@@ -733,8 +757,9 @@ class MeasurementChannelService:
         """Publish only a signed, project-bound sample with trusted clock validation.
 
         The deployment verifier must authenticate producer identity and the
-        complete attestation/value tuple, including payload_digest when supplied
-        (for example, using a device certificate and signature). The acquisition
+        complete attestation/value tuple, including producer_clock_epoch and
+        payload_digest when supplied (for example, using a device certificate
+        and signature). The acquisition
         runtime independently checks raw payload/digest equality before conversion.
         Caller-supplied clock labels alone are never trusted.
         """
