@@ -2876,3 +2876,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added signal-mapping stale-projection regressions for changed Control input type, removed action binding, and MeasurementChannel signal type/phase/unit drift. All stale cases assert no Application command is dispatched.
 - Existing UI handlers retain the current-read-model checks; this contribution makes those engineer-facing rejection paths explicit without introducing a second identity authority.
 - Evidence is authored and fetched from source only; no tests or GUI interaction were executed. CTL-07 remains IN PROGRESS / UNACCEPTED pending authorized verification.
+
+
+### CTL-07 — mapping replacement and interlock dependency consistency (2026-12-19)
+- Mapping updates are keyed by the canonical (component_id, input_name) destination. An exact repeat is idempotent and does not dispatch a redundant SetControlSignalMapping command.
+- When a destination is reassigned to a different action binding, the Inspector resolves the previous action and its interlock from the current Application Control read model. If the input is required by that existing interlock, replacement fails closed and preserves the previous mapping until the interlock is explicitly reconfigured.
+- Successful mapping replacement is reported with the affected input/action identity and refreshes the Application-backed projection only after command success.
+- Added source regressions for replacement, duplicate no-op, and required-interlock dependency rejection. Source-only; tests and GUI acceptance remain pending. CTL-07 remains IN PROGRESS / UNACCEPTED.
