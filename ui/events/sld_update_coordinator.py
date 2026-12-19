@@ -451,12 +451,60 @@ class SLDUpdateCoordinator:
                 "succeeded": succeeded,
             }
 
+    def _active_project_scope(self) -> tuple[str, int] | None:
+        """Return the live Application project activation identity, if any."""
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
+        project_id = getattr(context, "project_id", None)
+        generation = getattr(lifecycle, "activation_generation", None)
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or generation < 1
+        ):
+            return None
+        return project_id.strip(), generation
+
+    def _event_matches_active_project_scope(self, event: ApplicationEvent) -> bool:
+        """Reject queued SLD events that cannot be attributed to this activation."""
+        scope = self._active_project_scope()
+        if scope is None:
+            return False
+        payload = getattr(event, "payload", {}) or {}
+        event_project_id = payload.get("project_id")
+        event_generation = payload.get("activation_generation")
+        return (
+            isinstance(event_project_id, str)
+            and event_project_id.strip() == scope[0]
+            and isinstance(event_generation, int)
+            and not isinstance(event_generation, bool)
+            and event_generation == scope[1]
+        )
+
     def _refresh_event(self, event: ApplicationEvent) -> None:
         """Refresh read-only projections after an authoritative Application fact."""
         if self._disposed:
             return
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent")
+
+        if isinstance(event, ProjectClosed):
+            # A delayed close notification must never clear the replacement
+            # project's canvas. With no active project, close is the explicit
+            # destructive boundary and clears all document-scoped projections.
+            if self._active_project_scope() is not None:
+                return
+            self._clear_document_projection()
+            return
+
+        # Every other SLD projection event is project-owned. The Application
+        # publishes project_id and activation_generation in semantic metadata;
+        # reject legacy/unscoped and superseded queued events before they can
+        # mutate document caches or trigger a canvas refresh.
+        if not self._event_matches_active_project_scope(event):
+            return
 
         if isinstance(event, DraftChanged):
             try:
