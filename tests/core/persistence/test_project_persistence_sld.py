@@ -893,6 +893,7 @@ def test_project_duplication_rebinds_study_case_revision_provenance(tmp_path, mo
             ),
         },
         display_name="Base Power Flow",
+        case_revision=3,
     )
 
     service.save(
@@ -901,6 +902,7 @@ def test_project_duplication_rebinds_study_case_revision_provenance(tmp_path, mo
     )
     source_loaded = service.load(source_path)
     assert source_loaded.study_cases[0].source_revision == source_revision
+    assert source_loaded.study_cases[0].case_revision == 3
 
     duplicate_context = service.duplicate_project(
         source_path, target_path, mode=mode,
@@ -915,5 +917,10 @@ def test_project_duplication_rebinds_study_case_revision_provenance(tmp_path, mo
     assert duplicated.study_cases[0].activation_generation == 1
     assert duplicated.study_cases[0].source_revision == ProjectRevision()
     assert duplicated.study_cases[0].case_fingerprint == study_case.case_fingerprint
+    assert duplicated.study_cases[0].case_revision == 3
+    assert duplicated.presentation_collection["active_document_id"] == "SLD-001"
+    duplicated_document = duplicated.presentation_collection["documents"][0]
+    assert duplicated_document["document_id"] == "SLD-001"
+    assert duplicated_document["project_id"] == duplicate_context.project_id
     assert preserved_source.study_cases[0].source_revision == source_revision
     assert preserved_source.study_cases[0].project_id == context.project_id
