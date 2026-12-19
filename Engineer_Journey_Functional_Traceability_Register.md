@@ -2960,3 +2960,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - No production code change was justified in this bounded tranche; the canonical ControlSignalMapping resolver already owns these gates through the Application MeasurementChannel read service.
 - Regression source only; not run. CTL-09 remains IMPLEMENTED — UNACCEPTED pending authorized verification and full Control signal-mapping engineer-journey acceptance.
 - PR #1915 was based on the exact prior #1696 head but remained Draft and became stale as the canonical branch advanced. Its reviewed test source and CTL-09 register update were selectively integrated; no wholesale merge was performed.
+
+
+### CTL-06 — whole-project clone/fork package lifecycle integration (2026-12-19)
+- Engineer-facing Application API now exposes `duplicate_project(source_path, target_path, mode="clone"|"fork")` through the Application-owned ProjectLifecycleService and ProjectPersistenceService composition.
+- The source package is validated before duplication; clone preserves Control component incarnation UUIDs, while independent fork remaps all Control-owned incarnation references using the existing single-map ControlConfiguration contract. Both rebind explicit project_id provenance and create a distinct package without activating it.
+- Added source regressions for whole-package clone/fork, component/connection/dependency identity, presentation project provenance, collision/source immutability and Application lifecycle non-activation.
+- Evidence status: source authored and fetched back; no tests or GUI journey executed. UI workflow, broader project-domain provenance audit, save/reopen and end-to-end acceptance remain open. CTL-06 remains IMPLEMENTED — UNACCEPTED.
