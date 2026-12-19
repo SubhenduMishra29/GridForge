@@ -106,58 +106,115 @@ class ControlUpdateCoordinator:
         self._project_reset = project_reset or (lambda: None)
         self._runtime_reset = runtime_reset or (lambda: None)
 
+    def _capture_project_activation(self) -> tuple[str | None, int]:
+        """Capture the active project identity used to fence a Control projection."""
+        try:
+            lifecycle = self._application.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            if (
+                lifecycle.state == "ACTIVE"
+                and lifecycle.has_project
+                and context is not None
+                and isinstance(generation, int)
+                and not isinstance(generation, bool)
+                and generation > 0
+            ):
+                return str(context.project_id), generation
+            return None, int(generation) if isinstance(generation, int) and not isinstance(generation, bool) else -1
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None, -1
+
+    def _event_matches_project_activation(
+        self,
+        event: ApplicationEvent,
+        activation: tuple[str | None, int],
+    ) -> bool:
+        """Reject explicitly scoped events that belong to another activation."""
+        payload = getattr(event, "payload", {})
+        if not hasattr(payload, "get"):
+            return True
+        event_project_id = payload.get("project_id")
+        event_generation = payload.get("activation_generation")
+        project_id, generation = activation
+        if event_project_id is not None and (
+            project_id is None or str(event_project_id) != project_id
+        ):
+            return False
+        if event_generation is not None:
+            if isinstance(event_generation, bool):
+                return False
+            try:
+                if int(event_generation) != generation:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        return True
+
+    def _reset_canvas(self) -> None:
+        reset = getattr(self._canvas, "reset_scene", None)
+        if callable(reset):
+            reset()
+        else:
+            self._canvas.clear()
+        self._canvas_refresh()
+
     def refresh(self, event: ApplicationEvent) -> None:
-        """Refresh project history for every event and Control projection when relevant."""
+        """Refresh project history and publish only activation-current Control state."""
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent")
+        activation = self._capture_project_activation()
+        if not self._event_matches_project_activation(event, activation):
+            return
+        # A delayed ProjectClosed event must not erase a newly activated project.
+        if isinstance(event, ProjectClosed) and activation[0] is not None:
+            return
         self._history_refresh()
         self._state_refresh()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
             self._project_reset()
-        # Runtime output belongs to the outgoing program/project. Clear it at
-        # the event boundary, before attempting to read the replacement model:
-        # projects without an available Control projection must not retain
-        # diagnostics from the previous project.
         if isinstance(event, (ProjectLoaded, ProjectClosed, ControlProgramChanged, ControlExecutionStarted)):
             self._runtime_reset()
         if not isinstance(event, _CONTROL_EVENTS):
             return
 
-        if isinstance(event, ProjectClosed):
-            reset = getattr(self._canvas, "reset_scene", None)
-            if callable(reset):
-                reset()
-            else:
-                self._canvas.clear()
-            self._canvas_refresh()
+        if isinstance(event, ProjectClosed) or activation[0] is None:
+            self._reset_canvas()
             return
 
         try:
             read_model = self._application.read_control()
         except RuntimeError:
-            reset = getattr(self._canvas, "reset_scene", None)
-            if callable(reset):
-                reset()
-            else:
-                self._canvas.clear()
-            self._canvas_refresh()
+            # Do not clear a replacement project's canvas because the failed
+            # read may have raced a lifecycle transition.
+            if self._capture_project_activation() != activation:
+                return
+            self._reset_canvas()
             return
 
+        if self._capture_project_activation() != activation:
+            return
         self._canvas.project(read_model)
         self._canvas_refresh()
 
     def refresh_current(self) -> None:
         """Project the active Control read model and synchronize history affordances."""
+        activation = self._capture_project_activation()
         self._history_refresh()
         self._state_refresh()
+        if activation[0] is None:
+            self._reset_canvas()
+            return
         try:
-            self._canvas.project(self._application.read_control())
+            read_model = self._application.read_control()
         except RuntimeError:
-            reset = getattr(self._canvas, "reset_scene", None)
-            if callable(reset):
-                reset()
-            else:
-                self._canvas.clear()
+            if self._capture_project_activation() != activation:
+                return
+            self._reset_canvas()
+            return
+        if self._capture_project_activation() != activation:
+            return
+        self._canvas.project(read_model)
         self._canvas_refresh()
 
     def dispose(self) -> None:
