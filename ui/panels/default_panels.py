@@ -537,9 +537,11 @@ class PropertiesPanelWidget(QWidget):
     def unbind_configuration_runtime(self) -> None:
         """Disconnect runtime observers before the Properties panel is detached."""
         failures: list[BaseException] = []
+        remaining_bindings: list[tuple[Any, Callable[..., Any]]] = []
         for signal, callback in reversed(self._configuration_signal_bindings):
             disconnect = getattr(signal, "disconnect", None)
             if not callable(disconnect):
+                remaining_bindings.append((signal, callback))
                 continue
             try:
                 disconnect(callback)
@@ -548,9 +550,8 @@ class PropertiesPanelWidget(QWidget):
                 pass
             except BaseException as exc:
                 failures.append(exc)
-        if failures:
-            raise ExceptionGroup("Properties panel controller-signal teardown failed.", failures)
-        self._configuration_signal_bindings.clear()
+                remaining_bindings.append((signal, callback))
+        self._configuration_signal_bindings = list(reversed(remaining_bindings))
 
         for editor in (
             self._ct_secondary_channel_editor,
@@ -561,7 +562,7 @@ class PropertiesPanelWidget(QWidget):
             except BaseException as exc:
                 failures.append(exc)
         if failures:
-            raise ExceptionGroup("Properties panel Application-subscription teardown failed.", failures)
+            raise ExceptionGroup("Properties panel runtime observer teardown failed.", failures)
 
         self._engineering_editor = None
         self._application = None
