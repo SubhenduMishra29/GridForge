@@ -3216,3 +3216,7 @@ The scheduler activation-race path now requests Application-owned cancellation a
 
 ### ControlCanvas project-close snapshot cleanup — 2026-12-19
 `ControlCanvas.reset_scene()` now clears its authoritative UI read-model reference and transient preview references after resetting graphics. This prevents stale project read data from surviving the corrected ProjectClosed projection path. Added source regression coverage. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Control execution active-project gating — 2026-12-19
+Control scheduler/cycle controls now require an active Application project; they remain disabled after close and become available only on an active project after stale Future collection. Added regression source for the no-project state. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
