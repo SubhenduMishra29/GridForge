@@ -990,3 +990,7 @@ A final source review tightened the scheduler race path: if the workspace observ
 
 ### ControlCanvas project-close snapshot cleanup — 2026-12-19
 Static review of the newly restored ProjectClosed path found that inherited `GridScene.reset_scene()` cleared graphics but left `ControlCanvas._control_read_model` and transient preview references alive. Added a ControlCanvas override that clears the read-model snapshot and all preview references together with the scene. The ProjectClosed regression now exercises the real ControlCanvas reset; a focused direct reset regression is authored. Tests not executed.
+
+
+### Control execution active-project gating — 2026-12-19
+Scheduler and cycle controls now require a live Application project activation in addition to scheduler state. This keeps execution actions disabled after ProjectClosed and re-enables them only after a new project is active and outgoing Future handles have been collected. Added an authored no-active-project control-state regression. Tests not executed.
