@@ -271,3 +271,44 @@ def test_panels_plugin_retries_properties_observer_teardown_after_failed_initial
     assert plugin._panels == {}
     assert plugin.initialized is False
 
+def test_ct_transient_editor_releases_partial_lifecycle_subscriptions(qapp, monkeypatch) -> None:
+    from core.application.events import CTTransientModelChanged, ProjectClosed, ProjectLoaded
+    from ui.panels.ct_transient_model_editor import CTTransientModelEditor
+
+    class _Bus:
+        def __init__(self) -> None:
+            self.subscriptions: list[tuple[type, object]] = []
+
+        def subscribe(self, event_type: type, callback: object) -> None:
+            if event_type is ProjectClosed:
+                raise RuntimeError("second lifecycle subscription failed")
+            self.subscriptions.append((event_type, callback))
+
+        def unsubscribe(self, event_type: type, callback: object) -> None:
+            self.subscriptions.remove((event_type, callback))
+
+    editor = CTTransientModelEditor()
+    monkeypatch.setattr(editor, "_refresh_model", lambda: None)
+    bus = _Bus()
+    application = SimpleNamespace(
+        ct_transient_model_service=SimpleNamespace(configure=lambda *args: None),
+        event_bus=bus,
+    )
+
+    try:
+        editor.bind_application(application)
+    except RuntimeError as exc:
+        assert "second lifecycle subscription failed" in str(exc)
+    else:
+        raise AssertionError("Expected partial lifecycle subscription failure")
+
+    assert (CTTransientModelChanged, editor._event_callback) in bus.subscriptions
+    assert (ProjectLoaded, editor._lifecycle_callback) in bus.subscriptions
+
+    editor.dispose()
+
+    assert bus.subscriptions == []
+    assert editor._application is None
+    assert editor._event_callback is None
+    assert editor._lifecycle_callback is None
+
