@@ -146,7 +146,9 @@ class PanelsPlugin(QObject):
             raise
 
     def shutdown(self) -> None:
-        if not self._initialized: return
+        # Failed initialization may leave observer ownership behind even though
+        # the plugin never reached its initialized state. Always retry observer
+        # teardown before deciding there is no initialized UI composition.
         properties_panel = self._panels.get("properties")
         teardown = getattr(properties_panel, "unbind_configuration_runtime", None)
         if callable(teardown):
