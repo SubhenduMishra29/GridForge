@@ -591,3 +591,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Stale Control contribution PRs #1766, #1768, #1769, #1770 and #1700 were compared with the current canonical #1696 source. Their production deltas are represented by newer canonical implementations; none was merged wholesale.
 - All five were closed with explicit superseded/reconciliation comments. #1700's legacy regression modules were not adopted pending review against current APIs; preserve as an outstanding regression-source review item rather than treating them as passed or accepted.
 - This is source reconciliation only. Control engineer-journey acceptance, runtime/GUI verification and remaining CTL tranche work remain open. No tests, imports, compilation, CI, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-07 — stale-safe Control action binding authoring (2026-12-19)
+- `ControlInspector._create_action_binding()` now re-resolves the selected Control component/output and exact Core equipment target immediately before dispatch. It rejects removed components/outputs/equipment, unsupported equipment-action pairings and stale interlocks/missing required ports.
+- Application command results are checked; structured Application errors and expected validation/runtime failures are surfaced in the Inspector. Successful commits refresh interlock and signal-mapping projections.
+- This closes a stale-selection and missing UI action-compatibility preflight gap; it does not replace Core/Application validation or claim complete signal-mapping engineer acceptance. CTL-07 remains IMPLEMENTED — UNACCEPTED; regression authoring and authorized journey acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- CTL-06 remove-then-add component incarnation identity remains open. Madhuri PR #1904 is a contract-only proposal for a persisted `component_instance_id`; no production identity/schema migration has been integrated pending the project clone/fork identity decision.
