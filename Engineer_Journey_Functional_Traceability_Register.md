@@ -2596,3 +2596,26 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Application async DraftNetwork commit completion now verifies the captured command's project ID, activation generation and document ID against the live lifecycle/active SLD presentation under the execution lock before publishing validation or semantic events. A delayed completion from a previous project activation or SLD document is rejected; the `finally` path always releases the single-flight commit guard.
 - This supplements the existing worker-side pre-execution snapshot validation; it does not replace Core command transaction or project lifecycle authority.
 - Source-only review/fetch-back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains unaccepted pending other async path/producer audits and project/document acceptance.
+
+
+## Control — CTL-02 Explorer hierarchy and selection navigation (2026-12-19)
+
+### 2026-12-19 — CTL-02 project-scoped Control Explorer hierarchy
+
+- Added `ui/control/control_explorer.py`, a read-only tree projection of the immutable `ControlProgramReadModel`: Project → Ladder Program → ordered Rungs → Components, with a separate Unassigned components group.
+- Nodes carry stable identities only; no engineering state is created or mutated. Rung/component navigation routes through existing `LadderInteraction` and canonical `SelectionManager`.
+- `ControlWorkspace` refreshes from `Application.read_control()`, mirrors canvas selection, clears project-bound nodes on deactivation and does not restore selection across project switches. `ControlWorkspace.editor_explorer` exposes the widget.
+- Visible shared Editor-region injection remains a Subhendu-owned dependency: `ControlSurfaceHost` must pass `control_workspace.editor_explorer` to existing `ControlEditor(explorer=...)`. No shared-shell or SLD-owned file was modified.
+- Current read model exposes one Ladder Program and Rungs, not routines; no synthetic routine layer was invented. Source regression coverage added in `tests/ui/test_control_explorer.py`.
+- Source commit: `9a7c3bc57ab3ab7340beeb5b7b6400300daed6ec`; base PR #1696 head: `ed3bb2374df181afa1716c353ab333c48deccce8`.
+- Status: **IN PROGRESS** — projection/selection bridge implemented; shared-host injection pending. Static source review only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+## Control — CTL-08 structured Application execution errors (2026-12-19)
+
+### 2026-12-19 — CTL-08 structured Application execution errors at the Ladder UI boundary
+
+- `LadderInteraction.place()` routes component placement/removal/move and signal connect/disconnect through one UI-boundary command adapter.
+- Structured `ApplicationError`/`ExecutionError` failures become status feedback with stable code/message; transient preview is cleared, retry state is preserved, and unexpected programming exceptions are not swallowed.
+- Added source regression coverage in `tests/ui/test_ladder_interaction_errors.py`.
+- Status: **IMPLEMENTED — UNACCEPTED for this subtask; CTL-08 remains PARTIAL**. SnapIntent normalization, activation ownership, zoom-step caller contract and icon-registration audit remain open. Static source/fetch-back only.

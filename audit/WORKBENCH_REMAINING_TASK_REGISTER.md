@@ -105,14 +105,14 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ## Tranche 4 — Control workspace
 
 ### Workspace and component authoring
-- [ ] CTL-01 Complete Control activation through shared shell and canonical Tool Shelf/action routing.
-- [ ] CTL-02 Complete Control Explorer hierarchy and project-scoped program/routine/component navigation.
+- [ ] CTL-01 Complete Control activation through shared shell and canonical Tool Shelf/action routing. **IMPLEMENTED — UNACCEPTED (source-reviewed):** canonical Control workspace, editor-scoped ToolShelf activation and active-tool projection route through the shared WorkspaceController. Runtime/GUI acceptance pending.
+- [ ] CTL-02 Complete Control Explorer hierarchy and project-scoped program/routine/component navigation. **IN PROGRESS:** read-only Project → Ladder Program → Rungs → Components projection and workspace selection bridge implemented; `ControlWorkspace.editor_explorer` exposed. Subhendu-owned `ControlSurfaceHost` must pass this widget to existing `ControlEditor(explorer=...)` before visible shared-shell integration. Current read model has no routine collection.
 - [ ] CTL-03 Complete ladder canvas layout, rung authoring, insertion, move preview/commit, removal, selection and zoom.
 - [ ] CTL-04 Complete palette-to-canvas journeys for NO/NC contacts, coils, set/reset, TON/TOF/TP timers, latches, logic gates, interlocks and undervoltage comparator.
 - [ ] CTL-05 Complete configuration Inspector editors and validation for every capability descriptor.
 - [ ] CTL-06 Complete component connection/disconnection with typed port validation and clear diagnostics.
 - [ ] CTL-07 Complete action binding create/edit/remove with correct distinction between Control ID, component ID and input/output identity.
-- [ ] CTL-08 Complete SnapIntent normalization, Control tool activation ownership, zoom-step caller contract, UI-boundary ExecutionError handling and unresolved icon registration audit.
+- [ ] CTL-08 Complete SnapIntent normalization, Control tool activation ownership, zoom-step caller contract, UI-boundary ExecutionError handling and unresolved icon registration audit. **PARTIAL:** structured ApplicationError/ExecutionError handling for placement, removal, move and signal connect/disconnect implemented; status feedback, preview cleanup and retry-state preservation added. Remaining: SnapIntent normalization, activation ownership contract, zoom-step caller contract and icon-registration audit.
 - [ ] CTL-09 Complete signal mapping authoring from engineering source to exact Control destination, including signal type, phase/basis, unit, quality and timestamp-domain validation.
 
 ### Control execution, feedback and interlocks
@@ -373,3 +373,21 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - `Application.complete_async_commit()` now revalidates the captured `CommitNetworkCommand` against the live ProjectLifecycle and active SLD document while holding the Application execution lock, immediately before publishing semantic events. It requires exact project ID, activation generation and document ID; missing, malformed, stale or switched-document identity fails closed. This closes the gap where a worker could finish its Core transaction, a project/document transition could occur, and the delayed UI completion could publish the old command's events using the new project's current scope metadata.
 - The single-flight async commit guard is still released in `finally`, including stale completion rejection. The worker-side snapshot and pre-execution guards are preserved.
 - SH-06 remains PARTIAL. Remaining: audit other asynchronous completion paths and event producers, then complete project/document transition and GUI acceptance. Source-only review/fetch-back; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-19 — CTL-02 project-scoped Control Explorer hierarchy
+
+- Added `ui/control/control_explorer.py`, a read-only tree projection of the immutable `ControlProgramReadModel`: Project → Ladder Program → ordered Rungs → Components, with a separate Unassigned components group.
+- Nodes carry stable identities only; no engineering state is created or mutated. Rung/component navigation routes through existing `LadderInteraction` and canonical `SelectionManager`.
+- `ControlWorkspace` refreshes from `Application.read_control()`, mirrors canvas selection, clears project-bound nodes on deactivation and does not restore selection across project switches. `ControlWorkspace.editor_explorer` exposes the widget.
+- Visible shared Editor-region injection remains a Subhendu-owned dependency: `ControlSurfaceHost` must pass `control_workspace.editor_explorer` to existing `ControlEditor(explorer=...)`. No shared-shell or SLD-owned file was modified.
+- Current read model exposes one Ladder Program and Rungs, not routines; no synthetic routine layer was invented. Source regression coverage added in `tests/ui/test_control_explorer.py`.
+- Source commit: `9a7c3bc57ab3ab7340beeb5b7b6400300daed6ec`; base PR #1696 head: `ed3bb2374df181afa1716c353ab333c48deccce8`.
+- Status: **IN PROGRESS** — projection/selection bridge implemented; shared-host injection pending. Static source review only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+### 2026-12-19 — CTL-08 structured Application execution errors at the Ladder UI boundary
+
+- `LadderInteraction.place()` routes component placement/removal/move and signal connect/disconnect through one UI-boundary command adapter.
+- Structured `ApplicationError`/`ExecutionError` failures become status feedback with stable code/message; transient preview is cleared, retry state is preserved, and unexpected programming exceptions are not swallowed.
+- Added source regression coverage in `tests/ui/test_ladder_interaction_errors.py`.
+- Status: **IMPLEMENTED — UNACCEPTED for this subtask; CTL-08 remains PARTIAL**. SnapIntent normalization, activation ownership, zoom-step caller contract and icon-registration audit remain open. Static source/fetch-back only.
