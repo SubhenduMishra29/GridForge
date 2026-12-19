@@ -344,7 +344,11 @@ class ShellPlugin:
             self._initialized = True
             return self._root_widget
         except BaseException as exc:
-            compensation_error = None
+            compensation_errors: list[BaseException] = []
+            try:
+                self._unbind_engineering_context_store()
+            except BaseException as cleanup_exc:
+                compensation_errors.append(cleanup_exc)
             try:
                 self._compensate_initialization(
                     root=root,
@@ -353,18 +357,29 @@ class ShellPlugin:
                     created_layout=existing_layout is None,
                 )
             except BaseException as cleanup_exc:
-                compensation_error = cleanup_exc
+                compensation_errors.append(cleanup_exc)
             self._context = previous_context
             self._root_widget = previous_root
             self._layout = previous_layout
             self._header_widget = previous_header
             self._initialized = previous_initialized
-            if compensation_error is not None:
+            if compensation_errors:
                 raise ExceptionGroup(
-                    "ShellPlugin initialization and composition compensation failed.",
-                    [exc, compensation_error],
+                    "ShellPlugin initialization and resource compensation failed.",
+                    [exc, *compensation_errors],
                 ) from exc
             raise
+
+    def _unbind_engineering_context_store(self) -> None:
+        """Unsubscribe even when shell initialization never reached initialized state."""
+        store = self._engineering_context_store
+        if store is None:
+            return
+        unsubscribe = getattr(store, "unsubscribe", None)
+        if not callable(unsubscribe):
+            raise RuntimeError("Engineering context store does not expose unsubscribe().")
+        unsubscribe(self._refresh_engineering_context_label)
+        self._engineering_context_store = None
 
     def _compensate_initialization(
         self,
@@ -394,9 +409,11 @@ class ShellPlugin:
         """
         Release shell-owned composition references.
 
-        Child widgets remain owned by their respective plugins/Qt.
+        Child widgets remain owned by their respective plugins/Qt. Context-store
+        cleanup is attempted even after initialization failed.
         """
 
+        self._unbind_engineering_context_store()
         if not self._initialized:
             return
 
@@ -404,8 +421,6 @@ class ShellPlugin:
         self._root_widget = None
         self._header_widget = None
 
-        if self._engineering_context_store is not None and callable(getattr(self._engineering_context_store, "unsubscribe", None)):
-            self._engineering_context_store.unsubscribe(self._refresh_engineering_context_label)
         self._engineering_context_store = None
         self._engineering_context_label = None
         self._workspace_switcher = None
