@@ -22,6 +22,7 @@ from core.application.commands.control_commands import (
     AddControlInterlock,
     RemoveControlInterlock,
     RemoveControlActionBinding,
+    UpdateControlActionBinding,
     UpdateControlComponent,
     SetControlSignalMapping,
 )
@@ -78,6 +79,15 @@ class ControlInspector(QWidget):
         self._remove_action_binding_button.clicked.connect(
             lambda _checked=False: self._remove_action_binding()
         )
+        self._update_action_binding_button = QPushButton(
+            "Update Selected Action Binding from Choices", self
+        )
+        self._update_action_binding_button.clicked.connect(
+            lambda _checked=False: self._update_action_binding()
+        )
+        self._signal_actions.currentItemChanged.connect(
+            lambda *_: self._refresh_action_binding_edit_state()
+        )
         self._signal_bindings = QListWidget(self)
         self._signal_status = QLabel("Signal mapping: select a source, Control input and action binding.", self)
         self._wiring_provenance = QListWidget(self)
@@ -119,6 +129,11 @@ class ControlInspector(QWidget):
         root.addWidget(QLabel("Control action / interlock destination", self))
         root.addWidget(self._signal_actions)
         root.addWidget(self._remove_action_binding_button)
+        root.addWidget(self._update_action_binding_button)
+        root.addWidget(QLabel(
+            "To edit: select an action binding, then choose its output, target, action and optional interlock above.",
+            self,
+        ))
         root.addWidget(QLabel("Project engineering signal bindings", self))
         root.addWidget(self._signal_bindings)
         root.addWidget(self._add_signal_binding_button)
@@ -155,6 +170,7 @@ class ControlInspector(QWidget):
         self._apply.setEnabled(False)
         self._remove_interlock_button.setEnabled(False)
         self._remove_action_binding_button.setEnabled(False)
+        self._update_action_binding_button.setEnabled(False)
         self._add_signal_binding_button.setEnabled(False)
         self._remove_signal_binding_button.setEnabled(False)
 
@@ -558,6 +574,125 @@ class ControlInspector(QWidget):
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._signal_status.setText(f"Action binding rejected: {type(exc).__name__}: {exc}")
 
+    def _refresh_action_binding_edit_state(self) -> None:
+        self._update_action_binding_button.setEnabled(
+            self._selected_id is not None
+            and self._signal_actions.currentItem() is not None
+            and self._application.supports("control.update_action_binding")
+        )
+
+    def _update_action_binding(self) -> None:
+        selected = self._signal_actions.currentItem()
+        output_item = self._outputs.currentItem()
+        target_item = self._targets.currentItem()
+        action_item = self._actions.currentItem()
+        if selected is None or output_item is None or target_item is None or action_item is None:
+            self._signal_status.setText(
+                "Select an action binding and choose its logic output, equipment target and supported action."
+            )
+            return
+        binding_id = selected.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(binding_id, str) or not binding_id.strip():
+            self._signal_status.setText("Action-binding update rejected: selected identity is invalid.")
+            return
+        try:
+            read_model = self._application.read_control()
+            component = self._resolve_selected_component(read_model)
+            binding = next(
+                (
+                    item for item in read_model.action_bindings
+                    if str(item.control_id) == binding_id
+                    and str(item.source_component_id) == str(component.component_id)
+                ),
+                None,
+            )
+            if binding is None:
+                raise ValueError("Selected action binding is stale or belongs to another component.")
+            if str(binding.source_component_instance_id) != str(component.component_instance_id):
+                raise ValueError("Selected action binding belongs to a replaced Control component incarnation.")
+
+            source_output = output_item.text().strip()
+            if not source_output or source_output not in component.outputs:
+                raise ValueError("Selected logic output is stale or no longer available.")
+            target_text = target_item.text()
+            if ":" not in target_text:
+                raise ValueError("Selected equipment target has an invalid identity.")
+            target_type, target_id = target_text.split(":", 1)
+            target_type, target_id = target_type.strip().lower(), target_id.strip()
+            network = self._application.read_network()
+            target = next(
+                (
+                    element for element in network.elements
+                    if str(element.object_id) == target_id
+                    and str(element.element_type).lower() == target_type
+                ),
+                None,
+            )
+            if target is None:
+                raise ValueError("Selected equipment target no longer exists in the active project.")
+            action_type = action_item.text().strip()
+            if action_type not in _ACTIONS.get(target_type, ()):
+                raise ValueError(
+                    f"Action {action_type!r} is not supported for equipment type {target_type!r}."
+                )
+
+            selected_interlock = self._interlocks.currentItem()
+            interlock_id = (
+                str(selected_interlock.data(Qt.ItemDataRole.UserRole))
+                if selected_interlock is not None else None
+            )
+            if interlock_id is not None:
+                interlock = next(
+                    (item for item in read_model.interlocks if item.interlock_id == interlock_id),
+                    None,
+                )
+                if interlock is None:
+                    raise ValueError("Selected interlock is stale; refresh the Control Inspector.")
+                missing_ports = set(interlock.required_inputs) - set(component.inputs)
+                if missing_ports:
+                    raise ValueError(
+                        "Selected interlock inputs are not present on this logic component: "
+                        + ", ".join(sorted(missing_ports))
+                    )
+
+            result = self._application.execute(UpdateControlActionBinding(
+                binding_id=binding_id,
+                source_component_instance_id=component.component_instance_id,
+                changes={
+                    "source_output": source_output,
+                    "target_equipment_id": target_id,
+                    "target_equipment_type": target_type,
+                    "action_type": action_type,
+                    "interlock_id": interlock_id,
+                },
+            ))
+            if not getattr(result, "success", False):
+                raise RuntimeError(
+                    getattr(result, "message", "Application rejected the Control action-binding update.")
+                )
+            refreshed = self._application.read_control()
+            current_component = next(
+                (
+                    item for item in refreshed.components
+                    if item.component_id == self._selected_id
+                ),
+                None,
+            )
+            self._refresh_interlock_choices(refreshed)
+            self._refresh_signal_mapping_lists(refreshed, current_component)
+            self._signal_status.setText(
+                f"Updated Control action binding {binding_id}: "
+                f"{component.component_id}.{source_output} → {target_type}:{target_id}.{action_type}."
+            )
+        except ApplicationError as exc:
+            self._signal_status.setText(
+                f"Action-binding update rejected [{exc.code}]: {exc.message}"
+            )
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._signal_status.setText(
+                f"Action-binding update rejected: {type(exc).__name__}: {exc}"
+            )
+
     def _remove_action_binding(self) -> None:
         selected = self._signal_actions.currentItem()
         if selected is None:
@@ -856,6 +991,7 @@ class ControlInspector(QWidget):
         self._remove_action_binding_button.setEnabled(
             self._selected_id is not None and self._signal_actions.count() > 0
         )
+        self._refresh_action_binding_edit_state()
         for index, binding in enumerate(mapping.bindings):
             self._signal_bindings.addItem(
                 f"{binding.source.element_type}:{binding.source.object_id}.{binding.source.signal} → "
