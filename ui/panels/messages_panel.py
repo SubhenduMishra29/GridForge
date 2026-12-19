@@ -72,6 +72,13 @@ class MessagesPanelWidget(QWidget):
         self._events = (*self._events, str(message))
         self._render()
 
+    def clear_targeted_diagnostics(self) -> None:
+        """Discard navigation targets owned by the outgoing project/document."""
+        if not self._targeted_diagnostics:
+            return
+        self._targeted_diagnostics = ()
+        self._render()
+
     def append_targeted_diagnostic(self, message: str, identity: Any, domain: str) -> None:
         if not isinstance(message, str) or not message.strip():
             raise ValueError("diagnostic message must be non-empty.")
