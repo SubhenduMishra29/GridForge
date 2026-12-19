@@ -3176,3 +3176,9 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The public command export is complete. Application rejects malformed update payloads and validates interlock ownership against source component ID and incarnation UUID before mutation.
 - Stable binding and component identity are preserved. Undo/redo and user interaction remain unaccepted; regression source is not executed under the current project instruction.
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-07 correction — Application-authoritative interlock ownership (2026-12-19)
+- Canonical Application update validates action-binding payload types and source incarnation, and rejects interlocks whose source component ID or incarnation UUID does not match the binding source.
+- Update command remains immutable; stable binding identity is preserved. Inspector submits edits through Application.execute and refreshes read-model projections after success.
+- Source integration only. Interactive editing, undo/redo, project-switch and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
