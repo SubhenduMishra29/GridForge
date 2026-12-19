@@ -34,6 +34,7 @@ from core.application.draft import DraftNetwork, DraftNetworkCollection
 from core.control.configuration import ControlConfiguration
 from core.network import Network
 from core.protection.project_configuration import ProtectionProjectConfiguration, ProtectionProjectConfigurationSnapshot
+from core.application.protection_runtime_state import ProtectionRuntimeStateSnapshot
 from core.application.services.validation_service import ValidationService, ValidationSeverity
 
 from .network_serializer import deserialize_network, serialize_network
@@ -89,6 +90,7 @@ class LoadedProject:
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_models: tuple[CTTransientModel, ...] = ()
     ct_commissioning_evidence: tuple[CTCommissioningEvidence, ...] = ()
+    protection_runtime_state: tuple[Mapping[str, Any], ...] = ()
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -214,6 +216,18 @@ class ProjectPersistenceService:
 
         protection_data = project.get("protection")
         protection_presentation = project.get("protection_presentation")
+        runtime_state_data = project.get("protection_runtime_state", ())
+        if not isinstance(runtime_state_data, Sequence) or isinstance(runtime_state_data, (str, bytes)):
+            raise ProjectPersistenceError("Protection runtime state must be an array of typed snapshots.")
+        try:
+            protection_runtime_state = tuple(
+                ProtectionRuntimeStateSnapshot.from_dict(item).to_dict()
+                for item in runtime_state_data
+            )
+            if any(item["identity"]["project_id"] != project_id for item in protection_runtime_state):
+                raise ValueError("Protection runtime snapshot belongs to a different project.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid Protection runtime state: {exc}") from exc
         protection_configuration = None
         if protection_data is not None:
             try:
@@ -293,6 +307,7 @@ class ProjectPersistenceService:
             ct_commissioning_evidence=self._deserialize_ct_commissioning_evidence(
                 project.get("ct_commissioning_evidence", []), project_id
             ),
+            protection_runtime_state=protection_runtime_state,
         )
 
     def save(self, context: ProjectContext, network: Network,
@@ -313,7 +328,8 @@ class ProjectPersistenceService:
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
              acquisition_profiles: Sequence[Mapping[str, Any]] = (),
              ct_transient_models: Sequence[CTTransientModel] = (),
-             ct_commissioning_evidence: Sequence[CTCommissioningEvidence] = ()) -> None:
+             ct_commissioning_evidence: Sequence[CTCommissioningEvidence] = (),
+             protection_runtime_state: Sequence[Mapping[str, Any]] = ()) -> None:
         if path is None:
             path = presentation
             presentation = None
@@ -384,6 +400,14 @@ class ProjectPersistenceService:
             not isinstance(item, Mapping) for item in measurement_definitions
         ):
             raise TypeError("measurement_definitions must be a sequence of mappings.")
+        if not isinstance(protection_runtime_state, Sequence) or isinstance(protection_runtime_state, (str, bytes)):
+            raise TypeError("protection_runtime_state must be a sequence of typed snapshot mappings.")
+        canonical_protection_runtime_state = tuple(
+            ProtectionRuntimeStateSnapshot.from_dict(item).to_dict()
+            for item in protection_runtime_state
+        )
+        if any(item["identity"]["project_id"] != context.project_id for item in canonical_protection_runtime_state):
+            raise ProjectPersistenceError("Protection runtime state contains a snapshot for another project.")
         if control_configuration is not None:
             if not isinstance(control_configuration, ControlConfiguration):
                 raise TypeError("control_configuration must be ControlConfiguration or None.")
@@ -503,6 +527,8 @@ class ProjectPersistenceService:
         }
         if protection_snapshot is not None:
             project["protection"] = protection_snapshot.to_dict()
+        if canonical_protection_runtime_state:
+            project["protection_runtime_state"] = [dict(item) for item in canonical_protection_runtime_state]
         if protection_presentation is not None:
             project["protection_presentation"] = dict(protection_presentation)
         if control_configuration is not None:
@@ -1196,7 +1222,7 @@ class ProjectPersistenceService:
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "configuration_reviews", "acquisition_profiles", "ct_transient_models",
-            "ct_commissioning_evidence",
+            "ct_commissioning_evidence", "protection_runtime_state",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
