@@ -298,12 +298,16 @@ class ControlConfiguration:
             program.restore_component(component, rung_id=str(rung["rung_id"]), position=int(element["position"]), order=int(item.get("order", 0)), state=component.initial_state(), component_instance_id=component_instance_id)
         for connection in program_data.get("connections", ()):
             connection_data = dict(connection)
+            if schema_version == 2 and not all(key in connection_data for key in ("source_component_instance_id", "target_component_instance_id")):
+                raise ValueError("Schema v2 Control connection is missing component incarnation identity.")
             if schema_version == 1:
                 connection_data["source_component_instance_id"] = program.engine.component_instance_id(connection_data["source_component"])
                 connection_data["target_component_instance_id"] = program.engine.component_instance_id(connection_data["target_component"])
             program.engine.connect(**connection_data)
         for dependency in program_data.get("dependencies", ()):
             dependency_data = dict(dependency)
+            if schema_version == 2 and not all(key in dependency_data for key in ("source_component_instance_id", "target_component_instance_id")):
+                raise ValueError("Schema v2 Control dependency is missing component incarnation identity.")
             if schema_version == 1:
                 dependency_data["source_component_instance_id"] = program.engine.component_instance_id(dependency_data["source_component"])
                 dependency_data["target_component_instance_id"] = program.engine.component_instance_id(dependency_data["target_component"])
