@@ -332,6 +332,8 @@ class SelectionProjectionCoordinator:
                     )
                     record_id = selected_key[len(prefix):]
                     if callable(select_record) and record_id:
+                        if self._refresh_scope_active and self._active_project_scope() != self._refresh_scope:
+                            return
                         if select_record(record_type, record_id):
                             return
                     self.clear_projection()
@@ -369,12 +371,15 @@ class SelectionProjectionCoordinator:
                                 projected.append(target)
                 finally:
                     self._batch_projection_active = False
+                if self._refresh_scope_active and self._active_project_scope() != self._refresh_scope:
+                    return
                 if (
                     len(projected) == len(selected_ids)
                     and all(state.identity_kind == "element" for state in projected)
                     and len({state.display_type.strip().lower() for state in projected}) == 1
                 ):
-                    batch_setter(tuple(projected))
+                    if not self._refresh_scope_active or self._active_project_scope() == self._refresh_scope:
+                        batch_setter(tuple(projected))
                 else:
                     self.clear_projection()
                 return
