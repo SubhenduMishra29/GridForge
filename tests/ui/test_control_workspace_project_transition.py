@@ -231,3 +231,34 @@ def test_stopping_paused_scheduler_releases_session_for_restart():
     assert workspace._scheduler_activation is None
     assert timer.stopped == 1
     assert status.messages == ["Control scheduler stopped."]
+
+
+def test_project_close_clears_pending_inspector_selection_and_edit_state(qapp):
+    from core.application.bootstrap import create_application
+    from core.application.events import ApplicationEvent
+    from core.network.network import Network
+    from ui.core.selection_manager import SelectionManager
+
+    application = create_application(Network())
+    application.new_project("Inspector project transition test")
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    application.event_bus.subscribe(
+        ApplicationEvent, workspace.update_coordinator.refresh
+    )
+    workspace._inspector._selected_id = "outgoing-component"
+    workspace._inspector._selected_instance_id = "11111111-1111-4111-8111-111111111111"
+    workspace._inspector._selected_type = "normally_open_contact"
+    workspace._inspector._update_action_binding_button.setEnabled(True)
+
+    application.close_project(decision="discard")
+
+    assert workspace._inspector._selected_id is None
+    assert workspace._inspector._selected_instance_id is None
+    assert workspace._inspector._selected_type is None
+    assert workspace._inspector._update_action_binding_button.isEnabled() is False
+    assert workspace.canvas.control_read_model is None
+    assert workspace._interaction.selected_component_id is None
+    workspace.dispose()
