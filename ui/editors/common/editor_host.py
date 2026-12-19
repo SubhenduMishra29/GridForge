@@ -128,6 +128,38 @@ class EngineeringEditorHost(QWidget):
         if callable(apply_context):
             apply_context(context)
 
+        # A maximized presentation belongs to its Area. Before activation
+        # moves to another Area/editor/workspace, restore the outgoing editor;
+        # otherwise its widget can remain maximized while host identity points
+        # at a different Area.
+        maximized_area_id = self._maximized_area_id
+        next_area_id = getattr(area, "area_id", None)
+        leaving_maximized_area = maximized_area_id is not None and (
+            previous_id != editor_id
+            or (previous_workspace is not None and next_workspace is not None and previous_workspace != next_workspace)
+            or next_area_id != maximized_area_id
+        )
+        if leaving_maximized_area:
+            restore_presentation = getattr(previous_widget, "set_presentation_maximized", None)
+            if callable(restore_presentation):
+                try:
+                    restore_presentation(False)
+                except BaseException as presentation_error:
+                    self._maximized_area_id = None
+                    self.setProperty("gridforge_area_maximized", False)
+                    try:
+                        restore_presentation(False)
+                    except BaseException as rollback_error:
+                        add_note = getattr(presentation_error, "add_note", None)
+                        if callable(add_note):
+                            add_note(
+                                "Outgoing editor presentation rollback also failed: "
+                                f"{rollback_error!r}"
+                            )
+                    raise
+            self._maximized_area_id = None
+            self.setProperty("gridforge_area_maximized", False)
+
         # Project-scoped canvas cleanup belongs to the committed
         # ProjectWorkspaceChanged projection handler. Editor activation can
         # still be part of a transition that later rolls back, so clearing
