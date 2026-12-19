@@ -280,7 +280,30 @@ class SLDController:
         self._state.clear_selection()
         return document
 
-    def _on_project_loaded(self, _event: ProjectLoaded) -> None:
+    def _active_project_scope(self) -> tuple[str, int] | None:
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
+        project_id = getattr(context, "project_id", None)
+        generation = getattr(lifecycle, "activation_generation", None)
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or generation < 1
+        ):
+            return None
+        return project_id.strip(), generation
+
+    def _on_project_loaded(self, event: ProjectLoaded) -> None:
+        scope = self._active_project_scope()
+        payload = getattr(event, "payload", {}) or {}
+        if (
+            scope is None
+            or payload.get("project_id") != scope[0]
+            or payload.get("activation_generation") != scope[1]
+        ):
+            return
         # Active-layer selection is transient UI state, not project persistence.
         # A newly loaded project may reuse document/layer IDs, so never carry
         # authoring selection across the project boundary.
@@ -292,6 +315,9 @@ class SLDController:
         self.reconcile_presentation()
 
     def _on_project_closed(self, _event: ProjectClosed) -> None:
+        # A delayed close event must not reset a replacement project's state.
+        if self._active_project_scope() is not None:
+            return
         self._active_layer_by_document.clear()
         self._state.reset()
 
