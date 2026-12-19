@@ -2888,3 +2888,13 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 ### CTL-07 — stale prior mapping dependency rejection (2026-12-19)
 - Mapping replacement now re-resolves the existing destination's prior action identity and, when configured, its exact interlock identity against the current Application Control read model. Missing prior action/interlock references block replacement and preserve the current mapping; required interlock inputs remain protected.
 - Added source regressions for orphaned prior action and missing prior interlock. Tests remain unexecuted; CTL-07 remains IN PROGRESS / UNACCEPTED.
+
+
+### CTL-08 — snap, activation, zoom and Control icon contract reconciliation (2026-12-19)
+
+- Static source audit confirms `SnapSystem.snap()` accepts SnapIntent enum members, case-insensitive enum values and enum member names, trims surrounding whitespace, and rejects unsupported values/types before candidate resolution.
+- The shared Control activation route is canonical: ToolShelf dispatches the editor-scoped action through UIActionRouter; the composition root binds that action to `ControlWorkspace.activate_tool_id()`; the workspace delegates transient interaction to LadderInteraction. ToolManager/shared-host ownership remains separate from Control's domain-specific interaction state.
+- NavigationController exposes `zoom_in(steps=1)` and `zoom_out(steps=1)`; ControlLadderView intentionally calls the one-step default and does not invent a second zoom policy.
+- Corrected generic glyph resolution so explicit ToolDefinition.icon_id metadata is considered when tool_id differs. Added SR/RS latch glyph entries and source regression coverage for the Control capability icon contracts.
+- Structured ApplicationError feedback and transient-preview cleanup remain present in LadderInteraction.
+- Source-only status: implementation and regression source updated; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. CTL-08 remains IMPLEMENTED — UNACCEPTED until authorized verification and full engineer-journey acceptance.
