@@ -147,10 +147,10 @@ class MainWindow(QMainWindow):
                 raise ValueError(f"Duplicate workspace navigation ID: {workspace_id!r}")
             seen.add(workspace_id)
             normalized.append((workspace_id, label))
-        if active_workspace_id is not None and active_workspace_id not in seen and active_workspace_id not in (navigation_workspace_ids or {}).values():
-            raise KeyError(f"Unknown active workspace: {active_workspace_id!r}")
         if navigation_workspace_ids is not None and not isinstance(navigation_workspace_ids, dict):
             raise TypeError("navigation_workspace_ids must be a mapping or None.")
+        if active_workspace_id is not None and active_workspace_id not in seen and active_workspace_id not in (navigation_workspace_ids or {}).values():
+            raise KeyError(f"Unknown active workspace: {active_workspace_id!r}")
         normalized_targets: dict[str, str] = {}
         for navigation_id, target_workspace_id in (navigation_workspace_ids or {}).items():
             if navigation_id not in seen:
