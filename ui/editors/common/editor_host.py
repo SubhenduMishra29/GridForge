@@ -138,7 +138,15 @@ class EngineeringEditorHost(QWidget):
         ):
             deactivate = getattr(previous_widget, "deactivate_workspace", None)
             if callable(deactivate):
-                deactivate()
+                try:
+                    deactivate()
+                except BaseException:
+                    # Teardown may have released only part of the outgoing
+                    # editor. Do not leave its identity advertised as active,
+                    # and do not expose the prepared candidate as a fallback.
+                    self._stack.setCurrentIndex(-1)
+                    self._clear_active_identity()
+                    raise
 
         # Publish the visible editor and its identity only after candidate
         # validation and preparation have completed successfully.
@@ -177,6 +185,14 @@ class EngineeringEditorHost(QWidget):
         value = resolver() if callable(resolver) else getattr(widget, "DEFAULT_REGION_ID", None)
         return str(value) if value is not None else None
 
+    def _clear_active_identity(self) -> None:
+        """Drop all host metadata for an editor whose realization is untrusted."""
+        self._active_editor_id = None
+        self._active_area = None
+        self._active_region_id = None
+        self._editor_context = None
+        self._maximized_area_id = None
+
     def deactivate(self) -> None:
         """Deactivate the active editor before dropping its immutable context."""
         widget = self._editors.get(self._active_editor_id or "")
@@ -188,11 +204,7 @@ class EngineeringEditorHost(QWidget):
             # Editor teardown can fail after partially releasing its canvas.
             # Clear every host identity field together so callers cannot observe
             # a half-active editor context and can attempt a later activation.
-            self._active_editor_id = None
-            self._active_area = None
-            self._active_region_id = None
-            self._editor_context = None
-            self._maximized_area_id = None
+            self._clear_active_identity()
 
     def set_editor_context(self, context: Any | None) -> None:
         """Install the current immutable EditorContext snapshot."""
