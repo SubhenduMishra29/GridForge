@@ -25,6 +25,7 @@ SET_LADDER_RUNG_ENABLED = "control.set_rung_enabled"
 MOVE_LADDER_RUNG = "control.move_rung"
 ADD_CONTROL_ACTION_BINDING = "control.add_action_binding"
 REMOVE_CONTROL_ACTION_BINDING = "control.remove_action_binding"
+UPDATE_CONTROL_ACTION_BINDING = "control.update_action_binding"
 ADD_CONTROL_INTERLOCK = "control.add_interlock"
 REMOVE_CONTROL_INTERLOCK = "control.remove_interlock"
 ADD_DYNAMIC_CONTROL_ASSOCIATION = "control.add_dynamic_association"
@@ -223,6 +224,30 @@ class RemoveControlActionBinding(Command):
             payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
         super().__init__(**_envelope(REMOVE_CONTROL_ACTION_BINDING, payload, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
+class UpdateControlActionBinding(Command):
+    """Update mutable action-binding settings without changing its stable identity."""
+
+    def __init__(
+        self, *, binding_id: str, source_component_instance_id: str,
+        changes: Mapping[str, Any], command_id: UUID | None = None,
+        correlation_id: UUID | None = None, causation_id: UUID | None = None,
+    ) -> None:
+        if not isinstance(changes, Mapping):
+            raise TypeError("changes must be a mapping of mutable action-binding fields.")
+        if not str(binding_id).strip():
+            raise ValueError("binding_id must be a non-empty string.")
+        if not changes:
+            raise ValueError("At least one action-binding field change is required.")
+        super().__init__(**_envelope(
+            UPDATE_CONTROL_ACTION_BINDING,
+            {
+                "binding_id": str(binding_id).strip(),
+                "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+                "changes": dict(changes),
+            },
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
 class AddControlInterlock(Command):
     def __init__(self, *, configuration: Mapping[str, Any], command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
         super().__init__(**_envelope(ADD_CONTROL_INTERLOCK, {"configuration": dict(configuration)}, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
@@ -267,5 +292,5 @@ __all__ = [name for name in globals() if name.isupper() or name in {
     "DisconnectControlSignals", "AddLogicDependency", "RemoveLogicDependency",
     "AddLadderRung", "InsertLadderRung", "RemoveLadderRung", "MoveLadderElement",
     "UpdateControlComponent", "SetLadderRungEnabled", "MoveLadderRung",
-    "SetControlSignalMapping",
+    "UpdateControlActionBinding", "SetControlSignalMapping",
 }]
