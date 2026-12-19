@@ -45,6 +45,7 @@ class ControlInspector(QWidget):
         self.setObjectName("ControlInspector")
         self._application = application
         self._selected_id: str | None = None
+        self._selected_instance_id: str | None = None
         self._selected_type: str | None = None
         self._configuration_fields: dict[str, tuple[str, QWidget]] = {}
         self._required_configuration_fields: set[str] = set()
@@ -132,6 +133,7 @@ class ControlInspector(QWidget):
     def reset_project_context(self) -> None:
         """Clear selection-bound Inspector state before a project is rebound."""
         self._selected_id = None
+        self._selected_instance_id = None
         self._selected_type = None
         self._clear_configuration_editor()
         self._component_label.setText("Component: None")
@@ -188,8 +190,26 @@ class ControlInspector(QWidget):
         self._refresh_interlock_choices(read_model)
         if self._selected_id != component_id:
             self._locate_wiring_status.setText("")
-        self._selected_id = component_id
         component = next((c for c in read_model.components if c.component_id == component_id), None) if component_id else None
+        if (
+            component is not None
+            and self._selected_id == component_id
+            and self._selected_instance_id is not None
+            and str(component.component_instance_id) != self._selected_instance_id
+        ):
+            self._selected_id = None
+            self._selected_instance_id = None
+            self._selected_type = None
+            self._clear_configuration_editor()
+            self._component_label.setText("Component selection is stale; select the replacement component again.")
+            self._signal_status.setText("Inspector mutation blocked: the selected component incarnation changed.")
+            self._set_enabled(False)
+            self._apply.setEnabled(False)
+            return
+        self._selected_id = component_id
+        self._selected_instance_id = (
+            str(component.component_instance_id) if component is not None else None
+        )
         if component is None:
             self._selected_type = None
             self._clear_configuration_editor()
@@ -307,6 +327,21 @@ class ControlInspector(QWidget):
         self.show_read_model(read_model, component_id)
         self._mode_label.setText("Action Binding mode: configure logic output -> equipment action.")
 
+    def _resolve_selected_component(self, read_model: Any | None = None) -> Any:
+        """Resolve the selected component only if its projected incarnation is unchanged."""
+        if self._selected_id is None or self._selected_instance_id is None:
+            raise ValueError("Select a current Control component before editing.")
+        current = read_model if read_model is not None else self._application.read_control()
+        component = next(
+            (item for item in current.components if item.component_id == self._selected_id),
+            None,
+        )
+        if component is None or str(component.component_instance_id) != self._selected_instance_id:
+            raise ValueError(
+                "Selected Control component was removed or replaced; select the current component again."
+            )
+        return component
+
     def _clear_configuration_editor(self) -> None:
         while self._configuration_form.rowCount():
             self._configuration_form.removeRow(0)
@@ -396,12 +431,16 @@ class ControlInspector(QWidget):
         if self._selected_id is None or self._selected_type is None or not self._configuration_fields:
             return
         try:
+            component = self._resolve_selected_component()
             configuration = self._configuration_values()
-            self._application.execute(UpdateControlComponent(
-                component_id=self._selected_id,
-                component_type=self._selected_type,
+            result = self._application.execute(UpdateControlComponent(
+                component_id=component.component_id,
+                component_type=component.component_type,
                 configuration=configuration,
+                component_instance_id=component.component_instance_id,
             ))
+            if not getattr(result, "success", False):
+                raise RuntimeError(getattr(result, "message", "Application rejected Control configuration update."))
         except ApplicationError as exc:
             self._signal_status.setText(
                 f"Control configuration rejected [{exc.code}]: {exc.message}"
@@ -437,12 +476,7 @@ class ControlInspector(QWidget):
             # models immediately before command construction. The list widgets
             # are projections and may outlive component/equipment replacement.
             read_model = self._application.read_control()
-            component = next(
-                (item for item in read_model.components if item.component_id == self._selected_id),
-                None,
-            )
-            if component is None:
-                raise ValueError("Selected Control component no longer exists; refresh and retry.")
+            component = self._resolve_selected_component(read_model)
 
             source_output = output_item.text().strip()
             if not source_output or source_output not in component.outputs:
@@ -535,6 +569,7 @@ class ControlInspector(QWidget):
             return
         try:
             read_model = self._application.read_control()
+            selected_component = self._resolve_selected_component(read_model)
             binding = next(
                 (
                     item for item in read_model.action_bindings
@@ -543,6 +578,8 @@ class ControlInspector(QWidget):
                 ),
                 None,
             )
+            if binding is not None and str(binding.source_component_instance_id) != str(selected_component.component_instance_id):
+                raise ValueError("Selected action binding belongs to a replaced Control component incarnation.")
             if binding is None:
                 self._refresh_signal_mapping_lists(read_model, next(
                     (
@@ -594,12 +631,7 @@ class ControlInspector(QWidget):
             return
         try:
             read_model = self._application.read_control()
-            component = next(
-                (item for item in read_model.components if item.component_id == self._selected_id),
-                None,
-            )
-            if component is None:
-                raise ValueError("Selected Control component is no longer present.")
+            component = self._resolve_selected_component(read_model)
             selected_ports = tuple(
                 item.data(Qt.ItemDataRole.UserRole)
                 for item in self._signal_inputs.selectedItems()
@@ -620,7 +652,10 @@ class ControlInspector(QWidget):
                     "required_inputs": required_inputs,
                     "condition": "all_required_inputs_true",
                     "quality_policy": "require_valid_fresh",
-                    "metadata": {"source_component_id": component.component_id},
+                    "metadata": {
+                        "source_component_id": component.component_id,
+                        "source_component_instance_id": component.component_instance_id,
+                    },
                 }
             ))
             if not getattr(result, "success", False):
@@ -954,12 +989,9 @@ class ControlInspector(QWidget):
             component_id, input_name, input_type_name = input_item.data(Qt.ItemDataRole.UserRole)
             action_id = str(action_item.data(Qt.ItemDataRole.UserRole))
             read_model = self._application.read_control()
-            selected_component = next(
-                (item for item in read_model.components if item.component_id == component_id),
-                None,
-            )
-            if selected_component is None:
-                raise ValueError("Selected Control component is no longer present; refresh and retry.")
+            selected_component = self._resolve_selected_component(read_model)
+            if str(selected_component.component_id) != str(component_id):
+                raise ValueError("Selected Control input belongs to a different component than the current Inspector selection.")
             if input_name not in selected_component.inputs:
                 raise ValueError("Selected Control input is stale or no longer available.")
             current_input_type = str(
@@ -979,6 +1011,8 @@ class ControlInspector(QWidget):
                 raise ValueError(
                     "Selected action binding no longer belongs to this Control component."
                 )
+            if str(action_binding.source_component_instance_id) != str(selected_component.component_instance_id):
+                raise ValueError("Selected action binding belongs to a replaced Control component incarnation.")
             if str(action_binding.target_type).lower() not in _ACTIONS:
                 raise ValueError("Selected action binding targets an unsupported equipment type.")
             network = self._application.read_network()
