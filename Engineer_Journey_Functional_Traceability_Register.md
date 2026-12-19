@@ -2818,3 +2818,13 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The branches were closed as superseded, not merged wholesale. PR #1700's legacy history-persistence and Qt-toolbar regression modules were not copied because their old paths are absent from the current branch and their assumptions need review against current APIs.
 - This reconciliation is not functional acceptance. Existing Control journey acceptance and all authorized verification gates remain open.
 - Verification: branch comparison and source/fetch-back only; no tests, imports, CI, startup, runtime or GUI checks.
+
+
+### CTL-07 — stale-safe Control action binding authoring (2026-12-19)
+- Hardened `ControlInspector._create_action_binding()` so the Inspector's list-widget selections are treated only as presentation snapshots. Immediately before command creation it re-reads the active Control read model and Core Network, verifies the selected component and output still exist, resolves the exact equipment type/ID, and checks the selected action against the supported action set for that equipment type.
+- Revalidates the selected interlock and its required input ports against the current component. Stale targets, outputs, actions and interlocks now fail with actionable Inspector feedback rather than reaching command construction from stale UI state.
+- Successful creation now checks the Application result and refreshes the current interlock/action/mapping projections. Structured `ApplicationError` and expected validation/runtime failures are rendered in the Inspector.
+- Source-only correction; no regression tests added or executed in this batch. CTL-07 remains IMPLEMENTED — UNACCEPTED pending source reconciliation, focused regression authoring and authorized engineer-journey acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### CTL-06 identity dependency checkpoint (2026-12-19)
+- Madhuri PR #1904 records the proposed immutable `component_instance_id` and nested Control schema v2 migration as an architecture contract only. It is not integrated as production code. Project clone/fork identity semantics remain an explicit decision gate; CTL-06 remove/re-add stale-reference identity remains open.
