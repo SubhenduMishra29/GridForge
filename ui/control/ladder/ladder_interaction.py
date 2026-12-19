@@ -54,6 +54,7 @@ class LadderInteraction:
         self._selected_rung_id: str | None = None
         self._selected_component_id: str | None = None
         self._selected_connection: tuple[str, str, str, str] | None = None
+        self._selected_connection_instance_ids: tuple[str, str] | None = None
         self._on_rung_selected = on_rung_selected
         self._on_component_selected = on_component_selected
         self._on_connection_selected = on_connection_selected
@@ -84,8 +85,13 @@ class LadderInteraction:
 
     @property
     def selected_connection(self) -> tuple[str, str, str, str] | None:
-        """Return the selected canonical Control signal-connection identity."""
+        """Return the selected semantic Control connection identity."""
         return self._selected_connection
+
+    @property
+    def selected_connection_instance_ids(self) -> tuple[str, str] | None:
+        """Return the exact source/target component incarnations selected on canvas."""
+        return self._selected_connection_instance_ids
 
     def activate(self, descriptor: ControlToolDescriptor) -> None:
         self.cancel()
@@ -111,6 +117,7 @@ class LadderInteraction:
         self._selected_rung_id = None
         self._selected_component_id = None
         self._selected_connection = None
+        self._selected_connection_instance_ids = None
         self._canvas.clear_graphical_selection()
         if self._on_rung_selected:
             self._on_rung_selected(None)
@@ -342,7 +349,8 @@ class LadderInteraction:
             self._select_connection(identity)
             current_model = self._application.read_control()
             current_connection = next((item for item in current_model.connections if (item.source_component, item.source_output, item.target_component, item.target_input) == identity), None)
-            if current_connection is None:
+            selected_instance_ids = self._selected_connection_instance_ids
+            if current_connection is None or selected_instance_ids != (current_connection.source_component_instance_id, current_connection.target_component_instance_id):
                 self._status("Selected connection is stale; refresh the Control canvas.")
                 self.cancel()
                 return None
@@ -558,15 +566,22 @@ class LadderInteraction:
 
     def _select_connection(self, identity: tuple[str, str, str, str] | None) -> None:
         previous = self._selected_connection
+        previous_instance_ids = self._selected_connection_instance_ids
         self._selected_connection = identity
+        self._selected_connection_instance_ids = self._canvas.connection_incarnation_identity(identity) if identity is not None else None
+        if identity is not None and self._selected_connection_instance_ids is None:
+            self._selected_connection = None
+            self._status("Connection selection rejected: the projected connection is no longer current.")
+        current = self._selected_connection
+        current_instance_ids = self._selected_connection_instance_ids
         if self._selection_manager is not None:
-            if identity is not None:
+            if current is not None and current_instance_ids is not None:
                 self._selection_manager.select_single(
-                    identity, domain="control.connection"
+                    (*current, *current_instance_ids), domain="control.connection"
                 )
-            elif previous is not None:
+            elif previous is not None and previous_instance_ids is not None:
                 self._selection_manager.deselect(
-                    previous, domain="control.connection"
+                    (*previous, *previous_instance_ids), domain="control.connection"
                 )
         if self._on_connection_selected:
             self._on_connection_selected(identity)
