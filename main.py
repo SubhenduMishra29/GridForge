@@ -872,7 +872,7 @@ def _build_application_impl(
             equipment_id,
             domain=canvas_composition.selection_manager.NODE,
         )
-        workspace_surface_host.set_region_visible(SLD_WORKSPACE_ID, "explorer", True)
+        workspace_surface_host.set_region_visible("sld", "explorer", True)
         canvas_composition.refresh_active_document()
 
     def _open_command_palette() -> None:
