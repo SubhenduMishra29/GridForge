@@ -41,14 +41,19 @@ class _RungLabelItem(QGraphicsObject):
 class _ControlConnectionItem(QGraphicsLineItem):
     """Selectable projection of one authoritative Control connection."""
 
-    def __init__(self, connection_identity: tuple[str, str, str, str], *args: Any) -> None:
+    def __init__(self, connection_identity: tuple[str, str, str, str], incarnation_identity: tuple[str, str], *args: Any) -> None:
         super().__init__(*args)
         self._connection_identity = connection_identity
+        self._incarnation_identity = incarnation_identity
         self.setFlag(self.GraphicsItemFlag.ItemIsSelectable, True)
 
     @property
     def connection_identity(self) -> tuple[str, str, str, str]:
         return self._connection_identity
+
+    @property
+    def incarnation_identity(self) -> tuple[str, str]:
+        return self._incarnation_identity
 
     @property
     def object_id(self) -> tuple[str, str, str, str]:
@@ -140,7 +145,7 @@ class ControlCanvas(GridScene):
                 str(connection.target_component),
                 str(connection.target_input),
             )
-            item = _ControlConnectionItem(identity)
+            item = _ControlConnectionItem(identity, (str(connection.source_component_instance_id), str(connection.target_component_instance_id)))
             item.setZValue(-10.0)
             item.setPen(visual_pen("control", VisualState.NORMAL, width=1.5))
             self.addItem(item)
@@ -310,19 +315,17 @@ class ControlCanvas(GridScene):
         self._connection_preview = None
         self._rung_preview_item = None
 
-    def connection_identity_exists(self, identity: tuple[str, str, str, str]) -> bool:
+    def connection_incarnation_identity(self, identity: tuple[str, str, str, str]) -> tuple[str, str] | None:
         model = self._control_read_model
         if model is None:
-            return False
-        return any(
-            (
-                str(c.source_component),
-                str(c.source_output),
-                str(c.target_component),
-                str(c.target_input),
-            ) == identity
-            for c in model.connections
-        )
+            return None
+        connection = next((item for item in model.connections if (str(item.source_component), str(item.source_output), str(item.target_component), str(item.target_input)) == identity), None)
+        if connection is None:
+            return None
+        return (str(connection.source_component_instance_id), str(connection.target_component_instance_id))
+
+    def connection_identity_exists(self, identity: tuple[str, str, str, str]) -> bool:
+        return self.connection_incarnation_identity(identity) is not None
 
 
 __all__ = ["ControlCanvas"]
