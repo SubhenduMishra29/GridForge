@@ -711,3 +711,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Component move captures the UUID when the gesture begins, rechecks it during preview and commit, and includes it in MoveLadderElement. The Application handler rejects a stale incarnation before changing rung/position.
 - Added tests/ui/test_control_component_incarnation_selection.py for selection identity, replacement/deselection, stale projection rejection and expected UUID command payloads. Regression source only; not run.
 - Remaining: whole-project package clone/fork workflow integration, stale-safe Inspector/other UI mutation callers, complete undo/redo and save/reopen acceptance. CTL-06 remains IN PROGRESS / UNACCEPTED. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-06 — whole-project clone/fork package lifecycle integration (2026-12-19)
+- Added `ProjectPersistenceService.duplicate_project(source_path, target_path, mode=...)` as a package-level, detached duplication boundary. It validates the source package before copying, creates a new project identity, rewrites explicit project-scoped `project_id` provenance throughout the canonical package, and refuses to overwrite an existing target or modify the source.
+- Clone mode delegates to `ControlConfiguration.clone_for_project()` and preserves all component incarnation UUIDs. Fork mode delegates to `fork_for_project()` and regenerates component incarnation UUIDs through its single mapping across Ladder elements, logical connections, explicit dependencies and action-binding references.
+- Added `ProjectLifecycleService.duplicate_project()` and composed it with `ProjectPersistenceService` in Application bootstrap; exposed `Application.duplicate_project()` without activating or mutating the source/current project.
+- Added authored package regressions for clone identity preservation, fork identity remapping, project provenance, target collision and source immutability, plus an Application lifecycle composition regression. Tests were authored and fetched back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full UI duplicate/fork journey, complete project-domain provenance audit, save/reopen acceptance and authorized verification remain outstanding.
