@@ -908,3 +908,8 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - ProtectionMeasurementBindingEditor now shares an active-project scope capture helper. Persisted binding inventory is discarded if activation changes during the read; stale-scope read failures cannot populate the replacement project's list.
 - Create-binding and instrument-commissioning callbacks recheck the captured editor activation immediately before Application.execute and refuse to continue presenting success if the command returns after the project activation changed. Existing project-scoped read models and explicit engineering input validation are retained.
 - SH-06 remains PARTIAL: other plugin consumers and project-transition GUI acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — StudyProjection activation-scoped refresh transaction (2026-12-19)
+- `StudyProjection` now captures active project ID/activation generation for multi-read refreshes, stages Study Case and result projections locally, and publishes caches only after the same activation is re-confirmed. A switch during network/case/result reads discards the staged refresh.
+- `ProjectLoaded` notifications are accepted only when their event provenance matches the active activation. A delayed `ProjectClosed` notification is ignored when a replacement project is already active, preventing it from clearing the new project's Study Cases.
+- SH-06 remains PARTIAL: shared Study Results tab refresh and remaining plugin consumers still require audit, followed by project-transition GUI acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
