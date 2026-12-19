@@ -929,3 +929,7 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 
 ### SH-06 follow-up — Element Explorer live inventory activation fence (2026-12-19)
 - `ui/projection/element_list_projection.py`: capture active project ID and activation generation before live network reads; reject explicit event provenance mismatch; recheck activation before publishing rows; clear inventory when no project is active; ignore delayed ProjectClosed events after a newer project activation. Source-only correction; SH-06 remains PARTIAL.
+
+
+### SH-06 follow-up — Project Hierarchy activation and workspace snapshot fence (2026-12-19)
+- `ui/projection/project_hierarchy_projection.py`: capture active Application project ID and activation generation before projecting workspace hierarchy; reject explicit lifecycle-event provenance mismatch; reject workspace snapshots for another project; recheck project activation and adapter snapshot identity after network read before publishing. A delayed ProjectClosed event cannot clear a newly active project's hierarchy; no-active-project state clears the hierarchy. Source-only correction; SH-06 remains PARTIAL.
