@@ -216,18 +216,31 @@ class EngineeringEditorHost(QWidget):
                 raise ValueError("area_id is required when maximizing an Area.")
             if self._active_area is not None and getattr(self._active_area, "area_id", area_id) != area_id:
                 raise RuntimeError(f"Area {area_id!r} is not the active Area.")
-            self._maximized_area_id = area_id
-            self.setProperty("gridforge_area_maximized", True)
-        else:
-            self._maximized_area_id = None
-            self.setProperty("gridforge_area_maximized", False)
 
-        # Maximization is a presentation operation on the already-realized
-        # editor. The editor remains mounted; no scene/document is recreated.
+        # Apply the editor-owned presentation change before publishing host
+        # metadata. A callback can fail after partially changing its widgets;
+        # in that case, invalidate the host flag and make a best-effort restore.
         editor = self._editors.get(self._active_editor_id or "")
         apply_presentation_state = getattr(editor, "set_presentation_maximized", None)
         if callable(apply_presentation_state):
-            apply_presentation_state(bool(maximized))
+            try:
+                apply_presentation_state(bool(maximized))
+            except BaseException as activation_error:
+                self._maximized_area_id = None
+                self.setProperty("gridforge_area_maximized", False)
+                try:
+                    apply_presentation_state(False)
+                except BaseException as restore_error:
+                    add_note = getattr(activation_error, "add_note", None)
+                    if callable(add_note):
+                        add_note(
+                            "Editor presentation rollback also failed: "
+                            f"{restore_error!r}"
+                        )
+                raise
+
+        self._maximized_area_id = area_id if maximized else None
+        self.setProperty("gridforge_area_maximized", bool(maximized))
 
     def widget(self, editor_id: str) -> QWidget | None:
         return self._editors.get(editor_id)
