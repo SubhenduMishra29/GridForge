@@ -3118,3 +3118,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - ProtectionWorkspace queues study lifecycle events with the project ID and activation generation captured at ingress, then rechecks the same activation and the event's explicit provenance on the Qt owner thread before applying the event.
 - Per-study sequence ordering is now scoped by `(project_id, activation_generation, study_id)` and sequence state is retired on ProjectLoaded/ProjectClosed. This prevents delayed events or reused Study Case IDs from crossing project activations.
 - Source-only correction; broader consumer audit and interactive project-switch/reopen acceptance remain open. No tests or runtime checks were run.
+
+### SH-06 — Protection diagnostics/status activation-scoped projection (2026-12-19)
+- ProtectionDiagnosticsPanel and ProtectionStatusPanel now capture the active project ID and activation generation before their multi-read refresh and revalidate the scope before publishing the resulting text.
+- A project switch/reopen during runtime-status, relay/configuration or execution-audit reads causes the stale projection to be discarded. Errors from a superseded activation cannot replace the new project's status.
+- Source-only correction; remaining Protection canvas/consumer audit and interactive lifecycle acceptance remain open. No tests or runtime checks were run.
