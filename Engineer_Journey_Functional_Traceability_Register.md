@@ -2994,3 +2994,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The composition root only collects the destination path and reports the result; project package duplication remains an Application operation. ProjectWorkspaceApplicationAdapter requires a saved, clean source and delegates to Application.duplicate_project().
 - The duplicate is intentionally detached. No active project/document/workspace switch or workspace-change publication occurs.
 - Adapter regression source covers delegation and rejection of dirty or unsaved projects. Source only; tests and GUI journey not executed. End-to-end clone/fork save/reopen and identity/provenance acceptance remain OPEN.
+
+[2026-12-19 — CTL-06 Protection runtime provenance correction]
+- Clone/fork excludes source-project Protection runtime timer snapshots because their configuration digest and acquisition incarnation cannot be transferred to a new project identity.
+- Protection engineering configuration remains present in the duplicate. Runtime timers must be reinitialized; source package state is preserved.
+- Regression source covers source save, duplicate/reload, empty duplicate runtime state and unchanged source snapshot. Not executed. Broader project provenance audit and interactive acceptance remain OPEN.
