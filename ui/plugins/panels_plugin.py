@@ -114,6 +114,17 @@ class PanelsPlugin(QObject):
                 context.controller,
             )
         except BaseException as exc:
+            properties_panel = self._panels.get("properties")
+            teardown = getattr(properties_panel, "unbind_configuration_runtime", None)
+            if callable(teardown):
+                try:
+                    teardown()
+                except BaseException as cleanup_exc:
+                    # Keep plugin ownership intact so lifecycle compensation can retry.
+                    raise ExceptionGroup(
+                        "PanelsPlugin initialization failed and runtime observer cleanup is pending.",
+                        [exc, cleanup_exc],
+                    ) from exc
             failures: list[BaseException] = []
             for panel_id in reversed(created_ids):
                 dock = self._dock_widgets.get(panel_id)
@@ -136,8 +147,24 @@ class PanelsPlugin(QObject):
 
     def shutdown(self) -> None:
         if not self._initialized: return
-        for dock in tuple(self._dock_widgets.values()): self._remove_dock(dock)
-        self._dock_widgets.clear(); self._panels.clear(); self._panel_specs.clear(); self._context = None; self._initialized = False
+        properties_panel = self._panels.get("properties")
+        teardown = getattr(properties_panel, "unbind_configuration_runtime", None)
+        if callable(teardown):
+            # Retain plugin ownership if observer cleanup fails, enabling retry.
+            teardown()
+        failures: list[BaseException] = []
+        for dock in reversed(tuple(self._dock_widgets.values())):
+            try:
+                self._remove_dock(dock)
+            except BaseException as exc:
+                failures.append(exc)
+        if failures:
+            raise ExceptionGroup("PanelsPlugin dock teardown failed.", failures)
+        self._dock_widgets.clear()
+        self._panels.clear()
+        self._panel_specs.clear()
+        self._context = None
+        self._initialized = False
 
     def add_panel(self, spec: PanelSpec) -> QWidget:
         self._require_initialized()
