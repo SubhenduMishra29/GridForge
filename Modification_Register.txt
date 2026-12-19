@@ -23150,3 +23150,18 @@ Implementation: Panda branch panda/sh06-sld-observer-retry-20261219
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED; SH-06 remains PARTIAL.**
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 retryable CanvasComposition disposal
+Date: 2026-12-19
+- CanvasComposition.dispose() now retains failed labeled cleanup operations
+  for a later retry instead of logging and marking the entire composition
+  disposed after partial failure.
+- Successfully completed operations are removed from the pending list and
+  are not repeated. The composition/surface ownership link is released and
+  _disposed becomes true only after every cleanup operation succeeds.
+- Added regression source for retry of a failed navigation-observer detach
+  while asserting successful cleanup operations are not repeated.
+- Source/test fetch-back only. No tests, imports, compilation, CI/workflows,
+  startup, runtime or GUI checks were run. SH-06 remains PARTIAL.
+======================================================================
+
