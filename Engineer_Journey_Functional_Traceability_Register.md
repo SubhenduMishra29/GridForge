@@ -3089,3 +3089,9 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The view creates typed engineering intent and delegates validation/command preparation and mutation to Application. Project ID, activation generation and stable object ID are checked and the target is re-resolved before execution. Cable aliases map to canonical schema parameter IDs.
 - Line/Cable selection still synchronizes to the canonical SLD Properties Inspector. Empty/filtered project inventory clears stale editor state. Only expected application/validation exceptions are converted to user feedback.
 - Partial source implementation only. Manufacturer/nameplate/test provenance, versioned model references, explicit optional-field clearing, save/reopen and interactive GUI acceptance remain open. No tests or runtime checks run.
+
+
+### LIB-03 explicit optional conductor inventory clearing — 2026-12-19
+- The Line/Cable project editor now exposes an explicit opt-in to clear optional physical conductor inventory. It delegates `clear_conductor_system=True` through the existing Application engineering-update preparer and immutable UpdateLine/UpdateCable command; existing transactional services own clearing and undo restoration.
+- The checkbox resets on equipment reselection. Empty numeric fields remain unchanged and are not interpreted as deletion.
+- V2 manufacturer/nameplate/test provenance remains unimplemented pending an approved V2 data contract; the available lifecycle architecture records this as proposed V3 scope requiring approval.
