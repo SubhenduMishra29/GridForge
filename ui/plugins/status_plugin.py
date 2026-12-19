@@ -315,6 +315,8 @@ class StatusPlugin(QObject):
         self._status_callbacks: list[tuple[Any, Any]] = []
         self._application_event_handler: Any = None
         self._project_change_handler: Any = None
+        self._application_event_subscribed = False
+        self._project_change_subscribed = False
 
     def bind_authoritative_state(
         self,
@@ -351,7 +353,9 @@ class StatusPlugin(QObject):
                 signal.connect(callback)
                 self._status_callbacks.append((signal, callback))
             event_bus.subscribe(ApplicationEvent, application_event)
+            self._application_event_subscribed = True
             project_adapter.subscribe(project_changed)
+            self._project_change_subscribed = True
             self.refresh_authoritative_state()
         except BaseException as exc:
             try:
@@ -417,21 +421,23 @@ class StatusPlugin(QObject):
         sources = getattr(self, "_status_sources", None)
         if sources is not None:
             event_bus, _application, project_adapter = sources
-            if self._application_event_handler is not None:
+            if self._application_event_subscribed and self._application_event_handler is not None:
                 try:
                     event_bus.unsubscribe(ApplicationEvent, self._application_event_handler)
                 except BaseException as exc:
                     failures.append(exc)
                 else:
-                    self._application_event_handler = None
-            if self._project_change_handler is not None:
+                    self._application_event_subscribed = False
+            if self._project_change_subscribed and self._project_change_handler is not None:
                 try:
                     project_adapter.unsubscribe(self._project_change_handler)
                 except BaseException as exc:
                     failures.append(exc)
                 else:
-                    self._project_change_handler = None
-        if not self._status_callbacks and self._application_event_handler is None and self._project_change_handler is None:
+                    self._project_change_subscribed = False
+        if not self._status_callbacks and not self._application_event_subscribed and not self._project_change_subscribed:
+            self._application_event_handler = None
+            self._project_change_handler = None
             self._status_sources = None
         if failures:
             raise ExceptionGroup("StatusPlugin observer teardown failed; cleanup remains retryable.", failures)
