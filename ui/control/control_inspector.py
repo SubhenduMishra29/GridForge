@@ -718,7 +718,7 @@ class ControlInspector(QWidget):
                 f"(action {binding.destination.control_id})"
             )
             self._signal_bindings.item(self._signal_bindings.count() - 1).setData(
-                Qt.ItemDataRole.UserRole, index
+                Qt.ItemDataRole.UserRole, binding
             )
         self._add_signal_binding_button.setEnabled(
             self._signal_sources.count() > 0
@@ -767,10 +767,11 @@ class ControlInspector(QWidget):
             return "no exact project mapping/source matched this diagnostic"
 
         mapping_index, source_identity, destination = matches[0]
+        mapping_binding = mapping.bindings[mapping_index]
         mapping_row = next(
             (
                 row for row in range(self._signal_bindings.count())
-                if self._signal_bindings.item(row).data(Qt.ItemDataRole.UserRole) == mapping_index
+                if self._signal_bindings.item(row).data(Qt.ItemDataRole.UserRole) == mapping_binding
             ),
             -1,
         )
@@ -800,16 +801,32 @@ class ControlInspector(QWidget):
             "source is recorded but unavailable in the current source list"
         )
 
-    def _apply_signal_mapping(self, mapping: ControlSignalMapping) -> None:
-        result = self._application.execute(SetControlSignalMapping(mapping=mapping.to_dict()))
-        if not getattr(result, "success", False):
-            message = getattr(result, "message", "Application rejected the signal mapping command.")
-            self._signal_status.setText(f"Signal mapping rejected: {message}")
-            return
-        self._signal_status.setText(f"Signal mapping saved in project configuration ({len(mapping.bindings)} binding(s)).")
-        read_model = self._application.read_control()
-        selected = next((item for item in read_model.components if item.component_id == self._selected_id), None)
-        self._refresh_signal_mapping_lists(read_model, selected)
+    def _apply_signal_mapping(self, mapping: ControlSignalMapping) -> bool:
+        try:
+            result = self._application.execute(SetControlSignalMapping(mapping=mapping.to_dict()))
+            if not getattr(result, "success", False):
+                message = getattr(result, "message", "Application rejected the signal mapping command.")
+                self._signal_status.setText(f"Signal mapping rejected: {message}")
+                return False
+            read_model = self._application.read_control()
+            selected = next(
+                (item for item in read_model.components if item.component_id == self._selected_id),
+                None,
+            )
+            self._refresh_signal_mapping_lists(read_model, selected)
+            self._signal_status.setText(
+                f"Signal mapping saved in project configuration ({len(mapping.bindings)} binding(s))."
+            )
+            return True
+        except ApplicationError as exc:
+            self._signal_status.setText(
+                f"Signal mapping rejected [{exc.code}]: {exc.message}"
+            )
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._signal_status.setText(
+                f"Signal mapping rejected: {type(exc).__name__}: {exc}"
+            )
+        return False
 
     def _add_signal_binding(self) -> None:
         source_item = self._signal_sources.currentItem()
@@ -825,13 +842,85 @@ class ControlInspector(QWidget):
             ) = source_item.data(Qt.ItemDataRole.UserRole)
             component_id, input_name, input_type_name = input_item.data(Qt.ItemDataRole.UserRole)
             action_id = str(action_item.data(Qt.ItemDataRole.UserRole))
+            read_model = self._application.read_control()
             selected_component = next(
-                (item for item in self._application.read_control().components
-                 if item.component_id == component_id),
+                (item for item in read_model.components if item.component_id == component_id),
                 None,
             )
             if selected_component is None:
                 raise ValueError("Selected Control component is no longer present; refresh and retry.")
+            if input_name not in selected_component.inputs:
+                raise ValueError("Selected Control input is stale or no longer available.")
+            current_input_type = str(
+                selected_component.input_signal_types.get(input_name, "")
+            ).strip().lower()
+            if current_input_type != str(input_type_name).strip().lower():
+                raise ValueError("Selected Control input type changed; refresh the Inspector and retry.")
+            action_binding = next(
+                (
+                    item for item in read_model.action_bindings
+                    if str(item.control_id) == action_id
+                    and str(item.source_component_id) == str(component_id)
+                ),
+                None,
+            )
+            if action_binding is None:
+                raise ValueError(
+                    "Selected action binding no longer belongs to this Control component."
+                )
+            if str(action_binding.target_type).lower() not in _ACTIONS:
+                raise ValueError("Selected action binding targets an unsupported equipment type.")
+            network = self._application.read_network()
+            target_exists = any(
+                str(element.object_id) == str(action_binding.target_id)
+                and str(element.element_type).lower() == str(action_binding.target_type).lower()
+                for element in network.elements
+            )
+            if not target_exists:
+                raise ValueError("Selected action binding equipment target no longer exists.")
+            if action_binding.action not in _ACTIONS[str(action_binding.target_type).lower()]:
+                raise ValueError("Selected action binding no longer has a supported equipment action.")
+            if source_domain == "core":
+                source_element = next(
+                    (
+                        element for element in network.elements
+                        if str(element.object_id) == str(source_id)
+                        and str(element.element_type).lower() == str(source_type).lower()
+                    ),
+                    None,
+                )
+                if source_element is None or signal_name not in source_element.attributes:
+                    raise ValueError("Selected Core signal source is stale or no longer available.")
+            elif source_domain == "measurement":
+                channel = next(
+                    (
+                        item for item in self._application.read_measurement_channels()
+                        if str(item.channel_id) == str(source_id)
+                    ),
+                    None,
+                )
+                if channel is None:
+                    raise ValueError("Selected MeasurementChannel no longer exists.")
+                actual_contract = (
+                    str(channel.signal_type).upper(),
+                    str(channel.phase).upper(),
+                    str(channel.unit).casefold(),
+                )
+                selected_contract = (
+                    tuple(str(item).upper() for item in expected_signal_types),
+                    tuple(str(item).upper() for item in expected_phases),
+                    tuple(str(item).casefold() for item in accepted_units),
+                )
+                if (
+                    actual_contract[0] not in selected_contract[0]
+                    or actual_contract[1] not in selected_contract[1]
+                    or actual_contract[2] not in selected_contract[2]
+                ):
+                    raise ValueError(
+                        "MeasurementChannel signal type, phase or unit changed; refresh and remap."
+                    )
+            else:
+                raise ValueError(f"Unsupported signal source domain {source_domain!r}.")
             if (
                 selected_component.component_type == "undervoltage_comparator"
                 and source_domain == "measurement"
@@ -894,13 +983,12 @@ class ControlInspector(QWidget):
             self._signal_status.setText("Select a project signal binding to remove.")
             return
         try:
-            index = int(item.data(Qt.ItemDataRole.UserRole))
+            selected_binding = item.data(Qt.ItemDataRole.UserRole)
             current = self._application.control_signal_mapping or ControlSignalMapping()
-            if index < 0 or index >= len(current.bindings):
-                raise ValueError("Selected signal binding is stale; refresh the inspector and retry.")
-            removed = current.bindings[index]
+            if not isinstance(selected_binding, ControlSignalBinding) or selected_binding not in current.bindings:
+                raise ValueError("Selected signal binding is stale; refresh the Inspector and retry.")
             updated = ControlSignalMapping(
-                bindings=tuple(binding for binding in current.bindings if binding != removed)
+                bindings=tuple(binding for binding in current.bindings if binding != selected_binding)
             )
             self._apply_signal_mapping(updated)
         except Exception as exc:
