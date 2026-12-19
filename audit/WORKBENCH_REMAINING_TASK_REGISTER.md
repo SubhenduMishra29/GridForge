@@ -917,3 +917,7 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 
 ### SH-06 follow-up — selected live Study Result and transient presentation activation fence (2026-12-19)
 - `ui/projection/study_projection.py`: selected-result reads capture the active project/activation, reject cached or freshly read results whose provenance does not match, and recheck activation after transient presentation reads before publishing the specialized view. Superseded results are withheld and the SLD overlay is cleared. Source-only correction; runtime/GUI acceptance remains deferred. SH-06 remains PARTIAL.
+
+
+### SH-06 follow-up — Reports workspace activation fencing (2026-12-19)
+- `ui/workspace/engineering_workspace_tabs.py`: Reports refresh captures the active project/activation and discards the complete staged inventory if the scope changes during live-result, transient-run or archive reads. Archive verification requires the same activation and matching project identity; archived transient inspection rechecks activation after presentation reads; live/archive comparison is withheld if activation changes during comparison or integrity verification. Source-only correction; runtime/GUI acceptance remains deferred. SH-06 remains PARTIAL.
