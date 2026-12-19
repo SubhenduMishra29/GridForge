@@ -584,7 +584,7 @@ class LadderInteraction:
                     (*previous, *previous_instance_ids), domain="control.connection"
                 )
         if self._on_connection_selected:
-            self._on_connection_selected(identity)
+            self._on_connection_selected(current)
 
     def _status(self, message: str) -> None:
         if self._on_status:
