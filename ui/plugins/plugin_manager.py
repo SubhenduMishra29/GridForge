@@ -103,6 +103,11 @@ class PluginManager:
         return tuple(self._event_observer_failures)
 
     @property
+    def cleanup_pending_plugin_ids(self) -> tuple[str, ...]:
+        """Return registered plugins whose failed-init cleanup must be retried."""
+        return tuple(state.plugin_id for state in self._state_store.snapshots if state.cleanup_pending)
+
+    @property
     def definitions(self) -> tuple[PluginDefinition, ...]:
         return tuple(self._definitions.values())
 
@@ -254,6 +259,9 @@ class PluginManager:
             if plugin_id in protected_ids:
                 continue
             if not self._registry.contains(plugin_id):
+                continue
+            if self._state_store.require(plugin_id).cleanup_pending:
+                # Never discard an instance whose compensating cleanup failed.
                 continue
             metadata = {"rollback": True}
             self._emit(
@@ -407,6 +415,7 @@ class PluginManager:
                 try:
                     self._registry.compensate_failed_initialization(failed_id)
                 except Exception as compensation_error:
+                    self._state_store.mark_cleanup_pending(failed_id)
                     rollback_errors.append(compensation_error)
                     protected_loaded.add(failed_id)
                     self._emit(
@@ -416,7 +425,7 @@ class PluginManager:
                             operation="rollback_shutdown",
                             recoverable=True,
                             source=PluginEventSource.MANAGER,
-                            metadata=metadata,
+                            metadata={**metadata, "cleanup_pending": True},
                         )
                     )
                 else:
@@ -535,6 +544,26 @@ class PluginManager:
             raise
         self._emit(plugin_disabled(plugin_id, source=PluginEventSource.MANAGER))
 
+    def _retry_pending_cleanup(self, plugin_id: str, *, metadata: Optional[Mapping[str, Any]] = None) -> None:
+        """Retry failed-init compensation while preserving initialized=False."""
+        if not self._registry.contains(plugin_id) or not self._state_store.require(plugin_id).cleanup_pending:
+            return
+        retry_metadata = {**dict(metadata or {}), "cleanup_retry": True}
+        self._emit(plugin_shutdown_requested(plugin_id, source=PluginEventSource.MANAGER, metadata=retry_metadata))
+        self._emit(plugin_shutting_down(plugin_id, source=PluginEventSource.MANAGER, metadata=retry_metadata))
+        try:
+            self._registry.compensate_failed_initialization(plugin_id)
+        except Exception as exc:
+            self._emit(plugin_failed(plugin_id, exc, operation="cleanup_retry", recoverable=True,
+                                     source=PluginEventSource.MANAGER,
+                                     metadata={**retry_metadata, "cleanup_pending": True}))
+            raise
+        self._state_store.clear_cleanup_pending(plugin_id)
+        self._state_store.clear_last_error(plugin_id)
+        self._emit(plugin_shutdown(plugin_id, source=PluginEventSource.MANAGER,
+                                   metadata={**retry_metadata, "cleanup_completed": True,
+                                             "cleanup_pending": False}))
+
     def _shutdown_one(
         self,
         plugin_id: str,
@@ -586,10 +615,16 @@ class PluginManager:
         for current_id in reversed(
             tuple(item for item in self.resolve_order() if item in affected)
         ):
-            if not (
-                self._registry.contains(current_id)
-                and self._registry.is_initialized(current_id)
-            ):
+            if not self._registry.contains(current_id):
+                continue
+            if self._state_store.require(current_id).cleanup_pending:
+                try:
+                    self._retry_pending_cleanup(current_id)
+                except Exception as exc:
+                    failures.append(exc)
+                    failed_plugins.add(current_id)
+                continue
+            if not self._registry.is_initialized(current_id):
                 continue
             if any(
                 dependant in failed_plugins
@@ -666,7 +701,9 @@ class PluginManager:
                 source=PluginEventSource.MANAGER,
             )
         )
-        if self._registry.is_initialized(plugin_id):
+        if self._state_store.require(plugin_id).cleanup_pending:
+            self._retry_pending_cleanup(plugin_id, metadata={"unload": True})
+        elif self._registry.is_initialized(plugin_id):
             self._shutdown_one(
                 plugin_id,
                 failure_operation="unload.shutdown",
