@@ -1008,3 +1008,24 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Integrated the SLD DraftNetwork asynchronous UI completion bridge: worker execution, MainWindow-owned QTimer polling, and UI-thread Application.complete_async_commit() publication with project/generation/document stale-result fencing.
 - These are source-integrated, not runtime-accepted. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run.
 - Panda #1936 remains open and unmerged. Its remaining workspace rollback, editor host, plugin lifecycle and observer-cleanup changes are not copied wholesale; they require file-by-file reconciliation against current #1696 source and its ownership contracts.
+
+
+## Plugin security follow-up — issue #836 (2026-12-19)
+
+- **PARTIAL source implementation:** `core/plugin_sdk/isolated_container.py`
+  introduces an explicit spawned worker process, bounded versioned JSON-byte
+  IPC (no pickle payloads), request correlation, strict JSON object contracts,
+  startup/invocation deadlines, forced termination, and best-effort POSIX
+  CPU/address-space/open-file/core-dump limits.
+- Worker plugins receive configuration and request data only. No Application,
+  Core entity, Qt object, or live service handle crosses the process boundary.
+  Existing trusted `EngineeringPluginHost` and UI `PluginManager` are not
+  repurposed or replaced.
+- **Not yet a hostile-code security sandbox:** filesystem and network access
+  remain those of the host OS identity; POSIX limits are best-effort and Windows
+  Job Object enforcement is absent. External OS/container policy, dedicated
+  low-privilege identity, network egress denial, filesystem allowlisting,
+  Application telemetry integration and acceptance review remain open.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks
+  were run. Issue #836 remains OPEN; do not claim production-safe untrusted
+  plugin execution.
