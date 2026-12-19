@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from .action import ControlActionBinding
 from .decision import ControlActionType
@@ -200,6 +200,49 @@ class ControlConfiguration:
     @classmethod
     def empty(cls, project_id: str) -> "ControlConfiguration":
         return cls(project_id=project_id, program=LadderProgram("control"))
+
+    def clone_for_project(self, project_id: str) -> "ControlConfiguration":
+        """Create a detached project clone while preserving component incarnations."""
+        target_project_id = str(project_id).strip()
+        if not target_project_id or target_project_id == self.project_id:
+            raise ValueError("A cloned Control configuration requires a distinct non-empty project_id.")
+        payload = self.to_dict()
+        payload["project_id"] = target_project_id
+        return type(self).from_dict(payload)
+
+    def fork_for_project(self, project_id: str) -> "ControlConfiguration":
+        """Create an independent fork with one atomic UUID remap across all Control references.
+
+        Semantic component IDs, rung IDs, action IDs, and external equipment/channel
+        identifiers are deliberately preserved. Only component incarnation UUIDs
+        are regenerated, using one mapping for every Control-owned reference.
+        """
+        target_project_id = str(project_id).strip()
+        if not target_project_id or target_project_id == self.project_id:
+            raise ValueError("An independent Control fork requires a distinct non-empty project_id.")
+        payload = self.to_dict()
+        program_data = payload["program"]
+        incarnation_map = {
+            str(item["component_instance_id"]): str(uuid4())
+            for item in program_data["components"]
+        }
+        for component in program_data["components"]:
+            component["component_instance_id"] = incarnation_map[str(component["component_instance_id"])]
+        for rung in program_data["rungs"]:
+            for element in rung["elements"]:
+                element["component_instance_id"] = incarnation_map[str(element["component_instance_id"])]
+        for connection in program_data["connections"]:
+            connection["source_component_instance_id"] = incarnation_map[str(connection["source_component_instance_id"])]
+            connection["target_component_instance_id"] = incarnation_map[str(connection["target_component_instance_id"])]
+        for dependency in program_data["dependencies"]:
+            dependency["source_component_instance_id"] = incarnation_map[str(dependency["source_component_instance_id"])]
+            dependency["target_component_instance_id"] = incarnation_map[str(dependency["target_component_instance_id"])]
+        for binding in payload["action_bindings"]:
+            binding["source_component_instance_id"] = incarnation_map[str(binding["source_component_instance_id"])]
+        payload["project_id"] = target_project_id
+        # Rehydration validates the entire detached aggregate before it is returned;
+        # the source configuration is never mutated if any reference is inconsistent.
+        return type(self).from_dict(payload)
 
     def validate(self) -> None:
         if len({item.control_id for item in self.action_bindings}) != len(self.action_bindings):
