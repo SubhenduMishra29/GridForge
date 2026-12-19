@@ -23199,3 +23199,24 @@ Date: 2026-12-19
   and GUI checks were not run. SH-06 remains PARTIAL.
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 composition-root cleanup retry
+Date: 2026-12-19
+- Replaced one-shot composition-root cleanup handling with a retained queue
+  for startup rollback and normal shutdown. Every pending operation is
+  attempted; successful operations are removed; only failed operations remain
+  for a subsequent pass.
+- Startup rollback retries only failed operations once and attaches the
+  still-owned resource registry to the original startup exception if cleanup
+  remains incomplete.
+- Recovery candidate cleanup retries failed operations and reports persistent
+  failure to the recovery coordinator. Old-shell recovery teardown retries
+  failed operations; if still incomplete, the old window and its resource
+  registry are retained by the replacement window and are not scheduled for
+  deletion. Active-shell shutdown retries retained retired-shell cleanup.
+- Added regression coverage for retrying only failed operations and updated
+  lifecycle failure expectations for grouped cleanup errors.
+- Source/test fetch-back only. Tests, imports, compilation, CI/workflows,
+  startup, runtime and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
