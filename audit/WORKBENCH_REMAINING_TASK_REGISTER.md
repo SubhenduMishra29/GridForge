@@ -1034,3 +1034,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Completed the remaining static inspection of the Properties child editors bound by the current panel composition. TransformerConfigurationEditor and PhaseDomainConductorPanel do not acquire additional Application event-bus subscriptions; CTTransientModelEditor was the remaining independent subscriber and is now covered by the preceding correction.
 - This closes that bounded source-inventory question only. No runtime observer leak test or GUI lifecycle acceptance has been run; SH-06 remains PARTIAL.
 
+### SH-06 follow-up — SLD project observer teardown retry (2026-12-19)
+- Static inspection found a second observer-lifecycle gap outside the plugin group: SLDLayerManagerWidget acquired three Application event subscriptions without tracking partial acquisition, and its destruction-only cleanup had no public retry path if an unsubscribe failed.
+- Added exact event-type/callback ownership, rollback on partial acquisition, explicit idempotent/retryable dispose(), and a guarded QObject-destruction fallback.
+- SLDController now tracks each ProjectLoaded/ProjectClosed subscription, rolls back partial acquisition, ignores delayed callbacks after disposal, and retains failed unsubscriptions for a subsequent dispose retry.
+- Added regression source for partial acquisition rollback and failed-unsubscribe retry in both SLD owners.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime lifecycle acceptance.
+
