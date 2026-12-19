@@ -318,3 +318,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Commissioning evidence additionally binds the exact instrument, measurement binding, channel, ratio, phase/sequence, terminal/Bus attachment and explicit P1/P2 or H1/H2 polarity to the authoritative channel's source, signal type and polarity sign. ANSI 87 and other instrument-dependent paths require commissioned evidence before acceptance/evaluation.
 - CT/PT/CVT binding Inspector now applies matching UI filters for signal family and phase and displays physical ratio/commissioning state; Application remains the final validation authority.
 - PRO-03 source status: IMPLEMENTED—UNACCEPTED. Static contract/service review only; per-function physical wiring/phase/polarity commissioning acceptance remains pending.
+
+
+### CTL-19 — Inspector mapping/source focus refinement (2026-12-19)
+
+- **Implemented — unaccepted:** after the Application resolver returns one unique active-project component, ControlWorkspace selects it through the canonical SelectionManager and focuses exactly one matching project signal mapping in ControlInspector.
+- The Inspector selects the exact source row when present. Duplicate mapping candidates remain unselected; missing mapping/source projections are reported explicitly and never inferred.
+- The read-only report, project/read-model/activation-generation fencing and Core → Application → UI ownership boundary are preserved.
+- **Acceptance pending:** engineer-journey and interactive navigation across component, mapping and source, including missing/ambiguous targets and project-switch cases. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
