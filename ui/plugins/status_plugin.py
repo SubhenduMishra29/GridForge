@@ -375,13 +375,42 @@ class StatusPlugin(QObject):
             return
         self._apply_queued_application_event(event)
 
+    def _event_matches_active_project_scope(self, event: ApplicationEvent) -> bool:
+        """Return whether a queued status event belongs to the live project activation."""
+        sources = self._status_sources
+        application = sources[1] if sources is not None and len(sources) > 1 else None
+        lifecycle = getattr(application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        project_id = getattr(context, "project_id", None)
+        generation = getattr(lifecycle, "activation_generation", None)
+        payload = getattr(event, "payload", {}) or {}
+        event_project_id = payload.get("project_id")
+        event_generation = payload.get("activation_generation")
+        return (
+            isinstance(project_id, str)
+            and bool(project_id.strip())
+            and isinstance(generation, int)
+            and not isinstance(generation, bool)
+            and generation > 0
+            and isinstance(event_project_id, str)
+            and event_project_id.strip() == project_id
+            and isinstance(event_generation, int)
+            and not isinstance(event_generation, bool)
+            and event_generation == generation
+        )
+
     def _apply_queued_application_event(self, event: ApplicationEvent) -> None:
         """Refresh status fields only on the StatusPlugin's Qt owner thread."""
         if self._application_event_handler is None:
             return
         self.refresh_authoritative_state()
         if event.event_type == "validation.changed":
-            self.set_status("validation", "Validation: Changed")
+            # StatusPlugin is a direct event-bus subscriber rather than a
+            # UIProjectionCoordinator projection. Revalidate the event's
+            # project activation here so a delayed worker notification cannot
+            # overwrite the replacement project's validation status.
+            if self._event_matches_active_project_scope(event):
+                self.set_status("validation", "Validation: Changed")
         elif event.event_type in {"project.saved", "project.loaded", "project.closed"}:
             self.set_status("validation", "Validation: Current")
 
