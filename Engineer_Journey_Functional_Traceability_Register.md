@@ -3224,3 +3224,7 @@ Control scheduler/cycle controls now require an active Application project; they
 
 ### Control scheduler stop/session retirement — 2026-12-19
 The synchronous scheduler stop path now clears its UI session/activation marker after Application Future collection, including stopping from Paused with no pending Future. Stale completion presentation remains fenced. Added regression source. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Control Inspector pending-edit invalidation regression — 2026-12-19
+Added a ControlWorkspace/Application ProjectClosed regression for clearing pending Inspector component identity and edit affordances, plus canvas read model and interaction selection. Test not executed; GUI acceptance remains open.
