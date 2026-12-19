@@ -7,10 +7,12 @@ shared catalogue definitions in place.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import SimpleNamespace
 from typing import Any
 
 from ui.core.qt import (
     QLabel,
+    QFormLayout,
     QLineEdit,
     QListWidget,
     QPushButton,
@@ -161,6 +163,22 @@ class LibraryWorkspaceView(QWidget):
             project_page,
         ))
         project_layout.addWidget(project_split)
+        self._branch_editor = QWidget(project_page)
+        self._branch_editor_form = QFormLayout(self._branch_editor)
+        self._branch_editor_fields: dict[str, QLineEdit] = {}
+        self._branch_editor_target: tuple[tuple[str | None, int | None], str, str] | None = None
+        self._branch_editor_status = QLabel(
+            "Select a Line or Cable project object to edit its engineering data.",
+            self._branch_editor,
+        )
+        self._branch_editor_save = QPushButton("Apply Line/Cable Engineering Data", self._branch_editor)
+        self._branch_editor_save.clicked.connect(self._save_branch_engineering_data)
+        branch_editor_layout = QVBoxLayout(self._branch_editor)
+        branch_editor_layout.addLayout(self._branch_editor_form)
+        branch_editor_layout.addWidget(self._branch_editor_save)
+        branch_editor_layout.addWidget(self._branch_editor_status)
+        self._branch_editor.setVisible(False)
+        project_layout.addWidget(self._branch_editor)
         self._tabs.addTab(project_page, "Project Equipment")
 
         self._status = QLabel("Library definitions are project-independent; project models are project-scoped.", self)
@@ -495,8 +513,153 @@ class LibraryWorkspaceView(QWidget):
             "Select this project object to open its canonical SLD Properties Inspector; "
             "edits continue through Application commands."
         )
+        element_type = str(self._project_table.item(row, 1).text()).strip().casefold()
+        self._configure_branch_engineering_editor(element_type, object_id, attributes, row_scope)
         if not self._refreshing_project_inventory and self._project_selection_handler is not None:
             self._project_selection_handler(object_id)
+
+
+    def _configure_branch_engineering_editor(
+        self,
+        element_type: str,
+        object_id: str,
+        attributes: Mapping[str, Any],
+        scope: tuple[str | None, int | None],
+    ) -> None:
+        """Present typed Line/Cable fields without mutating shared library definitions."""
+        while self._branch_editor_form.rowCount():
+            self._branch_editor_form.removeRow(0)
+        self._branch_editor_fields.clear()
+        self._branch_editor_target = None
+        field_specs = {
+            "line": (
+                ("name", "Name", "text"),
+                ("resistance_ohm", "Positive-sequence resistance", "number"),
+                ("reactance_ohm", "Positive-sequence reactance", "number"),
+                ("shunt_susceptance_siemens", "Shunt susceptance", "number"),
+                ("zero_sequence_resistance_ohm", "Zero-sequence resistance", "number"),
+                ("zero_sequence_reactance_ohm", "Zero-sequence reactance", "number"),
+                ("rate_mva", "Continuous rating", "number"),
+            ),
+            "cable": (
+                ("name", "Name", "text"),
+                ("length_km", "Length", "number"),
+                ("r1_ohm_per_km", "Positive-sequence resistance", "number"),
+                ("x1_ohm_per_km", "Positive-sequence reactance", "number"),
+                ("b1_us_per_km", "Positive-sequence charging susceptance", "number"),
+                ("r0_ohm_per_km", "Zero-sequence resistance", "number"),
+                ("x0_ohm_per_km", "Zero-sequence reactance", "number"),
+                ("b0_us_per_km", "Zero-sequence charging susceptance", "number"),
+                ("rated_voltage_kv", "Rated voltage", "number"),
+                ("rated_current_a", "Rated current / ampacity", "number"),
+                ("thermal_limit_mva", "Thermal limit", "number"),
+                ("conductor_count", "Conductor count", "integer"),
+            ),
+        }
+        specs = field_specs.get(element_type)
+        if specs is None:
+            self._branch_editor.setVisible(False)
+            self._branch_editor_status.setText(
+                "Dedicated engineering editor is currently available for Line and Cable objects."
+            )
+            return
+        for field_name, label, _kind in specs:
+            editor = QLineEdit(self._branch_editor)
+            current = attributes.get(field_name)
+            editor.setText("" if current is None else str(current))
+            editor.setObjectName(f"BranchEngineering_{field_name}")
+            self._branch_editor_form.addRow(label, editor)
+            self._branch_editor_fields[field_name] = editor
+        self._branch_editor_target = (scope, object_id, element_type)
+        self._branch_editor_status.setText(
+            "Units are shown in the field labels. Blank optional fields are left unchanged; "
+            "zero-sequence R/X must be supplied as a pair."
+        )
+        self._branch_editor.setVisible(True)
+
+    def _save_branch_engineering_data(self) -> None:
+        """Commit Line/Cable edits through the Application's immutable update command."""
+        target = self._branch_editor_target
+        if target is None:
+            self._branch_editor_status.setText("Select a Line or Cable project object first.")
+            return
+        scope, object_id, element_type = target
+        if scope != self._current_project_scope():
+            self._branch_editor_status.setText("Project identity changed; reselect the equipment before editing.")
+            self._branch_editor_target = None
+            self._branch_editor.setVisible(False)
+            self.refresh()
+            return
+        try:
+            network = self._application.read_network()
+            matches = tuple(
+                element for element in (getattr(network, "elements", ()) or ())
+                if str(getattr(element, "object_id", "")) == object_id
+                and str(getattr(element, "element_type", "")).strip().casefold() == element_type
+            )
+            if len(matches) != 1:
+                raise ValueError("The selected equipment identity is missing or ambiguous in the active project.")
+            field_specs = {
+                "line": {
+                    "name": "text",
+                    "resistance_ohm": "number",
+                    "reactance_ohm": "number",
+                    "shunt_susceptance_siemens": "number",
+                    "zero_sequence_resistance_ohm": "number",
+                    "zero_sequence_reactance_ohm": "number",
+                    "rate_mva": "number",
+                },
+                "cable": {
+                    "name": "text",
+                    "length_km": "number",
+                    "r1_ohm_per_km": "number",
+                    "x1_ohm_per_km": "number",
+                    "b1_us_per_km": "number",
+                    "r0_ohm_per_km": "number",
+                    "x0_ohm_per_km": "number",
+                    "b0_us_per_km": "number",
+                    "rated_voltage_kv": "number",
+                    "rated_current_a": "number",
+                    "thermal_limit_mva": "number",
+                    "conductor_count": "integer",
+                },
+            }[element_type]
+            values: dict[str, Any] = {}
+            for field_name, kind in field_specs.items():
+                raw = self._branch_editor_fields[field_name].text().strip()
+                if kind == "text":
+                    values[field_name] = raw
+                    continue
+                if not raw:
+                    continue
+                if kind == "integer":
+                    if raw.startswith(("+", "-")):
+                        numeric = int(raw)
+                    else:
+                        numeric = int(raw)
+                    values[field_name] = numeric
+                else:
+                    numeric = float(raw)
+                    if numeric != numeric or numeric in (float("inf"), float("-inf")):
+                        raise ValueError(f"{field_name} must be finite.")
+                    values[field_name] = numeric
+            if element_type == "line":
+                pair = ("zero_sequence_resistance_ohm", "zero_sequence_reactance_ohm")
+            else:
+                pair = ("r0_ohm_per_km", "x0_ohm_per_km")
+            if any(key in values for key in pair) and not all(key in values for key in pair):
+                raise ValueError("Zero-sequence resistance and reactance must be entered together.")
+            if not values:
+                raise ValueError("Enter at least one engineering value before applying.")
+            intent = SimpleNamespace(element_type=element_type, element_id=object_id, values=values)
+            command = self._application.prepare_engineering_update(intent)
+            result = self._application.execute(command)
+            if getattr(result, "success", True) is False:
+                raise ValueError(getattr(result, "message", None) or "Application rejected the engineering update.")
+            self._branch_editor_status.setText("Engineering data update committed through Application.")
+            self.refresh()
+        except (ArithmeticError, KeyError, TypeError, ValueError, RuntimeError) as exc:
+            self._branch_editor_status.setText(f"Engineering data update rejected: {exc}")
 
     def activate_selected_equipment(self) -> None:
         self._activate_type(self._selected_definition_type)
