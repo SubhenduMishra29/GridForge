@@ -264,6 +264,7 @@ class ControlWorkspace(QWidget):
             state_refresh=self._refresh_project_state,
             project_reset=self._reset_project_presentation,
             runtime_reset=self._reset_execution_presentation,
+            execution_state_refresh=self._refresh_execution_lifecycle,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -342,6 +343,28 @@ class ControlWorkspace(QWidget):
             self._status.set_project_dirty(False, active=False)
             return
         self._status.set_project_dirty(bool(self._application.is_dirty), active=True)
+
+    def _refresh_execution_lifecycle(self) -> None:
+        """Reconcile UI polling after a failed transition restores the old project."""
+        state = self._application.control_scheduler_state
+        if state in {"stopped", "failed"}:
+            pending = (
+                self._manual_cycle_future is not None
+                or self._scheduler_session_pending
+                or self._application.control_scheduler_future_pending
+            )
+            if pending:
+                # A cancelled transition may leave a completed or in-flight
+                # Application-owned Future to collect, or a paused UI session
+                # to retire. The existing poller owns that collection.
+                self._scheduler_timer.start()
+            else:
+                self._scheduler_timer.stop()
+                self._status.set_status(
+                    "Project transition failed; the previous project was restored. "
+                    "Control execution is stopped and can be restarted."
+                )
+        self._refresh_scheduler_controls(state)
 
     def _presentation_refresh(self) -> None:
         try:
