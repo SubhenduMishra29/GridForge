@@ -949,3 +949,10 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - Added authoritative interlock ownership validation against both source component ID and source component incarnation UUID before applying an update.
 - Stable action-binding ID and source component incarnation remain unchanged. Invalid updates are rejected before mutation; configuration validation and transactional undo remain authoritative.
 - Status: source integrated, acceptance pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-07 correction — Action Binding edit reconciliation (2026-12-19)
+- Integrated Panda's bounded Action Binding edit command, handler, Application service and Inspector implementation into canonical PR #1696.
+- Application service rejects malformed payloads, invalid UUIDs, unsupported update fields, invalid field types and unsupported action/target types. Interlock attachment is rejected unless persisted interlock metadata matches both the action binding's source component ID and current component incarnation UUID.
+- The command's public export is present. Stable binding ID and source component incarnation are retained through updates.
+- Status: source integrated; CTL-07 remains partial/unaccepted pending interactive, undo/redo and project-switch acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
