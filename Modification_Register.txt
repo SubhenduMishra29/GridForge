@@ -22739,3 +22739,9 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 
 
 2026-12-19 | CTL-07 signal mapping lifecycle hardening | `ui/control/control_inspector.py` on canonical PR #1696 | Re-resolve Control component/input/type, action binding ownership, equipment target, Core signal existence and MeasurementChannel type/phase/unit contract before mapping; store immutable mapping identity in list rows; exact identity-based diagnostic focus and stale-safe removal; explicit mapping command success/failure with post-commit refresh and structured error feedback | Source change committed as 7b6fa8a9ae24adbae4ceacc7ad8b5c5a70a59339; fetch-back/source review only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; CTL-07 remains implemented-unaccepted pending regression authoring and journey acceptance
+
+
+### 2026-12-19 — Selective Control history and ladder regression recovery (#1906)
+- Reconciled only the non-overlapping regression coverage against canonical #1696 head `de8252aa763fe296c9c9afc483f46806afb041b6`; contribution branch was based on `8ac5fee517a1ec594aefdb6ce1a6b417cd2d445e` and therefore was not merged wholesale.
+- Added Application history/persistence/rollback regressions and current project Undo/Redo toolbar regressions; extended ladder movement coverage for post-removal ordering, cross-rung identity/connection preservation with rollback, and stale destination/unknown component rejection.
+- No production code was changed. Regression source is authored only and remains unexecuted/unaccepted. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
