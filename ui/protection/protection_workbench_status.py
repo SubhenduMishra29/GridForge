@@ -39,7 +39,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             pending_count = int(runtime_status.get("pending_snapshot_count", 0))
             element_ids = tuple(runtime_status.get("element_ids", ()))
             state_messages = {
-                "NO_SAVED_RUNTIME_STATE": "No saved ANSI 24/32 timer state requires restoration.",
+                "NO_PENDING_RUNTIME_STATE": "No saved ANSI 24/32 timer state requires restoration.",,
                 "PENDING_AUTHENTICATED_ACQUISITION": "Waiting for authenticated acquisition samples. Protection evaluation remains gated until the saved timer state is restored or explicitly dispositioned.",
                 "RESTORED": "Saved Protection timer state restored against the authenticated live acquisition baseline.",
                 "REJECTED_INCOMPATIBLE_SNAPSHOT": "Saved timer state is incompatible with the active project/acquisition identity. Evaluation remains blocked; an independently authenticated operator disposition is required.",
