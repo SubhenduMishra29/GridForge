@@ -836,7 +836,7 @@ class MeasurementChannelService:
         first = publications[0].attestation
         frame_identity = (
             first.project_id, first.activation_generation, first.timestamp,
-            first.timestamp_domain, first.acquisition_frame_id, first.producer_clock_epoch,
+            first.timestamp_domain, first.acquisition_frame_id,
         )
         if first.acquisition_frame_id != acquisition_frame_id:
             raise ValueError("Measurement attestation frame identity does not match acquisition_frame_id.")
@@ -845,9 +845,9 @@ class MeasurementChannelService:
             if (
                 attestation.project_id, attestation.activation_generation,
                 attestation.timestamp, attestation.timestamp_domain,
-                attestation.acquisition_frame_id, attestation.producer_clock_epoch,
+                attestation.acquisition_frame_id,
             ) != frame_identity:
-                raise ValueError("All samples in a frame must share project, activation, timestamp, clock domain and frame ID.")
+                raise ValueError("All samples in a frame must share project, activation, timestamp, clock domain and frame ID; producer epochs are channel-specific.")
             if attestation.channel_id != item.channel_id:
                 raise PermissionError("Publication channel identity does not match its signed attestation.")
             if attestation.quality is not item.quality or attestation.available is not item.available:
@@ -871,6 +871,7 @@ class MeasurementChannelService:
                     channel.raw_value, channel.timestamp, channel.timestamp_domain,
                     channel.quality, channel.available, channel.sample_sequence,
                     channel.acquisition_frame_id, channel.producer_clock_epoch,
+                    self._authorized_epoch_transitions.get(channel.id),
                 )
             handler = self._sample_published_handler
             try:
@@ -888,7 +889,10 @@ class MeasurementChannelService:
                             channel.raw_value, channel.timestamp, channel.timestamp_domain,
                             channel.quality, channel.available, channel.sample_sequence,
                             channel.acquisition_frame_id, channel.producer_clock_epoch,
+                            authorized_transition,
                         ) = state
+                        if authorized_transition is not None:
+                            self._authorized_epoch_transitions[channel_id] = authorized_transition
                 raise
             finally:
                 self._sample_published_handler = handler
