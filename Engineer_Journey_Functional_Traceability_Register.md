@@ -2542,3 +2542,13 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Project name, optional ProjectContext revision/revision ID, dirty/save state and active workspace are refreshed from the composition-owned project/workspace adapters. No Core/Application state was moved into MainWindow.
 - Source-only fetch-back completed at PR head `86252e8c07717d20a34e3d21781ace5f908cc6a4`. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Visual and interaction acceptance remains pending.
 - Status: SH-01 PARTIAL; SH-02 PARTIAL; SH-03 PARTIAL. SH-04 through SH-12 remain open.
+
+
+### 2026-12-19 — SH-04 contextual toolbar and canonical action routing (PARTIAL)
+
+- Added a persistent contextual workspace toolbar in `ui/main_window.py`, generated from canonical immutable `ActionDefinition` metadata rather than a second presentation metadata catalogue.
+- Each toolbar action dispatches through the existing `UIActionRouter`; enabled and checked states are projected from its authoritative providers. Actions are filtered by active workspace. Workspace tool actions are selected by their declared `editor_type`, not by coincidentally matching tool IDs.
+- Wired SLD editing/navigation/history actions and editor-scoped Control, Protection and Studies tool actions from `main.py`. Existing editor shortcut ownership remains with the canonical shortcut host; toolbar buttons show shortcut hints without registering duplicate shortcuts.
+- Engineering-context updates trigger contextual action-state refresh. Action dispatch still rechecks enabled state at the router boundary.
+- Fetch-back source head: `6900782fd59038cf9f9309b1f77967fa33acc629`. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Status: SH-04 PARTIAL. Workspace-specific non-tool action coverage and visual/interaction acceptance remain open.
