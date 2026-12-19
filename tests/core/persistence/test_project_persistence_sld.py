@@ -3,6 +3,8 @@
 import pytest
 
 from core.application.project import ProjectContext
+from core.application.protection_runtime_state import ProtectionRuntimeIdentity, ProtectionRuntimeStateSnapshot
+from core.protection.project_configuration import ProtectionFunctionConfiguration, ProtectionProjectConfiguration
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
 from core.control.logic import LadderProgram
@@ -769,3 +771,57 @@ def test_project_duplication_rejects_existing_target_and_invalid_mode_without_to
         service.duplicate_project(source_path, tmp_path / "invalid.gridforge", mode="copy")
 
     assert (source_path / "project.json").read_bytes() == source_before
+
+
+def test_project_duplication_resets_source_bound_protection_runtime_state(tmp_path):
+    service = ProjectPersistenceService()
+    source_path = tmp_path / "source.gridforge"
+    clone_path = tmp_path / "clone.gridforge"
+    source_context = ProjectContext("PROJECT-001", "Source", None)
+
+    protection = ProtectionProjectConfiguration(source_context.project_id)
+    protection.add(ProtectionFunctionConfiguration(
+        element_id="PROTECTION-32",
+        relay_id="RELAY-32",
+        function_code="32",
+        settings={"generator_id": "GEN-001"},
+    ))
+    protection_snapshot = protection.create_snapshot(activation_generation=1)
+    runtime_state = ProtectionRuntimeStateSnapshot(
+        identity=ProtectionRuntimeIdentity(
+            project_id=source_context.project_id,
+            activation_generation=1,
+            configuration_revision=protection_snapshot.content_identity,
+            relay_id="RELAY-32",
+            element_id="PROTECTION-32",
+            function_code="32",
+            generator_id="GEN-001",
+        ),
+        timestamp_domain="simulation",
+        last_timestamp=1.0,
+        sample_sequences=(1,),
+        producer_clock_epochs=("epoch-1",),
+        pickup_started_at=0.5,
+        operated_latched=False,
+    )
+
+    service.save(
+        source_context,
+        _network(),
+        _sld().to_dict(),
+        source_path,
+        protection_configuration=protection_snapshot,
+        protection_runtime_state=(runtime_state.to_dict(),),
+    )
+    source_before = service.load(source_path)
+    assert source_before.protection_runtime_state == (runtime_state.to_dict(),)
+
+    cloned_context = service.duplicate_project(source_path, clone_path, mode="clone")
+    cloned = service.load(clone_path)
+    source_after = service.load(source_path)
+
+    assert cloned.context.project_id == cloned_context.project_id
+    assert cloned.protection_configuration is not None
+    assert cloned.protection_configuration.project_id == cloned_context.project_id
+    assert cloned.protection_runtime_state == ()
+    assert source_after.protection_runtime_state == (runtime_state.to_dict(),)

@@ -739,3 +739,16 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Inspector-authored interlocks persist source component ID and incarnation UUID in metadata. Application add/remove handlers validate the source identity; removal commands carry both expected fields.
 - Added tests/application/test_control_inspector_incarnation_guard.py for command identity and stale configuration/interlock rejection. Regression source only; not run.
 - CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE). Remaining acceptance: full component-family matrix, UI duplicate/fork workflow, broader project provenance audit, save/reopen, undo/redo, remaining delayed UI paths and authorized verification. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### CTL-06 follow-up — engineer-facing project clone/fork workflow (2026-12-19)
+- Added canonical Project Clone and Project Fork surface actions and routed both through the existing ProjectWorkspaceApplicationAdapter to Application.duplicate_project().
+- The workspace adapter accepts only a saved, clean active project package; it rejects an unsaved project or dirty workspace rather than copying stale persisted data. Duplication remains detached: it does not activate the duplicate or publish a project-workspace transition.
+- The composition root prompts for a destination package path, presents structured failure feedback, and confirms that the current project/workspace remains open. Both actions are disabled unless a saved clean project is active.
+- Added adapter-level regression source for delegation, dirty-state rejection and missing saved-project rejection. Tests were authored/fetched back only; no test, import, compilation, CI/workflow, startup, runtime, GUI or numerical checks were run.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full GUI journey, end-to-end project package provenance audit, save/reopen identity acceptance and authorized verification remain open.
+### CTL-06 provenance audit correction — Protection runtime state (2026-12-19)
+- Static source audit found that recursively rebinding `project_id` in a duplicated package is insufficient for `protection_runtime_state`: each timer snapshot also carries a configuration-content digest and acquisition/activation incarnation bound to the source project.
+- Clone/fork now omits `protection_runtime_state` while retaining and rebinding the Protection engineering configuration. This forces runtime timer state to be reinitialized in the new project and leaves the source package unchanged.
+- Added a persistence regression source that saves a valid ANSI 32 timer snapshot, duplicates the package, reloads the duplicate, and asserts the Protection configuration remains while runtime snapshots are absent and the source snapshot remains intact.
+- Source-only review/fetch-back. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- Status: PARTIAL — one identified project-bound runtime-state domain corrected. Full inventory of all project-owned identity/provenance domains and save/reopen acceptance remain OPEN.
