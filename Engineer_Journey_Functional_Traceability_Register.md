@@ -2604,3 +2604,11 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - ANSI 64 project configuration now rejects any physical `input_channel_ids` when its explicit derived `ResidualCurrentInputConfiguration` is present. This prevents an ambiguous mixed physical/derived source contract.
 - The regression for the valid derived-only contract and rejected mixed-input contract is authored but not executed. These are source-level implementation updates, not engineer-journey or relay acceptance.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-19 — project-scoped CT commissioning evidence foundation
+
+- Added immutable, strictly decoded CT commissioning evidence for ratio, polarity, secondary-winding resistance, burden and excitation observations, including instrument/calibration reference, operator, timestamp and reviewed disposition metadata.
+- Evidence mutations use an Application command with project activation-generation fencing, compare-and-swap snapshots and transaction undo registration. Project activation/rollback restores the previous evidence snapshot, and canonical project persistence saves/loads the records with project identity and duplicate-ID validation.
+- This is a record/persistence foundation only. It does not acquire commissioning measurements, validate a CT identity against the active instrument inventory, define manufacturer acceptance limits, provide an approval workflow/UI, or complete multi-CT commissioning.
+- Focused source tests were added but not executed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
