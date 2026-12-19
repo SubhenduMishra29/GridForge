@@ -22697,3 +22697,8 @@ Target: PR #1696 / ui-rebuild/engineering-workbench-foundation
 - Reconciled Madhuri PR #1899 selectively against the latest #1696 head rather than merging its stale/diverged branch. The canonical capability registry and Application placement path were already present; the defect was loss of concrete TON/TOF/TP and SR/RS variant identity in presentation constructors.
 - Updated `TimerItem` and `LatchItem` to retain the concrete `component_type`; `ControlCanvas.project()` and `create_semantic_preview()` now pass that exact variant for committed symbols and transient previews. This preserves canonical component identity without introducing a second registry or changing Core/Application semantics.
 - Added the focused source regression module from #1899. Tests remain authored but unexecuted. CTL-04 remains in progress pending engineer-journey acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-04 reconciliation disposition — 2026-12-19
+- PR #1899 was 25 commits behind/diverged from the then-current #1696 head, so its branch was not merged. Its two production-file changes, regression module and traceability scope were selectively reconciled into the canonical #1696 branch. The register now records CTL-04 as in progress, not accepted.
+- PR #1899 remains a stale contribution branch pending superseded disposition. The selective source integration is fetched back on #1696. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were performed.
