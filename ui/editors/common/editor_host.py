@@ -118,9 +118,16 @@ class EngineeringEditorHost(QWidget):
                 raise KeyError(f"Editor {editor_id!r} does not realize Region {resolved_region_id!r}.")
         if context is not None and callable(getattr(context, "with_updates", None)):
             context = context.with_updates(view_state=self._read_view_state(widget))
-        # Validate the complete candidate before touching the currently active
-        # editor. Invalid context/region requests must not tear down a healthy
-        # workspace as a side effect.
+        # Prepare the candidate while the current editor is still active.
+        # Configuration hooks may raise; they must not first switch the visible
+        # stack or discard the current editor's workspace context.
+        configure = getattr(widget, "apply_editor_definition", None)
+        if callable(configure) and context is not None and getattr(context, "editor", None) is not None:
+            configure(context.editor)
+        apply_context = getattr(widget, "set_editor_context", None)
+        if callable(apply_context):
+            apply_context(context)
+
         # Project-scoped canvas cleanup belongs to the committed
         # ProjectWorkspaceChanged projection handler. Editor activation can
         # still be part of a transition that later rolls back, so clearing
@@ -132,17 +139,14 @@ class EngineeringEditorHost(QWidget):
             deactivate = getattr(previous_widget, "deactivate_workspace", None)
             if callable(deactivate):
                 deactivate()
+
+        # Publish the visible editor and its identity only after candidate
+        # validation and preparation have completed successfully.
         self._stack.setCurrentWidget(widget)
-        configure = getattr(widget, "apply_editor_definition", None)
-        if callable(configure) and context is not None and getattr(context, "editor", None) is not None:
-            configure(context.editor)
         self._active_editor_id = editor_id
         self._active_area = area
         self._active_region_id = resolved_region_id
         self._editor_context = context
-        apply_context = getattr(widget, "set_editor_context", None)
-        if callable(apply_context):
-            apply_context(context)
 
     @staticmethod
     def _read_view_state(widget: QWidget) -> dict[str, object]:
