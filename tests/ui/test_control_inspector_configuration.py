@@ -14,12 +14,12 @@ _COMPONENTS = (
     ("set_coil", {}, ()),
     ("reset_coil", {}, ()),
     ("timer", {"mode": "ton", "preset": 1.0}, ("mode", "preset")),
-    ("ton_timer", {"preset": 1.0}, ("preset",)),
-    ("tof_timer", {"preset": 1.0}, ("preset",)),
-    ("tp_timer", {"preset": 1.0}, ("preset",)),
+    ("ton_timer", {"preset": 1.0}, ("mode", "preset")),
+    ("tof_timer", {"preset": 1.0}, ("mode", "preset")),
+    ("tp_timer", {"preset": 1.0}, ("mode", "preset")),
     ("latch", {"mode": "sr"}, ("mode",)),
-    ("sr_latch", {}, ()),
-    ("rs_latch", {}, ()),
+    ("sr_latch", {}, ("mode",)),
+    ("rs_latch", {}, ("mode",)),
     ("and_gate", {}, ()),
     ("or_gate", {}, ()),
     ("not_gate", {}, ()),
@@ -60,14 +60,17 @@ def test_inspector_editor_coverage_matches_every_canonical_capability():
     assert app is not None
 
 
-def test_timer_variant_editor_changes_only_preset_and_preserves_fixed_mode():
+def test_timer_editor_updates_mode_and_preset_through_canonical_timer_contract():
     app = QApplication.instance() or QApplication([])
     application = _application_with_components()
     inspector = _inspector(application, "ton_timer")
 
-    assert tuple(inspector._configuration_fields) == ("preset",)
+    assert tuple(inspector._configuration_fields) == ("mode", "preset")
+    mode_editor = inspector._configuration_fields["mode"][1]
     preset_editor = inspector._configuration_fields["preset"][1]
+    assert isinstance(mode_editor, QComboBox)
     assert isinstance(preset_editor, QLineEdit)
+    mode_editor.setCurrentText("tof")
     preset_editor.setText("2.5")
 
     inspector._apply_configuration()
@@ -76,8 +79,8 @@ def test_timer_variant_editor_changes_only_preset_and_preserves_fixed_mode():
         item for item in application.read_control().components
         if item.component_id == "component-ton_timer"
     )
-    assert component.configuration == {"preset": 2.5}
-    assert component.component_type == "ton_timer"
+    assert component.configuration == {"mode": "tof", "preset": 2.5}
+    assert component.component_type == "timer"
     assert app is not None
 
 
