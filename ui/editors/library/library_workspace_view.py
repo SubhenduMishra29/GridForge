@@ -534,25 +534,25 @@ class LibraryWorkspaceView(QWidget):
         field_specs = {
             "line": (
                 ("name", "Name", "text"),
-                ("resistance_ohm", "Positive-sequence resistance", "number"),
-                ("reactance_ohm", "Positive-sequence reactance", "number"),
-                ("shunt_susceptance_siemens", "Shunt susceptance", "number"),
-                ("zero_sequence_resistance_ohm", "Zero-sequence resistance", "number"),
-                ("zero_sequence_reactance_ohm", "Zero-sequence reactance", "number"),
-                ("rate_mva", "Continuous rating", "number"),
+                ("resistance_ohm", "Positive-sequence resistance (ohm)", "number"),
+                ("reactance_ohm", "Positive-sequence reactance (ohm)", "number"),
+                ("shunt_susceptance_siemens", "Shunt susceptance (S)", "number"),
+                ("zero_sequence_resistance_ohm", "Zero-sequence resistance (ohm)", "number"),
+                ("zero_sequence_reactance_ohm", "Zero-sequence reactance (ohm)", "number"),
+                ("rate_mva", "Continuous rating (MVA)", "number"),
             ),
             "cable": (
                 ("name", "Name", "text"),
-                ("length_km", "Length", "number"),
-                ("r1_ohm_per_km", "Positive-sequence resistance", "number"),
-                ("x1_ohm_per_km", "Positive-sequence reactance", "number"),
-                ("b1_us_per_km", "Positive-sequence charging susceptance", "number"),
-                ("r0_ohm_per_km", "Zero-sequence resistance", "number"),
-                ("x0_ohm_per_km", "Zero-sequence reactance", "number"),
-                ("b0_us_per_km", "Zero-sequence charging susceptance", "number"),
-                ("rated_voltage_kv", "Rated voltage", "number"),
-                ("rated_current_a", "Rated current / ampacity", "number"),
-                ("thermal_limit_mva", "Thermal limit", "number"),
+                ("length_km", "Length (km)", "number"),
+                ("r1_ohm_per_km", "Positive-sequence resistance (ohm/km)", "number"),
+                ("x1_ohm_per_km", "Positive-sequence reactance (ohm/km)", "number"),
+                ("b1_us_per_km", "Positive-sequence charging susceptance (uS/km)", "number"),
+                ("r0_ohm_per_km", "Zero-sequence resistance (ohm/km)", "number"),
+                ("x0_ohm_per_km", "Zero-sequence reactance (ohm/km)", "number"),
+                ("b0_us_per_km", "Zero-sequence charging susceptance (uS/km)", "number"),
+                ("rated_voltage_kv", "Rated voltage (kV)", "number"),
+                ("rated_current_a", "Rated current / ampacity (A)", "number"),
+                ("thermal_limit_mva", "Thermal limit (MVA)", "number"),
                 ("conductor_count", "Conductor count", "integer"),
             ),
         }
@@ -566,6 +566,17 @@ class LibraryWorkspaceView(QWidget):
         for field_name, label, _kind in specs:
             editor = QLineEdit(self._branch_editor)
             current = attributes.get(field_name)
+            if current is None:
+                read_alias = {
+                    "r1_ohm_per_km": "r1",
+                    "x1_ohm_per_km": "x1",
+                    "b1_us_per_km": "b1",
+                    "r0_ohm_per_km": "r0",
+                    "x0_ohm_per_km": "x0",
+                    "b0_us_per_km": "b0",
+                }.get(field_name)
+                if read_alias is not None:
+                    current = attributes.get(read_alias)
             editor.setText("" if current is None else str(current))
             editor.setObjectName(f"BranchEngineering_{field_name}")
             self._branch_editor_form.addRow(label, editor)
