@@ -526,6 +526,36 @@ class ControlWorkspace(QWidget):
         )
 
     def _present_cycle_result(self, result: Any) -> None:
+        # Runtime generation fences program edits and resets; project activation
+        # identity is an independent fence for a Future completed after a project
+        # switch (including a switch back to a reused project identifier).
+        try:
+            lifecycle = self._application.project_lifecycle
+            context = lifecycle.context
+            active_project_id = (
+                str(context.project_id)
+                if lifecycle.state == "ACTIVE" and lifecycle.has_project and context is not None
+                else None
+            )
+            active_generation = int(lifecycle.activation_generation)
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            active_project_id = None
+            active_generation = -1
+        result_project_id = getattr(result, "project_id", None)
+        result_activation_generation = getattr(result, "activation_generation", None)
+        if (
+            active_project_id is None
+            or result_project_id is None
+            or str(result_project_id) != active_project_id
+            or isinstance(result_activation_generation, bool)
+            or not isinstance(result_activation_generation, int)
+            or result_activation_generation != active_generation
+        ):
+            self._reset_execution_presentation()
+            self._status.set_status(
+                "Discarded a stale Control cycle result from a previous project activation."
+            )
+            return
         if getattr(result, "control_runtime_generation", None) != self._application.control_runtime_generation:
             self._reset_execution_presentation()
             self._status.set_status(
