@@ -3147,3 +3147,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### SH-06 — selected Study Result and transient presentation activation scope (2026-12-19)
 - Live result selection requires the result project ID and activation generation to match the active Application lifecycle. Transient presentation publication repeats the activation/provenance check after its read. Mismatched or superseded data is withheld; SLD result overlay is cleared. Code present — unverified; no runtime/GUI acceptance claimed.
+
+
+### SH-06 — Reports workspace activation-scoped projections (2026-12-19)
+- Reports refresh now fences multi-read live/transient/archive inventories by one active project activation. Archive verification checks activation and report project identity; historical transient inspection and execution comparison recheck activation before publishing. Code present — unverified; no runtime/GUI acceptance claimed.
