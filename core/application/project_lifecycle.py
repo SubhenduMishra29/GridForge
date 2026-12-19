@@ -118,6 +118,7 @@ class ProjectLifecycleService:
             ("project_state_activator", project_state_activator),
             ("project_state_validator", project_state_validator),
             ("presentation_activator", presentation_activator),
+            ("project_duplicator", project_duplicator),
         ):
             if callback is not None and not callable(callback):
                 raise TypeError(f"{name} must be callable.")
