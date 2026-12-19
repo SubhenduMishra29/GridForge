@@ -144,6 +144,7 @@ class ShellPlugin:
         self._status_widget: Optional[QWidget] = None
         self._header_widget: Optional[QWidget] = None
         self._engineering_context_store: Any = None
+        self._engineering_context_subscribed = False
         self._engineering_context_label: Optional[QLabel] = None
         self._workspace_switcher: Optional[QComboBox] = None
 
@@ -375,10 +376,12 @@ class ShellPlugin:
         store = self._engineering_context_store
         if store is None:
             return
-        unsubscribe = getattr(store, "unsubscribe", None)
-        if not callable(unsubscribe):
-            raise RuntimeError("Engineering context store does not expose unsubscribe().")
-        unsubscribe(self._refresh_engineering_context_label)
+        if self._engineering_context_subscribed:
+            unsubscribe = getattr(store, "unsubscribe", None)
+            if not callable(unsubscribe):
+                raise RuntimeError("Engineering context store does not expose unsubscribe().")
+            unsubscribe(self._refresh_engineering_context_label)
+            self._engineering_context_subscribed = False
         self._engineering_context_store = None
 
     def _compensate_initialization(
@@ -651,6 +654,7 @@ class ShellPlugin:
         self._engineering_context_store = context_store
         if context_store is not None and callable(getattr(context_store, "subscribe", None)):
             context_store.subscribe(self._refresh_engineering_context_label)
+            self._engineering_context_subscribed = True
 
         context_label = QLabel(self._format_engineering_context(), header)
         context_label.setObjectName("GridForgeEngineeringContext")
