@@ -378,29 +378,38 @@ class ControlApplicationService:
 
     def insert_rung(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         """Insert one rung and preserve the prior order as one undoable command."""
-        rung_id = str(payload["rung_id"]).strip()
-        target_order = int(payload["order"])
+        rung_id = payload.get("rung_id")
+        target_order = payload.get("order")
+        enabled = payload.get("enabled", True)
+        if not isinstance(rung_id, str) or not rung_id.strip():
+            raise ValueError("rung_id must be a non-empty string.")
+        rung_id = rung_id.strip()
+        if isinstance(target_order, bool) or not isinstance(target_order, int):
+            raise TypeError("order must be an integer.")
+        if not isinstance(enabled, bool):
+            raise TypeError("enabled must be a boolean.")
         previous = tuple((rung.rung_id, int(rung.order)) for rung in self.program.rungs())
         if target_order < 0 or target_order > len(previous):
             raise ValueError(
                 f"Rung insertion order {target_order} is outside 0 through {len(previous)}."
             )
+
+        def restore_previous_order() -> None:
+            for previous_id, previous_order in sorted(previous, key=lambda item: item[1]):
+                self.program.move_rung(previous_id, order=previous_order)
+
         append_order = max((order for _identity, order in previous), default=-1) + 1
-        rung = self.program.add_rung(
-            rung_id,
-            order=append_order,
-            enabled=bool(payload.get("enabled", True)),
-        )
+        self.program.add_rung(rung_id, order=append_order, enabled=enabled)
         try:
             self.program.move_rung(rung_id, order=target_order)
         except Exception:
             self.program.remove_rung(rung_id)
+            restore_previous_order()
             raise
 
         def undo() -> None:
             self.program.remove_rung(rung_id)
-            for previous_id, previous_order in sorted(previous, key=lambda item: item[1]):
-                self.program.move_rung(previous_id, order=previous_order)
+            restore_previous_order()
 
         transaction.record_undo(undo)
         return ApplicationResult.success_result(
