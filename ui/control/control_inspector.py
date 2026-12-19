@@ -21,6 +21,7 @@ from core.application.commands.control_commands import (
     AddControlActionBinding,
     AddControlInterlock,
     RemoveControlInterlock,
+    RemoveControlActionBinding,
     UpdateControlComponent,
     SetControlSignalMapping,
 )
@@ -72,6 +73,10 @@ class ControlInspector(QWidget):
         self._signal_inputs = QListWidget(self)
         self._signal_inputs.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self._signal_actions = QListWidget(self)
+        self._remove_action_binding_button = QPushButton("Remove Selected Action Binding", self)
+        self._remove_action_binding_button.clicked.connect(
+            lambda _checked=False: self._remove_action_binding()
+        )
         self._signal_bindings = QListWidget(self)
         self._signal_status = QLabel("Signal mapping: select a source, Control input and action binding.", self)
         self._wiring_provenance = QListWidget(self)
@@ -112,6 +117,7 @@ class ControlInspector(QWidget):
         root.addWidget(self._signal_inputs)
         root.addWidget(QLabel("Control action / interlock destination", self))
         root.addWidget(self._signal_actions)
+        root.addWidget(self._remove_action_binding_button)
         root.addWidget(QLabel("Project engineering signal bindings", self))
         root.addWidget(self._signal_bindings)
         root.addWidget(self._add_signal_binding_button)
@@ -146,6 +152,7 @@ class ControlInspector(QWidget):
         self._set_enabled(False)
         self._apply.setEnabled(False)
         self._remove_interlock_button.setEnabled(False)
+        self._remove_action_binding_button.setEnabled(False)
         self._add_signal_binding_button.setEnabled(False)
         self._remove_signal_binding_button.setEnabled(False)
 
@@ -516,6 +523,71 @@ class ControlInspector(QWidget):
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._signal_status.setText(f"Action binding rejected: {type(exc).__name__}: {exc}")
 
+    def _remove_action_binding(self) -> None:
+        selected = self._signal_actions.currentItem()
+        if selected is None:
+            self._signal_status.setText("Select a Control action binding to remove.")
+            return
+        binding_id = selected.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(binding_id, str) or not binding_id.strip():
+            self._signal_status.setText("Action-binding removal rejected: selected identity is invalid.")
+            return
+        try:
+            read_model = self._application.read_control()
+            binding = next(
+                (
+                    item for item in read_model.action_bindings
+                    if str(item.control_id) == binding_id
+                    and str(item.source_component_id) == str(self._selected_id)
+                ),
+                None,
+            )
+            if binding is None:
+                self._refresh_signal_mapping_lists(read_model, next(
+                    (
+                        item for item in read_model.components
+                        if item.component_id == self._selected_id
+                    ),
+                    None,
+                ))
+                raise ValueError(
+                    "Selected action binding is stale or belongs to another component; "
+                    "the Inspector projection was refreshed."
+                )
+            mapping = self._application.control_signal_mapping or ControlSignalMapping()
+            dependent = tuple(
+                item for item in mapping.bindings
+                if item.destination.control_id == binding_id
+            )
+            if dependent:
+                raise ValueError(
+                    "Action binding still has "
+                    f"{len(dependent)} engineering signal mapping(s). "
+                    "Remove those mappings first, then retry action-binding removal."
+                )
+            result = self._application.execute(
+                RemoveControlActionBinding(binding_id=binding_id)
+            )
+            if not getattr(result, "success", False):
+                raise RuntimeError(
+                    getattr(result, "message", "Application rejected action-binding removal.")
+                )
+            refreshed = self._application.read_control()
+            component = next(
+                (
+                    item for item in refreshed.components
+                    if item.component_id == self._selected_id
+                ),
+                None,
+            )
+            self._refresh_signal_mapping_lists(refreshed, component)
+            self._refresh_interlock_choices(refreshed)
+            self._signal_status.setText(f"Removed Control action binding {binding_id}.")
+        except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._signal_status.setText(
+                f"Action-binding removal rejected: {type(exc).__name__}: {exc}"
+            )
+
     def _create_interlock(self) -> None:
         if self._selected_id is None:
             return
@@ -672,6 +744,7 @@ class ControlInspector(QWidget):
         self._signal_inputs.clear()
         self._signal_actions.clear()
         self._signal_bindings.clear()
+        self._remove_action_binding_button.setEnabled(False)
         try:
             network = self._application.read_network()
             for element in network.elements:
@@ -739,6 +812,7 @@ class ControlInspector(QWidget):
             self._signal_actions.item(self._signal_actions.count() - 1).setData(
                 Qt.ItemDataRole.UserRole, str(action.control_id)
             )
+        self._remove_action_binding_button.setEnabled(self._signal_actions.count() > 0)
         for index, binding in enumerate(mapping.bindings):
             self._signal_bindings.addItem(
                 f"{binding.source.element_type}:{binding.source.object_id}.{binding.source.signal} → "
