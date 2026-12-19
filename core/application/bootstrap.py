@@ -231,6 +231,8 @@ def create_application(
         raise ValueError("network is required.")
     if synchronism_bypass_provider is not None and not callable(synchronism_bypass_provider):
         raise TypeError("synchronism_bypass_provider must be callable when supplied.")
+    if protection_runtime_disposition_verifier is not None and not callable(protection_runtime_disposition_verifier):
+        raise TypeError("protection_runtime_disposition_verifier must be callable when supplied.")
 
     initial_context = ProjectContext(project_id=str(uuid4()), name="Untitled Project", path=None)
     # The protection service may resolve the active Network for its own
@@ -2254,6 +2256,7 @@ def recover_application(
         measurement_source_verifier=measurement_source_verifier,
         measurement_solver_result_verifier=measurement_solver_result_verifier,
         producer_epoch_transition_verifier=producer_epoch_transition_verifier,
+        protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
         measurement_clock=measurement_clock,
         measurement_clock_domain=measurement_clock_domain,
         max_measurement_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
