@@ -187,6 +187,23 @@ class MainWindow(QMainWindow):
         for candidate_id, action in self._workspace_actions.items():
             action.setChecked(candidate_id == workspace_id)
 
+    def set_workspace_navigation_enabled(
+        self,
+        workspace_id: str,
+        enabled: bool,
+        *,
+        reason: str | None = None,
+    ) -> None:
+        """Enable only workspaces with a concrete registered activation route."""
+        action = self._workspace_actions.get(workspace_id)
+        if action is None:
+            raise KeyError(f"Unknown workspace navigation ID: {workspace_id!r}")
+        action.setEnabled(bool(enabled))
+        if reason:
+            action.setToolTip(reason)
+        elif enabled:
+            action.setToolTip(f"Open the {action.text()} workspace")
+
     def refresh_engineering_chrome(
         self,
         *,
