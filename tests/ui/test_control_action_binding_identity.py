@@ -39,12 +39,13 @@ class _Status:
 
 class _Application:
     def __init__(self, component=None, elements=(), interlocks=(),
-                 action_bindings=(), channels=()):
+                 action_bindings=(), channels=(), mapping=None):
         self.component = component
         self.elements = tuple(elements)
         self.interlocks = tuple(interlocks)
         self.action_bindings = tuple(action_bindings)
         self.channels = tuple(channels)
+        self.mapping = mapping
         self.commands = []
 
     def read_control(self):
@@ -63,7 +64,7 @@ class _Application:
 
     @property
     def control_signal_mapping(self):
-        return None
+        return self.mapping
 
     def execute(self, command):
         self.commands.append(command)
@@ -211,6 +212,8 @@ def _mapping_inspector(application, *, input_type="bool", source_domain="measure
         _signal_actions=_List(action),
         _signal_status=_Status(),
         _application=application,
+        _selected_id="logic-1",
+        _refresh_signal_mapping_lists=lambda *_args: None,
     )
 
 
@@ -271,3 +274,93 @@ def test_signal_mapping_rejects_changed_measurement_channel_contract_before_disp
 
     assert application.commands == []
     assert "signal type, phase or unit changed" in inspector._signal_status.value
+
+
+
+def _mapping_types():
+    from core.application.control_signal_mapping import (
+        ControlSignalBinding, ControlSignalDestination, ControlSignalMapping,
+        ControlSignalSource,
+    )
+    return ControlSignalBinding, ControlSignalDestination, ControlSignalMapping, ControlSignalSource
+
+
+def _existing_mapping(*, control_id="action-1", source_id="channel-old"):
+    Binding, Destination, Mapping, Source = _mapping_types()
+    return Mapping(bindings=(Binding(
+        source=Source(
+            domain="measurement", element_type="instrument", object_id=source_id,
+            signal="IA", expected_type=float,
+        ),
+        destination=Destination(
+            control_id=control_id, component_id="logic-1", input_name="PERMIT",
+            expected_signal_types=("VOLTAGE",), expected_phases=("A",), accepted_units=("V",),
+        ),
+    ),))
+
+
+def test_signal_mapping_replacement_reports_exact_destination_and_action():
+    application = _Application(
+        component=_component(),
+        elements=(_equipment(),),
+        action_bindings=(_action_binding(),),
+        mapping=_existing_mapping(source_id="channel-old"),
+    )
+    inspector = _mapping_inspector(application)
+
+    ControlInspector._add_signal_binding(inspector)
+
+    assert len(application.commands) == 1
+    assert "Replaced the existing source mapping for logic-1.PERMIT" in inspector._signal_status.value
+    assert "action action-1" in inspector._signal_status.value
+
+
+def test_signal_mapping_exact_duplicate_is_idempotent():
+    Binding, Destination, Mapping, Source = _mapping_types()
+    exact = Mapping(bindings=(Binding(
+        source=Source(
+            domain="measurement", element_type="instrument", object_id="channel-1",
+            signal="IA", expected_type=bool,
+        ),
+        destination=Destination(
+            control_id="action-1", component_id="logic-1", input_name="PERMIT",
+            expected_signal_types=("VOLTAGE",), expected_phases=("A",), accepted_units=("V",),
+        ),
+    ),))
+    application = _Application(
+        component=_component(),
+        elements=(_equipment(),),
+        action_bindings=(_action_binding(),),
+        mapping=exact,
+    )
+    inspector = _mapping_inspector(application)
+
+    ControlInspector._add_signal_binding(inspector)
+
+    assert application.commands == []
+    assert "exact engineering signal mapping" in inspector._signal_status.value
+
+
+def test_signal_mapping_replacement_preserves_required_old_interlock_dependency():
+    old_action = SimpleNamespace(
+        control_id="action-old", source_component_id="logic-1",
+        target_type="breaker", target_id="breaker-1", action="trip",
+        interlock_id="interlock-old",
+    )
+    interlock = SimpleNamespace(
+        interlock_id="interlock-old", required_inputs=("PERMIT",),
+    )
+    application = _Application(
+        component=_component(),
+        elements=(_equipment(),),
+        interlocks=(interlock,),
+        action_bindings=(old_action, _action_binding()),
+        mapping=_existing_mapping(control_id="action-old"),
+    )
+    inspector = _mapping_inspector(application, action_id="action-1")
+
+    ControlInspector._add_signal_binding(inspector)
+
+    assert application.commands == []
+    assert "required by interlock interlock-old" in inspector._signal_status.value
+    assert "Reconfigure that interlock" in inspector._signal_status.value
