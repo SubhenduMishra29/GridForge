@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from core.application.commands.control_commands import RemoveControlComponent
+from core.application.commands.control_commands import RemoveControlComponent, RemoveLadderRung
+from ui.control.control_workspace import ControlWorkspace
 from ui.control.control_tool_palette import ControlToolDescriptor
 from ui.control.ladder.ladder_interaction import LadderInteraction
 
@@ -137,3 +138,44 @@ def test_ladder_component_removal_dispatches_application_command_and_clears_tool
     assert command.payload["component_id"] == "component-1"
     assert interaction.active_tool is None
     assert canvas.cleared >= 2
+
+
+
+class _WorkspaceHarness:
+    def __init__(self, *, selected_rung, rungs):
+        self.messages = []
+        self.commands = []
+        self.cleared = []
+        self._interaction = SimpleNamespace(
+            selected_rung_id=selected_rung,
+            _select_rung=lambda value: self.cleared.append(value),
+        )
+        self._status = SimpleNamespace(set_status=self.messages.append)
+        self._application = SimpleNamespace(
+            read_control=lambda: SimpleNamespace(rungs=tuple(rungs)),
+        )
+        self._execute_control_command = self.commands.append
+
+
+def test_workspace_rung_removal_revalidates_selection_before_application_dispatch():
+    rung = SimpleNamespace(rung_id="rung-1")
+    workspace = _WorkspaceHarness(selected_rung="rung-1", rungs=(rung,))
+
+    ControlWorkspace._remove_rung(workspace)
+
+    assert len(workspace.commands) == 1
+    assert isinstance(workspace.commands[0], RemoveLadderRung)
+    assert workspace.commands[0].payload["rung_id"] == "rung-1"
+    assert workspace.cleared == []
+
+
+def test_workspace_rung_removal_clears_stale_selection_without_dispatch():
+    workspace = _WorkspaceHarness(selected_rung="rung-removed", rungs=())
+
+    ControlWorkspace._remove_rung(workspace)
+
+    assert workspace.commands == []
+    assert workspace.cleared == [None]
+    assert workspace.messages == [
+        "The selected rung is no longer in the active project."
+    ]
