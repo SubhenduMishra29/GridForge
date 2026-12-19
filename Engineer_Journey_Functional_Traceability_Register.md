@@ -3212,3 +3212,7 @@ Refined ControlWorkspace scheduler gating: an active paused scheduler remains re
 
 ### Stale scheduled-Future drain refinement — 2026-12-19
 The scheduler activation-race path now requests Application-owned cancellation and continues polling until the retained Future is collected; stale successful results are ignored without clearing replacement-project output. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### ControlCanvas project-close snapshot cleanup — 2026-12-19
+`ControlCanvas.reset_scene()` now clears its authoritative UI read-model reference and transient preview references after resetting graphics. This prevents stale project read data from surviving the corrected ProjectClosed projection path. Added source regression coverage. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
