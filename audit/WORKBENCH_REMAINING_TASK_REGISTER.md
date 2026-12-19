@@ -1047,3 +1047,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added regression source proving a failed navigation-observer detach is retried while successful teardown steps are not repeated.
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime teardown acceptance.
 
+### SH-06 follow-up — ProtectionWorkspace observer and child teardown retry (2026-12-19)
+- Static inspection found ProtectionWorkspace.dispose() marked the workspace disposed before teardown, then unsubscribed Application events and disposed child owners sequentially. One failed unsubscribe aborted all later cleanup, while the early disposed guard prevented retry.
+- Added a retained labeled cleanup queue. Every cleanup step is attempted; successful steps are removed, failed steps remain for the next dispose() call. The workspace rejects new event work immediately but is not considered fully disposed until pending cleanup is empty.
+- Application subscription ownership is removed individually only after successful unsubscribe. Constructor rollback now preserves both initialization and compensation failures in a BaseExceptionGroup.
+- Added regression source for one failed event unsubscribe, completion of other teardown steps, and retrying only the failed operation.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime acceptance.
+
