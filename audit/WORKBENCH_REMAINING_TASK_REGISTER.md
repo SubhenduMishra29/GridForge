@@ -1041,3 +1041,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added regression source for partial acquisition rollback and failed-unsubscribe retry in both SLD owners.
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime lifecycle acceptance.
 
+### SH-06 follow-up — retryable CanvasComposition disposal (2026-12-19)
+- Static inspection found CanvasComposition.dispose() logged cleanup failures but then unconditionally marked the composition disposed and discarded the failed operation list. A failed observer/resource release therefore had no retry path.
+- Reworked disposal to retain only failed labeled cleanup operations. Successful steps are not repeated on a subsequent dispose(); the composition is marked disposed and detached from its surface only after every owned cleanup succeeds.
+- Added regression source proving a failed navigation-observer detach is retried while successful teardown steps are not repeated.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime teardown acceptance.
+
