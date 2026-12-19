@@ -9,6 +9,12 @@
 from __future__ import annotations
 
 from .application import Application
+
+from .protection_audit_checkpoint import (
+    ProtectionAuditCheckpointSigner,
+    ProtectionAuditCheckpointRepository,
+    ProtectionAuditCheckpointService,
+)
 from .ct_transient_commands import CTTransientModelApplicationService
 from .power_flow_exchange import (
     PowerFlowExchangeCompositionError,
