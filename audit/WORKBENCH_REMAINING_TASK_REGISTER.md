@@ -166,7 +166,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ## Tranche 7 — Libraries, Reports and commercial integration
 - [ ] LIB-01 Complete equipment/model libraries and searchable catalog navigation.
 - [ ] LIB-02 Complete library editors, validation, versioning and project-scoped model references.
-- [ ] LIB-03 Complete line/cable electrical data editors and manufacturer/nameplate data lifecycle.
+- [ ] LIB-03 Complete line/cable electrical data editors and manufacturer/nameplate data lifecycle. **PARTIAL —** added project-scoped Line/Cable engineering data editing through the Libraries → Project Equipment surface, canonical Application update preparation and immutable commands; manufacturer/model/serial/nameplate provenance, configuration versioning and full lifecycle acceptance remain open.
 - [ ] LIB-04 Complete transformer, generator, motor, instrument and protection model editors with explicit units and commissioning state.
 - [ ] REP-01 Complete unified Reports workspace and report catalog.
 - [ ] REP-02 Complete report generation for SLD, Control, Protection and Studies.
@@ -828,3 +828,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Expanded Model Library inspection to show the existing canonical CreationDefinition and EngineeringParameterDefinition contract, including validation, mappings, terminal/topology/conditional requirements and placement flags. Shared definitions remain read-only; project creation/editing retains ToolManager/Application/Inspector authority.
 - Corrected Project Equipment navigation index handling, cleared provider rows on each refresh to prevent duplicates, and connected provider-row selection to its details projection.
 - PR #1925 was not merged wholesale because the branch is stale by four commits after the current #1696 head advanced. Contribution test changes were not copied or executed per tests-later instruction. Dynamic provider registration refresh and interactive acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### LIB-03 — Line/Cable project engineering editor (2026-12-19)
+- Added editable Line and Cable engineering fields to the canonical Libraries → Project Equipment surface. The editor exposes explicit units and the current positive-/zero-sequence electrical parameters, ratings and cable length/conductor data.
+- Updates are submitted as typed engineering intents through Application.prepare_engineering_update(), validated against the canonical creation schema and executed as immutable Application commands. The UI does not mutate Core objects or shared catalogue definitions.
+- Project identity and activation-generation scope are captured at selection and revalidated immediately before commit. Missing/ambiguous targets fail closed; editor state is cleared on project-scope changes.
+- Cable read-model aliases (r1/x1/b1 and r0/x0/b0) are translated to the canonical Application update field names. Zero-sequence R/X must be entered as a pair.
+- Status: PARTIAL / SOURCE ONLY. Manufacturer/model/serial/asset-register identity, nameplate/test evidence provenance, versioned model references, explicit clearing of optional sequence data, and interactive/save-reopen acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
