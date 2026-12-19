@@ -2859,3 +2859,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added disconnect gesture coverage for exact canonical connection identity and stale canvas identity rejection before `DisconnectControlSignals` dispatch.
 - The generated component-family port matrix is already present on the latest canonical #1696 head. Existing Application source regressions separately cover disconnect undo/redo and complete Control save/reopen preservation of connection identities and Control configuration.
 - Evidence status: regression source authored and statically fetched back; no tests or GUI interaction were executed. CTL-06 remains IN PROGRESS / UNACCEPTED. Remove/re-add component incarnation identity and full interactive, undo/redo and persistence acceptance remain open.
+
+### CTL-07 continuation — stale-safe interlock removal preflight (2026-12-19)
+- Control Inspector interlock removal now re-reads the active Application Control read model and resolves the exact selected interlock identity before dispatch. A stale/missing selection refreshes the list and rejects without issuing a command.
+- The Inspector identifies action bindings that still reference the selected interlock and explains the required reconfiguration/removal instead of relying on a generic Application rejection. Application configuration validation remains authoritative and is still invoked for the actual removal.
+- This closes a stale-selection and dependency-guidance gap only; it does not add cascading deletion or weaken the existing reference invariant. Source-only implementation; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
