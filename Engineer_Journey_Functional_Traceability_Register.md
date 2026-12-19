@@ -2848,3 +2848,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added source regressions for component/connection/rung/empty-canvas selection transitions, component removal through `RemoveControlComponent`, valid rung removal dispatch, and stale rung removal without dispatch.
 - CTL-03 remains IN PROGRESS / UNACCEPTED. Existing layout, insert/reorder and navigation source coverage is retained; full engineer-journey acceptance and authorized verification remain outstanding.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-06 typed-port matrix regression — 2026-12-19
+- Added generated component-family output/input compatibility regression comparing UI `LadderInteraction._validate_connection()` against Core `LogicEngine.connect()` using canonical capability factories and actual signal definitions. Coverage is authored only, not executed; CTL-06 remains implemented-unaccepted pending authorized verification and engineer-journey acceptance.
