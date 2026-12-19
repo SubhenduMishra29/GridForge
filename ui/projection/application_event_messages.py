@@ -58,11 +58,13 @@ class ApplicationEventMessagesProjection:
         if self._activation_generation_provider is None:
             return None
         value = self._activation_generation_provider()
-        try:
-            generation = int(value)
-        except (TypeError, ValueError):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or value < 1
+        ):
             return None
-        return generation if generation > 0 else None
+        return value
 
     def _clear_project_messages(self) -> None:
         self._messages.clear()
@@ -79,9 +81,11 @@ class ApplicationEventMessagesProjection:
         current_generation = self._read_active_generation()
         event_project_id = payload.get("project_id")
         event_generation = payload.get("activation_generation")
-        try:
-            event_generation = int(event_generation) if event_generation is not None else None
-        except (TypeError, ValueError):
+        if event_generation is not None and (
+            isinstance(event_generation, bool)
+            or not isinstance(event_generation, int)
+            or event_generation < 1
+        ):
             return
 
         if isinstance(event, ProjectClosed):
@@ -94,12 +98,15 @@ class ApplicationEventMessagesProjection:
             self._active_generation = None
             return
         if isinstance(event, ProjectLoaded):
-            resolved_project_id = (
-                event_project_id.strip()
-                if isinstance(event_project_id, str) and event_project_id.strip()
-                else current_project_id
-            )
-            resolved_generation = event_generation if event_generation is not None else current_generation
+            # ProjectLoaded is a scoped lifecycle fact, not a hint. Do not
+            # infer missing provenance from the currently active project: a
+            # delayed or legacy notification must not reset another activation.
+            if not isinstance(event_project_id, str) or not event_project_id.strip():
+                return
+            if event_generation is None:
+                return
+            resolved_project_id = event_project_id.strip()
+            resolved_generation = event_generation
             # Ignore an out-of-order activation notification. The live
             # Application lifecycle, not queued event order, is authoritative.
             if (
