@@ -3155,3 +3155,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### SH-06 — Study Cases archive projections activation fence (2026-12-19)
 - Archive history/integrity refresh, search, comparison and selection now recheck active project scope before publishing. Historical records are retained across activations of the same project, while cross-project records and stale transient presentations are withheld. Code present — unverified; no runtime/GUI acceptance claimed.
+
+
+### SH-06 — Element Explorer inventory activation fence (2026-12-19)
+- Element List projection now stages live network rows and publishes only if the same active project activation remains current. Explicit event provenance is checked; stale close events cannot clear a newer project's inventory; no-project state clears rows. Code present — unverified; no runtime/GUI acceptance claimed.
