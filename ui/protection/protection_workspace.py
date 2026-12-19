@@ -49,6 +49,21 @@ from .protection_measurement_binding_editor import ProtectionMeasurementBindingE
 from .protection_workbench_status import ProtectionDiagnosticsPanel, ProtectionStatusPanel
 
 
+def _active_protection_project_scope(application: Any) -> tuple[str, int] | None:
+    """Capture the active project identity for a Protection read projection."""
+    try:
+        lifecycle = application.project_lifecycle
+        context = lifecycle.context
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None:
+            return None
+        generation = int(lifecycle.activation_generation)
+        if generation <= 0:
+            return None
+        return str(context.project_id), generation
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        return None
+
+
 class ProtectionGraphicsNode(QGraphicsRectItem):
     """Selectable presentation node carrying canonical identity plus presentation role."""
 
@@ -116,11 +131,18 @@ class ProtectionGraphicsSurface(QGraphicsView):
         self._scene.clear()
         self._nodes.clear()
         self._preview_line = None
+        project_scope = _active_protection_project_scope(self._application)
+        if project_scope is None:
+            self._draw_message("No active project; Protection canvas is unavailable.")
+            return
         try:
             protection = self._application.read_protection()
             configurations = self._application.read_protection_function_configurations()
         except RuntimeError:
             self._draw_message("Protection read boundary unavailable.")
+            return
+        if _active_protection_project_scope(self._application) != project_scope:
+            self._draw_message("Project activation changed during refresh; Protection canvas withheld.")
             return
 
         configuration_by_relay: dict[str, list[Any]] = {}
@@ -525,11 +547,24 @@ class ProtectionExplorer(QListWidget):
         self._refreshing = True
         self.blockSignals(True)
         self.clear()
+        project_scope = _active_protection_project_scope(self._application)
+        if project_scope is None:
+            self.addItem("No active Protection project")
+            self.setCurrentRow(-1)
+            self.blockSignals(False)
+            self._refreshing = False
+            return
         try:
             protection = self._application.read_protection()
             configurations = self._application.read_protection_function_configurations()
         except (RuntimeError, AttributeError):
             self.addItem("No active Protection project")
+            self.setCurrentRow(-1)
+            self.blockSignals(False)
+            self._refreshing = False
+            return
+        if _active_protection_project_scope(self._application) != project_scope:
+            self.addItem("Project activation changed; Protection inventory withheld.")
             self.setCurrentRow(-1)
             self.blockSignals(False)
             self._refreshing = False
@@ -1406,11 +1441,20 @@ class ProtectionInspector(QGroupBox):
             self._update_locate_wiring_state()
             return
         object_id = str(selected[0])
+        project_scope = _active_protection_project_scope(self._application)
+        if project_scope is None:
+            self._label.setText("No active project; Protection details are unavailable.")
+            self._update_locate_wiring_state()
+            return
         try:
             protection = self._application.read_protection()
             configurations = self._application.read_protection_function_configurations()
         except RuntimeError:
             self._label.setText("Protection read boundary unavailable.")
+            self._update_locate_wiring_state()
+            return
+        if _active_protection_project_scope(self._application) != project_scope:
+            self._label.setText("Project activation changed during refresh; Protection details withheld.")
             self._update_locate_wiring_state()
             return
         relay_id = object_id.split(":", 1)[0]
