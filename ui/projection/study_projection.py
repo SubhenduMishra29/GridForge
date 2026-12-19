@@ -987,22 +987,36 @@ class StudyProjection:
                 self._show_empty_result()
 
     def _refresh_archive_projection(self) -> None:
-        """Refresh durable execution history and integrity after an archive write."""
+        """Refresh archive history only while one active project remains current."""
+        project_scope = _active_study_project_scope(self._application)
         archive_reader = getattr(self._application, "read_archived_study_results", None)
         archive_setter = getattr(self._panel, "set_archived_results", None)
-        if callable(archive_reader) and callable(archive_setter):
-            try:
-                archive_setter(tuple(archive_reader()))
-            except Exception:
-                _LOGGER.exception("Archived Study Result history refresh failed")
         verification_setter = getattr(self._panel, "set_archive_verification", None)
         verification_reader = getattr(self._application, "verify_archived_study_results", None)
-        if callable(verification_setter) and callable(verification_reader):
-            try:
-                verification_setter(verification_reader())
-            except Exception as exc:
-                _LOGGER.exception("Archived Study Result integrity verification failed")
-                verification_setter(None, error=str(exc))
+        records = None
+        report = None
+        try:
+            if project_scope is not None and callable(archive_reader):
+                records = tuple(archive_reader())
+            if project_scope is not None and callable(verification_reader):
+                report = verification_reader()
+        except Exception as exc:
+            _LOGGER.exception("Archived Study Result history/integrity refresh failed")
+            if _active_study_project_scope(self._application) == project_scope:
+                if callable(archive_setter):
+                    archive_setter(())
+                if callable(verification_setter):
+                    verification_setter(None, error=str(exc))
+            return
+        if project_scope is None or _active_study_project_scope(self._application) != project_scope:
+            return
+        if records is not None and callable(archive_setter):
+            archive_setter(tuple(record for record in records if str(getattr(record, "project_id", "")) == project_scope[0]))
+        if report is not None and callable(verification_setter):
+            if str(getattr(report, "project_id", "")) == project_scope[0]:
+                verification_setter(report)
+            else:
+                verification_setter(None, error="Archive verification belongs to another project.")
 
     def _refresh_all_results(self) -> None:
         """Reload Study Cases only when every read belongs to one activation."""
@@ -1100,16 +1114,22 @@ class StudyProjection:
         self._notify_results_changed()
 
     def search_archived_results(self, query: str) -> None:
-        """Apply the Study Cases panel's text filter to durable execution history."""
+        """Search archive history without publishing across project activations."""
+        project_scope = _active_study_project_scope(self._application)
         reader = getattr(self._application, "read_archived_study_results", None)
         setter = getattr(self._panel, "set_archived_results", None)
-        if not callable(reader) or not callable(setter):
+        if project_scope is None or not callable(reader) or not callable(setter):
             return
         try:
-            setter(tuple(reader(search=str(query))))
+            records = tuple(reader(search=str(query)))
         except Exception:
             _LOGGER.exception("Archived Study Result search failed")
-            setter(())
+            if _active_study_project_scope(self._application) == project_scope:
+                setter(())
+            return
+        if _active_study_project_scope(self._application) != project_scope:
+            return
+        setter(tuple(record for record in records if str(getattr(record, "project_id", "")) == project_scope[0]))
 
     def compare_archived_results(self, record_ids: tuple[UUID, ...]) -> None:
         """Render a provenance-aware comparison of exactly two archive records."""
@@ -1118,6 +1138,11 @@ class StudyProjection:
                 "Study Result Comparison",
                 ("Select exactly two archived executions, then choose Compare Selected Executions.",),
             )
+            self._notify_result_changed(None)
+            return
+        project_scope = _active_study_project_scope(self._application)
+        if project_scope is None:
+            self._set_result_details("Study Result Comparison", ("No active project; archive comparison was withheld.",))
             self._notify_result_changed(None)
             return
         compare = getattr(self._application, "compare_archived_study_results", None)
@@ -1130,6 +1155,10 @@ class StudyProjection:
         except Exception:
             _LOGGER.exception("Archived Study Result comparison failed")
             self._set_result_details("Study Result Comparison", ("The selected executions could not be compared.",))
+            self._notify_result_changed(None)
+            return
+        if _active_study_project_scope(self._application) != project_scope:
+            self._set_result_details("Study Result Comparison", ("Project activation changed; archive comparison was withheld.",))
             self._notify_result_changed(None)
             return
         lines = [
@@ -1241,6 +1270,9 @@ class StudyProjection:
 
     def select_archived_result(self, record_id: UUID | None) -> bool:
         """Inspect a durable execution without projecting it as live SLD data."""
+        project_scope = _active_study_project_scope(self._application)
+        if project_scope is None:
+            return False
         if record_id is None:
             export_setter = getattr(self._panel, "set_export_result", None)
             if callable(export_setter):
@@ -1262,6 +1294,13 @@ class StudyProjection:
             self._notify_result_changed(None)
             return False
 
+        if (
+            _active_study_project_scope(self._application) != project_scope
+            or str(getattr(record, "project_id", "")) != project_scope[0]
+        ):
+            self._set_result_details("Archived Study Result", ("The selected archive record belongs to another project or superseded activation; it was withheld.",))
+            self._notify_result_changed(None)
+            return False
         export_setter = getattr(self._panel, "set_export_result", None)
         if callable(export_setter):
             export_setter(record)
@@ -1277,7 +1316,14 @@ class StudyProjection:
                 except Exception:
                     _LOGGER.exception("Archived transient result presentation could not be loaded")
                     presentation = None
-                if presentation is not None:
+                if (
+                    _active_study_project_scope(self._application) == project_scope
+                    and presentation is not None
+                    and bool(getattr(presentation, "historical", False))
+                    and str(getattr(presentation, "project_id", "")) == project_scope[0]
+                    and str(getattr(presentation, "record_id", "")) == str(record_id)
+                    and str(getattr(presentation, "study_id", "")) == str(getattr(record, "study_id", ""))
+                ):
                     setter(presentation)
                     self._notify_result_changed(None)
                     return True
