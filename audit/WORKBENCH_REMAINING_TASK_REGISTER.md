@@ -1069,3 +1069,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added regression coverage for retrying only failed operations and updated the existing lifecycle failure expectations for aggregate errors.
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. No imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending runtime lifecycle acceptance.
 
+
+### Workspace transition rollback — selective Panda #1936 reconciliation (2026-12-19)
+- Reconciled the workspace transition/identity contribution against the current preference-aware #1696 sources. The editor-host transactional preparation and active-identity invalidation logic was already present; no duplicate replacement was made there.
+- Added a shared WorkspaceController realization/commit boundary for activate, activate_default, apply_layout and reset. A manager commit failure now restores the prior realized layout/workspace, persisted presentation preferences, focused Area and maximized Area.
+- Hardened WorkspaceRealizer failure recovery: restore focus/maximize state, clear metadata when the host cannot be restored, and always clear metadata after explicit deactivation even if host teardown raises.
+- Consolidated canonical visible-region resolution for main-Area activation and focus_area.
+- **Disposition: SOURCE RECONCILED — VERIFICATION REQUIRED.** Fetch-back only; no tests/imports/compile/CI/startup/runtime/GUI checks were run. SH-06 remains PARTIAL.
