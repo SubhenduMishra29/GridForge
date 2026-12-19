@@ -905,7 +905,7 @@ The toolbar is a fast-access row of commands. A tool button changes the active i
 
 # 21. Equipment Library — equipment-by-equipment guide
 
-The Equipment Library is a searchable catalogue. The dedicated Libraries workspace also provides a Model Library for the canonical engineering creation/model schemas attached to equipment definitions, plus Project Models read from the Application network read model. Select a project model to hand its stable identity to the canonical SLD Properties Inspector; do not edit the shared type definition or bypass Application commands.\n\nThe current standard tool factory registry includes the equipment tool identifiers listed below. The actual entries shown to the operator depend on the equipment catalogue and the current Application composition. If a type is absent, do not assume that it can be created by typing its internal identifier.
+The Equipment Library is a searchable catalogue. The dedicated Libraries workspace also provides a Model Library for the canonical engineering creation/model schemas attached to equipment definitions, plus a Project Equipment inventory read from the Application network read model. Select a project model to hand its stable identity to the canonical SLD Properties Inspector; do not edit the shared type definition or bypass Application commands.\n\nThe current standard tool factory registry includes the equipment tool identifiers listed below. The actual entries shown to the operator depend on the equipment catalogue and the current Application composition. If a type is absent, do not assume that it can be created by typing its internal identifier.
 
 ## 21.1 Search and select an equipment type
 
