@@ -22,6 +22,7 @@ from core.application.events import (
     InstrumentationWiringChanged,
     ProjectClosed,
     ProjectLoaded,
+    ProjectTransitionFailed,
 )
 from core.application.control_events import (
     ControlComponentCreated,
@@ -44,6 +45,7 @@ HistoryRefresh = Callable[[], None]
 StateRefresh = Callable[[], None]
 ProjectReset = Callable[[], None]
 RuntimeReset = Callable[[], None]
+ExecutionStateRefresh = Callable[[], None]
 
 _CONTROL_EVENTS = (
     ControlComponentCreated,
@@ -82,6 +84,7 @@ class ControlUpdateCoordinator:
         state_refresh: StateRefresh | None = None,
         project_reset: ProjectReset | None = None,
         runtime_reset: RuntimeReset | None = None,
+        execution_state_refresh: ExecutionStateRefresh | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -105,6 +108,7 @@ class ControlUpdateCoordinator:
         self._state_refresh = state_refresh or (lambda: None)
         self._project_reset = project_reset or (lambda: None)
         self._runtime_reset = runtime_reset or (lambda: None)
+        self._execution_state_refresh = execution_state_refresh or (lambda: None)
 
     def _capture_project_activation(self) -> tuple[str | None, int]:
         """Capture the active project identity used to fence a Control projection."""
@@ -171,6 +175,32 @@ class ControlUpdateCoordinator:
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent")
         activation = self._capture_project_activation()
+        if isinstance(event, ProjectTransitionFailed):
+            payload = getattr(event, "payload", {})
+            rollback_complete = (
+                payload.get("rollback_complete")
+                if hasattr(payload, "get")
+                else None
+            )
+            lifecycle_state = getattr(
+                getattr(self._application, "project_lifecycle", None),
+                "state",
+                None,
+            )
+            if rollback_complete is True:
+                if not self._event_matches_project_activation(event, activation):
+                    return
+                self._history_refresh()
+                self._state_refresh()
+                self._execution_state_refresh()
+                return
+            if rollback_complete is False and lifecycle_state == "ROLLBACK_FAILED":
+                self._history_refresh()
+                self._state_refresh()
+                self._project_reset()
+                self._runtime_reset()
+                self._reset_canvas()
+            return
         if not self._event_matches_project_activation(event, activation):
             return
         self._history_refresh()
@@ -228,7 +258,8 @@ class ControlUpdateCoordinator:
         self._state_refresh = lambda: None
         self._project_reset = lambda: None
         self._runtime_reset = lambda: None
+        self._execution_state_refresh = lambda: None
         self._canvas = None
 
 
-__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh", "ProjectReset", "RuntimeReset"]
+__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh", "ProjectReset", "RuntimeReset", "ExecutionStateRefresh"]
