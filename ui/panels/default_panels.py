@@ -569,6 +569,7 @@ class PropertiesPanelWidget(QWidget):
         self._engineering_editor = EngineeringParameterEditor(application)
         self._transformer_configuration_editor.bind_application(application)
         self._ct_secondary_channel_editor.bind_application(application)
+        self._ct_transient_model_editor.bind_application(application)
         self._ct_secondary_channel_editor.set_target(self.logical_panel.target)
         self._voltage_transformer_secondary_circuit_panel.bind_application(application)
         self._phase_domain_conductor_panel.bind_application(application)
