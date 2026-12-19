@@ -40,6 +40,8 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("project.save", "Save Project", "Save the active project.", shortcut="Ctrl+S", category="file"),
     ActionDefinition("project.save_as", "Save Project As…", "Save the active project to a new path.", shortcut="Ctrl+Shift+S", category="file"),
     ActionDefinition("project.close", "Close Project", "Close the active project.", shortcut="Ctrl+W", category="file"),
+    ActionDefinition("project.clone", "Clone Project…", "Create a detached copy preserving Control component incarnation identity.", category="file"),
+    ActionDefinition("project.fork", "Fork Project…", "Create an independent project with remapped Control component incarnation identities.", category="file"),
     ActionDefinition("application.exit", "Exit", "Exit GridForge.", shortcut="Alt+F4", category="file"),
     ActionDefinition("edit.select_all", "Select All", "Select all visible objects.", shortcut="Ctrl+A", category="edit", scope="sld", metadata={"editor_type": "sld"}),
     ActionDefinition("edit.cut", "Cut", "Copy and remove the selection.", shortcut="Ctrl+X", category="edit", scope="sld", metadata={"editor_type": "sld"}),
