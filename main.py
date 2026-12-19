@@ -53,7 +53,6 @@ from ui.lifecycle.project_close_controller import ProjectCloseController
 from ui.main_window import MainWindow
 from ui.panels.panel_presentation_bridge import PanelPresentationBridge
 from ui.panels.messages_panel import MessagesPanelWidget
-from ui.panels.messages_panel import MessagesPanelWidget
 from ui.plugins.plugin_context import PluginContext
 from ui.styling.style_manager import StyleManager
 from ui.plugins.plugin_manager import PluginManager
@@ -2250,9 +2249,11 @@ def _build_application_impl(
 
     properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
     # Preserve transient tool/status feedback in the persistent engineering diagnostics region.
-    controller.status_message_reported.connect(
-        lambda message: (messages_panel.append_message(f"Engineering feedback: {message}"), library_messages_panel.append_message(f"Engineering feedback: {message}"))
-    )
+    def _report_engineering_feedback(message: str) -> None:
+        messages_panel.append_message(f"Engineering feedback: {message}")
+        library_messages_panel.append_message(f"Engineering feedback: {message}")
+
+    controller.status_message_reported.connect(_report_engineering_feedback)
 
     def _report_action_failure(action_id: str, error: Exception) -> None:
         """Surface routed UI/Application failures in the persistent Messages panel."""
