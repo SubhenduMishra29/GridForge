@@ -1150,9 +1150,9 @@ class LogicEngine:
             dependency.source_component
         )
 
-        self._validate_component_exists(
-            dependency.target_component
-        )
+        self._validate_component_exists(dependency.target_component)
+        if dependency.source_component_instance_id != self.component_instance_id(dependency.source_component) or dependency.target_component_instance_id != self.component_instance_id(dependency.target_component):
+            raise LogicDependencyError("Stale Control dependency: component incarnation identity has changed.")
 
         if dependency not in (
             self._explicit_dependencies
@@ -1905,13 +1905,12 @@ class LogicEngine:
         self,
         connection: LogicConnection,
     ) -> None:
-        source = self.get(
-            connection.source_component
-        )
-
-        target = self.get(
-            connection.target_component
-        )
+        source = self.get(connection.source_component)
+        target = self.get(connection.target_component)
+        if connection.source_component_instance_id != self.component_instance_id(connection.source_component):
+            raise LogicConnectionError("Stale Control connection source component incarnation.")
+        if connection.target_component_instance_id != self.component_instance_id(connection.target_component):
+            raise LogicConnectionError("Stale Control connection target component incarnation.")
 
         if (
             connection.source_output
@@ -2000,12 +1999,10 @@ class LogicEngine:
 
         for connection in self._connections:
             dependency = LogicDependency(
-                source_component=(
-                    connection.source_component
-                ),
-                target_component=(
-                    connection.target_component
-                ),
+                source_component=connection.source_component,
+                target_component=connection.target_component,
+                source_component_instance_id=connection.source_component_instance_id,
+                target_component_instance_id=connection.target_component_instance_id,
             )
 
             if dependency in seen:
