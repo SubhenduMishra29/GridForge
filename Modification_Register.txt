@@ -22745,3 +22745,12 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 - Reconciled only the non-overlapping regression coverage against canonical #1696 head `de8252aa763fe296c9c9afc483f46806afb041b6`; contribution branch was based on `8ac5fee517a1ec594aefdb6ce1a6b417cd2d445e` and therefore was not merged wholesale.
 - Added Application history/persistence/rollback regressions and current project Undo/Redo toolbar regressions; extended ladder movement coverage for post-removal ordering, cross-rung identity/connection preservation with rollback, and stale destination/unknown component rejection.
 - No production code was changed. Regression source is authored only and remains unexecuted/unaccepted. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+
+### CTL-03 selection/removal journey follow-up — 2026-12-19
+- Corrected the rung-selection branch in `LadderInteraction.select_at()` to clear the previous component selection through the canonical SelectionManager before projecting rung selection. This prevents a stale component Inspector focus after a rung-background selection.
+- Hardened `ControlWorkspace._remove_rung()`: re-read the active Control model before dispatch, fail closed when the project is unavailable or the selected rung no longer exists, clear stale rung selection, and dispatch `RemoveLadderRung` only for a current rung identity.
+- Added source regressions for component/connection/rung/empty-canvas selection transitions, component removal through `RemoveControlComponent`, valid rung removal dispatch, and stale rung removal without dispatch.
+- CTL-03 remains IN PROGRESS / UNACCEPTED. Existing layout, insert/reorder and navigation source coverage is retained; full engineer-journey acceptance and authorized verification remain outstanding.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
