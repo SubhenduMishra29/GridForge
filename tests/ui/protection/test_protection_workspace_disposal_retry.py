@@ -49,8 +49,9 @@ def test_protection_workspace_retries_failed_observer_without_repeating_successf
     workspace._application = SimpleNamespace(event_bus=bus)
     workspace._subscriptions = list(bus.subscriptions)
 
+    navigator_unbind = operation("navigator_unbind")
     workspace._inspector = SimpleNamespace(
-        bind_instrumentation_navigator=operation("navigator_unbind"),
+        bind_instrumentation_navigator=lambda navigator: navigator_unbind(),
         dispose=operation("inspector_dispose"),
     )
     workspace._explorer = SimpleNamespace(dispose=operation("explorer_dispose"))
