@@ -415,6 +415,28 @@ class ProjectPersistenceService:
         # to the source project revision namespace. Rebind the case to the
         # new project initial revision rather than carrying stale freshness
         # provenance across the project identity boundary.
+        # Pending DraftNetwork content is authored project work, but its
+        # activation_generation is a runtime fence and validation_state is a
+        # cached projection of the source Core Network. Rebase every document
+        # snapshot to the new project's initial activation and force validation
+        # to be recomputed against the duplicated Network.
+        draft_collection = duplicated.get("draft_networks")
+        if draft_collection is not None:
+            if not isinstance(draft_collection, dict):
+                raise ProjectPersistenceError("Duplicated DraftNetworkCollection must be a canonical object.")
+            draft_documents = draft_collection.get("documents")
+            if not isinstance(draft_documents, list):
+                raise ProjectPersistenceError("Duplicated DraftNetworkCollection documents must be an array.")
+            draft_collection["activation_generation"] = 1
+            for entry in draft_documents:
+                if not isinstance(entry, dict):
+                    raise ProjectPersistenceError("Duplicated DraftNetworkCollection entries must be objects.")
+                draft_network = entry.get("draft_network")
+                if not isinstance(draft_network, dict):
+                    raise ProjectPersistenceError("Duplicated DraftNetwork entry must contain a canonical snapshot.")
+                draft_network["activation_generation"] = 1
+                draft_network["validation_state"] = {}
+
         for study_case in duplicated.get("study_cases", ()):
             if not isinstance(study_case, dict):
                 raise ProjectPersistenceError("Duplicated Study Cases must be canonical objects.")
