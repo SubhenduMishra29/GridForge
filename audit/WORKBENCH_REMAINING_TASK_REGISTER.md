@@ -746,3 +746,9 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - The composition root prompts for a destination package path, presents structured failure feedback, and confirms that the current project/workspace remains open. Both actions are disabled unless a saved clean project is active.
 - Added adapter-level regression source for delegation, dirty-state rejection and missing saved-project rejection. Tests were authored/fetched back only; no test, import, compilation, CI/workflow, startup, runtime, GUI or numerical checks were run.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full GUI journey, end-to-end project package provenance audit, save/reopen identity acceptance and authorized verification remain open.
+### CTL-06 provenance audit correction — Protection runtime state (2026-12-19)
+- Static source audit found that recursively rebinding `project_id` in a duplicated package is insufficient for `protection_runtime_state`: each timer snapshot also carries a configuration-content digest and acquisition/activation incarnation bound to the source project.
+- Clone/fork now omits `protection_runtime_state` while retaining and rebinding the Protection engineering configuration. This forces runtime timer state to be reinitialized in the new project and leaves the source package unchanged.
+- Added a persistence regression source that saves a valid ANSI 32 timer snapshot, duplicates the package, reloads the duplicate, and asserts the Protection configuration remains while runtime snapshots are absent and the source snapshot remains intact.
+- Source-only review/fetch-back. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- Status: PARTIAL — one identified project-bound runtime-state domain corrected. Full inventory of all project-owned identity/provenance domains and save/reopen acceptance remain OPEN.
