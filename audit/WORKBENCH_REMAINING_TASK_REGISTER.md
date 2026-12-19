@@ -933,3 +933,8 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 
 ### SH-06 follow-up — Project Hierarchy activation and workspace snapshot fence (2026-12-19)
 - `ui/projection/project_hierarchy_projection.py`: capture active Application project ID and activation generation before projecting workspace hierarchy; reject explicit lifecycle-event provenance mismatch; reject workspace snapshots for another project; recheck project activation and adapter snapshot identity after network read before publishing. A delayed ProjectClosed event cannot clear a newly active project's hierarchy; no-active-project state clears the hierarchy. Source-only correction; SH-06 remains PARTIAL.
+
+
+### SH-06 follow-up — Selection and validation projection activation fences (2026-12-19)
+- `ui/projection/selection_projection_coordinator.py`: scope each refresh to active project ID + activation generation; reject explicit stale event provenance; prevent delayed ProjectClosed from clearing a newer project's selection; guard Properties clear/target publication after reads against activation changes.
+- `ui/projection/validation_projection.py`: scope validation reads and diagnostic target publication to active project activation; reject stale explicit event provenance; delayed ProjectClosed cannot clear newer project diagnostics. Source-level correction only; SH-06 remains PARTIAL.
