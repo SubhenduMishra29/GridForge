@@ -833,6 +833,56 @@ def _build_application_impl(
             return getter(str(selected_id))
         return None
 
+    def _search_equipment(query: str) -> tuple[dict[str, str], ...]:
+        """Search the active project's Application network read model."""
+        normalized = " ".join(str(query).casefold().split())
+        if not normalized or gridforge_application.project_lifecycle.context is None:
+            return ()
+        try:
+            network = gridforge_application.read_network()
+        except (RuntimeError, ValueError, TypeError):
+            return ()
+        matches: list[dict[str, str]] = []
+        for element in getattr(network, "elements", ()):
+            labels = getattr(element, "labels", {})
+            name = labels.get("name") if hasattr(labels, "get") else None
+            if not isinstance(name, str) or not name.strip():
+                name = str(getattr(element, "element_type", "Equipment"))
+            equipment_id = str(getattr(element, "object_id", "")).strip()
+            element_type = str(getattr(element, "element_type", "Equipment")).strip()
+            corpus = f"{name} {equipment_id} {element_type}".casefold()
+            if equipment_id and all(term in corpus for term in normalized.split()):
+                matches.append({
+                    "id": equipment_id,
+                    "name": name.strip(),
+                    "type": element_type,
+                })
+        return tuple(sorted(matches, key=lambda row: (row["name"].casefold(), row["id"])))
+
+    def _navigate_to_equipment(equipment_id: str) -> None:
+        """Navigate to the SLD and select an exact active-project equipment ID."""
+        element = _find_network_element(equipment_id)
+        if element is None:
+            messages_panel.append_message(
+                f"Equipment search result is no longer available: {equipment_id}"
+            )
+            return
+        _activate_workspace(SLD_WORKSPACE_ID, "sld")
+        canvas_composition.selection_manager.select_single(
+            equipment_id,
+            domain=canvas_composition.selection_manager.NODE,
+        )
+        workspace_surface_host.set_region_visible(SLD_WORKSPACE_ID, "explorer", True)
+        canvas_composition.refresh_active_document()
+
+    def _open_command_palette() -> None:
+        CommandPaletteDialog(
+            action_router,
+            parent=window,
+            equipment_search=_search_equipment,
+            on_equipment_selected=_navigate_to_equipment,
+        ).exec()
+
     def _find_network_element(selected_id: object) -> object | None:
         try:
             network = gridforge_application.read_network()
@@ -1488,7 +1538,7 @@ def _build_application_impl(
         "study.cases": _show_study_cases,
         "protection.panel": lambda: _activate_workspace(PROTECTION_WORKSPACE_ID, "protection"),
         "control.panel": lambda: _activate_workspace(CONTROL_WORKSPACE_ID, "control"),
-        "help.command_palette": lambda: CommandPaletteDialog(action_router, parent=window).exec(),
+        "help.command_palette": _open_command_palette,
         "help.getting_started": lambda: GettingStartedDialog(action_router, parent=window).exec(),
         "help.about": lambda: QMessageBox.information(window, "About GridForge", "GridForge V2 — power-system engineering platform."),
     })
