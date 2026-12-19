@@ -3159,3 +3159,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### SH-06 — Element Explorer inventory activation fence (2026-12-19)
 - Element List projection now stages live network rows and publishes only if the same active project activation remains current. Explicit event provenance is checked; stale close events cannot clear a newer project's inventory; no-project state clears rows. Code present — unverified; no runtime/GUI acceptance claimed.
+
+
+### SH-06 — Project Hierarchy activation-scoped projection (2026-12-19)
+- Project Explorer hierarchy now publishes only when its workspace snapshot belongs to the active Application project and the same activation remains current after network reads. Delayed ProjectClosed events cannot erase a newer project's hierarchy; inactive project state clears it. Code present — unverified; no runtime/GUI acceptance claimed.
