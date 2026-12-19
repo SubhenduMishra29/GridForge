@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from typing import Any
+from threading import get_ident
 
 from core.application.events import InstrumentationWiringChanged, ProjectClosed, ProjectLoaded, ProjectTransitionFailed
 from core.model.instrument_wiring import (
@@ -15,7 +16,7 @@ from core.model.instrument_wiring import (
 )
 from ui.core.qt import (
     QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QVBoxLayout, QWidget, QPainter, QColor, QPen,
+    QMessageBox, QPushButton, QVBoxLayout, QWidget, QPainter, QColor, QPen, Qt, Signal,
 )
 
 
@@ -538,6 +539,8 @@ class PTCVTSecondarySchematic(QWidget):
 class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
     """Create and update canonical PT/CVT secondary circuits for one selected unit."""
 
+    _queued_application_event = Signal(object)
+
     _FIELDS = (
         ("a_route", "A physical carrier route (ordered)"),
         ("b_route", "B physical carrier route (ordered)"),
@@ -554,6 +557,11 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("PT/CVT Physical Secondary Circuits", parent)
         self.setObjectName("VoltageTransformerSecondaryCircuitPanel")
+        self._owner_thread_id = get_ident()
+        self._queued_application_event.connect(
+            self._apply_queued_application_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._application: Any | None = None
         self._target_id: str | None = None
         self._target_kind: str | None = None
@@ -755,7 +763,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         )
 
     def _handle_wiring_changed(self, event: InstrumentationWiringChanged) -> None:
-        """Ignore stale generations; invalidate and refresh only the active project projection."""
+        """Queue worker notifications and refresh only the active project projection."""
+        if get_ident() != self._owner_thread_id:
+            self._queued_application_event.emit(event)
+            return
         scope = self._active_wiring_scope()
         event_scope = (
             event.payload.get("project_id"),
@@ -769,8 +780,39 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         )
         self._refresh()
 
+    def _apply_queued_application_event(self, event: object) -> None:
+        if isinstance(event, InstrumentationWiringChanged):
+            self._handle_wiring_changed(event)
+        elif isinstance(event, (ProjectLoaded, ProjectClosed, ProjectTransitionFailed)):
+            self._handle_project_lifecycle_changed(event)
+
     def _handle_project_lifecycle_changed(self, event: Any) -> None:
-        """Reset project-scoped Inspector identities at activation and close boundaries."""
+        """Queue lifecycle notifications and reject superseded project transitions."""
+        if get_ident() != self._owner_thread_id:
+            self._queued_application_event.emit(event)
+            return
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
+        current_project_id = getattr(context, "project_id", None)
+        current_generation = getattr(lifecycle, "activation_generation", None)
+        payload = getattr(event, "payload", {}) or {}
+        if isinstance(event, ProjectLoaded):
+            scope = self._active_wiring_scope()
+            if (
+                scope is None
+                or payload.get("project_id") != scope[0]
+                or payload.get("activation_generation") != scope[1]
+            ):
+                return
+        elif isinstance(event, ProjectClosed):
+            if self._active_wiring_scope() is not None:
+                return
+        elif isinstance(event, ProjectTransitionFailed):
+            if (
+                payload.get("project_id") != current_project_id
+                or payload.get("activation_generation") != current_generation
+            ):
+                return
         if isinstance(event, ProjectTransitionFailed):
             self._capture_pending_record_identity()
         else:
