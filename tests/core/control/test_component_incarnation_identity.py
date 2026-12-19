@@ -160,3 +160,63 @@ def test_action_binding_configuration_rejects_stale_source_incarnation() -> None
     )
     with pytest.raises(ValueError, match="stale component incarnation"):
         ControlConfiguration(project_id="PROJECT-1", program=program, action_bindings=(binding,))
+
+
+
+def test_control_schema_v2_round_trip_preserves_connection_and_dependency_identities() -> None:
+    program = _two_component_program()
+    source_id = program.engine.component_instance_id("C-1")
+    target_id = program.engine.component_instance_id("C-2")
+    program.engine.connect(
+        "C-1", "OUT", "C-2", "IN",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+    program.engine.add_dependency(
+        "C-1", "C-2",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+    restored = ControlConfiguration.from_dict(
+        ControlConfiguration(project_id="PROJECT-1", program=program).to_dict()
+    )
+    connection = restored.program.connections()[0]
+    dependency = restored.program.engine.explicit_dependencies()[0]
+    assert (connection.source_component_instance_id, connection.target_component_instance_id) == (source_id, target_id)
+    assert (dependency.source_component_instance_id, dependency.target_component_instance_id) == (source_id, target_id)
+
+
+def test_control_schema_v2_rejects_connection_without_incarnation_identity() -> None:
+    program = _two_component_program()
+    program.engine.connect("C-1", "OUT", "C-2", "IN")
+    payload = ControlConfiguration(project_id="PROJECT-1", program=program).to_dict()
+    payload["program"]["connections"][0].pop("source_component_instance_id")
+    with pytest.raises(ValueError, match="connection is missing component incarnation identity"):
+        ControlConfiguration.from_dict(payload)
+
+
+def test_control_schema_v2_rejects_dependency_without_incarnation_identity() -> None:
+    program = _two_component_program()
+    program.engine.add_dependency("C-1", "C-2")
+    payload = ControlConfiguration(project_id="PROJECT-1", program=program).to_dict()
+    payload["program"]["dependencies"][0].pop("target_component_instance_id")
+    with pytest.raises(ValueError, match="dependency is missing component incarnation identity"):
+        ControlConfiguration.from_dict(payload)
+
+
+def test_control_schema_v2_rejects_action_binding_without_incarnation_identity() -> None:
+    program = _program_with_component()
+    binding = {
+        "control_id": "ACTION-1",
+        "source_component": "C-1",
+        "source_output": "OUT",
+        "target_equipment_id": "BRK-1",
+        "action_type": "trip",
+        "reason": "identity regression",
+        "target_equipment_type": "breaker",
+        "interlock_id": None,
+    }
+    payload = ControlConfiguration(project_id="PROJECT-1", program=program).to_dict()
+    payload["action_bindings"] = [binding]
+    with pytest.raises(ValueError, match="action binding is missing source component incarnation identity"):
+        ControlConfiguration.from_dict(payload)
