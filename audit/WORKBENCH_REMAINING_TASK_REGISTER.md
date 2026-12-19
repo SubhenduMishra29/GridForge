@@ -898,3 +898,8 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - ProtectionGraphicsSurface, ProtectionExplorer and ProtectionInspector now capture the active project ID and activation generation before reading relay/configuration read models, then recheck the same scope before building or publishing their projections.
 - The canvas clears stale scene state and withholds rendering on a missing/changed activation. Explorer restores its signal/refresh guard state on a scope change; Inspector withholds details and wiring navigation state.
 - SH-06 remains PARTIAL: other Protection subpanels and plugin consumers plus project-transition GUI acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — Protection TCC and coordination-study projection fence (2026-12-19)
+- ProtectionTCCPanel now captures active project ID and activation generation before reading relay/TCC models and rechecks before publishing curve tables, chart series and summary text. A project switch during either read withholds the stale projection.
+- ProtectionCoordinationStudyPanel now captures activation before the Application study-result read, uses that captured scope for result filtering, and rechecks before publishing rows/summary/plot. Read failures from superseded activations cannot overwrite the replacement project's panel.
+- SH-06 remains PARTIAL: remaining Protection measurement-binding editor command callbacks and other plugin consumers still require lifecycle audit, followed by project-transition GUI acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
