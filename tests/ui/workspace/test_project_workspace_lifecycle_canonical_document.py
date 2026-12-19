@@ -188,3 +188,75 @@ def test_removing_active_document_clears_view_when_next_document_has_no_view():
     assert lifecycle.document.document_id == "document-B"
     assert lifecycle.active_view is None
     assert lifecycle.state.view_id is None
+
+
+def test_replacing_inactive_document_preserves_active_document_and_view():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    active = SLDDocument("active-document", project_id="project-1", name="Active")
+    inactive = SLDDocument("inactive-document", project_id="project-1", name="Inactive")
+    lifecycle.new_project(Project(project_id="project-1", name="GridForge Project"), document=active)
+    lifecycle.add_view(ViewRecord("active-view", active.document_id))
+    lifecycle.add_view(ViewRecord("inactive-view", inactive.document_id))
+    lifecycle.create_document(
+        "sld", name="Inactive", document_id=inactive.document_id,
+        factory=lambda *_: inactive,
+    )
+    lifecycle.views.activate("active-view")
+
+    replacement = SLDDocument(
+        "inactive-document", project_id="project-1", name="Inactive replacement"
+    )
+    lifecycle.replace_document(replacement)
+
+    assert lifecycle.documents.get("inactive-document") is replacement
+    assert lifecycle.document is active
+    assert lifecycle.active_view is not None
+    assert lifecycle.active_view.view_id == "active-view"
+
+
+def test_replacing_active_document_preserves_its_active_view():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    active = SLDDocument("active-document", project_id="project-1", name="Active")
+    lifecycle.new_project(Project(project_id="project-1", name="GridForge Project"), document=active)
+    lifecycle.add_view(ViewRecord("active-view", active.document_id))
+    replacement = SLDDocument(
+        "active-document", project_id="project-1", name="Active replacement"
+    )
+
+    lifecycle.replace_document(replacement)
+
+    assert lifecycle.document is replacement
+    assert lifecycle.active_view is not None
+    assert lifecycle.active_view.view_id == "active-view"
+
+
+def test_adapter_replacing_inactive_document_does_not_switch_application_presentation():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    active = SLDDocument("active-document", project_id="project-1", name="Active")
+    inactive = SLDDocument("inactive-document", project_id="project-1", name="Inactive")
+    lifecycle.new_project(Project(project_id="project-1", name="GridForge Project"), document=active)
+    lifecycle.add_view(ViewRecord("active-view", active.document_id))
+    lifecycle.create_document(
+        "sld", name="Inactive", document_id=inactive.document_id,
+        factory=lambda *_: inactive,
+    )
+    calls = []
+    bridge_calls = []
+    adapter = object.__new__(ProjectWorkspaceAdapter)
+    adapter._lifecycle = lifecycle
+    adapter._application = SimpleNamespace(activate_presentation=lambda doc: calls.append(doc))
+    adapter._document_transition_guard = None
+    adapter._presentation_activation_bridge = lambda doc: bridge_calls.append(doc)
+    adapter._document_collection_dirty = False
+    adapter._publish = lambda *args: None
+    adapter._recover_independently = lambda *args, **kwargs: None
+    adapter._restore_interaction_after_failure = lambda *args, **kwargs: None
+
+    replacement = SLDDocument(
+        "inactive-document", project_id="project-1", name="Inactive replacement"
+    )
+    adapter.replace_document(replacement)
+
+    assert lifecycle.document is active
+    assert calls == []
+    assert bridge_calls == []
