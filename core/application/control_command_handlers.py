@@ -15,7 +15,7 @@ from .commands.control_commands import (
     ADD_LOGIC_DEPENDENCY, REMOVE_LOGIC_DEPENDENCY,
     ADD_LADDER_RUNG, INSERT_LADDER_RUNG, REMOVE_LADDER_RUNG, MOVE_LADDER_ELEMENT,
     UPDATE_CONTROL_COMPONENT, SET_LADDER_RUNG_ENABLED, MOVE_LADDER_RUNG,
-    ADD_CONTROL_ACTION_BINDING, REMOVE_CONTROL_ACTION_BINDING, ADD_CONTROL_INTERLOCK, REMOVE_CONTROL_INTERLOCK,
+    ADD_CONTROL_ACTION_BINDING, REMOVE_CONTROL_ACTION_BINDING, UPDATE_CONTROL_ACTION_BINDING, ADD_CONTROL_INTERLOCK, REMOVE_CONTROL_INTERLOCK,
     ADD_DYNAMIC_CONTROL_ASSOCIATION, REMOVE_DYNAMIC_CONTROL_ASSOCIATION,
     SET_CONTROL_SIGNAL_MAPPING,
 )
@@ -74,6 +74,7 @@ class ControlCommandHandlers:
             MOVE_LADDER_RUNG: self._guard(self.move_rung),
             ADD_CONTROL_ACTION_BINDING: self._guard(self.add_action_binding),
             REMOVE_CONTROL_ACTION_BINDING: self._guard(self.remove_action_binding),
+            UPDATE_CONTROL_ACTION_BINDING: self._guard(self.update_action_binding),
             ADD_CONTROL_INTERLOCK: self._guard(self.add_interlock),
             REMOVE_CONTROL_INTERLOCK: self._guard(self.remove_interlock),
             ADD_DYNAMIC_CONTROL_ASSOCIATION: self._guard(self.add_dynamic_association),
@@ -139,6 +140,7 @@ class ControlCommandHandlers:
 
     def add_action_binding(self, command, context, transaction): return self._service.add_action_binding(transaction, **dict(command.payload))
     def remove_action_binding(self, command, context, transaction): return self._service.remove_action_binding(transaction, **dict(command.payload))
+    def update_action_binding(self, command, context, transaction): return self._service.update_action_binding(transaction, **dict(command.payload))
     def add_interlock(self, command, context, transaction): return self._service.add_interlock(transaction, **dict(command.payload))
     def remove_interlock(self, command, context, transaction): return self._service.remove_interlock(transaction, **dict(command.payload))
     def add_dynamic_association(self, command, context, transaction): return self._service.add_dynamic_association(transaction, **dict(command.payload))
