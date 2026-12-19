@@ -2515,6 +2515,11 @@ def _build_application_impl(
             "project_id",
             None,
         ),
+        activation_generation_provider=lambda: getattr(
+            gridforge_application.project_lifecycle,
+            "activation_generation",
+            None,
+        ),
     ); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); study_projection = StudyProjection(
         application=gridforge_application,
         panel=study_cases_panel,
