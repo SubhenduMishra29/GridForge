@@ -80,6 +80,7 @@ class ControlActionBindingReadModel:
     target_id: str
     action: str
     interlock_id: str | None
+    source_component_instance_id: str | None = None
 
     @property
     def control_id(self) -> str:
@@ -339,6 +340,9 @@ class ControlApplicationService:
         binding = next((item for item in previous if item.control_id == binding_id), None)
         if binding is None:
             raise ValueError(f"Unknown Control action binding '{binding_id}'.")
+        expected_instance_id = payload.get("source_component_instance_id")
+        if expected_instance_id is not None and expected_instance_id != binding.source_component_instance_id:
+            raise ValueError("Stale Control action binding: source component incarnation identity has changed.")
         self._configuration.action_bindings = tuple(item for item in previous if item.control_id != binding_id)
         transaction.record_undo(lambda: setattr(self._configuration, "action_bindings", previous))
         return ApplicationResult.success_result(
@@ -652,6 +656,7 @@ class ControlApplicationService:
             ControlActionBindingReadModel(
                 b.control_id, b.control_id, b.source_component, b.source_output,
                 b.target_equipment_type, b.target_equipment_id, b.action_type.value, b.interlock_id,
+                b.source_component_instance_id,
             )
             for b in self.action_bindings
         )
