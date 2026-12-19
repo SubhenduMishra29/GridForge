@@ -22871,3 +22871,7 @@ Added ProtectionZoneConfiguration create/update/delete commands, command handler
 - Follow-up integration: zone create/update/delete command IDs are included in Protection runtime recomposition and semantic ProtectionChanged event publication, so existing workspace projections receive the lifecycle event and runtime composition is not left on a prior zone snapshot. UI authoring and zone-aware execution/coverage semantics remain pending. No tests run.
 
 - Added explicit generic-Core-Branch target coverage to the Protection zone regression source. Concrete line/cable TYPE identity and generic `branch` identity are reconciled through the Core Branch abstraction. Test not run.
+
+
+[2026-12-19 CTL-06 — DraftNetwork clone/fork provenance]
+Selectively integrated the non-overlapping DraftNetwork duplication correction from Madhuri PR #1922. Clone/fork now resets collection and child activation_generation to 1, clears source-Core-derived validation_state, and retains pending authored draft content/identities. Expanded the existing clone/fork regression to assert source package byte immutability and raw duplicated package metadata. PR #1922 is superseded by this canonical integration; no wholesale merge. Tests not run.
