@@ -136,32 +136,38 @@ class ControlUpdateCoordinator:
         event: ApplicationEvent,
         activation: tuple[str | None, int],
     ) -> bool:
-        """Reject explicitly scoped events that belong to another activation."""
+        """Accept only events explicitly owned by the live project activation."""
         # ProjectClosed describes the outgoing activation. The lifecycle has
         # already advanced its generation and cleared the active context before
-        # publishing this event, so its old project/generation metadata cannot
-        # equal the current no-project activation. A delayed close is harmless
-        # only while no replacement project is active.
+        # publishing this event. A delayed close is harmless only while no
+        # replacement project is active.
         if isinstance(event, ProjectClosed):
             return activation[0] is None
-        payload = getattr(event, "payload", {})
+
+        project_id, generation = activation
+        if project_id is None or generation < 1:
+            return False
+
+        payload = getattr(event, "payload", None)
         if not hasattr(payload, "get"):
-            return True
+            return False
+
         event_project_id = payload.get("project_id")
         event_generation = payload.get("activation_generation")
-        project_id, generation = activation
-        if event_project_id is not None and (
-            project_id is None or str(event_project_id) != project_id
+        # Project identity and activation generation are mandatory provenance,
+        # not optional hints. Do not coerce strings, floats or booleans into a
+        # generation: malformed/legacy events must not refresh another
+        # project's history, runtime state or canvas.
+        if (
+            not isinstance(event_project_id, str)
+            or not event_project_id.strip()
+            or event_project_id.strip() != project_id
+            or isinstance(event_generation, bool)
+            or not isinstance(event_generation, int)
+            or event_generation < 1
+            or event_generation != generation
         ):
             return False
-        if event_generation is not None:
-            if isinstance(event_generation, bool):
-                return False
-            try:
-                if int(event_generation) != generation:
-                    return False
-            except (TypeError, ValueError):
-                return False
         return True
 
     def _reset_canvas(self) -> None:
