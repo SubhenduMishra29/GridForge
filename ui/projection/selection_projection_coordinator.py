@@ -67,6 +67,8 @@ class SelectionProjectionCoordinator:
         self.properties_panel = properties_panel
         self._disposed = False
         self._batch_projection_active = False
+        self._refresh_scope = None
+        self._refresh_scope_active = False
 
         signal = getattr(selection_manager, "selection_changed", None)
         if signal is None or not callable(getattr(signal, "connect", None)):
@@ -115,7 +117,57 @@ class SelectionProjectionCoordinator:
             for identity in self.selection_manager.get_selected_ids(domain=domain)
         ))
 
+    def _active_project_scope(self):
+        application = self.application
+        if application is None:
+            return None
+        try:
+            lifecycle = application.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            if (
+                lifecycle.state != "ACTIVE"
+                or not lifecycle.has_project
+                or context is None
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+            ):
+                return None
+            return str(context.project_id), generation
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+
     def refresh(self, event: ApplicationEvent | None = None) -> None:
+        self._ensure_active()
+        scope = self._active_project_scope()
+        payload = getattr(event, "payload", {})
+        if scope is not None and hasattr(payload, "get"):
+            event_project_id = payload.get("project_id")
+            event_generation = payload.get("activation_generation")
+            if event_project_id is not None and str(event_project_id) != scope[0]:
+                return
+            if event_generation is not None:
+                if isinstance(event_generation, bool):
+                    return
+                try:
+                    if int(event_generation) != scope[1]:
+                        return
+                except (TypeError, ValueError):
+                    return
+        if isinstance(event, ProjectClosed) and scope is not None:
+            return
+        previous_scope = self._refresh_scope
+        previous_active = self._refresh_scope_active
+        self._refresh_scope = scope
+        self._refresh_scope_active = True
+        try:
+            self._refresh_for_scope(event)
+        finally:
+            self._refresh_scope = previous_scope
+            self._refresh_scope_active = previous_active
+
+    def _refresh_for_scope(self, event: ApplicationEvent | None = None) -> None:
         self._ensure_active()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
             # Project lifecycle invalidates SLD presentation identities only.
@@ -583,6 +635,8 @@ class SelectionProjectionCoordinator:
         return bool(affected_ids.intersection(selected_ids))
 
     def clear_projection(self) -> None:
+        if self._refresh_scope_active and self._active_project_scope() != self._refresh_scope:
+            return
         panel = self.properties_panel
         if panel is None:
             return
@@ -1869,6 +1923,8 @@ class SelectionProjectionCoordinator:
         return attributes
 
     def _set_panel_target(self, state: ProjectionState) -> None:
+        if self._refresh_scope_active and self._active_project_scope() != self._refresh_scope:
+            return
         panel = self.properties_panel
         if panel is None:
             return
