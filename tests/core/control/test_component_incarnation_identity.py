@@ -7,6 +7,7 @@ import pytest
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
 from core.control.logic import LadderProgram
+from core.control.logic.engine import LogicConnectionError, LogicDependencyError
 
 
 def _program_with_component(instance_id: str | None = None) -> LadderProgram:
@@ -118,7 +119,7 @@ def test_connection_rejects_a_reused_component_id_with_stale_incarnation() -> No
     stale_source_id = program.engine.component_instance_id("C-1")
     program.remove_component("C-1")
     program.add_component(create_control_component("coil", "C-1", {}), rung_id="r1")
-    with pytest.raises(Exception, match="Stale Control connection source component incarnation"):
+    with pytest.raises(LogicConnectionError, match="Stale Control connection source component incarnation"):
         program.engine.connect(
             "C-1", "OUT", "C-2", "IN",
             source_component_instance_id=stale_source_id,
@@ -132,7 +133,7 @@ def test_dependency_rejects_a_reused_component_id_with_stale_incarnation() -> No
     target_id = program.engine.component_instance_id("C-2")
     program.remove_component("C-1")
     program.add_component(create_control_component("coil", "C-1", {}), rung_id="r1")
-    with pytest.raises(Exception, match="Stale Control dependency"):
+    with pytest.raises(LogicDependencyError, match="Stale Control dependency"):
         program.engine.add_dependency(
             "C-1", "C-2",
             source_component_instance_id=stale_source_id,
