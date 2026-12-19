@@ -150,6 +150,9 @@ class ControlWorkspace(QWidget):
             QDoubleValidator(0.02, 86400.0, 3, self._cycle_period_input)
         )
         self._manual_cycle_future: Any | None = None
+        self._manual_cycle_activation: tuple[str, int] | None = None
+        self._scheduler_activation: tuple[str, int] | None = None
+        self._scheduler_session_pending = False
         self._scheduler_timer = QTimer(self)
         self._scheduler_timer.setObjectName("ControlSchedulerWakeup")
         self._scheduler_timer.setInterval(20)
@@ -261,6 +264,7 @@ class ControlWorkspace(QWidget):
             state_refresh=self._refresh_project_state,
             project_reset=self._reset_project_presentation,
             runtime_reset=self._reset_execution_presentation,
+            execution_state_refresh=self._refresh_execution_lifecycle,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -340,6 +344,28 @@ class ControlWorkspace(QWidget):
             return
         self._status.set_project_dirty(bool(self._application.is_dirty), active=True)
 
+    def _refresh_execution_lifecycle(self) -> None:
+        """Reconcile UI polling after a failed transition restores the old project."""
+        state = self._application.control_scheduler_state
+        if state in {"stopped", "failed"}:
+            pending = (
+                self._manual_cycle_future is not None
+                or self._scheduler_session_pending
+                or self._application.control_scheduler_future_pending
+            )
+            if pending:
+                # A cancelled transition may leave a completed or in-flight
+                # Application-owned Future to collect, or a paused UI session
+                # to retire. The existing poller owns that collection.
+                self._scheduler_timer.start()
+            else:
+                self._scheduler_timer.stop()
+                self._status.set_status(
+                    "Project transition failed; the previous project was restored. "
+                    "Control execution is stopped and can be restarted."
+                )
+        self._refresh_scheduler_controls(state)
+
     def _presentation_refresh(self) -> None:
         try:
             model = self._application.read_control()
@@ -370,21 +396,93 @@ class ControlWorkspace(QWidget):
         self._feedback_button.setEnabled(False)
         self._status.set_status("Control: Ready")
 
+    def _capture_project_activation(self) -> tuple[str, int] | None:
+        """Capture the live Application project identity for async UI outcomes."""
+        try:
+            lifecycle = self._application.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            project_id = getattr(context, "project_id", None)
+            if (
+                lifecycle.state == "ACTIVE"
+                and lifecycle.has_project
+                and isinstance(project_id, str)
+                and project_id.strip()
+                and isinstance(generation, int)
+                and not isinstance(generation, bool)
+                and generation > 0
+            ):
+                return project_id.strip(), generation
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            pass
+        return None
+
+    def _activation_is_current(self, activation: tuple[str, int] | None) -> bool:
+        return activation is not None and self._capture_project_activation() == activation
+
+    def _invalidate_project_execution(self) -> None:
+        """Invalidate old-project UI outcomes while retaining Application-owned Future handles."""
+        self._manual_cycle_activation = None
+        self._scheduler_activation = None
+        if (
+            self._manual_cycle_future is not None
+            or self._scheduler_session_pending
+            or self._application.control_scheduler_future_pending
+        ):
+            # The Application cancels execution during its lifecycle transaction
+            # and deliberately retains Future handles for UI collection. Keep
+            # polling until those handles have been collected, but never present
+            # their result/error in the replacement project.
+            self._scheduler_timer.start()
+        self._refresh_scheduler_controls(self._application.control_scheduler_state)
+
     def _refresh_scheduler_controls(self, state: str) -> None:
         running = state == "running"
         paused = state == "paused"
-        manual_running = (
-            self._manual_cycle_future is not None
-            and not self._manual_cycle_future.done()
+        manual_pending = self._manual_cycle_future is not None
+        manual_running = manual_pending and not self._manual_cycle_future.done()
+        scheduled_future_pending = bool(
+            self._application.control_scheduler_future_pending
         )
-        self._scheduler_start_button.setEnabled(state in {"stopped", "failed"} and not manual_running)
-        self._scheduler_pause_button.setEnabled(running and not manual_running)
-        self._scheduler_resume_button.setEnabled(paused and not manual_running)
-        self._scheduler_stop_button.setEnabled(running or paused or state == "failed" or manual_running)
-        self._cycle_time_input.setEnabled(not (running or paused or manual_running))
-        self._cycle_period_input.setEnabled(not (running or paused or manual_running))
+        scheduled_collect_pending = (
+            self._scheduler_session_pending and state in {"stopped", "failed"}
+        )
+        manual_current = manual_running and self._activation_is_current(
+            self._manual_cycle_activation
+        )
+        scheduler_current = (
+            self._scheduler_activation is not None
+            and self._activation_is_current(self._scheduler_activation)
+        )
+        busy = manual_pending or scheduled_future_pending or scheduled_collect_pending
+        project_active = self._capture_project_activation() is not None
+        self._scheduler_start_button.setEnabled(
+            project_active and state in {"stopped", "failed"} and not busy
+        )
+        self._scheduler_pause_button.setEnabled(
+            project_active and running and not manual_pending
+        )
+        self._scheduler_resume_button.setEnabled(
+            project_active and paused and not manual_pending and not scheduled_future_pending
+        )
+        self._scheduler_stop_button.setEnabled(
+            project_active and (
+                running or paused or state == "failed" or manual_current
+                or (scheduled_collect_pending and scheduler_current)
+            )
+        )
+        self._cycle_time_input.setEnabled(
+            project_active and not (running or paused or busy)
+        )
+        self._cycle_period_input.setEnabled(
+            project_active and not (running or paused or busy)
+        )
 
     def _start_scheduler(self) -> None:
+        activation = self._capture_project_activation()
+        if activation is None:
+            self._status.set_status("Control scheduling requires an active project.")
+            return
         try:
             time_step = float(self._cycle_time_input.text().strip())
             period = float(self._cycle_period_input.text().strip())
@@ -394,6 +492,8 @@ class ControlWorkspace(QWidget):
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._status.set_status(f"Control scheduler could not start: {exc}")
             return
+        self._scheduler_activation = activation
+        self._scheduler_session_pending = True
         self._refresh_scheduler_controls(str(snapshot["state"]))
         self._scheduler_timer.start()
         self._status.set_status(
@@ -427,54 +527,77 @@ class ControlWorkspace(QWidget):
 
     def _stop_scheduler(self) -> None:
         manual_future = self._manual_cycle_future
+        manual_activation = self._manual_cycle_activation
+        scheduler_activation = self._scheduler_activation
+        manual_current = self._activation_is_current(manual_activation)
+        scheduler_current = self._activation_is_current(scheduler_activation)
         manual_running = manual_future is not None and not manual_future.done()
         try:
             snapshot = self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control execution could not stop: {exc}")
+            if manual_current or scheduler_current:
+                self._status.set_status(f"Control execution could not stop: {exc}")
             return
         if manual_future is not None and not manual_future.done():
-            self._status.set_status("Stop requested; waiting for the Control cycle's safe cancellation boundary.")
+            if manual_current:
+                self._status.set_status("Stop requested; waiting for the Control cycle's safe cancellation boundary.")
             self._scheduler_timer.start()
             return
         if snapshot["state"] == "stopping" or self._application.control_scheduler_future_pending:
-            self._status.set_status("Stop requested; the active scheduled cycle is finishing safely.")
+            if scheduler_current:
+                self._status.set_status("Stop requested; the active scheduled cycle is finishing safely.")
             self._scheduler_timer.start()
             return
         self._scheduler_timer.stop()
         if manual_future is not None:
             self._manual_cycle_future = None
+            self._manual_cycle_activation = None
             self._application.collect_manual_control_cycle_future()
-            try:
-                result = manual_future.result()
-            except Exception as exc:
-                self._execution_report.setPlainText(
-                    f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
-                )
-                self._status.set_status(
-                    "Manual Control cycle stopped before evaluation commit."
-                    if manual_running else f"Manual Control cycle failed: {exc}"
-                )
-            else:
-                self._present_cycle_result(result)
-                self._status.set_status(
-                    "Stop arrived after evaluation commit; the active Control cycle completed atomically."
-                    if manual_running else "Manual Control cycle completed."
-                )
-        else:
-            scheduled_future = self._application.collect_control_scheduler_future()
-            if scheduled_future is not None:
+            if manual_current:
                 try:
-                    result = scheduled_future.result()
+                    result = manual_future.result()
                 except Exception as exc:
                     self._execution_report.setPlainText(
-                        f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
+                        f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
+                    )
+                    self._status.set_status(
+                        "Manual Control cycle stopped before evaluation commit."
+                        if manual_running else f"Manual Control cycle failed: {exc}"
                     )
                 else:
-                    if result is not None:
-                        self._present_cycle_result(result)
+                    self._present_cycle_result(result)
+                    self._status.set_status(
+                        "Stop arrived after evaluation commit; the active Control cycle completed atomically."
+                        if manual_running else "Manual Control cycle completed."
+                    )
+            else:
+                try:
+                    manual_future.result()
+                except Exception:
+                    pass
+        else:
+            scheduled_future = self._application.collect_control_scheduler_future()
+            self._scheduler_session_pending = False
+            self._scheduler_activation = None
+            if scheduled_future is not None:
+                if scheduler_current:
+                    try:
+                        result = scheduled_future.result()
+                    except Exception as exc:
+                        self._execution_report.setPlainText(
+                            f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
+                        )
+                        self._status.set_status(f"Control scheduler stopped: {exc}")
+                    else:
+                        if result is not None:
+                            self._present_cycle_result(result)
+                else:
+                    try:
+                        scheduled_future.result()
+                    except Exception:
+                        pass
         self._refresh_scheduler_controls(str(snapshot["state"]))
-        if not manual_running and manual_future is None:
+        if manual_future is None and scheduler_current:
             self._status.set_status("Control scheduler stopped.")
 
     def _poll_scheduler(self) -> None:
@@ -485,10 +608,22 @@ class ControlWorkspace(QWidget):
         if manual_future is not None:
             if not manual_future.done():
                 return
+            activation_is_current = self._activation_is_current(
+                self._manual_cycle_activation
+            )
             self._manual_cycle_future = None
             self._application.collect_manual_control_cycle_future()
+            self._manual_cycle_activation = None
             self._scheduler_timer.stop()
             self._refresh_scheduler_controls(self._application.control_scheduler_state)
+            if not activation_is_current:
+                # Consume the completed Future to release Application ownership,
+                # but suppress both stale success and stale failure presentation.
+                try:
+                    manual_future.result()
+                except Exception:
+                    pass
+                return
             try:
                 result = manual_future.result()
             except Exception as exc:
@@ -501,12 +636,28 @@ class ControlWorkspace(QWidget):
             return
         state = self._application.control_scheduler_state
         if state in {"stopping", "pausing", "stopped", "paused", "failed"}:
+            activation_is_current = self._activation_is_current(
+                self._scheduler_activation
+            )
             completed = self._application.collect_control_scheduler_future()
             if completed is None and self._application.control_scheduler_future_pending:
                 return
             self._scheduler_timer.stop()
             final_state = self._application.control_scheduler_state
+            if final_state in {"stopped", "failed"}:
+                self._scheduler_session_pending = False
+                self._scheduler_activation = None
             self._refresh_scheduler_controls(str(final_state))
+            if not activation_is_current:
+                # Project transitions cancel execution but preserve Future
+                # handles until the UI collects them. Drain without allowing an
+                # outgoing project's result/error to overwrite the new project.
+                if completed is not None:
+                    try:
+                        completed.result()
+                    except Exception:
+                        pass
+                return
             if completed is not None:
                 try:
                     result = completed.result()
@@ -528,7 +679,20 @@ class ControlWorkspace(QWidget):
             return
         if state != "running":
             self._scheduler_timer.stop()
-            self._refresh_scheduler_controls(str(state))
+            self._scheduler_session_pending = False
+            self._scheduler_activation = None
+            self._refresh_scheduler_controls(state)
+            return
+        if not self._activation_is_current(self._scheduler_activation):
+            # The lifecycle transaction normally fences this state before the
+            # project changes. If a race reaches the UI first, request the
+            # Application-owned stop and keep polling until its Future is drained.
+            try:
+                self._application.stop_control_scheduler()
+            except (ApplicationError, RuntimeError, ValueError):
+                pass
+            self._scheduler_timer.start()
+            self._refresh_scheduler_controls(self._application.control_scheduler_state)
             return
         try:
             completed = self._application.poll_control_scheduler_async()
@@ -536,16 +700,25 @@ class ControlWorkspace(QWidget):
                 return
             result = completed.result()
         except Exception as exc:
+            if not self._activation_is_current(self._scheduler_activation):
+                self._scheduler_timer.stop()
+                self._scheduler_session_pending = False
+                self._scheduler_activation = None
+                self._refresh_scheduler_controls(self._application.control_scheduler_state)
+                return
             self._scheduler_timer.stop()
             snapshot = self._application.control_scheduler_snapshot
+            self._scheduler_session_pending = False
+            self._scheduler_activation = None
             self._refresh_scheduler_controls(str(snapshot["state"]))
             self._status.set_status(f"Control scheduler stopped: {exc}")
             self._execution_report.setPlainText(
                 f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
             )
             return
-        if result is not None:
+        if result is not None and self._activation_is_current(self._scheduler_activation):
             self._present_cycle_result(result)
+
 
     def _evaluate_cycle_feedback(self) -> None:
         """Evaluate only authenticated readback samples newer than the dispatched cycle."""
@@ -793,7 +966,11 @@ class ControlWorkspace(QWidget):
     def _execute_cycle(self) -> None:
         """Submit one manual cycle to the Application-owned worker."""
         if self._manual_cycle_future is not None:
-            self._status.set_status("The previous manual Control cycle result is still awaiting presentation.")
+            self._status.set_status("The previous Control cycle is still being collected; wait for its safe completion.")
+            return
+        activation = self._capture_project_activation()
+        if activation is None:
+            self._status.set_status("Control execution requires an active project.")
             return
         try:
             time_step = float(self._cycle_time_input.text().strip())
@@ -802,8 +979,10 @@ class ControlWorkspace(QWidget):
             self._manual_cycle_future = self._application.advance_control_cycle_async(
                 time_step=time_step
             )
+            self._manual_cycle_activation = activation
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._manual_cycle_future = None
+            self._manual_cycle_activation = None
             self._status.set_status(f"Control cycle rejected: {exc}")
             lines = [f"Cycle could not start: {type(exc).__name__}: {exc}"]
             diagnostics = getattr(exc, "diagnostics", None)
@@ -1165,6 +1344,7 @@ class ControlWorkspace(QWidget):
 
     def _reset_project_presentation(self) -> None:
         """Clear only Control-owned transient selection and Inspector state."""
+        self._invalidate_project_execution()
         self._explorer.clear_project_context()
         self._interaction.clear_project_state()
         self._selection_manager.clear(domain="control.component")
