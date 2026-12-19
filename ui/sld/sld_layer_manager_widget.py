@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from uuid import uuid4
 from threading import get_ident
+import logging
 
 from core.application.events import ProjectClosed, ProjectLoaded, SLDPresentationChanged
 from ui.core.qt import (
     QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget, Qt, Signal,
 )
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class SLDLayerManagerWidget(QWidget):
@@ -27,10 +31,25 @@ class SLDLayerManagerWidget(QWidget):
             Qt.ConnectionType.QueuedConnection,
         )
         self._event_bus = sld_controller.application.event_bus
-        self._event_bus.subscribe(SLDPresentationChanged, self._on_presentation_changed)
-        self._event_bus.subscribe(ProjectLoaded, self._on_project_lifecycle_changed)
-        self._event_bus.subscribe(ProjectClosed, self._on_project_lifecycle_changed)
+        self._event_subscriptions: list[tuple[type, object]] = []
         self.destroyed.connect(self._dispose_event_subscriptions)
+        try:
+            for event_type, callback in (
+                (SLDPresentationChanged, self._on_presentation_changed),
+                (ProjectLoaded, self._on_project_lifecycle_changed),
+                (ProjectClosed, self._on_project_lifecycle_changed),
+            ):
+                self._event_bus.subscribe(event_type, callback)
+                self._event_subscriptions.append((event_type, callback))
+        except BaseException as exc:
+            try:
+                self.dispose()
+            except BaseException as cleanup_exc:
+                raise BaseExceptionGroup(
+                    "SLD layer manager initialization and observer rollback failed.",
+                    [exc, cleanup_exc],
+                ) from exc
+            raise
         self.setObjectName("SLDLayerManager")
         self._layers: tuple = ()
 
@@ -134,15 +153,36 @@ class SLDLayerManagerWidget(QWidget):
                 return
         self.refresh()
 
-    def _dispose_event_subscriptions(self, *_args) -> None:
+    def dispose(self) -> None:
+        """Release exact Application observers; failed unsubscriptions remain retryable."""
         self._disposed = True
         event_bus = self._event_bus
         if event_bus is None:
             return
-        event_bus.unsubscribe(SLDPresentationChanged, self._on_presentation_changed)
-        event_bus.unsubscribe(ProjectLoaded, self._on_project_lifecycle_changed)
-        event_bus.unsubscribe(ProjectClosed, self._on_project_lifecycle_changed)
-        self._event_bus = None
+        failures: list[BaseException] = []
+        remaining: list[tuple[type, object]] = []
+        for event_type, callback in reversed(self._event_subscriptions):
+            try:
+                event_bus.unsubscribe(event_type, callback)
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((event_type, callback))
+        self._event_subscriptions = list(reversed(remaining))
+        if not self._event_subscriptions:
+            self._event_bus = None
+        if failures:
+            raise BaseExceptionGroup(
+                "SLD layer manager observer teardown failed; cleanup remains retryable.",
+                failures,
+            )
+
+    def _dispose_event_subscriptions(self, *_args) -> None:
+        # Qt destruction is a final safety net. Owners should call dispose()
+        # before destroying the widget so a failed disconnect can be retried.
+        try:
+            self.dispose()
+        except BaseException:
+            _LOGGER.exception("SLD layer manager observer cleanup failed during QObject destruction.")
 
     def refresh(self) -> None:
         document = self._controller.active_document
