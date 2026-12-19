@@ -877,3 +877,9 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - Removed redundant UI-side abort_async_commit() calls from the three Future.result() failure handlers in PropertiesPanelWidget. The Application worker already releases the single-flight guard in execute_captured_commit() before its failed Future is observed.
 - The former second abort could race with a newer commit started after the worker released its guard, clearing that newer commit's pending state. UI completion now reports the failed Future without issuing a second, unscoped Application-wide abort.
 - Application.complete_async_commit() remains the authoritative success/stale-activation fence and owns its own finally-based guard release. SH-06 remains partial pending the broader event-producer and workspace transition audit. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — Motor telemetry project-activation provenance (2026-12-19)
+- Extended MotorSimulationReadModelStore summaries and publish() with paired project_id/activation_generation provenance; partial scope metadata is rejected.
+- MotorTransientResultPublisher now forwards the canonical StudyCompleted event's project activation into the read-model publication. MotorSimulationResult.publish_to() carries these optional provenance fields without changing solver output or Core state.
+- MotorTelemetryDashboardWidget rejects queued completion events unless their project ID and activation generation exactly match the stored summary. This prevents a delayed prior-project completion from rendering a different activation's telemetry and prevents unscoped legacy snapshots from being treated as current dashboard data.
+- SH-06 remains PARTIAL: audit other plugin/workspace consumers and event producers, and complete project-switch/reopen GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
