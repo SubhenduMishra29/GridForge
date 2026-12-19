@@ -527,6 +527,11 @@ class ControlApplicationService:
         record = next((r for r in self.program.engine.records() if r.component_id == component_id), None)
         if record is None:
             raise ValueError(f"Unknown control component '{component_id}'.")
+        expected_instance_id = payload.get("component_instance_id")
+        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
+            raise ValueError(
+                f"Stale Control component reference '{component_id}': incarnation identity has changed."
+            )
         rung = next((r for r in self.program.rungs() if any(e.component_id == component_id for e in r.elements)), None)
         if rung is None:
             raise ValueError(f"Control component '{component_id}' is not placed in a Ladder rung.")
