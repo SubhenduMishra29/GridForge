@@ -113,7 +113,6 @@ class WorkspaceRealizer:
 
         previous = self._realized_layout
         previous_workspace_id = self._realized_workspace_id
-        previous_focused_area_id = self._focused_area_id
         try:
             self._realize_areas(layout, workspace_id=workspace_id)
         except BaseException:
