@@ -90,3 +90,22 @@ def test_delayed_project_closed_does_not_reset_replacement_control_project():
     assert project_resets == []
     assert canvas.control_read_model is active_model
     coordinator.dispose()
+
+
+def test_control_canvas_reset_scene_clears_read_model_and_transient_items(qapp):
+    application = create_application(Network())
+    application.new_project("Control canvas reset test")
+    canvas = ControlCanvas()
+    canvas.project(application.read_control())
+    canvas.create_semantic_preview("coil")
+
+    assert canvas.control_read_model is not None
+    assert canvas.get_item_count() > 0
+
+    canvas.reset_scene()
+
+    assert canvas.control_read_model is None
+    assert canvas.get_item_count() == 0
+    assert canvas._preview_item is None
+    assert canvas._connection_preview is None
+    assert canvas._rung_preview_item is None
