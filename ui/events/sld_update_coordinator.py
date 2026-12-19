@@ -108,6 +108,7 @@ class SLDUpdateCoordinator:
         self._background_diagnostics: dict[str, tuple[dict[str, object], ...]] = {}
         self._background_network_revision: object | None = None
         self._background_project_id: object | None = None
+        self._background_activation_generation: int | None = None
         self._background_network_fingerprint: str | None = None
         self._background_reconciliation_error: Exception | None = None
         self._document: SLDDocument | None = None
@@ -308,15 +309,33 @@ class SLDUpdateCoordinator:
             return dict(self._background_diagnostics)
         try:
             documents = tuple(self._documents_provider())
-            lifecycle_context = self._application.project_lifecycle.context
+            lifecycle = self._application.project_lifecycle
+            lifecycle_context = lifecycle.context
             project_id = getattr(lifecycle_context, "project_id", None)
+            activation_generation = getattr(lifecycle, "activation_generation", None)
+            if (
+                isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
+                raise RuntimeError(
+                    "Background SLD reconciliation requires an active project activation generation."
+                )
             revision = self._application.revision
             read_model: NetworkReadModel | None = None
             network_fingerprint = self._background_network_fingerprint
+            scope_changed = (
+                project_id != self._background_project_id
+                or activation_generation != self._background_activation_generation
+            )
+            if scope_changed:
+                self._background_fingerprints.clear()
+                self._background_diagnostics.clear()
+                network_fingerprint = None
             if (
                 network_fingerprint is None
                 or revision != self._background_network_revision
-                or project_id != self._background_project_id
+                or scope_changed
             ):
                 read_model = self._application.read_network()
                 if not isinstance(read_model, NetworkReadModel):
@@ -324,6 +343,7 @@ class SLDUpdateCoordinator:
                 network_fingerprint = read_model.structural_fingerprint
                 self._background_network_revision = revision
                 self._background_project_id = project_id
+                self._background_activation_generation = activation_generation
                 self._background_network_fingerprint = network_fingerprint
         except Exception as exc:
             self._background_reconciliation_error = exc
@@ -352,12 +372,20 @@ class SLDUpdateCoordinator:
                     if not isinstance(read_model, NetworkReadModel):
                         raise TypeError("Application read_network() must return NetworkReadModel")
                     network_fingerprint = read_model.structural_fingerprint
+                    lifecycle = self._application.project_lifecycle
+                    lifecycle_context = lifecycle.context
+                    current_project_id = getattr(lifecycle_context, "project_id", None)
+                    current_generation = getattr(lifecycle, "activation_generation", None)
+                    if (
+                        current_project_id != project_id
+                        or current_generation != activation_generation
+                    ):
+                        raise RuntimeError(
+                            "Project activation changed during background SLD reconciliation."
+                        )
                     self._background_network_revision = self._application.revision
-                    self._background_project_id = getattr(
-                        self._application.project_lifecycle.context,
-                        "project_id",
-                        None,
-                    )
+                    self._background_project_id = current_project_id
+                    self._background_activation_generation = current_generation
                     self._background_network_fingerprint = network_fingerprint
                     fingerprint = self._document_topology_fingerprint(document, network_fingerprint)
                 diagnostics = self._synchronizer.reconcile_simple_wires(
@@ -576,6 +604,7 @@ class SLDUpdateCoordinator:
         self._background_diagnostics.clear()
         self._background_network_revision = None
         self._background_project_id = None
+        self._background_activation_generation = None
         self._background_network_fingerprint = None
         self._background_reconciliation_error = None
         self._last_reconciliation_error = None
