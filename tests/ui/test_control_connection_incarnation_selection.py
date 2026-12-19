@@ -31,6 +31,7 @@ def test_connection_graphics_item_retains_both_endpoint_incarnations() -> None:
 
     assert item.connection_identity == semantic
     assert item.incarnation_identity == incarnations
+    assert item.object_id == (*semantic, *incarnations)
 
 
 def test_canvas_selection_manager_identity_includes_endpoint_incarnations() -> None:
