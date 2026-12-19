@@ -22875,3 +22875,7 @@ Added ProtectionZoneConfiguration create/update/delete commands, command handler
 
 [2026-12-19 CTL-06 — DraftNetwork clone/fork provenance]
 Selectively integrated the non-overlapping DraftNetwork duplication correction from Madhuri PR #1922. Clone/fork now resets collection and child activation_generation to 1, clears source-Core-derived validation_state, and retains pending authored draft content/identities. Expanded the existing clone/fork regression to assert source package byte immutability and raw duplicated package metadata. PR #1922 is superseded by this canonical integration; no wholesale merge. Tests not run.
+
+
+[2026-12-19 SH-06 — ElementUpdated project provenance]
+Corrected the Application event boundary for model updates. ElementUpdated now exposes project_id, activation_generation and command provenance at the top-level immutable event payload while retaining its existing changes mapping. Updated the Application model-event publisher to pass its project-scope metadata explicitly. This prevents project-scoped Messages/Events consumers from losing provenance on ElementUpdated. Remaining SH-06 audit of Control/Protection/Studies/SLD event streams, document scope and stale asynchronous results remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
