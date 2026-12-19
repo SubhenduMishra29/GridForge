@@ -121,19 +121,48 @@ class WorkspaceRealizer:
                 try:
                     self._realize_areas(previous, workspace_id=previous_workspace_id)
                 except BaseException as restore_exc:
-                    self._realized_layout = previous
-                    self._realized_workspace_id = previous_workspace_id
-                    self._focused_area_id = previous_focused_area_id
-                    raise WorkspaceRealizationError(
-                        "Workspace realization failed and previous editor state could not be restored."
-                    ) from restore_exc
+                    deactivate_error: BaseException | None = None
+                    deactivate = getattr(self._editor_host, "deactivate", None)
+                    if callable(deactivate):
+                        try:
+                            deactivate()
+                        except BaseException as exc:
+                            deactivate_error = exc
+                    # The host no longer has a trustworthy realization. Never
+                    # advertise the previous layout as active after its restore
+                    # operation has failed.
+                    self._realized_layout = None
+                    self._realized_workspace_id = None
+                    self._focused_area_id = None
+                    message = (
+                        "Workspace realization failed and previous editor state "
+                        "could not be restored; realization metadata was cleared."
+                    )
+                    if deactivate_error is not None:
+                        message += " Editor-host deactivation also failed."
+                    error = WorkspaceRealizationError(message)
+                    add_note = getattr(error, "add_note", None)
+                    if callable(add_note):
+                        if deactivate_error is not None:
+                            add_note(f"Editor-host deactivation failed: {deactivate_error!r}")
+                    raise error from restore_exc
             else:
+                deactivate_error: BaseException | None = None
                 deactivate = getattr(self._editor_host, "deactivate", None)
                 if callable(deactivate):
-                    deactivate()
+                    try:
+                        deactivate()
+                    except BaseException as exc:
+                        deactivate_error = exc
                 self._realized_layout = None
                 self._realized_workspace_id = None
                 self._focused_area_id = None
+                if deactivate_error is not None:
+                    error = WorkspaceRealizationError(
+                        "Workspace realization failed and editor-host deactivation also failed; "
+                        "realization metadata was cleared."
+                    )
+                    raise error from deactivate_error
             raise
 
         self._realized_layout = layout
