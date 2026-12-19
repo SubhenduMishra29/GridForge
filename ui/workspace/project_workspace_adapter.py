@@ -882,6 +882,34 @@ class ProjectWorkspaceApplicationAdapter:
     def is_document_dirty(self, document_id: str) -> bool:
         return self._lifecycle.documents.is_dirty(document_id)
 
+    def duplicate_project(
+        self,
+        target_path: str,
+        *,
+        mode: str,
+        name: str | None = None,
+    ) -> ProjectContext:
+        """Create a detached clone/fork of the saved active project package.
+
+        Duplication deliberately does not publish a workspace transition: the
+        current project, documents, active view and editor remain untouched.
+        The active project must be saved first so the package copied by the
+        Application boundary cannot silently omit unsaved workspace changes.
+        """
+        context = self._application.project_lifecycle.context
+        if context is None or context.path is None:
+            raise RuntimeError("Save the active project before creating a clone or fork.")
+        if self.is_dirty:
+            raise RuntimeError("Save the active project before creating a clone or fork.")
+        if not isinstance(target_path, str) or not target_path.strip():
+            raise ValueError("A non-empty duplicate project target path is required.")
+        return self._application.duplicate_project(
+            str(context.path),
+            target_path,
+            mode=mode,
+            name=name,
+        )
+
     def save_project(self) -> ProjectContext:
         """Persist the complete project and clean collection state only if unchanged."""
         collection_identity = self._presentation_collection_identity_snapshot()
