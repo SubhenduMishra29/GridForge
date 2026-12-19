@@ -2835,3 +2835,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Measurement mappings reject a source whose signal type, phase or unit contract changed since the Inspector projection was populated. Core mappings reject removed equipment/signals. Unknown source domains fail closed.
 - Signal-binding list rows now retain the immutable binding identity rather than a positional index. Diagnostic focus resolves the exact binding object; removal verifies that exact binding is still present in the current mapping before deleting it. This prevents a stale row index from deleting a different mapping after reorder/replacement.
 - `_apply_signal_mapping()` now returns an explicit success result, checks command acceptance, refreshes projections only after success and surfaces structured Application/validation failures. CTL-07 remains IMPLEMENTED — UNACCEPTED pending regression authoring and authorized journey acceptance. No tests or runtime checks were run.
+
+
+### CTL regression recovery — 2026-12-19
+- Selectively reconciled Madhuri #1906 onto the latest #1696 head rather than merging its stale-base PR. Added Application Control history/persistence/rollback, ladder movement and project Undo/Redo toolbar regression source. No production code changed; tests remain authored/unexecuted. CTL-03/CTL-06 acceptance remains open.
