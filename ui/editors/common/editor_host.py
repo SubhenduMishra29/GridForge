@@ -224,6 +224,7 @@ class EngineeringEditorHost(QWidget):
         self._active_region_id = None
         self._editor_context = None
         self._maximized_area_id = None
+        self.setProperty("gridforge_area_maximized", False)
 
     def deactivate(self) -> None:
         """Deactivate the active editor before dropping its immutable context."""
