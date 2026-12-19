@@ -73,9 +73,25 @@ class SLDController:
         self._document_activation_handler = None
         self._presentation_refresh_handler = None
         self._active_layer_by_document: dict[str, str] = {}
+        self._disposed = False
+        self._project_event_subscriptions: list[tuple[type, object]] = []
         if self._application is not None:
-            self._application.event_bus.subscribe(ProjectLoaded, self._on_project_loaded)
-            self._application.event_bus.subscribe(ProjectClosed, self._on_project_closed)
+            try:
+                for event_type, callback in (
+                    (ProjectLoaded, self._on_project_loaded),
+                    (ProjectClosed, self._on_project_closed),
+                ):
+                    self._application.event_bus.subscribe(event_type, callback)
+                    self._project_event_subscriptions.append((event_type, callback))
+            except BaseException as exc:
+                try:
+                    self.dispose()
+                except BaseException as cleanup_exc:
+                    raise BaseExceptionGroup(
+                        "SLDController initialization and event observer rollback failed.",
+                        [exc, cleanup_exc],
+                    ) from exc
+                raise
 
     @property
     def state(self) -> SLDState:
@@ -296,6 +312,8 @@ class SLDController:
         return project_id.strip(), generation
 
     def _on_project_loaded(self, event: ProjectLoaded) -> None:
+        if self._disposed:
+            return
         scope = self._active_project_scope()
         payload = getattr(event, "payload", {}) or {}
         if (
@@ -315,6 +333,8 @@ class SLDController:
         self.reconcile_presentation()
 
     def _on_project_closed(self, _event: ProjectClosed) -> None:
+        if self._disposed:
+            return
         # A delayed close event must not reset a replacement project's state.
         if self._active_project_scope() is not None:
             return
@@ -322,13 +342,28 @@ class SLDController:
         self._state.reset()
 
     def dispose(self) -> None:
+        """Release project observers exactly; retain failed disconnects for retry."""
+        self._disposed = True
+        failures: list[BaseException] = []
         if self._application is not None:
-            self._application.event_bus.unsubscribe(ProjectLoaded, self._on_project_loaded)
-            self._application.event_bus.unsubscribe(ProjectClosed, self._on_project_closed)
+            event_bus = self._application.event_bus
+            remaining: list[tuple[type, object]] = []
+            for event_type, callback in reversed(self._project_event_subscriptions):
+                try:
+                    event_bus.unsubscribe(event_type, callback)
+                except BaseException as exc:
+                    failures.append(exc)
+                    remaining.append((event_type, callback))
+            self._project_event_subscriptions = list(reversed(remaining))
         self._active_layer_by_document.clear()
         self._state.reset()
         self._document_activation_handler = None
         self._presentation_refresh_handler = None
+        if failures:
+            raise BaseExceptionGroup(
+                "SLDController project observer teardown failed; cleanup remains retryable.",
+                failures,
+            )
 
     @property
     def document_count(self) -> int:
