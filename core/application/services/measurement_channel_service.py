@@ -104,6 +104,35 @@ class MeasurementSampleAttestation:
 
 
 @dataclass(frozen=True, slots=True)
+class ProducerClockEpochTransitionAuthorization:
+    """Explicit signed authorization for one producer clock-incarnation change."""
+
+    authorization_id: str
+    authorized_by: str
+    project_id: str
+    activation_generation: int
+    producer_id: str
+    channel_id: str
+    timestamp_domain: str
+    previous_epoch: str
+    new_epoch: str
+    signature: str
+
+    def __post_init__(self) -> None:
+        for name in (
+            "authorization_id", "authorized_by", "project_id", "producer_id",
+            "channel_id", "timestamp_domain", "previous_epoch", "new_epoch", "signature",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        if self.previous_epoch == self.new_epoch:
+            raise ValueError("A producer epoch transition must change the epoch.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+
+
+@dataclass(frozen=True, slots=True)
 class SolverMeasurementBinding:
     """Explicit identity/engineering contract between a solver result and a channel.
 
@@ -253,11 +282,14 @@ class MeasurementChannelService:
         clock_domain: str | None = None,
         max_source_clock_skew_seconds: float = 2.0,
         execution_lock: Any | None = None,
+        producer_epoch_transition_verifier: Callable[[ProducerClockEpochTransitionAuthorization, MeasurementChannel], bool] | None = None,
     ) -> None:
         if source_verifier is not None and not callable(source_verifier):
             raise TypeError("source_verifier must be callable when provided.")
         if solver_result_verifier is not None and not callable(solver_result_verifier):
             raise TypeError("solver_result_verifier must be callable when provided.")
+        if producer_epoch_transition_verifier is not None and not callable(producer_epoch_transition_verifier):
+            raise TypeError("producer_epoch_transition_verifier must be callable when provided.")
         if clock is not None and not callable(clock):
             raise TypeError("clock must be callable when provided.")
         if clock_domain is not None and (not isinstance(clock_domain, str) or not clock_domain.strip() or clock_domain != clock_domain.strip()):
@@ -265,6 +297,8 @@ class MeasurementChannelService:
         if isinstance(max_source_clock_skew_seconds, bool) or not isinstance(max_source_clock_skew_seconds, (int, float)) or not math.isfinite(max_source_clock_skew_seconds) or max_source_clock_skew_seconds <= 0:
             raise ValueError("max_source_clock_skew_seconds must be finite and positive.")
         self._source_verifier = source_verifier
+        self._producer_epoch_transition_verifier = producer_epoch_transition_verifier
+        self._authorized_epoch_transitions: dict[str, ProducerClockEpochTransitionAuthorization] = {}
         self._solver_result_verifier = solver_result_verifier
         self._solver_instance_authorizer: Callable[[str, str, str, int], bool] | None = None
         self._clock = clock
@@ -280,6 +314,38 @@ class MeasurementChannelService:
         self._channels: dict[str, MeasurementChannel] = {}
         self._sample_published_handler: Callable[[str, float, float, str], Any] | None = None
         self._instrumentation_wiring_provider: Callable[[], Any] | None = None
+
+    def authorize_producer_clock_epoch_transition(
+        self, authorization: ProducerClockEpochTransitionAuthorization,
+    ) -> None:
+        """Verify and stage one explicit, single-use producer-incarnation transition."""
+        with self._execution_lock:
+            if self._producer_epoch_transition_verifier is None:
+                raise PermissionError("A trusted producer epoch-transition authorization verifier is not configured.")
+            if not isinstance(authorization, ProducerClockEpochTransitionAuthorization):
+                raise TypeError("authorization must be ProducerClockEpochTransitionAuthorization.")
+            if self._context is None or self._project_id is None or self._activation_generation < 1:
+                raise PermissionError("Producer epoch transition requires an active project.")
+            channel = self.require(authorization.channel_id)
+            current_epoch = getattr(channel, "producer_clock_epoch", None)
+            if (
+                authorization.project_id != self._project_id
+                or authorization.activation_generation != self._activation_generation
+                or authorization.producer_id != getattr(channel, "producer_id", None)
+                or authorization.timestamp_domain != self._clock_domain
+                or authorization.previous_epoch != current_epoch
+                or not isinstance(current_epoch, str) or not current_epoch.strip()
+            ):
+                raise PermissionError("Producer epoch-transition authorization does not match the active project, channel or current producer incarnation.")
+            if authorization.channel_id in self._authorized_epoch_transitions:
+                raise PermissionError("A producer epoch transition is already staged for this channel.")
+            try:
+                verified = self._producer_epoch_transition_verifier(authorization, channel)
+            except Exception as exc:
+                raise PermissionError("Producer epoch-transition authorization verification failed.") from exc
+            if verified is not True:
+                raise PermissionError("Producer epoch-transition authorization was not authenticated.")
+            self._authorized_epoch_transitions[authorization.channel_id] = authorization
 
     def bind_solver_instance_authorizer(
         self, authorizer: Callable[[str, str, str, int], bool] | None
@@ -675,8 +741,19 @@ class MeasurementChannelService:
             if getattr(channel, "producer_id", None) != attestation.producer_id:
                 raise PermissionError("Measurement producer identity does not match the configured channel producer.")
             current_epoch = getattr(channel, "producer_clock_epoch", None)
-            if current_epoch is not None and current_epoch != attestation.producer_clock_epoch:
-                raise PermissionError("Measurement producer clock epoch changed during the active project activation; reacquisition requires a new trusted activation.")
+            staged_transition = self._authorized_epoch_transitions.get(channel.id)
+            epoch_transition = current_epoch is not None and current_epoch != attestation.producer_clock_epoch
+            if epoch_transition:
+                if (
+                    staged_transition is None
+                    or staged_transition.previous_epoch != current_epoch
+                    or staged_transition.new_epoch != attestation.producer_clock_epoch
+                    or staged_transition.project_id != self._project_id
+                    or staged_transition.activation_generation != self._activation_generation
+                    or staged_transition.producer_id != attestation.producer_id
+                    or staged_transition.timestamp_domain != attestation.timestamp_domain
+                ):
+                    raise PermissionError("Measurement producer clock epoch changed without an explicit authenticated recommissioning authorization.")
             if attestation.project_id != self._project_id or attestation.activation_generation != self._activation_generation:
                 raise PermissionError("Measurement attestation belongs to a different project activation.")
             if attestation.timestamp_domain != self._clock_domain or channel.timestamp_domain != self._clock_domain:
@@ -718,6 +795,8 @@ class MeasurementChannelService:
                 acquisition_frame_id=attestation.acquisition_frame_id,
                 producer_clock_epoch=attestation.producer_clock_epoch,
             )
+            if epoch_transition:
+                self._authorized_epoch_transitions.pop(channel.id, None)
             handler = self._sample_published_handler
             if handler is not None:
                 return handler(
@@ -969,6 +1048,7 @@ class MeasurementChannelService:
         self._context = context
         self._project_id = next_project_id
         self._activation_generation = generation if context is not None else 0
+        self._authorized_epoch_transitions.clear()
         self._network = network if context is not None else None
         self._channels = next_channels
 
