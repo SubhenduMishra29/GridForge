@@ -3163,3 +3163,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### SH-06 — Project Hierarchy activation-scoped projection (2026-12-19)
 - Project Explorer hierarchy now publishes only when its workspace snapshot belongs to the active Application project and the same activation remains current after network reads. Delayed ProjectClosed events cannot erase a newer project's hierarchy; inactive project state clears it. Code present — unverified; no runtime/GUI acceptance claimed.
+
+
+### SH-06 — Selection and validation activation-scoped projections (2026-12-19)
+- SLD selection/Properties and validation diagnostics now reject stale lifecycle events and prevent read results from a superseded activation being published. Selection clear/target writes are activation-fenced; validation diagnostics and navigation targets publish only while the captured scope remains current. Code present — unverified; no GUI acceptance claimed.
