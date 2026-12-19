@@ -22992,3 +22992,5 @@ Updated `ui/sld/sld_controller.py`, `ui/sld/sld_layer_manager_widget.py`, `ui/pa
 [2026-12-19] Control execution active-project gating — Disabled scheduler/cycle controls when there is no active Application project; active project identity is required before execution controls become available. Added authored regression. Tests not executed.
 
 [2026-12-19] Control scheduler stop/session retirement — Cleared the scheduler session and activation marker after synchronous stop/Future collection so a paused scheduler can be restarted. Added authored regression. Tests not executed.
+
+[2026-12-19] Control Inspector pending-edit invalidation regression — Added an integrated workspace test source proving project close clears Inspector selection/incarnation/type and update affordance, ControlCanvas read model and LadderInteraction selection. Not executed.
