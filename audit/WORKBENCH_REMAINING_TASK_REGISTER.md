@@ -1076,3 +1076,8 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Hardened WorkspaceRealizer failure recovery: restore focus/maximize state, clear metadata when the host cannot be restored, and always clear metadata after explicit deactivation even if host teardown raises.
 - Consolidated canonical visible-region resolution for main-Area activation and focus_area.
 - **Disposition: SOURCE RECONCILED — VERIFICATION REQUIRED.** Fetch-back only; no tests/imports/compile/CI/startup/runtime/GUI checks were run. SH-06 remains PARTIAL.
+
+### SH-06 follow-up — direct PluginRegistry cleanup-pending guards (2026-12-19)
+- Panda #1936 identified a direct-registry bypass: PluginManager already tracked failed-initialization compensation and retried it, but callers reaching PluginRegistry.initialize/unregister directly could bypass the manager-level cleanup-pending policy.
+- Added fail-closed guards at the registry boundary. A cleanup-pending plugin cannot be initialized or unregistered until its compensating cleanup succeeds. Existing PluginManager retry and PluginStateStore state were already present on #1696 and were retained.
+- **Disposition: SOURCE RECONCILED — VERIFICATION REQUIRED.** Static fetch-back only; no tests/imports/compile/CI/startup/runtime/GUI checks were run. SH-06 remains PARTIAL.
