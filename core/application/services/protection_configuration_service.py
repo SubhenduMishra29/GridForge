@@ -1277,12 +1277,20 @@ class ProtectionConfigurationService:
         actual_type = str(
             getattr(protected_object, "TYPE", getattr(protected_object, "element_type", ""))
         ).strip().lower()
-        if actual_type != zone.protected_object_type:
+        accepted_types = {actual_type} if actual_type else set()
+        # Branch is the Core abstraction for line/cable equipment. Preserve
+        # its generic protected-object identity even when a concrete subclass
+        # exposes a more specific TYPE (or no TYPE field at all).
+        if isinstance(protected_object, Bus):
+            accepted_types.add("bus")
+        if isinstance(protected_object, Branch):
+            accepted_types.add("branch")
+        if zone.protected_object_type not in accepted_types:
             raise DomainError(
                 code="PROTECTION_ZONE_TARGET_TYPE_MISMATCH",
                 message="Protection zone target type does not match the authoritative Core object.",
                 details={"zone_id": zone.zone_id, "expected_type": zone.protected_object_type,
-                         "actual_type": actual_type or None},
+                         "actual_types": tuple(sorted(item for item in accepted_types if item))},
             )
         relay_ids = self._network_identity_set(getattr(network, "relays", ()))
         missing_relays = tuple(sorted(set(zone.relay_ids) - relay_ids))
