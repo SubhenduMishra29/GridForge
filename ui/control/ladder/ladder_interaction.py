@@ -49,10 +49,12 @@ class LadderInteraction:
         self._signal_source: ControlPortPresentation | None = None
         self._signal_source_instance_id: str | None = None
         self._move_source: str | None = None
+        self._move_source_instance_id: str | None = None
         self._rung_move_source: str | None = None
         self._rung_move_target: int | None = None
         self._selected_rung_id: str | None = None
         self._selected_component_id: str | None = None
+        self._selected_component_instance_id: str | None = None
         self._selected_connection: tuple[str, str, str, str] | None = None
         self._selected_connection_instance_ids: tuple[str, str] | None = None
         self._on_rung_selected = on_rung_selected
@@ -84,6 +86,11 @@ class LadderInteraction:
         return self._rung_move_source is not None
 
     @property
+    def selected_component_instance_id(self) -> str | None:
+        """Return the exact component incarnation currently selected on canvas."""
+        return self._selected_component_instance_id
+
+    @property
     def selected_connection(self) -> tuple[str, str, str, str] | None:
         """Return the selected semantic Control connection identity."""
         return self._selected_connection
@@ -108,6 +115,7 @@ class LadderInteraction:
         self._signal_source = None
         self._signal_source_instance_id = None
         self._move_source = None
+        self._move_source_instance_id = None
         self._rung_move_source = None
         self._rung_move_target = None
         self._state_machine.cancel()
@@ -116,6 +124,7 @@ class LadderInteraction:
         self.cancel()
         self._selected_rung_id = None
         self._selected_component_id = None
+        self._selected_component_instance_id = None
         self._selected_connection = None
         self._selected_connection_instance_ids = None
         self._canvas.clear_graphical_selection()
@@ -234,10 +243,11 @@ class LadderInteraction:
                 (item for item in model.components if item.component_id == self._move_source),
                 None,
             )
-            if source is None:
+            if source is None or source.component_instance_id != self._move_source_instance_id:
                 self._canvas.clear_transient_preview()
                 self._move_source = None
-                self._status("Move source no longer exists. Select a component again.")
+                self._move_source_instance_id = None
+                self._status("Move source was removed or replaced. Select the current component again.")
                 return
             rung, position, error = self._resolve_move_destination(x, y, model, source)
             if error is not None:
@@ -285,9 +295,15 @@ class LadderInteraction:
                 self._status("Select a ladder component.")
                 return None
             component_id = str(item.object_id)
-            self._select_component(component_id)
+            component_instance_id = self._canvas.component_incarnation_identity(component_id)
+            if component_instance_id is None or not self._select_component(component_id):
+                self._status("Removal rejected: the selected component projection is stale. Refresh the Control canvas.")
+                return None
             result = self._execute_command(
-                RemoveControlComponent(component_id=component_id),
+                RemoveControlComponent(
+                    component_id=component_id,
+                    component_instance_id=component_instance_id,
+                ),
                 operation="component removal",
             )
             if result is _EXECUTION_REJECTED:
@@ -304,7 +320,12 @@ class LadderInteraction:
                     self._status("Select a ladder component to move.")
                     return None
                 self._move_source = str(item.object_id)
-                self._select_component(self._move_source)
+                self._move_source_instance_id = self._canvas.component_incarnation_identity(self._move_source)
+                if self._move_source_instance_id is None or not self._select_component(self._move_source):
+                    self._move_source = None
+                    self._move_source_instance_id = None
+                    self._status("Move rejected: the selected component projection is stale. Refresh the Control canvas.")
+                    return None
                 self._status(f"Move source selected: {self._move_source}. Choose a destination on a rung.")
                 return None
 
@@ -314,10 +335,11 @@ class LadderInteraction:
                 (item for item in model.components if item.component_id == source_id),
                 None,
             )
-            if source is None:
+            if source is None or source.component_instance_id != self._move_source_instance_id:
                 self._move_source = None
+                self._move_source_instance_id = None
                 self._canvas.clear_transient_preview()
-                self._status("Move source no longer exists. Select a component again.")
+                self._status("Move rejected: the selected component was removed or replaced. Select it again.")
                 return None
 
             rung, position, error = self._resolve_move_destination(x, y, model, source)
@@ -326,7 +348,7 @@ class LadderInteraction:
                 return None
 
             result = self._execute_command(
-                MoveLadderElement(component_id=source_id, rung_id=rung.rung_id, position=position),
+                MoveLadderElement(component_id=source_id, rung_id=rung.rung_id, position=position, component_instance_id=self._move_source_instance_id),
                 operation="component move",
             )
             if result is _EXECUTION_REJECTED:
@@ -542,17 +564,26 @@ class LadderInteraction:
         if self._on_rung_selected:
             self._on_rung_selected(rung_id)
 
-    def _select_component(self, component_id: str | None) -> None:
+    def _select_component(self, component_id: str | None) -> bool:
         previous = self._selected_component_id
+        previous_instance_id = self._selected_component_instance_id
+        instance_id = (
+            self._canvas.component_incarnation_identity(component_id)
+            if component_id is not None else None
+        )
+        if component_id is not None and instance_id is None:
+            self._status("Component selection rejected: the projected component is no longer current.")
+            return False
         self._selected_component_id = component_id
+        self._selected_component_instance_id = instance_id
         if self._selection_manager is not None:
-            if component_id is not None:
-                self._selection_manager.select_single(
-                    component_id, domain="control.component"
-                )
-            elif previous is not None:
+            if previous is not None and previous_instance_id is not None:
                 self._selection_manager.deselect(
-                    previous, domain="control.component"
+                    (previous, previous_instance_id), domain="control.component"
+                )
+            if component_id is not None and instance_id is not None:
+                self._selection_manager.select_single(
+                    (component_id, instance_id), domain="control.component"
                 )
         if component_id is not None and self._selected_connection is not None:
             self._select_connection(None)
@@ -561,8 +592,12 @@ class LadderInteraction:
         if component_id is not None:
             model = self._application.read_control()
             component = next((c for c in model.components if c.component_id == component_id), None)
-            if component is not None and component.rung_id is not None:
+            if component is None or component.component_instance_id != instance_id:
+                self._status("Component selection became stale; refresh the Control canvas.")
+                return False
+            if component.rung_id is not None:
                 self._select_rung(component.rung_id)
+        return True
 
     def _select_connection(self, identity: tuple[str, str, str, str] | None) -> None:
         previous = self._selected_connection
