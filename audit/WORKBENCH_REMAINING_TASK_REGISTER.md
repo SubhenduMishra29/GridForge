@@ -913,3 +913,7 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - `StudyProjection` now captures active project ID/activation generation for multi-read refreshes, stages Study Case and result projections locally, and publishes caches only after the same activation is re-confirmed. A switch during network/case/result reads discards the staged refresh.
 - `ProjectLoaded` notifications are accepted only when their event provenance matches the active activation. A delayed `ProjectClosed` notification is ignored when a replacement project is already active, preventing it from clearing the new project's Study Cases.
 - SH-06 remains PARTIAL: shared Study Results tab refresh and remaining plugin consumers still require audit, followed by project-transition GUI acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### SH-06 follow-up — selected live Study Result and transient presentation activation fence (2026-12-19)
+- `ui/projection/study_projection.py`: selected-result reads capture the active project/activation, reject cached or freshly read results whose provenance does not match, and recheck activation after transient presentation reads before publishing the specialized view. Superseded results are withheld and the SLD overlay is cleared. Source-only correction; runtime/GUI acceptance remains deferred. SH-06 remains PARTIAL.
