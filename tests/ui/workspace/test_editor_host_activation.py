@@ -10,9 +10,19 @@ class _EditorWidget(QWidget):
     def __init__(self):
         super().__init__()
         self.deactivation_count = 0
+        self.fail_configuration = False
+        self.fail_context = False
 
     def region_widget(self, region_id):
         return self if region_id == "canvas" else None
+
+    def apply_editor_definition(self, definition):
+        if self.fail_configuration:
+            raise RuntimeError("editor definition failed")
+
+    def set_editor_context(self, context):
+        if self.fail_context:
+            raise RuntimeError("editor context failed")
 
     def deactivate_workspace(self):
         self.deactivation_count += 1
@@ -51,6 +61,47 @@ def test_invalid_candidate_does_not_deactivate_current_editor(qapp):
         )
 
     assert current.deactivation_count == 0
+    assert host.active_editor_id == "current"
+    assert host.active_area.area_id == "current-area"
+    assert host.editor_context.workspace == "sld"
+
+
+@pytest.mark.parametrize(
+    ("failure_attribute", "message"),
+    [
+        ("fail_configuration", "editor definition failed"),
+        ("fail_context", "editor context failed"),
+    ],
+)
+def test_candidate_preparation_failure_preserves_current_editor(
+    qapp, failure_attribute, message
+):
+    host = EngineeringEditorHost()
+    current = _EditorWidget()
+    candidate = _EditorWidget()
+    setattr(candidate, failure_attribute, True)
+    host.register_editor("current", current)
+    host.register_editor("candidate", candidate)
+
+    current_area = SimpleNamespace(area_id="current-area")
+    host.activate(
+        "current",
+        area=current_area,
+        region_id="canvas",
+        context=_context("current", "current-area", "sld"),
+    )
+    current_stack_widget = host._stack.currentWidget()
+
+    with pytest.raises(RuntimeError, match=message):
+        host.activate(
+            "candidate",
+            area=SimpleNamespace(area_id="candidate-area"),
+            region_id="canvas",
+            context=_context("candidate", "candidate-area", "control"),
+        )
+
+    assert current.deactivation_count == 0
+    assert host._stack.currentWidget() is current_stack_widget
     assert host.active_editor_id == "current"
     assert host.active_area.area_id == "current-area"
     assert host.editor_context.workspace == "sld"
