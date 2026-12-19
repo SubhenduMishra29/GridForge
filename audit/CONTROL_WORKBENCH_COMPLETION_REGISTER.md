@@ -429,3 +429,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Study Case codec now round-trips case_revision (legacy records default to 1), preserving authored edit revision separately from source_revision.
 - Clone/fork regression now checks authored case revision/fingerprint retention, new-project source revision baseline, SLD document project rebinding with stable document and active-document identity, and source package preservation. Not executed.
 - Madhuri PR #1920 was reviewed; stale base diverges from latest canonical head. Its SLD identity assertions were reconciled into canonical regression. Its source_revision preservation expectation was not adopted because the duplicate's project revision namespace starts at its initial baseline. No wholesale merge.
+
+
+### CTL-06 — DraftNetwork duplicate provenance (2026-12-19)
+- Integrated the final DraftNetwork clone/fork provenance correction from Madhuri PR #1922: collection and child activation generations reset to the new project's initial epoch; source Core Network-derived validation cache is cleared; authored pending draft content and identities are retained.
+- Added clone/fork raw package assertions and source-byte immutability regression coverage. Not executed.
+- PR #1922 was stale against the current canonical head; only the isolated source/test delta was ported. It is superseded, not merged wholesale.
