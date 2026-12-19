@@ -221,6 +221,7 @@ def create_application(
     measurement_solver_result_verifier: Callable[[SolverMeasurementResultAttestation, SolverMeasurementBinding, float | complex], bool] | None = None,
     producer_epoch_transition_verifier: Callable[[ProducerClockEpochTransitionAuthorization, Any], bool] | None = None,
     protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
+    protection_operator_authorization_provider: Any | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -233,6 +234,11 @@ def create_application(
         raise TypeError("synchronism_bypass_provider must be callable when supplied.")
     if protection_runtime_disposition_verifier is not None and not callable(protection_runtime_disposition_verifier):
         raise TypeError("protection_runtime_disposition_verifier must be callable when supplied.")
+    if protection_operator_authorization_provider is not None and any(
+        not callable(getattr(protection_operator_authorization_provider, name, None))
+        for name in ("authorize_producer_epoch_transition", "authorize_runtime_snapshot_disposition")
+    ):
+        raise TypeError("protection_operator_authorization_provider must implement both trusted authorization methods.")
 
     initial_context = ProjectContext(project_id=str(uuid4()), name="Untitled Project", path=None)
     # The protection service may resolve the active Network for its own
@@ -970,6 +976,7 @@ def create_application(
     application.motor_dynamics_composition = MotorDynamicsComposition(application)
 
     application.protection_configuration_service = protection_configuration_service
+    application.protection_operator_authorization_provider = protection_operator_authorization_provider
     initial_protection_runtime = ProtectionRuntime(
         network, protection_configuration_service.configuration, activation_generation=1
     )
@@ -2271,8 +2278,8 @@ def recover_application(
         measurement_solver_result_verifier=measurement_solver_result_verifier,
         producer_epoch_transition_verifier=producer_epoch_transition_verifier,
         protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
-        measurement_clock=measurement_clock,
-        measurement_clock_domain=measurement_clock_domain,
+        protection_operator_authorization_provider=protection_operator_authorization_provider,
+        measurement_clock=measurement_clock,        measurement_clock_domain=measurement_clock_domain,
         max_measurement_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
         synchronism_bypass_provider=synchronism_bypass_provider,
     )
