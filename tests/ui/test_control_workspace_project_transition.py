@@ -159,6 +159,7 @@ def test_paused_scheduler_remains_resumable_while_project_scope_is_current():
         _scheduler_session_pending=True,
         _application=SimpleNamespace(control_scheduler_future_pending=False),
         _activation_is_current=lambda activation: activation == ("project-current", 8),
+        _capture_project_activation=lambda: ("project-current", 8),
         _scheduler_start_button=_Control(),
         _scheduler_pause_button=_Control(),
         _scheduler_resume_button=_Control(),
@@ -173,5 +174,32 @@ def test_paused_scheduler_remains_resumable_while_project_scope_is_current():
     assert workspace._scheduler_pause_button.enabled is False
     assert workspace._scheduler_resume_button.enabled is True
     assert workspace._scheduler_stop_button.enabled is True
+    assert workspace._cycle_time_input.enabled is False
+    assert workspace._cycle_period_input.enabled is False
+
+
+def test_execution_controls_are_disabled_without_an_active_project():
+    workspace = SimpleNamespace(
+        _manual_cycle_future=None,
+        _manual_cycle_activation=None,
+        _scheduler_activation=None,
+        _scheduler_session_pending=False,
+        _application=SimpleNamespace(control_scheduler_future_pending=False),
+        _activation_is_current=lambda _activation: False,
+        _capture_project_activation=lambda: None,
+        _scheduler_start_button=_Control(),
+        _scheduler_pause_button=_Control(),
+        _scheduler_resume_button=_Control(),
+        _scheduler_stop_button=_Control(),
+        _cycle_time_input=_Control(),
+        _cycle_period_input=_Control(),
+    )
+
+    ControlWorkspace._refresh_scheduler_controls(workspace, "stopped")
+
+    assert workspace._scheduler_start_button.enabled is False
+    assert workspace._scheduler_pause_button.enabled is False
+    assert workspace._scheduler_resume_button.enabled is False
+    assert workspace._scheduler_stop_button.enabled is False
     assert workspace._cycle_time_input.enabled is False
     assert workspace._cycle_period_input.enabled is False
