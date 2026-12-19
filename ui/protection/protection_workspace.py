@@ -1974,6 +1974,7 @@ class ProtectionWorkspace(QWidget):
             parent=self,
         )
         self._subscriptions: list[tuple[Any, Any]] = []
+        self._dispose_pending_steps: list[tuple[str, Any]] | None = None
         self._toolbar.setVisible(False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -1989,8 +1990,14 @@ class ProtectionWorkspace(QWidget):
             for event_type in self._EVENT_TYPES:
                 application.event_bus.subscribe(event_type, self._on_application_event)
                 self._subscriptions.append((event_type, self._on_application_event))
-        except BaseException:
-            self.dispose()
+        except BaseException as exc:
+            try:
+                self.dispose()
+            except BaseException as cleanup_exc:
+                raise BaseExceptionGroup(
+                    "ProtectionWorkspace initialization and observer rollback failed.",
+                    [exc, cleanup_exc],
+                ) from exc
             raise
 
     @property
@@ -2235,29 +2242,78 @@ class ProtectionWorkspace(QWidget):
                 self._presentation.connections.update(restored.connections)
                 self._application.protection_presentation = self._presentation
         self.refresh()
+    @staticmethod
+    def _disconnect_owned_signal(signal: Any, callback: Any) -> None:
+        try:
+            signal.disconnect(callback)
+        except (RuntimeError, TypeError):
+            # Qt uses these exceptions when the connection is already absent.
+            return
+
+    def _unsubscribe_application_subscription(self, event_type: Any, handler: Any) -> None:
+        self._application.event_bus.unsubscribe(event_type, handler)
+        try:
+            self._subscriptions.remove((event_type, handler))
+        except ValueError:
+            pass
+
     def dispose(self) -> None:
-        if self._disposed:
+        """Release workspace observers and children, retaining failed steps for retry."""
+        if self._disposed and self._dispose_pending_steps == []:
             return
         self._disposed = True
-        try:
-            self._queued_study_event.disconnect(self._apply_queued_study_event)
-        except (RuntimeError, TypeError):
-            pass
-        try:
-            self._queued_application_event.disconnect(self._apply_queued_application_event)
-        except (RuntimeError, TypeError):
-            pass
-        self.bind_instrumentation_navigator(None)
-        for event_type, handler in tuple(self._subscriptions):
-            self._application.event_bus.unsubscribe(event_type, handler)
-        self._subscriptions.clear()
-        self._explorer.dispose()
-        self._canvas.dispose()
-        self._inspector.dispose()
-        self._status.dispose()
-        self._tcc_panel.dispose()
-        self._interaction.dispose()
-        self._state_machine.cancel()
+
+        if self._dispose_pending_steps is None:
+            operations: list[tuple[str, Any]] = [
+                (
+                    "queued Study event bridge",
+                    lambda: self._disconnect_owned_signal(
+                        self._queued_study_event, self._apply_queued_study_event,
+                    ),
+                ),
+                (
+                    "queued Application event bridge",
+                    lambda: self._disconnect_owned_signal(
+                        self._queued_application_event, self._apply_queued_application_event,
+                    ),
+                ),
+                ("instrumentation navigator binding", lambda: self.bind_instrumentation_navigator(None)),
+            ]
+            operations.extend(
+                (
+                    f"Application event subscription {getattr(event_type, '__name__', event_type)}",
+                    lambda event_type=event_type, handler=handler: self._unsubscribe_application_subscription(
+                        event_type, handler,
+                    ),
+                )
+                for event_type, handler in tuple(self._subscriptions)
+            )
+            operations.extend((
+                ("Protection explorer", self._explorer.dispose),
+                ("Protection canvas", self._canvas.dispose),
+                ("Protection inspector", self._inspector.dispose),
+                ("Protection status", self._status.dispose),
+                ("Protection TCC panel", self._tcc_panel.dispose),
+                ("Protection interaction", self._interaction.dispose),
+                ("Protection state machine", self._state_machine.cancel),
+            ))
+            self._dispose_pending_steps = operations
+
+        failures: list[tuple[str, BaseException]] = []
+        remaining: list[tuple[str, Any]] = []
+        for label, operation in self._dispose_pending_steps:
+            try:
+                operation()
+            except BaseException as exc:
+                failures.append((label, exc))
+                remaining.append((label, operation))
+        self._dispose_pending_steps = remaining
+
+        if failures:
+            raise BaseExceptionGroup(
+                "ProtectionWorkspace disposal incomplete; failed cleanup steps remain retryable.",
+                [exc for _label, exc in failures],
+            )
 
 
 __all__ = [
