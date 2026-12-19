@@ -28,15 +28,20 @@ class ApplicationEventMessagesProjection:
         panel: Any,
         limit: int = 250,
         project_id_provider: Any | None = None,
+        activation_generation_provider: Any | None = None,
     ) -> None:
         if panel is None or not callable(getattr(panel, "set_event_messages", None)):
             raise TypeError("panel must provide set_event_messages().")
         if project_id_provider is not None and not callable(project_id_provider):
             raise TypeError("project_id_provider must be callable or None.")
+        if activation_generation_provider is not None and not callable(activation_generation_provider):
+            raise TypeError("activation_generation_provider must be callable or None.")
         self._panel = panel
         self._messages = deque(maxlen=max(20, int(limit)))
         self._project_id_provider = project_id_provider
+        self._activation_generation_provider = activation_generation_provider
         self._active_project_id = self._read_active_project_id()
+        self._active_generation = self._read_active_generation()
         self._disposed = False
 
     @property
@@ -49,6 +54,16 @@ class ApplicationEventMessagesProjection:
         value = self._project_id_provider()
         return value.strip() if isinstance(value, str) and value.strip() else None
 
+    def _read_active_generation(self) -> int | None:
+        if self._activation_generation_provider is None:
+            return None
+        value = self._activation_generation_provider()
+        try:
+            generation = int(value)
+        except (TypeError, ValueError):
+            return None
+        return generation if generation > 0 else None
+
     def _clear_project_messages(self) -> None:
         self._messages.clear()
         clear_targets = getattr(self._panel, "clear_targeted_diagnostics", None)
@@ -60,27 +75,68 @@ class ApplicationEventMessagesProjection:
         if self._disposed:
             return
         payload = getattr(event, "payload", {}) or {}
+        current_project_id = self._read_active_project_id()
+        current_generation = self._read_active_generation()
+        event_project_id = payload.get("project_id")
+        event_generation = payload.get("activation_generation")
+        try:
+            event_generation = int(event_generation) if event_generation is not None else None
+        except (TypeError, ValueError):
+            return
+
         if isinstance(event, ProjectClosed):
+            # A queued close from an earlier activation must not erase messages
+            # belonging to a project that has since become active.
+            if current_project_id is not None:
+                if (
+                    isinstance(event_project_id, str)
+                    and event_project_id.strip() == current_project_id
+                    and event_generation is not None
+                    and current_generation is not None
+                    and event_generation == current_generation
+                ):
+                    return
+                if event_project_id is None:
+                    return
             self._clear_project_messages()
             self._active_project_id = None
+            self._active_generation = None
             return
         if isinstance(event, ProjectLoaded):
-            self._clear_project_messages()
-            event_project_id = payload.get("project_id")
-            self._active_project_id = (
+            resolved_project_id = (
                 event_project_id.strip()
                 if isinstance(event_project_id, str) and event_project_id.strip()
-                else self._read_active_project_id()
+                else current_project_id
             )
+            resolved_generation = event_generation if event_generation is not None else current_generation
+            # Ignore an out-of-order activation notification. The live
+            # Application lifecycle, not queued event order, is authoritative.
+            if (
+                resolved_project_id is None
+                or current_project_id != resolved_project_id
+                or (
+                    resolved_generation is not None
+                    and current_generation is not None
+                    and resolved_generation != current_generation
+                )
+            ):
+                return
+            self._clear_project_messages()
+            self._active_project_id = resolved_project_id
+            self._active_generation = resolved_generation
         else:
-            event_project_id = payload.get("project_id")
             if (
                 self._active_project_id is None
+                or current_project_id != self._active_project_id
                 or not isinstance(event_project_id, str)
                 or event_project_id.strip() != self._active_project_id
+                or self._active_generation is None
+                or current_generation != self._active_generation
+                or event_generation is None
+                or event_generation != self._active_generation
             ):
-                # Events without an explicit project identity cannot safely be
-                # attributed to the active project and are intentionally omitted.
+                # Events without explicit matching project and activation
+                # identity cannot safely be attributed to the active project.
                 return
         self._messages.append(self._format(event))
         self._panel.set_event_messages(tuple(self._messages))
@@ -88,6 +144,7 @@ class ApplicationEventMessagesProjection:
         if self._disposed: return
         self._clear_project_messages()
         self._active_project_id = None
+        self._active_generation = None
         self._disposed=True
     @staticmethod
     def _format(event: ApplicationEvent) -> str:
