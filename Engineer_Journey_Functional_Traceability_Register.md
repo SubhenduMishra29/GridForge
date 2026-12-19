@@ -3043,3 +3043,9 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 ### CTL-06 — DraftNetwork duplicate provenance (2026-12-19)
 - Clone/fork now rebases DraftNetworkCollection and each child snapshot activation_generation to 1 and clears cached validation_state derived from the source Core Network. Pending draft authoring content and stable identities are retained; source package bytes remain unchanged.
 - Added raw package regression assertions for both duplicate modes. Tests not executed. Madhuri PR #1922 was selectively integrated and is superseded; no wholesale merge.
+
+
+### SH-06 event provenance — ElementUpdated producer correction (2026-12-19)
+- The Application semantic-event publisher already attached active project ID and activation generation to model-update metadata, but the ElementUpdated constructor previously nested that metadata inside changes and omitted it from the event's top-level payload.
+- Updated the immutable event contract to retain the existing changes mapping and expose provenance metadata at the top level; the Application publisher now passes the same metadata explicitly.
+- This closes the identified event-attribution gap for model updates. It does not complete SH-06: Control/Protection/Studies/SLD consumer fencing, other event producers, document identity and stale asynchronous-result rejection remain open. Source-only; no tests, imports, compilation, CI, startup, runtime or GUI checks.
