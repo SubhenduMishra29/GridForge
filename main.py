@@ -695,6 +695,15 @@ def _build_application_impl(
         window.setWindowTitle(title)
         canvas_composition.surface.set_document_title(document_name or project_name)
         workspace_surface_host.refresh_sld_document_tabs()
+        revision = getattr(project_context, "revision", None)
+        if revision is None:
+            revision = getattr(project_context, "revision_id", None)
+        window.refresh_engineering_chrome(
+            project_name=project_name,
+            revision=revision,
+            dirty=project_workspace_adapter.is_dirty,
+            active_workspace_id=workspace_controller.active_workspace_id,
+        )
         if status_plugin is not None:
             status_plugin.refresh_authoritative_state()
 
@@ -1298,6 +1307,43 @@ def _build_application_impl(
             discipline=surface_id,
             active_tool=active_tool,
             selected_ids=(),
+        )
+        window.set_active_workspace(workspace_id)
+
+    workspace_navigation_targets = {
+        "sld": (SLD_WORKSPACE_ID, "sld"),
+        "control": (CONTROL_WORKSPACE_ID, "control"),
+        "protection": (PROTECTION_WORKSPACE_ID, "protection"),
+        "studies": (STUDY_WORKSPACE_ID, "study"),
+    }
+
+    def _navigate_from_application_chrome(workspace_id: str) -> None:
+        target = workspace_navigation_targets.get(workspace_id)
+        if target is None:
+            return
+        _activate_workspace(*target)
+
+    window.configure_engineering_chrome(
+        (
+            ("project", "Project"),
+            ("sld", "SLD"),
+            ("control", "Control"),
+            ("protection", "Protection"),
+            ("studies", "Studies"),
+            ("libraries", "Libraries"),
+            ("reports", "Reports"),
+        ),
+        activate_workspace=_navigate_from_application_chrome,
+        active_workspace_id=workspace_controller.active_workspace_id,
+    )
+    # Project, Libraries and Reports do not yet have independent canonical
+    # WorkspaceDefinitions and activation routes. Keep their navigation visible
+    # but disabled rather than presenting an unrelated editor as a false target.
+    for workspace_id in ("project", "libraries", "reports"):
+        window.set_workspace_navigation_enabled(
+            workspace_id,
+            False,
+            reason=f"{workspace_id.title()} workspace is not implemented yet.",
         )
 
     def _activate_surface(surface_id: str) -> None:
