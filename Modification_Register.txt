@@ -22792,3 +22792,9 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 - Replacing a mapping for the same Control input now identifies the previous action binding. If that previous action's interlock requires the input being moved, replacement is rejected with the exact interlock dependency and an instruction to reconfigure it first; the existing mapping is preserved and no cascading/interlock weakening occurs.
 - Successful additions and replacements report the affected component input and action identity, then refresh the authoritative mapping projection after the Application command succeeds.
 - Added regression source for replacement reporting, exact-duplicate no-op, and fail-closed protection of a required old-interlock input. Tests remain authored and unexecuted. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-07 continuation — stale prior mapping dependency rejection (2026-12-19)
+- Hardened mapping replacement when the existing destination points to a previous action binding: replacement now fails closed if that prior action identity is absent from the current Control read model, rather than silently overwriting an orphaned mapping.
+- If the prior action declares an interlock, replacement also requires that exact interlock identity to remain present. A missing interlock is reported as stale and blocks the remap; an existing interlock that requires the input continues to block reassignment until explicitly reconfigured.
+- Added regression source for missing prior action and missing prior interlock identities. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
