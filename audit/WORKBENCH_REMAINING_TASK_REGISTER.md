@@ -925,3 +925,7 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 
 ### SH-06 follow-up — Study Cases archive read-path activation fence (2026-12-19)
 - `ui/projection/study_projection.py`: archive history/integrity refresh stages reads and publishes only after confirming the same active project activation; archive search and comparison recheck activation; archive selection rejects records from another project; archived transient presentation must match project, record and Study Case identity and remain historical. Earlier activation records from the same project remain valid historical evidence. Source-only correction; SH-06 remains PARTIAL.
+
+
+### SH-06 follow-up — Element Explorer live inventory activation fence (2026-12-19)
+- `ui/projection/element_list_projection.py`: capture active project ID and activation generation before live network reads; reject explicit event provenance mismatch; recheck activation before publishing rows; clear inventory when no project is active; ignore delayed ProjectClosed events after a newer project activation. Source-only correction; SH-06 remains PARTIAL.
