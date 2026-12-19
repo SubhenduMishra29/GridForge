@@ -3220,3 +3220,7 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 
 ### LIB-05A correction — separate archive integrity gate (2026-12-19)
 - Live/archive numerical comparison now requires both engineering-evidence eligibility and a verified archive integrity status for each archived operand. Missing/unverified/invalid checksum/provenance verification is refused independently; eligibility does not substitute for archive integrity. Source-only; no tests or numerical checks run.
+
+### SH-06 — clean project transition cancellation (2026-12-19)
+- The shared Application project-transition gate now resolves an explicit `CANCEL` before evaluating the clean-state fast path. Clean projects can no longer proceed through New/Open/Close after an explicit cancellation. SAVE/DISCARD behavior and the existing dirty-project decision requirement remain unchanged.
+- Integrated only the focused Core Application correction from Panda PR #1935. Broader workspace/editor-host changes from its stale branch were held for separate reconciliation. Source-only; no tests or runtime checks run.
