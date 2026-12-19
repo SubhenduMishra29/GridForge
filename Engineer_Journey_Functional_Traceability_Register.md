@@ -3228,3 +3228,7 @@ The synchronous scheduler stop path now clears its UI session/activation marker 
 
 ### Control Inspector pending-edit invalidation regression — 2026-12-19
 Added a ControlWorkspace/Application ProjectClosed regression for clearing pending Inspector component identity and edit affordances, plus canvas read model and interaction selection. Test not executed; GUI acceptance remains open.
+
+
+### Control failed-transition recovery projection — 2026-12-19
+ControlUpdateCoordinator now handles ProjectTransitionFailed explicitly. Complete rollback events are accepted only for the still-current project activation and refresh execution controls/polling without resetting the restored Control projection. Incomplete rollback (`ROLLBACK_FAILED`) clears Control project/runtime presentation and canvas. ControlWorkspace restarts its existing poller when cancelled Futures or scheduler session state still need Application-owned collection; it does not resume the old scheduler. Regression source covers complete/incomplete rollback and pending/paused session reconciliation. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
