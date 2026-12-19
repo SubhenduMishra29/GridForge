@@ -1066,6 +1066,7 @@ def create_application(
         previous_temperature_state = temperature_instrument_service.snapshot_state()
         previous_protection_runtime = application.protection_runtime
         previous_protection_presentation = getattr(application, "protection_presentation", None)
+        previous_pending_protection_runtime_state = getattr(application, "_pending_protection_runtime_state", ())
         # Capture the exact pre-transition authority. Reconstructing a synthetic
         # ProjectContext or consulting lifecycle.network during compensation can
         # bind old channel definitions to the candidate network.
@@ -1118,6 +1119,7 @@ def create_application(
                 protection_configuration_service.activate(previous_configuration)
             application.protection_runtime = previous_protection_runtime
             application.protection_presentation = previous_protection_presentation
+            application._pending_protection_runtime_state = previous_pending_protection_runtime_state
             application.set_draft_network_collection(previous_draft_collection)
             if previous_draft_collection is None:
                 application.set_draft_network(previous_draft)
@@ -1294,6 +1296,14 @@ def create_application(
                 )
                 candidate_protection_runtime.compose(measurement_channel_service.channels)
                 application.protection_runtime = candidate_protection_runtime
+                application._pending_protection_runtime_state = (
+                    tuple(dict(item) for item in loaded.protection_runtime_state)
+                    if loaded is not None else ()
+                )
+                application.protection_runtime_restore_status = (
+                    "PENDING_AUTHENTICATED_ACQUISITION"
+                    if application._pending_protection_runtime_state else "NO_SAVED_RUNTIME_STATE"
+                )
                 application.protection_presentation = getattr(loaded, "protection_presentation", None) if loaded is not None else None
                 application._study_cases = {
                     case.study_id: replace(
@@ -1488,6 +1498,7 @@ def create_application(
         presentation_collection=None,
         protection_snapshot=None,
         control_snapshot=None,
+        protection_runtime_snapshot=None,
     ):
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 5:
             raise RuntimeError("Project save requires a captured Control configuration and mapping snapshot.")
@@ -1521,6 +1532,7 @@ def create_application(
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
+            protection_runtime_state=protection_runtime_snapshot or (),
             protection_presentation=(
                 application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
@@ -1588,6 +1600,51 @@ def create_application(
             raise RuntimeError("Active Protection configuration belongs to a different project.")
         return configuration.create_snapshot(generation)
 
+    def protection_runtime_snapshot_for_project(project_id: str, generation: int):
+        from core.application.protection_runtime_state import (
+            ProtectionRuntimeIdentity,
+            capture_protection_runtime_state,
+        )
+        context = lifecycle.context
+        runtime = application.protection_runtime
+        configuration = protection_configuration_service.configuration
+        if (
+            context is None or context.project_id != project_id
+            or lifecycle.activation_generation != generation
+            or runtime is None or runtime.project_id != project_id
+            or runtime.activation_generation != generation
+            or runtime.network is not lifecycle.network
+            or configuration is None or runtime.configuration is not configuration
+            or not runtime.configuration_matches_composition
+        ):
+            raise RuntimeError("Protection runtime snapshot request does not match the active composed project.")
+        configuration_revision = configuration.create_snapshot(generation).content_identity
+        configured = {item.element_id: item for item in configuration.elements}
+        snapshots = []
+        for element in runtime.system.elements:
+            function = element.protection_function
+            code = str(getattr(function, "function_code", "")).strip().upper()
+            if code not in {"24", "32"}:
+                continue
+            item = configured.get(str(element.id))
+            if item is None or item.function_code != code or item.relay_id != str(element.relay_id):
+                raise RuntimeError("ANSI 24/32 runtime element does not match its authoritative project configuration.")
+            settings = getattr(function, "settings", {})
+            generator_id = settings.get("generator_id") if isinstance(settings, Mapping) else None
+            identity = ProtectionRuntimeIdentity(
+                project_id=project_id,
+                activation_generation=generation,
+                configuration_revision=configuration_revision,
+                relay_id=str(element.relay_id),
+                element_id=str(element.id),
+                function_code=code,
+                generator_id=generator_id,
+            )
+            snapshot = capture_protection_runtime_state(element.protection_function, identity=identity)
+            if snapshot is not None:
+                snapshots.append(snapshot.to_dict())
+        return tuple(snapshots)
+
     def control_snapshot_for_project(project_id: str, generation: int):
         context = lifecycle.context
         if (
@@ -1623,6 +1680,7 @@ def create_application(
         )
 
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
+    lifecycle.configure_protection_runtime_snapshot_provider(protection_runtime_snapshot_for_project)
     lifecycle.configure_control_snapshot_provider(control_snapshot_for_project)
     application.attach_project_lifecycle(lifecycle)
     # Draft initialization reads Application.presentation, which is lifecycle-owned.
