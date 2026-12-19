@@ -22973,3 +22973,7 @@ Integrated Panda's CTL-07 Action Binding editing contribution into canonical PR 
 
 [2026-12-19 — SH-06 StatusPlugin direct event activation fence]
 Updated `ui/plugins/status_plugin.py`. The direct ApplicationEventBus subscriber now checks queued `validation.changed` event payload project_id and activation_generation against the live ProjectLifecycle before applying the event-specific Validation: Changed status. Current authoritative status refresh remains intact; stale or unscoped queued validation events are withheld from the replacement activation. SH-06 remains PARTIAL pending remaining event producer/consumer and document-transition audit plus GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-19 — SH-06 SLD event-ingress activation fence]
+Updated `ui/events/sld_update_coordinator.py`. Before processing a project-owned SLD event, the coordinator now requires exact `project_id` and `activation_generation` agreement with the live ProjectLifecycle. This fences DraftChanged before document-keyed draft cache mutation and fences other SLD event-triggered model/canvas refreshes. ProjectClosed clears SLD state only when no replacement project is active, so delayed close delivery cannot erase a newer project's canvas. SH-06 remains PARTIAL; remaining producer/consumer and document-transition audit plus GUI acceptance are open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
