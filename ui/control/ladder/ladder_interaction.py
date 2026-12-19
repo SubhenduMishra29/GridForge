@@ -47,6 +47,7 @@ class LadderInteraction:
         self._canvas = canvas
         self._active: ControlToolDescriptor | None = None
         self._signal_source: ControlPortPresentation | None = None
+        self._signal_source_instance_id: str | None = None
         self._move_source: str | None = None
         self._rung_move_source: str | None = None
         self._rung_move_target: int | None = None
@@ -99,6 +100,7 @@ class LadderInteraction:
         self._active = None
         self._canvas_contract.cancel()
         self._signal_source = None
+        self._signal_source_instance_id = None
         self._move_source = None
         self._rung_move_source = None
         self._rung_move_target = None
@@ -368,7 +370,13 @@ class LadderInteraction:
                 if source is None:
                     self._status("Select an OUTPUT port.")
                     return None
+                model = self._application.read_control()
+                current_source = next((item for item in model.components if item.component_id == source.component_id), None)
+                if current_source is None:
+                    self._status("Output selection rejected: component no longer exists in the active Control model.")
+                    return None
                 self._signal_source = source
+                self._signal_source_instance_id = current_source.component_instance_id
                 self._state_machine.transition(CanvasInteractionState.WIRE_ROUTING)
                 self._select_component(source.component_id)
                 self._status(f"Output selected: {source.component_id}.{source.port_name}.")
@@ -390,7 +398,7 @@ class LadderInteraction:
             current_model = self._application.read_control()
             source_component = next((item for item in current_model.components if item.component_id == source.component_id), None)
             target_component = next((item for item in current_model.components if item.component_id == target.component_id), None)
-            if source_component is None or target_component is None:
+            if source_component is None or target_component is None or source_component.component_instance_id != self._signal_source_instance_id:
                 self._status("Connection rejected: a selected component was replaced or removed; reselect the ports.")
                 self.cancel()
                 return None
