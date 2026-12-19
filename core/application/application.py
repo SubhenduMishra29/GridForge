@@ -1860,6 +1860,23 @@ class Application:
         ):
             raise PermissionError("Producer recommissioning authorization belongs to a different project activation.")
         service.authorize_producer_clock_epoch_transition(authorization)
+        self._event_bus.publish(MeasurementChannelChanged(
+            operation="producer_clock_epoch_reauthorized",
+            channel_id=authorization.channel_id,
+            metadata={
+                "project_id": authorization.project_id,
+                "activation_generation": authorization.activation_generation,
+                "producer_id": authorization.producer_id,
+                "authorized_by": authorization.authorized_by,
+                "authorization_id": authorization.authorization_id,
+                "previous_epoch": authorization.previous_epoch,
+                "new_epoch": authorization.new_epoch,
+                "previous_sample_sequence": authorization.previous_sample_sequence,
+                "first_sample_sequence": authorization.first_sample_sequence,
+                "minimum_timestamp": float(authorization.minimum_timestamp),
+                "authorization_payload_digest": authorization.signed_payload_digest,
+            },
+        ))
 
     def _on_measurement_sample_published(
         self,
