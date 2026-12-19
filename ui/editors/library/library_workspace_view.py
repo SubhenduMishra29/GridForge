@@ -26,6 +26,7 @@ from ui.core.qt import (
     Qt,
     Signal,
 )
+from core.application.errors import ApplicationError
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted,
     ProjectClosed, ProjectLoaded,
@@ -651,7 +652,7 @@ class LibraryWorkspaceView(QWidget):
                 raise ValueError(getattr(result, "message", None) or "Application rejected the engineering update.")
             self._branch_editor_status.setText("Engineering data update committed through Application.")
             self.refresh()
-        except Exception as exc:
+        except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._branch_editor_status.setText(f"Engineering data update rejected: {exc}")
 
     def activate_selected_equipment(self) -> None:
