@@ -3049,3 +3049,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The Application semantic-event publisher already attached active project ID and activation generation to model-update metadata, but the ElementUpdated constructor previously nested that metadata inside changes and omitted it from the event's top-level payload.
 - Updated the immutable event contract to retain the existing changes mapping and expose provenance metadata at the top level; the Application publisher now passes the same metadata explicitly.
 - This closes the identified event-attribution gap for model updates. It does not complete SH-06: Control/Protection/Studies/SLD consumer fencing, other event producers, document identity and stale asynchronous-result rejection remain open. Source-only; no tests, imports, compilation, CI, startup, runtime or GUI checks.
+
+
+[2026-12-19 — Libraries, Reports and cross-workspace integration; latest #1696 head 2bab2d1ef138fb4a69b7fc246204bd1f2c03a8d8]
+- Added dedicated Libraries WorkspaceDefinition/Area/LibraryEditor and chrome/menu navigation. Project remains the SLD Explorer focus surface; Libraries no longer aliases the Equipment panel.
+- Equipment Library and Model Library read canonical EquipmentRegistry and attached EngineeringParameterDefinition/CreationDefinition schemas. Activation switches to SLD and uses ToolManager. Project Equipment is a read-only Application.read_network projection; project-specific edits remain through PropertiesPanelWidget and Application commands.
+- Project identity is (project_id, activation_generation, object_id). Selection hands the exact object ID to SelectionManager and returns to SLD Properties. Project lifecycle and relevant network events refresh inventory; subscriptions dispose with the view.
+- Added independent Library Messages panel fed by ApplicationEventMessagesProjection and ValidationProjection. Action failures and targeted diagnostics are mirrored; SLD diagnostic navigation activates SLD before focusing the exact target.
+- Reports navigation reuses StudyEditor/ReportsWorkspaceView and StudyProjection identity for live/archive/transient/comparison views; no duplicate result authority.
+- Added regression source for workspace registration, model-schema catalogue, project identity selection and ToolManager activation. Tests not executed. Plugin-owned numerical model-family catalogue integration and interactive acceptance remain OPEN.
