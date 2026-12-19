@@ -134,3 +134,113 @@ class ProtectionOperatorAuthorizationAuditStore:
                 raise
             finally:
                 connection.close()
+
+
+    def verify_integrity(
+        self, trusted_checkpoint: Mapping[str, Any] | None = None,
+    ) -> Mapping[str, Any]:
+        """Verify every stored row and optionally anchor the chain to an external checkpoint.
+
+        A checkpoint is trusted only when its authenticity is verified by a
+        deployment-owned signer/verifier outside this store. This method checks
+        its exact sequence/hash binding; it does not authenticate the signer.
+        """
+        if trusted_checkpoint is not None:
+            if not isinstance(trusted_checkpoint, Mapping):
+                raise TypeError("trusted_checkpoint must be a mapping.")
+            checkpoint_sequence = trusted_checkpoint.get("sequence")
+            checkpoint_hash = trusted_checkpoint.get("record_hash")
+            if isinstance(checkpoint_sequence, bool) or not isinstance(checkpoint_sequence, int) or checkpoint_sequence < 0:
+                raise ValueError("Checkpoint sequence must be a non-negative integer.")
+            if not isinstance(checkpoint_hash, str) or (
+                checkpoint_hash != "GENESIS" and (
+                    len(checkpoint_hash) != 64
+                    or any(character not in "0123456789abcdef" for character in checkpoint_hash)
+                )
+            ):
+                raise ValueError("Checkpoint record_hash must be GENESIS or a lowercase SHA-256 digest.")
+        else:
+            checkpoint_sequence = None
+            checkpoint_hash = None
+
+        with self._lock:
+            connection = self._connect()
+            try:
+                rows = connection.execute(
+                    "SELECT sequence, authorization_id, signed_payload_digest, record_json, "
+                    "previous_hash, record_hash FROM protection_operator_authorization_audit "
+                    "ORDER BY sequence ASC"
+                ).fetchall()
+            finally:
+                connection.close()
+
+        previous_hash = "GENESIS"
+        verified = 0
+        checkpoint_found = checkpoint_sequence == 0 and checkpoint_hash == "GENESIS"
+        for row in rows:
+            sequence, authorization_id, payload_digest, record_json, stored_previous, stored_hash = row
+            expected_sequence = verified + 1
+            if sequence != expected_sequence:
+                raise ValueError(
+                    f"Protection authorization audit sequence gap: expected {expected_sequence}, found {sequence}."
+                )
+            if stored_previous != previous_hash:
+                raise ValueError(f"Protection authorization audit previous-hash mismatch at sequence {sequence}.")
+            try:
+                record = json.loads(record_json)
+                payload = record.get("signed_payload")
+                actual_payload_digest = hashlib.sha256(
+                    self._canonical(payload).encode("utf-8")
+                ).hexdigest()
+            except (TypeError, ValueError, json.JSONDecodeError) as error:
+                raise ValueError(f"Malformed Protection authorization audit record at sequence {sequence}.") from error
+            if (
+                record.get("authorization_id") != authorization_id
+                or record.get("signed_payload_digest") != payload_digest
+                or actual_payload_digest != payload_digest
+            ):
+                raise ValueError(f"Protection authorization audit payload identity mismatch at sequence {sequence}.")
+            hash_input = self._canonical({
+                "sequence": sequence,
+                "authorization_id": authorization_id,
+                "signed_payload_digest": payload_digest,
+                "record_json": record_json,
+                "previous_hash": stored_previous,
+            })
+            expected_hash = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()
+            if stored_hash != expected_hash:
+                raise ValueError(f"Protection authorization audit record hash mismatch at sequence {sequence}.")
+            previous_hash = stored_hash
+            verified += 1
+            if sequence == checkpoint_sequence:
+                checkpoint_found = stored_hash == checkpoint_hash
+                if not checkpoint_found:
+                    raise ValueError("Protection authorization audit does not match the trusted checkpoint.")
+
+        if checkpoint_sequence is not None and not checkpoint_found:
+            raise ValueError("Trusted checkpoint is ahead of or absent from the stored audit chain.")
+        return {
+            "valid": True,
+            "verified_records": verified,
+            "last_sequence": verified,
+            "last_record_hash": previous_hash,
+            "checkpoint_verified": checkpoint_sequence is not None,
+        }
+
+    def create_integrity_checkpoint(self) -> Mapping[str, Any]:
+        """Return an unsigned chain anchor for an external trusted signer to seal."""
+        with self._lock:
+            connection = self._connect()
+            try:
+                row = connection.execute(
+                    "SELECT sequence, record_hash FROM protection_operator_authorization_audit "
+                    "ORDER BY sequence DESC LIMIT 1"
+                ).fetchone()
+            finally:
+                connection.close()
+        sequence, record_hash = row if row is not None else (0, "GENESIS")
+        return {
+            "schema": "gridforge.protection-operator-audit-checkpoint.v1",
+            "sequence": sequence,
+            "record_hash": record_hash,
+        }
