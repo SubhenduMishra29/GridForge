@@ -567,7 +567,7 @@ class ControlInspector(QWidget):
                     "Remove those mappings first, then retry action-binding removal."
                 )
             result = self._application.execute(
-                RemoveControlActionBinding(binding_id=binding_id)
+                RemoveControlActionBinding(binding_id=binding_id, source_component_instance_id=binding.source_component_instance_id)
             )
             if not getattr(result, "success", False):
                 raise RuntimeError(
