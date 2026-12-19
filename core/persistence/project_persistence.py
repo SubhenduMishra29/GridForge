@@ -401,6 +401,16 @@ class ProjectPersistenceService:
         # state, not reusable engineering configuration, so a clone/fork must
         # reinitialize them rather than carry source-project execution identity.
         duplicated.pop("protection_runtime_state", None)
+        # Dynamic model associations are authored model bindings, but their
+        # activation_generation is a lifecycle fencing token. A duplicated
+        # package starts a new project-local activation epoch; never inherit
+        # the source project runtime generation.
+        for association in duplicated.get("dynamic_models", ()):
+            if not isinstance(association, dict):
+                raise ProjectPersistenceError(
+                    "Duplicated dynamic model associations must be canonical objects."
+                )
+            association["activation_generation"] = 1
         if control_copy is not None:
             duplicated["control"] = control_copy.to_dict()
         self._validate_canonical_project_data(duplicated)
