@@ -15,6 +15,7 @@ class _Host:
         self.activations = []
         self.deactivated = 0
         self.fail_editor_ids = set()
+        self.fail_deactivate = False
 
     def activate(self, editor_id, *, area=None, region_id=None, context=None):
         if editor_id in self.fail_editor_ids:
@@ -23,6 +24,8 @@ class _Host:
 
     def deactivate(self):
         self.deactivated += 1
+        if self.fail_deactivate:
+            raise RuntimeError("editor host teardown failed")
 
 
 def _workspace(workspace_id: str) -> WorkspaceDefinition:
@@ -131,3 +134,27 @@ def test_failed_switch_and_failed_restore_clear_untrusted_realization_identity()
     assert controller.realized_workspace_id is None
     assert controller.realized_layout is None
     assert host.deactivated == 1
+
+
+def test_failed_host_teardown_clears_realization_and_allows_later_retry():
+    host = _Host()
+    manager = WorkspaceManager({"sld": _workspace("sld")}, default_workspace_id="sld")
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+    controller.activate("sld")
+
+    host.fail_deactivate = True
+    with pytest.raises(RuntimeError, match="editor host teardown failed"):
+        controller.deactivate()
+
+    # The logical workspace remains committed, but the failed host teardown
+    # must not leave stale realization metadata behind.
+    assert controller.active_workspace_id == "sld"
+    assert controller.realized_workspace_id is None
+    assert controller.realized_layout is None
+
+    host.fail_deactivate = False
+    controller.activate("sld")
+    assert controller.active_workspace_id == "sld"
+    assert controller.realized_workspace_id == "sld"
+    assert controller.realized_layout is not None
