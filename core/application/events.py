@@ -82,10 +82,23 @@ class ElementUpdated(ApplicationEvent):
     def __init__(self, *, element_id: str, element_type: str,
                  changes: Mapping[str, Any] | None = None,
                  correlation_id: UUID | None = None,
-                 causation_id: UUID | None = None) -> None:
+                 causation_id: UUID | None = None,
+                 metadata: Mapping[str, Any] | None = None) -> None:
+        # Keep the change set backward-compatible while promoting event
+        # provenance (project_id / activation_generation / command_id) to the
+        # top-level payload consumed by project-scoped projections.
+        payload = {
+            "element_id": element_id,
+            "element_type": element_type,
+            "changes": dict(changes or {}),
+        }
+        payload.update(dict(metadata or {}))
+        payload["element_id"] = element_id
+        payload["element_type"] = element_type
+        payload["changes"] = dict(changes or {})
         super().__init__(
             "element.updated",
-            {"element_id": element_id, "element_type": element_type, "changes": dict(changes or {})},
+            payload,
             correlation_id=correlation_id,
             causation_id=causation_id,
         )
