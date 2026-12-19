@@ -3186,3 +3186,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### CTL-07 Inspector edit ownership correction — 2026-12-19
 The Inspector's interlock ownership guard was confirmed on create-binding but missing from action-binding edit. Added an explicit edit-path guard comparing interlock owner component ID and incarnation UUID with the selected component before command dispatch. Regression source covers foreign owner rejection. Application validation remains authoritative. Tests were not executed; selection/refresh, project-switch and undo/redo runtime acceptance remain open.
+
+
+### CTL-07 action-binding selection refresh — 2026-12-19
+Preserved selected action-binding identity across Inspector list refreshes only when both source component ID and incarnation UUID still match the refreshed component. A stale/replaced incarnation clears selection. Added focused UI regression source. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks run; interactive selection and complete engineer-journey acceptance remain open.
