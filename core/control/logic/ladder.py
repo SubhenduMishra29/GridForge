@@ -26,6 +26,7 @@ class LadderElementRef:
 
     component_id: str
     position: int
+    component_instance_id: str | None = None
 
     def __post_init__(self) -> None:
         component_id = str(self.component_id).strip()
@@ -35,6 +36,13 @@ class LadderElementRef:
             raise LadderModelError("position cannot be negative.")
         object.__setattr__(self, "component_id", component_id)
         object.__setattr__(self, "position", int(self.position))
+        if self.component_instance_id is not None:
+            from uuid import UUID
+            try:
+                instance_id = str(UUID(str(self.component_instance_id)))
+            except (TypeError, ValueError, AttributeError) as exc:
+                raise LadderModelError("component_instance_id must be a valid UUID.") from exc
+            object.__setattr__(self, "component_instance_id", instance_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +140,7 @@ class LadderProgram:
         self._engine.register(component)
         self._engine.set_component_enabled(component.component_id, rung.enabled)
         elements = list(rung.elements)
-        elements.insert(position, LadderElementRef(component.component_id, position))
+        elements.insert(position, LadderElementRef(component.component_id, position, self._engine.component_instance_id(component.component_id)))
         self._replace_rung(rung, elements)
 
     def restore_component(
@@ -143,6 +151,7 @@ class LadderProgram:
         position: int,
         order: int,
         state: Mapping[str, Any],
+        component_instance_id: str | None = None,
     ) -> None:
         """Restore one component with its original execution order and state."""
         rung = self.rung(rung_id)
@@ -153,10 +162,10 @@ class LadderProgram:
         position = int(position)
         if position < 0 or position > len(rung.elements):
             raise LadderModelError("Component position is outside the rung.")
-        self._engine.register(component, order=int(order), initial_state=dict(state))
+        self._engine.register(component, order=int(order), initial_state=dict(state), component_instance_id=component_instance_id)
         self._engine.set_component_enabled(component.component_id, rung.enabled)
         elements = list(rung.elements)
-        elements.insert(position, LadderElementRef(component.component_id, position))
+        elements.insert(position, LadderElementRef(component.component_id, position, self._engine.component_instance_id(component.component_id)))
         self._replace_rung(rung, elements)
 
     def remove_component(self, component_id: str) -> LogicControlComponent:
@@ -247,7 +256,7 @@ class LadderProgram:
 
     def _replace_rung(self, rung: LadderRung, elements: Iterable[LadderElementRef]) -> None:
         normalized = tuple(
-            LadderElementRef(element.component_id, index)
+            LadderElementRef(element.component_id, index, self._engine.component_instance_id(element.component_id))
             for index, element in enumerate(elements)
         )
         self._rungs[rung.rung_id] = LadderRung(
