@@ -3226,3 +3226,10 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Integrated only the focused Core Application correction from Panda PR #1935. Broader workspace/editor-host changes from its stale branch were held for separate reconciliation. Source-only; no tests or runtime checks run.
 
 [2026-12-19 — Editor-host activation and presentation lifecycle] `ui/editors/common/editor_host.py`: candidate editor definition/context is validated and prepared before the outgoing editor is deactivated; outgoing Area maximization is restored before switching; failed teardown clears active host identity; deactivation clears editor/Area/Region/context/maximize metadata in a finally path; maximize metadata is committed only after editor presentation succeeds. This preserves the canonical ProjectWorkspaceChanged ownership of project-scoped canvas cleanup. Journey remains implementation-only pending GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### SH-06 — Control projection event activation fencing (2026-12-19)
+
+- Code present — unverified: `ControlUpdateCoordinator` now rejects every non-`ProjectClosed` Application event unless the payload explicitly identifies the exact active `project_id` and positive integer `activation_generation`.
+- Missing, malformed, coercible or foreign-project provenance cannot refresh Control history, state, runtime or canvas projections.
+- Source-only fetch-back is required; no tests, imports, compilation, CI, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending producer/consumer coverage and stale asynchronous-result/document-switch acceptance.
