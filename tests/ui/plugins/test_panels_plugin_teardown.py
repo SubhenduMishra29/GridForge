@@ -236,41 +236,6 @@ def test_panels_plugin_retries_properties_observer_teardown_after_failed_initial
     assert plugin._panels == {}
     assert plugin.initialized is False
 
-def test_panels_plugin_retries_properties_observer_teardown_after_failed_initialization(
-    qapp, monkeypatch
-) -> None:
-    from ui.plugins.panels_plugin import PanelsPlugin
-
-    plugin = PanelsPlugin()
-    calls = 0
-
-    class _PropertiesPanel:
-        def unbind_configuration_runtime(self) -> None:
-            nonlocal calls
-            calls += 1
-            if calls == 1:
-                raise RuntimeError("observer disconnect failed")
-
-    plugin._panels = {"properties": _PropertiesPanel()}
-    plugin._initialized = False
-    monkeypatch.setattr(plugin, "_remove_dock", lambda dock: None)
-
-    try:
-        plugin.shutdown()
-    except RuntimeError as exc:
-        assert "observer disconnect failed" in str(exc)
-    else:
-        raise AssertionError("Expected first observer teardown attempt to fail")
-
-    assert plugin._panels["properties"] is not None
-    assert plugin.initialized is False
-
-    plugin.shutdown()
-
-    assert calls == 2
-    assert plugin._panels == {}
-    assert plugin.initialized is False
-
 def test_ct_transient_editor_releases_partial_lifecycle_subscriptions(qapp, monkeypatch) -> None:
     from core.application.events import CTTransientModelChanged, ProjectClosed, ProjectLoaded
     from ui.panels.ct_transient_model_editor import CTTransientModelEditor
