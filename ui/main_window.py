@@ -52,8 +52,12 @@ from __future__ import annotations
 from typing import Any
 
 from ui.core.qt import (
+    QAction,
+    QActionGroup,
     QDockWidget,
+    QLabel,
     QMainWindow,
+    QToolBar,
     Qt,
     QWidget,
 )
@@ -94,6 +98,113 @@ class MainWindow(QMainWindow):
 
         self._initialize_window()
         self._initialize_central_surface(central_surface)
+        self._workspace_actions: dict[str, QAction] = {}
+        self._workspace_navigation_group: QActionGroup | None = None
+        self._workspace_navigation_toolbar: QToolBar | None = None
+        self._project_state_label: QLabel | None = None
+        self._workspace_activation_handler: Callable[[str], None] | None = None
+
+    def configure_engineering_chrome(
+        self,
+        workspaces: tuple[tuple[str, str], ...],
+        *,
+        activate_workspace: Callable[[str], None],
+        active_workspace_id: str | None = None,
+    ) -> None:
+        """Install persistent workspace navigation and project-state chrome.
+
+        The window owns only Qt presentation. Workspace activation and project
+        state remain supplied by the composition root.
+        """
+        if not isinstance(workspaces, tuple) or not workspaces:
+            raise ValueError("workspaces must be a non-empty tuple.")
+        if not callable(activate_workspace):
+            raise TypeError("activate_workspace must be callable.")
+        normalized: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for item in workspaces:
+            if (
+                not isinstance(item, tuple)
+                or len(item) != 2
+                or not all(isinstance(value, str) and value.strip() for value in item)
+            ):
+                raise ValueError("Each workspace entry must contain a non-empty ID and label.")
+            workspace_id, label = item
+            if workspace_id in seen:
+                raise ValueError(f"Duplicate workspace navigation ID: {workspace_id!r}")
+            seen.add(workspace_id)
+            normalized.append((workspace_id, label))
+        if active_workspace_id is not None and active_workspace_id not in seen:
+            raise KeyError(f"Unknown active workspace: {active_workspace_id!r}")
+
+        if self._workspace_navigation_toolbar is not None:
+            self.removeToolBar(self._workspace_navigation_toolbar)
+            self._workspace_navigation_toolbar.deleteLater()
+
+        toolbar = QToolBar("Engineering Workspaces", self)
+        toolbar.setObjectName("GridForgeEngineeringNavigation")
+        toolbar.setMovable(False)
+        toolbar.setFloatable(False)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        actions: dict[str, QAction] = {}
+        self._workspace_activation_handler = activate_workspace
+        for workspace_id, label in normalized:
+            action = QAction(label, self)
+            action.setObjectName(f"GridForgeWorkspace_{workspace_id}")
+            action.setCheckable(True)
+            action.setToolTip(f"Open the {label} workspace")
+            action.triggered.connect(
+                lambda _checked=False, selected_id=workspace_id: self._activate_workspace_from_navigation(selected_id)
+            )
+            group.addAction(action)
+            toolbar.addAction(action)
+            actions[workspace_id] = action
+
+        toolbar.addSeparator()
+        state_label = QLabel("No project", toolbar)
+        state_label.setObjectName("GridForgeProjectState")
+        state_label.setMinimumWidth(280)
+        state_label.setAccessibleName("Project, revision and save state")
+        toolbar.addWidget(state_label)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
+        self._workspace_navigation_toolbar = toolbar
+        self._workspace_navigation_group = group
+        self._workspace_actions = actions
+        self._project_state_label = state_label
+        self.set_active_workspace(active_workspace_id)
+
+    def _activate_workspace_from_navigation(self, workspace_id: str) -> None:
+        handler = self._workspace_activation_handler
+        if handler is None:
+            return
+        handler(workspace_id)
+        self.set_active_workspace(workspace_id)
+
+    def set_active_workspace(self, workspace_id: str | None) -> None:
+        """Reflect the committed workspace without owning its activation."""
+        for candidate_id, action in self._workspace_actions.items():
+            action.setChecked(candidate_id == workspace_id)
+
+    def refresh_engineering_chrome(
+        self,
+        *,
+        project_name: str | None,
+        revision: str | int | None,
+        dirty: bool,
+        active_workspace_id: str | None,
+    ) -> None:
+        """Refresh the project/revision/save indicator from authoritative state."""
+        if self._project_state_label is not None:
+            name = project_name.strip() if isinstance(project_name, str) and project_name.strip() else "No project"
+            revision_text = f"Revision: {revision}" if revision is not None else "Revision: —"
+            save_text = "Unsaved changes" if dirty else "Saved"
+            self._project_state_label.setText(f"{name}  |  {revision_text}  |  {save_text}")
+            self._project_state_label.setToolTip(
+                f"Project: {name}; {revision_text}; {save_text}"
+            )
+        self.set_active_workspace(active_workspace_id)
 
     @property
     def controller(self) -> Controller | None:
