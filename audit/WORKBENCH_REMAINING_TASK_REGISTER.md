@@ -793,3 +793,5 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Protection zone authoring UI, topology-revision freshness, zone coverage validation, trip-path/coordination integration, undo/redo and save/reopen acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
 
 - Added authored service regression source `tests/application/test_protection_zone_lifecycle.py` for transactional create/update/delete inverse journals and fail-closed protected-object type, target-existence and Breaker-trip-target validation. Not executed.
+
+- Follow-up integration: zone create/update/delete command IDs are included in Protection runtime recomposition and semantic ProtectionChanged event publication, so existing workspace projections receive the lifecycle event and runtime composition is not left on a prior zone snapshot. UI authoring and zone-aware execution/coverage semantics remain pending. No tests run.
