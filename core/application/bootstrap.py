@@ -1711,6 +1711,24 @@ def create_application(
                 raise ValueError("Protection runtime restore inputs do not share one timestamp domain.")
             if any(not isinstance(value, str) or not value.strip() for value in epochs):
                 raise RuntimeError("Protection runtime restore is waiting for fresh authenticated producer clock epochs.")
+            maximum_gap = settings.get("max_sample_gap_seconds") if isinstance(settings, Mapping) else None
+            if isinstance(maximum_gap, bool) or not isinstance(maximum_gap, (int, float)) or maximum_gap <= 0:
+                raise ValueError("Protection runtime restore requires the configured positive maximum sample gap.")
+            for index, channel in enumerate(selected_inputs):
+                sequence = channel.sample_sequence
+                timestamp = channel.timestamp
+                if (
+                    not channel.available or not channel.is_usable
+                    or isinstance(sequence, bool) or not isinstance(sequence, int)
+                    or sequence != snapshot.sample_sequences[index] + 1
+                    or isinstance(timestamp, bool) or not isinstance(timestamp, (int, float))
+                    or timestamp <= snapshot.last_timestamp
+                    or timestamp - snapshot.last_timestamp > maximum_gap
+                ):
+                    raise RuntimeError(
+                        "Protection runtime restore requires the first fresh, consecutive sample "
+                        "from the re-authenticated producer incarnation."
+                    )
             expected = ProtectionRuntimeIdentity(
                 project_id=context.project_id,
                 activation_generation=generation,
