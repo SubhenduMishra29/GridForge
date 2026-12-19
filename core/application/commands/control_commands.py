@@ -163,10 +163,13 @@ class RemoveLadderRung(Command):
 
 class MoveLadderElement(Command):
     def __init__(self, *, component_id: str, rung_id: str, position: int,
+                 component_instance_id: str | None = None,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
                  causation_id: UUID | None = None) -> None:
-        super().__init__(**_envelope(MOVE_LADDER_ELEMENT,
-                                     {"component_id": component_id, "rung_id": rung_id, "position": int(position)},
+        payload = {"component_id": component_id, "rung_id": rung_id, "position": int(position)}
+        if component_instance_id is not None:
+            payload["component_instance_id"] = str(UUID(str(component_instance_id)))
+        super().__init__(**_envelope(MOVE_LADDER_ELEMENT, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
 
