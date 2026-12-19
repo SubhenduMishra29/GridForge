@@ -203,3 +203,31 @@ def test_execution_controls_are_disabled_without_an_active_project():
     assert workspace._scheduler_stop_button.enabled is False
     assert workspace._cycle_time_input.enabled is False
     assert workspace._cycle_period_input.enabled is False
+
+
+def test_stopping_paused_scheduler_releases_session_for_restart():
+    timer = _Timer()
+    status = _Status()
+    application = SimpleNamespace(
+        control_scheduler_future_pending=False,
+        stop_control_scheduler=lambda: {"state": "stopped"},
+        collect_control_scheduler_future=lambda: None,
+    )
+    workspace = SimpleNamespace(
+        _manual_cycle_future=None,
+        _manual_cycle_activation=None,
+        _scheduler_activation=("project-current", 8),
+        _scheduler_session_pending=True,
+        _scheduler_timer=timer,
+        _application=application,
+        _status=status,
+        _activation_is_current=lambda activation: activation == ("project-current", 8),
+        _refresh_scheduler_controls=lambda _state: None,
+    )
+
+    ControlWorkspace._stop_scheduler(workspace)
+
+    assert workspace._scheduler_session_pending is False
+    assert workspace._scheduler_activation is None
+    assert timer.stopped == 1
+    assert status.messages == ["Control scheduler stopped."]
