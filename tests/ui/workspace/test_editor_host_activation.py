@@ -266,6 +266,7 @@ def test_deactivate_clears_maximized_host_property(qapp):
 
     host.deactivate()
 
+    assert editor.presentation_maximized is False
     assert host.maximized_area_id is None
     assert host.property("gridforge_area_maximized") is False
 
