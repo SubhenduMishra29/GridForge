@@ -334,6 +334,105 @@ class ControlApplicationService:
             metadata={"binding_id": binding.control_id},
         )
 
+    def update_action_binding(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        raw_binding_id = payload.get("binding_id")
+        raw_instance_id = payload.get("source_component_instance_id")
+        raw_changes = payload.get("changes")
+        if not isinstance(raw_binding_id, str) or not raw_binding_id.strip():
+            raise ValueError("binding_id must be a non-empty string.")
+        if not isinstance(raw_instance_id, str) or not raw_instance_id.strip():
+            raise ValueError("source_component_instance_id must be a non-empty UUID string.")
+        try:
+            expected_instance_id = str(UUID(raw_instance_id))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ValueError("source_component_instance_id must be a valid UUID.") from exc
+        if not isinstance(raw_changes, Mapping):
+            raise TypeError("changes must be a mapping of mutable action-binding fields.")
+        binding_id = raw_binding_id.strip()
+        changes = dict(raw_changes)
+        allowed_fields = {
+            "source_output", "target_equipment_id", "target_equipment_type",
+            "action_type", "reason", "interlock_id",
+        }
+        unknown_fields = set(changes) - allowed_fields
+        if unknown_fields:
+            raise ValueError(
+                "Unsupported Control action-binding update field(s): "
+                + ", ".join(sorted(str(field) for field in unknown_fields))
+            )
+        if not changes:
+            raise ValueError("At least one Control action-binding field change is required.")
+        for field_name in ("source_output", "target_equipment_id", "target_equipment_type", "reason"):
+            if field_name in changes and (
+                not isinstance(changes[field_name], str) or not changes[field_name].strip()
+            ):
+                raise ValueError(f"{field_name} must be a non-empty string.")
+        if "action_type" in changes and not isinstance(
+            changes["action_type"], (str, ControlActionType)
+        ):
+            raise TypeError("action_type must be a supported ControlActionType value.")
+        if "interlock_id" in changes and changes["interlock_id"] is not None and (
+            not isinstance(changes["interlock_id"], str) or not changes["interlock_id"].strip()
+        ):
+            raise ValueError("interlock_id must be None or a non-empty string.")
+
+        previous = self.action_bindings
+        current = next((item for item in previous if item.control_id == binding_id), None)
+        if current is None:
+            raise ValueError(f"Unknown Control action binding '{binding_id}'.")
+        if current.source_component_instance_id != expected_instance_id:
+            raise ValueError(
+                "Stale Control action binding: source component incarnation identity has changed."
+            )
+        if self.program.engine.component_instance_id(current.source_component) != expected_instance_id:
+            raise ValueError(
+                "Stale Control action binding source: component incarnation identity has changed."
+            )
+
+        requested_interlock_id = changes.get("interlock_id", current.interlock_id)
+        if requested_interlock_id is not None:
+            interlock = next(
+                (item for item in self.interlocks if item.interlock_id == requested_interlock_id),
+                None,
+            )
+            if interlock is None:
+                raise ValueError(f"Unknown Control interlock {requested_interlock_id!r}.")
+            metadata = dict(interlock.metadata or {})
+            if (
+                str(metadata.get("source_component_id", "")) != current.source_component
+                or str(metadata.get("source_component_instance_id", "")) != expected_instance_id
+            ):
+                raise ValueError(
+                    "Control interlock belongs to a different or stale source component incarnation."
+                )
+
+        replacement = ControlActionBinding(
+            control_id=current.control_id,
+            source_component=current.source_component,
+            source_component_instance_id=current.source_component_instance_id,
+            source_output=str(changes.get("source_output", current.source_output)),
+            target_equipment_id=str(changes.get("target_equipment_id", current.target_equipment_id)),
+            target_equipment_type=str(changes.get("target_equipment_type", current.target_equipment_type)),
+            action_type=ControlActionType(changes.get("action_type", current.action_type)),
+            reason=str(changes.get("reason", current.reason)),
+            interlock_id=changes.get("interlock_id", current.interlock_id),
+        )
+        updated = tuple(
+            replacement if item.control_id == binding_id else item for item in previous
+        )
+        self._configuration.action_bindings = updated
+        try:
+            self._configuration.validate()
+        except Exception:
+            self._configuration.action_bindings = previous
+            raise
+        transaction.record_undo(lambda: setattr(self._configuration, "action_bindings", previous))
+        return ApplicationResult.success_result(
+            value=replacement,
+            message=f"Control action binding '{binding_id}' updated.",
+            metadata={"binding_id": binding_id, "source_component": current.source_component},
+        )
+
     def remove_action_binding(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         binding_id = str(payload["binding_id"])
         previous = self.action_bindings
