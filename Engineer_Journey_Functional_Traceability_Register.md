@@ -2950,3 +2950,13 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Component move captures the UUID when the gesture begins, rechecks it during preview and commit, and includes it in MoveLadderElement. The Application handler rejects a stale incarnation before changing rung/position.
 - Added tests/ui/test_control_component_incarnation_selection.py for selection identity, replacement/deselection, stale projection rejection and expected UUID command payloads. Regression source only; not run.
 - Remaining: whole-project package clone/fork workflow integration, stale-safe Inspector/other UI mutation callers, complete undo/redo and save/reopen acceptance. CTL-06 remains IN PROGRESS / UNACCEPTED. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+
+### CTL-09 — MeasurementChannel-to-Control signal mapping contract (2026-12-19)
+- Integrated the current-base contribution from Madhuri PR #1915 as tests/application/test_control_signal_mapping_measurements.py.
+- Added Application-level resolver regressions covering exact MeasurementChannel ID resolution, source provenance preservation, and the absence of direct Core element reads for MeasurementChannel-backed inputs.
+- Added fail-closed cases for signal-family mismatch, phase/basis mismatch, unit mismatch (no implicit conversion), unavailable and invalid/unknown quality, timestamp-domain mismatch/missing domain, future and stale samples, missing/invalid publication sequence, missing/invalid freshness ceiling, non-finite engineering values and Boolean-as-analog leakage.
+- No production code change was justified in this bounded tranche; the canonical ControlSignalMapping resolver already owns these gates through the Application MeasurementChannel read service.
+- Regression source only; not run. CTL-09 remains IMPLEMENTED — UNACCEPTED pending authorized verification and full Control signal-mapping engineer-journey acceptance.
+- PR #1915 was based on the exact prior #1696 head but remained Draft and became stale as the canonical branch advanced. Its reviewed test source and CTL-09 register update were selectively integrated; no wholesale merge was performed.
