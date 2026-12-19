@@ -2883,3 +2883,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - When a destination is reassigned to a different action binding, the Inspector resolves the previous action and its interlock from the current Application Control read model. If the input is required by that existing interlock, replacement fails closed and preserves the previous mapping until the interlock is explicitly reconfigured.
 - Successful mapping replacement is reported with the affected input/action identity and refreshes the Application-backed projection only after command success.
 - Added source regressions for replacement, duplicate no-op, and required-interlock dependency rejection. Source-only; tests and GUI acceptance remain pending. CTL-07 remains IN PROGRESS / UNACCEPTED.
+
+
+### CTL-07 — stale prior mapping dependency rejection (2026-12-19)
+- Mapping replacement now re-resolves the existing destination's prior action identity and, when configured, its exact interlock identity against the current Application Control read model. Missing prior action/interlock references block replacement and preserve the current mapping; required interlock inputs remain protected.
+- Added source regressions for orphaned prior action and missing prior interlock. Tests remain unexecuted; CTL-07 remains IN PROGRESS / UNACCEPTED.
