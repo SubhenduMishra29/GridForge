@@ -3113,3 +3113,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 ### SH-06 — Motor telemetry activation-scoped projection (2026-12-19)
 - Motor telemetry read-model summaries now retain project_id and activation_generation. Publisher forwards those values from StudyCompleted; dashboard queued-event delivery compares both values with the stored summary before chart updates.
 - Missing, partial or mismatched provenance is not rendered as active telemetry. This is a UI projection fence; it does not alter solver calculations or engineering result ownership. Other plugin consumers and GUI acceptance remain outstanding. No tests/runtime checks run.
+
+### SH-06 — Protection queued study-event activation identity (2026-12-19)
+- ProtectionWorkspace queues study lifecycle events with the project ID and activation generation captured at ingress, then rechecks the same activation and the event's explicit provenance on the Qt owner thread before applying the event.
+- Per-study sequence ordering is now scoped by `(project_id, activation_generation, study_id)` and sequence state is retired on ProjectLoaded/ProjectClosed. This prevents delayed events or reused Study Case IDs from crossing project activations.
+- Source-only correction; broader consumer audit and interactive project-switch/reopen acceptance remain open. No tests or runtime checks were run.
