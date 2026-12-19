@@ -89,3 +89,73 @@ def test_control_schema_v2_rejects_mismatched_ladder_incarnation_reference() -> 
     )
     with pytest.raises(ValueError, match="mismatched component_instance_id"):
         ControlConfiguration.from_dict(payload)
+
+
+
+def _two_component_program() -> LadderProgram:
+    program = LadderProgram("control")
+    program.add_rung("r1")
+    program.add_component(create_control_component("coil", "C-1", {}), rung_id="r1")
+    program.add_component(create_control_component("coil", "C-2", {}), rung_id="r1")
+    return program
+
+
+def test_connection_persists_both_component_incarnation_identities() -> None:
+    program = _two_component_program()
+    source_id = program.engine.component_instance_id("C-1")
+    target_id = program.engine.component_instance_id("C-2")
+    connection = program.engine.connect(
+        "C-1", "OUT", "C-2", "IN",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+    assert connection.source_component_instance_id == source_id
+    assert connection.target_component_instance_id == target_id
+
+
+def test_connection_rejects_a_reused_component_id_with_stale_incarnation() -> None:
+    program = _two_component_program()
+    stale_source_id = program.engine.component_instance_id("C-1")
+    program.remove_component("C-1")
+    program.add_component(create_control_component("coil", "C-1", {}), rung_id="r1")
+    with pytest.raises(Exception, match="Stale Control connection source component incarnation"):
+        program.engine.connect(
+            "C-1", "OUT", "C-2", "IN",
+            source_component_instance_id=stale_source_id,
+            target_component_instance_id=program.engine.component_instance_id("C-2"),
+        )
+
+
+def test_dependency_rejects_a_reused_component_id_with_stale_incarnation() -> None:
+    program = _two_component_program()
+    stale_source_id = program.engine.component_instance_id("C-1")
+    target_id = program.engine.component_instance_id("C-2")
+    program.remove_component("C-1")
+    program.add_component(create_control_component("coil", "C-1", {}), rung_id="r1")
+    with pytest.raises(Exception, match="Stale Control dependency"):
+        program.engine.add_dependency(
+            "C-1", "C-2",
+            source_component_instance_id=stale_source_id,
+            target_component_instance_id=target_id,
+        )
+
+
+def test_action_binding_configuration_rejects_stale_source_incarnation() -> None:
+    from core.control.action import ControlActionBinding
+    from core.control.decision import ControlActionType
+
+    program = _program_with_component()
+    stale_id = program.engine.component_instance_id("C-1")
+    program.remove_component("C-1")
+    program.add_component(create_control_component("coil", "C-1", {}), rung_id="r1")
+    binding = ControlActionBinding(
+        control_id="ACTION-1",
+        source_component="C-1",
+        source_output="OUT",
+        source_component_instance_id=stale_id,
+        target_equipment_id="BRK-1",
+        action_type=ControlActionType.TRIP,
+        reason="identity regression",
+    )
+    with pytest.raises(ValueError, match="stale component incarnation"):
+        ControlConfiguration(project_id="PROJECT-1", program=program, action_bindings=(binding,))
