@@ -2800,3 +2800,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Before a connect command is created, LadderInteraction re-reads the current Application Control read model and rejects removed source/target components, removed ports or changed signal-type contracts. Stale rejection cancels the gesture and clears its preview/source identity.
 - Regression source covers the typed pairing matrix, unsupported types, endpoint direction, self-connection, stale component/port/type snapshots, exact duplicate-connect undo safety, disconnect undo and explicit dependency preservation. Tests are authored, not executed.
 - CTL-06 remains IMPLEMENTED — UNACCEPTED for this bounded source slice. Full component-family port acceptance, component replacement identity policy, interactive connect/disconnect, undo/redo and save/reopen journeys remain open.
+
+
+### CTL-06 identity design gate — Control component incarnation (2026-12-19)
+
+- Source audit: ControlConfiguration schema v1 persists component_id/type/order/configuration; rung, connection, dependency and action-binding references use component_id. LogicComponentRecord and ControlComponentReadModel expose no lifetime identity. Remove unregisters graph references; a later registration can reuse the same component_id. Existing port/type stale-snapshot checks cannot detect same-ID/same-contract replacement.
+- Added proposed V2 contract `docs/architecture/CONTROL_COMPONENT_INSTANCE_IDENTITY_CONTRACT.md`: separate semantic component_id from immutable component_instance_id UUID; allocate at immutable add-command creation; preserve across redo/undo restore and in-place update; rotate on remove-then-new-add; validate command endpoint preconditions; persist all component references under nested Control schema v2; deterministic UUIDv5 migration for legacy schema v1; preserve exact identities through save/reopen.
+- This is a design gate, not implementation. The proposed project clone/fork identity policy needs explicit architecture-owner decision. No UUID/schema/API changes were made. CTL-06 remains IMPLEMENTED — UNACCEPTED; no save/reopen acceptance claimed.

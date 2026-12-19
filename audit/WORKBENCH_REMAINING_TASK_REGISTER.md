@@ -575,3 +575,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Connection and disconnection continue through immutable Application commands; no direct UI/Core mutation or parallel port registry introduced.
 - Added a final pre-command read of the current Application Control read model. A removed component, removed port, or changed signal-type contract rejects the stale gesture and clears its source and preview; the engineer must start a new gesture from the current projection.
 - CTL-06 status: IMPLEMENTED — UNACCEPTED for this bounded source slice. Remaining acceptance includes the full component-family port matrix, component replacement identity policy, interactive connect/disconnect, undo/redo and project save/reopen journeys. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-06 identity design gate — Control component incarnation (2026-12-19)
+
+- Source audit: ControlConfiguration schema v1 persists component_id/type/order/configuration; rung, connection, dependency and action-binding references use component_id. LogicComponentRecord and ControlComponentReadModel expose no lifetime identity. Remove unregisters graph references; a later registration can reuse the same component_id. Existing port/type stale-snapshot checks cannot detect same-ID/same-contract replacement.
+- Added proposed V2 contract `docs/architecture/CONTROL_COMPONENT_INSTANCE_IDENTITY_CONTRACT.md`: separate semantic component_id from immutable component_instance_id UUID; allocate at immutable add-command creation; preserve across redo/undo restore and in-place update; rotate on remove-then-new-add; validate command endpoint preconditions; persist all component references under nested Control schema v2; deterministic UUIDv5 migration for legacy schema v1; preserve exact identities through save/reopen.
+- This is a design gate, not implementation. The proposed project clone/fork identity policy needs explicit architecture-owner decision. No UUID/schema/API changes were made. CTL-06 remains IMPLEMENTED — UNACCEPTED; no save/reopen acceptance claimed.
