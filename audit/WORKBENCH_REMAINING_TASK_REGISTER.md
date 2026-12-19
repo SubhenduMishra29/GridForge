@@ -652,3 +652,8 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added an idempotent exact-mapping no-op and explicit successful replacement feedback for the canonical component/input destination.
 - A mapping cannot be moved away from an input while that input remains required by the previous action binding's interlock. The Inspector resolves this dependency from the current Application Control read model and rejects without dispatch, preserving the previous mapping.
 - Added regression source for exact duplicate mapping, successful replacement, and interlock-required input rejection. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Acceptance remains pending.
+
+
+### CTL-07 — stale prior mapping dependency rejection (2026-12-19)
+- Mapping replacement rejects an orphaned previous action binding or missing previous interlock identity before dispatch. Existing mappings remain intact; interlock-required inputs remain protected until explicit reconfiguration.
+- Added regression source for both stale dependency cases. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Acceptance remains pending.
