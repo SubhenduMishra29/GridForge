@@ -1001,3 +1001,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Selective source-only port. PR #1935's additional editor-host/workspace-realization changes were not imported: the branch is 2,812 commits behind the canonical #1696 head and those changes require a separate current-base reconciliation. No tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run.
 
 **2026-12-19 editor-host activation reconciliation:** `ui/editors/common/editor_host.py` now validates and prepares a candidate editor before deactivating the current editor; outgoing maximized presentation is restored before Area/editor/workspace change; failed outgoing teardown clears host identity rather than advertising a partially released editor; explicit deactivation clears identity/maximize metadata even when teardown fails; maximize state is published only after the editor presentation callback succeeds. This is source-only integration from Panda PR #1935, manually reconciled against canonical #1696 while retaining canonical project-scoped cleanup ownership. Independent workspace lifecycle/realizer changes remain excluded pending a current-base, file-by-file reconciliation. SH-03/SH-06 remain PARTIAL; no tests or runtime/GUI acceptance claimed.
+
+
+### 2026-12-19 — selective Panda #1936 integration
+- Integrated the stable-document dirty-marker preservation correction in DocumentManager.replace().
+- Integrated the SLD DraftNetwork asynchronous UI completion bridge: worker execution, MainWindow-owned QTimer polling, and UI-thread Application.complete_async_commit() publication with project/generation/document stale-result fencing.
+- These are source-integrated, not runtime-accepted. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run.
+- Panda #1936 remains open and unmerged. Its remaining workspace rollback, editor host, plugin lifecycle and observer-cleanup changes are not copied wholesale; they require file-by-file reconciliation against current #1696 source and its ownership contracts.
