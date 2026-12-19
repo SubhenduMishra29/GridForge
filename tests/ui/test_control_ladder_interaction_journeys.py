@@ -86,6 +86,13 @@ def test_ladder_selection_projects_component_connection_rung_and_empty_canvas():
     assert interaction.selected_rung_id == "rung-1"
     assert selection.selected["control.component"] == "component-1"
 
+    # Selecting the rung itself must retire the previously selected component.
+    interaction.select_at(0, 3)
+    assert interaction.selected_component_id is None
+    assert interaction.selected_rung_id == "rung-1"
+    assert "control.component" not in selection.selected
+
+    interaction.select_at(1, 1)
     interaction.select_at(2, 1)
     assert interaction.selected_component_id is None
     assert interaction.selected_connection == (
