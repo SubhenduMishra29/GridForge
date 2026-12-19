@@ -199,11 +199,42 @@ class LibraryWorkspaceView(QWidget):
                 f"Parameter {parameter.parameter_id}: {parameter.display_name}; "
                 f"unit={parameter.unit}; datatype={parameter.datatype}; "
                 f"required_before_create={parameter.required_before_create}; "
-                f"default={parameter.default_value!r}; min={parameter.minimum}; max={parameter.maximum}"
+                f"editable={parameter.editable}; derived={parameter.derived}; "
+                f"default={parameter.default_value!r}; choices={tuple(parameter.choices)!r}; "
+                f"min={parameter.minimum}; max={parameter.maximum}; "
+                f"validation={dict(parameter.validation)!r}"
             )
         creation = getattr(definition, "creation_definition", None)
         if creation is not None:
-            values.append(f"Creation schema: {type(creation).__name__}")
+            values.extend((
+                f"Creation command: {creation.command_type}",
+                f"Creation identity field: {creation.id_field}",
+                f"Parameter mapping: {dict(creation.parameter_mapping)!r}",
+                f"Endpoint mapping: {dict(creation.endpoint_mapping)!r}",
+                f"Placement required: {creation.placement_required}",
+                f"Preview supported: {creation.preview_supported}",
+                f"Configuration required: {creation.configuration_required}",
+            ))
+            for requirement in creation.terminal_requirements:
+                values.append(
+                    f"Terminal requirement {requirement.terminal_name}: "
+                    f"required={requirement.required}; cardinality={requirement.cardinality}; "
+                    f"acquisition_state={requirement.acquisition_state}; "
+                    f"initial_endpoint_required={requirement.initial_endpoint_required}; "
+                    f"allowed_connections={tuple(requirement.allowed_connection_types)!r}"
+                )
+            for requirement in creation.topology_requirements:
+                values.append(
+                    f"Topology requirement {requirement.name}: "
+                    f"required={requirement.required}; cardinality={requirement.cardinality}; "
+                    f"allowed_connections={tuple(requirement.allowed_connection_types)!r}"
+                )
+            for requirement in creation.conditional_requirements:
+                values.append(
+                    f"Conditional requirement {requirement.label}: "
+                    f"require_any={tuple(requirement.require_any)!r}; "
+                    f"require_all={tuple(requirement.require_all)!r}"
+                )
         return tuple(values)
 
     def refresh(self, _query: str | None = None) -> None:
