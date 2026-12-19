@@ -111,3 +111,27 @@ def test_failed_workspace_bridge_restores_application_and_workspace_identity():
     assert lifecycle.active_view is None
     assert lifecycle.state.workspace_id is None
     assert lifecycle.state.view_id is None
+
+
+def test_activate_document_registers_and_activates_new_document():
+    lifecycle = ProjectWorkspaceLifecycle(_WorkspaceControllerStub())
+    first = SLDDocument(
+        document_id="first-sld",
+        project_id="project-1",
+        name="First SLD",
+    )
+    lifecycle.new_project(
+        Project(project_id="project-1", name="GridForge Project"),
+        document=first,
+    )
+    second = SLDDocument(
+        document_id="second-sld",
+        project_id="project-1",
+        name="Second SLD",
+    )
+
+    state = lifecycle.activate_document(second)
+
+    assert lifecycle.documents.get("second-sld") is second
+    assert lifecycle.document is second
+    assert state.active_document_id == "second-sld"
