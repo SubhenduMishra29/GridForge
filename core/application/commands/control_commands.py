@@ -117,13 +117,17 @@ class InsertLadderRung(Command):
     def __init__(self, *, rung_id: str, order: int, enabled: bool = True,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
                  causation_id: UUID | None = None) -> None:
-        identity = str(rung_id).strip()
-        if not identity:
-            raise ValueError("rung_id is required.")
-        if isinstance(order, bool) or int(order) < 0:
+        if not isinstance(rung_id, str) or not rung_id.strip():
+            raise ValueError("rung_id must be a non-empty string.")
+        identity = rung_id.strip()
+        if isinstance(order, bool) or not isinstance(order, int):
+            raise TypeError("order must be an integer.")
+        if order < 0:
             raise ValueError("order must be a non-negative integer.")
+        if not isinstance(enabled, bool):
+            raise TypeError("enabled must be a boolean.")
         super().__init__(**_envelope(INSERT_LADDER_RUNG,
-            {"rung_id": identity, "order": int(order), "enabled": bool(enabled)},
+            {"rung_id": identity, "order": order, "enabled": enabled},
             command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 
