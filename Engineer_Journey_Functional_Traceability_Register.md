@@ -2806,3 +2806,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added regression source for removed source/target components, removed endpoint names, changed source/target type contracts, and a current valid snapshot. Tests are authored, not run.
 - This is a UI stale-snapshot guard only; Core LogicEngine remains final authority for topology and typed compatibility. No UI-owned engineering state or duplicate port registry introduced.
 - CTL-06 remains IMPLEMENTED — UNACCEPTED. Component replacement identity policy, complete component-family matrix, interactive acceptance, undo/redo and save/reopen remain open.
+
+
+### CTL-06 follow-up — component replacement identity contract (2026-12-19)
+
+- Source review confirms UpdateControlComponent is an in-place reconfiguration contract: the existing component_id remains the semantic identity; replacement is constructed before mutation; the previous state, rung position/order, connected signal endpoints and explicit dependencies are captured for restoration.
+- A replacement is accepted only if the existing connected endpoints and signal types remain valid. A component replacement that removes a connected port is rejected and the old component/topology is restored; it must not silently retarget or drop connections.
+- Added Application regression source for a compatible NO-to-NC replacement preserving the component identity and signal connection, undo restoring the original component object, and an incompatible contact-to-undervoltage-comparator replacement rolling back without changing topology or registering an undo entry. Tests are authored, not run.
+- This establishes same-ID semantics for UpdateControlComponent; it does not establish a persistent incarnation token for remove-then-add reuse of an identical component ID. That cross-lifecycle stale-reference case remains open pending an explicit persisted identity/generation contract. Do not claim complete replacement identity acceptance.
+- CTL-06 remains IMPLEMENTED — UNACCEPTED. Full port matrix, remove/re-add incarnation identity, interactive connection journeys, undo/redo and save/reopen acceptance remain open.
