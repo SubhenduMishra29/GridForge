@@ -104,6 +104,68 @@ class MeasurementSampleAttestation:
 
 
 @dataclass(frozen=True, slots=True)
+class ProducerClockEpochTransitionAuthorization:
+    """Explicit signed authorization for one producer clock-incarnation change.\n\n    The configured verifier must authenticate signed_payload_digest and\n    authorize authorized_by for this project/channel operation.\n    """
+
+    authorization_id: str
+    authorized_by: str
+    project_id: str
+    activation_generation: int
+    producer_id: str
+    channel_id: str
+    timestamp_domain: str
+    previous_epoch: str
+    new_epoch: str
+    previous_sample_sequence: int
+    first_sample_sequence: int
+    minimum_timestamp: float
+    signature: str
+
+    @property
+    def signed_payload(self) -> dict[str, Any]:
+        """Canonical authorization fields; the detached signature is excluded."""
+        return {
+            "schema": "gridforge.producer-clock-epoch-transition.v1",
+            "authorization_id": self.authorization_id,
+            "authorized_by": self.authorized_by,
+            "project_id": self.project_id,
+            "activation_generation": self.activation_generation,
+            "producer_id": self.producer_id,
+            "channel_id": self.channel_id,
+            "timestamp_domain": self.timestamp_domain,
+            "previous_epoch": self.previous_epoch,
+            "new_epoch": self.new_epoch,
+            "previous_sample_sequence": self.previous_sample_sequence,
+            "first_sample_sequence": self.first_sample_sequence,
+            "minimum_timestamp": float(self.minimum_timestamp),
+        }
+
+    @property
+    def signed_payload_digest(self) -> str:
+        canonical = json.dumps(self.signed_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    def __post_init__(self) -> None:
+        for name in (
+            "authorization_id", "authorized_by", "project_id", "producer_id",
+            "channel_id", "timestamp_domain", "previous_epoch", "new_epoch", "signature",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        if self.previous_epoch == self.new_epoch:
+            raise ValueError("A producer epoch transition must change the epoch.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        for name in ("previous_sample_sequence", "first_sample_sequence"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} must be a non-negative integer.")
+        if isinstance(self.minimum_timestamp, bool) or not isinstance(self.minimum_timestamp, (int, float)) or not math.isfinite(self.minimum_timestamp):
+            raise ValueError("minimum_timestamp must be finite.")
+
+
+@dataclass(frozen=True, slots=True)
 class SolverMeasurementBinding:
     """Explicit identity/engineering contract between a solver result and a channel.
 
@@ -253,11 +315,14 @@ class MeasurementChannelService:
         clock_domain: str | None = None,
         max_source_clock_skew_seconds: float = 2.0,
         execution_lock: Any | None = None,
+        producer_epoch_transition_verifier: Callable[[ProducerClockEpochTransitionAuthorization, MeasurementChannel], bool] | None = None,
     ) -> None:
         if source_verifier is not None and not callable(source_verifier):
             raise TypeError("source_verifier must be callable when provided.")
         if solver_result_verifier is not None and not callable(solver_result_verifier):
             raise TypeError("solver_result_verifier must be callable when provided.")
+        if producer_epoch_transition_verifier is not None and not callable(producer_epoch_transition_verifier):
+            raise TypeError("producer_epoch_transition_verifier must be callable when provided.")
         if clock is not None and not callable(clock):
             raise TypeError("clock must be callable when provided.")
         if clock_domain is not None and (not isinstance(clock_domain, str) or not clock_domain.strip() or clock_domain != clock_domain.strip()):
@@ -265,6 +330,8 @@ class MeasurementChannelService:
         if isinstance(max_source_clock_skew_seconds, bool) or not isinstance(max_source_clock_skew_seconds, (int, float)) or not math.isfinite(max_source_clock_skew_seconds) or max_source_clock_skew_seconds <= 0:
             raise ValueError("max_source_clock_skew_seconds must be finite and positive.")
         self._source_verifier = source_verifier
+        self._producer_epoch_transition_verifier = producer_epoch_transition_verifier
+        self._authorized_epoch_transitions: dict[str, ProducerClockEpochTransitionAuthorization] = {}
         self._solver_result_verifier = solver_result_verifier
         self._solver_instance_authorizer: Callable[[str, str, str, int], bool] | None = None
         self._clock = clock
@@ -280,6 +347,43 @@ class MeasurementChannelService:
         self._channels: dict[str, MeasurementChannel] = {}
         self._sample_published_handler: Callable[[str, float, float, str], Any] | None = None
         self._instrumentation_wiring_provider: Callable[[], Any] | None = None
+
+    def authorize_producer_clock_epoch_transition(
+        self, authorization: ProducerClockEpochTransitionAuthorization,
+    ) -> None:
+        """Verify and stage one explicit, single-use producer-incarnation transition."""
+        with self._execution_lock:
+            if self._producer_epoch_transition_verifier is None:
+                raise PermissionError("A trusted producer epoch-transition authorization verifier is not configured.")
+            if not isinstance(authorization, ProducerClockEpochTransitionAuthorization):
+                raise TypeError("authorization must be ProducerClockEpochTransitionAuthorization.")
+            if self._context is None or self._project_id is None or self._activation_generation < 1:
+                raise PermissionError("Producer epoch transition requires an active project.")
+            channel = self.require(authorization.channel_id)
+            current_epoch = getattr(channel, "producer_clock_epoch", None)
+            if (
+                authorization.project_id != self._project_id
+                or authorization.activation_generation != self._activation_generation
+                or authorization.producer_id != getattr(channel, "producer_id", None)
+                or authorization.timestamp_domain != self._clock_domain
+                or authorization.previous_epoch != current_epoch
+                or authorization.previous_sample_sequence != channel.sample_sequence
+                or not isinstance(channel.sample_sequence, int)
+                or isinstance(channel.sample_sequence, bool)
+                or channel.timestamp is None
+                or authorization.minimum_timestamp <= channel.timestamp
+                or not isinstance(current_epoch, str) or not current_epoch.strip()
+            ):
+                raise PermissionError("Producer epoch-transition authorization does not match the active project, channel or current producer incarnation.")
+            if authorization.channel_id in self._authorized_epoch_transitions:
+                raise PermissionError("A producer epoch transition is already staged for this channel.")
+            try:
+                verified = self._producer_epoch_transition_verifier(authorization, channel)
+            except Exception as exc:
+                raise PermissionError("Producer epoch-transition authorization verification failed.") from exc
+            if verified is not True:
+                raise PermissionError("Producer epoch-transition authorization was not authenticated.")
+            self._authorized_epoch_transitions[authorization.channel_id] = authorization
 
     def bind_solver_instance_authorizer(
         self, authorizer: Callable[[str, str, str, int], bool] | None
@@ -653,8 +757,9 @@ class MeasurementChannelService:
         """Publish only a signed, project-bound sample with trusted clock validation.
 
         The deployment verifier must authenticate producer identity and the
-        complete attestation/value tuple, including payload_digest when supplied
-        (for example, using a device certificate and signature). The acquisition
+        complete attestation/value tuple, including producer_clock_epoch and
+        payload_digest when supplied (for example, using a device certificate
+        and signature). The acquisition
         runtime independently checks raw payload/digest equality before conversion.
         Caller-supplied clock labels alone are never trusted.
         """
@@ -675,8 +780,29 @@ class MeasurementChannelService:
             if getattr(channel, "producer_id", None) != attestation.producer_id:
                 raise PermissionError("Measurement producer identity does not match the configured channel producer.")
             current_epoch = getattr(channel, "producer_clock_epoch", None)
-            if current_epoch is not None and current_epoch != attestation.producer_clock_epoch:
-                raise PermissionError("Measurement producer clock epoch changed during the active project activation; reacquisition requires a new trusted activation.")
+            staged_transition = self._authorized_epoch_transitions.get(channel.id)
+            epoch_transition = current_epoch is not None and current_epoch != attestation.producer_clock_epoch
+            if staged_transition is not None and not epoch_transition:
+                # An old-incarnation sample after staging invalidates the
+                # one-shot authorization; it cannot be carried forward after
+                # the baseline sequence has advanced.
+                self._authorized_epoch_transitions.pop(channel.id, None)
+                staged_transition = None
+            if epoch_transition:
+                if (
+                    staged_transition is None
+                    or staged_transition.previous_epoch != current_epoch
+                    or staged_transition.new_epoch != attestation.producer_clock_epoch
+                    or staged_transition.project_id != self._project_id
+                    or staged_transition.activation_generation != self._activation_generation
+                    or staged_transition.producer_id != attestation.producer_id
+                    or staged_transition.timestamp_domain != attestation.timestamp_domain
+                    or staged_transition.previous_sample_sequence != channel.sample_sequence
+                    or attestation.sample_sequence != staged_transition.first_sample_sequence
+                    or attestation.timestamp < staged_transition.minimum_timestamp
+                    or (channel.timestamp is not None and attestation.timestamp <= channel.timestamp)
+                ):
+                    raise PermissionError("Measurement producer clock epoch changed without a matching, authenticated recommissioning authorization and first-sample baseline.")
             if attestation.project_id != self._project_id or attestation.activation_generation != self._activation_generation:
                 raise PermissionError("Measurement attestation belongs to a different project activation.")
             if attestation.timestamp_domain != self._clock_domain or channel.timestamp_domain != self._clock_domain:
@@ -703,8 +829,8 @@ class MeasurementChannelService:
             # acquisition layer can report loss of source availability.
             if available and self._is_voltage_instrument_channel(channel):
                 self._validate_live_voltage_source(channel)
-            if channel.sample_sequence is not None and attestation.sample_sequence <= channel.sample_sequence:
-                raise ValueError("Measurement sample sequence must increase monotonically.")
+            if not epoch_transition and channel.sample_sequence is not None and attestation.sample_sequence <= channel.sample_sequence:
+                raise ValueError("Measurement sample sequence must increase monotonically within a producer clock epoch.")
             if channel.timestamp is not None and attestation.timestamp < channel.timestamp:
                 raise ValueError("Measurement source timestamp cannot move backwards.")
             channel.update(
@@ -718,6 +844,8 @@ class MeasurementChannelService:
                 acquisition_frame_id=attestation.acquisition_frame_id,
                 producer_clock_epoch=attestation.producer_clock_epoch,
             )
+            if epoch_transition:
+                self._authorized_epoch_transitions.pop(channel.id, None)
             handler = self._sample_published_handler
             if handler is not None:
                 return handler(
@@ -757,7 +885,7 @@ class MeasurementChannelService:
         first = publications[0].attestation
         frame_identity = (
             first.project_id, first.activation_generation, first.timestamp,
-            first.timestamp_domain, first.acquisition_frame_id, first.producer_clock_epoch,
+            first.timestamp_domain, first.acquisition_frame_id,
         )
         if first.acquisition_frame_id != acquisition_frame_id:
             raise ValueError("Measurement attestation frame identity does not match acquisition_frame_id.")
@@ -766,9 +894,9 @@ class MeasurementChannelService:
             if (
                 attestation.project_id, attestation.activation_generation,
                 attestation.timestamp, attestation.timestamp_domain,
-                attestation.acquisition_frame_id, attestation.producer_clock_epoch,
+                attestation.acquisition_frame_id,
             ) != frame_identity:
-                raise ValueError("All samples in a frame must share project, activation, timestamp, clock domain and frame ID.")
+                raise ValueError("All samples in a frame must share project, activation, timestamp, clock domain and frame ID; producer epochs are channel-specific.")
             if attestation.channel_id != item.channel_id:
                 raise PermissionError("Publication channel identity does not match its signed attestation.")
             if attestation.quality is not item.quality or attestation.available is not item.available:
@@ -792,6 +920,7 @@ class MeasurementChannelService:
                     channel.raw_value, channel.timestamp, channel.timestamp_domain,
                     channel.quality, channel.available, channel.sample_sequence,
                     channel.acquisition_frame_id, channel.producer_clock_epoch,
+                    self._authorized_epoch_transitions.get(channel.id),
                 )
             handler = self._sample_published_handler
             try:
@@ -809,7 +938,10 @@ class MeasurementChannelService:
                             channel.raw_value, channel.timestamp, channel.timestamp_domain,
                             channel.quality, channel.available, channel.sample_sequence,
                             channel.acquisition_frame_id, channel.producer_clock_epoch,
+                            authorized_transition,
                         ) = state
+                        if authorized_transition is not None:
+                            self._authorized_epoch_transitions[channel_id] = authorized_transition
                 raise
             finally:
                 self._sample_published_handler = handler
@@ -969,6 +1101,7 @@ class MeasurementChannelService:
         self._context = context
         self._project_id = next_project_id
         self._activation_generation = generation if context is not None else 0
+        self._authorized_epoch_transitions.clear()
         self._network = network if context is not None else None
         self._channels = next_channels
 

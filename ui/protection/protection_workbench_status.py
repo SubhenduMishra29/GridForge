@@ -18,8 +18,12 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._application = application
         self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
         self._summary.setWordWrap(True)
+        self._runtime_restore = QLabel("Saved timer state: not refreshed.", self)
+        self._runtime_restore.setWordWrap(True)
+        self._runtime_restore.setObjectName("ProtectionRuntimeRestoreStatus")
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
+        layout.addWidget(self._runtime_restore)
         self.refresh()
 
     def refresh(self) -> None:
@@ -29,6 +33,27 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             if project is None or not lifecycle.has_project:
                 self._summary.setText("No active project. Protection diagnostics are unavailable.")
                 return
+
+            runtime_status = self._application.read_protection_runtime_restore_status()
+            state = str(runtime_status.get("status", "UNKNOWN"))
+            pending_count = int(runtime_status.get("pending_snapshot_count", 0))
+            element_ids = tuple(runtime_status.get("element_ids", ()))
+            state_messages = {
+                "NO_PENDING_RUNTIME_STATE": "No saved ANSI 24/32 timer state requires restoration.",
+                "PENDING_AUTHENTICATED_ACQUISITION": "Waiting for authenticated acquisition samples. Protection evaluation remains gated until the saved timer state is restored or explicitly dispositioned.",
+                "RESTORED": "Saved Protection timer state restored against the authenticated live acquisition baseline.",
+                "REJECTED_INCOMPATIBLE_SNAPSHOT": "Saved timer state is incompatible with the active project/acquisition identity. Evaluation remains blocked; an independently authenticated operator disposition is required.",
+                "DISCARDED_REINITIALIZED": "An authorized operator disposition discarded the incompatible timer snapshot. Fresh authenticated samples must establish new timer baselines.",
+            }
+            state_detail = state_messages.get(state, f"Protection timer restore state: {state}.")
+            if pending_count:
+                state_detail += f" Pending snapshots: {pending_count}."
+            if element_ids:
+                state_detail += " Affected elements: " + ", ".join(element_ids[:12]) + "."
+            self._runtime_restore.setText(
+                f"Saved timer state · Project {runtime_status.get('project_id')} · "
+                f"Activation {runtime_status.get('activation_generation')}\n{state_detail}"
+            )
 
             protection = self._application.read_protection()
             configurations = self._application.read_protection_function_configurations()

@@ -9,6 +9,12 @@
 from __future__ import annotations
 
 from .application import Application
+
+from .protection_audit_checkpoint import (
+    ProtectionAuditCheckpointSigner,
+    ProtectionAuditCheckpointRepository,
+    ProtectionAuditCheckpointService,
+)
 from .ct_transient_commands import CTTransientModelApplicationService
 from .power_flow_exchange import (
     PowerFlowExchangeCompositionError,
@@ -79,6 +85,12 @@ from .control_signal_mapping import (
     ControlSignalSource,
 )
 from .protection_execution_audit import ProtectionExecutionAuditRecord, ProtectionExecutionAuditStore
+from .protection_runtime_state import ProtectionRuntimeDispositionAuthorization, protection_runtime_snapshot_set_digest
+from .protection_operator_authorization import ProtectionOperatorAuthorizationProvider
+from .protection_operator_audit import (
+    ProtectionOperatorAuthorizationAuditSink,
+    ProtectionOperatorAuthorizationAuditStore,
+)
 from .protection_execution import (
     PostconditionStatus,
     ProtectionElementCycleOutcome,

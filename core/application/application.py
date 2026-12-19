@@ -1841,6 +1841,147 @@ class Application:
             acknowledgement_id=acknowledgement_id, payload=payload,
         )
 
+    def seal_protection_audit_checkpoint(self) -> Mapping[str, Any]:
+        """Create, sign and independently retain the active project's audit-chain anchor."""
+        lifecycle = self._project_lifecycle
+        if lifecycle is None or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+            raise PermissionError("Protection audit checkpointing requires an active project.")
+        audit_store = getattr(self, "protection_operator_authorization_audit_sink", None)
+        service = getattr(self, "protection_audit_checkpoint_service", None)
+        create_checkpoint = getattr(audit_store, "create_integrity_checkpoint", None)
+        if not callable(create_checkpoint) or service is None:
+            raise PermissionError("Project audit storage and trusted checkpoint signing/retention are not configured.")
+        stream_id = str(lifecycle.context.project_id)
+        checkpoint = create_checkpoint(stream_id)
+        return service.seal_checkpoint(checkpoint)
+
+    def verify_protection_audit_integrity(self) -> Mapping[str, Any]:
+        """Verify the active project's local chain against its independently retained signed anchor."""
+        lifecycle = self._project_lifecycle
+        if lifecycle is None or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+            raise PermissionError("Protection audit verification requires an active project.")
+        audit_store = getattr(self, "protection_operator_authorization_audit_sink", None)
+        service = getattr(self, "protection_audit_checkpoint_service", None)
+        verify_integrity = getattr(audit_store, "verify_integrity", None)
+        if not callable(verify_integrity) or service is None:
+            raise PermissionError("Project audit storage and trusted checkpoint signing/retention are not configured.")
+        stream_id = str(lifecycle.context.project_id)
+        checkpoint = service.read_verified_checkpoint(stream_id)
+        if checkpoint is None:
+            raise PermissionError("No independently retained trusted checkpoint exists for the active project.")
+        return verify_integrity(checkpoint, audit_stream_id=stream_id)
+
+    def request_protection_operator_authorization(
+        self, action: str, request: Mapping[str, Any]
+    ) -> Any:
+        """Request a signed, scoped authorization from the composed trusted operator provider."""
+        if action not in {"producer_epoch_transition", "runtime_snapshot_disposition"}:
+            raise ValueError("Unsupported Protection operator authorization action.")
+        if not isinstance(request, Mapping):
+            raise TypeError("request must be a mapping.")
+        lifecycle = self._project_lifecycle
+        if lifecycle is None or lifecycle.state != "ACTIVE" or not lifecycle.has_project:
+            raise PermissionError("Protection operator authorization requires an active project.")
+        context = lifecycle.context
+        if context is None:
+            raise PermissionError("Active project context is unavailable.")
+        if (
+            str(request.get("project_id", "")) != str(context.project_id)
+            or request.get("activation_generation") != lifecycle.activation_generation
+        ):
+            raise PermissionError("Operator authorization request belongs to a stale project activation.")
+        provider = getattr(self, "protection_operator_authorization_provider", None)
+        if provider is None:
+            raise PermissionError("A trusted Protection operator authorization provider is not configured.")
+        from core.application.protection_runtime_state import ProtectionRuntimeDispositionAuthorization
+        from core.application.services.measurement_channel_service import ProducerClockEpochTransitionAuthorization
+        immutable_request = MappingProxyType(dict(request))
+        if action == "producer_epoch_transition":
+            authorize = getattr(provider, "authorize_producer_epoch_transition", None)
+            expected_type = ProducerClockEpochTransitionAuthorization
+        else:
+            authorize = getattr(provider, "authorize_runtime_snapshot_disposition", None)
+            expected_type = ProtectionRuntimeDispositionAuthorization
+        if not callable(authorize):
+            raise PermissionError("The trusted operator provider does not support this authorization action.")
+        authorization = authorize(immutable_request)
+        if not isinstance(authorization, expected_type):
+            raise PermissionError("The trusted operator provider did not return the required signed authorization type.")
+        if (
+            authorization.project_id != context.project_id
+            or authorization.activation_generation != lifecycle.activation_generation
+        ):
+            raise PermissionError("Trusted operator authorization is bound to a different project activation.")
+        audit_sink = getattr(self, "protection_operator_authorization_audit_sink", None)
+        if audit_sink is None:
+            raise PermissionError("A durable Protection operator authorization audit sink is not configured.")
+        append_record = getattr(audit_sink, "append_authorization_record", None)
+        if not callable(append_record):
+            raise PermissionError("The configured Protection authorization audit sink is invalid.")
+        signed_payload = authorization.signed_payload
+        audit_record = MappingProxyType({
+            "schema": "gridforge.protection-operator-authorization-audit.v1",
+            "authorization_id": authorization.authorization_id,
+            "action": action,
+            "project_id": authorization.project_id,
+            "activation_generation": authorization.activation_generation,
+            "authorized_by": authorization.authorized_by,
+            "reason": authorization.reason,
+            "signed_payload_digest": authorization.signed_payload_digest,
+            "signed_payload": MappingProxyType(dict(signed_payload)),
+        })
+        # The signature is deliberately not copied into the audit projection;
+        # the sink records the signed-payload digest and authorization identity.
+        append_record(audit_record)
+        return authorization
+
+    def authorize_measurement_producer_epoch_transition(self, authorization: Any) -> None:
+        """Stage one externally authenticated producer restart authorization for the active project."""
+        lifecycle = self._project_lifecycle
+        service = self._measurement_channel_service
+        if lifecycle is None or lifecycle.state != "ACTIVE" or not lifecycle.has_project:
+            raise PermissionError("Producer recommissioning requires an active project.")
+        if service is None or service.activation_generation != lifecycle.activation_generation:
+            raise PermissionError("Measurement service does not match the active project activation.")
+        from core.application.services.measurement_channel_service import ProducerClockEpochTransitionAuthorization
+        if not isinstance(authorization, ProducerClockEpochTransitionAuthorization):
+            raise TypeError("authorization must be ProducerClockEpochTransitionAuthorization.")
+        context = lifecycle.context
+        if (
+            context is None
+            or authorization.project_id != context.project_id
+            or authorization.activation_generation != lifecycle.activation_generation
+        ):
+            raise PermissionError("Producer recommissioning authorization belongs to a different project activation.")
+        service.authorize_producer_clock_epoch_transition(authorization)
+        self._event_bus.publish(MeasurementChannelChanged(
+            operation="producer_clock_epoch_reauthorized",
+            channel_id=authorization.channel_id,
+            metadata={
+                "project_id": authorization.project_id,
+                "activation_generation": authorization.activation_generation,
+                "producer_id": authorization.producer_id,
+                "authorized_by": authorization.authorized_by,
+                "authorization_id": authorization.authorization_id,
+                "previous_epoch": authorization.previous_epoch,
+                "new_epoch": authorization.new_epoch,
+                "previous_sample_sequence": authorization.previous_sample_sequence,
+                "first_sample_sequence": authorization.first_sample_sequence,
+                "minimum_timestamp": float(authorization.minimum_timestamp),
+                "authorization_payload_digest": authorization.signed_payload_digest,
+            },
+        ))
+
+    def disposition_incompatible_protection_runtime_state(self, authorization: Any) -> str:
+        """Apply an explicit signed operator decision to incompatible saved Protection timers."""
+        lifecycle = self._project_lifecycle
+        if lifecycle is None or lifecycle.state != "ACTIVE" or not lifecycle.has_project:
+            raise PermissionError("Protection runtime disposition requires an active project.")
+        handler = getattr(self, "discard_incompatible_protection_runtime_state", None)
+        if not callable(handler):
+            raise PermissionError("Protection runtime disposition service is not composed.")
+        return handler(authorization)
+
     def _on_measurement_sample_published(
         self,
         channel_id: str,
@@ -8192,6 +8333,30 @@ class Application:
                     "Project, Protection configuration, or source revision changed while capturing the Study configuration."
                 )
             return study_configuration
+
+    def read_protection_runtime_restore_status(self) -> dict[str, Any]:
+        """Return a detached, project-scoped view of saved Protection timer restoration."""
+        lifecycle = self.project_lifecycle
+        if lifecycle.state != "ACTIVE" or not lifecycle.has_project:
+            raise RuntimeError("Protection runtime status requires an active project.")
+        context = lifecycle.context
+        if context is None:
+            raise RuntimeError("Active Protection runtime status has no project context.")
+        status = str(getattr(self, "protection_runtime_restore_status", "NO_PENDING_RUNTIME_STATE"))
+        pending = tuple(getattr(self, "_pending_protection_runtime_state", ()) or ())
+        element_ids = []
+        for payload in pending:
+            identity = payload.get("identity") if isinstance(payload, Mapping) else None
+            element_id = identity.get("element_id") if isinstance(identity, Mapping) else None
+            if isinstance(element_id, str) and element_id.strip():
+                element_ids.append(element_id)
+        return {
+            "project_id": str(context.project_id),
+            "activation_generation": int(lifecycle.activation_generation),
+            "status": status,
+            "pending_snapshot_count": len(pending),
+            "element_ids": tuple(dict.fromkeys(element_ids)),
+        }
 
     def read_protection(self) -> ProtectionReadModel:
         self._require_protection_read_service(); return self._protection_read_service.protection()  # type: ignore[union-attr]

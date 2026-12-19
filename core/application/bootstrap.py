@@ -81,6 +81,7 @@ from .services.protection_configuration_service import ProtectionConfigurationSe
 from .services.measurement_channel_service import (
     MeasurementChannelService,
     MeasurementSampleAttestation,
+    ProducerClockEpochTransitionAuthorization,
     SolverMeasurementBinding,
     SolverMeasurementResultAttestation,
 )
@@ -218,6 +219,12 @@ def create_application(
     *,
     measurement_source_verifier: Callable[[MeasurementSampleAttestation, Any, float | complex], bool] | None = None,
     measurement_solver_result_verifier: Callable[[SolverMeasurementResultAttestation, SolverMeasurementBinding, float | complex], bool] | None = None,
+    producer_epoch_transition_verifier: Callable[[ProducerClockEpochTransitionAuthorization, Any], bool] | None = None,
+    protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
+    protection_operator_authorization_provider: Any | None = None,
+    protection_operator_authorization_audit_sink: Any | None = None,
+    protection_audit_checkpoint_signer: Any | None = None,
+    protection_audit_checkpoint_repository: Any | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -228,6 +235,19 @@ def create_application(
         raise ValueError("network is required.")
     if synchronism_bypass_provider is not None and not callable(synchronism_bypass_provider):
         raise TypeError("synchronism_bypass_provider must be callable when supplied.")
+    if protection_runtime_disposition_verifier is not None and not callable(protection_runtime_disposition_verifier):
+        raise TypeError("protection_runtime_disposition_verifier must be callable when supplied.")
+    if protection_operator_authorization_provider is not None and any(
+        not callable(getattr(protection_operator_authorization_provider, name, None))
+        for name in ("authorize_producer_epoch_transition", "authorize_runtime_snapshot_disposition")
+    ):
+        raise TypeError("protection_operator_authorization_provider must implement both trusted authorization methods.")
+    if protection_operator_authorization_audit_sink is not None and not callable(
+        getattr(protection_operator_authorization_audit_sink, "append_authorization_record", None)
+    ):
+        raise TypeError("protection_operator_authorization_audit_sink must implement append_authorization_record.")
+    if (protection_audit_checkpoint_signer is None) != (protection_audit_checkpoint_repository is None):
+        raise ValueError("Protection audit checkpoint signer and repository must be configured together.")
 
     initial_context = ProjectContext(project_id=str(uuid4()), name="Untitled Project", path=None)
     # The protection service may resolve the active Network for its own
@@ -237,6 +257,8 @@ def create_application(
     measurement_channel_service = MeasurementChannelService(
         source_verifier=measurement_source_verifier,
         solver_result_verifier=measurement_solver_result_verifier,
+        producer_epoch_transition_verifier=producer_epoch_transition_verifier,
+        protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
         clock=measurement_clock,
         clock_domain=measurement_clock_domain,
         max_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
@@ -963,6 +985,15 @@ def create_application(
     application.motor_dynamics_composition = MotorDynamicsComposition(application)
 
     application.protection_configuration_service = protection_configuration_service
+    application.protection_operator_authorization_provider = protection_operator_authorization_provider
+    application.protection_operator_authorization_audit_sink = protection_operator_authorization_audit_sink
+    if protection_audit_checkpoint_signer is not None:
+        from core.application.protection_audit_checkpoint import ProtectionAuditCheckpointService
+        application.protection_audit_checkpoint_service = ProtectionAuditCheckpointService(
+            protection_audit_checkpoint_signer, protection_audit_checkpoint_repository
+        )
+    else:
+        application.protection_audit_checkpoint_service = None
     initial_protection_runtime = ProtectionRuntime(
         network, protection_configuration_service.configuration, activation_generation=1
     )
@@ -1763,6 +1794,126 @@ def create_application(
 
     application.restore_pending_protection_runtime_state = restore_pending_protection_runtime_state
 
+    def discard_incompatible_protection_runtime_state(authorization: Any):
+        """Apply a signed operator decision to discard one exact stale timer snapshot set."""
+        from core.application.protection_runtime_state import (
+            ProtectionRuntimeDispositionAuthorization,
+            ProtectionRuntimeStateSnapshot,
+            protection_runtime_snapshot_set_digest,
+        )
+        if application.protection_runtime_restore_status != "REJECTED_INCOMPATIBLE_SNAPSHOT":
+            raise PermissionError("Protection timer disposition is allowed only after an incompatible saved snapshot has been rejected.")
+        if protection_runtime_disposition_verifier is None:
+            raise PermissionError("A trusted Protection runtime disposition verifier is not configured.")
+        if not isinstance(authorization, ProtectionRuntimeDispositionAuthorization):
+            raise TypeError("authorization must be ProtectionRuntimeDispositionAuthorization.")
+        pending = tuple(getattr(application, "_pending_protection_runtime_state", ()))
+        if not pending:
+            raise PermissionError("There is no pending Protection runtime snapshot set to disposition.")
+        context = lifecycle.context
+        configuration = protection_configuration_service.configuration
+        runtime = application.protection_runtime
+        if context is None or configuration is None or runtime is None:
+            raise PermissionError("Protection runtime disposition requires the active project composition.")
+        generation = lifecycle.activation_generation
+        revision = configuration.create_snapshot(generation).content_identity
+        digest = protection_runtime_snapshot_set_digest(pending)
+        if (
+            authorization.project_id != context.project_id
+            or authorization.activation_generation != generation
+            or authorization.configuration_revision != revision
+            or authorization.snapshot_set_digest != digest
+            or runtime.project_id != context.project_id
+            or runtime.activation_generation != generation
+            or runtime.configuration is not configuration
+            or not runtime.configuration_matches_composition
+        ):
+            raise PermissionError("Protection runtime disposition authorization does not match the exact active project, revision and pending snapshot set.")
+        try:
+            verified = protection_runtime_disposition_verifier(authorization)
+        except Exception as exc:
+            raise PermissionError("Protection runtime disposition signature/authority verification failed.") from exc
+        if verified is not True:
+            raise PermissionError("Protection runtime disposition was not authenticated.")
+        configured = {item.element_id: item for item in configuration.elements}
+        elements = {str(item.id): item for item in runtime.system.elements}
+        plans = []
+        epoch_mismatch_found = False
+        for payload in pending:
+            snapshot = ProtectionRuntimeStateSnapshot.from_dict(payload)
+            identity = snapshot.identity
+            element = elements.get(identity.element_id)
+            item = configured.get(identity.element_id)
+            if (
+                identity.project_id != context.project_id
+                or identity.configuration_revision != revision
+                or identity.function_code not in {"24", "32"}
+                or element is None or item is None
+                or item.relay_id != identity.relay_id
+                or item.function_code != identity.function_code
+                or str(element.relay_id) != identity.relay_id
+            ):
+                raise ValueError("Pending Protection timer snapshot identity no longer matches the active relay configuration.")
+            if snapshot.operated_latched:
+                raise PermissionError("An operated Protection latch cannot be cleared by timer-snapshot disposition; use the dedicated relay-reset workflow.")
+            function = element.protection_function
+            inputs = function.inputs
+            names = ("voltage", "frequency") if identity.function_code == "24" else tuple(inputs)
+            if len(names) != (2 if identity.function_code == "24" else 1):
+                raise ValueError("Protection timer disposition input shape is invalid.")
+            channels = tuple(inputs[name] for name in names)
+            epochs = tuple(channel.producer_clock_epoch for channel in channels)
+            if any(not isinstance(epoch, str) or not epoch.strip() for epoch in epochs):
+                raise PermissionError("All current producer epochs must be authenticated before timer disposition.")
+            if tuple(channel.timestamp_domain for channel in channels) != (snapshot.timestamp_domain,) * len(channels):
+                raise ValueError("Protection timer disposition clock domain differs from the saved snapshot.")
+            if epochs != snapshot.producer_clock_epochs:
+                epoch_mismatch_found = True
+            prefix = f"ansi{identity.function_code}"
+            keys = (f"{prefix}_sample", f"{prefix}_pickup_started")
+            prior_state = tuple(
+                (key, function.runtime_has(key), function.runtime_get(key) if function.runtime_has(key) else None)
+                for key in keys
+            )
+            plans.append((function, prefix, identity.element_id, prior_state))
+        if not epoch_mismatch_found:
+            raise PermissionError("No producer clock-epoch mismatch exists; this disposition is not applicable.")
+        # Validate the entire target set before removing any timer baseline.
+        try:
+            for function, prefix, _, _ in plans:
+                for key in (f"{prefix}_sample", f"{prefix}_pickup_started"):
+                    if function.runtime_has(key):
+                        function.runtime_remove(key)
+        except BaseException:
+            for function, _, _, prior_state in plans:
+                for key, was_present, value in prior_state:
+                    if was_present:
+                        function.runtime_set(key, value)
+                    elif function.runtime_has(key):
+                        function.runtime_remove(key)
+            raise
+        application._pending_protection_runtime_state = ()
+        application.protection_runtime_restore_status = "DISCARDED_REINITIALIZED"
+        application._event_bus.publish(ProtectionChanged(
+            operation="runtime_snapshot_discarded_reinitialized",
+            metadata={
+                "project_id": context.project_id,
+                "activation_generation": generation,
+                "configuration_revision": revision,
+                "authorization_id": authorization.authorization_id,
+                "authorized_by": authorization.authorized_by,
+                "reason": authorization.reason,
+                "snapshot_set_digest": digest,
+                "authorization_payload_digest": authorization.signed_payload_digest,
+                "element_ids": tuple(element_id for _, _, element_id, _ in plans),
+                "producer_epoch_mismatch": True,
+                "operated_latches_preserved": True,
+            },
+        ))
+        return application.protection_runtime_restore_status
+
+    application.discard_incompatible_protection_runtime_state = discard_incompatible_protection_runtime_state
+
     def control_snapshot_for_project(project_id: str, generation: int):
         context = lifecycle.context
         if (
@@ -2094,6 +2245,10 @@ def recover_application(
     *,
     measurement_source_verifier: Callable[[MeasurementSampleAttestation, Any, float | complex], bool] | None = None,
     measurement_solver_result_verifier: Callable[[SolverMeasurementResultAttestation, SolverMeasurementBinding, float | complex], bool] | None = None,
+    producer_epoch_transition_verifier: Callable[[ProducerClockEpochTransitionAuthorization, Any], bool] | None = None,
+    protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
+    protection_operator_authorization_provider: Any | None = None,
+    protection_operator_authorization_audit_sink: Any | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -2140,8 +2295,13 @@ def recover_application(
         Network(),
         measurement_source_verifier=measurement_source_verifier,
         measurement_solver_result_verifier=measurement_solver_result_verifier,
-        measurement_clock=measurement_clock,
-        measurement_clock_domain=measurement_clock_domain,
+        producer_epoch_transition_verifier=producer_epoch_transition_verifier,
+        protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
+        protection_operator_authorization_provider=protection_operator_authorization_provider,
+        protection_operator_authorization_audit_sink=protection_operator_authorization_audit_sink,
+        protection_audit_checkpoint_signer=protection_audit_checkpoint_signer,
+        protection_audit_checkpoint_repository=protection_audit_checkpoint_repository,
+        measurement_clock=measurement_clock,        measurement_clock_domain=measurement_clock_domain,
         max_measurement_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
         synchronism_bypass_provider=synchronism_bypass_provider,
     )
