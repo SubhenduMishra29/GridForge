@@ -361,7 +361,7 @@ class StatusPlugin(QObject):
             try:
                 self._unbind_authoritative_state()
             except BaseException as cleanup_exc:
-                raise ExceptionGroup(
+                raise BaseExceptionGroup(
                     "StatusPlugin authoritative-state binding and compensation failed.",
                     [exc, cleanup_exc],
                 ) from exc
@@ -440,7 +440,7 @@ class StatusPlugin(QObject):
             self._project_change_handler = None
             self._status_sources = None
         if failures:
-            raise ExceptionGroup("StatusPlugin observer teardown failed; cleanup remains retryable.", failures)
+            raise BaseExceptionGroup("StatusPlugin observer teardown failed; cleanup remains retryable.", failures)
 
     # ========================================================
     # PROPERTIES
@@ -599,7 +599,7 @@ class StatusPlugin(QObject):
             try:
                 self._unbind_authoritative_state()
             except BaseException as cleanup_exc:
-                raise ExceptionGroup(
+                raise BaseExceptionGroup(
                     "StatusPlugin initialization and observer compensation failed.",
                     [exc, cleanup_exc],
                 ) from exc
