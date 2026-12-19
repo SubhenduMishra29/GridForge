@@ -22861,3 +22861,7 @@ Enabled Project, Libraries and Reports navigation routes in the MainWindow shell
 - Added authored regression source `tests/ui/test_main_window_navigation_aliases.py` covering Project/Reports aliases, preservation across status refresh, and Study/Reports shared editor identity. Not executed.
 
 - Regression source also covers the Libraries alias and confirms it remains selected across canonical SLD project-state refreshes. Test remains unexecuted.
+
+
+[2026-12-19 — Protection zone Application lifecycle]
+Added ProtectionZoneConfiguration create/update/delete commands, command handlers and transactional ProtectionConfigurationService operations. The Application service resolves the protected object from the active Core Network, enforces target type, verifies Relay identities and Breaker trip targets, then delegates Protection element and measurement-binding membership to the Core Protection aggregate. Each mutation registers an inverse operation. Added Application.read_protection_zones() for immutable active-project zone projection. Existing ProtectionProjectConfiguration codec already includes zones. UI authoring, topology revision freshness, coverage and trip-path validation, undo/redo/save-reopen and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
