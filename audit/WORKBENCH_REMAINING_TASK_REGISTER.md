@@ -995,3 +995,7 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 
 ### LIB-05A correction — archive integrity remains an independent comparison gate (2026-12-19)
 - Numerical comparison now requires archived records to have `integrity_status == "verified"` in addition to `evidence_eligible`; unverified/invalid archive envelopes are refused independently of engineering evidence eligibility. Archived retrieval already annotates integrity from the archive verification scan. Source-only; no tests or numerical checks run.
+
+### SH-06 correction — explicit cancellation on clean project transitions (2026-12-19)
+- Integrated Panda PR #1935's focused Core Application correction: normalize the transition decision before the clean-state fast path, and return without mutation when the caller explicitly selects `CANCEL`, even when the project and workspace are clean. Applies to New/Open/Close through the shared transition gate.
+- Selective source-only port. PR #1935's additional editor-host/workspace-realization changes were not imported: the branch is 2,812 commits behind the canonical #1696 head and those changes require a separate current-base reconciliation. No tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run.
