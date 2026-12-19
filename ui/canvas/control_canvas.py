@@ -56,9 +56,9 @@ class _ControlConnectionItem(QGraphicsLineItem):
         return self._incarnation_identity
 
     @property
-    def object_id(self) -> tuple[str, str, str, str]:
-        """Expose canonical connection identity to shared selection lookup."""
-        return self._connection_identity
+    def object_id(self) -> tuple[str, str, str, str, str, str]:
+        """Expose semantic and incarnation identity to shared selection lookup."""
+        return (*self._connection_identity, *self._incarnation_identity)
 
 
 _ITEM_TYPES = {
