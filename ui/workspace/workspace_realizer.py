@@ -113,12 +113,20 @@ class WorkspaceRealizer:
 
         previous = self._realized_layout
         previous_workspace_id = self._realized_workspace_id
+        previous_focused_area_id = self._focused_area_id
+        previous_maximized_area_id = getattr(self._editor_host, "maximized_area_id", None)
         try:
             self._realize_areas(layout, workspace_id=workspace_id)
         except BaseException:
             if previous is not None and previous_workspace_id is not None:
                 try:
                     self._realize_areas(previous, workspace_id=previous_workspace_id)
+                    if previous_focused_area_id is not None:
+                        self.focus_area(previous_focused_area_id)
+                    if previous_maximized_area_id is not None:
+                        maximize = getattr(self._editor_host, "set_area_maximized", None)
+                        if callable(maximize):
+                            maximize(previous_maximized_area_id, True)
                 except BaseException as restore_exc:
                     deactivate_error: BaseException | None = None
                     deactivate = getattr(self._editor_host, "deactivate", None)
