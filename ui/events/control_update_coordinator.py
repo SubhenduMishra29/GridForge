@@ -100,6 +100,8 @@ class ControlUpdateCoordinator:
             raise TypeError("project_reset must be callable or None")
         if runtime_reset is not None and not callable(runtime_reset):
             raise TypeError("runtime_reset must be callable or None")
+        if execution_state_refresh is not None and not callable(execution_state_refresh):
+            raise TypeError("execution_state_refresh must be callable or None")
 
         self._application = application
         self._canvas = canvas
