@@ -411,6 +411,9 @@ class PluginRegistry:
                     )
                 )
 
+            if self._state_store.require(plugin_id).cleanup_pending:
+                raise RuntimeError(f"Plugin {plugin_id!r} has pending cleanup and cannot be initialized.")
+
             if self.is_initialized(
                 plugin_id
             ):
