@@ -4266,15 +4266,18 @@ class Application:
         *,
         discard_before_transition: bool = True,
     ) -> bool:
+        normalized = self._coerce_transition_decision(decision)
+        # An explicit cancellation is authoritative even when the current
+        # project is clean. Do not let the clean-state fast path silently
+        # turn CANCEL into permission to replace or close the project.
+        if normalized is ProjectTransitionDecision.CANCEL:
+            return False
         if not self.is_dirty and not self._has_persistent_workspace_changes():
             return True
-        normalized = self._coerce_transition_decision(decision)
         if normalized is None:
             raise ProjectTransitionRequired(
                 "The active project is dirty; the transition requires SAVE, DISCARD, or CANCEL."
             )
-        if normalized is ProjectTransitionDecision.CANCEL:
-            return False
         if normalized is ProjectTransitionDecision.SAVE:
             self.save_project()
             if self.is_dirty or self._has_persistent_workspace_changes():
