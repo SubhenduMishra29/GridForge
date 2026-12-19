@@ -424,3 +424,8 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Clone/fork rebinds persisted Study Cases to the duplicate project's initial ProjectRevision, preserving the authored typed configuration, Study Case identity and fingerprint. This prevents source-project revision counters from being reused as freshness provenance in the new project.
 - Study Case persistence now round-trips all seven ProjectRevision dimensions, including instrumentation and Protection revisions previously omitted by the codec.
 - Added clone/fork persistence regression source and source-package preservation assertions. Not executed; Studies freshness and lifecycle acceptance remain open.
+
+### Study Case authored revision persistence and SLD identity (2026-12-19)
+- Study Case codec now round-trips case_revision (legacy records default to 1), preserving authored edit revision separately from source_revision.
+- Clone/fork regression now checks authored case revision/fingerprint retention, new-project source revision baseline, SLD document project rebinding with stable document and active-document identity, and source package preservation. Not executed.
+- Madhuri PR #1920 was reviewed; stale base diverges from latest canonical head. Its SLD identity assertions were reconciled into canonical regression. Its source_revision preservation expectation was not adopted because the duplicate's project revision namespace starts at its initial baseline. No wholesale merge.
