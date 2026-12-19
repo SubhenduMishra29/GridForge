@@ -538,19 +538,32 @@ def _active_study_project_scope(application: Any) -> tuple[str, int] | None:
         context = lifecycle.context
         if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None:
             return None
-        generation = int(lifecycle.activation_generation)
-        if generation <= 0:
+        generation = lifecycle.activation_generation
+        if (
+            isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or generation <= 0
+        ):
             return None
-        return str(context.project_id), generation
+        project_id = context.project_id
+        if not isinstance(project_id, str) or not project_id.strip():
+            return None
+        return project_id.strip(), generation
     except (AttributeError, RuntimeError, TypeError, ValueError):
         return None
 
 
 def _study_result_matches_scope(result: Any, project_scope: tuple[str, int]) -> bool:
     """Require live Study results to retain the project activation that produced them."""
+    result_project_id = getattr(result, "project_id", None)
+    result_generation = getattr(result, "activation_generation", None)
     return (
-        str(getattr(result, "project_id", "")) == project_scope[0]
-        and getattr(result, "activation_generation", None) == project_scope[1]
+        isinstance(result_project_id, str)
+        and result_project_id.strip() == project_scope[0]
+        and isinstance(result_generation, int)
+        and not isinstance(result_generation, bool)
+        and result_generation > 0
+        and result_generation == project_scope[1]
     )
 
 
@@ -560,7 +573,13 @@ def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
         return False
     project_id = payload.get("project_id")
     generation = payload.get("activation_generation")
-    if project_id is None or generation is None:
+    if (
+        not isinstance(project_id, str)
+        or not project_id.strip()
+        or isinstance(generation, bool)
+        or not isinstance(generation, int)
+        or generation <= 0
+    ):
         return False
     try:
         lifecycle = application.project_lifecycle
@@ -570,10 +589,16 @@ def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
             and lifecycle.has_project
             and context is not None
         )
+        live_project_id = getattr(context, "project_id", None)
+        live_generation = lifecycle.activation_generation
         return bool(
             active
-            and str(project_id) == str(context.project_id)
-            and int(generation) == int(lifecycle.activation_generation)
+            and isinstance(live_project_id, str)
+            and project_id.strip() == live_project_id.strip()
+            and isinstance(live_generation, int)
+            and not isinstance(live_generation, bool)
+            and live_generation > 0
+            and generation == live_generation
         )
     except (AttributeError, RuntimeError, TypeError, ValueError):
         return False
@@ -915,6 +940,10 @@ class StudyProjection:
             ProtectionChanged,
             SLDPresentationChanged,
         )):
+            if not _study_event_matches_active_project(
+                self._application, getattr(event, "payload", {})
+            ):
+                return
             # Invalidate the selected result projection on both granular Core
             # mutation events and aggregate revision events. Event families can
             # differ by command path; relying on NetworkChanged alone can leave
