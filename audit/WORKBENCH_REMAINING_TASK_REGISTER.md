@@ -623,3 +623,9 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Selectively reconciled Madhuri PR #1909 after its source branch became stale relative to the canonical head. Added `tests/ui/test_control_signal_component_family_matrix.py`, deriving source outputs and target inputs from `CONTROL_COMPONENT_CAPABILITIES` and actual Core component definitions, then comparing UI preflight with Core `LogicEngine.connect()` for each advertised pair.
 - The matrix adds no UI-side port registry and no duplicate Core compatibility policy. It is regression source only; not executed or accepted. CTL-06 remains open for authorized verification, component incarnation identity, interactive connection/disconnection, undo/redo and save/reopen acceptance.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-06 — interactive connection/disconnection acceptance follow-up (2026-12-19)
+- Source regressions now cover the two-click signal-connect gesture, final current-read-model signal-type revalidation, exact immutable connect/disconnect command identities, and stale canvas connection rejection.
+- The component-family typed-port compatibility matrix is already present on the canonical #1696 branch. Existing Application source regressions cover exact disconnect undo/redo and save/reopen connection identity persistence.
+- These are authored source contracts only. No test execution, Qt interaction, GUI acceptance or runtime verification is claimed. CTL-06 remains open pending authorized verification, component remove/re-add incarnation identity decision, and complete engineer-journey acceptance.
