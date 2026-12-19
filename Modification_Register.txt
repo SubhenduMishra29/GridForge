@@ -22731,3 +22731,16 @@ All five PRs were commented with the reconciliation outcome and closed as supers
 
 Verification boundary: source/patch/branch comparison and fetch-back only. No tests, imports, compilation, CI/workflows, application startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft/Open; main was not changed; no issues were closed.
 ======================================================================
+
+
+
+======================================================================
+2026-12-19 | Selective Control regression recovery from stale #1700 | Madhuri branch `reconcile/control-regressions-1696-20261219` | Target Subhendu #1696 at `fbe73fb110fe80be91db2d4c32de6746f6779951`
+
+- Recovered `tests/core/application/test_control_history_persistence.py` from the closed/unmerged #1700 contribution after source-level API review. Its imported Application commands, project history, Control read model, service transaction and project persistence entry points remain present on the current canonical head.
+- Re-authored the three missing ladder move contracts in `tests/control/test_ladder_completion_contracts.py`: same-rung post-removal ordering, cross-rung movement preserving component/signal identity with transaction rollback, and fail-closed unknown-component/stale-destination behavior.
+- Did not copy the legacy #1700 Qt workspace test module unchanged. Its assumptions are stale against current source: `editor_canvas` now returns the editor surface rather than the workspace; cycle execution is Application-worker asynchronous; and project-history toolbar labels/actions have evolved. A focused UI regression must be authored against the current toolbar and workspace contracts.
+- Did not restore the two-line Protection selection-domain change from #1700: current ProtectionWorkspace and ProtectionInteractionController both use the canonical default selection domain. Reintroducing a separate `protection.object` domain only in the tool controller would split selection identity and desynchronize the workspace projection.
+- Production changes from #1766/#1768/#1769/#1770 remain superseded by newer canonical source; no production files were copied.
+- Verification: static source/API review and GitHub fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run. New regression coverage is authored but unaccepted pending the prescribed verification. CTL-03/04 engineer-journey acceptance and CTL-05/06 acceptance remain open.
+======================================================================
