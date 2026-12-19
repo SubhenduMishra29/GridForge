@@ -49,10 +49,6 @@ class ProjectHierarchyProjection:
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
 
-    def _clear_if_unscoped(self) -> None:
-        if self._active_project_scope() is None:
-            self._panel.clear_hierarchy()
-
     def refresh(self, event) -> None:
         if self._disposed:
             return
