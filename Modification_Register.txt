@@ -22768,3 +22768,8 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 - Existing Application-level source regressions cover disconnect undo/redo and complete Control save/reopen connection identity preservation. Those tests remain authored/unexecuted; this UI addition does not claim runtime or GUI acceptance.
 - CTL-06 remains IMPLEMENTED — UNACCEPTED. Component remove/re-add incarnation identity and authorized end-to-end verification remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### CTL-07 continuation — stale-safe interlock removal preflight (2026-12-19)
+- Control Inspector interlock removal now re-reads the active Application Control read model and resolves the exact selected interlock identity before dispatch. A stale/missing selection refreshes the list and rejects without issuing a command.
+- The Inspector identifies action bindings that still reference the selected interlock and explains the required reconfiguration/removal instead of relying on a generic Application rejection. Application configuration validation remains authoritative and is still invoked for the actual removal.
+- This closes a stale-selection and dependency-guidance gap only; it does not add cascading deletion or weaken the existing reference invariant. Source-only implementation; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
