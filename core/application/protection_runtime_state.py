@@ -10,6 +10,11 @@ import math
 from typing import Any, Mapping
 
 SCHEMA_VERSION = 2
+
+
+class ProtectionRuntimeRestorePending(RuntimeError):
+    """Authenticated acquisition has not yet supplied a complete restorable sample set."""
+
 _SEQUENCE_COUNTS = {"24": 2, "32": 1}
 
 
