@@ -8248,7 +8248,7 @@ class Application:
         context = lifecycle.context
         if context is None:
             raise RuntimeError("Active Protection runtime status has no project context.")
-        status = str(getattr(self, "protection_runtime_restore_status", "NO_SAVED_RUNTIME_STATE"))
+        status = str(getattr(self, "protection_runtime_restore_status", "NO_PENDING_RUNTIME_STATE"))
         pending = tuple(getattr(self, "_pending_protection_runtime_state", ()) or ())
         element_ids = []
         for payload in pending:
