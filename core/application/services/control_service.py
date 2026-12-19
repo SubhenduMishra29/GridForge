@@ -183,7 +183,7 @@ class ControlApplicationService:
             created_rung = True
         try:
             component = self._create_component(component_id, component_type, configuration)
-            self.program.add_component(component, rung_id=rung_id, position=position)
+            self.program.add_component(component, rung_id=rung_id, position=position, component_instance_id=payload.get("component_instance_id"))
         except Exception:
             if created_rung and not self.program.rung(rung_id).elements:
                 self.program.remove_rung(rung_id)
@@ -551,7 +551,7 @@ class ControlApplicationService:
         try:
             self.program.restore_component(
                 replacement, rung_id=rung.rung_id, position=position,
-                order=old_order, state=old_state,
+                order=old_order, state=old_state, component_instance_id=old_instance_id,
             )
             for connection in connections:
                 self.program.engine.connect(
