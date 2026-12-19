@@ -1714,6 +1714,7 @@ def create_application(
             maximum_gap = settings.get("max_sample_gap_seconds") if isinstance(settings, Mapping) else None
             if isinstance(maximum_gap, bool) or not isinstance(maximum_gap, (int, float)) or maximum_gap <= 0:
                 raise ValueError("Protection runtime restore requires the configured positive maximum sample gap.")
+            current_timestamps = []
             for index, channel in enumerate(selected_inputs):
                 sequence = channel.sample_sequence
                 timestamp = channel.timestamp
@@ -1722,13 +1723,16 @@ def create_application(
                     or isinstance(sequence, bool) or not isinstance(sequence, int)
                     or sequence != snapshot.sample_sequences[index] + 1
                     or isinstance(timestamp, bool) or not isinstance(timestamp, (int, float))
-                    or timestamp <= snapshot.last_timestamp
-                    or timestamp - snapshot.last_timestamp > maximum_gap
+                    or timestamp > snapshot.last_timestamp + maximum_gap
+                    or timestamp < snapshot.last_timestamp - float(settings.get("max_sample_skew_seconds", 0.0))
                 ):
                     raise RuntimeError(
                         "Protection runtime restore requires the first fresh, consecutive sample "
                         "from the re-authenticated producer incarnation."
                     )
+                current_timestamps.append(float(timestamp))
+            if max(current_timestamps) <= snapshot.last_timestamp:
+                raise RuntimeError("Protection runtime restore requires a sample timestamp later than the saved timer state.")
             expected = ProtectionRuntimeIdentity(
                 project_id=context.project_id,
                 activation_generation=generation,
