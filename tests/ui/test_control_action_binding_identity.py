@@ -364,3 +364,39 @@ def test_signal_mapping_replacement_preserves_required_old_interlock_dependency(
     assert application.commands == []
     assert "required by interlock interlock-old" in inspector._signal_status.value
     assert "Reconfigure that interlock" in inspector._signal_status.value
+
+
+def test_signal_mapping_replacement_rejects_missing_previous_action_identity():
+    application = _Application(
+        component=_component(),
+        elements=(_equipment(),),
+        action_bindings=(_action_binding(),),
+        mapping=_existing_mapping(control_id="removed-action"),
+    )
+    inspector = _mapping_inspector(application)
+
+    ControlInspector._add_signal_binding(inspector)
+
+    assert application.commands == []
+    assert "previous action binding removed-action is stale" in inspector._signal_status.value
+
+
+def test_signal_mapping_replacement_rejects_missing_previous_interlock_identity():
+    previous_action = SimpleNamespace(
+        control_id="action-old", source_component_id="logic-1",
+        target_type="breaker", target_id="breaker-1", action="trip",
+        interlock_id="removed-interlock",
+    )
+    application = _Application(
+        component=_component(),
+        elements=(_equipment(),),
+        action_bindings=(previous_action, _action_binding()),
+        interlocks=(),
+        mapping=_existing_mapping(control_id="action-old"),
+    )
+    inspector = _mapping_inspector(application)
+
+    ControlInspector._add_signal_binding(inspector)
+
+    assert application.commands == []
+    assert "interlock removed-interlock on previous action action-old is stale" in inspector._signal_status.value
