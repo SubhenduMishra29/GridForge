@@ -604,3 +604,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Hardened signal mapping authoring to re-resolve current component/input/type, action-binding ownership and equipment target, Core signal existence, and MeasurementChannel existence plus signal-type/phase/unit contract before command construction.
 - Mapping rows now retain immutable binding identity, not row index. Diagnostic focus and removal resolve the exact binding; removal rejects stale selections rather than deleting a different binding after list reorder or replacement.
 - Mapping command application reports success/failure explicitly, refreshes projections only after accepted commit and surfaces structured Application/validation errors. CTL-07 remains implemented-unaccepted; regression authoring and engineer-journey acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL regression recovery — 2026-12-19
+- Selectively reconciled Madhuri #1906 onto the latest #1696 head rather than merging its stale-base PR. Added Application Control history/persistence/rollback, ladder movement and project Undo/Redo toolbar regression source. No production code changed; tests remain authored/unexecuted. CTL-03/CTL-06 acceptance remains open.
