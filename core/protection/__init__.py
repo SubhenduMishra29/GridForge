@@ -77,7 +77,7 @@ __all__ = [
     "FrequencyProtectionRelay", "FrequencyProtectionSettings",
     "NeutralCTConstruction", "CBCTConductor", "CBCTWindowConstruction",
     "ResidualCurrentInputConfiguration", "ResidualCurrentSample", "ResidualCurrentSourceSample", "normalize_residual_current_source", "resolve_residual_current",
-    "ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration",
+    "ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration", "ProtectionZoneConfiguration",
     "ProtectionProjectConfiguration", "ProtectionProjectConfigurationSnapshot",
     "DifferentialRestraintMethod", "DifferentialProtectionSettings",
     "DifferentialCurrentSample", "DifferentialPhaseResult",
