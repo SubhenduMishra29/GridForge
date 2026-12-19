@@ -411,6 +411,29 @@ class ProjectPersistenceService:
                     "Duplicated dynamic model associations must be canonical objects."
                 )
             association["activation_generation"] = 1
+        # Draft authoring snapshots retain engineer-authored pending equipment
+        # and connections, but their activation generation is a runtime fencing
+        # token and their validation_state is a cached projection of the source
+        # project's Core Network. Rebase the collection and every child snapshot
+        # to the new project's initial epoch, and force validation to be recomputed
+        # against the duplicated project's own Network.
+        draft_collection = duplicated.get("draft_networks")
+        if draft_collection is not None:
+            if not isinstance(draft_collection, dict):
+                raise ProjectPersistenceError("Duplicated DraftNetworkCollection must be a canonical object.")
+            draft_documents = draft_collection.get("documents")
+            if not isinstance(draft_documents, list):
+                raise ProjectPersistenceError("Duplicated DraftNetworkCollection documents must be an array.")
+            draft_collection["activation_generation"] = 1
+            for entry in draft_documents:
+                if not isinstance(entry, dict):
+                    raise ProjectPersistenceError("Duplicated DraftNetworkCollection entries must be objects.")
+                draft_network = entry.get("draft_network")
+                if not isinstance(draft_network, dict):
+                    raise ProjectPersistenceError("Duplicated DraftNetwork entry must contain a canonical snapshot.")
+                draft_network["activation_generation"] = 1
+                draft_network["validation_state"] = {}
+
         # Study Cases retain authored inputs, but their source revision belongs
         # to the source project revision namespace. Rebind the case to the
         # new project initial revision rather than carrying stale freshness
