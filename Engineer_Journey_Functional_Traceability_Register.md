@@ -3143,3 +3143,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - StudyProjection stages Study Case/result read models against a captured `(project_id, activation_generation)` and commits the staged cache only after all reads complete under the same activation.
 - ProjectLoaded requires matching event provenance; delayed ProjectClosed events cannot erase Study Cases for a replacement active project.
 - Source-only correction; shared Study Results tab and remaining plugin consumer audit plus GUI acceptance remain open. No tests or runtime checks were run.
+
+
+### SH-06 — selected Study Result and transient presentation activation scope (2026-12-19)
+- Live result selection requires the result project ID and activation generation to match the active Application lifecycle. Transient presentation publication repeats the activation/provenance check after its read. Mismatched or superseded data is withheld; SLD result overlay is cleared. Code present — unverified; no runtime/GUI acceptance claimed.
