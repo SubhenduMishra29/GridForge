@@ -3006,3 +3006,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Extended persistence regression source across clone and fork. It checks new-project scope, initial activation generation, Protection runtime snapshot reset, retained Protection configuration and unchanged source package. Not run.
 - Static source audit classified acquisition profiles, temperature instrumentation, wiring inventory, CT transient model definitions and Protection presentation as authored project configuration/presentation; no live adapter/sample/result state is serialized by those payloads.
 - Remaining: complete project-domain provenance inventory and authorized save/reopen, GUI and regression acceptance.
+
+[2026-12-19 — Study Case revision provenance across clone/fork]
+- Project duplication resets persisted StudyCaseDefinition.source_revision to ProjectRevision() for the new project, while preserving authored Study Case identity, typed configuration and fingerprint. This avoids stale source-project freshness counters crossing the project identity boundary.
+- Study Case codec now serializes/deserializes all seven revision dimensions. Added clone/fork regression source for full revision round-trip, new-project rebinding and source preservation. Not run; Study execution, save/reopen and GUI acceptance remain open.
