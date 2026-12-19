@@ -1008,3 +1008,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Integrated the SLD DraftNetwork asynchronous UI completion bridge: worker execution, MainWindow-owned QTimer polling, and UI-thread Application.complete_async_commit() publication with project/generation/document stale-result fencing.
 - These are source-integrated, not runtime-accepted. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run.
 - Panda #1936 remains open and unmerged. Its remaining workspace rollback, editor host, plugin lifecycle and observer-cleanup changes are not copied wholesale; they require file-by-file reconciliation against current #1696 source and its ownership contracts.
+
+
+### 2026-12-19 — plugin lifecycle observer isolation
+- Integrated the narrow PluginManager event-observer isolation correction from Panda #1936. Canonical lifecycle event history is recorded first; exceptions from the optional observer are retained separately and cannot interrupt lifecycle rollback/commit.
+- Added source regression coverage. Tests are authored, not executed.
+- Remaining Panda plugin lifecycle changes (cleanup-pending compensation state, dependency invariants and panel/status/shell observer teardown) remain open for separate file-by-file reconciliation. SH-06 remains PARTIAL.
