@@ -158,8 +158,9 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if application is not None and callback is not None:
             event_bus = getattr(application, "event_bus", None)
             unsubscribe = getattr(event_bus, "unsubscribe", None)
-            if callable(unsubscribe):
-                unsubscribe(InstrumentationWiringChanged, callback)
+            if not callable(unsubscribe):
+                raise RuntimeError("Application event bus does not expose unsubscribe().")
+            unsubscribe(InstrumentationWiringChanged, callback)
         self._event_callback = None
         self._application = None
 
