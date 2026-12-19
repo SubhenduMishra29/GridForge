@@ -85,8 +85,6 @@ class PluginState:
 
     initialized: bool = False
 
-    cleanup_pending: bool = False
-
     generation: int = 0
 
     last_error: str | None = None
@@ -94,6 +92,8 @@ class PluginState:
     metadata: Mapping[str, Any] = field(
         default_factory=dict
     )
+
+    cleanup_pending: bool = False
 
     def __post_init__(self) -> None:
         """Validate and freeze the state snapshot."""
