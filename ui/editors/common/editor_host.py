@@ -229,15 +229,28 @@ class EngineeringEditorHost(QWidget):
     def deactivate(self) -> None:
         """Deactivate the active editor before dropping its immutable context."""
         widget = self._editors.get(self._active_editor_id or "")
+        restore_presentation = getattr(widget, "set_presentation_maximized", None) if widget is not None else None
         deactivate = getattr(widget, "deactivate_workspace", None) if widget is not None else None
+        failures: list[BaseException] = []
         try:
+            if self._maximized_area_id is not None and callable(restore_presentation):
+                try:
+                    restore_presentation(False)
+                except BaseException as exc:
+                    failures.append(exc)
             if callable(deactivate):
-                deactivate()
+                try:
+                    deactivate()
+                except BaseException as exc:
+                    failures.append(exc)
         finally:
-            # Editor teardown can fail after partially releasing its canvas.
-            # Clear every host identity field together so callers cannot observe
-            # a half-active editor context and can attempt a later activation.
+            # Either callback may fail after partially releasing presentation
+            # state. Never retain host identity or a stale maximized flag.
             self._clear_active_identity()
+        if len(failures) == 1:
+            raise failures[0]
+        if failures:
+            raise BaseExceptionGroup("Editor host deactivation failed.", failures)
 
     def set_editor_context(self, context: Any | None) -> None:
         """Install the current immutable EditorContext snapshot."""
