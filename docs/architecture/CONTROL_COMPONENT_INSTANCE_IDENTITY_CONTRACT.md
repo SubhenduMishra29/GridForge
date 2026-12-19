@@ -38,9 +38,12 @@ A component incarnation UUID is allocated at Application add-command creation an
 
 ## 5. Implementation and acceptance boundary
 
-The first two source tranches add Core record identity, Ladder identity propagation, schema v2 persistence for components, Ladder references, logical connections, explicit dependencies and action bindings, deterministic v1 migration, immutable add-command allocation, expected-identity removal, read-model exposure, and stale-safe connect/disconnect/action-binding command paths. Core validates that reference UUIDs still match active component incarnations. Atomic project-fork remapping remains follow-up work. Canvas selection now carries and compares the exact source/target incarnation UUID pair.
+The first two source tranches add Core record identity, Ladder identity propagation, schema v2 persistence for components, Ladder references, logical connections, explicit dependencies and action bindings, deterministic v1 migration, immutable add-command allocation, expected-identity removal, read-model exposure, and stale-safe connect/disconnect/action-binding command paths. Core validates that reference UUIDs still match active component incarnations. ControlConfiguration now provides detached clone and independent-fork operations with complete remapping across its Control-owned references. Whole-project package duplication integration remains follow-up work. Canvas selection carries and compares the exact source/target incarnation UUID pair.
 
 Required authored regressions include fresh identity after remove/re-add, exact identity restoration on undo, identity preservation on in-place update, v1 deterministic migration, v2 round-trip for component/Ladder/connection/dependency/action-binding references, malformed/duplicate/missing/mismatched UUID rejection, stale endpoint/selection rejection, and clone/fork remapping. No tests are considered accepted until the user authorizes verification.
 
 
 The canvas selection tranche adds incarnation identity to the graphics connection item and shared selection key. The Inspector callback remains backward-compatible with the semantic endpoint tuple, while the disconnect command is fenced by the captured UUID pair. Independent fork remapping remains unimplemented.
+
+
+The Control aggregate now exposes clone_for_project() (preserve incarnation UUIDs) and fork_for_project() (regenerate UUIDs through one mapping applied to all Control-owned references). Both rehydrate and validate the detached result before returning. The whole-project duplication entry point has not yet been connected to these methods.
