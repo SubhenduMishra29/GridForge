@@ -784,3 +784,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added authored regression source `tests/ui/test_main_window_navigation_aliases.py` covering Project/Reports aliases, preservation across status refresh, and Study/Reports shared editor identity. Not executed.
 
 - Regression source also covers the Libraries alias and confirms it remains selected across canonical SLD project-state refreshes. Test remains unexecuted.
+
+
+### Protection zone Application lifecycle — first implementation tranche (2026-12-19)
+- Added transactional create/update/delete commands for project-owned Protection zones and registered them through the canonical ProtectionConfigurationHandlers/Application command registry.
+- Application service validates active project ownership, resolves the protected object against the authoritative Core Network, checks exact Relay membership against active Core Relays, checks trip targets against active Core Breakers, and delegates Protection element/measurement-binding membership validation to ProtectionProjectConfiguration.
+- Every mutation records a transaction inverse; duplicate/missing identities and invalid membership return structured Application errors. Added Application read access to immutable active-project zone records. Existing project configuration persistence already serializes the zone aggregate.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Protection zone authoring UI, topology-revision freshness, zone coverage validation, trip-path/coordination integration, undo/redo and save/reopen acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
