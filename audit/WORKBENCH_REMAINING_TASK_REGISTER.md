@@ -861,3 +861,9 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - Blank optional numeric fields continue to mean unchanged, not cleared. The checkbox is the explicit destructive operation and is reset whenever a different branch editor is configured.
 - Manufacturer/model/serial/nameplate and test-evidence provenance is deliberately not added to V2: the only located lifecycle architecture defines that as proposed V3 work and explicitly requires approval before implementation. Keep that item open pending a V2 data-contract decision.
 - LIB-03 remains **PARTIAL — SOURCE ONLY**; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — SLD background reconciliation activation fence (2026-12-19)
+- Added the active ProjectLifecycle activation generation to the background SLD reconciliation cache scope alongside project ID and Application revision.
+- When project identity or activation generation changes, cached document fingerprints and diagnostics are retired before reconciliation; identical project/document IDs and topology across a reopen cannot reuse diagnostics from the prior activation.
+- The background audit now requires a valid positive activation generation and rechecks project/generation after obtaining a fresh Application network read model before caching results. A transition during refresh fails closed rather than associating the read model with a different activation.
+- SH-06 remains PARTIAL: other event producers and asynchronous workspace completion paths still require audit, and document/project transition and GUI acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
