@@ -23049,3 +23049,20 @@ Source contribution: Panda PR #1936, selectively reconciled
 - Source fetched back after update. No tests, imports, compilation, CI/workflows,
   startup, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Plugin lifecycle observer isolation (Panda #1936 selective)
+Date: 2026-12-19
+Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
+
+- PluginManager records canonical lifecycle events before notifying its optional
+  event sink. Exceptions raised by that non-authoritative observer are retained
+  in event_observer_failures and no longer interrupt lifecycle commit or rollback.
+- Added focused source regression coverage for definition commit, rollback
+  compensation and diagnostic retention when the observer raises.
+- This is a narrow integration only; failed-initialization cleanup-pending state,
+  dependency policy and remaining plugin teardown changes from Panda #1936 are
+  not included and remain subject to separate source reconciliation.
+- No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks run.
+======================================================================
