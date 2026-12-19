@@ -2552,3 +2552,13 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Engineering-context updates trigger contextual action-state refresh. Action dispatch still rechecks enabled state at the router boundary.
 - Fetch-back source head: `6900782fd59038cf9f9309b1f77967fa33acc629`. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Status: SH-04 PARTIAL. Workspace-specific non-tool action coverage and visual/interaction acceptance remain open.
+
+
+### 2026-12-19 — SH-05 global command and equipment search (PARTIAL)
+
+- Extended `CommandPaletteDialog` with an optional equipment search provider and exact equipment-selection callback. Existing canonical action/tool/workspace search remains available.
+- Equipment search is populated from the active project's `Application.read_network()` read model, matching equipment name, identity and type. It does not search stale ProjectPanel snapshots or mutate Core state.
+- Selecting an equipment result re-resolves its exact ID against the current Application network, activates the canonical SLD workspace, selects that identity through the shared SelectionManager and reveals the SLD Explorer. Missing/stale identities are reported instead of silently selecting another object.
+- The palette remains reachable through the canonical `help.command_palette` action (Ctrl+K); all command results continue to dispatch through UIActionRouter.
+- Fetch-back source head: `2d8dc03feed3955bb8b8ae73f47e43ab302a490b`. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Status: SH-05 PARTIAL. Cross-workspace equipment/object navigation, richer ambiguity handling and live acceptance remain open.
