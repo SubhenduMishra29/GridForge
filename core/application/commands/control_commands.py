@@ -51,6 +51,7 @@ class AddControlComponent(Command):
         if not str(component_id).strip() or not str(component_type).strip() or not str(rung_id).strip():
             raise ValueError("component_id, component_type and rung_id are required.")
         payload = {"component_id": component_id, "component_type": component_type,
+                   "component_instance_id": str(uuid4()),
                    "rung_id": rung_id, "configuration": dict(configuration or {})}
         if position is not None:
             payload["position"] = int(position)
@@ -60,9 +61,12 @@ class AddControlComponent(Command):
 
 
 class RemoveControlComponent(Command):
-    def __init__(self, *, component_id: str, command_id: UUID | None = None,
+    def __init__(self, *, component_id: str, component_instance_id: str | None = None, command_id: UUID | None = None,
                  correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        super().__init__(**_envelope(REMOVE_CONTROL_COMPONENT, {"component_id": component_id},
+        payload = {"component_id": component_id}
+        if component_instance_id is not None:
+            payload["component_instance_id"] = str(UUID(str(component_instance_id)))
+        super().__init__(**_envelope(REMOVE_CONTROL_COMPONENT, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
 
