@@ -2041,3 +2041,17 @@ Regression source: `test_adapter_replacing_inactive_document_does_not_switch_app
 
 PR #1936 proposes GF-MASTER-0123 and GF-MASTER-0124 for document dirty-state and SLD async completion. On this engineering-workbench base those identifiers already belong to Control diagnostic navigation and the CTL-11 cancellation architecture gap. Its conflicting register rows are not imported. This separate finding uses GF-MASTER-0125.
 
+### Subsequent lifecycle integration chronology — PRs #1940 and #1941
+
+The #1936 reconciliation must be read against the later root lifecycle baseline, not as an instruction to copy its branch wholesale:
+
+- **Panda #1940 — merged into #1696:** retryable Canvas/Control/Protection teardown, subscription ownership and rollback-safe cleanup paths. These changes are already part of the root integration baseline and must not be re-imported.
+- **Panda #1936 — selective only:** workspace transition rollback, presentation recovery and PluginRegistry cleanup-pending safeguards were reconciled individually. Its broad branch remains open and is not a merge candidate as a whole.
+- **Panda #1941 — merged into #1696:** the inactive SLD replacement correction recorded as GF-MASTER-0125. It prevents an inactive document replacement from redirecting the active Application presentation.
+
+The current #1696 integration head after these contributions is tracked by the PR itself. Root audit identifiers GF-MASTER-0123 and GF-MASTER-0124 remain assigned to their existing Control findings; no Panda identifier proposal may overwrite or repurpose them. GF-MASTER-0125 is the distinct inactive-document presentation finding.
+
+**Register integrity:** the root CSV contains 124 unique Master IDs, zero duplicates, highest GF-MASTER-0125. GF-MASTER-0122 is absent from the current CSV; it is not backfilled or silently renumbered.
+
+**Acceptance boundary:** source integration and fetch-back are not runtime acceptance. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks remain unexecuted.
+
