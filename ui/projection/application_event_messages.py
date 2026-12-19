@@ -85,19 +85,10 @@ class ApplicationEventMessagesProjection:
             return
 
         if isinstance(event, ProjectClosed):
-            # A queued close from an earlier activation must not erase messages
-            # belonging to a project that has since become active.
+            # If the Application already has an active project, this queued
+            # close belongs to an earlier transition and must not clear it.
             if current_project_id is not None:
-                if (
-                    isinstance(event_project_id, str)
-                    and event_project_id.strip() == current_project_id
-                    and event_generation is not None
-                    and current_generation is not None
-                    and event_generation == current_generation
-                ):
-                    return
-                if event_project_id is None:
-                    return
+                return
             self._clear_project_messages()
             self._active_project_id = None
             self._active_generation = None
