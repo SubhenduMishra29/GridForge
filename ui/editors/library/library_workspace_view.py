@@ -41,6 +41,7 @@ class LibraryWorkspaceView(QWidget):
         equipment_registry: Any,
         tool_manager: Any,
         project_selection_handler: Any | None = None,
+        tool_activation_handler: Any | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -56,6 +57,9 @@ class LibraryWorkspaceView(QWidget):
         if project_selection_handler is not None and not callable(project_selection_handler):
             raise TypeError("project_selection_handler must be callable or None.")
         self._project_selection_handler = project_selection_handler
+        if tool_activation_handler is not None and not callable(tool_activation_handler):
+            raise TypeError("tool_activation_handler must be callable or None.")
+        self._tool_activation_handler = tool_activation_handler
         self._refreshing_project_inventory = False
         self._event_bus = getattr(application, "event_bus", None)
         self._event_types = (ProjectLoaded, ProjectClosed, ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted)
@@ -357,10 +361,14 @@ class LibraryWorkspaceView(QWidget):
             return
         definition = self._equipment_registry.require(equipment_type)
         active_tool_id = getattr(self._tool_manager, "active_tool_id", None)
-        tool = self._tool_manager.activate(
-            definition.tool_id,
-            cancel_active_creation=active_tool_id is not None and active_tool_id != definition.tool_id,
-        )
+        cancel_active_creation = active_tool_id is not None and active_tool_id != definition.tool_id
+        if self._tool_activation_handler is not None:
+            tool = self._tool_activation_handler(definition.tool_id, cancel_active_creation)
+        else:
+            tool = self._tool_manager.activate(
+                definition.tool_id,
+                cancel_active_creation=cancel_active_creation,
+            )
         self._status.setText(
             f"Activated {definition.display_name} through the canonical ToolManager "
             f"({getattr(tool, 'tool_id', definition.tool_id)})."
