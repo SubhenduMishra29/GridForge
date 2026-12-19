@@ -3587,8 +3587,6 @@ class Application:
             raise ProjectTransitionRequired(
                 "The active project is dirty; the transition requires SAVE, DISCARD, or CANCEL."
             )
-        if normalized is ProjectTransitionDecision.CANCEL:
-            return False
         if normalized is ProjectTransitionDecision.SAVE:
             self.save_project()
             if self.is_dirty or self._has_persistent_workspace_changes():
