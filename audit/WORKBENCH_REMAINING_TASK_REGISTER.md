@@ -1002,3 +1002,7 @@ A follow-up lifecycle review found that the synchronous stop path could leave `_
 
 ### Control Inspector pending-edit invalidation regression — 2026-12-19
 Added an integrated ControlWorkspace regression that opens a project, seeds a selection-bound Inspector identity/edit affordance, closes the project through Application lifecycle, and asserts the selected component/incarnation/type, edit affordance, canvas read model and interaction selection are cleared. Authored only; not executed.
+
+
+### Control failed-transition recovery projection — 2026-12-19
+Static lifecycle review found that ProjectTransitionFailed was ignored by the Control projection coordinator. On a complete rollback, Application correctly leaves the old project active but has already stopped/cancelled its scheduler; a paused UI scheduler session could therefore retain stale Resume/Stop affordances and a non-running timer, preventing session retirement. The coordinator now dispatches a dedicated execution-state refresh for rollback-complete events matching the restored project activation. ControlWorkspace keeps the existing poller alive while any manual/scheduled Future or scheduler session remains, then retires the stopped session through the existing Application collection path. For ROLLBACK_FAILED, the coordinator clears Control project/runtime presentation and canvas rather than showing stale project data. Authored regression source covers both rollback outcomes and paused/pending execution. Tests not executed.
