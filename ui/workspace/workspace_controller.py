@@ -61,27 +61,57 @@ class WorkspaceController:
     def activate(self, workspace_id: str) -> WorkspaceState:
         self._ensure_open()
         candidate = self._manager.prepare_activate(workspace_id)
-        self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
-        return self._manager.commit(candidate)
+        return self._realize_and_commit(candidate)
 
     def activate_default(self) -> WorkspaceState:
         """Realize and activate the canonical project workspace."""
         self._ensure_open()
         candidate = self._manager.prepare_activate_default()
-        self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
-        return self._manager.commit(candidate)
+        return self._realize_and_commit(candidate)
 
     def apply_layout(self, layout: WorkspaceLayout) -> WorkspaceState:
         self._ensure_open()
         candidate = self._manager.prepare_layout(layout)
-        self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
-        return self._manager.commit(candidate)
+        return self._realize_and_commit(candidate)
 
     def reset(self) -> WorkspaceState:
         self._ensure_open()
         candidate = self._manager.prepare_reset_active()
+        return self._realize_and_commit(candidate)
+
+    def _realize_and_commit(self, candidate: WorkspaceState) -> WorkspaceState:
+        """Publish manager state only after realization, rolling presentation back if commit fails."""
+        previous_layout = self._realizer.realized_layout
+        previous_workspace_id = self._realizer.realized_workspace_id
+        previous_focused_area_id = self._realizer.focused_area_id
+        previous_maximized_area_id = getattr(self._realizer.editor_host, "maximized_area_id", None)
+
         self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
-        return self._manager.commit(candidate)
+        try:
+            return self._manager.commit(candidate)
+        except BaseException as commit_error:
+            try:
+                if previous_layout is None or previous_workspace_id is None:
+                    self._realizer.clear_realization()
+                else:
+                    self._realizer.realize(previous_layout, workspace_id=previous_workspace_id)
+                    if previous_focused_area_id is not None:
+                        self._realizer.focus_area(previous_focused_area_id)
+                    if previous_maximized_area_id is not None:
+                        maximize = getattr(self._realizer.editor_host, "set_area_maximized", None)
+                        if callable(maximize):
+                            maximize(previous_maximized_area_id, True)
+            except BaseException as rollback_error:
+                try:
+                    self._realizer.clear_realization()
+                except BaseException as teardown_error:
+                    add_note = getattr(commit_error, "add_note", None)
+                    if callable(add_note):
+                        add_note(f"Presentation cleanup after commit failure also failed: {teardown_error!r}")
+                add_note = getattr(commit_error, "add_note", None)
+                if callable(add_note):
+                    add_note(f"Workspace presentation rollback failed: {rollback_error!r}")
+            raise
 
     def deactivate(self) -> None:
         """Clear the active project workspace while keeping the controller reusable."""
