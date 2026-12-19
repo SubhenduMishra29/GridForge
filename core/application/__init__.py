@@ -80,6 +80,7 @@ from .control_signal_mapping import (
 )
 from .protection_execution_audit import ProtectionExecutionAuditRecord, ProtectionExecutionAuditStore
 from .protection_runtime_state import ProtectionRuntimeDispositionAuthorization, protection_runtime_snapshot_set_digest
+from .protection_operator_authorization import ProtectionOperatorAuthorizationProvider
 from .protection_execution import (
     PostconditionStatus,
     ProtectionElementCycleOutcome,
