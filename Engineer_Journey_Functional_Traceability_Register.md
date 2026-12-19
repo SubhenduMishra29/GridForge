@@ -2999,3 +2999,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Clone/fork excludes source-project Protection runtime timer snapshots because their configuration digest and acquisition incarnation cannot be transferred to a new project identity.
 - Protection engineering configuration remains present in the duplicate. Runtime timers must be reinitialized; source package state is preserved.
 - Regression source covers source save, duplicate/reload, empty duplicate runtime state and unchanged source snapshot. Not executed. Broader project provenance audit and interactive acceptance remain OPEN.
+
+ 
+[2026-12-19 — CTL-06 dynamic-model activation provenance]
+- Clone/fork rewrites project_id and now resets each persisted DynamicMachineModelAssociation.activation_generation to the new project's initial activation scope (1); authored machine-model configuration and machine/bus identities remain intact.
+- Extended persistence regression source across clone and fork. It checks new-project scope, initial activation generation, Protection runtime snapshot reset, retained Protection configuration and unchanged source package. Not run.
+- Static source audit classified acquisition profiles, temperature instrumentation, wiring inventory, CT transient model definitions and Protection presentation as authored project configuration/presentation; no live adapter/sample/result state is serialized by those payloads.
+- Remaining: complete project-domain provenance inventory and authorized save/reopen, GUI and regression acceptance.
