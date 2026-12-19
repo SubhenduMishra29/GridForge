@@ -4,15 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.application.events import (
-    ElementCreated,
-    ElementRemoved,
-    ElementUpdated,
-    NetworkChanged,
-    NetworkCommitted,
-    ProjectClosed,
-    ProjectLoaded,
-)
+from core.application.events import ElementCreated, ProjectClosed
 from ui.editors.library.library_workspace_view import LibraryWorkspaceView
 
 
