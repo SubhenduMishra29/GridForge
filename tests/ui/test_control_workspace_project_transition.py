@@ -262,3 +262,76 @@ def test_project_close_clears_pending_inspector_selection_and_edit_state(qapp):
     assert workspace.canvas.control_read_model is None
     assert workspace._interaction.selected_component_id is None
     workspace.dispose()
+
+
+def test_failed_transition_polls_to_retire_paused_scheduler_session():
+    timer = _Timer()
+    status = _Status()
+    refreshed = []
+    workspace = SimpleNamespace(
+        _manual_cycle_future=None,
+        _scheduler_session_pending=True,
+        _application=SimpleNamespace(
+            control_scheduler_state="stopped",
+            control_scheduler_future_pending=False,
+        ),
+        _scheduler_timer=timer,
+        _status=status,
+        _refresh_scheduler_controls=lambda state: refreshed.append(state),
+    )
+
+    ControlWorkspace._refresh_execution_lifecycle(workspace)
+
+    assert timer.started == 1
+    assert timer.stopped == 0
+    assert refreshed == ["stopped"]
+    assert status.messages == []
+
+
+def test_failed_transition_preserves_pending_future_for_existing_poller():
+    timer = _Timer()
+    future = Future()
+    refreshed = []
+    workspace = SimpleNamespace(
+        _manual_cycle_future=future,
+        _scheduler_session_pending=False,
+        _application=SimpleNamespace(
+            control_scheduler_state="stopped",
+            control_scheduler_future_pending=False,
+        ),
+        _scheduler_timer=timer,
+        _status=_Status(),
+        _refresh_scheduler_controls=lambda state: refreshed.append(state),
+    )
+
+    ControlWorkspace._refresh_execution_lifecycle(workspace)
+
+    assert workspace._manual_cycle_future is future
+    assert timer.started == 1
+    assert refreshed == ["stopped"]
+
+
+def test_failed_transition_without_pending_execution_stops_timer_and_refreshes_status():
+    timer = _Timer()
+    status = _Status()
+    refreshed = []
+    workspace = SimpleNamespace(
+        _manual_cycle_future=None,
+        _scheduler_session_pending=False,
+        _application=SimpleNamespace(
+            control_scheduler_state="stopped",
+            control_scheduler_future_pending=False,
+        ),
+        _scheduler_timer=timer,
+        _status=status,
+        _refresh_scheduler_controls=lambda state: refreshed.append(state),
+    )
+
+    ControlWorkspace._refresh_execution_lifecycle(workspace)
+
+    assert timer.stopped == 1
+    assert refreshed == ["stopped"]
+    assert status.messages == [
+        "Project transition failed; the previous project was restored. "
+        "Control execution is stopped and can be restarted."
+    ]
