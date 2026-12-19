@@ -3138,3 +3138,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Persisted binding inventory is revalidated against the active project activation after its Application read. Create-binding and commissioning commands recheck the editor's captured project ID/generation immediately before execution and avoid publishing a success state after a project switch.
 - Stale binding inventory and command callbacks cannot be presented as belonging to a replacement project. Explicit CT/PT/CVT commissioning and binding validations remain unchanged.
 - Source-only correction; remaining plugin consumers and interactive project-switch acceptance remain open. No tests or runtime checks were run.
+
+### SH-06 — StudyProjection refresh activation fence (2026-12-19)
+- StudyProjection stages Study Case/result read models against a captured `(project_id, activation_generation)` and commits the staged cache only after all reads complete under the same activation.
+- ProjectLoaded requires matching event provenance; delayed ProjectClosed events cannot erase Study Cases for a replacement active project.
+- Source-only correction; shared Study Results tab and remaining plugin consumer audit plus GUI acceptance remain open. No tests or runtime checks were run.
