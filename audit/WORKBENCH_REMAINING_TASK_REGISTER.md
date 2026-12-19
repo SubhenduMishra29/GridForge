@@ -693,7 +693,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added ControlConfiguration.fork_for_project(project_id): creates one old-to-new UUID mapping and applies it to component records, Ladder element references, logical connection endpoints, explicit dependency endpoints, and action-binding source references. Semantic component IDs, rung IDs, action IDs, equipment IDs and measurement-channel IDs remain unchanged.
 - Both operations build a detached serialized payload and rehydrate/validate a new ControlConfiguration before returning it; the source aggregate is not mutated. A failed validation therefore cannot publish a partially remapped aggregate.
 - Added authored regressions for clone preservation, independent-fork remapping across all Control-owned component references, source immutability, and distinct project identity requirements. Tests were not run.
-- Boundary: these APIs implement the Control aggregate clone/fork behavior; they are not yet wired into a whole-project package duplication workflow in ProjectPersistence/ProjectLifecycle. CTL-06 remains IN PROGRESS / UNACCEPTED pending that integration and lifecycle acceptance.
+- Boundary update: the Control aggregate clone/fork contract is now wired into ProjectPersistenceService, ProjectLifecycleService and Application.duplicate_project(). The copy is detached and does not activate or mutate the current project. Remaining acceptance is the UI duplicate/fork journey, a complete project-domain provenance audit, save/reopen, stale-safe Inspector callers, undo/redo and authorized verification. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
 
 
 ### CTL-10 — contribution reconciliation from PR #1914 (2026-12-19)
