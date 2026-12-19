@@ -22785,3 +22785,10 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 - Added signal-mapping rejection coverage for a changed Control input type, removed action-binding identity, and changed MeasurementChannel signal type/phase/unit contract. These cases assert that stale Inspector projections do not dispatch a mapping command.
 - Existing Inspector handlers already re-resolve these identities from current Application read models; this contribution adds explicit regression contracts without duplicating validation policy or changing Core/Application behavior.
 - Source-only contribution. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. CTL-07 remains IMPLEMENTED—UNACCEPTED pending authorized verification and full engineer-journey acceptance.
+
+
+### CTL-07 continuation — mapping replacement and interlock dependency consistency (2026-12-19)
+- Control Inspector signal mapping now detects an exact repeat of the existing source/destination contract and treats it as an idempotent no-op rather than creating another project command/history entry.
+- Replacing a mapping for the same Control input now identifies the previous action binding. If that previous action's interlock requires the input being moved, replacement is rejected with the exact interlock dependency and an instruction to reconfigure it first; the existing mapping is preserved and no cascading/interlock weakening occurs.
+- Successful additions and replacements report the affected component input and action identity, then refresh the authoritative mapping projection after the Application command succeeds.
+- Added regression source for replacement reporting, exact-duplicate no-op, and fail-closed protection of a required old-interlock input. Tests remain authored and unexecuted. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
