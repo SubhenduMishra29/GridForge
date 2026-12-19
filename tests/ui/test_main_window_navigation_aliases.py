@@ -44,8 +44,20 @@ def test_engineering_navigation_alias_keeps_canonical_workspace_context(qapp):
     assert window._workspace_actions["project"].isChecked()
     assert window._active_workspace_id == "sld"
 
+    window._workspace_actions["libraries"].trigger()
+    assert activated == ["project", "libraries"]
+    assert window._active_workspace_id == "sld"
+    assert window._workspace_actions["libraries"].isChecked()
+    window.refresh_engineering_chrome(
+        project_name="Plant",
+        revision=4,
+        dirty=False,
+        active_workspace_id="sld",
+    )
+    assert window._workspace_actions["libraries"].isChecked()
+
     window._workspace_actions["reports"].trigger()
-    assert activated == ["project", "reports"]
+    assert activated == ["project", "libraries", "reports"]
     assert window._active_workspace_id == "study"
     assert window._workspace_actions["reports"].isChecked()
 
