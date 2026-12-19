@@ -121,7 +121,7 @@ class PanelsPlugin(QObject):
                     teardown()
                 except BaseException as cleanup_exc:
                     # Keep plugin ownership intact so lifecycle compensation can retry.
-                    raise ExceptionGroup(
+                    raise BaseExceptionGroup(
                         "PanelsPlugin initialization failed and runtime observer cleanup is pending.",
                         [exc, cleanup_exc],
                     ) from exc
@@ -139,7 +139,7 @@ class PanelsPlugin(QObject):
             self._context = previous_context
             self._initialized = previous_initialized
             if failures:
-                raise ExceptionGroup(
+                raise BaseExceptionGroup(
                     "PanelsPlugin initialization and resource compensation failed.",
                     [exc, *failures],
                 ) from exc
@@ -159,7 +159,7 @@ class PanelsPlugin(QObject):
             except BaseException as exc:
                 failures.append(exc)
         if failures:
-            raise ExceptionGroup("PanelsPlugin dock teardown failed.", failures)
+            raise BaseExceptionGroup("PanelsPlugin dock teardown failed.", failures)
         self._dock_widgets.clear()
         self._panels.clear()
         self._panel_specs.clear()
