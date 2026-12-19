@@ -22815,3 +22815,10 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 
 
 [2026-12-19] CTL-06 Control aggregate clone/fork mapping — core/control/configuration.py, tests/core/control/test_component_incarnation_identity.py: added clone_for_project() preserving all component incarnation UUIDs for a new project identity; added fork_for_project() creating one UUID map and applying it consistently to component records, Ladder element references, connection endpoints, explicit dependency endpoints and action-binding source references; semantic IDs and external equipment/channel references remain unchanged. Both operations build detached payloads and rehydrate/validate before returning, leaving source unchanged on failure. Regression source covers clone preservation, all-reference fork remapping, source immutability and distinct project identity. Whole-project package duplication is not yet wired to these Control aggregate methods. Tests not run; no imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### CTL-10 — contribution reconciliation from PR #1914 (2026-12-19)
+- Selectively ported the production rollback correction from Madhuri PR #1914 into canonical PR #1696: the project activation compensation now snapshots the exact prior ControlCycleService and restores it with the previous Control configuration, generation and signal-mapping provenance if a later activation stage fails.
+- Ported Application lifecycle regression source covering exact prior-cycle/mapping restoration after a forced post-Control activation failure, successful project replacement, scheduler fencing, MeasurementChannel generation rebinding and close-time deactivation.
+- PR #1914 was based on the previous canonical head and overlapped the three engineering registers. Production/test source was reconciled selectively; no wholesale stale-branch merge was performed. The three canonical registers were updated on the current PR #1696 branch.
+- CTL-10 remains IMPLEMENTED — UNACCEPTED. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
