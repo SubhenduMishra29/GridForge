@@ -812,7 +812,9 @@ class ControlInspector(QWidget):
             self._signal_actions.item(self._signal_actions.count() - 1).setData(
                 Qt.ItemDataRole.UserRole, str(action.control_id)
             )
-        self._remove_action_binding_button.setEnabled(self._signal_actions.count() > 0)
+        self._remove_action_binding_button.setEnabled(
+            self._selected_id is not None and self._signal_actions.count() > 0
+        )
         for index, binding in enumerate(mapping.bindings):
             self._signal_bindings.addItem(
                 f"{binding.source.element_type}:{binding.source.object_id}.{binding.source.signal} → "
