@@ -1878,6 +1878,16 @@ class Application:
             },
         ))
 
+    def disposition_incompatible_protection_runtime_state(self, authorization: Any) -> str:
+        """Apply an explicit signed operator decision to incompatible saved Protection timers."""
+        lifecycle = self._project_lifecycle
+        if lifecycle is None or lifecycle.state != "ACTIVE" or not lifecycle.has_project:
+            raise PermissionError("Protection runtime disposition requires an active project.")
+        handler = getattr(self, "discard_incompatible_protection_runtime_state", None)
+        if not callable(handler):
+            raise PermissionError("Protection runtime disposition service is not composed.")
+        return handler(authorization)
+
     def _on_measurement_sample_published(
         self,
         channel_id: str,
