@@ -365,7 +365,7 @@ class ShellPlugin:
             self._header_widget = previous_header
             self._initialized = previous_initialized
             if compensation_errors:
-                raise ExceptionGroup(
+                raise BaseExceptionGroup(
                     "ShellPlugin initialization and resource compensation failed.",
                     [exc, *compensation_errors],
                 ) from exc
