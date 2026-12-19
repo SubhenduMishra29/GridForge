@@ -22986,3 +22986,5 @@ Updated `ui/sld/sld_controller.py`, `ui/sld/sld_layer_manager_widget.py`, `ui/pa
 [2026-12-19] Control scheduler pause/resume refinement — Kept the paused active scheduler resumable when no Future is pending; stale stopped sessions remain gated until their retained Future is collected. Added authored UI regression. No tests or runtime checks run.
 
 [2026-12-19] Stale scheduled-Future drain refinement — On an activation mismatch, request the Application-owned non-blocking stop and retain the poll loop until Future collection; suppress stale successful scheduled results without clearing the replacement project's report. Tests not executed.
+
+[2026-12-19] ControlCanvas project-close snapshot cleanup — Overrode `ControlCanvas.reset_scene()` to clear the read-model snapshot and transient preview references as well as graphical items. Added a direct reset regression; the Control ProjectClosed regression now verifies the model is cleared. Tests not executed.
