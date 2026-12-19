@@ -493,6 +493,7 @@ class ControlInspector(QWidget):
                 binding={
                     "control_id": f"binding-{uuid4().hex[:12]}",
                     "source_component": component.component_id,
+                    "source_component_instance_id": component.component_instance_id,
                     "source_output": source_output,
                     "target_equipment_id": target_id,
                     "target_equipment_type": target_type,
