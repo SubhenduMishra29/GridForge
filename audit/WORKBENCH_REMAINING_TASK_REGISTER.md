@@ -604,3 +604,12 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Hardened signal mapping authoring to re-resolve current component/input/type, action-binding ownership and equipment target, Core signal existence, and MeasurementChannel existence plus signal-type/phase/unit contract before command construction.
 - Mapping rows now retain immutable binding identity, not row index. Diagnostic focus and removal resolve the exact binding; removal rejects stale selections rather than deleting a different binding after list reorder or replacement.
 - Mapping command application reports success/failure explicitly, refreshes projections only after accepted commit and surfaces structured Application/validation errors. CTL-07 remains implemented-unaccepted; regression authoring and engineer-journey acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+
+### CTL-03 selection/removal journey source correction — 2026-12-19
+- Source review found that selecting a ladder rung cleared the connection selection but retained the previously selected component identity. This could leave the Control Inspector/workspace projection focused on a component after the engineer selected the rung background.
+- Updated `LadderInteraction.select_at()` to clear the component selection through the canonical SelectionManager domain before publishing the rung selection. No Core/Application state is mutated by this presentation transition.
+- Added source regressions for component → rung selection clearing, component/connection/rung/empty-canvas selection transitions, and component removal dispatch through immutable `RemoveControlComponent` via `Application.execute()`.
+- Existing CTL-03 source coverage includes dynamic rail geometry, Insert Before, transient reorder preview/commit and insertion undo. CTL-03 remains in progress: removal/selection source regressions are authored but unexecuted; complete engineer-journey acceptance and verification remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
