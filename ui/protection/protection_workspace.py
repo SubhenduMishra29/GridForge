@@ -1850,8 +1850,10 @@ class ProtectionWorkspace(QWidget):
             Qt.ConnectionType.QueuedConnection,
         )
         self._study_event_lock = Lock()
-        self._study_event_sequences: dict[str, int] = {}
-        self._applied_study_event_sequences: dict[str, int] = {}
+        # Sequence state is activation-scoped: a reused Study Case ID in a
+        # reopened/replaced project must not inherit the prior event clock.
+        self._study_event_sequences: dict[tuple[str, int, str], int] = {}
+        self._applied_study_event_sequences: dict[tuple[str, int, str], int] = {}
         self._queued_study_event.connect(
             self._apply_queued_study_event,
             Qt.ConnectionType.QueuedConnection,
@@ -2010,12 +2012,29 @@ class ProtectionWorkspace(QWidget):
             study_id = str(payload.get("study_id", "")).strip() if hasattr(payload, "get") else ""
             if not study_id:
                 return
+            project_id, activation_generation = self._capture_project_activation()
+            if project_id is None or activation_generation <= 0:
+                return
+            event_project_id = payload.get("project_id") if hasattr(payload, "get") else None
+            event_generation = payload.get("activation_generation") if hasattr(payload, "get") else None
+            try:
+                if (
+                    event_project_id is None
+                    or str(event_project_id) != project_id
+                    or int(event_generation) != activation_generation
+                ):
+                    return
+            except (TypeError, ValueError):
+                return
+            sequence_key = (project_id, activation_generation, study_id)
             with self._study_event_lock:
-                sequence = self._study_event_sequences.get(study_id, 0) + 1
-                self._study_event_sequences[study_id] = sequence
-            # Signal delivery is explicitly queued to this QWidget's owning
-            # thread. Project activation is rechecked after queue delivery.
-            self._queued_study_event.emit((event, study_id, sequence))
+                sequence = self._study_event_sequences.get(sequence_key, 0) + 1
+                self._study_event_sequences[sequence_key] = sequence
+            # Carry the ingress activation across Qt's queued delivery boundary;
+            # the receiver rechecks it before changing any workspace projection.
+            self._queued_study_event.emit((
+                event, study_id, sequence, project_id, activation_generation
+            ))
             return
         if get_ident() == self._owner_thread_id:
             self._apply_application_event(event)
@@ -2078,17 +2097,32 @@ class ProtectionWorkspace(QWidget):
 
     def _apply_queued_study_event(self, queued: Any) -> None:
         """Apply an ordered study event on the workspace's Qt thread."""
-        if self._disposed or not isinstance(queued, tuple) or len(queued) != 3:
+        if (
+            self._disposed
+            or get_ident() != self._owner_thread_id
+            or not isinstance(queued, tuple)
+            or len(queued) != 5
+        ):
             return
-        event, study_id, sequence = queued
+        event, study_id, sequence, queued_project_id, queued_generation = queued
         if not isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
             return
         if not isinstance(sequence, int) or isinstance(sequence, bool):
             return
-        previous = self._applied_study_event_sequences.get(study_id, 0)
+        current_project_id, current_generation = self._capture_project_activation()
+        if (
+            queued_project_id != current_project_id
+            or queued_generation != current_generation
+            or not _study_event_matches_active_project(
+                self._application, getattr(event, "payload", {})
+            )
+        ):
+            return
+        sequence_key = (queued_project_id, queued_generation, study_id)
+        previous = self._applied_study_event_sequences.get(sequence_key, 0)
         if sequence <= previous:
             return
-        self._applied_study_event_sequences[study_id] = sequence
+        self._applied_study_event_sequences[sequence_key] = sequence
         self._apply_application_event(event)
 
     def _apply_application_event(self, event: Any) -> None:
@@ -2096,6 +2130,9 @@ class ProtectionWorkspace(QWidget):
         if self._disposed:
             return
         if isinstance(event, ProjectClosed):
+            with self._study_event_lock:
+                self._study_event_sequences.clear()
+                self._applied_study_event_sequences.clear()
             self._coordination_study.clear_in_progress()
             self._interaction.cancel()
             self._presentation.clear()
@@ -2113,6 +2150,9 @@ class ProtectionWorkspace(QWidget):
                     study_id, isinstance(event, StudyStarted)
                 )
         elif isinstance(event, ProjectLoaded):
+            with self._study_event_lock:
+                self._study_event_sequences.clear()
+                self._applied_study_event_sequences.clear()
             self._coordination_study.clear_in_progress()
             loaded = getattr(self._application, "protection_presentation", None)
             if isinstance(loaded, dict):
