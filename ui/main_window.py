@@ -227,11 +227,10 @@ class MainWindow(QMainWindow):
             definition = action_router.definition(action_id)
             action = QAction(definition.title, self)
             action.setObjectName(f"GridForgeAction_{action_id.replace('.', '_')}")
-            action.setToolTip(
-                definition.description or definition.title
-            )
+            tooltip = definition.description or definition.title
             if definition.shortcut:
-                action.setShortcut(definition.shortcut)
+                tooltip = f"{tooltip} ({definition.shortcut})"
+            action.setToolTip(tooltip)
             action.setCheckable(definition.checkable)
             action.triggered.connect(
                 lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id)
