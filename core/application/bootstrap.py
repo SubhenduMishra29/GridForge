@@ -1653,6 +1653,7 @@ def create_application(
         """Restore saved ANSI 24/32 timers only after matching live producer epochs are re-authenticated."""
         from core.application.protection_runtime_state import (
             ProtectionRuntimeIdentity,
+            ProtectionRuntimeRestorePending,
             ProtectionRuntimeStateSnapshot,
             restore_protection_runtime_state,
             validate_protection_runtime_state_restore,
@@ -1706,11 +1707,11 @@ def create_application(
             domains = tuple(channel.timestamp_domain for channel in selected_inputs)
             epochs = tuple(channel.producer_clock_epoch for channel in selected_inputs)
             if not domains or any(not isinstance(value, str) or not value.strip() for value in domains):
-                raise RuntimeError("Protection runtime restore is waiting for fresh authenticated sample clock domains.")
+                raise ProtectionRuntimeRestorePending("Waiting for authenticated sample clock domains.")
             if len(set(domains)) != 1:
                 raise ValueError("Protection runtime restore inputs do not share one timestamp domain.")
             if any(not isinstance(value, str) or not value.strip() for value in epochs):
-                raise RuntimeError("Protection runtime restore is waiting for fresh authenticated producer clock epochs.")
+                raise ProtectionRuntimeRestorePending("Waiting for authenticated producer clock epochs.")
             maximum_gap = settings.get("max_sample_gap_seconds") if isinstance(settings, Mapping) else None
             if isinstance(maximum_gap, bool) or not isinstance(maximum_gap, (int, float)) or maximum_gap <= 0:
                 raise ValueError("Protection runtime restore requires the configured positive maximum sample gap.")
@@ -1726,13 +1727,12 @@ def create_application(
                     or timestamp > snapshot.last_timestamp + maximum_gap
                     or timestamp < snapshot.last_timestamp - float(settings.get("max_sample_skew_seconds", 0.0))
                 ):
-                    raise RuntimeError(
-                        "Protection runtime restore requires the first fresh, consecutive sample "
-                        "from the re-authenticated producer incarnation."
+                    raise ProtectionRuntimeRestorePending(
+                        "Waiting for the first fresh, consecutive sample from the authenticated producer incarnation."
                     )
                 current_timestamps.append(float(timestamp))
             if max(current_timestamps) <= snapshot.last_timestamp:
-                raise RuntimeError("Protection runtime restore requires a sample timestamp later than the saved timer state.")
+                raise ProtectionRuntimeRestorePending("Waiting for a sample timestamp later than the saved timer state.")
             expected = ProtectionRuntimeIdentity(
                 project_id=context.project_id,
                 activation_generation=generation,
