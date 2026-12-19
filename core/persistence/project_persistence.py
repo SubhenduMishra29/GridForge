@@ -356,7 +356,7 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Project duplication target already exists: {target}")
 
         loaded = self.load(source)
-        new_project_id = str(project_id or uuid4()).strip()
+        new_project_id = str(uuid4() if project_id is None else project_id).strip()
         if not new_project_id or new_project_id == loaded.context.project_id:
             raise ValueError("A duplicated project requires a distinct non-empty project_id.")
         new_name = str(name if name is not None else f"{loaded.context.name} Copy").strip()
