@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import Event
 from typing import Any, Mapping
 
@@ -165,6 +165,11 @@ class ControlEngine:
         if self._logic_engine is None:
             raise RuntimeError("Control runtime is inactive; no LogicEngine is configured.")
         component = self._logic_engine.get(binding.source_component)
+        current_instance_id = self._logic_engine.component_instance_id(binding.source_component)
+        if binding.source_component_instance_id is None:
+            binding = replace(binding, source_component_instance_id=current_instance_id)
+        elif binding.source_component_instance_id != current_instance_id:
+            raise ValueError("Stale Control action binding source: component incarnation identity has changed.")
         if binding.source_output not in set(component.output_names):
             raise ValueError(
                 f"Unknown Control output '{binding.source_component}.{binding.source_output}'."
