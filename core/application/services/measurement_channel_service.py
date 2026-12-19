@@ -72,9 +72,9 @@ class MeasurementSampleAttestation:
     channel_id: str
     quality: MeasurementQuality
     available: bool
+    producer_clock_epoch: str
     payload_digest: str | None = None
     acquisition_frame_id: str | None = None
-    producer_clock_epoch: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("producer_id", "project_id", "timestamp_domain", "signature", "channel_id", "producer_clock_epoch"):
@@ -847,8 +847,8 @@ class MeasurementChannelService:
             channel = self.require(channel_id)
             if not isinstance(channel.producer_id, str) or not channel.producer_id.strip():
                 raise PermissionError("Control feedback channel has no configured producer identity.")
-            if channel.timestamp is None or channel.timestamp_domain is None or channel.sample_sequence is None:
-                raise PermissionError("Control feedback channel has no authenticated sample provenance.")
+            if channel.timestamp is None or channel.timestamp_domain is None or channel.sample_sequence is None or not isinstance(channel.producer_clock_epoch, str) or not channel.producer_clock_epoch.strip():
+                raise PermissionError("Control feedback channel has no authenticated sample provenance, including producer clock epoch.")
             if channel.stale_after is None:
                 raise PermissionError("Control feedback channel has no configured freshness ceiling.")
             if channel.timestamp_domain != self._clock_domain:
