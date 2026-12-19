@@ -1054,3 +1054,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added regression source for one failed event unsubscribe, completion of other teardown steps, and retrying only the failed operation.
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime acceptance.
 
+### SH-06 follow-up — ControlWorkspace teardown retry (2026-12-19)
+- Static inspection found ControlWorkspace.dispose() set its disposed flag before stopping the scheduler and releasing interaction/view/projection resources. A failure in any later step prevented the remaining cleanup and the early-return guard blocked retry.
+- Added a labeled pending-cleanup queue. All teardown steps are attempted; successful steps are removed and only failed steps are retried on the next dispose() call. Existing handling of an already-stopped/unavailable Application scheduler and already-disconnected Qt signals is preserved.
+- Added regression source demonstrating that a failed view teardown is retried without repeating successful teardown operations.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime acceptance.
+
