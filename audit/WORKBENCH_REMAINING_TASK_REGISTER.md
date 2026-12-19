@@ -772,3 +772,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Extended clone/fork persistence regression to retain case_revision and Study Case fingerprint, reset source_revision to the duplicate project's initial revision, rebind SLD document project_id while preserving document_id/active_document_id, and confirm the source package remains unchanged.
 - Reconciled Madhuri PR #1920 as a stale-base test/register-only contribution (5 ahead / 6 behind current PR head). Its SLD identity assertions were integrated into the canonical regression; its expectation to preserve source_revision was not adopted because duplicate project starts a new revision namespace. The PR remains open pending a refreshed base; no wholesale merge.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full clone/fork save-reopen and Study freshness/GUI/regression acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Shared application navigation — focused-surface routes (2026-12-19)
+- Enabled the previously disabled Project, Libraries and Reports destinations without introducing duplicate workspace or editor authorities.
+- Project opens the canonical Project Explorer tab; Libraries opens the existing Equipment Explorer surface; Reports activates the Study workspace and refreshes its published Study Result projection.
+- MainWindow now separates the selected navigation destination from the canonical active editor workspace. Project/Libraries remain selected while hosted by SLD; Reports remains selected while hosted by Studies. Contextual toolbar scope continues to follow the real editor workspace.
+- Navigation selection is committed only after the composition-owned activation callback returns; failed transitions retain the previous checked route.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Interactive navigation, dirty-project transitions, visual shell review and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
