@@ -51,6 +51,7 @@ class MeasurementFeedbackSnapshot:
     unit: str
     signal_type: str
     phase: str
+    producer_clock_epoch: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,9 +74,10 @@ class MeasurementSampleAttestation:
     available: bool
     payload_digest: str | None = None
     acquisition_frame_id: str | None = None
+    producer_clock_epoch: str | None = None
 
     def __post_init__(self) -> None:
-        for name in ("producer_id", "project_id", "timestamp_domain", "signature", "channel_id"):
+        for name in ("producer_id", "project_id", "timestamp_domain", "signature", "channel_id", "producer_clock_epoch"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip() or value != value.strip():
                 raise ValueError(f"{name} must be a canonical non-empty string.")
@@ -672,6 +674,9 @@ class MeasurementChannelService:
                 raise PermissionError("Published quality/availability must exactly match the signed measurement attestation.")
             if getattr(channel, "producer_id", None) != attestation.producer_id:
                 raise PermissionError("Measurement producer identity does not match the configured channel producer.")
+            current_epoch = getattr(channel, "producer_clock_epoch", None)
+            if current_epoch is not None and current_epoch != attestation.producer_clock_epoch:
+                raise PermissionError("Measurement producer clock epoch changed during the active project activation; reacquisition requires a new trusted activation.")
             if attestation.project_id != self._project_id or attestation.activation_generation != self._activation_generation:
                 raise PermissionError("Measurement attestation belongs to a different project activation.")
             if attestation.timestamp_domain != self._clock_domain or channel.timestamp_domain != self._clock_domain:
@@ -711,6 +716,7 @@ class MeasurementChannelService:
                 available=available,
                 sample_sequence=attestation.sample_sequence,
                 acquisition_frame_id=attestation.acquisition_frame_id,
+                producer_clock_epoch=attestation.producer_clock_epoch,
             )
             handler = self._sample_published_handler
             if handler is not None:
@@ -751,7 +757,7 @@ class MeasurementChannelService:
         first = publications[0].attestation
         frame_identity = (
             first.project_id, first.activation_generation, first.timestamp,
-            first.timestamp_domain, first.acquisition_frame_id,
+            first.timestamp_domain, first.acquisition_frame_id, first.producer_clock_epoch,
         )
         if first.acquisition_frame_id != acquisition_frame_id:
             raise ValueError("Measurement attestation frame identity does not match acquisition_frame_id.")
@@ -760,7 +766,7 @@ class MeasurementChannelService:
             if (
                 attestation.project_id, attestation.activation_generation,
                 attestation.timestamp, attestation.timestamp_domain,
-                attestation.acquisition_frame_id,
+                attestation.acquisition_frame_id, attestation.producer_clock_epoch,
             ) != frame_identity:
                 raise ValueError("All samples in a frame must share project, activation, timestamp, clock domain and frame ID.")
             if attestation.channel_id != item.channel_id:
@@ -785,7 +791,7 @@ class MeasurementChannelService:
                 states[channel.id] = (
                     channel.raw_value, channel.timestamp, channel.timestamp_domain,
                     channel.quality, channel.available, channel.sample_sequence,
-                    channel.acquisition_frame_id,
+                    channel.acquisition_frame_id, channel.producer_clock_epoch,
                 )
             handler = self._sample_published_handler
             try:
@@ -802,7 +808,7 @@ class MeasurementChannelService:
                         (
                             channel.raw_value, channel.timestamp, channel.timestamp_domain,
                             channel.quality, channel.available, channel.sample_sequence,
-                            channel.acquisition_frame_id,
+                            channel.acquisition_frame_id, channel.producer_clock_epoch,
                         ) = state
                 raise
             finally:
@@ -877,6 +883,7 @@ class MeasurementChannelService:
                 unit=str(channel.unit),
                 signal_type=str(getattr(channel.signal_type, "value", channel.signal_type)),
                 phase=str(getattr(channel.phase, "value", channel.phase)),
+                producer_clock_epoch=channel.producer_clock_epoch,
             )
 
     def publish_unavailable(
