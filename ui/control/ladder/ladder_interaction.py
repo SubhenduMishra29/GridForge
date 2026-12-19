@@ -338,12 +338,20 @@ class LadderInteraction:
                 self._status("Select an existing Control connection.")
                 return None
             self._select_connection(identity)
+            current_model = self._application.read_control()
+            current_connection = next((item for item in current_model.connections if (item.source_component, item.source_output, item.target_component, item.target_input) == identity), None)
+            if current_connection is None:
+                self._status("Selected connection is stale; refresh the Control canvas.")
+                self.cancel()
+                return None
             result = self._execute_command(
                 DisconnectControlSignals(
                     source_component=identity[0],
                     source_output=identity[1],
                     target_component=identity[2],
                     target_input=identity[3],
+                    source_component_instance_id=current_connection.source_component_instance_id,
+                    target_component_instance_id=current_connection.target_component_instance_id,
                 ),
                 operation="signal disconnection",
             )
@@ -379,12 +387,21 @@ class LadderInteraction:
                 return None
 
             source = self._signal_source
+            current_model = self._application.read_control()
+            source_component = next((item for item in current_model.components if item.component_id == source.component_id), None)
+            target_component = next((item for item in current_model.components if item.component_id == target.component_id), None)
+            if source_component is None or target_component is None:
+                self._status("Connection rejected: a selected component was replaced or removed; reselect the ports.")
+                self.cancel()
+                return None
             result = self._execute_command(
                 ConnectControlSignals(
                     source_component=source.component_id,
                     source_output=source.port_name,
                     target_component=target.component_id,
                     target_input=target.port_name,
+                    source_component_instance_id=source_component.component_instance_id,
+                    target_component_instance_id=target_component.component_instance_id,
                 ),
                 operation="signal connection",
             )
