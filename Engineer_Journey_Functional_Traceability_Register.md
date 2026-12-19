@@ -2791,3 +2791,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 ### CTL-05 Inspector validation refinement — 2026-12-19
 - Required-field metadata from Core `configuration_contract()` is now enforced before command submission and required fields are labeled. Commissioning-required capability metadata is surfaced in the Inspector. Added regression coverage for blank required pickup and commissioning guidance. CTL-05 remains in progress pending authorized test execution and engineer acceptance.
 - CTL-03 engineer-journey acceptance remains open after PR #1898 merged; full ladder layout/removal/selection and source review are still outstanding. CTL-04 engineer-journey acceptance remains open; palette-to-canvas journeys and exact variant identity still require acceptance.
+
+
+### CTL-06 — Control component connection/disconnection and typed port validation (2026-12-19)
+
+- UI preflight now accepts only supported Boolean-to-Boolean and numeric int/float pairings; unknown signal types and Boolean/numeric coercions fail closed. Core LogicEngine remains authoritative for endpoint existence, typed compatibility, input occupancy and cycle checks.
+- Application connection creation detects an exact existing target-input connection and returns an idempotent no-op without recording a destructive undo inverse. Disconnect undo restores the exact connection while preserving independent explicit execution dependencies.
+- Before a connect command is created, LadderInteraction re-reads the current Application Control read model and rejects removed source/target components, removed ports or changed signal-type contracts. Stale rejection cancels the gesture and clears its preview/source identity.
+- Regression source covers the typed pairing matrix, unsupported types, endpoint direction, self-connection, stale component/port/type snapshots, exact duplicate-connect undo safety, disconnect undo and explicit dependency preservation. Tests are authored, not executed.
+- CTL-06 remains IMPLEMENTED — UNACCEPTED for this bounded source slice. Full component-family port acceptance, component replacement identity policy, interactive connect/disconnect, undo/redo and save/reopen journeys remain open.
