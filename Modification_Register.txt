@@ -23103,3 +23103,17 @@ Verification boundary:
   runtime acceptance remain open. SH-06 remains PARTIAL.
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 CT transient partial observer acquisition
+Date: 2026-12-19
+- PropertiesPanelWidget teardown now includes CTTransientModelEditor.dispose().
+- CTTransientModelEditor records each successful event-bus subscription separately;
+  partial ProjectLoaded/ProjectClosed acquisition can be cleaned without
+  unsubscribing an event that was never registered. Failed unsubscriptions
+  retain the exact callback and event-type ownership for retry.
+- Added regression source for failure of the second lifecycle subscription and
+  cleanup of the two successfully acquired subscriptions.
+- Fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime
+  and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
