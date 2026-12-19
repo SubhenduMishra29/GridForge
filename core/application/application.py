@@ -1882,6 +1882,27 @@ class Application:
             or authorization.activation_generation != lifecycle.activation_generation
         ):
             raise PermissionError("Trusted operator authorization is bound to a different project activation.")
+        audit_sink = getattr(self, "protection_operator_authorization_audit_sink", None)
+        if audit_sink is None:
+            raise PermissionError("A durable Protection operator authorization audit sink is not configured.")
+        append_record = getattr(audit_sink, "append_authorization_record", None)
+        if not callable(append_record):
+            raise PermissionError("The configured Protection authorization audit sink is invalid.")
+        signed_payload = authorization.signed_payload
+        audit_record = MappingProxyType({
+            "schema": "gridforge.protection-operator-authorization-audit.v1",
+            "authorization_id": authorization.authorization_id,
+            "action": action,
+            "project_id": authorization.project_id,
+            "activation_generation": authorization.activation_generation,
+            "authorized_by": authorization.authorized_by,
+            "reason": authorization.reason,
+            "signed_payload_digest": authorization.signed_payload_digest,
+            "signed_payload": MappingProxyType(dict(signed_payload)),
+        })
+        # The signature is deliberately not copied into the audit projection;
+        # the sink records the signed-payload digest and authorization identity.
+        append_record(audit_record)
         return authorization
 
     def authorize_measurement_producer_epoch_transition(self, authorization: Any) -> None:
