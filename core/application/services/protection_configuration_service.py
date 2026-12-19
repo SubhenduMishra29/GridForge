@@ -38,6 +38,7 @@ from core.application.synchronism_check import SynchronismCheckProjectConfigurat
 from core.protection.project_configuration import (
     ProtectionFunctionConfiguration,
     DifferentialProtectionSchemeConfiguration,
+    ProtectionZoneConfiguration,
     ProtectionProjectConfiguration,
 )
 
@@ -1234,6 +1235,168 @@ class ProtectionConfigurationService:
                 "instrument_primary_component_fingerprint": binding.instrument_primary_component_fingerprint,
                 "rebound": replace_existing,
             },
+        )
+
+    @staticmethod
+    def _network_identity_set(items: Any) -> frozenset[str]:
+        identities = set()
+        for item in tuple(items or ()):
+            value = getattr(item, "id", None)
+            if not isinstance(value, str) or not value.strip():
+                value = getattr(item, "object_id", None)
+            if isinstance(value, str) and value.strip():
+                identities.add(value.strip())
+        return frozenset(identities)
+
+    def _validate_protection_zone_target(
+        self, zone: ProtectionZoneConfiguration
+    ) -> None:
+        active = self._require_configuration()
+        if zone.project_id != active.project_id:
+            raise DomainError(
+                code="PROTECTION_ZONE_PROJECT_MISMATCH",
+                message="Protection zone belongs to a different active project.",
+                details={"zone_id": zone.zone_id, "zone_project_id": zone.project_id,
+                         "active_project_id": active.project_id},
+            )
+        network = self._network_provider() if self._network_provider is not None else None
+        if network is None:
+            raise DomainError(
+                code="PROTECTION_ZONE_NETWORK_UNAVAILABLE",
+                message="Protection zone authoring requires the authoritative Core Network.",
+                details={"zone_id": zone.zone_id},
+            )
+        try:
+            protected_object = network.get_by_identity(zone.protected_object_id)
+        except (KeyError, LookupError, ValueError) as exc:
+            raise ResourceError(
+                code="PROTECTION_ZONE_TARGET_NOT_FOUND",
+                message="Protection zone protected object is not present in the active Core Network.",
+                details={"zone_id": zone.zone_id, "protected_object_id": zone.protected_object_id},
+            ) from exc
+        actual_type = str(
+            getattr(protected_object, "TYPE", getattr(protected_object, "element_type", ""))
+        ).strip().lower()
+        if actual_type != zone.protected_object_type:
+            raise DomainError(
+                code="PROTECTION_ZONE_TARGET_TYPE_MISMATCH",
+                message="Protection zone target type does not match the authoritative Core object.",
+                details={"zone_id": zone.zone_id, "expected_type": zone.protected_object_type,
+                         "actual_type": actual_type or None},
+            )
+        relay_ids = self._network_identity_set(getattr(network, "relays", ()))
+        missing_relays = tuple(sorted(set(zone.relay_ids) - relay_ids))
+        if missing_relays:
+            raise ResourceError(
+                code="PROTECTION_ZONE_RELAY_NOT_FOUND",
+                message="Protection zone references Relay equipment absent from the active Core Network.",
+                details={"zone_id": zone.zone_id, "missing_relay_ids": missing_relays},
+            )
+        breaker_ids = self._network_identity_set(getattr(network, "breakers", ()))
+        missing_trip_targets = tuple(sorted(set(zone.trip_target_ids) - breaker_ids))
+        if missing_trip_targets:
+            raise ResourceError(
+                code="PROTECTION_ZONE_TRIP_TARGET_NOT_FOUND",
+                message="Protection zone trip targets must resolve to active Core Breakers.",
+                details={"zone_id": zone.zone_id, "missing_trip_target_ids": missing_trip_targets},
+            )
+
+    @staticmethod
+    def _protection_zone_result(
+        zone: ProtectionZoneConfiguration, message: str
+    ) -> ApplicationResult[ProtectionZoneConfiguration]:
+        return ApplicationResult.success_result(
+            value=zone,
+            message=message,
+            metadata={
+                "object_type": "protection_zone",
+                "object_id": zone.zone_id,
+                "zone_id": zone.zone_id,
+                "protected_object_type": zone.protected_object_type,
+                "protected_object_id": zone.protected_object_id,
+                "relay_ids": zone.relay_ids,
+                "trip_target_ids": zone.trip_target_ids,
+            },
+        )
+
+    def create_protection_zone(
+        self, *, zone: ProtectionZoneConfiguration, transaction: Transaction
+    ) -> ApplicationResult[ProtectionZoneConfiguration]:
+        self._require_transaction(transaction)
+        if not isinstance(zone, ProtectionZoneConfiguration):
+            raise TypeError("zone must be ProtectionZoneConfiguration.")
+        active = self._require_configuration()
+        try:
+            active.get_zone(zone.zone_id)
+        except KeyError:
+            pass
+        else:
+            raise ResourceError(
+                code="PROTECTION_ZONE_ALREADY_EXISTS",
+                message=f"Protection zone already exists: {zone.zone_id}",
+                details={"zone_id": zone.zone_id},
+            )
+        self._validate_protection_zone_target(zone)
+        try:
+            active.add_zone(zone)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise DomainError(
+                code="PROTECTION_ZONE_MEMBERSHIP_INVALID",
+                message=f"Protection zone membership is invalid: {exc}",
+                details={"zone_id": zone.zone_id},
+            ) from exc
+        transaction.record_undo(lambda: active.remove_zone(zone.zone_id))
+        return self._protection_zone_result(
+            zone, f"Protection zone created: {zone.zone_id}"
+        )
+
+    def update_protection_zone(
+        self, *, zone: ProtectionZoneConfiguration, transaction: Transaction
+    ) -> ApplicationResult[ProtectionZoneConfiguration]:
+        self._require_transaction(transaction)
+        if not isinstance(zone, ProtectionZoneConfiguration):
+            raise TypeError("zone must be ProtectionZoneConfiguration.")
+        active = self._require_configuration()
+        try:
+            previous = active.get_zone(zone.zone_id)
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_ZONE_NOT_FOUND",
+                message=f"Protection zone not found: {zone.zone_id}",
+                details={"zone_id": zone.zone_id},
+            ) from exc
+        self._validate_protection_zone_target(zone)
+        try:
+            active.replace_zone(zone)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise DomainError(
+                code="PROTECTION_ZONE_MEMBERSHIP_INVALID",
+                message=f"Protection zone membership is invalid: {exc}",
+                details={"zone_id": zone.zone_id},
+            ) from exc
+        transaction.record_undo(lambda previous=previous: active.replace_zone(previous))
+        return self._protection_zone_result(
+            zone, f"Protection zone updated: {zone.zone_id}"
+        )
+
+    def delete_protection_zone(
+        self, *, zone_id: str, transaction: Transaction
+    ) -> ApplicationResult[ProtectionZoneConfiguration]:
+        self._require_transaction(transaction)
+        if not isinstance(zone_id, str) or not zone_id.strip():
+            raise ValueError("zone_id must be a non-empty string.")
+        active = self._require_configuration()
+        try:
+            previous = active.remove_zone(zone_id.strip())
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_ZONE_NOT_FOUND",
+                message=f"Protection zone not found: {zone_id}",
+                details={"zone_id": zone_id},
+            ) from exc
+        transaction.record_undo(lambda: active.add_zone(previous))
+        return self._protection_zone_result(
+            previous, f"Protection zone deleted: {previous.zone_id}"
         )
 
     def create_differential_scheme(
