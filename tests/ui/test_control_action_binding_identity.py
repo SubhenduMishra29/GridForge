@@ -651,3 +651,46 @@ def test_action_binding_selection_is_not_restored_for_replaced_component_incarna
     ControlInspector._refresh_signal_mapping_lists(inspector, read_model, component)
 
     assert inspector._signal_actions.currentItem() is None
+
+
+def test_action_binding_selection_is_not_restored_for_different_component_id():
+    component = SimpleNamespace(
+        component_id="logic-replacement",
+        component_instance_id="11111111-1111-4111-8111-111111111111",
+        inputs=("PERMIT",),
+        input_signal_types={"PERMIT": "bool"},
+    )
+    action = SimpleNamespace(
+        binding_id="binding-1",
+        control_id="binding-1",
+        source_component_id="logic-1",
+        source_component_instance_id=component.component_instance_id,
+        target_type="breaker",
+        target_id="breaker-1",
+        interlock_id=None,
+    )
+    inspector = _refresh_inspector_for_action(action, component)
+    read_model = SimpleNamespace(action_bindings=(action,), interlocks=())
+
+    ControlInspector._refresh_signal_mapping_lists(inspector, read_model, component)
+
+    assert inspector._signal_actions.currentItem() is None
+
+
+def test_action_binding_selection_is_cleared_when_binding_disappears_on_refresh():
+    component = SimpleNamespace(
+        component_id="logic-1",
+        component_instance_id="11111111-1111-4111-8111-111111111111",
+        inputs=("PERMIT",),
+        input_signal_types={"PERMIT": "bool"},
+    )
+    prior = SimpleNamespace(
+        control_id="binding-removed",
+        binding_id="binding-removed",
+    )
+    inspector = _refresh_inspector_for_action(prior, component)
+    read_model = SimpleNamespace(action_bindings=(), interlocks=())
+
+    ControlInspector._refresh_signal_mapping_lists(inspector, read_model, component)
+
+    assert inspector._signal_actions.currentItem() is None
