@@ -960,3 +960,7 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 
 ### CTL-07 Inspector edit ownership correction — 2026-12-19
 Static re-audit found the Inspector's interlock owner check was present on the create-binding path but not in `_update_action_binding()`. Added the same fail-closed ownership check to the edit path: both recorded `source_component_id` and `source_component_instance_id` must match the selected component before `Application.execute()` is called. A focused Inspector regression is authored. Application service ownership validation remains authoritative. Tests are not executed; CTL-07 remains PARTIAL / UNACCEPTED pending runtime and engineer-journey acceptance.
+
+
+### CTL-07 action-binding selection refresh — 2026-12-19
+Static review found `_refresh_signal_mapping_lists()` cleared the selected action-binding item after a successful edit refresh. It now captures the selected binding ID and restores selection only when the refreshed binding still belongs to the same selected component ID and incarnation; a removed/replaced binding is not reselected. Added authored UI regressions for selection preservation and incarnation mismatch clearing. Tests remain unexecuted; CTL-07 is still PARTIAL / UNACCEPTED.
