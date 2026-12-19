@@ -23129,3 +23129,94 @@ Date: 2026-12-19
   remains PARTIAL pending acceptance.
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 SLD project observer teardown retry
+Date: 2026-12-19
+Target: ui-rebuild/engineering-workbench-foundation
+Implementation: Panda branch panda/sh06-sld-observer-retry-20261219
+
+- SLDLayerManagerWidget now retains exact event-type/callback ownership,
+  rolls back successfully acquired subscriptions when later acquisition fails,
+  and exposes explicit idempotent/retryable dispose(). QObject destruction
+  remains a guarded final cleanup fallback; owners can call dispose before
+  destruction and retry a failed disconnect while the object is alive.
+- SLDController now tracks ProjectLoaded and ProjectClosed subscriptions
+  individually, rolls back partial acquisition, suppresses callbacks after
+  disposal, and retains failed disconnects for another dispose attempt.
+- Added regression source for partial subscription acquisition and
+  unsubscribe-failure retry in both SLD owners.
+- Source/test files fetched back from Panda. Tests were not executed; no
+  imports, compilation, CI/workflows, startup, runtime or GUI checks run.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED; SH-06 remains PARTIAL.**
+======================================================================
+
+======================================================================
+GridForge V2 — SH-06 retryable CanvasComposition disposal
+Date: 2026-12-19
+- CanvasComposition.dispose() now retains failed labeled cleanup operations
+  for a later retry instead of logging and marking the entire composition
+  disposed after partial failure.
+- Successfully completed operations are removed from the pending list and
+  are not repeated. The composition/surface ownership link is released and
+  _disposed becomes true only after every cleanup operation succeeds.
+- Added regression source for retry of a failed navigation-observer detach
+  while asserting successful cleanup operations are not repeated.
+- Source/test fetch-back only. No tests, imports, compilation, CI/workflows,
+  startup, runtime or GUI checks were run. SH-06 remains PARTIAL.
+======================================================================
+
+======================================================================
+GridForge V2 — SH-06 ProtectionWorkspace teardown retry
+Date: 2026-12-19
+- ProtectionWorkspace now tracks a labeled disposal queue. It attempts all
+  owned cleanup operations, removes only successful operations from the queue,
+  and retries failed operations on a subsequent dispose() call.
+- Application event subscriptions are removed from the ownership list only
+  after their exact unsubscribe succeeds. The workspace stops accepting
+  incoming events immediately but does not complete disposal while cleanup
+  remains pending.
+- Constructor rollback preserves the original initialization failure together
+  with any compensation failure.
+- Added regression source for a transient Application event unsubscribe error,
+  successful completion of all other cleanup operations, and retry of only
+  the failed event subscription.
+- Fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime
+  and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
+======================================================================
+GridForge V2 — SH-06 ControlWorkspace teardown retry
+Date: 2026-12-19
+- ControlWorkspace.dispose() now retains failed labeled cleanup operations
+  for retry rather than returning early after a partial failure.
+- It attempts all cleanup operations, removes successful operations from
+  the pending queue, and retries only failures on subsequent dispose() calls.
+- Existing handling for an already-stopped/unavailable Application scheduler
+  and already-disconnected Qt signals is preserved.
+- Added regression source for a transient Control view disposal failure and
+  verified by source inspection that successful operations are not repeated.
+- Fetch-back only; tests, imports, compilation, CI/workflows, startup, runtime
+  and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
+======================================================================
+GridForge V2 — SH-06 composition-root cleanup retry
+Date: 2026-12-19
+- Replaced one-shot composition-root cleanup handling with a retained queue
+  for startup rollback and normal shutdown. Every pending operation is
+  attempted; successful operations are removed; only failed operations remain
+  for a subsequent pass.
+- Startup rollback retries only failed operations once and attaches the
+  still-owned resource registry to the original startup exception if cleanup
+  remains incomplete.
+- Recovery candidate cleanup retries failed operations and reports persistent
+  failure to the recovery coordinator. Old-shell recovery teardown retries
+  failed operations; if still incomplete, the old window and its resource
+  registry are retained by the replacement window and are not scheduled for
+  deletion. Active-shell shutdown retries retained retired-shell cleanup.
+- Added regression coverage for retrying only failed operations and updated
+  lifecycle failure expectations for grouped cleanup errors.
+- Source/test fetch-back only. Tests, imports, compilation, CI/workflows,
+  startup, runtime and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+

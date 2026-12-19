@@ -125,6 +125,7 @@ class ControlWorkspace(QWidget):
         if application is None:
             raise ValueError("application is required.")
         self._disposed = False
+        self._dispose_pending_steps: list[tuple[str, Any]] | None = None
         self._application = application
         self._controller = controller
         if selection_manager is None:
@@ -1455,23 +1456,60 @@ class ControlWorkspace(QWidget):
             f"Selected connection: {identity[0]}.{identity[1]} -> {identity[2]}.{identity[3]}"
         )
 
-    def dispose(self) -> None:
-        if self._disposed:
+    @staticmethod
+    def _disconnect_owned_signal(signal: Any, callback: Any) -> None:
+        try:
+            signal.disconnect(callback)
+        except (RuntimeError, TypeError):
+            # Qt reports an already-disconnected signal with these exceptions.
             return
-        self._disposed = True
-        self._scheduler_timer.stop()
+
+    def _stop_scheduler_for_disposal(self) -> None:
         try:
             self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError):
-            pass
-        self.bind_instrumentation_navigator(None)
-        try:
-            self._selection_manager.selection_state_changed.disconnect(self._on_canonical_selection)
-        except (RuntimeError, TypeError):
-            pass
-        self._interaction.clear_project_state()
-        self._view.dispose()
-        self._coordinator.dispose()
+            # Preserve the established shutdown policy for an already-stopped
+            # or unavailable Application scheduler.
+            return
+
+    def dispose(self) -> None:
+        """Release Control workspace resources and retain failed steps for retry."""
+        if self._disposed and self._dispose_pending_steps == []:
+            return
+        self._disposed = True
+
+        if self._dispose_pending_steps is None:
+            self._dispose_pending_steps = [
+                ("scheduler timer", self._scheduler_timer.stop),
+                ("Application control scheduler", self._stop_scheduler_for_disposal),
+                ("instrumentation navigator binding", lambda: self.bind_instrumentation_navigator(None)),
+                (
+                    "canonical selection observer",
+                    lambda: self._disconnect_owned_signal(
+                        self._selection_manager.selection_state_changed,
+                        self._on_canonical_selection,
+                    ),
+                ),
+                ("Control interaction state", self._interaction.clear_project_state),
+                ("Control view", self._view.dispose),
+                ("Control projection coordinator", self._coordinator.dispose),
+            ]
+
+        failures: list[tuple[str, BaseException]] = []
+        remaining: list[tuple[str, Any]] = []
+        for label, operation in self._dispose_pending_steps:
+            try:
+                operation()
+            except BaseException as exc:
+                failures.append((label, exc))
+                remaining.append((label, operation))
+        self._dispose_pending_steps = remaining
+
+        if failures:
+            raise BaseExceptionGroup(
+                "ControlWorkspace disposal incomplete; failed cleanup steps remain retryable.",
+                [exc for _label, exc in failures],
+            )
 
 
 __all__ = ["ControlWorkspace"]

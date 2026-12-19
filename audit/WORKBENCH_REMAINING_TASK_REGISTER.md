@@ -1034,3 +1034,38 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Completed the remaining static inspection of the Properties child editors bound by the current panel composition. TransformerConfigurationEditor and PhaseDomainConductorPanel do not acquire additional Application event-bus subscriptions; CTTransientModelEditor was the remaining independent subscriber and is now covered by the preceding correction.
 - This closes that bounded source-inventory question only. No runtime observer leak test or GUI lifecycle acceptance has been run; SH-06 remains PARTIAL.
 
+### SH-06 follow-up — SLD project observer teardown retry (2026-12-19)
+- Static inspection found a second observer-lifecycle gap outside the plugin group: SLDLayerManagerWidget acquired three Application event subscriptions without tracking partial acquisition, and its destruction-only cleanup had no public retry path if an unsubscribe failed.
+- Added exact event-type/callback ownership, rollback on partial acquisition, explicit idempotent/retryable dispose(), and a guarded QObject-destruction fallback.
+- SLDController now tracks each ProjectLoaded/ProjectClosed subscription, rolls back partial acquisition, ignores delayed callbacks after disposal, and retains failed unsubscriptions for a subsequent dispose retry.
+- Added regression source for partial acquisition rollback and failed-unsubscribe retry in both SLD owners.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime lifecycle acceptance.
+
+### SH-06 follow-up — retryable CanvasComposition disposal (2026-12-19)
+- Static inspection found CanvasComposition.dispose() logged cleanup failures but then unconditionally marked the composition disposed and discarded the failed operation list. A failed observer/resource release therefore had no retry path.
+- Reworked disposal to retain only failed labeled cleanup operations. Successful steps are not repeated on a subsequent dispose(); the composition is marked disposed and detached from its surface only after every owned cleanup succeeds.
+- Added regression source proving a failed navigation-observer detach is retried while successful teardown steps are not repeated.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime teardown acceptance.
+
+### SH-06 follow-up — ProtectionWorkspace observer and child teardown retry (2026-12-19)
+- Static inspection found ProtectionWorkspace.dispose() marked the workspace disposed before teardown, then unsubscribed Application events and disposed child owners sequentially. One failed unsubscribe aborted all later cleanup, while the early disposed guard prevented retry.
+- Added a retained labeled cleanup queue. Every cleanup step is attempted; successful steps are removed, failed steps remain for the next dispose() call. The workspace rejects new event work immediately but is not considered fully disposed until pending cleanup is empty.
+- Application subscription ownership is removed individually only after successful unsubscribe. Constructor rollback now preserves both initialization and compensation failures in a BaseExceptionGroup.
+- Added regression source for one failed event unsubscribe, completion of other teardown steps, and retrying only the failed operation.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime acceptance.
+
+### SH-06 follow-up — ControlWorkspace teardown retry (2026-12-19)
+- Static inspection found ControlWorkspace.dispose() set its disposed flag before stopping the scheduler and releasing interaction/view/projection resources. A failure in any later step prevented the remaining cleanup and the early-return guard blocked retry.
+- Added a labeled pending-cleanup queue. All teardown steps are attempted; successful steps are removed and only failed steps are retried on the next dispose() call. Existing handling of an already-stopped/unavailable Application scheduler and already-disconnected Qt signals is preserved.
+- Added regression source demonstrating that a failed view teardown is retried without repeating successful teardown operations.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime acceptance.
+
+### SH-06 follow-up — composition-root cleanup retry and retired-shell retention (2026-12-19)
+- Static inspection found that startup rollback logged cleanup failures but discarded the failed operation list; normal shutdown raised an aggregate without retaining failed operations; recovery logged old-shell teardown failure and still scheduled the old window for deletion.
+- Added a composition-root cleanup queue keyed by startup/shutdown lifecycle. It attempts every pending operation, removes successful operations, and retains only failed operations for a subsequent cleanup pass.
+- Startup rollback performs a second pass over only failed operations and attaches the still-owned resource registry to the original startup exception if cleanup remains incomplete. Recovery-candidate rollback does the same and surfaces persistent cleanup failure to the recovery coordinator.
+- Normal shutdown retains its failed queue in the shell resource registry; main retries it once before allowing the teardown failure to propagate.
+- Recovery retries failed old-shell cleanup once. If it still fails, the old window and resource registry are retained by the replacement window rather than scheduling the old window for deletion. The active shell's final shutdown makes another pass over retained retired shells.
+- Added regression coverage for retrying only failed operations and updated the existing lifecycle failure expectations for aggregate errors.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. No imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending runtime lifecycle acceptance.
+
