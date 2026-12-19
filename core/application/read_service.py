@@ -676,6 +676,23 @@ class ArchivedStudyResultReadModel:
     case_fingerprint: str | None = None
     integrity_status: str = "unverified"
     integrity_message: str = ""
+    evidence_eligible: bool = False
+    eligibility_reasons: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.evidence_eligible, bool):
+            raise TypeError("evidence_eligible must be a boolean.")
+        if not isinstance(self.eligibility_reasons, tuple) or any(
+            not isinstance(reason, str) or not reason.strip()
+            for reason in self.eligibility_reasons
+        ):
+            raise TypeError("eligibility_reasons must be a tuple of non-empty strings.")
+        if self.evidence_eligible and self.eligibility_reasons:
+            raise ValueError("Eligible archived Study Results cannot carry refusal reasons.")
+        object.__setattr__(
+            self, "eligibility_reasons",
+            tuple(reason.strip() for reason in self.eligibility_reasons),
+        )
 
     @property
     def transformer_earth_return(self) -> Any:
@@ -1282,6 +1299,52 @@ class StudyReadService:
     @staticmethod
     def _archived_to_read_model(record: Any) -> ArchivedStudyResultReadModel:
         result = record.result
+        manifest = getattr(result, "execution_manifest", None)
+        case_revision = getattr(manifest, "case_revision", None)
+        case_fingerprint = getattr(manifest, "case_fingerprint", None)
+        metadata = result.metadata if isinstance(result.metadata, Mapping) else {}
+        eligibility_reasons: list[str] = []
+        if result.status != "completed":
+            eligibility_reasons.append(
+                f"EXECUTION_NOT_COMPLETED:{result.status or 'unknown'}"
+            )
+        if metadata.get("result_discarded") is True:
+            eligibility_reasons.append("RESULT_DISCARDED")
+        if metadata.get("draft_snapshot_stale") is True:
+            eligibility_reasons.append("DRAFT_SNAPSHOT_STALE")
+        if manifest is None:
+            eligibility_reasons.append("STUDY_EXECUTION_MANIFEST_UNAVAILABLE")
+        else:
+            manifest_identity = (
+                getattr(manifest, "study_id", None),
+                getattr(manifest, "project_id", None),
+                getattr(manifest, "activation_generation", None),
+                getattr(manifest, "study_type", None),
+                getattr(manifest, "source_revision", None),
+            )
+            result_identity = (
+                result.study_id,
+                result.project_id,
+                result.activation_generation,
+                result.study_type,
+                result.source_revision,
+            )
+            if manifest_identity != result_identity:
+                eligibility_reasons.append("STUDY_EXECUTION_MANIFEST_IDENTITY_MISMATCH")
+        # StudyCaseDefinition.study_id is the stable Study Case identity. The
+        # execution manifest must bind that same identity to the archived result.
+        if manifest is None or case_revision is None or case_fingerprint is None:
+            eligibility_reasons.append("STUDY_CASE_PROVENANCE_UNAVAILABLE")
+        elif (
+            isinstance(case_revision, bool)
+            or not isinstance(case_revision, int)
+            or case_revision < 1
+            or not isinstance(case_fingerprint, str)
+            or len(case_fingerprint) != 64
+            or any(character not in "0123456789abcdef" for character in case_fingerprint)
+            or getattr(manifest, "study_id", None) != result.study_id
+        ):
+            eligibility_reasons.append("STUDY_CASE_PROVENANCE_INVALID")
         return ArchivedStudyResultReadModel(
             record_id=record.record_id,
             saved_at=record.saved_at,
@@ -1297,8 +1360,10 @@ class StudyReadService:
             draft_document_id=result.draft_document_id,
             draft_snapshot_id=result.draft_snapshot_id,
             draft_revision=result.draft_revision,
-            case_revision=getattr(getattr(result, "execution_manifest", None), "case_revision", None),
-            case_fingerprint=getattr(getattr(result, "execution_manifest", None), "case_fingerprint", None),
+            case_revision=case_revision,
+            case_fingerprint=case_fingerprint,
+            evidence_eligible=not eligibility_reasons,
+            eligibility_reasons=tuple(eligibility_reasons),
         )
 
     @staticmethod
@@ -2679,6 +2744,11 @@ class StudyReadService:
                 or (current_revision is not None and not record.source_revision.matches_study_state(current_revision))
             ):
                 eligibility_diagnostics.append(f"{label}_LIVE_RESULT_NOT_CURRENT")
+            elif isinstance(record, ArchivedStudyResultReadModel) and not record.evidence_eligible:
+                eligibility_diagnostics.extend(
+                    f"{label}_ARCHIVED_EVIDENCE_INELIGIBLE:{reason}"
+                    for reason in record.eligibility_reasons
+                )
 
         compatible = (
             left.project_id == right.project_id
