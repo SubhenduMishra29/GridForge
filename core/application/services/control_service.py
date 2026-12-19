@@ -355,6 +355,15 @@ class ControlApplicationService:
         data = dict(payload.get("configuration") or {})
         configuration = InterlockConfiguration.from_dict(data)
         previous = self.interlocks
+        metadata = dict(configuration.metadata or {})
+        source_component_id = metadata.get("source_component_id")
+        source_instance_id = metadata.get("source_component_instance_id")
+        if source_component_id is not None or source_instance_id is not None:
+            if not source_component_id or not source_instance_id:
+                raise ValueError("Control interlock source identity requires both component ID and incarnation UUID.")
+            current_instance_id = self.program.engine.component_instance_id(str(source_component_id))
+            if current_instance_id != str(source_instance_id):
+                raise ValueError("Stale Control interlock source: component incarnation identity has changed.")
         if any(item.interlock_id == configuration.interlock_id for item in previous):
             raise ValueError(f"Control interlock '{configuration.interlock_id}' already exists.")
         self._configuration.interlocks = previous + (configuration,)
@@ -376,6 +385,17 @@ class ControlApplicationService:
         configuration = next((item for item in previous if item.interlock_id == interlock_id), None)
         if configuration is None:
             raise ValueError(f"Unknown Control interlock '{interlock_id}'.")
+        expected_component_id = payload.get("source_component_id")
+        expected_instance_id = payload.get("source_component_instance_id")
+        if expected_component_id is not None or expected_instance_id is not None:
+            metadata = dict(configuration.metadata or {})
+            if (
+                str(metadata.get("source_component_id", "")) != str(expected_component_id or "")
+                or str(metadata.get("source_component_instance_id", "")) != str(expected_instance_id or "")
+            ):
+                raise ValueError("Stale Control interlock selection: source component incarnation identity has changed.")
+            if self.program.engine.component_instance_id(str(expected_component_id)) != str(expected_instance_id):
+                raise ValueError("Stale Control interlock source: component incarnation identity has changed.")
         if any(binding.interlock_id == interlock_id for binding in self.action_bindings):
             raise ValueError(f"Control interlock '{interlock_id}' is still referenced by an action binding.")
         self._configuration.interlocks = tuple(item for item in previous if item.interlock_id != interlock_id)
