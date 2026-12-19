@@ -108,7 +108,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] CTL-01 Complete Control activation through shared shell and canonical Tool Shelf/action routing. **IMPLEMENTED — UNACCEPTED (source-reviewed):** canonical Control workspace, editor-scoped ToolShelf activation and active-tool projection route through the shared WorkspaceController. Runtime/GUI acceptance pending.
 - [ ] CTL-02 Complete Control Explorer hierarchy and project-scoped program/routine/component navigation. **IN PROGRESS:** read-only Project → Ladder Program → Rungs → Components projection and workspace selection bridge are reconciled onto the latest canonical workspace source; `ControlWorkspace.editor_explorer` is exposed. Subhendu-owned `ControlSurfaceHost` still needs to inject it into `ControlEditor(explorer=...)`. Current read model has no routine collection.
 - [ ] CTL-03 Complete ladder canvas layout, rung authoring, insertion, move preview/commit, removal, selection and zoom.
-- [ ] CTL-04 Complete palette-to-canvas journeys for NO/NC contacts, coils, set/reset, TON/TOF/TP timers, latches, logic gates, interlocks and undervoltage comparator.
+- [ ] CTL-04 Complete palette-to-canvas journeys for NO/NC contacts, coils, set/reset, TON/TOF/TP timers, latches, logic gates, interlocks and undervoltage comparator. **IN PROGRESS —** canonical capability-driven palette and Application placement path cover the requested component families; timer/latch variant identity is now preserved in committed canvas projection and transient previews. Source regressions cover palette registration and Application-to-canvas placement; tests remain unexecuted and engineer-journey acceptance remains open.
 - [ ] CTL-05 Complete configuration Inspector editors and validation for every capability descriptor.
 - [ ] CTL-06 Complete component connection/disconnection with typed port validation and clear diagnostics.
 - [ ] CTL-07 Complete action binding create/edit/remove with correct distinction between Control ID, component ID and input/output identity.
@@ -537,3 +537,9 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 
 
 - Source reconciliation follow-up: kept `_connect_readonly()` on the concrete SQLite store (not its Protocol), preserving the read-only verification/checkpoint path after tightening the interface boundary. Fetch-back confirms the helper is implemented by the store and absent from the Protocol. No execution or runtime checks performed.
+
+### CTL-04 contribution checkpoint — 2026-12-19
+- Audited the canonical capability registry, Application component creation, capability-driven ControlToolRegistry, LadderInteraction placement and ControlCanvas projection. The requested component families already share the canonical Application placement path.
+- Corrected TimerItem/LatchItem to retain the concrete component type for TON/TOF/TP and SR/RS variants in committed projections and transient placement previews.
+- Added `tests/ui/test_control_palette_to_canvas.py` for all requested palette component families and exact projected variant identity. The regression is authored but not executed.
+- CTL-04 remains in progress pending test execution when authorized, source review and engineer-journey acceptance. No imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
