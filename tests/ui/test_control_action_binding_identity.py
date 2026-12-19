@@ -523,3 +523,131 @@ def test_action_binding_edit_rejects_interlock_owned_by_another_component_before
 
     assert application.commands == []
     assert "belongs to another Control component" in inspector._signal_status.value
+
+
+class _RefreshItem:
+    def __init__(self, text):
+        self._text = text
+        self._data = None
+
+    def text(self):
+        return self._text
+
+    def setData(self, _role, value):
+        self._data = value
+
+    def data(self, _role):
+        return self._data
+
+
+class _RefreshList:
+    def __init__(self):
+        self.items = []
+        self.current = None
+
+    def clear(self):
+        self.items.clear()
+        self.current = None
+
+    def addItem(self, text):
+        self.items.append(_RefreshItem(text))
+
+    def item(self, index):
+        return self.items[index]
+
+    def count(self):
+        return len(self.items)
+
+    def currentItem(self):
+        return self.current
+
+    def setCurrentItem(self, item):
+        self.current = item
+
+
+class _Enabled:
+    def setEnabled(self, _enabled):
+        pass
+
+
+class _RefreshApplication:
+    def read_network(self):
+        return SimpleNamespace(elements=())
+
+    def read_measurement_channels(self):
+        return ()
+
+    @property
+    def control_signal_mapping(self):
+        return None
+
+
+def _refresh_inspector_for_action(action, component):
+    inspector = SimpleNamespace(
+        _signal_sources=_RefreshList(),
+        _signal_inputs=_RefreshList(),
+        _signal_actions=_RefreshList(),
+        _signal_bindings=_RefreshList(),
+        _remove_action_binding_button=_Enabled(),
+        _update_action_binding_button=_Enabled(),
+        _add_signal_binding_button=_Enabled(),
+        _remove_signal_binding_button=_Enabled(),
+        _selected_id=component.component_id,
+        _application=_RefreshApplication(),
+        _refresh_action_binding_edit_state=lambda: None,
+    )
+    prior = _RefreshItem(action.control_id)
+    prior.setData(None, action.control_id)
+    inspector._signal_actions.items.append(prior)
+    inspector._signal_actions.setCurrentItem(prior)
+    return inspector
+
+
+def test_action_binding_selection_survives_read_model_refresh_for_same_component_incarnation():
+    component = SimpleNamespace(
+        component_id="logic-1",
+        component_instance_id="11111111-1111-4111-8111-111111111111",
+        inputs=("PERMIT",),
+        input_signal_types={"PERMIT": "bool"},
+    )
+    action = SimpleNamespace(
+        binding_id="binding-1",
+        control_id="binding-1",
+        source_component_id="logic-1",
+        source_component_instance_id=component.component_instance_id,
+        target_type="breaker",
+        target_id="breaker-1",
+        interlock_id=None,
+    )
+    inspector = _refresh_inspector_for_action(action, component)
+    read_model = SimpleNamespace(action_bindings=(action,), interlocks=())
+
+    ControlInspector._refresh_signal_mapping_lists(inspector, read_model, component)
+
+    selected = inspector._signal_actions.currentItem()
+    assert selected is not None
+    assert selected.data(None) == "binding-1"
+
+
+def test_action_binding_selection_is_not_restored_for_replaced_component_incarnation():
+    component = SimpleNamespace(
+        component_id="logic-1",
+        component_instance_id="22222222-2222-4222-8222-222222222222",
+        inputs=("PERMIT",),
+        input_signal_types={"PERMIT": "bool"},
+    )
+    action = SimpleNamespace(
+        binding_id="binding-1",
+        control_id="binding-1",
+        source_component_id="logic-1",
+        source_component_instance_id="11111111-1111-4111-8111-111111111111",
+        target_type="breaker",
+        target_id="breaker-1",
+        interlock_id=None,
+    )
+    inspector = _refresh_inspector_for_action(action, component)
+    read_model = SimpleNamespace(action_bindings=(action,), interlocks=())
+
+    ControlInspector._refresh_signal_mapping_lists(inspector, read_model, component)
+
+    assert inspector._signal_actions.currentItem() is None
