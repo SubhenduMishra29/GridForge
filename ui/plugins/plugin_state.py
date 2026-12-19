@@ -18,6 +18,7 @@ It records:
     - registration state;
     - enablement state;
     - initialization state;
+    - failed-initialization cleanup-pending state;
     - successful initialization generation;
     - last lifecycle error;
     - plugin metadata.
@@ -216,6 +217,9 @@ class PluginState:
 
         if self.cleanup_pending and self.initialized:
             raise ValueError("Cleanup-pending plugins cannot be marked initialized.")
+
+        if self.cleanup_pending and not (self.registered and self.enabled):
+            raise ValueError("Cleanup-pending plugins must remain registered and enabled.")
 
         # ----------------------------------------------------
         # Freeze metadata container.
@@ -536,6 +540,9 @@ class PluginStateStore:
             current = self._require_locked(
                 plugin_id
             )
+
+            if enabled and current.cleanup_pending:
+                raise RuntimeError(f"Cannot enable cleanup-pending plugin {plugin_id!r}.")
 
             if enabled and not current.registered:
                 raise RuntimeError(
