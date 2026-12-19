@@ -75,17 +75,26 @@ class _LadderView(QGraphicsView):
         self._navigation.dispose()
 
     def mousePressEvent(self, event) -> None:
-        if event.button() == 1:
+        if event.button() == Qt.MiddleButton:
+            self._navigation.start_pan(event.position())
+            event.accept()
+            return
+        if event.button() == Qt.LeftButton:
             point = self.mapToScene(event.position().toPoint())
             if self._interaction.active_tool is not None:
                 self._interaction.place(point.x(), point.y())
             else:
                 self._interaction.select_at(point.x(), point.y())
                 self._interaction.begin_rung_reorder(point.x(), point.y())
+            event.accept()
             return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
+        if self._navigation.is_panning:
+            self._navigation.update_pan(event.position())
+            event.accept()
+            return
         point = self.mapToScene(event.position().toPoint())
         if self._interaction.rung_reorder_active and event.buttons() & Qt.LeftButton:
             self._interaction.preview_rung_reorder(point.y())
@@ -95,6 +104,10 @@ class _LadderView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MiddleButton and self._navigation.is_panning:
+            self._navigation.end_pan()
+            event.accept()
+            return
         if event.button() == Qt.LeftButton and self._interaction.rung_reorder_active:
             self._interaction.commit_rung_reorder()
             event.accept()
