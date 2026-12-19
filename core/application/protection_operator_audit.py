@@ -18,6 +18,15 @@ from typing import Any, Protocol
 class ProtectionOperatorAuthorizationAuditSink(Protocol):
     """Deployment-owned sink for authorization issuance evidence."""
 
+    def _connect_readonly(self) -> sqlite3.Connection:
+        """Open an existing audit database without schema or journal mutations."""
+        path = Path(self.database_path).expanduser().resolve()
+        connection = sqlite3.connect(
+            f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2.0,
+        )
+        connection.execute("PRAGMA query_only=ON")
+        connection.execute("PRAGMA busy_timeout=2000")
+        return connection
     def append_authorization_record(self, record: Mapping[str, Any]) -> None:
         """Durably append one idempotent, immutable authorization audit record.
 
@@ -164,7 +173,7 @@ class ProtectionOperatorAuthorizationAuditStore:
             checkpoint_hash = None
 
         with self._lock:
-            connection = self._connect()
+            connection = self._connect_readonly()
             try:
                 rows = connection.execute(
                     "SELECT sequence, authorization_id, signed_payload_digest, record_json, "
@@ -230,7 +239,7 @@ class ProtectionOperatorAuthorizationAuditStore:
     def create_integrity_checkpoint(self) -> Mapping[str, Any]:
         """Return an unsigned chain anchor for an external trusted signer to seal."""
         with self._lock:
-            connection = self._connect()
+            connection = self._connect_readonly()
             try:
                 row = connection.execute(
                     "SELECT sequence, record_hash FROM protection_operator_authorization_audit "
