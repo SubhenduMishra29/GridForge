@@ -118,3 +118,31 @@ def test_cleanup_retry_events_distinguish_retry_and_completion() -> None:
     assert retry_failures
     assert completions
     assert completions[-1].metadata["cleanup_pending"] is False
+
+
+
+def test_pending_cleanup_blocks_disable_and_unregistration() -> None:
+    manager, plugin = _manager()
+    _cause_failed_compensation(manager)
+
+    with pytest.raises(RuntimeError, match="cleanup-pending"):
+        manager.disable("partial")
+    with pytest.raises(RuntimeError, match="cleanup-pending"):
+        manager.registry.unregister("partial", shutdown=False)
+
+    assert manager.registry.contains("partial")
+    assert manager.state_store.require("partial").cleanup_pending
+    assert plugin.shutdown_calls == 1
+
+
+def test_failed_compensation_event_marks_pending_cleanup() -> None:
+    manager, _plugin = _manager()
+    _cause_failed_compensation(manager)
+
+    failures = [
+        event for event in manager.events
+        if getattr(event, "operation", None) == "rollback_shutdown"
+    ]
+    assert failures
+    assert failures[-1].metadata["cleanup_pending"] is True
+    assert manager.state_store.require("partial").cleanup_pending
