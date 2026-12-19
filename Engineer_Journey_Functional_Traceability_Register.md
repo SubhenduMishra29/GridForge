@@ -3064,3 +3064,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Canonical source already carries authenticated producer clock epochs through measurement and RelayInput, fences ANSI 24/32 timer continuity to producer incarnations, and has stronger Application-owned typed runtime snapshot persistence/restore validation with project activation and signed disposition boundaries. Older candidate snapshots are not authoritative and were not merged.
 - Exported the canonical ANSI 24/32 generator relay settings and relay types through core.protection so public imports match the function catalogue.
 - Acceptance remains open: targeted producer restart and failed activation rollback regressions, operated-latch recovery/disposition policy, OEM curves/supervision, and engineering/numerical/field validation. No tests or runtime checks run.
+
+
+### Libraries provider discovery and model schema inspector (2026-12-19)
+- Added a read-only Simulation Providers catalogue using the Application-owned SolverProviderRegistry; provider selection resolves stable provider IDs and does not instantiate solvers from the UI.
+- Extended Model Library details to expose the full canonical creation and engineering parameter schema. Shared definitions remain read-only and project mutations remain on ToolManager/Application command paths.
+- Corrected navigation to Project Equipment, provider table refresh duplication, and missing provider detail selection binding.
+- Source-only reconciliation from PR #1925. Regression tests were not copied or run. Dynamic provider registration refresh, Libraries interactive navigation/detail acceptance and GUI comparison remain open.
