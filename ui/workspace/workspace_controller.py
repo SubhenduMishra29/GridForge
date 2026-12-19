@@ -77,8 +77,6 @@ class WorkspaceController:
             state = self._realize_and_commit(candidate)
         self._bind_visibility_signal()
         return state
-        self._bind_visibility_signal()
-        return state
 
     def activate_default(self) -> WorkspaceState:
         """Realize and activate the canonical project workspace."""
@@ -90,11 +88,7 @@ class WorkspaceController:
         preferences = self._load_preferences(workspace_id)
         candidate = self._manager.prepare_activate_default(preferences=preferences)
         try:
-            self._realizer.realize(
-                candidate.layout,
-                workspace_id=candidate.workspace_id,
-                preferences=preferences,
-            )
+            state = self._realize_and_commit(candidate, preferences=preferences)
         except WorkspacePreferenceRealizationError:
             self._discard_preferences(workspace_id)
             candidate = self._manager.prepare_activate_default()
@@ -105,8 +99,7 @@ class WorkspaceController:
     def apply_layout(self, layout: WorkspaceLayout) -> WorkspaceState:
         self._ensure_open()
         candidate = self._manager.prepare_layout(layout)
-        self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
-        state = self._manager.commit(candidate)
+        state = self._realize_and_commit(candidate)
         self._bind_visibility_signal()
         self._persist_active_preferences()
         return state
