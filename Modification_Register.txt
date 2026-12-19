@@ -15881,7 +15881,7 @@ Non-Study Application event producer audit:
   ApplicationEventBus publishers outside the Application boundary.
 - StudyService remains the distinct Study lifecycle event producer.
 - ApplicationEventBus isolates ordinary observer exceptions.
-- GF-MASTER-0037 remains STATically VERIFIED — CLOSED; runtime delivery
+- GF-MASTER-0037 remains STATICALLY VERIFIED — CLOSED; runtime delivery
   remains unverified.
 
 Panda #1936 project/document lifecycle reconciliation:
