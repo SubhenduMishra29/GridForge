@@ -584,3 +584,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added Application regression source for compatible NO-to-NC replacement preserving component identity and signal connection, undo restoring the original component object, and incompatible contact-to-undervoltage-comparator replacement rolling back without topology mutation or an undo entry. Tests are authored, not run.
 - This establishes same-ID semantics for UpdateControlComponent. It does not establish a persistent incarnation token for remove-then-add reuse of an identical component ID; that cross-lifecycle stale-reference case remains open pending an explicit persisted identity/generation contract.
 - CTL-06 remains IMPLEMENTED — UNACCEPTED. Full component-family port matrix, remove/re-add incarnation identity, interactive connection journeys, undo/redo and save/reopen acceptance remain open.
+
+
+### Contribution reconciliation checkpoint — 2026-12-19
+
+- Stale Control contribution PRs #1766, #1768, #1769, #1770 and #1700 were compared with the current canonical #1696 source. Their production deltas are represented by newer canonical implementations; none was merged wholesale.
+- All five were closed with explicit superseded/reconciliation comments. #1700's legacy regression modules were not adopted pending review against current APIs; preserve as an outstanding regression-source review item rather than treating them as passed or accepted.
+- This is source reconciliation only. Control engineer-journey acceptance, runtime/GUI verification and remaining CTL tranche work remain open. No tests, imports, compilation, CI, startup, runtime, GUI or numerical checks were run.
