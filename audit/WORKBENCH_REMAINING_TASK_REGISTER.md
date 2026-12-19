@@ -986,3 +986,7 @@ The pending-future control-state calculation was refined so an active paused sch
 
 ### Stale scheduled-Future drain refinement — 2026-12-19
 A final source review tightened the scheduler race path: if the workspace observes an activation mismatch while the Application still reports a running scheduler, it now requests the Application-owned non-blocking stop and keeps polling until the Future is collected. A stale successful scheduled result is silently discarded; it no longer clears execution output belonging to the replacement project. Tests remain unexecuted.
+
+
+### ControlCanvas project-close snapshot cleanup — 2026-12-19
+Static review of the newly restored ProjectClosed path found that inherited `GridScene.reset_scene()` cleared graphics but left `ControlCanvas._control_read_model` and transient preview references alive. Added a ControlCanvas override that clears the read-model snapshot and all preview references together with the scene. The ProjectClosed regression now exercises the real ControlCanvas reset; a focused direct reset regression is authored. Tests not executed.
