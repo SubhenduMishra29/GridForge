@@ -7,6 +7,7 @@ from core.application.project import ProjectContext
 from ui.sld.sld_document import SLDDocument
 from ui.workspace.project import Project
 from ui.workspace.project_workspace import ProjectWorkspaceLifecycle
+from ui.workspace.view_manager import ViewRecord
 from ui.workspace.project_workspace_adapter import ProjectWorkspaceApplicationAdapter
 from ui.workspace.workspace_controller import WorkspaceController
 
