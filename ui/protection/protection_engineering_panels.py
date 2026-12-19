@@ -358,7 +358,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         if _active_project_scope(self._application) != project_scope:
             return
 
-        rows: list[tuple[str, ...]] = {
+        rows: list[tuple[str, ...]] = []
         plot_records: list[dict[str, Any]] = []
         stale_rows = 0
         ineligible_rows = 0
