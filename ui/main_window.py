@@ -108,6 +108,8 @@ class MainWindow(QMainWindow):
         self._contextual_action_ids: dict[str, tuple[str, ...]] = {}
         self._contextual_actions: dict[str, QAction] = {}
         self._active_workspace_id: str | None = None
+        self._active_navigation_id: str | None = None
+        self._navigation_workspace_ids: dict[str, str] = {}
 
     def configure_engineering_chrome(
         self,
@@ -115,8 +117,14 @@ class MainWindow(QMainWindow):
         *,
         activate_workspace: Callable[[str], None],
         active_workspace_id: str | None = None,
+        navigation_workspace_ids: dict[str, str] | None = None,
     ) -> None:
-        """Install persistent workspace navigation and project-state chrome.
+        """Install persistent navigation aliases and project-state chrome.
+
+        Navigation IDs may represent focused surfaces inside a canonical
+        workspace (for example Project and Libraries inside the SLD Explorer,
+        or Reports inside Studies). The active workspace remains the
+        authoritative editor context used by contextual actions.
 
         The window owns only Qt presentation. Workspace activation and project
         state remain supplied by the composition root.
@@ -139,8 +147,17 @@ class MainWindow(QMainWindow):
                 raise ValueError(f"Duplicate workspace navigation ID: {workspace_id!r}")
             seen.add(workspace_id)
             normalized.append((workspace_id, label))
-        if active_workspace_id is not None and active_workspace_id not in seen:
+        if active_workspace_id is not None and active_workspace_id not in seen and active_workspace_id not in (navigation_workspace_ids or {}).values():
             raise KeyError(f"Unknown active workspace: {active_workspace_id!r}")
+        if navigation_workspace_ids is not None and not isinstance(navigation_workspace_ids, dict):
+            raise TypeError("navigation_workspace_ids must be a mapping or None.")
+        normalized_targets: dict[str, str] = {}
+        for navigation_id, target_workspace_id in (navigation_workspace_ids or {}).items():
+            if navigation_id not in seen:
+                raise KeyError(f"Navigation alias {navigation_id!r} is not configured.")
+            if not isinstance(target_workspace_id, str) or not target_workspace_id.strip():
+                raise ValueError("Navigation targets must be non-empty workspace IDs.")
+            normalized_targets[navigation_id] = target_workspace_id
 
         if self._workspace_navigation_toolbar is not None:
             self.removeToolBar(self._workspace_navigation_toolbar)
@@ -178,6 +195,8 @@ class MainWindow(QMainWindow):
         self._workspace_navigation_group = group
         self._workspace_actions = actions
         self._project_state_label = state_label
+        self._navigation_workspace_ids = normalized_targets
+        self._active_navigation_id = None
         self.set_active_workspace(active_workspace_id)
 
     def configure_contextual_toolbar(
@@ -270,14 +289,46 @@ class MainWindow(QMainWindow):
         handler = self._workspace_activation_handler
         if handler is None:
             return
+        # Do not change the checked navigation item until the composition-owned
+        # transition succeeds. A failed activation leaves the previous route
+        # and contextual toolbar intact.
         handler(workspace_id)
-        self.set_active_workspace(workspace_id)
+        self._active_workspace_id = self._navigation_workspace_ids.get(
+            workspace_id, workspace_id
+        )
+        self._active_navigation_id = workspace_id
+        self._sync_workspace_navigation()
+        self._refresh_contextual_toolbar()
+
+    def _sync_workspace_navigation(self) -> None:
+        for candidate_id, action in self._workspace_actions.items():
+            action.setChecked(candidate_id == self._active_navigation_id)
 
     def set_active_workspace(self, workspace_id: str | None) -> None:
-        """Reflect the committed workspace without owning its activation."""
+        """Reflect the committed editor while retaining a valid focused-surface alias."""
         self._active_workspace_id = workspace_id
-        for candidate_id, action in self._workspace_actions.items():
-            action.setChecked(candidate_id == workspace_id)
+        current_navigation = self._active_navigation_id
+        if (
+            current_navigation is not None
+            and self._navigation_workspace_ids.get(current_navigation, current_navigation)
+            == workspace_id
+        ):
+            # A project/library/report surface can be hosted by a canonical
+            # discipline editor. Routine project-state refresh must not replace
+            # the engineer's selected navigation destination with that editor.
+            pass
+        elif workspace_id in self._workspace_actions:
+            self._active_navigation_id = workspace_id
+        else:
+            self._active_navigation_id = next(
+                (
+                    navigation_id
+                    for navigation_id, target in self._navigation_workspace_ids.items()
+                    if target == workspace_id
+                ),
+                None,
+            )
+        self._sync_workspace_navigation()
         self._refresh_contextual_toolbar()
 
     def set_workspace_navigation_enabled(
