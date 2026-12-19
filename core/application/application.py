@@ -9331,6 +9331,7 @@ class Application:
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
                 changes=metadata,
+                metadata=metadata,
             ))
 
     def _publish_network_changed(self, command: Command, metadata: dict[str, object]) -> None:
