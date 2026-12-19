@@ -2917,3 +2917,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Action bindings persist `source_component_instance_id`; Application authoring validates it, read models expose it, and removal supports an expected source UUID. Runtime action binding normalizes identity-less legacy in-memory bindings to the active UUID and rejects explicit stale UUIDs.
 - Nested Control schema v2 persists all connection, dependency and action-binding source identities; v2 rejects missing identities, while v1 migration derives references from deterministic component UUIDs. Configuration validation checks current identity on all such references.
 - Regression source expanded for stale endpoint reuse, reference round-trip and missing v2 identity rejection. Tests authored only, not run. Remaining: persistent canvas connection-selection identity, atomic independent-fork remapping, and complete lifecycle/save-reopen acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### CTL-10 — Control project activation/bootstrap/deactivation lifecycle (2026-12-19)
+
+- Corrected the transactional rollback gap in `core/application/bootstrap.py`: project activation snapshots the exact pre-candidate `ControlCycleService` and restores it alongside the previous Control configuration, ControlEngine generation and signal-mapping owner.
+- Reason: candidate activation rebuilds the cycle when installing its mapping. The previous compensation restored mapping fields but did not restore the cycle object, so a later activation-stage failure could leave the restored project executing with the rejected candidate cycle/mapping.
+- Added Application lifecycle regression source for failed activation after Control state installation, exact cycle/mapping restoration, successful project replacement, scheduler stop/fencing, MeasurementChannel project/generation rebinding and close-time deactivation.
+- Existing Application lifecycle remains authoritative: `ProjectLifecycleService` transaction/rollback, Application transition fence, `ControlEngine`, `ControlApplicationService`, and `MeasurementChannelService`. No second runtime owner or UI lifecycle logic introduced.
+- Status: IMPLEMENTED — UNACCEPTED. Static source/fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
