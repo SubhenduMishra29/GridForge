@@ -38,6 +38,7 @@ class _WorkspaceTransitionSnapshot:
     realized_layout: WorkspaceLayout | None
     focused_area_id: str | None
     maximized_area_id: str | None
+    dirty_document_ids: tuple[str, ...]
 
 
 class ProjectWorkspaceLifecycle:
@@ -298,6 +299,7 @@ class ProjectWorkspaceLifecycle:
                 "maximized_area_id",
                 None,
             ),
+            dirty_document_ids=self._documents.dirty_document_ids,
         )
 
     def _restore_transition_snapshot(self, snapshot: _WorkspaceTransitionSnapshot) -> None:
@@ -326,6 +328,20 @@ class ProjectWorkspaceLifecycle:
             attempt(
                 f"active document restoration {snapshot.active_document_id!r}",
                 lambda: self._documents.activate(snapshot.active_document_id),
+            )
+
+        # Document.modified does not represent every manager-owned dirty
+        # reason (for example, document ordering changes). Restore the exact
+        # manager dirty projection captured before the transition.
+        for document in tuple(self._documents.documents()):
+            attempt(
+                f"document dirty-state reset {document.document_id!r}",
+                lambda document=document: self._documents.mark_clean(document.document_id),
+            )
+        for document_id in snapshot.dirty_document_ids:
+            attempt(
+                f"document dirty-state restoration {document_id!r}",
+                lambda document_id=document_id: self._documents.mark_dirty(document_id),
             )
 
         for view in snapshot.views:
