@@ -821,3 +821,8 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Exposes plugin/provider identity, provider and contract versions, supported backends, workloads, precisions, coupling modes, availability, determinism, checkpoint/rollback declarations and optional numerical-equivalence metadata.
 - Explicitly distinguishes executable solver implementations from authored equipment/model creation schemas. No second model/solver registry, plugin loader, lifecycle, solver instantiation, or hardware claim was added.
 - Added regression source for generator and motor provider discovery/details and navigation. Not executed. Dynamic provider-registration refresh and interactive acceptance remain deferred; explicit workspace refresh reads the current registry.
+
+### Libraries follow-on — complete model creation schema inspection (2026-12-19)
+- Extended the canonical Model Library inspector to show every existing immutable CreationDefinition facet: parameter datatype/unit/default/choices/bounds/validation/editability/derived status; Application command and identity field; parameter/endpoint mappings; terminal and topology requirements; conditional completeness rules; placement/preview/configuration flags.
+- This is a read-only schema editor/inspector, not a new global type-definition mutation surface. Actual project creation remains through the existing ToolManager and Application command path; project-instance editing remains in Properties Inspector.
+- Extended regression source with a representative typed CreationDefinition. Not executed.
