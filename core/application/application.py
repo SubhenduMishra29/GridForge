@@ -1841,6 +1841,26 @@ class Application:
             acknowledgement_id=acknowledgement_id, payload=payload,
         )
 
+    def authorize_measurement_producer_epoch_transition(self, authorization: Any) -> None:
+        """Stage one externally authenticated producer restart authorization for the active project."""
+        lifecycle = self._project_lifecycle
+        service = self._measurement_channel_service
+        if lifecycle is None or lifecycle.state != "ACTIVE" or not lifecycle.has_project:
+            raise PermissionError("Producer recommissioning requires an active project.")
+        if service is None or service.activation_generation != lifecycle.activation_generation:
+            raise PermissionError("Measurement service does not match the active project activation.")
+        from core.application.services.measurement_channel_service import ProducerClockEpochTransitionAuthorization
+        if not isinstance(authorization, ProducerClockEpochTransitionAuthorization):
+            raise TypeError("authorization must be ProducerClockEpochTransitionAuthorization.")
+        context = lifecycle.context
+        if (
+            context is None
+            or authorization.project_id != context.project_id
+            or authorization.activation_generation != lifecycle.activation_generation
+        ):
+            raise PermissionError("Producer recommissioning authorization belongs to a different project activation.")
+        service.authorize_producer_clock_epoch_transition(authorization)
+
     def _on_measurement_sample_published(
         self,
         channel_id: str,
