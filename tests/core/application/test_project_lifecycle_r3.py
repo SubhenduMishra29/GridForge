@@ -3,6 +3,7 @@
 import pytest
 
 from core.application.bootstrap import create_application
+from core.application.project_transition import ProjectTransitionDecision
 from core.application.project_presentation import ProjectPresentationCollection
 from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
@@ -122,3 +123,28 @@ def test_failed_presentation_serialization_does_not_mark_project_clean(tmp_path)
     with pytest.raises(RuntimeError, match="serialization failure"):
         application.save_project()
     assert application.is_dirty is True
+
+
+@pytest.mark.parametrize("transition", ("new", "open", "close"))
+def test_cancel_preserves_clean_active_project_for_every_transition(transition):
+    application = create_application(_network())
+    original_context = application.project_lifecycle.context
+    original_generation = application.project_lifecycle.activation_generation
+
+    if transition == "new":
+        result = application.new_project(
+            "Must Not Replace Active Project",
+            decision=ProjectTransitionDecision.CANCEL,
+        )
+    elif transition == "open":
+        result = application.open_project(
+            "must-not-open.gridforge",
+            decision=ProjectTransitionDecision.CANCEL,
+        )
+    else:
+        result = application.close_project(decision=ProjectTransitionDecision.CANCEL)
+
+    assert result is original_context
+    assert application.project_lifecycle.context is original_context
+    assert application.project_lifecycle.activation_generation == original_generation
+    assert application.project_lifecycle.has_project is True
