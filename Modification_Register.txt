@@ -15861,8 +15861,9 @@ Correction:
 - Isolate ordinary observer exceptions from registration, lifecycle state
   transitions, and rollback/compensation so a failing observer cannot abort
   cleanup orchestration.
-- Retain observer failures as immutable (event, exception) snapshots exposed
-  through PluginManager.event_sink_errors for explicit diagnosis; do not
+- Retain observer failures as immutable (event, exception-type, message)
+  snapshots exposed through PluginManager.event_sink_errors; avoid retaining
+  exception/traceback object graphs and do not
   mutate PluginStateStore facts or misreport lifecycle transitions.
 - Catch Exception rather than BaseException so process-control exceptions
   retain their normal propagation semantics.

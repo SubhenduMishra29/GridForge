@@ -58,7 +58,7 @@ class PluginManager:
             raise TypeError("event_sink must be callable or None.")
         self._event_sink = event_sink
         self._events: list[PluginEvent] = []
-        self._event_sink_errors: list[tuple[PluginEvent, Exception]] = []
+        self._event_sink_errors: list[tuple[PluginEvent, str, str]] = []
         self._loader = loader if loader is not None else create_default_plugin_loader()
         if not isinstance(self._loader, PluginLoader):
             raise TypeError("loader must be a PluginLoader.")
@@ -98,7 +98,7 @@ class PluginManager:
         return tuple(self._events)
 
     @property
-    def event_sink_errors(self) -> tuple[tuple[PluginEvent, Exception], ...]:
+    def event_sink_errors(self) -> tuple[tuple[PluginEvent, str, str], ...]:
         """Return observer callback failures without changing lifecycle state."""
         return tuple(self._event_sink_errors)
 
@@ -754,7 +754,11 @@ class PluginManager:
             try:
                 self._event_sink(event)
             except Exception as exc:
-                self._event_sink_errors.append((event, exc))
+                try:
+                    message = str(exc)
+                except Exception:
+                    message = "<exception message unavailable>"
+                self._event_sink_errors.append((event, type(exc).__name__, message))
 
     def _require_definition(self, plugin_id: str) -> PluginDefinition:
         self._validate_plugin_id(plugin_id)
