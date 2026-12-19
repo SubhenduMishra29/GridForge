@@ -2571,3 +2571,14 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Project transition clearing also removes targeted Messages-panel diagnostic navigation identities, preventing a prior project's selectable target from remaining clickable after replacement/close.
 - Remaining: complete project + activation-generation scoping across all workspace services, asynchronous results and diagnostics; audit all event producers for explicit project identity; preserve document-specific diagnostics only for the active document; verify SAVE/DISCARD/CANCEL transition outcomes and project replacement interactively.
 - Status: PARTIAL, source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-06 follow-up — activation-generation fencing for queued Messages events (2026-12-19)
+
+- Extended `ApplicationEventMessagesProjection` with the live Application `ProjectLifecycle.activation_generation` provider, alongside the active project identity provider.
+- Non-lifecycle event messages now require exact active project ID and activation-generation matches. Missing, malformed, prior-generation, or foreign-project events fail closed.
+- A queued `ProjectLoaded` event is accepted only when its project identity (and supplied generation) matches the live lifecycle; the live lifecycle remains authoritative when the initial event omits generation metadata.
+- A queued `ProjectClosed` event cannot clear the Messages projection after a newer project is already active.
+- Existing StudyProjection already applies project + activation-generation checks to Study lifecycle events; no duplicate fence was introduced there.
+- Remaining: apply the same scope audit to every other workspace projection/service and ensure all non-Study event producers publish both identity fields. Document-level diagnostics and asynchronous completion fencing remain open.
+- Status: PARTIAL, source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
