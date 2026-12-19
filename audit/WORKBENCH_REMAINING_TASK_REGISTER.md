@@ -782,3 +782,5 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Interactive navigation, dirty-project transitions, visual shell review and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
 
 - Added authored regression source `tests/ui/test_main_window_navigation_aliases.py` covering Project/Reports aliases, preservation across status refresh, and Study/Reports shared editor identity. Not executed.
+
+- Regression source also covers the Libraries alias and confirms it remains selected across canonical SLD project-state refreshes. Test remains unexecuted.
