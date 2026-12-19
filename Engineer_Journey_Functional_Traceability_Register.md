@@ -2800,3 +2800,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Before a connect command is created, LadderInteraction re-reads the current Application Control read model and rejects removed source/target components, removed ports or changed signal-type contracts. Stale rejection cancels the gesture and clears its preview/source identity.
 - Regression source covers the typed pairing matrix, unsupported types, endpoint direction, self-connection, stale component/port/type snapshots, exact duplicate-connect undo safety, disconnect undo and explicit dependency preservation. Tests are authored, not executed.
 - CTL-06 remains IMPLEMENTED — UNACCEPTED for this bounded source slice. Full component-family port acceptance, component replacement identity policy, interactive connect/disconnect, undo/redo and save/reopen journeys remain open.
+
+
+### CTL-06 follow-up — component replacement identity contract (2026-12-19)
+
+- Source review confirms UpdateControlComponent is an in-place reconfiguration contract: the existing component_id remains the semantic identity; replacement is constructed before mutation; the previous state, rung position/order, connected signal endpoints and explicit dependencies are captured for restoration.
+- A replacement is accepted only if the existing connected endpoints and signal types remain valid. A replacement that removes a connected port is rejected and the old component/topology is restored; connections are never silently retargeted or dropped.
+- Added Application regression source for compatible NO-to-NC replacement preserving component identity and signal connection, undo restoring the original component object, and incompatible contact-to-undervoltage-comparator replacement rolling back without topology mutation or an undo entry. Tests are authored, not run.
+- This establishes same-ID semantics for UpdateControlComponent. It does not establish a persistent incarnation token for remove-then-add reuse of an identical component ID; that cross-lifecycle stale-reference case remains open pending an explicit persisted identity/generation contract.
+- CTL-06 remains IMPLEMENTED — UNACCEPTED. Full component-family port matrix, remove/re-add incarnation identity, interactive connection journeys, undo/redo and save/reopen acceptance remain open.
