@@ -1024,3 +1024,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added regression source for cleanup-pending state transitions, shutdown/unload retries, retry lifecycle observations and PanelsPlugin failed-init observer teardown.
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending static audit of any additional bound child-editor observers and runtime acceptance.
 
+### SH-06 follow-up — CT transient editor partial-subscription cleanup (2026-12-19)
+- Extended Properties panel teardown to include the CT transient model editor, which independently subscribes to CTTransientModelChanged, ProjectLoaded and ProjectClosed.
+- Replaced implicit two-event lifecycle subscription assumptions with an exact list of successfully acquired event types. A partial acquisition failure now leaves the acquired callback/type pairs available for deterministic retry.
+- Added a regression source case where ProjectClosed subscription fails after CTTransientModelChanged and ProjectLoaded have succeeded; the test asserts exact release of the acquired subscriptions.
+- Disposition remains **REMEDIATED — VERIFICATION REQUIRED**; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run. SH-06 remains PARTIAL.
+
