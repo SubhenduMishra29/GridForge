@@ -2562,3 +2562,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The palette remains reachable through the canonical `help.command_palette` action (Ctrl+K); all command results continue to dispatch through UIActionRouter.
 - Fetch-back source head: `2d8dc03feed3955bb8b8ae73f47e43ab302a490b`. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Status: SH-05 PARTIAL. Cross-workspace equipment/object navigation, richer ambiguity handling and live acceptance remain open.
+
+
+### SH-06 — Shared project/document switching and active-project diagnostics scope (2026-12-19)
+
+- Reconciled the existing `ProjectWorkspaceApplicationAdapter` and `ProjectWorkspaceLifecycle` as the canonical transactional project/document activation boundary; no parallel lifecycle or service registry was introduced.
+- `ApplicationEventMessagesProjection` now receives the active Application `ProjectContext.project_id`, resets its event history at `ProjectLoaded` / `ProjectClosed`, and accepts project event messages only when their explicit `payload.project_id` matches the active project. Missing or foreign project identities fail closed and are not shown as belonging to the active project.
+- Project transition clearing also removes targeted Messages-panel diagnostic navigation identities, preventing a prior project's selectable target from remaining clickable after replacement/close.
+- Remaining: complete project + activation-generation scoping across all workspace services, asynchronous results and diagnostics; audit all event producers for explicit project identity; preserve document-specific diagnostics only for the active document; verify SAVE/DISCARD/CANCEL transition outcomes and project replacement interactively.
+- Status: PARTIAL, source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
