@@ -418,45 +418,103 @@ class ControlInspector(QWidget):
             self._actions.addItem(action)
 
     def _create_action_binding(self) -> None:
-        if self._selected_id is None or not self._outputs.currentItem() or not self._targets.currentItem() or not self._actions.currentItem():
+        output_item = self._outputs.currentItem()
+        target_item = self._targets.currentItem()
+        action_item = self._actions.currentItem()
+        if self._selected_id is None or output_item is None or target_item is None or action_item is None:
+            self._signal_status.setText("Select a current logic output, equipment target and supported action.")
             return
-        source_output = self._outputs.currentItem().text()
-        target_type, target_id = self._targets.currentItem().text().split(":", 1)
-        action = self._actions.currentItem().text()
-        read_model = self._application.read_control()
-        component = next(c for c in read_model.components if c.component_id == self._selected_id)
-        selected_interlock = self._interlocks.currentItem()
-        interlock_id = (
-            str(selected_interlock.data(Qt.ItemDataRole.UserRole))
-            if selected_interlock is not None else None
-        )
-        if interlock_id is not None:
-            interlock = next(
-                (item for item in read_model.interlocks if item.interlock_id == interlock_id),
+
+        try:
+            # Re-resolve every identity from the authoritative Application read
+            # models immediately before command construction. The list widgets
+            # are projections and may outlive component/equipment replacement.
+            read_model = self._application.read_control()
+            component = next(
+                (item for item in read_model.components if item.component_id == self._selected_id),
                 None,
             )
-            if interlock is None:
-                self._signal_status.setText("Selected interlock is stale; refresh the Control Inspector.")
-                return
-            missing_ports = set(interlock.required_inputs) - set(component.inputs)
-            if missing_ports:
-                self._signal_status.setText(
-                    "Selected interlock inputs are not present on this logic component: "
-                    + ", ".join(sorted(missing_ports))
+            if component is None:
+                raise ValueError("Selected Control component no longer exists; refresh and retry.")
+
+            source_output = output_item.text().strip()
+            if not source_output or source_output not in component.outputs:
+                raise ValueError("Selected logic output is stale or no longer available.")
+
+            target_text = target_item.text()
+            if ":" not in target_text:
+                raise ValueError("Selected equipment target has an invalid identity.")
+            target_type, target_id = target_text.split(":", 1)
+            target_type, target_id = target_type.strip().lower(), target_id.strip()
+            network = self._application.read_network()
+            target = next(
+                (
+                    element for element in network.elements
+                    if str(element.object_id) == target_id
+                    and str(element.element_type).lower() == target_type
+                ),
+                None,
+            )
+            if target is None:
+                raise ValueError("Selected equipment target no longer exists in the active project.")
+            action = action_item.text().strip()
+            if action not in _ACTIONS.get(target_type, ()):
+                raise ValueError(
+                    f"Action {action!r} is not supported for equipment type {target_type!r}."
                 )
-                return
-        self._application.execute(AddControlActionBinding(
-            binding={
-                "control_id": f"binding-{uuid4().hex[:12]}",
-                "source_component": component.component_id,
-                "source_output": source_output,
-                "target_equipment_id": target_id,
-                "target_equipment_type": target_type,
-                "action_type": action,
-                "reason": "Configured from Control Inspector",
-                "interlock_id": interlock_id,
-            }
-        ))
+
+            selected_interlock = self._interlocks.currentItem()
+            interlock_id = (
+                str(selected_interlock.data(Qt.ItemDataRole.UserRole))
+                if selected_interlock is not None else None
+            )
+            if interlock_id is not None:
+                interlock = next(
+                    (item for item in read_model.interlocks if item.interlock_id == interlock_id),
+                    None,
+                )
+                if interlock is None:
+                    raise ValueError("Selected interlock is stale; refresh the Control Inspector.")
+                missing_ports = set(interlock.required_inputs) - set(component.inputs)
+                if missing_ports:
+                    raise ValueError(
+                        "Selected interlock inputs are not present on this logic component: "
+                        + ", ".join(sorted(missing_ports))
+                    )
+
+            result = self._application.execute(AddControlActionBinding(
+                binding={
+                    "control_id": f"binding-{uuid4().hex[:12]}",
+                    "source_component": component.component_id,
+                    "source_output": source_output,
+                    "target_equipment_id": target_id,
+                    "target_equipment_type": target_type,
+                    "action_type": action,
+                    "reason": "Configured from Control Inspector",
+                    "interlock_id": interlock_id,
+                }
+            ))
+            if not getattr(result, "success", False):
+                raise RuntimeError(
+                    getattr(result, "message", "Application rejected the Control action binding.")
+                )
+            refreshed = self._application.read_control()
+            self._refresh_interlock_choices(refreshed)
+            selected = next(
+                (item for item in refreshed.components if item.component_id == self._selected_id),
+                None,
+            )
+            self._refresh_signal_mapping_lists(refreshed, selected)
+            self._signal_status.setText(
+                f"Action binding created: {component.component_id}.{source_output} → "
+                f"{target_type}:{target_id}.{action}."
+            )
+        except ApplicationError as exc:
+            self._signal_status.setText(
+                f"Action binding rejected [{exc.code}]: {exc.message}"
+            )
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._signal_status.setText(f"Action binding rejected: {type(exc).__name__}: {exc}")
 
     def _create_interlock(self) -> None:
         if self._selected_id is None:
