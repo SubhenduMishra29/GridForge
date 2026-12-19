@@ -2797,3 +2797,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added source regressions for typed port matrix, unknown endpoints, exact duplicate connection undo safety, disconnect undo restoration, and preservation of independent explicit execution dependencies. Tests are authored, not run.
 - Connection and disconnection continue through immutable Application commands; no direct UI/Core mutation or parallel port registry introduced.
 - CTL-06 status: IMPLEMENTED — UNACCEPTED for this bounded source slice. Remaining acceptance includes full component-family port matrix, stale endpoint/replacement behavior, interactive connect/disconnect, undo/redo and project save/reopen journeys. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-06 follow-up — stale port snapshot rejection (2026-12-19)
+
+- The connect gesture now re-reads the immutable Application Control read model immediately before command creation. It rejects a removed source/target component, removed endpoint name, or changed source/target signal type rather than dispatching a command from an obsolete canvas presentation snapshot.
+- On stale snapshot rejection, the gesture is cancelled and its transient preview/source identity is cleared; the engineer must begin a fresh connection from the current projection.
+- Added regression source for removed source/target components, removed endpoint names, changed source/target type contracts, and a current valid snapshot. Tests are authored, not run.
+- This is a UI stale-snapshot guard only; Core LogicEngine remains final authority for topology and typed compatibility. No UI-owned engineering state or duplicate port registry introduced.
+- CTL-06 remains IMPLEMENTED — UNACCEPTED. Component replacement identity policy, complete component-family matrix, interactive acceptance, undo/redo and save/reopen remain open.
