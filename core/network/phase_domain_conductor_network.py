@@ -18,8 +18,10 @@ from .topology_endpoint_reference import TopologyEndpointReference
 
 class PhaseDomainNodeKind(str, Enum):
     BUS_CONDUCTOR = "BUS_CONDUCTOR"
+    BUSBAR_CONDUCTOR = "BUSBAR_CONDUCTOR"
     BRANCH_TERMINAL = "BRANCH_TERMINAL"
     EQUIPMENT_TERMINAL = "EQUIPMENT_TERMINAL"
+    INTERMEDIATE_CONDUCTOR = "INTERMEDIATE_CONDUCTOR"
     FAULT_NODE = "FAULT_NODE"
     EARTH_NODE = "EARTH_NODE"
     EARTH_REFERENCE = "EARTH_REFERENCE"
@@ -47,6 +49,51 @@ def _impedance(value: complex) -> complex:
     if result.real < 0.0:
         raise ValueError("Connection resistance cannot be negative.")
     return result
+
+
+def _require_current_topology_snapshot(network: object, supplied: object, *, consumer: str):
+    """Reject dirty, stale, or foreign topology before conductor projection."""
+    from .topology_snapshot import TopologySnapshot
+
+    if not isinstance(supplied, TopologySnapshot):
+        raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
+    if getattr(network, "topology_dirty", True):
+        raise ValueError(
+            f"{consumer} cannot use a supplied topology snapshot while the Network topology is dirty; "
+            "rebuild the captured Network topology first."
+        )
+    canonical = getattr(network, "topology_snapshot", None)
+    if not isinstance(canonical, TopologySnapshot):
+        raise ValueError(
+            f"{consumer} requires the captured Network's canonical TopologySnapshot; "
+            "the Network has no valid current topology."
+        )
+    provenance_fields = (
+        ("project_id", supplied.project_id, canonical.project_id),
+        ("activation_generation", supplied.activation_generation, canonical.activation_generation),
+        ("topology_revision", supplied.topology_revision, canonical.topology_revision),
+    )
+    for name, actual, expected in provenance_fields:
+        if actual != expected:
+            raise ValueError(
+                f"{consumer} topology provenance mismatch for {name}: "
+                f"supplied={actual!r}, Network={expected!r}."
+            )
+    content_fields = (
+        ("bus_ids", supplied.bus_ids, canonical.bus_ids),
+        ("bus_adjacency", dict(supplied.bus_adjacency), dict(canonical.bus_adjacency)),
+        ("equipment_bus_attachments", supplied.equipment_bus_attachments, canonical.equipment_bus_attachments),
+        ("conductive_edges", supplied.conductive_edges, canonical.conductive_edges),
+        ("instrument_primary_paths", supplied.instrument_primary_paths, canonical.instrument_primary_paths),
+        ("islands", supplied.islands, canonical.islands),
+    )
+    for name, actual, expected in content_fields:
+        if actual != expected:
+            raise ValueError(
+                f"{consumer} topology content mismatch for {name}; "
+                "the supplied snapshot does not describe the captured Network."
+            )
+    return canonical
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +147,20 @@ class PhaseDomainConductorNode:
                 raise ValueError("Bus-conductor nodes require an explicit bus_id.")
             if self.topology_reference is None:
                 raise ValueError("Bus-conductor nodes require an exact canonical Bus attachment topology_reference.")
+        if kind is PhaseDomainNodeKind.BUSBAR_CONDUCTOR:
+            if self.bus_id is None:
+                raise ValueError("Busbar-conductor nodes require an explicit bus_id.")
+            if self.equipment_id is not None or self.terminal_role is not None:
+                raise ValueError("Busbar-conductor nodes cannot claim equipment terminal identity.")
+            if self.topology_reference is not None:
+                raise ValueError("Busbar-conductor nodes are aggregates and cannot claim an SLD endpoint reference.")
+        if kind is PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR:
+            if self.bus_id is not None:
+                raise ValueError("Intermediate conductor nodes cannot claim a Bus identity.")
+            if self.equipment_id is not None or self.terminal_role is not None:
+                raise ValueError("Intermediate conductor nodes cannot masquerade as equipment terminals.")
+            if self.topology_reference is not None:
+                raise ValueError("Intermediate conductor nodes cannot claim a Bus or SLD terminal endpoint reference.")
         if self.topology_reference is not None:
             if not isinstance(self.topology_reference, TopologyEndpointReference):
                 raise TypeError("topology_reference must be a canonical TopologyEndpointReference.")
@@ -248,6 +309,58 @@ class PhaseDomainConductorNetwork:
         if len(connection_ids) != len(set(connection_ids)):
             raise ValueError("Phase-domain graph contains duplicate connection identities.")
         by_id = {x.node_id: x for x in nodes}
+        # Validate all endpoint identities before specialized incidence
+        # checks so malformed references retain the graph's public ValueError
+        # boundary rather than leaking an incidental dictionary KeyError.
+        for edge in connections:
+            if edge.from_node_id not in by_id or edge.to_node_id not in by_id:
+                raise ValueError(f"Connection {edge.connection_id!r} references an unknown node.")
+        # An intermediate conductor is a split point in one physical
+        # conductor, not an unconstrained graph junction. It must have
+        # exactly two active continuity incidences of the same conductor
+        # role. This prevents dangling, branching, or implicit cross-domain
+        # attachment from being represented as a valid conductor split.
+        intermediate_incidence: dict[str, list[PhaseDomainConnection]] = {
+            node.node_id: []
+            for node in nodes
+            if node.kind is PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR
+        }
+        for edge in connections:
+            if not edge.in_service:
+                continue
+            for endpoint_id in (edge.from_node_id, edge.to_node_id):
+                if endpoint_id in intermediate_incidence:
+                    intermediate_incidence[endpoint_id].append(edge)
+        for node_id, incident in intermediate_incidence.items():
+            if len(incident) != 2:
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} requires exactly "
+                    "two in-service conductor incidences."
+                )
+            if any(edge.kind is not PhaseDomainConnectionKind.CONTINUITY for edge in incident):
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} may only join "
+                    "physical conductor segments by CONTINUITY."
+                )
+            opposite_endpoints = tuple(
+                edge.to_node_id if edge.from_node_id == node_id else edge.from_node_id
+                for edge in incident
+            )
+            if len(set(opposite_endpoints)) != 2:
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} must join two "
+                    "distinct conductor-segment endpoints; duplicate incidence "
+                    "to one endpoint is not a valid split."
+                )
+            node = by_id[node_id]
+            if any(
+                by_id[edge.to_node_id if edge.from_node_id == node_id else edge.from_node_id].conductor_role
+                != node.conductor_role
+                for edge in incident
+            ):
+                raise ValueError(
+                    f"Intermediate conductor node {node_id!r} cannot change physical conductor role."
+                )
         for edge in connections:
             if edge.from_node_id not in by_id or edge.to_node_id not in by_id:
                 raise ValueError(f"Connection {edge.connection_id!r} references an unknown node.")
@@ -262,6 +375,34 @@ class PhaseDomainConductorNetwork:
                     raise ValueError("CONTINUITY cannot replace an explicit earth bond or earth-return connection.")
                 if left.conductor_role != right.conductor_role:
                     raise ValueError("CONTINUITY must join the same physical conductor role.")
+                # A Transformer is magnetically coupled, not a galvanic
+                # two-terminal branch. Its HV/LV winding terminal nodes may
+                # share a phase label, but a CONTINUITY edge must never join
+                # the two terminal identities. The solver's explicit
+                # transformer multiport is the only HV/LV coupling path.
+                left_reference = (
+                    left.topology_reference.terminal_reference
+                    if left.topology_reference is not None and left.topology_reference.is_terminal
+                    else None
+                )
+                right_reference = (
+                    right.topology_reference.terminal_reference
+                    if right.topology_reference is not None and right.topology_reference.is_terminal
+                    else None
+                )
+                if (
+                    left_reference is not None
+                    and right_reference is not None
+                    and left_reference.equipment_type == right_reference.equipment_type
+                    and left_reference.equipment_type is not None
+                    and left_reference.equipment_type.value == "transformer"
+                    and left_reference.object_id == right_reference.object_id
+                    and left_reference.terminal_role != right_reference.terminal_role
+                ):
+                    raise ValueError(
+                        "Transformer HV/LV winding terminals cannot be joined by galvanic CONTINUITY; "
+                        "use the explicit transformer multiport coupling."
+                    )
             if edge.kind is PhaseDomainConnectionKind.GROUND_ELECTRODE:
                 if (
                     (left.kind is PhaseDomainNodeKind.EARTH_NODE) == (right.kind is PhaseDomainNodeKind.EARTH_NODE)
@@ -346,6 +487,34 @@ class PhaseDomainConductorNetwork:
             )
         return matches[0]
 
+    def require_unique_topology_conductor(
+        self,
+        reference: TopologyEndpointReference,
+        *,
+        conductor_id: str,
+    ) -> PhaseDomainConductorNode:
+        """Resolve one physical conductor by exact SLD endpoint and stable conductor identity.
+
+        Conductor IDs are scoped to their owning equipment. Requiring the
+        canonical topology endpoint as well prevents a branch conductor from
+        being resolved at the wrong terminal or on another equipment item.
+        No role, phase, or parallel-conductor identity is inferred.
+        """
+        if not isinstance(reference, TopologyEndpointReference):
+            raise TypeError("reference must be a canonical TopologyEndpointReference.")
+        identity = _identity(conductor_id, "conductor_id")
+        matches = tuple(
+            node for node in self.nodes
+            if node.topology_reference == reference and node.conductor_id == identity
+        )
+        if len(matches) != 1:
+            raise ValueError(
+                f"Expected exactly one phase-domain conductor node for topology "
+                f"endpoint {reference!s} and conductor identity {identity!r}; "
+                f"found {len(matches)}."
+            )
+        return matches[0]
+
     def connections_for_node(self, node_id: str) -> tuple[PhaseDomainConnection, ...]:
         self.node(node_id)
         return tuple(x for x in self.connections if x.in_service and node_id in {x.from_node_id, x.to_node_id})
@@ -419,9 +588,59 @@ def build_phase_domain_conductor_network_from_sld(
 
     if network is None or not hasattr(network, "get_by_identity"):
         raise TypeError("An authoritative Network is required.")
-    if not isinstance(topology_snapshot, TopologySnapshot):
-        raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
+    topology_snapshot = _require_current_topology_snapshot(
+        network,
+        topology_snapshot,
+        consumer="Phase-domain conductor graph",
+    )
+
+    # CT/PT/CVT primary paths are not yet projected into this graph. Refuse
+    # to publish a seemingly complete conductor network while an active
+    # instrument would be silently bypassed by the Bus-level topology.
+    unsupported_instruments = (
+        ("current_transformers", "CurrentTransformer"),
+        ("potential_transformers", "PT"),
+        ("capacitive_voltage_transformers", "CVT"),
+    )
+    for collection_name, display_name in unsupported_instruments:
+        active_ids = tuple(
+            str(item.id)
+            for item in getattr(network, collection_name, ())
+            if getattr(item, "in_service", True)
+        )
+        if active_ids:
+            raise ValueError(
+                f"Phase-domain conductor graph cannot be built while in-service "
+                f"{display_name} primary paths are present: {', '.join(active_ids)}. "
+                "Explicit instrument terminal-to-conductor projection is not "
+                "implemented; refusing to bypass instrument topology."
+            )
+
+    # Simple Wire/Junction connectivity is currently collapsed to Bus
+    # relationships by the topology snapshot. This builder does not yet map
+    # each Simple Wire endpoint to a conductor role and explicit conductor
+    # segment, so accepting such a Network would publish a graph that silently
+    # omits physical continuity. Fail closed until that projection exists.
+    connectivity = getattr(network, "connectivity", None)
+    simple_wire_connections = tuple(
+        getattr(connectivity, "connections", ()) if connectivity is not None else ()
+    )
+    if simple_wire_connections:
+        connection_ids = tuple(
+            str(getattr(item, "connection_id", "<unknown>"))
+            for item in simple_wire_connections
+        )
+        raise ValueError(
+            "Phase-domain conductor graph cannot be built while Simple Wire "
+            "relationships are present: "
+            f"{', '.join(connection_ids)}. Explicit endpoint-to-conductor "
+            "projection, including Junction continuity, is not implemented; "
+            "refusing to omit physical conductor connectivity."
+        )
+
     physical = build_physical_conductor_topology_snapshot(network, topology_snapshot)
+    additional_nodes = tuple(additional_nodes)
+    additional_connections = tuple(additional_connections)
 
     def stable_id(*parts: str) -> str:
         import json
@@ -444,6 +663,41 @@ def build_phase_domain_conductor_network_from_sld(
 
     busbar_nodes: dict[tuple[str, str], str] = {}
     bus_attachment_nodes: dict[tuple[str, str, str], str] = {}
+
+    # Explicit Bus attachment conductor nodes are authoritative physical
+    # inventory. Reuse them when a Line/Cable or switching construction
+    # reaches the same attachment slot; do not manufacture a second node
+    # with the same electrical identity from the branch's conductor list.
+    for node in additional_nodes:
+        if node.kind is not PhaseDomainNodeKind.BUS_CONDUCTOR:
+            continue
+        reference = node.topology_reference
+        if reference is None or not reference.is_bus:
+            raise ValueError(
+                f"Explicit Bus conductor node {node.node_id!r} requires a canonical Bus attachment reference."
+            )
+        bus_reference = reference.bus_reference
+        if (
+            bus_reference is None
+            or bus_reference.attachment_id is None
+            or node.bus_id != bus_reference.object_id
+        ):
+            raise ValueError(
+                f"Explicit Bus conductor node {node.node_id!r} does not match its Bus attachment identity."
+            )
+        slot_key = (
+            str(bus_reference.object_id),
+            str(bus_reference.attachment_id),
+            str(node.conductor_role).strip().upper(),
+        )
+        existing_node_id = bus_attachment_nodes.get(slot_key)
+        if existing_node_id is not None and existing_node_id != node.node_id:
+            raise ValueError(
+                "Multiple explicit physical conductor nodes claim the same Bus attachment role: "
+                f"{slot_key!r}."
+            )
+        bus_attachment_nodes[slot_key] = node.node_id
+        add_node(node)
 
     for branch in physical.branches:
         if not branch.in_service:
@@ -530,7 +784,7 @@ def build_phase_domain_conductor_network_from_sld(
                     busbar_nodes[busbar_key] = busbar_node_id
                     add_node(PhaseDomainConductorNode(
                         node_id=busbar_node_id,
-                        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                        kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                         conductor_role=conductor_role,
                         conductor_id=stable_id("busbar-conductor", conductor_role),
                         bus_id=attachment.bus_id,
@@ -581,12 +835,50 @@ def build_phase_domain_conductor_network_from_sld(
                 )
             terminal_by_role[role_key] = terminal
 
-        for winding in (construction.hv, construction.lv):
-            terminal_roles = [(role, winding.terminal_role) for role in winding.phase_roles]
+        windings = (construction.hv, construction.lv)
+        winding_names = tuple(str(winding.winding).casefold() for winding in windings)
+        if len(set(winding_names)) != len(winding_names):
+            raise ValueError(
+                f"Transformer {transformer.id!r} must identify HV and LV windings distinctly."
+            )
+
+        # A canonical Bus attachment slot belongs to one physical transformer
+        # terminal. Reusing the same slot for another winding/terminal would
+        # collapse distinct HV/LV ports into one galvanic Bus vertex.
+        slot_owner_by_identity = {}
+        terminal_owner_by_role = {}
+        for winding in windings:
+            terminal_roles = [(str(role).upper(), winding.terminal_role) for role in winding.phase_roles]
             if winding.neutral_terminal_role is not None:
                 terminal_roles.append(("N", winding.neutral_terminal_role))
+            conductor_roles_by_terminal = {}
             for conductor_role, terminal_role in terminal_roles:
-                terminal_key = terminal_role.casefold()
+                terminal_key = str(terminal_role).casefold()
+                roles_for_terminal = conductor_roles_by_terminal.setdefault(terminal_key, set())
+                if conductor_role in roles_for_terminal:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} winding {winding.winding} "
+                        f"declares duplicate conductor role {conductor_role!r}."
+                    )
+                roles_for_terminal.add(conductor_role)
+                owner = terminal_owner_by_role.get(terminal_key)
+                winding_key = str(winding.winding).casefold()
+                if owner is not None and owner != winding_key:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} terminal {terminal_role!r} "
+                        "is mapped by more than one winding."
+                    )
+                terminal_owner_by_role[terminal_key] = winding_key
+            if winding.neutral_terminal_role is not None:
+                neutral_key = str(winding.neutral_terminal_role).casefold()
+                phase_keys = {str(winding.terminal_role).casefold()} if winding.phase_roles else set()
+                if neutral_key in phase_keys:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} winding {winding.winding} "
+                        "cannot map its neutral and phase conductors to the same Core terminal."
+                    )
+            for conductor_role, terminal_role in terminal_roles:
+                terminal_key = str(terminal_role).casefold()
                 terminal = terminal_by_role.get(terminal_key)
                 if terminal is None:
                     raise ValueError(
@@ -605,6 +897,16 @@ def build_phase_domain_conductor_network_from_sld(
                         "requires exactly one canonical SLD Bus attachment slot."
                     )
                 attachment = attachments[0]
+                slot_identity = (attachment.bus_id, attachment.bus_attachment_id)
+                slot_owner = (terminal_key, str(winding.winding).casefold())
+                previous_owner = slot_owner_by_identity.get(slot_identity)
+                if previous_owner is not None and previous_owner != slot_owner:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} reuses canonical Bus attachment slot "
+                        f"{slot_identity!r} for distinct winding terminals "
+                        f"{previous_owner!r} and {slot_owner!r}."
+                    )
+                slot_owner_by_identity[slot_identity] = slot_owner
                 terminal_ref = EndpointReference.terminal(
                     equipment_type=EquipmentType("transformer"),
                     equipment_id=transformer.id,
@@ -670,7 +972,7 @@ def build_phase_domain_conductor_network_from_sld(
                     busbar_nodes[busbar_key] = busbar_node_id
                     add_node(PhaseDomainConductorNode(
                         node_id=busbar_node_id,
-                        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                        kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                         conductor_role=conductor_role,
                         conductor_id=stable_id("busbar-conductor", conductor_role),
                         bus_id=attachment.bus_id,
@@ -846,7 +1148,7 @@ def build_phase_domain_conductor_network_from_sld(
                         busbar_nodes[busbar_key] = busbar_node_id
                         add_node(PhaseDomainConductorNode(
                             node_id=busbar_node_id,
-                            kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                            kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                             conductor_role=path.conductor_role,
                             conductor_id=stable_id("busbar-conductor", path.conductor_role),
                             bus_id=attachment.bus_id,
@@ -942,8 +1244,11 @@ def build_single_terminal_equipment_conductor_nodes(
 
     if network is None or not callable(getattr(network, "get_by_identity", None)):
         raise TypeError("An authoritative Network is required.")
-    if not isinstance(topology_snapshot, TopologySnapshot):
-        raise TypeError("topology_snapshot must be a canonical TopologySnapshot.")
+    topology_snapshot = _require_current_topology_snapshot(
+        network,
+        topology_snapshot,
+        consumer="Single-terminal conductor projection",
+    )
     if not isinstance(conductor_roles_by_equipment, Mapping):
         raise TypeError("conductor_roles_by_equipment must be an explicit mapping.")
 
@@ -1066,7 +1371,7 @@ def build_single_terminal_equipment_conductor_nodes(
             ))
             nodes.setdefault(busbar_node_id, PhaseDomainConductorNode(
                 node_id=busbar_node_id,
-                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                 conductor_role=role,
                 conductor_id=stable_id("busbar-conductor", role),
                 bus_id=attachment.bus_id,

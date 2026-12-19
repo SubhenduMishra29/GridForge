@@ -15,6 +15,7 @@ from core.model.endpoint_reference import EquipmentType
 from core.network import EndpointCompatibility, EndpointCompatibilityError
 from core.network.topology_endpoint_reference import TopologyEndpointReference
 from ..commands.insertion_commands import PrimaryConnectionArrangement
+from ..creation_schema import creation_definition_for
 
 from ..command import Command
 from ..commands.breaker_commands import CreateBreakerCommand
@@ -64,15 +65,6 @@ _CREATION_ALLOWED_FIELDS: dict[str, frozenset[str]] = {
         "accuracy_class", "rated_burden_va", "polarity", "frequency_hz",
         "in_service", "presentation_x", "presentation_y",
     }),
-}
-
-_CREATION_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
-    "breaker": (),
-    "disconnector": ("voltage_kv", "rated_current_a"),
-    "transformer": ("r", "x", "impedance_basis", "impedance_base_voltage_kv"),
-    "current_transformer": (),
-    "potential_transformer": (),
-    "cvt": (),
 }
 
 
@@ -307,6 +299,7 @@ class ElectricalInsertionService:
             equipment_type=equipment_type,
             equipment_id=equipment_id,
             parameters=parameters,
+            required_fields=() if existing_equipment else None,
         )
         if equipment_type in {"breaker", "disconnector"}:
             conductor_roles = self._resolve_insertion_conductor_roles(
@@ -330,6 +323,7 @@ class ElectricalInsertionService:
                 equipment_type=equipment_type,
                 equipment_id=equipment_id,
                 parameters=parameters,
+                required_fields=() if existing_equipment else None,
             )
 
         # Validate all placement metadata before constructing child commands
@@ -448,6 +442,7 @@ class ElectricalInsertionService:
         # not a UI terminal-name guess.
         input_role, output_role = terminal_mapping
         equipment_type_enum = {
+            "current_transformer": EquipmentType.CURRENTTRANSFORMER,
             "potential_transformer": EquipmentType.PT,
             "cvt": EquipmentType.CVT,
         }.get(equipment_type)
@@ -464,6 +459,77 @@ class ElectricalInsertionService:
             terminal_role=output_role,
         )
 
+        # Simple Wire stores TopologyEndpointReference values. CONNECT_TERMINAL
+        # deliberately accepts only canonical EndpointReference values, so
+        # unwrap Bus/Terminal topology identities at this Application boundary.
+        # Junctions have no equipment-terminal identity and cannot be silently
+        # converted into one.
+        terminal_targets: list[EndpointReference] = []
+        for topology_endpoint in (endpoint_a, endpoint_b):
+            if isinstance(topology_endpoint, TopologyEndpointReference):
+                if topology_endpoint.is_junction:
+                    raise ValidationError(
+                        code="INSERTION_UNSUPPORTED_TOPOLOGY_ENDPOINT",
+                        message=(
+                            "Equipment insertion cannot attach a primary terminal "
+                            "directly to a topology junction."
+                        ),
+                        details={
+                            "connection_id": connection_id,
+                            "junction_id": topology_endpoint.junction_id,
+                        },
+                    )
+                target_reference = topology_endpoint.identity
+            else:
+                target_reference = topology_endpoint
+            if not isinstance(target_reference, EndpointReference):
+                raise ValidationError(
+                    code="INSERTION_INVALID_TOPOLOGY_ENDPOINT",
+                    message="The selected Simple Wire endpoint has no canonical electrical endpoint identity.",
+                    details={"connection_id": connection_id},
+                )
+            terminal_targets.append(target_reference)
+
+        # A second series instrument cannot yet be inserted into a lead whose
+        # endpoint is another CT/PT/CVT primary terminal. The current Core
+        # attachment contract resolves a terminal reference to its attached
+        # Bus; blindly reusing that Bus would collapse both sides of the new
+        # instrument onto one electrical node and silently bypass the series
+        # device. Until the Core topology has an explicit internal series-node
+        # contract, reject this topology before changing any terminal state.
+        instrument_primary_roles = {
+            "ct": {"P1", "P2"},
+            "current_transformer": {"P1", "P2"},
+            "pt": {"primary_a", "primary_b"},
+            "potential_transformer": {"primary_a", "primary_b"},
+            "cvt": {"H1", "H2"},
+        }
+        for target_reference in terminal_targets:
+            target_type = (
+                target_reference.equipment_type.value
+                if target_reference.equipment_type is not None
+                else ""
+            )
+            if target_reference.is_terminal and target_reference.terminal_role in instrument_primary_roles.get(target_type, set()):
+                raise ValidationError(
+                    code="MULTI_INSTRUMENT_SERIES_NODE_UNSUPPORTED",
+                    message=(
+                        "Series insertion into an existing CT/PT/CVT primary lead is "
+                        "blocked because the Core topology does not yet represent an "
+                        "independent internal series node. This prevents the new "
+                        "instrument from being silently attached in parallel."
+                    ),
+                    details={
+                        "connection_id": connection_id,
+                        "endpoint_equipment_id": target_reference.object_id,
+                        "endpoint_terminal_role": target_reference.terminal_role,
+                        "endpoint_equipment_type": target_type,
+                    },
+                )
+
+        # All endpoint-kind and stacked-instrument preflight checks above must
+        # complete before a new Core object is created. Rejected insertion
+        # gestures therefore do not transiently mutate Network membership.
         # New-equipment insertion still uses the canonical creation command.
         # Existing-equipment insertion deliberately skips creation and reuses
         # the already registered Core object.
@@ -482,12 +548,13 @@ class ElectricalInsertionService:
                     details=dict(create_result.metadata),
                 )
 
+
         # Synchronize the inserted Core terminals through the canonical
         # Application connection path. Simple Wire relationships intentionally
         # remain separate topology records; the terminal endpoint is owned by
         # Terminal and is therefore established by CONNECT_TERMINAL rather than
         # by mutating Terminal directly here.
-        for role, target_ref in ((input_role, endpoint_a), (output_role, endpoint_b)):
+        for role, target_ref in ((input_role, terminal_targets[0]), (output_role, terminal_targets[1])):
             connect_result = self._command_executor(
                 ConnectTerminalCommand(
                     terminal=(input_ref if role == input_role else output_ref),
@@ -518,7 +585,7 @@ class ElectricalInsertionService:
             str(getattr(terminal, "role", "")): terminal
             for terminal in getattr(inserted_equipment, "terminals", ())
         }
-        for role, target_ref in ((input_role, endpoint_a), (output_role, endpoint_b)):
+        for role, target_ref in ((input_role, terminal_targets[0]), (output_role, terminal_targets[1])):
             terminal = terminals_by_role.get(role)
             if terminal is None or getattr(terminal, "endpoint", None) is None:
                 raise ValidationError(
@@ -1109,13 +1176,27 @@ class ElectricalInsertionService:
         equipment_type: str,
         equipment_id: str,
         parameters: Mapping[str, Any],
+        required_fields: tuple[str, ...] | None = None,
     ) -> None:
-        """Validate insertion engineering data before child-command construction."""
+        """Validate insertion data against the canonical Application creation contract.
+
+        New equipment must supply every required engineering parameter from the
+        canonical CreationDefinition. Reusing an existing, already-configured
+        Core object passes an empty required-field override; its identity and
+        operating state are preserved rather than reconstructed from creation data.
+        """
         allowed = _CREATION_ALLOWED_FIELDS[equipment_type]
         invalid_fields = sorted(set(parameters) - allowed)
+        if required_fields is None:
+            definition = creation_definition_for(equipment_type)
+            required_fields = tuple(
+                item.parameter_id
+                for item in definition.parameter_definitions
+                if item.required_before_create
+            )
         missing_fields = tuple(
             field
-            for field in _CREATION_REQUIRED_FIELDS[equipment_type]
+            for field in required_fields
             if field not in parameters or parameters[field] is None
         )
         invalid_values: dict[str, str] = {}

@@ -46,6 +46,7 @@ class ProtectionElementCycleStatus(str, Enum):
     INPUT_INVALID = "input_invalid"
     READY_NOT_EVALUATED_CYCLE_ABORTED = "ready_not_evaluated_cycle_aborted"
     EVALUATED_NO_OPERATION = "evaluated_no_operation"
+    STUDY_EVALUATED_NO_DISPATCH = "study_evaluated_no_dispatch"
     DECISION_PENDING_DISPATCH = "decision_pending_dispatch"
     DISPATCH_BLOCKED = "dispatch_blocked"
     DISPATCHED = "dispatched"

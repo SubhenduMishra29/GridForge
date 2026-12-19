@@ -462,9 +462,11 @@ def grade_protection_coordination(
                 and up_envelope is not None
                 and pair.downstream_breaker_clearing_time_max_s is not None
             ):
+                # Manufacturer/test evidence is valid only at the exact scenario
+                # current. A nearby value is a different test point; do not interpolate.
                 current_match = (
-                    abs(down_envelope.current_a - downstream_current) <= max(1e-9, abs(downstream_current) * 1e-9)
-                    and abs(up_envelope.current_a - upstream_current) <= max(1e-9, abs(upstream_current) * 1e-9)
+                    down_envelope.current_a == downstream_current
+                    and up_envelope.current_a == upstream_current
                 )
                 if not current_match:
                     tolerance_status = "TOLERANCE_NOT_EVALUABLE"

@@ -9,6 +9,13 @@
 from __future__ import annotations
 
 from .application import Application
+
+from .protection_audit_checkpoint import (
+    ProtectionAuditCheckpointSigner,
+    ProtectionAuditCheckpointRepository,
+    ProtectionAuditCheckpointService,
+)
+from .ct_transient_commands import CTTransientModelApplicationService
 from .power_flow_exchange import (
     PowerFlowExchangeCompositionError,
     build_initial_electrical_exchange_frame,
@@ -21,6 +28,19 @@ from .network_exchange import (
     ResolvedTerminalCurrentInjection,
     ResolvedNetworkExchange,
     NetworkExchangeResolver,
+)
+from .services.measurement_channel_service import (
+    SolverMeasurementBinding,
+    SolverMeasurementResultAttestation,
+    AuthorizedSolverMeasurementResult,
+    MeasurementSamplePublication,
+    MeasurementFrameNotificationFailure,
+)
+from .simulation_session import (
+    SimulationSessionError,
+    SimulationSessionState,
+    SimulationSessionSnapshot,
+    SimulationSessionService,
 )
 from .solver_provider import (
     SOLVER_PROVIDER_CONTRACT_VERSION,
@@ -45,6 +65,10 @@ from .configuration_review import ConfigurationReviewRecord
 from .bootstrap import create_application, recover_application
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
 from .control_cycle import ControlCycleResult, ControlCycleService, ControlDiagnostic
+from .control_diagnostic_navigation import (
+    ControlDiagnosticNavigationResolution,
+    resolve_control_diagnostic_navigation,
+)
 from .control_dispatch import (
     ControlCommandDispatcher,
     ControlCommandTranslator,
@@ -61,6 +85,12 @@ from .control_signal_mapping import (
     ControlSignalSource,
 )
 from .protection_execution_audit import ProtectionExecutionAuditRecord, ProtectionExecutionAuditStore
+from .protection_runtime_state import ProtectionRuntimeDispositionAuthorization, protection_runtime_snapshot_set_digest
+from .protection_operator_authorization import ProtectionOperatorAuthorizationProvider
+from .protection_operator_audit import (
+    ProtectionOperatorAuthorizationAuditSink,
+    ProtectionOperatorAuthorizationAuditStore,
+)
 from .protection_execution import (
     PostconditionStatus,
     ProtectionElementCycleOutcome,
@@ -116,7 +146,8 @@ from .read_service import (
     StudyResultNumericDeltaReadModel,
 )
 from .revision import ProjectRevision
-from .study import StudyCaseDefinition, StudyRequest, StudyResult
+from .study import StudyCaseDefinition, StudyExecutionManifest, StudyRequest, StudyResult
+from .study_solver_runtime import StudySolverComposition, StudySolverScope
 from .transient_playback import (
     TransientPlaybackFrame,
     TransientPlaybackSignalSample,
@@ -150,6 +181,16 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "CTTransientModelApplicationService",
+    "SimulationSessionError",
+    "SimulationSessionState",
+    "SimulationSessionSnapshot",
+    "SimulationSessionService",
+    "SolverMeasurementBinding",
+    "SolverMeasurementResultAttestation",
+    "AuthorizedSolverMeasurementResult",
+    "MeasurementSamplePublication",
+    "MeasurementFrameNotificationFailure",
     "PowerFlowExchangeCompositionError",
     "build_initial_electrical_exchange_frame",
     "TERMINAL_CURRENT_INJECTION_CHANNEL",
@@ -184,6 +225,8 @@ __all__ = [
     "create_application",
     "recover_application",
     "ControlDiagnostic",
+    "ControlDiagnosticNavigationResolution",
+    "resolve_control_diagnostic_navigation",
     "ControlCycleResult",
     "ControlCycleService",
     "DynamicControlCycleResult",
@@ -245,6 +288,9 @@ __all__ = [
     "StudyResultNumericDeltaReadModel",
     "StudyReadService",
     "StudyCaseDefinition",
+    "StudyExecutionManifest",
+    "StudySolverComposition",
+    "StudySolverScope",
     "StudyRequest",
     "StudyResult",
     "TransientPlaybackFrame",

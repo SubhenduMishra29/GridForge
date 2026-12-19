@@ -10,7 +10,7 @@ from uuid import uuid4
 import logging
 from typing import Any
 
-from core.application.errors import ExecutionError
+from core.application.errors import ApplicationError, ExecutionError
 from core.application.draft.diagnostics import DraftNetworkValidationError, DraftValidationDiagnostic
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
@@ -37,6 +37,7 @@ from .properties_panel import PropertiesPanel
 from .engineering_parameter_editor import EngineeringParameterEditor
 from .transformer_configuration_editor import TransformerConfigurationEditor
 from .ct_secondary_channel_editor import CTSecondaryChannelEditor
+from .ct_transient_model_editor import CTTransientModelEditor
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
 from .study_cases_panel import StudyCasesPanelWidget
 from ui.phase_domain.phase_domain_conductor_panel import PhaseDomainConductorPanel
@@ -65,10 +66,39 @@ class ProjectPanelWidget(QWidget):
         self._tree.itemSelectionChanged.connect(self._on_tree_selection)
 
     def bind_selection_manager(self, selection_manager: Any) -> None:
-        if selection_manager is None or not callable(getattr(selection_manager, "select_single", None)):
-            raise TypeError("selection_manager must provide select_single().")
+        if (
+            selection_manager is None
+            or not callable(getattr(selection_manager, "select_single", None))
+            or not callable(getattr(selection_manager, "get_selected_ids", None))
+        ):
+            raise TypeError("selection_manager must provide select_single() and get_selected_ids().")
+        signal = getattr(selection_manager, "selection_changed", None)
+        connect = getattr(signal, "connect", None)
+        if not callable(connect):
+            raise TypeError("selection_manager must expose selection_changed.connect().")
+        if self._selection_manager is selection_manager:
+            return
+        self.unbind_selection_manager()
+        connect(self._on_canonical_selection)
         self._selection_manager = selection_manager
-        selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._on_canonical_selection(selection_manager.get_selected_ids())
+
+    def unbind_selection_manager(self) -> None:
+        """Detach the Project Explorer from a replaced/disposed selection authority."""
+        manager = self._selection_manager
+        signal = getattr(manager, "selection_changed", None) if manager is not None else None
+        disconnect = getattr(signal, "disconnect", None)
+        if callable(disconnect):
+            try:
+                disconnect(self._on_canonical_selection)
+            except (RuntimeError, TypeError):
+                pass
+        self._selection_manager = None
+        self._updating_selection = True
+        try:
+            self._tree.clearSelection()
+        finally:
+            self._updating_selection = False
 
     @property
     def hierarchy(self) -> Any | None:
@@ -89,8 +119,21 @@ class ProjectPanelWidget(QWidget):
         if not items:
             return
         object_id = items[0].data(0, 32)
-        if object_id:
-            self._selection_manager.select_single(str(object_id))
+        if isinstance(object_id, str) and object_id.strip():
+            # Explorer equipment identities are Core equipment IDs. Store them
+            # in the SLD NODE domain so the canvas resolves the matching
+            # presentation node by equipment_id, while the projection
+            # coordinator still reads the same flattened Core identity.
+            node_domain = getattr(self._selection_manager, "NODE", "node")
+            self._selection_manager.select_single(object_id, domain=node_domain)
+            return
+        # Group, project, document and workspace rows are navigation labels,
+        # not selectable engineering identities. Restore the canonical tree
+        # highlight rather than leaving a visual selection that disagrees with
+        # the Canvas/Inspector selection authority.
+        getter = getattr(self._selection_manager, "get_selected_ids", None)
+        if callable(getter):
+            self._on_canonical_selection(getter())
 
     def _on_canonical_selection(self, ids: object) -> None:
         selected = {str(value) for value in (ids or ())}
@@ -114,16 +157,18 @@ class ProjectPanelWidget(QWidget):
             return
         project = self._hierarchy.get("project") or {}
         root = QTreeWidgetItem([str(project.get("name") or "Project")])
-        root.setData(0, 32, str(project.get("id") or ""))
+        root.setFlags(root.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         self._tree.addTopLevelItem(root)
 
         network = QTreeWidgetItem(["Network Elements"])
+        network.setFlags(network.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         root.addChild(network)
         grouped: dict[str, list[dict[str, Any]]] = {}
         for element in self._hierarchy.get("network_elements") or ():
             grouped.setdefault(str(element.get("type") or "Other"), []).append(element)
         for element_type, elements in sorted(grouped.items()):
             group = QTreeWidgetItem([element_type.title()])
+            group.setFlags(group.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             network.addChild(group)
             for element in elements:
                 item = QTreeWidgetItem([str(element.get("name") or element.get("id"))])
@@ -131,18 +176,24 @@ class ProjectPanelWidget(QWidget):
                 group.addChild(item)
 
         documents_node = QTreeWidgetItem(["Documents"])
+        documents_node.setFlags(documents_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         root.addChild(documents_node)
         for document in project.get("documents") or ():
             if isinstance(document, dict):
-                documents_node.addChild(QTreeWidgetItem([
+                document_item = QTreeWidgetItem([
                     str(document.get("name") or document.get("type") or "Document")
-                ]))
+                ])
+                document_item.setFlags(document_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+                documents_node.addChild(document_item)
 
         studies = QTreeWidgetItem(["Study Cases"])
+        studies.setFlags(studies.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         root.addChild(studies)
         workspace_id = self._hierarchy.get("workspace_id")
         if workspace_id:
-            studies.addChild(QTreeWidgetItem([f"Workspace: {workspace_id}"]))
+            workspace_item = QTreeWidgetItem([f"Workspace: {workspace_id}"])
+            workspace_item.setFlags(workspace_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+            studies.addChild(workspace_item)
 
         root.setExpanded(True)
         network.setExpanded(True)
@@ -364,6 +415,7 @@ class PropertiesPanelWidget(QWidget):
         self._engineering_editor: EngineeringParameterEditor | None = None
         self._transformer_configuration_editor = TransformerConfigurationEditor(self)
         self._ct_secondary_channel_editor = CTSecondaryChannelEditor(self)
+        self._ct_transient_model_editor = CTTransientModelEditor(self)
         self._voltage_transformer_secondary_circuit_panel = VoltageTransformerSecondaryCircuitPanel(self)
         self._phase_domain_conductor_panel = PhaseDomainConductorPanel(self)
         self._application: Any | None = None
@@ -375,6 +427,7 @@ class PropertiesPanelWidget(QWidget):
         self._creation_context: CreationContext | None = None
         self._creation_mode = False
         self._creation_controller: Any | None = None
+        self._configuration_signal_bindings: list[tuple[Any, Callable[..., Any]]] = []
         self._apply_changes_connected = True
         self._place_draft_connected = False
         self._commit_network_button: QPushButton | None = None
@@ -408,6 +461,7 @@ class PropertiesPanelWidget(QWidget):
         single_layout.addLayout(self._form_layout)
         single_layout.addWidget(self._transformer_configuration_editor)
         single_layout.addWidget(self._ct_secondary_channel_editor)
+        single_layout.addWidget(self._ct_transient_model_editor)
         single_layout.addWidget(self._voltage_transformer_secondary_circuit_panel)
         single_layout.addWidget(self._phase_domain_conductor_panel)
         self._annotation_layout = QFormLayout()
@@ -509,10 +563,13 @@ class PropertiesPanelWidget(QWidget):
             QWidget.setTabOrder(previous, current)
 
     def bind_configuration_runtime(self, application: Any, creation_context: CreationContext | None = None, controller: Any | None = None) -> None:
+        if self._application is not None or self._creation_controller is not None or self._configuration_signal_bindings:
+            self.unbind_configuration_runtime()
         self._application = application
         self._engineering_editor = EngineeringParameterEditor(application)
         self._transformer_configuration_editor.bind_application(application)
         self._ct_secondary_channel_editor.bind_application(application)
+        self._ct_transient_model_editor.bind_application(application)
         self._ct_secondary_channel_editor.set_target(self.logical_panel.target)
         self._voltage_transformer_secondary_circuit_panel.bind_application(application)
         self._phase_domain_conductor_panel.bind_application(application)
@@ -520,14 +577,55 @@ class PropertiesPanelWidget(QWidget):
         self._creation_context = creation_context
         self._creation_controller = controller
         if controller is not None:
-            signal = getattr(controller, "tool_changed", None)
-            connect = getattr(signal, "connect", None)
-            if callable(connect):
-                connect(self._on_tool_changed)
-            state_signal = getattr(controller, "state_changed", None)
-            state_connect = getattr(state_signal, "connect", None)
-            if callable(state_connect):
-                state_connect(self._refresh_commit_network_action)
+            for signal_name, callback in (
+                ("tool_changed", self._on_tool_changed),
+                ("state_changed", self._refresh_commit_network_action),
+            ):
+                signal = getattr(controller, signal_name, None)
+                connect = getattr(signal, "connect", None)
+                if callable(connect):
+                    connect(callback)
+                    self._configuration_signal_bindings.append((signal, callback))
+        self._refresh_commit_network_action()
+
+    def unbind_configuration_runtime(self) -> None:
+        """Disconnect runtime observers before the Properties panel is detached."""
+        failures: list[BaseException] = []
+        remaining_bindings: list[tuple[Any, Callable[..., Any]]] = []
+        for signal, callback in reversed(self._configuration_signal_bindings):
+            disconnect = getattr(signal, "disconnect", None)
+            if not callable(disconnect):
+                remaining_bindings.append((signal, callback))
+                continue
+            try:
+                disconnect(callback)
+            except (RuntimeError, TypeError):
+                # Already disconnected is the idempotent teardown case.
+                pass
+            except BaseException as exc:
+                failures.append(exc)
+                remaining_bindings.append((signal, callback))
+        self._configuration_signal_bindings = list(reversed(remaining_bindings))
+
+        for editor in (
+            self._ct_secondary_channel_editor,
+            self._voltage_transformer_secondary_circuit_panel,
+        ):
+            try:
+                editor.unbind_application()
+            except BaseException as exc:
+                failures.append(exc)
+        try:
+            self._ct_transient_model_editor.dispose()
+        except BaseException as exc:
+            failures.append(exc)
+        if failures:
+            raise BaseExceptionGroup("Properties panel runtime observer teardown failed.", failures)
+
+        self._engineering_editor = None
+        self._application = None
+        self._creation_context = None
+        self._creation_controller = None
         self._refresh_commit_network_action()
 
     def bind_sld_annotation_runtime(self, *, controller: Any, selection_manager: Any) -> None:
@@ -555,6 +653,48 @@ class PropertiesPanelWidget(QWidget):
             str(value) for value in selection_manager.get_selected_ids()
         )
         self._refresh_sld_annotation_controls()
+
+    def _activate_terminal_wire_reconnect(self, connection_id: str) -> None:
+        """Focus a committed or draft Simple Wire, then arm canonical reconnect."""
+        controller = self._creation_controller
+        set_tool = getattr(controller, "set_tool", None)
+        manager_getter = getattr(controller, "get_tool_manager", None)
+        if not callable(set_tool) or not callable(manager_getter):
+            if self._validation_label is not None:
+                self._validation_label.setText(
+                    "Reconnect unavailable: the SLD Select Tool is not bound to this Inspector."
+                )
+            return
+        try:
+            set_tool("select", cancel_active_creation=True)
+            manager = manager_getter()
+            get_tool = getattr(manager, "get_tool", None)
+            select_tool = get_tool("select") if callable(get_tool) else None
+            focus_wire = getattr(select_tool, "select_simple_wire_for_reconnect", None)
+            if not callable(focus_wire) or not focus_wire(connection_id):
+                if self._validation_label is not None:
+                    self._validation_label.setText(
+                        f"Reconnect unavailable: Simple Wire {connection_id} is not present "
+                        "in the active SLD projection, or its layer is locked."
+                    )
+                return
+            arm_reconnect = getattr(select_tool, "arm_selected_simple_wire_reconnect", None)
+            if not callable(arm_reconnect) or not arm_reconnect():
+                if self._validation_label is not None:
+                    self._validation_label.setText(
+                        f"Reconnect unavailable: {connection_id} could not be validated "
+                        "against the active Core/Draft network and document."
+                    )
+                return
+        except (RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Reconnect unavailable: {exc}")
+            return
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                f"Reconnect armed for {connection_id}. Choose S (source) or T (target), "
+                "then snap the replacement endpoint. Escape cancels; the opposite endpoint and route are preserved."
+            )
 
     def bind_instrumentation_wiring_navigator(self, navigator: Any) -> None:
         """Bind the host-composed, read-only cross-canvas instrumentation navigator."""
@@ -768,7 +908,7 @@ class PropertiesPanelWidget(QWidget):
 
     def bind_diagnostic_locator(
         self,
-        locator: Callable[[Any, str], bool] | None,
+        locator: Callable[[Any, str], Any] | None,
     ) -> None:
         """Bind a presentation-only callback that centers the canvas on a selected diagnostic target."""
         if locator is not None and not callable(locator):
@@ -2029,7 +2169,27 @@ class PropertiesPanelWidget(QWidget):
             result = self._engineering_editor.submit_batch_per_target(
                 self._batch_targets, tuple(changes_by_target)
             )
-        except (ExecutionError, RuntimeError, TypeError, ValueError, KeyError, OverflowError) as exc:
+        except ApplicationError as exc:
+            if self._batch_status_label is not None:
+                details = dict(exc.details or {})
+                equipment_id = details.get("equipment_id") or details.get("object_id")
+                parameter_ids = tuple(details.get("parameter_ids", ()))
+                parameter_id = details.get("parameter_id")
+                identity = f" for {equipment_id}" if equipment_id else ""
+                field = (
+                    f" / {parameter_id}"
+                    if parameter_id
+                    else (
+                        " / " + ", ".join(str(value) for value in parameter_ids)
+                        if parameter_ids else ""
+                    )
+                )
+                self._batch_status_label.setText(
+                    f"Batch update rejected; no changes committed "
+                    f"[{exc.code}]{identity}{field}: {exc.message}"
+                )
+            return
+        except (RuntimeError, TypeError, ValueError, KeyError, OverflowError) as exc:
             if self._batch_status_label is not None:
                 detail = getattr(exc, "cause", None) or getattr(exc, "__cause__", None) or exc
                 self._batch_status_label.setText(
@@ -2082,6 +2242,7 @@ class PropertiesPanelWidget(QWidget):
     def _render_projection(self, target: ProjectionState | None) -> None:
         self._transformer_configuration_editor.set_target(target)
         self._ct_secondary_channel_editor.set_target(target)
+        self._ct_transient_model_editor.set_target(target)
         self._voltage_transformer_secondary_circuit_panel.set_target(target)
         self._clear_parameter_controls()
         if target is None:
@@ -2106,7 +2267,7 @@ class PropertiesPanelWidget(QWidget):
         assert self._form_layout is not None
         self._form_layout.addRow(QLabel("Identity", self), QLabel(str(target.object_id), self))
         self._form_layout.addRow(QLabel("Type", self), QLabel(str(target.display_type), self))
-        if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
+        if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}:
             status_text = "Read-only canonical inventory"
         else:
             status_text = "Draft" if target.identity_kind == "draft" else str(target.status or "Unknown")
@@ -2138,7 +2299,10 @@ class PropertiesPanelWidget(QWidget):
                 ("Phase ID", target.attributes.get("phase_id")),
                 ("Conductor", target.attributes.get("conductor")),
                 ("Conductor ID", target.attributes.get("conductor_id")),
-                ("Attached endpoint", target.attributes.get("endpoint_id")),
+                ("Connectivity reference status", target.attributes.get("connectivity_reference_status")),
+                ("Canonical endpoint ID", target.attributes.get("endpoint_id")),
+                ("Inventory endpoint ID", target.attributes.get("inventory_endpoint_id")),
+                ("Connectivity endpoint IDs", target.attributes.get("connectivity_endpoint_ids")),
             )
         elif target.identity_kind == "draft_terminal":
             terminal_details = (
@@ -2146,6 +2310,7 @@ class PropertiesPanelWidget(QWidget):
                 ("Equipment type", target.attributes.get("equipment_type")),
                 ("Terminal role", target.attributes.get("terminal_role")),
                 ("Draft terminal reference", target.attributes.get("draft_terminal_reference")),
+                ("Draft connection count", target.attributes.get("connection_count")),
             )
         elif target.identity_kind == "draft_bus_attachment":
             terminal_details = (
@@ -2173,6 +2338,100 @@ class PropertiesPanelWidget(QWidget):
                 )
         if target.connectivity_refs:
             self._form_layout.addRow(QLabel("Connections", self), QLabel(", ".join(map(str, target.connectivity_refs)), self))
+        if target.identity_kind in {"equipment_terminal", "draft_terminal"}:
+            connection_references = tuple(target.attributes.get("connection_references", ()))
+            if connection_references:
+                self._form_layout.addRow(QLabel("Terminal Connections", self), QLabel("", self))
+                for reference in connection_references:
+                    if not isinstance(reference, Mapping):
+                        continue
+                    connection_id = str(reference.get("connection_id") or "Unidentified connection")
+                    connection_kind = str(reference.get("connection_kind") or "Connection")
+                    peer_label = str(reference.get("peer_label") or "Unresolved peer endpoint")
+                    integrity = str(reference.get("integrity_status") or "unknown")
+                    detail = QLabel(
+                        f"{connection_kind} · {connection_id} → {peer_label} · {integrity.replace('_', ' ')}",
+                        self,
+                    )
+                    detail.setWordWrap(True)
+                    detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                    if integrity not in {"valid", "draft"}:
+                        detail.setProperty("role", "validationError")
+                    self._form_layout.addRow(QLabel("Connection", self), detail)
+                    normalized_kind = connection_kind.strip().upper().replace("-", "_")
+                    is_draft_simple_wire = (
+                        target.identity_kind == "draft_terminal"
+                        and integrity == "draft"
+                        and normalized_kind == "SIMPLE_WIRE"
+                    )
+                    is_committed_simple_wire = (
+                        target.identity_kind == "equipment_terminal"
+                        and integrity == "valid"
+                        and normalized_kind == "SIMPLE_WIRE"
+                    )
+                    if (
+                        (is_draft_simple_wire or is_committed_simple_wire)
+                        and connection_id != "Unidentified connection"
+                    ):
+                        reconnect_button = QPushButton(
+                            f"Reconnect {connection_id}…", self
+                        )
+                        reconnect_button.setToolTip(
+                            "Activate Select Tool and arm the canonical Simple Wire reconnect. "
+                            "Choose S or T, then snap the replacement electrical terminal; Escape cancels."
+                        )
+                        reconnect_button.clicked.connect(
+                            lambda checked=False, selected_id=connection_id:
+                                self._activate_terminal_wire_reconnect(selected_id)
+                        )
+                        self._form_layout.addRow(QLabel("Wire action", self), reconnect_button)
+            connection_diagnostics = tuple(target.attributes.get("connection_diagnostics", ()))
+            if connection_diagnostics:
+                self._form_layout.addRow(
+                    QLabel("Connection Integrity", self),
+                    QLabel(f"{len(connection_diagnostics)} issue(s) require correction.", self),
+                )
+                for diagnostic in connection_diagnostics:
+                    detail = QLabel(str(diagnostic), self)
+                    detail.setWordWrap(True)
+                    detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                    detail.setProperty("role", "validationError")
+                    self._form_layout.addRow(QLabel("Integrity issue", self), detail)
+        association_sections = (
+            ("Measurement Channels", "measurement_channels"),
+            ("Protection Functions", "protection_functions"),
+            ("Protection Measurement Bindings", "protection_measurement_bindings"),
+        )
+        for section_label, attribute_key in association_sections:
+            records = tuple(target.attributes.get(attribute_key, ()))
+            if not records:
+                continue
+            self._form_layout.addRow(QLabel(section_label, self), QLabel("", self))
+            for record in records:
+                if isinstance(record, Mapping):
+                    detail = " · ".join(
+                        f"{key}: {value}"
+                        for key, value in record.items()
+                        if value not in (None, "", (), {})
+                    )
+                else:
+                    detail = str(record)
+                row = QLabel(detail, self)
+                row.setWordWrap(True)
+                row.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                self._form_layout.addRow(QLabel("", self), row)
+        association_diagnostics = tuple(target.attributes.get("association_diagnostics", ()))
+        if association_diagnostics:
+            self._form_layout.addRow(
+                QLabel("Association Integrity", self),
+                QLabel(f"{len(association_diagnostics)} issue(s) require correction.", self),
+            )
+            for diagnostic in association_diagnostics:
+                row = QLabel(str(diagnostic), self)
+                row.setWordWrap(True)
+                row.setProperty("role", "validationError")
+                row.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                self._form_layout.addRow(QLabel("Configuration issue", self), row)
         if target.identity_kind not in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
             unavailable_count = sum(not item.inspectable for item in target.engineering_parameters)
             self._form_layout.addRow(QLabel("Engineering Parameters", self), QLabel(
@@ -2180,11 +2439,24 @@ class PropertiesPanelWidget(QWidget):
                 f"{unavailable_count} unavailable in the committed read model. Core validation remains authoritative.",
                 self,
             ))
+            # Group the existing Application-projected parameter snapshot by
+            # its declared coupling group. This is presentation-only: preserve
+            # every parameter and its order within the group; Application/Core
+            # remain authoritative for validation and atomic edit semantics.
+            parameter_groups: dict[str, list[EngineeringParameterState]] = {}
             for parameter in target.engineering_parameters:
-                control = self._create_parameter_control(parameter)
-                self._parameter_controls[parameter.parameter_id] = control
-                assert self._form_layout is not None
-                self._form_layout.addRow(self._parameter_label(parameter), control)
+                group_key = str(parameter.coupling_group or "general").strip() or "general"
+                parameter_groups.setdefault(group_key, []).append(parameter)
+            for group_key, parameters in parameter_groups.items():
+                group_title = group_key.replace("_", " ").replace(".", " / ").title()
+                group_heading = QLabel(group_title, self)
+                group_heading.setObjectName("InspectorParameterGroupHeading")
+                group_heading.setProperty("role", "sectionTitle")
+                self._form_layout.addRow(group_heading)
+                for parameter in parameters:
+                    control = self._create_parameter_control(parameter)
+                    self._parameter_controls[parameter.parameter_id] = control
+                    self._form_layout.addRow(self._parameter_label(parameter), control)
         if self._validation_label is not None:
             if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}:
                 self._validation_label.setText(
@@ -2217,7 +2489,7 @@ class PropertiesPanelWidget(QWidget):
             self._apply_button.setProperty("role", "primaryAction")
             self._apply_button.setEnabled(
                 not terminal_read_only
-                and any(item.editable and not item.derived for item in target.engineering_parameters)
+                and self._has_applicable_parameter_edits(target.engineering_parameters)
             )
         self._refresh_inspector_tab_order()
 
@@ -2368,18 +2640,25 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText("SLD selection navigation is not currently bound.")
                 self._validation_label.setProperty("role", "validationError")
             return
-        select(identity, domain=domain)
+        selection_identity, selection_domain = identity, domain
         locator = getattr(self, "_diagnostic_locator", None)
         if callable(locator):
             try:
-                located = bool(locator(identity, domain))
+                resolved = locator(identity, domain)
             except (RuntimeError, TypeError, ValueError):
-                located = False
-            if not located and self._validation_label is not None:
-                self._validation_label.setText(
-                    "The object was selected, but its SLD presentation is not visible or no longer realized. Check its layer or refresh the canvas."
-                )
-                self._validation_label.setProperty("role", "validationInfo")
+                resolved = False
+            if resolved is False or resolved is None:
+                if self._validation_label is not None:
+                    self._validation_label.setText(
+                        "The diagnostic target is not visible or is no longer realized. Check its layer or refresh the canvas."
+                    )
+                    self._validation_label.setProperty("role", "validationInfo")
+                return
+            if isinstance(resolved, tuple):
+                if len(resolved) != 2 or resolved[0] is None or not isinstance(resolved[1], str) or not resolved[1].strip():
+                    return
+                selection_identity, selection_domain = resolved
+        select(selection_identity, domain=selection_domain)
 
     def _refresh_commit_network_action(self, *args: Any) -> None:
         del args
@@ -2487,7 +2766,6 @@ class PropertiesPanelWidget(QWidget):
         try:
             result = future.result()
         except ExecutionError as exc:
-            self._abort_async_commit()
             cause = exc.cause or exc.__cause__
             reason = str(cause).strip() if cause is not None else ""
             normalized_reason = reason.lower()
@@ -2518,7 +2796,6 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText(message)
                 self._validation_label.setProperty("role", "validationError")
         except (RuntimeError, TypeError, ValueError) as exc:
-            self._abort_async_commit()
             diagnostics = getattr(exc, "diagnostics", ())
             if diagnostics:
                 self._last_commit_diagnostics = tuple(diagnostics)
@@ -2527,7 +2804,6 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText(str(exc))
                 self._validation_label.setProperty("role", "validationError")
         except BaseException as exc:
-            self._abort_async_commit()
             logging.getLogger(__name__).exception("DraftNetwork background commit failed")
             if self._validation_label is not None:
                 self._validation_label.setText(f"Network commit failed: {exc}")
@@ -2545,7 +2821,18 @@ class PropertiesPanelWidget(QWidget):
                         self._validation_label.setText(f"Network committed, but UI refresh failed: {exc}")
                         self._validation_label.setProperty("role", "validationError")
                     return
-            if self._validation_label is not None:
+            if not bool(getattr(result, "success", False)):
+                diagnostics = getattr(result, "diagnostics", ())
+                if diagnostics:
+                    self._last_commit_diagnostics = tuple(diagnostics)
+                    self._show_commit_diagnostics(self._last_commit_diagnostics)
+                if self._validation_label is not None:
+                    message = str(getattr(result, "message", "") or "").strip()
+                    self._validation_label.setText(
+                        message or "Network commit failed. Review the diagnostics and correct the draft."
+                    )
+                    self._validation_label.setProperty("role", "validationError")
+            elif self._validation_label is not None:
                 self._validation_label.setText(
                     getattr(result, "message", "Network commit completed.")
                 )
@@ -2567,6 +2854,7 @@ class PropertiesPanelWidget(QWidget):
     def _render_creation_draft(self, draft: CreationDraft) -> None:
         self._transformer_configuration_editor.set_target(None)
         self._ct_secondary_channel_editor.set_target(None)
+        self._ct_transient_model_editor.set_target(None)
         self._voltage_transformer_secondary_circuit_panel.set_target(None)
         self._clear_parameter_controls()
         assert self._form_layout is not None
@@ -2766,6 +3054,14 @@ class PropertiesPanelWidget(QWidget):
         control.setToolTip(tooltip)
         return control
 
+    @staticmethod
+    def _has_applicable_parameter_edits(parameters: Any) -> bool:
+        """Return whether at least one parameter can be edited from this read model."""
+        return any(
+            item.editable and item.inspectable and not item.derived
+            for item in parameters
+        )
+
     def _parameter_label(self, parameter: EngineeringParameterState) -> QLabel:
         suffix: list[str] = []
         if parameter.unit:
@@ -2851,32 +3147,114 @@ class PropertiesPanelWidget(QWidget):
         try:
             intent = self._engineering_editor.intent_from_projection(target, changes)
             result = self._engineering_editor.submit(intent)
+        except ApplicationError as exc:
+            # Projection rendering resets transient feedback, so render first
+            # and then restore the authoritative diagnostic and safe retry input.
+            self._render_projection(self.logical_panel.target)
+            self._present_application_error(exc, submitted_target=target)
+            self._restore_rejected_parameter_values(target, changes)
+            return
         except (RuntimeError, TypeError, ValueError) as exc:
+            self._render_projection(self.logical_panel.target)
             if self._validation_label is not None:
                 self._validation_label.setText(f"Engineering update rejected: {exc}")
-            # Rebuild from the panel's current projection, not the target
-            # captured before submission: selection may have changed while the
-            # Application command was being handled.
-            self._render_projection(self.logical_panel.target)
+                self._validation_label.setProperty("role", "validationError")
+            self._restore_rejected_parameter_values(target, changes)
             return
 
         if not getattr(result, "success", False):
             message = getattr(result, "message", None) or "Engineering update was rejected."
+            # Failed commands must not be presented as successful mutations.
+            self._render_projection(self.logical_panel.target)
             if self._validation_label is not None:
                 self._validation_label.setText(f"Engineering update rejected: {message}")
-            # The command failed, so DraftChanged is not authoritative evidence
-            # of a mutation. Restore the currently selected projection; never
-            # resurrect a previous target after a selection transition.
-            self._render_projection(self.logical_panel.target)
+                self._validation_label.setProperty("role", "validationError")
+            self._restore_rejected_parameter_values(target, changes)
             return
 
+        self._complete_apply_success(target)
+
+    def _restore_rejected_parameter_values(
+        self, submitted_target: Any, attempted_values: Mapping[str, Any]
+    ) -> None:
+        """Keep rejected edits visible only on the same still-selected target.
+
+        The committed projection remains authoritative; these values are an
+        explicitly uncommitted retry buffer in the Inspector, not model state.
+        """
+        if self.logical_panel.target is not submitted_target:
+            return
+        for parameter_id, value in attempted_values.items():
+            parameter = self._parameter_states.get(parameter_id)
+            control = self._parameter_controls.get(parameter_id)
+            if (
+                parameter is None or control is None
+                or not parameter.editable or parameter.derived or not parameter.inspectable
+            ):
+                continue
+            if isinstance(control, QLineEdit):
+                control.setText("" if value is None else str(value))
+            elif isinstance(control, QCheckBox):
+                control.setChecked(bool(value))
+            elif isinstance(control, QComboBox):
+                index = control.findText(str(value)) if value is not None else -1
+                control.setCurrentIndex(index)
+
+    def _present_application_error(
+        self, error: ApplicationError, *, submitted_target: Any | None = None
+    ) -> None:
+        """Show a stable Application diagnostic and associate explicit field identity."""
+        code = str(error.code).strip()
+        category = str(error.category).strip()
+        message = str(error.message).strip()
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                f"Engineering update rejected [{code}] ({category}): {message}"
+            )
+            self._validation_label.setProperty("role", "validationError")
+        self._associate_application_error_field(error, submitted_target=submitted_target, message=message)
+
+    def _associate_application_error_field(
+        self, error: ApplicationError, *, submitted_target: Any | None, message: str
+    ) -> bool:
+        """Highlight a field only when structured identity matches the live Inspector.
+
+        Details may identify equipment via equipment_id/object_id and a field via
+        parameter_id. Never parse message text or infer a selection target.
+        """
+        details = error.details
+        if not isinstance(details, Mapping) or submitted_target is None:
+            return False
+        if self.logical_panel.target is not submitted_target:
+            return False
+        equipment_id = details.get("equipment_id") or details.get("object_id")
+        parameter_id = details.get("parameter_id")
+        if not isinstance(parameter_id, str) or not parameter_id.strip():
+            return False
+        if equipment_id is not None and str(equipment_id) != str(submitted_target.object_id):
+            return False
+        parameter = self._parameter_states.get(parameter_id)
+        control = self._parameter_controls.get(parameter_id)
+        if parameter is None or control is None or not parameter.inspectable or parameter.derived or not parameter.editable:
+            return False
+        control.setProperty("role", "validationError")
+        control.setToolTip(f"{self._parameter_tooltip(parameter)} {message}")
+        control.setFocus()
+        return True
+
+    def _complete_apply_success(self, submitted_target: Any) -> None:
+        """Finalize Apply only while the Inspector still displays its submitted target.
+
+        Application command execution may synchronously publish an event that
+        replaces the Inspector projection. In that case the newly rendered
+        target owns its controls and status; the completed command must not
+        disable or overwrite that newer selection.
+        """
+        if self.logical_panel.target is not submitted_target:
+            return
         if self._apply_button is not None:
             self._apply_button.setEnabled(False)
         if self._validation_label is not None:
-            # Application events are published synchronously by execute(); the
-            # projection coordinator may already have refreshed this panel.
-            # Do not overwrite that completed refresh with a misleading
-            # "waiting" status after control returns from the command path.
             self._validation_label.setText("Engineering update accepted.")
 
 
@@ -2950,6 +3328,7 @@ __all__ = [
     "PropertiesPanelWidget",
     "TransformerConfigurationEditor",
     "CTSecondaryChannelEditor",
+    "CTTransientModelEditor",
     "VoltageTransformerSecondaryCircuitPanel",
     "ElementListPanelWidget",
     "MessagesPanelWidget",

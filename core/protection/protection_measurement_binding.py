@@ -9,7 +9,7 @@ or equipment mutation.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import isfinite
 from types import MappingProxyType
 from typing import Any, Mapping
@@ -241,6 +241,53 @@ class ProtectionMeasurementBinding:
             instrument_primary_side=data.get("instrument_primary_side"),
             instrument_primary_component_fingerprint=data.get("instrument_primary_component_fingerprint"),
         )
+
+    def with_commissioning(self, record: Any) -> "ProtectionMeasurementBinding":
+        """Return a new persisted binding carrying explicit commissioning evidence."""
+        from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+        if not isinstance(record, ProtectionInstrumentCommissioning):
+            raise TypeError("record must be ProtectionInstrumentCommissioning.")
+        if not record.is_qualified:
+            raise ValueError("Legacy-unqualified schema-v1 evidence cannot replace or validate commissioning.")
+        if (
+            record.binding_id != self.binding_id
+            or record.instrument_id != self.instrument_id
+            or record.channel_id != self.channel_id
+            or record.ratio != self.instrument_ratio
+        ):
+            raise ValueError("Commissioning record identity/ratio does not match this measurement binding.")
+        metadata = dict(self.metadata)
+        previous = metadata.get("instrument_commissioning")
+        if previous is not None:
+            history = list(metadata.get("instrument_commissioning_history", ()))
+            if not isinstance(previous, Mapping):
+                raise TypeError("Persisted commissioning evidence must be a mapping.")
+            history.append(dict(previous))
+            metadata["instrument_commissioning_history"] = history
+        metadata["instrument_commissioning"] = record.to_dict()
+        metadata["instrument_commissioning_status"] = record.qualification_status
+        return replace(self, metadata=metadata)
+
+    @property
+    def commissioning_record(self):
+        """Restore optional versioned commissioning evidence from persisted metadata."""
+        raw = self.metadata.get("instrument_commissioning")
+        if raw is None:
+            return None
+        from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+        return ProtectionInstrumentCommissioning.from_dict(raw)
+
+    @property
+    def commissioning_status(self) -> str:
+        record = self.commissioning_record
+        return "NOT COMMISSIONED" if record is None else record.qualification_status
+
+    @property
+    def commissioning_history(self) -> tuple[Mapping[str, Any], ...]:
+        history = self.metadata.get("instrument_commissioning_history", ())
+        if not isinstance(history, (tuple, list)) or any(not isinstance(item, Mapping) for item in history):
+            raise ValueError("Persisted commissioning history must be a sequence of mappings.")
+        return tuple(MappingProxyType(dict(item)) for item in history)
 
     def correlation_key(self) -> tuple[str, str, str, str, str]:
         """Return the stable correlation identity for result mapping."""

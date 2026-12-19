@@ -12,6 +12,7 @@ mutates Core equipment or MeasurementChannel objects directly.
 from __future__ import annotations
 
 from typing import Any
+from threading import get_ident
 from weakref import ref
 
 from core.application.errors import ExecutionError
@@ -32,15 +33,24 @@ from ui.core.qt import (
     QPushButton,
     QVBoxLayout,
     QWidget,
+    Qt,
+    Signal,
 )
 
 
 class CTSecondaryChannelEditor(QGroupBox):
     """Create, inspect, update and delete channels for one selected CT."""
 
+    _queued_measurement_event = Signal(object)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("CT Secondary Measurement Channels", parent)
         self.setObjectName("CTSecondaryChannelEditor")
+        self._owner_thread_id = get_ident()
+        self._queued_measurement_event.connect(
+            self._apply_queued_measurement_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._application: Any | None = None
         self._target_id: str | None = None
         self._target_type: str | None = None
@@ -182,8 +192,39 @@ class CTSecondaryChannelEditor(QGroupBox):
         application.event_bus.subscribe(MeasurementChannelChanged, refresh_owner)
         self._refresh_channels()
 
+    def unbind_application(self) -> None:
+        """Release the exact Application event subscription owned by this editor."""
+        application = self._application
+        callback = self._event_callback
+        if application is not None and callback is not None:
+            event_bus = getattr(application, "event_bus", None)
+            unsubscribe = getattr(event_bus, "unsubscribe", None)
+            if not callable(unsubscribe):
+                raise RuntimeError("Application event bus does not expose unsubscribe().")
+            unsubscribe(MeasurementChannelChanged, callback)
+        self._event_callback = None
+        self._application = None
+
     def _on_measurement_channel_changed(self, event: MeasurementChannelChanged) -> None:
+        if get_ident() != self._owner_thread_id:
+            self._queued_measurement_event.emit(event)
+            return
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
+        project_id = getattr(context, "project_id", None)
+        generation = getattr(lifecycle, "activation_generation", None)
         payload = getattr(event, "payload", {})
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or generation < 1
+            or not callable(getattr(payload, "get", None))
+            or payload.get("project_id") != project_id
+            or payload.get("activation_generation") != generation
+        ):
+            return
         source_id = payload.get("source_id") if callable(getattr(payload, "get", None)) else None
         previous_source_id = payload.get("previous_source_id") if callable(getattr(payload, "get", None)) else None
         operation = payload.get("operation") if callable(getattr(payload, "get", None)) else None
@@ -196,6 +237,10 @@ class CTSecondaryChannelEditor(QGroupBox):
             )
         ):
             self._refresh_channels()
+
+    def _apply_queued_measurement_event(self, event: object) -> None:
+        if isinstance(event, MeasurementChannelChanged):
+            self._on_measurement_channel_changed(event)
 
     def set_target(self, projection: Any | None) -> None:
         """Show only for a committed CurrentTransformer projection."""

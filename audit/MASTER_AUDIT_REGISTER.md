@@ -150,8 +150,10 @@ The following `GF-INT` findings are the authoritative current-head batch entries
 | GF-INT-083 | Project loading restores Core network and persistent SLD presentation before project-state activation | PASS / CLOSED | CLOSED | `core/application/project_lifecycle.py`; `open_project()` loads and validates the project, deserializes persistent presentation, activates the Network, installs ProjectContext/presentation, then activates project state. | GF-INT-084; GF-INT-085; GF-MASTER-0031 |
 | GF-INT-084 | Persisted SLD state is restored rather than regenerated during project opening | PASS / CLOSED | CLOSED | `core/application/project_lifecycle.py`; persistent presentation is deserialized and installed when present rather than discarded and reconstructed. | GF-INT-075; GF-INT-083; GF-INT-085 |
 | GF-INT-085 | Project-state activation still requires end-to-end proof that restored SLD state is not overwritten during immediate reconciliation | MEDIUM/HIGH | OPEN | `core/application/project_lifecycle.py`; project-state activation callback and SLD synchronization path; required invariant is restore → bind → reconcile semantic projection → preserve user geometry. | GF-INT-072; GF-INT-076; GF-INT-077; GF-INT-083; GF-INT-084 |
-| GF-INT-086 | SLDDocument dirty state and SLDState local-view dirty state have unclear load semantics | MEDIUM | OPEN | `ui/sld/sld_controller.py`; `ui/sld/sld_document.py`; `ui/sld/sld_state.py`; `replace_document()` resets controller/local state without clearly establishing the authoritative clean baseline for the loaded SLDDocument. | GF-INT-074; GF-INT-083; GF-INT-084; persistence/load lifecycle |
-| GF-INT-087 | Remove-node command can implicitly remove multiple SLD connections | MEDIUM | OPEN | `ui/sld/sld_model.py`; `core/application/services/sld_service.py`; removing one node automatically removes all attached SLD connections while command payload contains only node ID. | GF-INT-079; GF-INT-080; GF-MASTER-0037 |
+| GF-INT-086 | SLDDocument dirty state and SLDState local-view dirty state have unclear load semantics | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | `ui/sld/sld_controller.py`; document replacement and ProjectLoaded reconciliation reset only transient `local_view_dirty`; replacement document `modified` state remains untouched and DocumentManager remains the persistent dirty authority. Source regressions cover replacement, document switch and failed replacement; not executed. | GF-INT-074; GF-INT-083; GF-INT-084; persistence/load lifecycle |
+| GF-INT-087 | Remove-node command can implicitly remove multiple SLD connections | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | `core/application/services/sld_service.py`; `ui/sld/sld_controller.py`; `core/application/bootstrap.py`; node removal now rejects any attached connection unless it is explicitly removed as a child in the same dependency-closed Application batch. Controller composes engineer-owned connection children; bootstrap preflight rejects omissions; Core-backed relationships remain Core/Application-owned. Source regressions added; not executed. | GF-INT-079; GF-INT-080; GF-MASTER-0037 |
+| GF-INT-088 | Explicit Bus attachment conductor inventory can be duplicated when the phase-domain graph derives connected branch paths | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | `core/network/phase_domain_conductor_network.py`; the SLD-derived graph now indexes explicit `BUS_CONDUCTOR` nodes by exact Bus ID, attachment ID and conductor role, then reuses that canonical node when branch construction reaches the same slot. Duplicate explicit claims for one attachment/role fail closed. Source regressions cover reuse and ambiguity; not executed. | SLD-42; physical conductor topology; GF-INT-087 |
+| GF-INT-089 | Semantic SLD selection deletion omits supported equipment types from dependency preflight, project history, revision classification, semantic events, runtime freshness and SLD reconciliation | HIGH | REMEDIATED — VERIFICATION DEFERRED | `core/application/bootstrap.py`; selection preflight resolves every typed `model.delete_*` command against the shared equipment-delete capability registry, includes all selected Core equipment in incident-wire dependency closure, and orders every supported delete after connection removal. `core/application/application.py` and `core/application/revision_service.py` distinguish Core model mutation from conductive-topology mutation, preserve project-scoped history, publish correct Network/Topology events, reconcile every deleted SLD node, advance instrumentation/relay freshness, and transactionally recompose Protection runtime for CT/PT/CVT/Relay deletion and history. Line/Cable retain branch-lead cleanup. Source regressions cover all registered equipment types, freshness classification, runtime recomposition, and connected-Bus delete/undo/redo; not executed. | SLD-43; equipment deletion capability registry; Protection runtime lifecycle; GF-INT-086 / GF-INT-087 |
 
 ## Batch 8/9 cross-reference register
 
@@ -164,6 +166,8 @@ The following `GF-INT` findings are the authoritative current-head batch entries
 - `GF-INT-085 ↔ GF-INT-077`
 - `GF-INT-086 ↔ persistence/load lifecycle`
 - `GF-INT-087 ↔ GF-INT-079 / GF-INT-080`
+- `GF-INT-088 ↔ SLD-42 / physical conductor topology`
+- `GF-INT-089 ↔ SLD-43 / typed equipment deletion / project revision tracking`
 
 Earlier relationships retained:
 
@@ -2000,3 +2004,54 @@ The `QEvent` dependency is imported through `ui.core.qt`, and `QEvent` is export
 Static inspection supports the pending-state checks, geometry guard, flag-clear ordering, editor show/resize retry path, nested-splitter event filter, Qt-boundary export, and retained targeted/maximize-restore sizing logic. This does not establish actual Qt event ordering or rendered visual results. Initial sizing after visibility, nested-splitter realization, preservation of user-adjusted positions, and maximize/restore behavior remain runtime verification criteria. UI Batch 1 is not declared fully closed until those criteria are verified separately.
 
 **Change boundary:** no production source changes were made for this register reconciliation.
+
+
+## 2026-12-18 — GF-MASTER-0123 Control diagnostic navigation identity and project-scope correction
+
+| Master ID | Finding | Severity | Status | Resolution evidence |
+|---|---|---|---|---|
+| GF-MASTER-0123 | Control diagnostic navigation did not fully validate action/interlock/component/input/source identity and project-scoped read-model ownership | HIGH | CORRECTED — VERIFICATION DEFERRED | `core/application/control_diagnostic_navigation.py` resolves exact Control action, component, interlock, input and four-part source identities with distinct resolved/missing/partial/ambiguous outcomes; `Application.resolve_control_diagnostic_navigation()` validates active project/read-model identity under the execution lock; `ui/control/control_workspace.py` rechecks project/read-model/activation generation before SelectionManager selection and presents matched input/source evidence. |
+
+**Verification boundary:** source inspection and GitHub fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run. This finding is not closed and no issue was closed.
+
+
+## 2026-12-18 — GF-MASTER-0124 Control scheduler in-flight cancellation and UI thread-affinity gap
+
+| Master ID | Finding | Severity | Status | Evidence / required correction |
+|---|---|---|---|---|
+| GF-MASTER-0124 | A running Control cycle executes synchronously on the UI thread under the Application execution lock; Stop rejects in-flight cycles and synchronous event subscribers call Qt projections directly | HIGH | OPEN — ARCHITECTURE REQUIRED | `Application.poll_control_scheduler()` synchronously calls `execute_control_cycle()`; `stop_control_scheduler()` raises while a cycle is in flight; `LogicEngine.evaluate()` / `ControlEngine.evaluate()` lack cancellation checkpoints; `ApplicationEventBus.publish()` synchronously invokes `ControlUpdateCoordinator.refresh()`, which directly refreshes Qt canvas/UI. Implement cancellation-aware execution with a queued UI event/projection boundary while preserving atomic evaluate-to-dispatch and project fencing. |
+
+**Disposition:** CTL-11 remains PARTIAL and is the next implementation priority. No unsafe worker-thread shortcut was introduced. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Finding remains open; no issue was closed.
+
+## 2026-12-19 — Selective Panda #1936 reconciliation: inactive SLD replacement
+
+Panda #1936 is an open contribution against root `main`; it is not copied wholesale into the engineering-workbench line. Re-audit confirmed that the current engineering-workbench base already contains explicit CANCEL handling before the clean-state fast path, the SLD asynchronous Future/UI-thread completion bridge, DocumentManager manager-owned dirty-state preservation, logical inactive-document/view preservation, and WorkspaceRealizer rollback metadata clearing. Those corrections were not duplicated.
+
+### GF-MASTER-0125 — CORRECTED — VERIFICATION DEFERRED
+
+`ProjectWorkspaceApplicationAdapter.replace_document()` unconditionally called `Application.activate_presentation(replacement)` and the presentation bridge even when the replaced SLD document was inactive. This contradicted the lifecycle's active-document/view preservation and could redirect the authoritative SLD presentation to a background tab.
+
+Correction: capture whether the replacement identity is the active document; only update Application presentation and the bridge for an active replacement. Failure rollback restores those presentation owners only when this operation had changed them.
+
+Regression source: `test_adapter_replacing_inactive_document_does_not_switch_application_presentation`.
+
+**Verification:** source/test fetch-back only. The regression test was not run; no imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+### PR #1936 register warning
+
+PR #1936 proposes GF-MASTER-0123 and GF-MASTER-0124 for document dirty-state and SLD async completion. On this engineering-workbench base those identifiers already belong to Control diagnostic navigation and the CTL-11 cancellation architecture gap. Its conflicting register rows are not imported. This separate finding uses GF-MASTER-0125.
+
+### Subsequent lifecycle integration chronology — PRs #1940 and #1941
+
+The #1936 reconciliation must be read against the later root lifecycle baseline, not as an instruction to copy its branch wholesale:
+
+- **Panda #1940 — merged into #1696:** retryable Canvas/Control/Protection teardown, subscription ownership and rollback-safe cleanup paths. These changes are already part of the root integration baseline and must not be re-imported.
+- **Panda #1936 — selective only:** workspace transition rollback, presentation recovery and PluginRegistry cleanup-pending safeguards were reconciled individually. Its broad branch remains open and is not a merge candidate as a whole.
+- **Panda #1941 — merged into #1696:** the inactive SLD replacement correction recorded as GF-MASTER-0125. It prevents an inactive document replacement from redirecting the active Application presentation.
+
+The current #1696 integration head after these contributions is tracked by the PR itself. Root audit identifiers GF-MASTER-0123 and GF-MASTER-0124 remain assigned to their existing Control findings; no Panda identifier proposal may overwrite or repurpose them. GF-MASTER-0125 is the distinct inactive-document presentation finding.
+
+**Register integrity:** the root CSV contains 124 unique Master IDs, zero duplicates, highest GF-MASTER-0125. GF-MASTER-0122 is absent from the current CSV; it is not backfilled or silently renumbered.
+
+**Acceptance boundary:** source integration and fetch-back are not runtime acceptance. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks remain unexecuted.
+

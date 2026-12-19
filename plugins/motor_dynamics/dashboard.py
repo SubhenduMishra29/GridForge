@@ -77,6 +77,20 @@ class MotorTelemetryDashboardWidget(QWidget):
         summary = self.read_models.get_simulation_summary(motor_id)
         if summary is None:
             return
+        # A queued completion can outlive the project activation that produced
+        # its result. Render only when event and stored result carry identical
+        # project provenance; legacy unscoped plugin snapshots are not accepted.
+        project_id = payload.get("project_id")
+        generation = payload.get("activation_generation")
+        if (
+            not isinstance(project_id, str)
+            or not project_id
+            or isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or summary.project_id != project_id
+            or summary.activation_generation != generation
+        ):
+            return
 
         for key, channel in (
             ("current", "stator_current_a"),

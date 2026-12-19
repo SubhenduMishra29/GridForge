@@ -160,7 +160,7 @@ All other requested OPEN IDs are recorded as `REMEDIATED — VERIFICATION DEFERR
 
 Earlier metadata sections are retained as historical chronology. The current effective status is governed by `audit/MASTER_AUDIT_REGISTER.csv` plus the superseding 2026-09-28 section of `MASTER_AUDIT_REGISTER.md`.
 
-Current CSV integrity: **139 unique Master IDs; 0 duplicate IDs; highest ID GF-MASTER-0104; 0 OPEN/PARTIAL/BLOCKED/CONFIRMED rows.** Runtime/GUI-dependent evidence remains explicitly deferred.
+Current CSV integrity as reconciled 2026-12-19: **125 unique Master IDs; 0 duplicate IDs; highest ID GF-MASTER-0125.** Runtime/GUI-dependent evidence remains explicitly deferred.
 
 The final source correction extended the canonical `PaletteSymbolAdapter` to render SymbolDefinition text primitives and to use the canonical StyleTokens presentation authority. GF-MASTER-0040 and GF-SLD-CANVAS-042 are therefore recorded as **REMEDIATED — VERIFICATION DEFERRED**, not runtime-closed.
 
@@ -232,3 +232,26 @@ Historical references to `madhuri196mishra-cpu/GridForge`, `pandaraseswari03-col
 
 
 | GF-PROT-042 | `core/application/application.py`; `core/application/protection_execution.py`; `core/application/services/measurement_channel_service.py`; `core/measurement/measurement_channel.py`; `core/protection/relay_input.py`; `core/protection/runtime.py`; `core/protection/protection_system.py`; `core/protection/context.py`; `core/persistence/project_persistence.py` | 2026-09-23 | 2026-10-10 | GF-PROT-035..040; GF-MASTER-0027; GF-MASTER-0028; GF-MASTER-0118; GF-MASTER-0121 | Application project activation/rollback; active channel collection; explicit evaluation time; configured signal contract; explicit action resolver | Verified protection decisions and authoritative equipment feedback | No runtime resolution evidence | Retain original finding identifier and OPEN state; Batch 72 added evaluation gate and runtime channel-reference provenance without claiming full integration | OPEN — INTEGRATION GAP; Application evaluation gate additionally requires runtime.configuration is the exact active service configuration and rejects an in-place configuration mutation when the runtime composition snapshot differs; active project/network/generation, GOOD-only quality, timestamp/freshness, finite-value and exact channel-reference guards remain. Function-specific signal-contract compatibility and full action-to-command-to-feedback path remain unproven | Static source review only; tests/CI/runtime not run. Verify project switch, missing/unavailable/invalid/suspect/unknown/stale/nonfinite samples, signal-contract mismatch, relay evaluation, explicit action resolution, command history and feedback/read-model update end to end |
+
+
+## 2026-12-18 — GF-MASTER-0123
+
+| ID | Current status | Evidence |
+|---|---|---|
+| GF-MASTER-0123 | CORRECTED — VERIFICATION DEFERRED | Control diagnostic navigation validates active project/read-model identity, action/interlock linkage, component IDs, exact input names and four-part engineering source identities; UI rechecks activation generation before canonical selection. |
+
+GF-MASTER-0123 is the next available current master finding after GF-MASTER-0122. It remains open for later acceptance/verification; no issue closure or merge is implied.
+
+
+## 2026-12-18 — GF-MASTER-0124
+
+| ID | Current status | Evidence |
+|---|---|---|
+| GF-MASTER-0124 | OPEN — ARCHITECTURE REQUIRED | Control cycle executes synchronously on the UI thread under Application lock; Stop rejects in-flight cycles; ApplicationEventBus invokes Qt projection callbacks synchronously. A safe worker/cancellation path requires queued UI event delivery and preserved evaluate-to-dispatch atomicity. |
+
+GF-MASTER-0124 is the next master finding after GF-MASTER-0123. It remains open pending a bounded CTL-11 architecture implementation.
+
+
+## 2026-12-19 — CSV integrity correction
+
+The canonical CSV was counted by its Master ID column: **123 unique IDs before this update**, no duplicate IDs, highest ID GF-MASTER-0124. GF-MASTER-0125 records the selective inactive SLD replacement correction. Current count: **124 unique Master IDs, 0 duplicate IDs, highest GF-MASTER-0125**. GF-MASTER-0122 is not present in the current CSV; no missing identifier has been invented or backfilled. Earlier metadata reporting 139 unique IDs and highest GF-MASTER-0104 was stale.

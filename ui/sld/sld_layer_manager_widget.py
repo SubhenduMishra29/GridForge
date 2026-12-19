@@ -3,25 +3,53 @@
 from __future__ import annotations
 
 from uuid import uuid4
+from threading import get_ident
+import logging
 
 from core.application.events import ProjectClosed, ProjectLoaded, SLDPresentationChanged
 from ui.core.qt import (
     QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
+    QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget, Qt, Signal,
 )
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class SLDLayerManagerWidget(QWidget):
     """Thin UI over the canonical SLDController layer-command API."""
 
+    _queued_application_event = Signal(object)
+
     def __init__(self, *, sld_controller, parent=None) -> None:
         super().__init__(parent)
         self._controller = sld_controller
+        self._owner_thread_id = get_ident()
+        self._disposed = False
+        self._queued_application_event.connect(
+            self._apply_application_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._event_bus = sld_controller.application.event_bus
-        self._event_bus.subscribe(SLDPresentationChanged, self._on_presentation_changed)
-        self._event_bus.subscribe(ProjectLoaded, self._on_project_lifecycle_changed)
-        self._event_bus.subscribe(ProjectClosed, self._on_project_lifecycle_changed)
+        self._event_subscriptions: list[tuple[type, object]] = []
         self.destroyed.connect(self._dispose_event_subscriptions)
+        try:
+            for event_type, callback in (
+                (SLDPresentationChanged, self._on_presentation_changed),
+                (ProjectLoaded, self._on_project_lifecycle_changed),
+                (ProjectClosed, self._on_project_lifecycle_changed),
+            ):
+                self._event_bus.subscribe(event_type, callback)
+                self._event_subscriptions.append((event_type, callback))
+        except BaseException as exc:
+            try:
+                self.dispose()
+            except BaseException as cleanup_exc:
+                raise BaseExceptionGroup(
+                    "SLD layer manager initialization and observer rollback failed.",
+                    [exc, cleanup_exc],
+                ) from exc
+            raise
         self.setObjectName("SLDLayerManager")
         self._layers: tuple = ()
 
@@ -79,20 +107,82 @@ class SLDLayerManagerWidget(QWidget):
         super().showEvent(event)
         self.refresh()
 
-    def _on_presentation_changed(self, _event) -> None:
+    def _on_presentation_changed(self, event) -> None:
+        self._queue_application_event(event)
+
+    def _on_project_lifecycle_changed(self, event) -> None:
+        self._queue_application_event(event)
+
+    def _queue_application_event(self, event) -> None:
+        if self._disposed:
+            return
+        if get_ident() != self._owner_thread_id:
+            self._queued_application_event.emit(event)
+            return
+        self._apply_application_event(event)
+
+    def _active_project_scope(self) -> tuple[str, int] | None:
+        lifecycle = getattr(self._controller.application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
+        project_id = getattr(context, "project_id", None)
+        generation = getattr(lifecycle, "activation_generation", None)
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or generation < 1
+        ):
+            return None
+        return project_id.strip(), generation
+
+    def _apply_application_event(self, event) -> None:
+        if self._disposed:
+            return
+        scope = self._active_project_scope()
+        if isinstance(event, ProjectClosed):
+            if scope is not None:
+                return
+        else:
+            payload = getattr(event, "payload", {}) or {}
+            if (
+                scope is None
+                or payload.get("project_id") != scope[0]
+                or payload.get("activation_generation") != scope[1]
+            ):
+                return
         self.refresh()
 
-    def _on_project_lifecycle_changed(self, _event) -> None:
-        self.refresh()
-
-    def _dispose_event_subscriptions(self, *_args) -> None:
+    def dispose(self) -> None:
+        """Release exact Application observers; failed unsubscriptions remain retryable."""
+        self._disposed = True
         event_bus = self._event_bus
         if event_bus is None:
             return
-        event_bus.unsubscribe(SLDPresentationChanged, self._on_presentation_changed)
-        event_bus.unsubscribe(ProjectLoaded, self._on_project_lifecycle_changed)
-        event_bus.unsubscribe(ProjectClosed, self._on_project_lifecycle_changed)
-        self._event_bus = None
+        failures: list[BaseException] = []
+        remaining: list[tuple[type, object]] = []
+        for event_type, callback in reversed(self._event_subscriptions):
+            try:
+                event_bus.unsubscribe(event_type, callback)
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((event_type, callback))
+        self._event_subscriptions = list(reversed(remaining))
+        if not self._event_subscriptions:
+            self._event_bus = None
+        if failures:
+            raise BaseExceptionGroup(
+                "SLD layer manager observer teardown failed; cleanup remains retryable.",
+                failures,
+            )
+
+    def _dispose_event_subscriptions(self, *_args) -> None:
+        # Qt destruction is a final safety net. Owners should call dispose()
+        # before destroying the widget so a failed disconnect can be retried.
+        try:
+            self.dispose()
+        except BaseException:
+            _LOGGER.exception("SLD layer manager observer cleanup failed during QObject destruction.")
 
     def refresh(self) -> None:
         document = self._controller.active_document
