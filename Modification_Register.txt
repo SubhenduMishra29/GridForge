@@ -22909,3 +22909,7 @@ Selectively integrated Madhuri PR #1927 onto the current #1696 Libraries workspa
 
 
 [2026-12-19 — PR #1927 disposition] PR #1927 closed unmerged (`merged=false`) after its Line/Cable implementation was selectively ported and corrected on the canonical #1696 branch. Its stale-base branch was not merged; #1696 remains the integration target.
+
+
+[2026-12-19 — LIB-03 explicit physical conductor inventory clearing]
+Added an explicit opt-in checkbox to the project-scoped Line/Cable engineering editor for clearing optional physical conductor inventory. The view sends `clear_conductor_system=True` through `Application.prepare_engineering_update()` and the existing immutable UpdateLineCommand/UpdateCableCommand path; existing Application services own transactional clearing and undo restoration. Blank numeric fields remain unchanged, and the checkbox resets on reselection. Manufacturer/model/serial/nameplate/test evidence is deferred pending an approved V2 data contract; available architecture research treats that lifecycle as proposed V3 scope requiring approval. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
