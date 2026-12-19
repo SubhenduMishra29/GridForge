@@ -1030,3 +1030,7 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added a regression source case where ProjectClosed subscription fails after CTTransientModelChanged and ProjectLoaded have succeeded; the test asserts exact release of the acquired subscriptions.
 - Disposition remains **REMEDIATED — VERIFICATION REQUIRED**; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run. SH-06 remains PARTIAL.
 
+### SH-06 observer inventory follow-up (2026-12-19)
+- Completed the remaining static inspection of the Properties child editors bound by the current panel composition. TransformerConfigurationEditor and PhaseDomainConductorPanel do not acquire additional Application event-bus subscriptions; CTTransientModelEditor was the remaining independent subscriber and is now covered by the preceding correction.
+- This closes that bounded source-inventory question only. No runtime observer leak test or GUI lifecycle acceptance has been run; SH-06 remains PARTIAL.
+
