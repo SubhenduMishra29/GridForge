@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from core.application import Application
@@ -195,12 +197,12 @@ def test_replacing_inactive_document_preserves_active_document_and_view():
     active = SLDDocument("active-document", project_id="project-1", name="Active")
     inactive = SLDDocument("inactive-document", project_id="project-1", name="Inactive")
     lifecycle.new_project(Project(project_id="project-1", name="GridForge Project"), document=active)
-    lifecycle.add_view(ViewRecord("active-view", active.document_id))
-    lifecycle.add_view(ViewRecord("inactive-view", inactive.document_id))
     lifecycle.create_document(
         "sld", name="Inactive", document_id=inactive.document_id,
         factory=lambda *_: inactive,
     )
+    lifecycle.add_view(ViewRecord("active-view", active.document_id))
+    lifecycle.add_view(ViewRecord("inactive-view", inactive.document_id))
     lifecycle.views.activate("active-view")
 
     replacement = SLDDocument(
@@ -242,7 +244,7 @@ def test_adapter_replacing_inactive_document_does_not_switch_application_present
     )
     calls = []
     bridge_calls = []
-    adapter = object.__new__(ProjectWorkspaceAdapter)
+    adapter = object.__new__(ProjectWorkspaceApplicationAdapter)
     adapter._lifecycle = lifecycle
     adapter._application = SimpleNamespace(activate_presentation=lambda doc: calls.append(doc))
     adapter._document_transition_guard = None
