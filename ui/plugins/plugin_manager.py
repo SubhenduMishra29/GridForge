@@ -463,11 +463,29 @@ class PluginManager:
         setter(canvas_widget=widgets["canvas"], toolbar_widget=widgets["toolbar"], status_widget=widgets["status"])
 
     def enable(self, plugin_id: str) -> None:
-        self._require_definition(plugin_id)
+        definition = self._require_definition(plugin_id)
+        if not definition.enabled:
+            raise RuntimeError(f"Plugin {plugin_id!r} is disabled by its PluginDefinition.")
         if not self._registry.contains(plugin_id):
             raise KeyError(f"Plugin {plugin_id!r} is not registered.")
         if self._registry.is_enabled(plugin_id):
             return
+        # Reject rather than silently enabling a dependant whose required
+        # dependency closure is unavailable or runtime-disabled.
+        for dependency_id in self.resolve_order((plugin_id,))[:-1]:
+            dependency = self._definitions[dependency_id]
+            if not dependency.enabled:
+                raise RuntimeError(
+                    f"Plugin {plugin_id!r} requires definition-disabled dependency {dependency_id!r}."
+                )
+            if not self._registry.contains(dependency_id):
+                raise RuntimeError(
+                    f"Plugin {plugin_id!r} requires unregistered dependency {dependency_id!r}."
+                )
+            if not self._registry.is_enabled(dependency_id):
+                raise RuntimeError(
+                    f"Plugin {plugin_id!r} requires runtime-disabled dependency {dependency_id!r}."
+                )
         try:
             self._registry.enable(plugin_id)
         except Exception as exc:
@@ -487,6 +505,17 @@ class PluginManager:
         self._require_definition(plugin_id)
         if not self._registry.contains(plugin_id):
             raise KeyError(f"Plugin {plugin_id!r} is not registered.")
+        enabled_dependants = tuple(
+            dependant_id
+            for dependant_id in self._dependent_closure(plugin_id)
+            if dependant_id != plugin_id
+            and self._registry.contains(dependant_id)
+            and self._registry.is_enabled(dependant_id)
+        )
+        if enabled_dependants:
+            raise RuntimeError(
+                f"Cannot disable plugin {plugin_id!r}; enabled dependants remain: {', '.join(enabled_dependants)}."
+            )
         if self._registry.is_initialized(plugin_id):
             self.shutdown(plugin_id)
         if not self._registry.is_enabled(plugin_id):
