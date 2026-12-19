@@ -23029,3 +23029,23 @@ Source contribution: Panda PR #1936 (not merged wholesale)
 - Verification: source fetched back after update. No tests, imports,
   compilation, CI/workflows, startup, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SLD DraftNetwork asynchronous completion integration
+Date: 2026-12-19
+Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
+Source contribution: Panda PR #1936, selectively reconciled
+
+- Replaced the synchronous SLD Commit Network UI action with the existing
+  Application.commit_draft_network_async() operation.
+- A QTimer owned by the MainWindow polls the Future without blocking the UI.
+  The completion callback invokes Application.complete_async_commit() on the
+  Qt/UI thread; this Application boundary validates captured project ID,
+  activation generation and SLD document identity before publishing semantic
+  completion events. Stale completions are rejected by the Application guard.
+- Existing QTimer and ExecutionError imports were already present; no parallel
+  event bus or UI event publisher was introduced.
+- Source fetched back after update. No tests, imports, compilation, CI/workflows,
+  startup, runtime or GUI checks were run.
+======================================================================
