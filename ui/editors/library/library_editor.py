@@ -23,7 +23,7 @@ class LibraryEditor(QWidget):
         self._navigation = QListWidget(explorer)
         self._navigation.addItem("Equipment Library")
         self._navigation.addItem("Model Library")
-        self._navigation.addItem("Project Models")
+        self._navigation.addItem("Project Equipment")
         self._navigation.setCurrentRow(0)
         explorer.set_widget(self._navigation)
         canvas = EditorRegionFrame("Library Canvas", parent=self)
