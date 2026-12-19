@@ -238,16 +238,20 @@ class ProjectWorkspaceLifecycle:
         if self._project is None: raise RuntimeError("Cannot replace a document without an active project.")
         if document.project_id not in (None, self._project.project_id): raise ValueError("document belongs to a different project.")
         existing = self._documents.get(document.document_id)
+        was_active = self._documents.active_document_id == document.document_id
         snapshot = self._capture_transition_snapshot()
         try:
             if existing is None:
                 self._documents.register(document)
+                self._documents.activate(document.document_id)
+                should_activate_view = True
             else:
                 self._documents.replace(document)
-            # DocumentManager.replace() preserves whether this document was
-            # active. Do not activate an inactive replacement or disturb the
-            # view currently representing another document.
-            if existing is not None and self._documents.active_document_id == document.document_id:
+                # Replacing an inactive document must not steal the active
+                # document or its view. DocumentManager.replace() preserves
+                # active identity when the replaced record was active.
+                should_activate_view = was_active
+            if should_activate_view:
                 views = self._views.views_for_document(document.document_id)
                 if views:
                     self._views.activate(views[0].view_id)
