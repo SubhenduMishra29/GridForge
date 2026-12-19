@@ -8240,6 +8240,30 @@ class Application:
                 )
             return study_configuration
 
+    def read_protection_runtime_restore_status(self) -> dict[str, Any]:
+        """Return a detached, project-scoped view of saved Protection timer restoration."""
+        lifecycle = self.project_lifecycle
+        if lifecycle.state != "ACTIVE" or not lifecycle.has_project:
+            raise RuntimeError("Protection runtime status requires an active project.")
+        context = lifecycle.context
+        if context is None:
+            raise RuntimeError("Active Protection runtime status has no project context.")
+        status = str(getattr(self, "protection_runtime_restore_status", "NO_SAVED_RUNTIME_STATE"))
+        pending = tuple(getattr(self, "_pending_protection_runtime_state", ()) or ())
+        element_ids = []
+        for payload in pending:
+            identity = payload.get("identity") if isinstance(payload, Mapping) else None
+            element_id = identity.get("element_id") if isinstance(identity, Mapping) else None
+            if isinstance(element_id, str) and element_id.strip():
+                element_ids.append(element_id)
+        return {
+            "project_id": str(context.project_id),
+            "activation_generation": int(lifecycle.activation_generation),
+            "status": status,
+            "pending_snapshot_count": len(pending),
+            "element_ids": tuple(dict.fromkeys(element_ids)),
+        }
+
     def read_protection(self) -> ProtectionReadModel:
         self._require_protection_read_service(); return self._protection_read_service.protection()  # type: ignore[union-attr]
     def read_protection_dependency_registry(self):
