@@ -1201,9 +1201,28 @@ class ControlInspector(QWidget):
             return
         try:
             selected_binding = item.data(Qt.ItemDataRole.UserRole)
+            selected_component = self._resolve_selected_component()
             current = self._application.control_signal_mapping or ControlSignalMapping()
             if not isinstance(selected_binding, ControlSignalBinding) or selected_binding not in current.bindings:
                 raise ValueError("Selected signal binding is stale; refresh the Inspector and retry.")
+            destination = selected_binding.destination
+            if str(destination.component_id) != str(selected_component.component_id):
+                raise ValueError("Selected signal binding belongs to a different Control component.")
+            read_model = self._application.read_control()
+            action_binding = next(
+                (
+                    binding for binding in read_model.action_bindings
+                    if str(binding.control_id) == str(destination.control_id)
+                    and str(binding.source_component_id) == str(selected_component.component_id)
+                ),
+                None,
+            )
+            if (
+                action_binding is None
+                or str(action_binding.source_component_instance_id)
+                != str(selected_component.component_instance_id)
+            ):
+                raise ValueError("Selected signal binding belongs to a stale Control component incarnation.")
             updated = ControlSignalMapping(
                 bindings=tuple(binding for binding in current.bindings if binding != selected_binding)
             )
