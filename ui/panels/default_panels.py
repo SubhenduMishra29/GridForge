@@ -614,6 +614,10 @@ class PropertiesPanelWidget(QWidget):
                 editor.unbind_application()
             except BaseException as exc:
                 failures.append(exc)
+        try:
+            self._ct_transient_model_editor.dispose()
+        except BaseException as exc:
+            failures.append(exc)
         if failures:
             raise BaseExceptionGroup("Properties panel runtime observer teardown failed.", failures)
 
