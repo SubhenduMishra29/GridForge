@@ -249,7 +249,9 @@ class ControlApplicationService:
         existing = self.program.engine.connection_for_input(
             requested.target_component, requested.target_input
         )
-        if existing == requested:
+        if existing is not None and (existing.source_component, existing.source_output, existing.target_component, existing.target_input) == (requested.source_component, requested.source_output, requested.target_component, requested.target_input):
+            if any((expected is not None and expected != actual) for expected, actual in ((requested.source_component_instance_id, existing.source_component_instance_id), (requested.target_component_instance_id, existing.target_component_instance_id))):
+                raise ValueError("Stale Control connection: component incarnation identity has changed.")
             # LogicEngine.connect is intentionally idempotent for an exact
             # duplicate. Do not register an inverse for a no-op: undoing that
             # inverse would otherwise remove the pre-existing connection.
@@ -289,7 +291,7 @@ class ControlApplicationService:
 
     def add_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         dependency = self.program.engine.add_dependency(**payload)
-        transaction.record_undo(lambda: self.program.engine.remove_dependency(dependency.source_component, dependency.target_component))
+        transaction.record_undo(lambda: self.program.engine.remove_dependency(dependency.source_component, dependency.target_component, source_component_instance_id=dependency.source_component_instance_id, target_component_instance_id=dependency.target_component_instance_id))
         return ApplicationResult.success_result(value=dependency, message="Control execution dependency created.", metadata={"dependency": dependency})
 
     def remove_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
@@ -643,7 +645,7 @@ class ControlApplicationService:
             for r in self.program.rungs()
         )
         connections = tuple(
-            ControlConnectionReadModel(c.source_component, c.source_output, c.target_component, c.target_input)
+            ControlConnectionReadModel(c.source_component, c.source_output, c.target_component, c.target_input, c.source_component_instance_id, c.target_component_instance_id)
             for c in self.program.connections()
         )
         bindings = tuple(
