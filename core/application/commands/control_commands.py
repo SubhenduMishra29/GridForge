@@ -211,8 +211,11 @@ class AddControlActionBinding(Command):
         super().__init__(**_envelope(ADD_CONTROL_ACTION_BINDING, {"binding": dict(binding)}, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 class RemoveControlActionBinding(Command):
-    def __init__(self, *, binding_id: str, command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        super().__init__(**_envelope(REMOVE_CONTROL_ACTION_BINDING, {"binding_id": str(binding_id)}, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
+    def __init__(self, *, binding_id: str, source_component_instance_id: str | None = None, command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        payload = {"binding_id": str(binding_id)}
+        if source_component_instance_id is not None:
+            payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
+        super().__init__(**_envelope(REMOVE_CONTROL_ACTION_BINDING, payload, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 class AddControlInterlock(Command):
     def __init__(self, *, configuration: Mapping[str, Any], command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
