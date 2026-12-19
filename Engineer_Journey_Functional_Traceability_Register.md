@@ -3022,3 +3022,5 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Navigation identity is kept separate from active editor identity so contextual toolbars and discipline-scoped commands remain bound to SLD or Study while the focused shell destination is Project, Libraries or Reports.
 - Activation errors do not pre-emptively change the selected navigation destination.
 - Source implementation only; interactive route, project dirty-state and GUI acceptance remain open. No tests or runtime checks run.
+
+- Added authored regression source `tests/ui/test_main_window_navigation_aliases.py` covering Project/Reports aliases, preservation across status refresh, and Study/Reports shared editor identity. Not executed.
