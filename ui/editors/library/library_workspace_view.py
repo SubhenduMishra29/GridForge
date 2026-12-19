@@ -520,7 +520,11 @@ class LibraryWorkspaceView(QWidget):
         )
         element_type = str(self._project_table.item(row, 1).text()).strip().casefold()
         self._configure_branch_engineering_editor(element_type, object_id, attributes, row_scope)
-        if not self._refreshing_project_inventory and self._project_selection_handler is not None:
+        if (
+            not self._refreshing_project_inventory
+            and self._project_selection_handler is not None
+            and element_type not in {"line", "cable"}
+        ):
             self._project_selection_handler(object_id)
 
 
@@ -626,7 +630,8 @@ class LibraryWorkspaceView(QWidget):
             for field_name, kind in field_kinds.items():
                 raw = self._branch_editor_fields[field_name].text().strip()
                 if kind == "text":
-                    values[field_name] = raw
+                    if raw:
+                        values[field_name] = raw
                 elif raw:
                     numeric = int(raw) if kind == "integer" else float(raw)
                     if kind != "integer" and not math.isfinite(numeric):
