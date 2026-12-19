@@ -180,6 +180,7 @@ def test_shell_plugin_retries_context_unsubscribe_after_failed_cleanup() -> None
 
     store = _ContextStore()
     plugin._engineering_context_store = store
+    plugin._engineering_context_subscribed = True
 
     try:
         plugin.shutdown()
