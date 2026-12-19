@@ -412,3 +412,10 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Persisted Protection configuration is retained and rebound to the new project. The source package and its timer snapshots remain unchanged.
 - Added a source regression covering valid ANSI 32 snapshot persistence, clone/reload, runtime-state reset and source preservation. Not executed.
 - Broader identity/provenance inventory, save/reopen acceptance and authorized verification remain open.
+
+ 
+### CTL-06 provenance correction — dynamic-model activation generation (2026-12-19)
+- Project duplication resets DynamicMachineModelAssociation.activation_generation to 1 for the new project while preserving the authored model configuration and rebinding project_id.
+- The activation generation is a project-lifecycle fencing token; copying the source generation would carry stale runtime scope into the duplicate package.
+- Extended the persistence regression source for both clone and fork, including source preservation and Protection runtime reset. Not executed.
+- Acquisition profiles, temperature instrument records, instrumentation wiring, CT transient model definitions and Protection presentation were reviewed as authored configuration/presentation payloads, not live runtime snapshots. The broader project-owned identity/provenance audit remains open.
