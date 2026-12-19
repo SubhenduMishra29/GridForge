@@ -2836,9 +2836,56 @@ def _build_application_impl(
 
 def build_application() -> tuple[QApplication, MainWindow, PluginManager, WorkspaceController, UIUpdateBoundary, UILifecycle]:
     resources: dict[str, object] = {}
-    try: return _build_application_impl(resources)
-    except BaseException: _cleanup_startup_failure(resources); raise
+    try:
+        return _build_application_impl(resources)
+    except BaseException as startup_error:
+        errors = _cleanup_startup_failure(resources)
+        if errors:
+            retry_errors = _cleanup_startup_failure(resources)
+            if retry_errors:
+                # Preserve every still-owned resource on the original startup
+                # exception so callers/diagnostics can retry cleanup explicitly.
+                setattr(startup_error, "_gridforge_cleanup_resources", resources)
+                try:
+                    startup_error.add_note(
+                        "Startup cleanup remains incomplete; retry resources are retained "
+                        "on exception._gridforge_cleanup_resources."
+                    )
+                except BaseException:
+                    pass
+        raise
 
+
+
+def _retry_retired_shell_cleanup(active_window: MainWindow) -> None:
+    """Retry cleanup retained from a replaced shell before the active shell exits."""
+    retired = getattr(active_window, "_gridforge_retired_shells", [])
+    if not isinstance(retired, list) or not retired:
+        return
+    remaining: list[tuple[MainWindow, tuple, dict[str, object]]] = []
+    for old_window, old_shell, old_resources in retired:
+        try:
+            old_app, _window, old_plugins, old_workspace, old_boundary, old_lifecycle = old_shell
+            _shutdown_components(
+                ui_lifecycle=old_lifecycle,
+                workspace_controller=old_workspace,
+                ui_update_boundary=old_boundary,
+                plugin_manager=old_plugins,
+                engineering_plugin_host=old_resources.get("engineering_plugin_host"),
+                motor_dynamics_dashboard=old_resources.get("motor_dynamics_dashboard"),
+                application=old_resources.get("application") if isinstance(old_resources.get("application"), Application) else None,
+                control_workspace=old_resources.get("control_workspace") if isinstance(old_resources.get("control_workspace"), ControlWorkspace) else None,
+                protection_workspace=old_resources.get("protection_workspace") if isinstance(old_resources.get("protection_workspace"), ProtectionWorkspace) else None,
+                sld_controller=old_resources.get("sld_controller") if isinstance(old_resources.get("sld_controller"), SLDController) else None,
+                cleanup_state=old_resources,
+            )
+            old_window.deleteLater()
+        except BaseException:
+            logging.getLogger(__name__).exception(
+                "Retired application shell cleanup is still incomplete; retaining its resources."
+            )
+            remaining.append((old_window, old_shell, old_resources))
+    setattr(active_window, "_gridforge_retired_shells", remaining)
 
 
 def recover_application_shell(
@@ -3013,6 +3060,7 @@ def recover_application_shell(
     # dispose only its UI resources after the candidate has been revealed.
     setattr(bundle[1], "_recovered_from_application", degraded_application)
     old_sld_controller = current_resources.get("sld_controller")
+    old_shell_cleanup_complete = False
     try:
         _shutdown_components(
             ui_lifecycle=current_lifecycle,
@@ -3024,23 +3072,42 @@ def recover_application_shell(
             application=current_resources.get("application") if isinstance(current_resources.get("application"), Application) else None,
             control_workspace=current_resources.get("control_workspace") if isinstance(current_resources.get("control_workspace"), ControlWorkspace) else None,
             protection_workspace=current_resources.get("protection_workspace") if isinstance(current_resources.get("protection_workspace"), ProtectionWorkspace) else None,
+            sld_controller=old_sld_controller if isinstance(old_sld_controller, SLDController) else None,
+            cleanup_state=current_resources,
         )
+        old_shell_cleanup_complete = True
     except BaseException:
         logging.getLogger(__name__).exception(
-            "Recovered shell is active, but old-shell resource teardown reported an error."
+            "Recovered shell is active; retrying failed old-shell cleanup operations."
         )
-    # Keep the old SLD controller alive until UILifecycle and workspace
-    # teardown have deactivated the editor and released its canvas consumers.
-    # Controller disposal is independent and must still run if another old-shell
-    # resource failed to shut down.
-    if isinstance(old_sld_controller, SLDController):
         try:
-            old_sld_controller.dispose()
+            _shutdown_components(
+                ui_lifecycle=current_lifecycle,
+                workspace_controller=current_workspace,
+                ui_update_boundary=current_boundary,
+                plugin_manager=current_plugins,
+                engineering_plugin_host=current_resources.get("engineering_plugin_host"),
+                motor_dynamics_dashboard=current_resources.get("motor_dynamics_dashboard"),
+                application=current_resources.get("application") if isinstance(current_resources.get("application"), Application) else None,
+                control_workspace=current_resources.get("control_workspace") if isinstance(current_resources.get("control_workspace"), ControlWorkspace) else None,
+                protection_workspace=current_resources.get("protection_workspace") if isinstance(current_resources.get("protection_workspace"), ProtectionWorkspace) else None,
+                sld_controller=old_sld_controller if isinstance(old_sld_controller, SLDController) else None,
+                cleanup_state=current_resources,
+            )
+            old_shell_cleanup_complete = True
         except BaseException:
             logging.getLogger(__name__).exception(
-                "Recovered shell is active, but old SLDController disposal failed."
+                "Old-shell cleanup remains incomplete; retaining its window and resource owners."
             )
-    current_window.deleteLater()
+
+    if old_shell_cleanup_complete:
+        current_window.deleteLater()
+    else:
+        retired = getattr(bundle[1], "_gridforge_retired_shells", [])
+        if not isinstance(retired, list):
+            retired = []
+        retired.append((current_window, current_shell, current_resources))
+        setattr(bundle[1], "_gridforge_retired_shells", retired)
     return bundle
 
 
@@ -3066,8 +3133,10 @@ def main() -> int:
             raise RuntimeError("Motor Dynamics dashboard was not retained by the composition root.")
         return int(app.exec())
     finally:
-        _shutdown_components(
-            ui_lifecycle=ui_lifecycle,
+        _retry_retired_shell_cleanup(window)
+        try:
+            _shutdown_components(
+                ui_lifecycle=ui_lifecycle,
             workspace_controller=workspace_controller,
             ui_update_boundary=ui_update_boundary,
             plugin_manager=plugin_manager,
@@ -3083,8 +3152,35 @@ def main() -> int:
             ),
             application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
             control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
-            protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
-        )
+                protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
+                sld_controller=resources.get("sld_controller") if isinstance(resources.get("sld_controller"), SLDController) else None,
+                cleanup_state=resources,
+            )
+        except BaseException:
+            logging.getLogger(__name__).exception(
+                "Application shell teardown reported failures; retrying retained cleanup operations."
+            )
+            _shutdown_components(
+                ui_lifecycle=ui_lifecycle,
+                workspace_controller=workspace_controller,
+                ui_update_boundary=ui_update_boundary,
+                plugin_manager=plugin_manager,
+                engineering_plugin_host=(
+                    engineering_plugin_host
+                    if isinstance(engineering_plugin_host, EngineeringPluginHost)
+                    else None
+                ),
+                motor_dynamics_dashboard=(
+                    motor_dynamics_dashboard
+                    if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget)
+                    else None
+                ),
+                application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
+                control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
+                protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
+                sld_controller=resources.get("sld_controller") if isinstance(resources.get("sld_controller"), SLDController) else None,
+                cleanup_state=resources,
+            )
 
 
 if __name__ == "__main__": raise SystemExit(main())
