@@ -3047,7 +3047,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 [2026-12-19 — Libraries, Reports and cross-workspace integration; latest #1696 head 7f6139b9098e7f86386b7faad7e73627212ebff6]
 - Added dedicated Libraries WorkspaceDefinition/Area/LibraryEditor and chrome/menu navigation. Project remains the SLD Explorer focus surface; Libraries no longer aliases the Equipment panel.
-- Equipment Library and Model Library read canonical EquipmentRegistry and attached EngineeringParameterDefinition/CreationDefinition schemas. Activation uses ToolManager. Project Models are read-only Application.read_network projections; project-specific edits remain through PropertiesPanelWidget and Application commands.
+- Equipment Library and Model Library read canonical EquipmentRegistry and attached EngineeringParameterDefinition/CreationDefinition schemas. Activation uses ToolManager. Project Equipment is a read-only Application.read_network projection; project-specific edits remain through PropertiesPanelWidget and Application commands.
 - Project identity is (project_id, activation_generation, object_id). Selection hands the exact object ID to SelectionManager and returns to SLD Properties. Project lifecycle and relevant network events refresh inventory; subscriptions dispose with the view.
 - Added independent Library Messages panel fed by ApplicationEventMessagesProjection and ValidationProjection. Action failures and targeted diagnostics are mirrored; SLD diagnostic navigation activates SLD before focusing the exact target.
 - Reports navigation reuses StudyEditor/ReportsWorkspaceView and StudyProjection identity for live/archive/transient/comparison views; no duplicate result authority.
