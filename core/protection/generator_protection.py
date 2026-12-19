@@ -450,6 +450,8 @@ class VoltsPerHertzRelay(_TimedGeneratorRelay):
             frequency = _read_sample(frequency_input, context, name="frequency")
             if voltage.timestamp_domain != frequency.timestamp_domain:
                 raise ValueError("ANSI 24 voltage/frequency timestamp domains do not match.")
+            if voltage.producer_clock_epoch != frequency.producer_clock_epoch:
+                raise ValueError("ANSI 24 voltage/frequency producer clock epochs do not match.")
             skew = abs(voltage.timestamp - frequency.timestamp)
             if skew > self._settings_24.max_sample_skew_seconds:
                 raise ValueError("ANSI 24 voltage/frequency samples exceed the configured coherence skew.")
@@ -466,6 +468,7 @@ class VoltsPerHertzRelay(_TimedGeneratorRelay):
                 timestamp=sample_time,
                 sequences=(voltage.sequence, frequency.sequence),
                 timestamp_domain=voltage.timestamp_domain,
+                producer_clock_epoch=voltage.producer_clock_epoch,
                 pickup=v_per_hz_pu >= self._settings_24.pickup_pu,
                 dropout=v_per_hz_pu <= self._settings_24.dropout_pu,
                 max_sample_gap_seconds=self._settings_24.max_sample_gap_seconds,
