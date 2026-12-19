@@ -43,7 +43,7 @@ The first two source tranches add Core record identity, Ladder identity propagat
 Required authored regressions include fresh identity after remove/re-add, exact identity restoration on undo, identity preservation on in-place update, v1 deterministic migration, v2 round-trip for component/Ladder/connection/dependency/action-binding references, malformed/duplicate/missing/mismatched UUID rejection, stale endpoint/selection rejection, and clone/fork remapping. No tests are considered accepted until the user authorizes verification.
 
 
-The canvas selection tranche adds incarnation identity to the graphics connection item and shared selection key. The Inspector callback remains backward-compatible with the semantic endpoint tuple, while the disconnect command is fenced by the captured UUID pair. Independent fork remapping remains unimplemented.
+The canvas selection tranche adds incarnation identity to the graphics connection item and shared selection key. The Inspector callback remains backward-compatible with the semantic endpoint tuple, while the disconnect command is fenced by the captured UUID pair. Control aggregate clone/fork remapping is implemented; whole-project package duplication integration remains open.
 
 
 The Control aggregate now exposes clone_for_project() (preserve incarnation UUIDs) and fork_for_project() (regenerate UUIDs through one mapping applied to all Control-owned references). Both rehydrate and validate the detached result before returning. The whole-project duplication entry point has not yet been connected to these methods.
