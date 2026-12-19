@@ -701,6 +701,12 @@ class ControlWorkspace(QWidget):
         self._selection_manager.select_single(
             component_id, domain="control.component"
         )
+        mapping_status = self._inspector.focus_diagnostic_mapping(
+            component_id=component_id,
+            control_id=str(control_id) if control_id else None,
+            input_names=tuple(resolution.matched_inputs),
+            source_identities=tuple(resolution.matched_sources),
+        )
         identity_label = control_id or component_id or interlock_id or "mapped input/source"
         details = []
         if resolution.matched_inputs:
@@ -709,7 +715,8 @@ class ControlWorkspace(QWidget):
             details.append(
                 "sources: " + "; ".join(" | ".join(source) for source in resolution.matched_sources)
             )
-        detail_text = f" ({'; '.join(details)})" if details else ""
+        details.append(mapping_status)
+        detail_text = f" ({'; '.join(details)})"
         self._status.set_status(
             f"Located Control component {component_id} from diagnostic {identity_label}{detail_text}."
         )
