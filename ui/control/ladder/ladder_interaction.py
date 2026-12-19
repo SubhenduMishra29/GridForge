@@ -370,8 +370,11 @@ class LadderInteraction:
                 self._status("Select an INPUT port.")
                 return None
             valid, reason = self._validate_connection(self._signal_source, target)
+            if valid:
+                valid, reason = self._validate_current_connection(self._signal_source, target)
             if not valid:
                 self._status(f"Connection rejected before command: {reason}")
+                self.cancel()
                 return None
 
             source = self._signal_source
@@ -444,6 +447,35 @@ class LadderInteraction:
             self._status(f"Control {operation} rejected [{exc.code}]: {exc.message}")
             return _EXECUTION_REJECTED
 
+    def _validate_current_connection(
+        self,
+        source: ControlPortPresentation,
+        target: ControlPortPresentation,
+    ) -> tuple[bool, str]:
+        """Reject port snapshots that no longer match the Application read model."""
+        model = self._application.read_control()
+        components = {
+            component.component_id: component
+            for component in model.components
+        }
+        source_component = components.get(source.component_id)
+        target_component = components.get(target.component_id)
+        if source_component is None:
+            return False, f"stale source component '{source.component_id}' no longer exists"
+        if target_component is None:
+            return False, f"stale target component '{target.component_id}' no longer exists"
+        if source.port_name not in source_component.outputs:
+            return False, f"stale source port '{source.component_id}.{source.port_name}' no longer exists"
+        if target.port_name not in target_component.inputs:
+            return False, f"stale target port '{target.component_id}.{target.port_name}' no longer exists"
+        current_source_type = source_component.output_signal_types.get(source.port_name, "unknown")
+        current_target_type = target_component.input_signal_types.get(target.port_name, "unknown")
+        if current_source_type != source.signal_type:
+            return False, f"source port contract changed from {source.signal_type!r} to {current_source_type!r}"
+        if current_target_type != target.signal_type:
+            return False, f"target port contract changed from {target.signal_type!r} to {current_target_type!r}"
+        return self._validate_connection(source, target)
+
     def _validate_connection(
         self,
         source: ControlPortPresentation,
@@ -457,10 +489,17 @@ class LadderInteraction:
             return False, "self-connections are not allowed"
         source_type = source.signal_type
         target_type = target.signal_type
-        numeric = {"int", "float"}
-        if source_type == target_type:
-            return True, ""
-        if source_type in numeric and target_type in numeric:
+        supported = {"bool", "int", "float"}
+        if source_type not in supported or target_type not in supported:
+            return False, (
+                f"unsupported or unknown signal type: "
+                f"{source_type!r} -> {target_type!r}"
+            )
+        if source_type == "bool" or target_type == "bool":
+            if source_type == target_type:
+                return True, ""
+            return False, f"{source_type} cannot feed {target_type}"
+        if source_type in {"int", "float"} and target_type in {"int", "float"}:
             return True, ""
         return False, f"{source_type} cannot feed {target_type}"
 
