@@ -1116,6 +1116,7 @@ class ProjectPersistenceService:
             "study_id": str(case.study_id),
             "study_type": case.study_type,
             "display_name": case.display_name,
+            "case_revision": case.case_revision,
             "source_revision": {
                 "model_revision": revision.model_revision,
                 "topology_revision": revision.topology_revision,
@@ -1200,6 +1201,7 @@ class ProjectPersistenceService:
                 study_type=study_type,
                 configuration=config,
                 display_name=str(data.get("display_name", "")),
+                case_revision=data.get("case_revision", 1),
             )
         except ProjectPersistenceError:
             raise
