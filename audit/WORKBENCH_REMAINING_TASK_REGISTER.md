@@ -613,3 +613,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added source regressions for component → rung selection clearing, component/connection/rung/empty-canvas selection transitions, and component removal dispatch through immutable `RemoveControlComponent` via `Application.execute()`.
 - Existing CTL-03 source coverage includes dynamic rail geometry, Insert Before, transient reorder preview/commit and insertion undo. CTL-03 remains in progress: removal/selection source regressions are authored but unexecuted; complete engineer-journey acceptance and verification remain open.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+
+- Additional CTL-03 stale-rung removal hardening: `ControlWorkspace._remove_rung()` now re-reads the active Control projection before dispatch, reports the no-project case, and clears a selected rung that no longer exists instead of submitting a stale `RemoveLadderRung` command. Added focused valid-dispatch and stale-selection regressions. Tests remain authored, not executed.
