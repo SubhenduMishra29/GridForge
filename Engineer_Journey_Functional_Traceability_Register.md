@@ -3232,3 +3232,7 @@ Added a ControlWorkspace/Application ProjectClosed regression for clearing pendi
 
 ### Control failed-transition recovery projection — 2026-12-19
 ControlUpdateCoordinator now handles ProjectTransitionFailed explicitly. Complete rollback events are accepted only for the still-current project activation and refresh execution controls/polling without resetting the restored Control projection. Incomplete rollback (`ROLLBACK_FAILED`) clears Control project/runtime presentation and canvas. ControlWorkspace restarts its existing poller when cancelled Futures or scheduler session state still need Application-owned collection; it does not resume the old scheduler. Regression source covers complete/incomplete rollback and pending/paused session reconciliation. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Restored Control runtime usability regression — 2026-12-19
+Added an Application-level regression source for a failed activation after Control rebinding: the old project identity/generation and active Control runtime must remain valid, the scheduler must be restartable, and a fresh manual cycle Future must complete and be collected in the restored scope. Not executed.
