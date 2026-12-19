@@ -220,6 +220,56 @@ def test_switching_area_restores_maximized_presentation_within_same_editor(qapp)
     assert host.property("gridforge_area_maximized") is False
 
 
+def test_failed_outgoing_restore_blocks_area_switch_and_invalidates_maximize_flag(qapp):
+    host = EngineeringEditorHost()
+    outgoing = _EditorWidget()
+    incoming = _EditorWidget()
+    host.register_editor("outgoing", outgoing)
+    host.register_editor("incoming", incoming)
+    outgoing_area = SimpleNamespace(area_id="outgoing-area")
+
+    host.activate(
+        "outgoing",
+        area=outgoing_area,
+        region_id="canvas",
+        context=_context("outgoing", "outgoing-area", "sld"),
+    )
+    host.set_area_maximized("outgoing-area", True)
+    outgoing.fail_presentation = True
+
+    with pytest.raises(RuntimeError, match="editor presentation failed"):
+        host.activate(
+            "incoming",
+            area=SimpleNamespace(area_id="incoming-area"),
+            region_id="canvas",
+            context=_context("incoming", "incoming-area", "control"),
+        )
+
+    assert host.active_editor_id == "outgoing"
+    assert host.active_area.area_id == "outgoing-area"
+    assert host.maximized_area_id is None
+    assert host.property("gridforge_area_maximized") is False
+
+
+def test_deactivate_clears_maximized_host_property(qapp):
+    host = EngineeringEditorHost()
+    editor = _EditorWidget()
+    host.register_editor("sld", editor)
+    area = SimpleNamespace(area_id="main-area")
+    host.activate(
+        "sld",
+        area=area,
+        region_id="canvas",
+        context=_context("sld", "main-area", "sld"),
+    )
+    host.set_area_maximized("main-area", True)
+
+    host.deactivate()
+
+    assert host.maximized_area_id is None
+    assert host.property("gridforge_area_maximized") is False
+
+
 def test_failed_maximize_callback_rolls_back_host_and_editor_presentation(qapp):
     host = EngineeringEditorHost()
     editor = _EditorWidget()
