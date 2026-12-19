@@ -639,3 +639,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Added an explicit Control Inspector action-binding removal operation using the immutable Application `RemoveControlActionBinding` command. The selected binding is re-resolved against the current Control read model and current selected component immediately before dispatch; stale or cross-component identities refresh the projection and fail closed.
 - Removal is blocked while any project engineering signal mapping references the action decision identity. The Inspector reports the dependent mapping count and requires those mappings to be removed first, avoiding dangling mapping destinations; no cascading deletion is performed. Successful removal refreshes action, signal-mapping and interlock projections.
 - Application command validation remains authoritative. Source-only implementation and register reconciliation; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-07 — stale-safe Action Binding and signal mapping follow-up (2026-12-19)
+- Added focused Inspector source regressions for action-binding source component/output, equipment target, supported action, and interlock identity revalidation, plus exact command payload dispatch for a current selection.
+- Added signal-mapping source regressions for changed Control input type, missing action-binding identity, and MeasurementChannel signal type/phase/unit drift; stale selections must fail closed without a mapping command.
+- No validation rules were moved into UI; the existing Inspector continues to resolve authoritative Application read models before constructing immutable commands.
+- Regression source only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. CTL-07 remains unaccepted.
