@@ -766,3 +766,9 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Corrected Study Case persistence to round-trip all seven ProjectRevision dimensions: model, topology, presentation, persisted, instrumentation, Protection equipment and Protection configuration.
 - Added parameterized clone/fork regression source covering all seven revision counters, duplicate initial revision, retained Study Case identity/configuration fingerprint and unchanged source package. Not executed.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Study execution freshness and save/reopen acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### Studies persistence follow-up — authored Study Case revision and SLD scope (2026-12-19)
+- Corrected the Study Case codec to persist and restore case_revision; legacy schema-1 records without the field default to revision 1. This is authored Study Case edit history and is distinct from source_revision freshness provenance.
+- Extended clone/fork persistence regression to retain case_revision and Study Case fingerprint, reset source_revision to the duplicate project's initial revision, rebind SLD document project_id while preserving document_id/active_document_id, and confirm the source package remains unchanged.
+- Reconciled Madhuri PR #1920 as a stale-base test/register-only contribution (5 ahead / 6 behind current PR head). Its SLD identity assertions were integrated into the canonical regression; its expectation to preserve source_revision was not adopted because duplicate project starts a new revision namespace. The PR remains open pending a refreshed base; no wholesale merge.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Full clone/fork save-reopen and Study freshness/GUI/regression acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
