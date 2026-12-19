@@ -2022,3 +2022,22 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 | GF-MASTER-0124 | A running Control cycle executes synchronously on the UI thread under the Application execution lock; Stop rejects in-flight cycles and synchronous event subscribers call Qt projections directly | HIGH | OPEN — ARCHITECTURE REQUIRED | `Application.poll_control_scheduler()` synchronously calls `execute_control_cycle()`; `stop_control_scheduler()` raises while a cycle is in flight; `LogicEngine.evaluate()` / `ControlEngine.evaluate()` lack cancellation checkpoints; `ApplicationEventBus.publish()` synchronously invokes `ControlUpdateCoordinator.refresh()`, which directly refreshes Qt canvas/UI. Implement cancellation-aware execution with a queued UI event/projection boundary while preserving atomic evaluate-to-dispatch and project fencing. |
 
 **Disposition:** CTL-11 remains PARTIAL and is the next implementation priority. No unsafe worker-thread shortcut was introduced. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Finding remains open; no issue was closed.
+
+## 2026-12-19 — Selective Panda #1936 reconciliation: inactive SLD replacement
+
+Panda #1936 is an open contribution against root `main`; it is not copied wholesale into the engineering-workbench line. Re-audit confirmed that the current engineering-workbench base already contains explicit CANCEL handling before the clean-state fast path, the SLD asynchronous Future/UI-thread completion bridge, DocumentManager manager-owned dirty-state preservation, logical inactive-document/view preservation, and WorkspaceRealizer rollback metadata clearing. Those corrections were not duplicated.
+
+### GF-MASTER-0125 — CORRECTED — VERIFICATION DEFERRED
+
+`ProjectWorkspaceApplicationAdapter.replace_document()` unconditionally called `Application.activate_presentation(replacement)` and the presentation bridge even when the replaced SLD document was inactive. This contradicted the lifecycle's active-document/view preservation and could redirect the authoritative SLD presentation to a background tab.
+
+Correction: capture whether the replacement identity is the active document; only update Application presentation and the bridge for an active replacement. Failure rollback restores those presentation owners only when this operation had changed them.
+
+Regression source: `test_adapter_replacing_inactive_document_does_not_switch_application_presentation`.
+
+**Verification:** source/test fetch-back only. The regression test was not run; no imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+### PR #1936 register warning
+
+PR #1936 proposes GF-MASTER-0123 and GF-MASTER-0124 for document dirty-state and SLD async completion. On this engineering-workbench base those identifiers already belong to Control diagnostic navigation and the CTL-11 cancellation architecture gap. Its conflicting register rows are not imported. This separate finding uses GF-MASTER-0125.
+
