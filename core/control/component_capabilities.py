@@ -141,8 +141,8 @@ class ControlComponentCapability:
         )
 
 _CAPABILITY_ITEMS = (
-    ControlComponentCapability("normally_open_contact", "normally_open_contact", NormallyOpenContact, "Normally Open Contact", "Contacts", "contact.no", "normally_open_contact", configuration_fields=("contact_type",)),
-    ControlComponentCapability("normally_closed_contact", "normally_closed_contact", NormallyClosedContact, "Normally Closed Contact", "Contacts", "contact.nc", "normally_closed_contact", configuration_fields=("contact_type",)),
+    ControlComponentCapability("normally_open_contact", "normally_open_contact", NormallyOpenContact, "Normally Open Contact", "Contacts", "contact.no", "normally_open_contact", configuration_fields=("contact_type",), inspector_editor="identity"),
+    ControlComponentCapability("normally_closed_contact", "normally_closed_contact", NormallyClosedContact, "Normally Closed Contact", "Contacts", "contact.nc", "normally_closed_contact", configuration_fields=("contact_type",), inspector_editor="identity"),
     ControlComponentCapability("coil", "coil", LogicCoil, "Coil", "Coils", "coil", "coil"),
     ControlComponentCapability("set_coil", "set_coil", LogicSetCoil, "Set Coil", "Coils", "set", "set_coil"),
     ControlComponentCapability("reset_coil", "reset_coil", LogicResetCoil, "Reset Coil", "Coils", "reset", "reset_coil"),
@@ -150,14 +150,14 @@ _CAPABILITY_ITEMS = (
     ControlComponentCapability("ton_timer", "timer", LogicTONTimer, "TON Timer", "Timers", "timer.ton", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("tof_timer", "timer", LogicTOFTimer, "TOF Timer", "Timers", "timer.tof", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
     ControlComponentCapability("tp_timer", "timer", LogicTPTimer, "TP Timer", "Timers", "timer.tp", "timer", configuration_fields=("preset",), default_configuration={"preset": 1.0}, probe_configuration={"preset": 1.0}, inspector_editor="timer"),
-    ControlComponentCapability("latch", "latch", LogicLatch, "Latch / SR", "Memory", "latch", "latch", configuration_fields=("mode",), default_configuration={"mode": "sr"}, probe_configuration={"mode": "sr"}),
+    ControlComponentCapability("latch", "latch", LogicLatch, "Latch / SR", "Memory", "latch", "latch", configuration_fields=("mode",), default_configuration={"mode": "sr"}, probe_configuration={"mode": "sr"}, inspector_editor="latch"),
     ControlComponentCapability("sr_latch", "latch", LogicSRLatch, "SR Latch", "Memory", "latch.sr", "latch"),
     ControlComponentCapability("rs_latch", "latch", LogicRSLatch, "RS Latch", "Memory", "latch.rs", "latch"),
     ControlComponentCapability("and_gate", "and_gate", ANDGate, "AND", "Logic", "and", "and_gate"),
     ControlComponentCapability("or_gate", "or_gate", ORGate, "OR", "Logic", "or", "or_gate"),
     ControlComponentCapability("not_gate", "not_gate", NOTGate, "NOT", "Logic", "not", "not_gate"),
     ControlComponentCapability("xor_gate", "xor_gate", XORGate, "XOR", "Logic", "xor", "xor_gate"),
-    ControlComponentCapability("interlock", "interlock", LogicInterlock, "Interlock", "Protection / Interlock", "logic.interlock", "interlock", configuration_fields=("condition_count",), default_configuration={"condition_count": 1}, probe_configuration={"condition_count": 1}),
+    ControlComponentCapability("interlock", "interlock", LogicInterlock, "Interlock", "Protection / Interlock", "logic.interlock", "interlock", configuration_fields=("condition_count",), default_configuration={"condition_count": 1}, probe_configuration={"condition_count": 1}, inspector_editor="logic_interlock"),
     ControlComponentCapability("undervoltage_comparator", "undervoltage_comparator", UndervoltageComparator, "Undervoltage Comparator", "Comparators", "comparator.undervoltage", "undervoltage_comparator", configuration_fields=("pickup", "pickup_unit"), required_configuration=("pickup", "pickup_unit"), default_configuration={"pickup": 0.0, "pickup_unit": "V"}, probe_configuration={"pickup": 1.0, "pickup_unit": "V"}, inspector_editor="undervoltage", commissioning_required=True),
 )
 
