@@ -3202,3 +3202,13 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 
 ### SH-06 follow-up — direct SLD and instrumentation panel event delivery (2026-12-19)
 - Hardened direct ApplicationEventBus consumers outside UIUpdateBoundary: SLDController rejects mismatched ProjectLoaded and delayed ProjectClosed; SLDLayerManagerWidget queues worker notifications onto its Qt owner thread and verifies active project/generation before refreshing; CT secondary-channel editor queues MeasurementChannelChanged and rejects mismatched activation provenance; PT/CVT secondary-circuit panel queues wiring/lifecycle notifications and checks live activation identity before changing its Inspector state. This prevents stale event delivery and cross-thread widget mutation in these consumers. Static source review only; SH-06 remains partial pending remaining direct subscriber and producer audit plus project/document GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+Control project-close and asynchronous execution fence — 2026-12-19
+Corrected `ProjectClosed` event acceptance: the outgoing event is accepted only when the live lifecycle has no active project; delayed close events are rejected while a replacement project is active. ControlWorkspace now invalidates manual/scheduled execution activation tokens on project reset while retaining Future handles until Application collection, suppressing stale success/error presentation and preserving the Application-owned cancellation/collection contract. Added regression source for close/reset, delayed close, manual and periodic stale futures. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Control scheduler pause/resume regression refinement — 2026-12-19
+Refined ControlWorkspace scheduler gating: an active paused scheduler remains resumable when no Future is awaiting collection, while a stopped outgoing scheduler session remains gated until its retained Future is drained. Added a regression source case. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
+
+
+### Stale scheduled-Future drain refinement — 2026-12-19
+The scheduler activation-race path now requests Application-owned cancellation and continues polling until the retained Future is collected; stale successful results are ignored without clearing replacement-project output. No tests/imports/compilation/CI/startup/runtime/GUI checks run.
