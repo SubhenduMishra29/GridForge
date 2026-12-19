@@ -3058,3 +3058,14 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added independent Library Messages panel fed by ApplicationEventMessagesProjection and ValidationProjection. Action failures and targeted diagnostics are mirrored; SLD diagnostic navigation activates SLD before focusing the exact target.
 - Reports navigation reuses StudyEditor/ReportsWorkspaceView and StudyProjection identity for live/archive/transient/comparison views; no duplicate result authority.
 - Added regression source for workspace registration, model-schema catalogue, project identity selection and ToolManager activation. Tests not executed. Plugin-owned numerical model-family catalogue integration and interactive acceptance remain OPEN.
+
+[2026-12-19 — Libraries Simulation Providers discovery]
+- Added read-only Simulation Providers navigation backed by the canonical Application SolverProviderRegistry.
+- Provider identity and details expose plugin/provider/version, contract, backend/workload/precision/coupling capabilities, availability, determinism, checkpoint/rollback and numerical-equivalence metadata.
+- Kept solver providers separate from authored equipment model/creation schemas. No solver is instantiated from the catalogue; execution remains Application-owned.
+- Regression source covers discovery and provider detail projection; not executed. Dynamic registration refresh and interactive acceptance remain OPEN.
+
+[2026-12-19 — Libraries Model Library schema inspection]
+- Model Library now presents complete canonical CreationDefinition metadata: parameter constraints and validation, command/identity mapping, parameter/endpoint mappings, terminal/topology/conditional requirements, and placement/preview/configuration flags.
+- Shared model schemas remain read-only; creation is routed through ToolManager/Application commands and instance editing through Properties Inspector.
+- Regression source covers the schema detail projection; not executed.

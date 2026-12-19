@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 
-from core.application.creation_schema import EngineeringParameterDefinition
+from core.application.creation_schema import (\n    ConditionalParameterRequirement,\n    CreationDefinition,\n    CreationTerminalRequirement,\n    CreationTopologyRequirement,\n    EngineeringParameterDefinition,\n)
 from ui.editors.library.library_workspace_view import LibraryWorkspaceView
 from ui.equipment.equipment_definition import EquipmentDefinition
 from ui.workspace.workspace_defaults import (
@@ -29,7 +29,46 @@ class _Registry:
                         unit="MW",
                         required_before_create=True,
                         default_value=10.0,
+                        minimum=0.0,
+                        validation={"positive": True},
                     ),
+                ),
+                creation_definition=CreationDefinition(
+                    equipment_type="test_generator",
+                    tool_id="generator",
+                    parameter_definitions=(
+                        EngineeringParameterDefinition(
+                            parameter_id="rated_power_mw",
+                            display_name="Rated Power",
+                            datatype="float",
+                            unit="MW",
+                            required_before_create=True,
+                            default_value=10.0,
+                            minimum=0.0,
+                            validation={"positive": True},
+                        ),
+                    ),
+                    command_type="model.create_generator",
+                    id_field="generator_id",
+                    parameter_mapping={"rated_power_mw": "rated_power_mw"},
+                    endpoint_mapping={"terminal": "endpoint"},
+                    terminal_requirements=(
+                        CreationTerminalRequirement("A", required=True),
+                        CreationTerminalRequirement("B"),
+                        CreationTerminalRequirement("C"),
+                    ),
+                    topology_requirements=(
+                        CreationTopologyRequirement("terminal", required=True),
+                    ),
+                    conditional_requirements=(
+                        ConditionalParameterRequirement(
+                            "Rated output",
+                            require_all=("rated_power_mw",),
+                        ),
+                    ),
+                    placement_required=True,
+                    preview_supported=True,
+                    configuration_required=True,
                 ),
             ),
             EquipmentDefinition(
@@ -60,8 +99,53 @@ class _ToolManager:
         return SimpleNamespace(tool_id=tool_id)
 
 
+class _SolverProviderRegistry:
+    def __init__(self) -> None:
+        self._descriptors = (
+            SimpleNamespace(
+                provider_id="gridforge.plugin.generator_dynamics.solver",
+                plugin_id="gridforge.plugin.generator_dynamics",
+                provider_version="0.2.0",
+                contract_version="1.0.0",
+                supported_backends=(SimpleNamespace(value="CPU"),),
+                workloads=frozenset({"dae"}),
+                precisions=frozenset({"float64"}),
+                coupling_modes=frozenset({"partitioned", "co_simulation"}),
+                available=True,
+                deterministic=True,
+                supports_checkpoint=True,
+                supports_rollback=True,
+                numerical_contract_id=None,
+                numerical_equivalence_tolerance=None,
+            ),
+            SimpleNamespace(
+                provider_id="gridforge.plugin.motor_dynamics.induction_dq",
+                plugin_id="gridforge.plugin.motor_dynamics",
+                provider_version="2.0.0",
+                contract_version="1.0.0",
+                supported_backends=(SimpleNamespace(value="CPU"),),
+                workloads=frozenset({"ode"}),
+                precisions=frozenset({"float64"}),
+                coupling_modes=frozenset({"partitioned"}),
+                available=True,
+                deterministic=True,
+                supports_checkpoint=True,
+                supports_rollback=True,
+                numerical_contract_id=None,
+                numerical_equivalence_tolerance=None,
+            ),
+        )
+
+    def descriptors(self, plugin_id=None):
+        return tuple(item for item in self._descriptors if plugin_id is None or item.plugin_id == plugin_id)
+
+    def descriptor(self, provider_id):
+        return next(item for item in self._descriptors if item.provider_id == provider_id)
+
+
 class _Application:
     event_bus = None
+    solver_provider_registry = _SolverProviderRegistry()
 
     def read_network(self):
         return SimpleNamespace(elements=(
@@ -104,6 +188,18 @@ def test_library_workspace_uses_registry_identity_and_tool_manager(qapp):
 
     assert view._equipment_table.rowCount() == 2
     assert view._model_table.rowCount() == 1
+    view._model_table.setCurrentCell(0, 0)
+    view._show_model_details()
+    model_detail_text = "\\n".join(
+        view._model_details.item(index).text()
+        for index in range(view._model_details.count())
+    )
+    assert "Creation command: model.create_generator" in model_detail_text
+    assert "Terminal requirement A" in model_detail_text
+    assert "Topology requirement terminal" in model_detail_text
+    assert "Conditional requirement Rated output" in model_detail_text
+    assert "validation={'positive': True}" in model_detail_text
+    assert view._provider_table.rowCount() == 2
     assert view._project_table.rowCount() == 1
     assert view._project_table.item(0, 0).data(256) == "GEN-001"
 
@@ -111,6 +207,12 @@ def test_library_workspace_uses_registry_identity_and_tool_manager(qapp):
     view.activate_selected_model()
     assert activation_handoffs == [("generator", False)]
     assert tool_manager.activated == [("generator", False)]
+
+    view.activate_tab("providers")
+    view._provider_table.setCurrentCell(0, 0)
+    view._show_provider_details()
+    assert view._provider_details.count() >= 10
+    assert "gridforge.plugin.generator_dynamics.solver" in view._provider_details.item(0).text()
 
     view._project_table.setCurrentCell(0, 0)
     view._show_project_details()
