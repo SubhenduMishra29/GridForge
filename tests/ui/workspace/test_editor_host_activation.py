@@ -161,6 +161,65 @@ def test_failed_outgoing_teardown_invalidates_host_before_candidate_activation(q
 
 
 
+def test_switching_area_restores_outgoing_maximized_editor(qapp):
+    host = EngineeringEditorHost()
+    outgoing = _EditorWidget()
+    incoming = _EditorWidget()
+    host.register_editor("outgoing", outgoing)
+    host.register_editor("incoming", incoming)
+    outgoing_area = SimpleNamespace(area_id="outgoing-area")
+    incoming_area = SimpleNamespace(area_id="incoming-area")
+
+    host.activate(
+        "outgoing",
+        area=outgoing_area,
+        region_id="canvas",
+        context=_context("outgoing", "outgoing-area", "sld"),
+    )
+    host.set_area_maximized("outgoing-area", True)
+
+    host.activate(
+        "incoming",
+        area=incoming_area,
+        region_id="canvas",
+        context=_context("incoming", "incoming-area", "control"),
+    )
+
+    assert outgoing.presentation_maximized is False
+    assert host.active_editor_id == "incoming"
+    assert host.active_area.area_id == "incoming-area"
+    assert host.maximized_area_id is None
+    assert host.property("gridforge_area_maximized") is False
+
+
+def test_switching_area_restores_maximized_presentation_within_same_editor(qapp):
+    host = EngineeringEditorHost()
+    editor = _EditorWidget()
+    host.register_editor("shared", editor)
+    first_area = SimpleNamespace(area_id="first-area")
+    second_area = SimpleNamespace(area_id="second-area")
+
+    host.activate(
+        "shared",
+        area=first_area,
+        region_id="canvas",
+        context=_context("shared", "first-area", "sld"),
+    )
+    host.set_area_maximized("first-area", True)
+
+    host.activate(
+        "shared",
+        area=second_area,
+        region_id="canvas",
+        context=_context("shared", "second-area", "sld"),
+    )
+
+    assert editor.presentation_maximized is False
+    assert host.active_area.area_id == "second-area"
+    assert host.maximized_area_id is None
+    assert host.property("gridforge_area_maximized") is False
+
+
 def test_failed_maximize_callback_rolls_back_host_and_editor_presentation(qapp):
     host = EngineeringEditorHost()
     editor = _EditorWidget()
