@@ -22898,3 +22898,7 @@ Selectively reconciled Madhuri PR #1925 onto the latest #1696 branch; did not me
 
 [2026-12-19 — CTL-02 explicit Control Explorer composition]
 Updated `ui/control/control_surface_host.py` to accept a canonical `control_explorer` QWidget and pass it directly to `ControlEditor(explorer=...)` at construction. Updated `main.py` to supply `control_workspace.editor_explorer`, removed the late Explorer replacement from `set_region_widgets`, and added a required-region composition guard for Explorer/Inspector/Status. This closes the source-level host-injection gap left after PR #1897. CTL-02 remains unaccepted pending actual GUI visibility, project-switch identity and selection-synchronization acceptance; routine-level navigation remains unavailable because the read model has no routine collection. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-19 — CTL-03 Control ladder middle-button pan]
+Source review of merged Madhuri PR #1898 found Control `_LadderView` did not forward middle-button press/move/release to `NavigationController`, despite the controller implementing middle-button pan state and scroll handling. Wired `start_pan(event.position())`, `update_pan(event.position())` and `end_pan()` into the view event lifecycle; events are accepted while panning. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. CTL-03 remains open for full ladder authoring, removal/selection and engineer-journey acceptance.
