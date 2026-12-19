@@ -20,6 +20,9 @@ from .commands.protection_configuration_commands import (
     CREATE_DIFFERENTIAL_SCHEME,
     UPDATE_DIFFERENTIAL_SCHEME,
     DELETE_DIFFERENTIAL_SCHEME,
+    CREATE_PROTECTION_ZONE,
+    UPDATE_PROTECTION_ZONE,
+    DELETE_PROTECTION_ZONE,
 )
 
 
@@ -45,6 +48,9 @@ class ProtectionConfigurationHandlers:
             CREATE_DIFFERENTIAL_SCHEME: self.create_differential_scheme,
             UPDATE_DIFFERENTIAL_SCHEME: self.update_differential_scheme,
             DELETE_DIFFERENTIAL_SCHEME: self.delete_differential_scheme,
+            CREATE_PROTECTION_ZONE: self.create_protection_zone,
+            UPDATE_PROTECTION_ZONE: self.update_protection_zone,
+            DELETE_PROTECTION_ZONE: self.delete_protection_zone,
         }
 
     def create_configuration(self, command, context, transaction):
@@ -104,6 +110,31 @@ class ProtectionConfigurationHandlers:
 
     def delete_differential_scheme(self, command, context, transaction):
         return self._service.delete_differential_scheme(transaction=transaction, **command.payload)
+
+    @staticmethod
+    def _zone_from_command(command):
+        zone = command.payload["zone"]
+        if (
+            command.payload.get("zone_id") != zone.zone_id
+            or command.payload.get("project_id") != zone.project_id
+        ):
+            raise ValueError("Protection zone command identity metadata does not match its immutable zone.")
+        return zone
+
+    def create_protection_zone(self, command, context, transaction):
+        return self._service.create_protection_zone(
+            transaction=transaction, zone=self._zone_from_command(command)
+        )
+
+    def update_protection_zone(self, command, context, transaction):
+        return self._service.update_protection_zone(
+            transaction=transaction, zone=self._zone_from_command(command)
+        )
+
+    def delete_protection_zone(self, command, context, transaction):
+        return self._service.delete_protection_zone(
+            transaction=transaction, **command.payload
+        )
 
 class MeasurementChannelCommandHandlers:
     """Route logical CT secondary-channel commands to the canonical Application service."""
