@@ -3133,3 +3133,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - TCC and coordination-study panels capture `(project_id, activation_generation)` before their Application read-model queries and verify the same activation before updating their table, chart or summary projections.
 - Stale TCC curves and coordination grades are discarded if project activation changes during the read; stale-scope failures are not presented as current-project diagnostics.
 - Source-only correction; binding-editor command lifecycle and remaining plugin consumer audit plus GUI acceptance remain open. No tests or runtime checks were run.
+
+### SH-06 — Protection measurement-binding editor activation fence (2026-12-19)
+- Persisted binding inventory is revalidated against the active project activation after its Application read. Create-binding and commissioning commands recheck the editor's captured project ID/generation immediately before execution and avoid publishing a success state after a project switch.
+- Stale binding inventory and command callbacks cannot be presented as belonging to a replacement project. Explicit CT/PT/CVT commissioning and binding validations remain unchanged.
+- Source-only correction; remaining plugin consumers and interactive project-switch acceptance remain open. No tests or runtime checks were run.
