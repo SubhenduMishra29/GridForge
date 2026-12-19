@@ -32,7 +32,7 @@ GENERIC_TOOL_GLYPHS: Mapping[str, str] = {
     "navigation": "↔", "navigate": "↔", "contact.no": "NO",
     "contact.nc": "NC", "coil": "C", "set": "S", "reset": "R",
     "timer.ton": "TON", "timer.tof": "TOF", "timer.tp": "TP",
-    "latch": "L", "and": "&", "or": "≥1", "not": "¬", "xor": "⊕",
+    "latch": "L", "latch.sr": "SR", "latch.rs": "RS", "and": "&", "or": "≥1", "not": "¬", "xor": "⊕",
     "logic.interlock": "LI", "control.interlock": "CI",
     "comparator.undervoltage": "U<",
     "signal.connect": "SC", "signal.disconnect": "SD",
