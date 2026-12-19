@@ -479,6 +479,8 @@ class PluginManager:
         self._require_definition(plugin_id)
         if not self._registry.contains(plugin_id):
             raise KeyError(f"Plugin {plugin_id!r} is not registered.")
+        if self._state_store.require(plugin_id).cleanup_pending:
+            raise RuntimeError(f"Plugin {plugin_id!r} has pending cleanup and cannot be enabled.")
         if self._registry.is_enabled(plugin_id):
             return
         try:
@@ -500,6 +502,8 @@ class PluginManager:
         self._require_definition(plugin_id)
         if not self._registry.contains(plugin_id):
             raise KeyError(f"Plugin {plugin_id!r} is not registered.")
+        if self._state_store.require(plugin_id).cleanup_pending:
+            raise RuntimeError(f"Plugin {plugin_id!r} has pending cleanup and cannot be disabled.")
         if self._registry.is_initialized(plugin_id):
             self.shutdown(plugin_id)
         if not self._registry.is_enabled(plugin_id):
