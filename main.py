@@ -10,6 +10,7 @@ import logging
 import sys
 from collections.abc import Callable
 from uuid import uuid4
+from pathlib import Path
 
 from core.application.bootstrap import create_application, recover_application
 from core.application.recovery import ApplicationRecoveryComposition
@@ -743,6 +744,61 @@ def _build_application_impl(
         if path:
             project_workspace_adapter.save_project_as(path)
             _refresh_status()
+
+    def _duplicate_project(mode: str) -> None:
+        context = gridforge_application.project_lifecycle.context
+        if context is None or context.path is None:
+            QMessageBox.warning(
+                window,
+                "Duplicate Project",
+                "Save the active project before creating a clone or fork.",
+            )
+            return
+        if project_workspace_adapter.is_dirty:
+            QMessageBox.warning(
+                window,
+                "Duplicate Project",
+                "Save the active project before creating a clone or fork. "
+                "The duplicate is created from the saved package.",
+            )
+            return
+        action_label = "Clone" if mode == "clone" else "Fork"
+        default_path = str(
+            Path(str(context.path)).with_name(
+                f"{Path(str(context.path)).stem} {action_label}.gridforge"
+            )
+        )
+        target_path, _ = QFileDialog.getSaveFileName(
+            window,
+            f"{action_label} GridForge Project",
+            default_path,
+            "GridForge Project (*.gridforge)",
+        )
+        if not target_path:
+            return
+        target = Path(target_path)
+        if target.suffix.lower() != ".gridforge":
+            target = target.with_suffix(".gridforge")
+        try:
+            duplicate = project_workspace_adapter.duplicate_project(
+                str(target),
+                mode=mode,
+                name=target.stem,
+            )
+        except (OSError, RuntimeError, TypeError, ValueError) as exc:
+            QMessageBox.critical(
+                window,
+                f"{action_label} Project Failed",
+                str(exc),
+            )
+            return
+        result_label = "Cloned" if mode == "clone" else "Forked"
+        QMessageBox.information(
+            window,
+            f"Project {result_label}",
+            f"{duplicate.name} was created at {target}. "
+            "The currently open project and workspace were not changed.",
+        )
 
     def _close_project() -> None:
         close_controller.request_close()
@@ -1508,6 +1564,8 @@ def _build_application_impl(
         "project.save": _save_project,
         "project.save_as": _save_project_as,
         "project.close": _close_project,
+        "project.clone": lambda: _duplicate_project("clone"),
+        "project.fork": lambda: _duplicate_project("fork"),
         "application.exit": window.close,
         "edit.select_all": _select_all,
         "edit.cut": _cut_selection,
@@ -1686,6 +1744,14 @@ def _build_application_impl(
                 "view.toggle_tool_settings": "tool_settings",
             }[action_id]
             return project_active and _active_workspace_has_region(region_id)
+        if action_id in {"project.clone", "project.fork"}:
+            active_context = gridforge_application.project_lifecycle.context
+            return (
+                project_active
+                and active_context is not None
+                and active_context.path is not None
+                and not project_workspace_adapter.is_dirty
+            )
         if action_id in {"project.save", "project.save_as", "project.close",
                          "study.cases", "view.sld_workspace", "view.control_workspace",
                          "view.protection_workspace", "view.study_workspace",
