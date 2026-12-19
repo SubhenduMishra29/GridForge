@@ -333,6 +333,10 @@ class PluginManager:
                 definition = self._definitions[current_id]
                 if not definition.enabled:
                     continue
+                if self._state_store.require(current_id).cleanup_pending:
+                    raise RuntimeError(
+                        f"Plugin {current_id!r} has pending cleanup; retry cleanup before initialization."
+                    )
                 self._require_enabled_dependencies(current_id)
                 if not self._registry.is_enabled(current_id):
                     raise RuntimeError(f"Plugin {current_id!r} is runtime-disabled.")
