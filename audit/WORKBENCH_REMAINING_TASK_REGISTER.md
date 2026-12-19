@@ -867,3 +867,8 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - When project identity or activation generation changes, cached document fingerprints and diagnostics are retired before reconciliation; identical project/document IDs and topology across a reopen cannot reuse diagnostics from the prior activation.
 - The background audit now requires a valid positive activation generation and rechecks project/generation after obtaining a fresh Application network read model before caching results. A transition during refresh fails closed rather than associating the read model with a different activation.
 - SH-06 remains PARTIAL: other event producers and asynchronous workspace completion paths still require audit, and document/project transition and GUI acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SH-06 follow-up — Control event projection activation fence (2026-12-19)
+- Updated ControlUpdateCoordinator to capture project ID and ProjectLifecycle activation_generation before processing an Application event and reject explicitly scoped events from another activation.
+- Delayed ProjectClosed events no longer clear a newly active project's Control canvas. Control read models are published only when the project/activation identity remains unchanged across the read; failed reads clear only the still-current activation.
+- SH-06 remains PARTIAL: the broader event-producer metadata audit and GUI/project-transition acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
