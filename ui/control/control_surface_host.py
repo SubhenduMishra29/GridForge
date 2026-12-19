@@ -50,6 +50,7 @@ class ControlSurfaceHost(QWidget):
         study_runtime: Any | None = None,
         equipment_registry: Any | None = None,
         tool_manager: Any | None = None,
+        control_explorer: QWidget | None = None,
         project_selection_handler: Any | None = None,
         tool_activation_handler: Any | None = None,
         parent: QWidget | None = None,
@@ -66,6 +67,8 @@ class ControlSurfaceHost(QWidget):
             raise TypeError("All workspace surfaces must be QWidget instances.")
         if any(not isinstance(item, ToolDefinition) for item in tool_definitions):
             raise TypeError("tool_definitions must contain ToolDefinition objects.")
+        if control_explorer is not None and not isinstance(control_explorer, QWidget):
+            raise TypeError("control_explorer must be a QWidget when supplied.")
 
         activators = dict(tool_activators or {})
         if tool_activator is not None:
@@ -143,6 +146,7 @@ class ControlSurfaceHost(QWidget):
                 "control-editor",
                 ControlEditor(
                     surface=normalized["control"],
+                    explorer=control_explorer,
                     tool_shelf=make_tool_shelf("control", self._host),
                     parent=self._host,
                 ),
