@@ -2828,3 +2828,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 
 ### CTL-06 identity dependency checkpoint (2026-12-19)
 - Madhuri PR #1904 records the proposed immutable `component_instance_id` and nested Control schema v2 migration as an architecture contract only. It is not integrated as production code. Project clone/fork identity semantics remain an explicit decision gate; CTL-06 remove/re-add stale-reference identity remains open.
+
+
+### CTL-07 continuation — current-source mapping and stable removal identity (2026-12-19)
+- Signal mapping authoring now re-resolves the selected Control component/input, input signal type, action-binding ownership, action/equipment target, and selected Core signal or MeasurementChannel from current Application read models immediately before constructing the mapping command.
+- Measurement mappings reject a source whose signal type, phase or unit contract changed since the Inspector projection was populated. Core mappings reject removed equipment/signals. Unknown source domains fail closed.
+- Signal-binding list rows now retain the immutable binding identity rather than a positional index. Diagnostic focus resolves the exact binding object; removal verifies that exact binding is still present in the current mapping before deleting it. This prevents a stale row index from deleting a different mapping after reorder/replacement.
+- `_apply_signal_mapping()` now returns an explicit success result, checks command acceptance, refreshes projections only after success and surfaces structured Application/validation failures. CTL-07 remains IMPLEMENTED — UNACCEPTED pending regression authoring and authorized journey acceptance. No tests or runtime checks were run.
