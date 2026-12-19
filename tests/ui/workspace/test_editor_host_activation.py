@@ -12,6 +12,7 @@ class _EditorWidget(QWidget):
         self.deactivation_count = 0
         self.fail_configuration = False
         self.fail_context = False
+        self.fail_deactivation = False
 
     def region_widget(self, region_id):
         return self if region_id == "canvas" else None
@@ -26,6 +27,8 @@ class _EditorWidget(QWidget):
 
     def deactivate_workspace(self):
         self.deactivation_count += 1
+        if self.fail_deactivation:
+            raise RuntimeError("editor teardown failed")
 
 
 def _context(editor_id, area_id, workspace_id):
@@ -105,3 +108,46 @@ def test_candidate_preparation_failure_preserves_current_editor(
     assert host.active_editor_id == "current"
     assert host.active_area.area_id == "current-area"
     assert host.editor_context.workspace == "sld"
+
+
+
+def test_failed_outgoing_teardown_invalidates_host_before_candidate_activation(qapp):
+    host = EngineeringEditorHost()
+    current = _EditorWidget()
+    candidate = _EditorWidget()
+    host.register_editor("current", current)
+    host.register_editor("candidate", candidate)
+
+    current_area = SimpleNamespace(area_id="current-area")
+    host.activate(
+        "current",
+        area=current_area,
+        region_id="canvas",
+        context=_context("current", "current-area", "sld"),
+    )
+    current.fail_deactivation = True
+
+    with pytest.raises(RuntimeError, match="editor teardown failed"):
+        host.activate(
+            "candidate",
+            area=SimpleNamespace(area_id="candidate-area"),
+            region_id="canvas",
+            context=_context("candidate", "candidate-area", "control"),
+        )
+
+    assert current.deactivation_count == 1
+    assert host.active_editor_id is None
+    assert host.active_area is None
+    assert host.editor_context is None
+    assert host.active_region_widget is None
+    assert host._stack.currentWidget() is None
+
+    current.fail_deactivation = False
+    host.activate(
+        "candidate",
+        area=SimpleNamespace(area_id="candidate-area"),
+        region_id="canvas",
+        context=_context("candidate", "candidate-area", "control"),
+    )
+    assert host.active_editor_id == "candidate"
+    assert host.editor_context.workspace == "control"
