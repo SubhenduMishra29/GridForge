@@ -166,7 +166,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ## Tranche 7 — Libraries, Reports and commercial integration
 - [ ] LIB-01 Complete equipment/model libraries and searchable catalog navigation.
 - [ ] LIB-02 Complete library editors, validation, versioning and project-scoped model references.
-- [ ] LIB-03 Complete line/cable electrical data editors and manufacturer/nameplate data lifecycle.
+- [ ] LIB-03 Complete line/cable electrical data editors and manufacturer/nameplate data lifecycle. **PARTIAL —** added project-scoped Line/Cable engineering data editing through the Libraries → Project Equipment surface, canonical Application update preparation and immutable commands; manufacturer/model/serial/nameplate provenance, configuration versioning and full lifecycle acceptance remain open.
 - [ ] LIB-04 Complete transformer, generator, motor, instrument and protection model editors with explicit units and commissioning state.
 - [ ] REP-01 Complete unified Reports workspace and report catalog.
 - [ ] REP-02 Complete report generation for SLD, Control, Protection and Studies.
@@ -834,3 +834,11 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Passed `ControlWorkspace.editor_explorer` directly into `ControlSurfaceHost` and then into `ControlEditor(explorer=...)` at editor construction. The prior late `set_region_widgets` replacement has been removed for Explorer; Inspector and Status remain mounted through the existing region binding path.
 - Added a composition-time `validate_required_region_widgets("control", ("explorer", "sidebar", "status"))` guard so missing Control presentation regions fail closed rather than leaving a hidden placeholder.
 - CTL-02 source integration is now **IMPLEMENTED — UNACCEPTED**. The read-only Project → Ladder Program → Rungs → Components projection and selection bridge are mounted. The Application read model still has no routine collection; routine navigation is not claimed. Project-switch identity behavior, interactive selection synchronization and actual GUI visibility remain unaccepted. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### LIB-03 — Line/Cable project engineering editor (2026-12-19)
+- Added editable Line and Cable engineering fields to the canonical Libraries → Project Equipment surface. The editor exposes explicit units and the current positive-/zero-sequence electrical parameters, ratings and cable length/conductor data.
+- Updates are submitted as typed engineering intents through Application.prepare_engineering_update(), validated against the canonical creation schema and executed as immutable Application commands. The UI does not mutate Core objects or shared catalogue definitions.
+- Project identity and activation-generation scope are captured at selection and revalidated immediately before commit. Missing/ambiguous targets fail closed; editor state is cleared on project-scope changes.
+- Cable read-model aliases (r1/x1/b1 and r0/x0/b0) are translated to canonical Application update field names. Zero-sequence R/X must be entered as a pair.
+- Status: PARTIAL / SOURCE ONLY. Manufacturer/model/serial/asset-register identity, nameplate/test evidence provenance, versioned model references, explicit clearing of optional sequence data, and interactive/save-reopen acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
