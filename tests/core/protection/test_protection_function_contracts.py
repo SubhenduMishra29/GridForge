@@ -6,6 +6,8 @@ from core.protection.differential import DifferentialCurrentSample
 from core.protection.earth_fault_64 import ANSI64Settings, ANSI64REFSettings, ANSI64Relay, ANSI64REFRelay
 from core.protection.relay_input import RelayInput
 from core.protection.function_catalog import ProtectionFunctionStatus, get_protection_function
+from core.protection.project_configuration import ProtectionFunctionConfiguration
+from core.protection.residual_current import ResidualCurrentInputConfiguration
 from core.protection.input_contracts import CONTRACT_64, CONTRACT_64REF
 
 
@@ -199,3 +201,31 @@ def test_ansi_64ref_restrains_external_fault_and_operates_internal_fault():
     internal_decision = internal.evaluate()
     assert internal_decision.valid is True
     assert internal_decision.trip_request is True
+
+
+
+def test_ansi_64_persists_only_its_derived_residual_source_contract():
+    residual_source = ResidualCurrentInputConfiguration(
+        mode="THREE_PHASE_SUM",
+        measurement_point_id="measurement-point-a",
+        phase_binding_ids={"A": "binding-a", "B": "binding-b", "C": "binding-c"},
+    )
+    configuration = ProtectionFunctionConfiguration(
+        element_id="element-64",
+        relay_id="relay-64",
+        function_code="64",
+        settings={"pickup_a": 5.0},
+        residual_current_input=residual_source,
+        enabled=False,
+    )
+    assert configuration.residual_current_input == residual_source
+    with pytest.raises(ValueError, match="only its explicit derived residual_current"):
+        ProtectionFunctionConfiguration(
+            element_id="element-64-invalid",
+            relay_id="relay-64",
+            function_code="64",
+            settings={"pickup_a": 5.0},
+            input_channel_ids={"unexpected": "channel-x"},
+            residual_current_input=residual_source,
+            enabled=False,
+        )
