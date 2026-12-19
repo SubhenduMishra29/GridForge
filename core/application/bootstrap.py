@@ -1108,6 +1108,10 @@ def create_application(
         previous_control_configuration = control_service.configuration
         previous_control_signal_mapping = application.control_signal_mapping
         previous_control_signal_mapping_project_id = application._control_signal_mapping_project_id
+        # Mapping installation rebuilds ControlCycleService. Preserve the exact
+        # prior cycle so later activation failure cannot restore stale mapping
+        # fields while leaving the candidate cycle installed.
+        previous_control_cycle = application._control_cycle
         previous_control_generation = application.control_engine.activation_generation
         previous_control_active = application.control_engine.configuration is not None
         previous_draft_collection = application.draft_network_collection
@@ -1127,6 +1131,7 @@ def create_application(
                 previous_control_signal_mapping,
                 previous_control_signal_mapping_project_id,
             )
+            application._control_cycle = previous_control_cycle
 
         def restore_project_state() -> None:
             nonlocal synchronism_guard, active_acquisition_profiles, active_ct_transient_scope
