@@ -575,3 +575,12 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Connection and disconnection continue through immutable Application commands; no direct UI/Core mutation or parallel port registry introduced.
 - Added a final pre-command read of the current Application Control read model. A removed component, removed port, or changed signal-type contract rejects the stale gesture and clears its source and preview; the engineer must start a new gesture from the current projection.
 - CTL-06 status: IMPLEMENTED — UNACCEPTED for this bounded source slice. Remaining acceptance includes the full component-family port matrix, component replacement identity policy, interactive connect/disconnect, undo/redo and project save/reopen journeys. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-06 follow-up — component replacement identity contract (2026-12-19)
+
+- Source review confirms UpdateControlComponent is an in-place reconfiguration contract: the existing component_id remains the semantic identity; replacement is constructed before mutation; the previous state, rung position/order, connected signal endpoints and explicit dependencies are captured for restoration.
+- A replacement is accepted only if the existing connected endpoints and signal types remain valid. A replacement that removes a connected port is rejected and the old component/topology is restored; connections are never silently retargeted or dropped.
+- Added Application regression source for compatible NO-to-NC replacement preserving component identity and signal connection, undo restoring the original component object, and incompatible contact-to-undervoltage-comparator replacement rolling back without topology mutation or an undo entry. Tests are authored, not run.
+- This establishes same-ID semantics for UpdateControlComponent. It does not establish a persistent incarnation token for remove-then-add reuse of an identical component ID; that cross-lifecycle stale-reference case remains open pending an explicit persisted identity/generation contract.
+- CTL-06 remains IMPLEMENTED — UNACCEPTED. Full component-family port matrix, remove/re-add incarnation identity, interactive connection journeys, undo/redo and save/reopen acceptance remain open.
