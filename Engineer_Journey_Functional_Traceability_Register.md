@@ -2589,3 +2589,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - ProtectionWorkspace queued Application events now carry the project ID and activation generation observed at worker-event ingress. The Qt-thread delivery path compares that snapshot to the live ProjectLifecycle and validates event identity metadata when supplied. Delayed queued events from an earlier activation are discarded; no-project queued delivery is limited to ProjectClosed.
 - ControlWorkspace result presentation now requires an exact active project ID and activation-generation match before presenting a worker result, then retains the existing independent Control runtime-generation guard. Missing or stale identity fails closed.
 - Static source review only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run. SH-06 remains unaccepted pending producer metadata audit, remaining async paths and transition/GUI acceptance.
+
+
+### SH-06 follow-up — Application DraftNetwork asynchronous completion identity fence (2026-12-19)
+
+- Application async DraftNetwork commit completion now verifies the captured command's project ID, activation generation and document ID against the live lifecycle/active SLD presentation under the execution lock before publishing validation or semantic events. A delayed completion from a previous project activation or SLD document is rejected; the `finally` path always releases the single-flight commit guard.
+- This supplements the existing worker-side pre-execution snapshot validation; it does not replace Core command transaction or project lifecycle authority.
+- Source-only review/fetch-back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains unaccepted pending other async path/producer audits and project/document acceptance.
