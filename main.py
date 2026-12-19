@@ -856,33 +856,44 @@ def _build_application_impl(
     def _show_unconfigured_surface(title: str) -> None:
         QMessageBox.information(window, title, f"{title} presentation is not configured in the current workspace.")
 
-    def _commit_network() -> None:
-        """Commit DraftNetwork through the canonical Application operation."""
+    commit_future = None
+    commit_poll_timer = QTimer(window)
+    commit_poll_timer.setInterval(16)
+
+    def _show_commit_error(error: BaseException) -> None:
+        if isinstance(error, ExecutionError):
+            diagnostic = f"{error.code}: {error.message}"
+            if error.details:
+                diagnostic += f"\nDetails: {dict(error.details)!r}"
+            if error.cause is not None:
+                diagnostic += f"\nCause: {error.cause}"
+        else:
+            diagnostic = str(error)
+        QMessageBox.critical(window, "Commit Network", diagnostic)
+
+    def _poll_async_commit() -> None:
+        nonlocal commit_future
+        future = commit_future
+        if future is None or not future.done():
+            return
+        commit_poll_timer.stop()
+        commit_future = None
         try:
-            result = gridforge_application.commit_draft_network()
-        except ExecutionError as exc:
-            # Expected Application execution failures are surfaced once at
-            # this UI boundary; retain structured and causal diagnostics.
-            diagnostic = f"{exc.code}: {exc.message}"
-            if exc.details:
-                diagnostic += f"\nDetails: {dict(exc.details)!r}"
-            if exc.cause is not None:
-                diagnostic += f"\nCause: {exc.cause}"
-            QMessageBox.critical(
-                window,
-                "Commit Network",
-                diagnostic,
-            )
+            result = future.result()
+        except Exception as exc:
+            _show_commit_error(exc)
             return
-        except (RuntimeError, ValueError, TypeError) as exc:
-            # Application preconditions and draft-contract errors are expected
-            # user-facing failures, not uncaught UI exceptions.
-            QMessageBox.critical(window, "Commit Network", str(exc))
+
+        try:
+            # Application validates the captured project activation and SLD
+            # document identity here before publishing semantic completion.
+            # This callback runs from the window-owned Qt timer on the UI thread.
+            result = gridforge_application.complete_async_commit(result)
+        except Exception as exc:
+            _show_commit_error(exc)
             return
+
         if not result.success:
-            # Some Application integrations return a failed result instead
-            # of raising the structured execution error. Handle that expected
-            # outcome here without converting it into an unrelated exception.
             QMessageBox.critical(
                 window,
                 "Commit Network",
@@ -890,6 +901,20 @@ def _build_application_impl(
             )
             return
         _refresh_status()
+
+    commit_poll_timer.timeout.connect(_poll_async_commit)
+
+    def _commit_network() -> None:
+        """Commit DraftNetwork off-thread and publish completion on the UI thread."""
+        nonlocal commit_future
+        if commit_future is not None:
+            return
+        try:
+            commit_future = gridforge_application.commit_draft_network_async()
+        except Exception as exc:
+            _show_commit_error(exc)
+            return
+        commit_poll_timer.start()
 
     # Clipboard contains semantic Application read data plus the authored SLD
     # presentation payload. QGraphicsItems are never copied as project truth.
