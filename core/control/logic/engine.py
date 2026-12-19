@@ -1003,12 +1003,10 @@ class LogicEngine:
                 )
 
         dependency = LogicDependency(
-            source_component=(
-                connection.source_component
-            ),
-            target_component=(
-                connection.target_component
-            ),
+            source_component=connection.source_component,
+            target_component=connection.target_component,
+            source_component_instance_id=connection.source_component_instance_id,
+            target_component_instance_id=connection.target_component_instance_id,
         )
 
         self._connections.append(
@@ -1180,6 +1178,8 @@ class LogicEngine:
         self,
         source_component: str,
         target_component: str,
+        source_component_instance_id: str | None = None,
+        target_component_instance_id: str | None = None,
     ) -> bool:
         """
         Remove an explicit dependency.
@@ -1188,19 +1188,12 @@ class LogicEngine:
         method. They are owned by their LogicConnection.
         """
 
-        dependency = LogicDependency(
-            source_component=source_component,
-            target_component=target_component,
-        )
-
-        if dependency not in (
-            self._explicit_dependencies
-        ):
+        existing = next((item for item in self._explicit_dependencies if item.source_component == source_component and item.target_component == target_component), None)
+        if existing is None:
             return False
-
-        self._explicit_dependencies.remove(
-            dependency
-        )
+        if any((expected is not None and expected != actual) for expected, actual in ((source_component_instance_id, existing.source_component_instance_id), (target_component_instance_id, existing.target_component_instance_id))):
+            raise LogicDependencyError("Stale Control dependency: component incarnation identity has changed.")
+        self._explicit_dependencies.remove(existing)
 
         return True
 
