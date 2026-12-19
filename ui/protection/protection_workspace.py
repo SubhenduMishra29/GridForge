@@ -1846,11 +1846,19 @@ def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
         return False
     project_id = payload.get("project_id")
     generation = payload.get("activation_generation")
-    if project_id is None or generation is None:
+    if (
+        not isinstance(project_id, str)
+        or not project_id.strip()
+        or isinstance(generation, bool)
+        or not isinstance(generation, int)
+        or generation <= 0
+    ):
         return False
     try:
         lifecycle = application.project_lifecycle
         context = lifecycle.context
+        live_project_id = getattr(context, "project_id", None)
+        live_generation = lifecycle.activation_generation
         active = (
             lifecycle.state == "ACTIVE"
             and lifecycle.has_project
@@ -1858,8 +1866,12 @@ def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
         )
         return bool(
             active
-            and str(project_id) == str(context.project_id)
-            and int(generation) == int(lifecycle.activation_generation)
+            and isinstance(live_project_id, str)
+            and project_id.strip() == live_project_id.strip()
+            and isinstance(live_generation, int)
+            and not isinstance(live_generation, bool)
+            and live_generation > 0
+            and generation == live_generation
         )
     except (AttributeError, RuntimeError, TypeError, ValueError):
         return False
@@ -2093,13 +2105,22 @@ class ProtectionWorkspace(QWidget):
         try:
             lifecycle = self._application.project_lifecycle
             context = lifecycle.context
-            generation = int(lifecycle.activation_generation)
+            generation = lifecycle.activation_generation
+            if (
+                isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 0
+            ):
+                return None, -1
             if (
                 lifecycle.state == "ACTIVE"
                 and lifecycle.has_project
                 and context is not None
             ):
-                return str(context.project_id), generation
+                project_id = getattr(context, "project_id", None)
+                if not isinstance(project_id, str) or not project_id.strip() or generation <= 0:
+                    return None, -1
+                return project_id.strip(), generation
             return None, generation
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None, -1
@@ -2172,6 +2193,14 @@ class ProtectionWorkspace(QWidget):
     def _apply_application_event(self, event: Any) -> None:
         """Apply an Application event; callers must be on the UI thread."""
         if self._disposed:
+            return
+        # Enforce provenance at the final UI mutation boundary as well as at
+        # worker-thread ingress. This covers direct owner-thread delivery and
+        # queued delivery uniformly; only ProjectClosed belongs to the
+        # deliberately projectless activation.
+        if not isinstance(event, ProjectClosed) and not _study_event_matches_active_project(
+            self._application, getattr(event, "payload", {})
+        ):
             return
         if isinstance(event, ProjectClosed):
             with self._study_event_lock:
