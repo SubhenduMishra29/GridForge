@@ -905,7 +905,12 @@ class ControlInspector(QWidget):
             "source is recorded but unavailable in the current source list"
         )
 
-    def _apply_signal_mapping(self, mapping: ControlSignalMapping) -> bool:
+    def _apply_signal_mapping(
+        self,
+        mapping: ControlSignalMapping,
+        *,
+        success_message: str | None = None,
+    ) -> bool:
         try:
             result = self._application.execute(SetControlSignalMapping(mapping=mapping.to_dict()))
             if not getattr(result, "success", False):
@@ -919,7 +924,8 @@ class ControlInspector(QWidget):
             )
             self._refresh_signal_mapping_lists(read_model, selected)
             self._signal_status.setText(
-                f"Signal mapping saved in project configuration ({len(mapping.bindings)} binding(s))."
+                success_message
+                or f"Signal mapping saved in project configuration ({len(mapping.bindings)} binding(s))."
             )
             return True
         except ApplicationError as exc:
@@ -1072,12 +1078,65 @@ class ControlInspector(QWidget):
                 ),
             )
             current = self._application.control_signal_mapping or ControlSignalMapping()
+            existing = next(
+                (
+                    item for item in current.bindings
+                    if (item.destination.component_id, item.destination.input_name)
+                    == (component_id, input_name)
+                ),
+                None,
+            )
+            if existing == binding:
+                self._signal_status.setText(
+                    f"{component_id}.{input_name} already has this exact engineering signal mapping; "
+                    "no project change was made."
+                )
+                return
+
+            if existing is not None and existing.destination.control_id != action_id:
+                previous_action = next(
+                    (
+                        item for item in read_model.action_bindings
+                        if str(item.control_id) == str(existing.destination.control_id)
+                        and str(item.source_component_id) == str(component_id)
+                    ),
+                    None,
+                )
+                previous_interlock = next(
+                    (
+                        item for item in getattr(read_model, "interlocks", ())
+                        if previous_action is not None
+                        and item.interlock_id == previous_action.interlock_id
+                    ),
+                    None,
+                )
+                if (
+                    previous_interlock is not None
+                    and input_name in tuple(previous_interlock.required_inputs)
+                ):
+                    raise ValueError(
+                        f"Cannot move {component_id}.{input_name} from action "
+                        f"{existing.destination.control_id} to {action_id}: the input is required "
+                        f"by interlock {previous_interlock.interlock_id} on the existing action. "
+                        "Reconfigure that interlock before replacing the mapping."
+                    )
+
             retained = tuple(
                 item for item in current.bindings
                 if (item.destination.component_id, item.destination.input_name)
                 != (component_id, input_name)
             )
-            self._apply_signal_mapping(ControlSignalMapping(bindings=retained + (binding,)))
+            outcome = (
+                f"Replaced the existing source mapping for {component_id}.{input_name} "
+                f"and assigned it to action {action_id}."
+                if existing is not None
+                else f"Added engineering signal mapping for {component_id}.{input_name} "
+                f"to action {action_id}."
+            )
+            self._apply_signal_mapping(
+                ControlSignalMapping(bindings=retained + (binding,)),
+                success_message=outcome,
+            )
         except Exception as exc:
             self._signal_status.setText(f"Signal mapping error: {type(exc).__name__}: {exc}")
 
