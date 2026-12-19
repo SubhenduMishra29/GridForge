@@ -160,7 +160,7 @@ All other requested OPEN IDs are recorded as `REMEDIATED — VERIFICATION DEFERR
 
 Earlier metadata sections are retained as historical chronology. The current effective status is governed by `audit/MASTER_AUDIT_REGISTER.csv` plus the superseding 2026-09-28 section of `MASTER_AUDIT_REGISTER.md`.
 
-Current CSV integrity: **139 unique Master IDs; 0 duplicate IDs; highest ID GF-MASTER-0104; 0 OPEN/PARTIAL/BLOCKED/CONFIRMED rows.** Runtime/GUI-dependent evidence remains explicitly deferred.
+Current CSV integrity as reconciled 2026-12-19: **125 unique Master IDs; 0 duplicate IDs; highest ID GF-MASTER-0125.** Runtime/GUI-dependent evidence remains explicitly deferred.
 
 The final source correction extended the canonical `PaletteSymbolAdapter` to render SymbolDefinition text primitives and to use the canonical StyleTokens presentation authority. GF-MASTER-0040 and GF-SLD-CANVAS-042 are therefore recorded as **REMEDIATED — VERIFICATION DEFERRED**, not runtime-closed.
 
@@ -250,3 +250,8 @@ GF-MASTER-0123 is the next available current master finding after GF-MASTER-0122
 | GF-MASTER-0124 | OPEN — ARCHITECTURE REQUIRED | Control cycle executes synchronously on the UI thread under Application lock; Stop rejects in-flight cycles; ApplicationEventBus invokes Qt projection callbacks synchronously. A safe worker/cancellation path requires queued UI event delivery and preserved evaluate-to-dispatch atomicity. |
 
 GF-MASTER-0124 is the next master finding after GF-MASTER-0123. It remains open pending a bounded CTL-11 architecture implementation.
+
+
+## 2026-12-19 — CSV integrity correction
+
+The canonical CSV was counted by its Master ID column: 124 unique IDs before this update, no duplicate IDs, highest ID GF-MASTER-0124. GF-MASTER-0125 records the selective inactive SLD replacement correction. Current count: **125 unique Master IDs, 0 duplicate IDs, highest GF-MASTER-0125**. Earlier metadata reporting 139 unique IDs and highest GF-MASTER-0104 was stale.
