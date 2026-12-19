@@ -598,3 +598,9 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Application command results are checked; structured Application errors and expected validation/runtime failures are surfaced in the Inspector. Successful commits refresh interlock and signal-mapping projections.
 - This closes a stale-selection and missing UI action-compatibility preflight gap; it does not replace Core/Application validation or claim complete signal-mapping engineer acceptance. CTL-07 remains IMPLEMENTED — UNACCEPTED; regression authoring and authorized journey acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 - CTL-06 remove-then-add component incarnation identity remains open. Madhuri PR #1904 is a contract-only proposal for a persisted `component_instance_id`; no production identity/schema migration has been integrated pending the project clone/fork identity decision.
+
+
+### CTL-07 continuation — current-source mapping and stable removal identity (2026-12-19)
+- Hardened signal mapping authoring to re-resolve current component/input/type, action-binding ownership and equipment target, Core signal existence, and MeasurementChannel existence plus signal-type/phase/unit contract before command construction.
+- Mapping rows now retain immutable binding identity, not row index. Diagnostic focus and removal resolve the exact binding; removal rejects stale selections rather than deleting a different binding after list reorder or replacement.
+- Mapping command application reports success/failure explicitly, refreshes projections only after accepted commit and surfaces structured Application/validation errors. CTL-07 remains implemented-unaccepted; regression authoring and engineer-journey acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
