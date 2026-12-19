@@ -216,7 +216,17 @@ class ProjectWorkspaceLifecycle:
         snapshot = self._capture_transition_snapshot()
         try:
             self._remove_document_views(document_id)
-            return self._documents.unregister(document_id)
+            removed = self._documents.unregister(document_id)
+            active_document = self._documents.active_document
+            if active_document is None:
+                self._views.clear_active()
+            else:
+                active_views = self._views.views_for_document(active_document.document_id)
+                if active_views:
+                    self._views.activate(active_views[0].view_id)
+                else:
+                    self._views.clear_active()
+            return removed
         except BaseException:
             self._restore_transition_snapshot(snapshot)
             raise
