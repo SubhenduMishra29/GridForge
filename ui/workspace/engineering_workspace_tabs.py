@@ -341,7 +341,32 @@ class ReportsWorkspaceView(QWidget):
         layout.addWidget(self._tabs)
         self.refresh()
 
+    def _active_project_scope(self) -> tuple[str, int] | None:
+        """Return the active project identity for Reports read-model fencing."""
+        try:
+            lifecycle = self._application.project_lifecycle
+            context = lifecycle.context
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None:
+                return None
+            generation = int(lifecycle.activation_generation)
+            if generation <= 0:
+                return None
+            return str(context.project_id), generation
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+
     def refresh(self) -> None:
+        project_scope = self._active_project_scope()
+        if project_scope is None:
+            self._results_by_id.clear()
+            self._archive_records_by_id = {}
+            self._results_list.clear()
+            self._transient_runs_list.clear()
+            self._archive_list.clear()
+            self._transient_result_view.clear_result()
+            self._clear_comparison_projection()
+            self._archive_verification_report = None
+            return
         selected_id = None
         current = self._results_list.currentItem()
         if current is not None:
@@ -462,6 +487,10 @@ class ReportsWorkspaceView(QWidget):
         except Exception as exc:
             archive_records = ()
             archive_load_error = exc
+        # All live, transient and archive reads above must belong to the
+        # same project activation before any result inventory is published.
+        if self._active_project_scope() != project_scope:
+            return
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
             tuple((
@@ -1347,6 +1376,12 @@ class ReportsWorkspaceView(QWidget):
 
     def verify_archive_integrity(self) -> bool:
         """Run Application-owned read-only integrity verification for the active project archive."""
+        project_scope = self._active_project_scope()
+        if project_scope is None:
+            self._archive_verification_report = None
+            self._archive_verification_details.clear()
+            self._archive_verification_details.addItem("No active project; archive verification was withheld.")
+            return False
         self._archive_verification_details.clear()
         verify = getattr(self._application, "verify_archived_study_results", None)
         if not callable(verify):
@@ -1364,6 +1399,16 @@ class ReportsWorkspaceView(QWidget):
             )
             return False
 
+        if self._active_project_scope() != project_scope:
+            self._archive_verification_report = None
+            self._archive_verification_details.clear()
+            self._archive_verification_details.addItem("Project activation changed; archive verification was withheld.")
+            return False
+        if str(getattr(report, "project_id", "")) != project_scope[0]:
+            self._archive_verification_report = None
+            self._archive_verification_details.clear()
+            self._archive_verification_details.addItem("Archive verification belongs to another project; report was withheld.")
+            return False
         self._archive_verification_report = report
         scanned = int(getattr(report, "scanned_count", 0))
         valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
@@ -1406,6 +1451,9 @@ class ReportsWorkspaceView(QWidget):
 
     def inspect_selected_archive(self) -> bool:
         """Open the detailed read-only projection for one selected archive record."""
+        project_scope = self._active_project_scope()
+        if project_scope is None:
+            return False
         selected = self._selected_archive_ids()
         if len(selected) != 1:
             return False
@@ -1426,6 +1474,10 @@ class ReportsWorkspaceView(QWidget):
                 self._archive_details.addItem(
                     f"Archived transient presentation unavailable: {type(exc).__name__}: {exc}"
                 )
+            if self._active_project_scope() != project_scope:
+                self._transient_result_view.clear_result()
+                self._archive_details.addItem("Project activation changed; archived transient presentation was withheld.")
+                return False
             if (
                 isinstance(model, TransientResultPresentationReadModel)
                 and bool(getattr(model, "historical", False))
@@ -1651,6 +1703,11 @@ class ReportsWorkspaceView(QWidget):
     def _compare_execution_refs(
         self, execution_refs: tuple[tuple[str, str], tuple[str, str]]
     ) -> bool:
+        project_scope = self._active_project_scope()
+        if project_scope is None:
+            self._clear_comparison_projection()
+            self._comparison_details.addItem("No active project; execution comparison was withheld.")
+            return False
         compare = getattr(self._application, "compare_study_execution_results", None)
         if not callable(compare):
             self._clear_comparison_projection()
@@ -1672,6 +1729,10 @@ class ReportsWorkspaceView(QWidget):
             self._tabs.setCurrentIndex(4)
             return False
 
+        if self._active_project_scope() != project_scope:
+            self._clear_comparison_projection()
+            self._comparison_details.addItem("Project activation changed; execution comparison was withheld.")
+            return False
         self._clear_comparison_projection()
         archive_integrity_report = None
         archive_integrity_error = None
@@ -1687,6 +1748,10 @@ class ReportsWorkspaceView(QWidget):
                     archive_integrity_error = f"{type(exc).__name__}: {exc}"
             else:
                 archive_integrity_error = "Application archive verification is unavailable."
+        if self._active_project_scope() != project_scope:
+            self._clear_comparison_projection()
+            self._comparison_details.addItem("Project activation changed during archive verification; comparison was withheld.")
+            return False
         for line in (
             f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
             str(getattr(result, "compatibility_message", "")),
