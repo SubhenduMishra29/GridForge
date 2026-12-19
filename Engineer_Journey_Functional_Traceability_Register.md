@@ -3190,3 +3190,7 @@ The Inspector's interlock ownership guard was confirmed on create-binding but mi
 
 ### CTL-07 action-binding selection refresh — 2026-12-19
 Preserved selected action-binding identity across Inspector list refreshes only when both source component ID and incarnation UUID still match the refreshed component. A stale/replaced incarnation clears selection. Focused UI regression source is present in Panda PR #1933 and deferred from canonical integration under the current no-tests tranche. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks run; interactive selection and complete engineer-journey acceptance remain open.
+
+
+### SH-06 follow-up — StatusPlugin direct event subscriber activation fence (2026-12-19)
+- StatusPlugin retains its separate lightweight status subscription, but its queued `validation.changed` event-specific update now requires exact live Application project ID and activation-generation provenance. Worker-originated notifications from an earlier project activation, or legacy notifications without scope metadata, cannot overwrite the active project's validation status. The normal status refresh remains a read of current authoritative state. Source-level change only; SH-06 remains partial pending broader event producer/consumer audit and project/document GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
