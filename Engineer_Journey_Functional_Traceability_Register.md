@@ -2967,3 +2967,13 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - The source package is validated before duplication; clone preserves Control component incarnation UUIDs, while independent fork remaps all Control-owned incarnation references using the existing single-map ControlConfiguration contract. Both rebind explicit project_id provenance and create a distinct package without activating it.
 - Added source regressions for whole-package clone/fork, component/connection/dependency identity, presentation project provenance, collision/source immutability and Application lifecycle non-activation.
 - Evidence status: source authored and fetched back; no tests or GUI journey executed. UI workflow, broader project-domain provenance audit, save/reopen and end-to-end acceptance remain open. CTL-06 remains IMPLEMENTED — UNACCEPTED.
+
+
+
+### CTL-06 — Control Inspector stale-incarnation mutation fence (2026-12-19)
+- ControlInspector now retains the selected component incarnation UUID alongside the semantic component ID and refuses to silently retain an Inspector selection when the same semantic ID is observed with a different incarnation.
+- Added a single authoritative selected-component resolver. Configuration edits, action-binding creation/removal, interlock creation/removal and signal-mapping authoring now re-resolve the current Application read model and require the selected incarnation to match.
+- UpdateControlComponent carries an optional expected component UUID; ControlApplicationService rejects stale updates before replacing the active component.
+- Newly authored Inspector interlocks persist both source_component_id and source_component_instance_id in metadata. Application add/remove handlers validate that source identity against the current LogicEngine incarnation. Interlock removal command carries both expected source fields.
+- Added tests/application/test_control_inspector_incarnation_guard.py for update command identity, stale configuration update rejection, and stale interlock create/remove rejection. Regression source only; not run.
+- Remaining CTL-06 acceptance: full UI duplicate/fork journey, broader project-domain provenance audit, complete save/reopen and undo/redo journeys, remaining delayed UI/Inspector paths and authorized verification. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE). No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
