@@ -8,7 +8,7 @@ reconstructed from this object and never persist their own database/state.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -186,7 +186,12 @@ class ControlConfiguration:
         self.project_id = project_id
         if type(self.schema_version) is not int or self.schema_version != 2:
             raise ValueError("New Control configurations must use schema_version 2.")
-        self.action_bindings = tuple(self.action_bindings)
+        normalized_bindings = []
+        for binding in self.action_bindings:
+            if binding.source_component_instance_id is None:
+                binding = replace(binding, source_component_instance_id=self.program.engine.component_instance_id(binding.source_component))
+            normalized_bindings.append(binding)
+        self.action_bindings = tuple(normalized_bindings)
         self.interlocks = tuple(self.interlocks)
         self.dynamic_control_associations = tuple(self.dynamic_control_associations)
         self.feedback_bindings = tuple(self.feedback_bindings)
@@ -312,7 +317,10 @@ class ControlConfiguration:
                 dependency_data["source_component_instance_id"] = program.engine.component_instance_id(dependency_data["source_component"])
                 dependency_data["target_component_instance_id"] = program.engine.component_instance_id(dependency_data["target_component"])
             program.engine.add_dependency(**dependency_data)
-        bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id"), source_component_instance_id=(program.engine.component_instance_id(str(item["source_component"])) if schema_version == 1 else item.get("source_component_instance_id"))) for item in data.get("action_bindings", ()))
+        binding_data = tuple(data.get("action_bindings", ()))
+        if schema_version == 2 and any("source_component_instance_id" not in item for item in binding_data):
+            raise ValueError("Schema v2 Control action binding is missing source component incarnation identity.")
+        bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id"), source_component_instance_id=(program.engine.component_instance_id(str(item["source_component"])) if schema_version == 1 else item.get("source_component_instance_id"))) for item in binding_data)
         interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
         associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
         feedback_bindings = tuple(ControlFeedbackBinding.from_dict(item) for item in data.get("feedback_bindings", ()))
