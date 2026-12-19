@@ -3064,3 +3064,8 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Provider identity and details expose plugin/provider/version, contract, backend/workload/precision/coupling capabilities, availability, determinism, checkpoint/rollback and numerical-equivalence metadata.
 - Kept solver providers separate from authored equipment model/creation schemas. No solver is instantiated from the catalogue; execution remains Application-owned.
 - Regression source covers discovery and provider detail projection; not executed. Dynamic registration refresh and interactive acceptance remain OPEN.
+
+[2026-12-19 — Libraries Model Library schema inspection]
+- Model Library now presents complete canonical CreationDefinition metadata: parameter constraints and validation, command/identity mapping, parameter/endpoint mappings, terminal/topology/conditional requirements, and placement/preview/configuration flags.
+- Shared model schemas remain read-only; creation is routed through ToolManager/Application commands and instance editing through Properties Inspector.
+- Regression source covers the schema detail projection; not executed.
