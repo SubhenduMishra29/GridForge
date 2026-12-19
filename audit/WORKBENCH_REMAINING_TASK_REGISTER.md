@@ -938,3 +938,5 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 ### SH-06 follow-up — Selection and validation projection activation fences (2026-12-19)
 - `ui/projection/selection_projection_coordinator.py`: scope each refresh to active project ID + activation generation; reject explicit stale event provenance; prevent delayed ProjectClosed from clearing a newer project's selection; guard Properties clear/target publication after reads against activation changes.
 - `ui/projection/validation_projection.py`: scope validation reads and diagnostic target publication to active project activation; reject stale explicit event provenance; delayed ProjectClosed cannot clear newer project diagnostics. Source-level correction only; SH-06 remains PARTIAL.
+
+- Follow-up refinement: fence batch Inspector target and phase-domain navigation writes at publication; ValidationProjection now clears diagnostics when no active Application project exists.
