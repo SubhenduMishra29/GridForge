@@ -766,3 +766,9 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Corrected Study Case persistence to round-trip all seven ProjectRevision dimensions: model, topology, presentation, persisted, instrumentation, Protection equipment and Protection configuration.
 - Added parameterized clone/fork regression source covering all seven revision counters, duplicate initial revision, retained Study Case identity/configuration fingerprint and unchanged source package. Not executed.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Study execution freshness and save/reopen acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-06 synchronized clone/fork provenance regression — latest #1696 head (2026-12-19)
+- Rebased the Study Case/SLD identity regression contribution onto canonical #1696 head `45d3859c4ab15a92e459854b4f0b00e08967ec50`; retained the upstream Study Case freshness rule: duplicated `source_revision` resets to `ProjectRevision()`, while authored `case_revision`, Study UUID and configuration fingerprint remain stable.
+- Extended the existing canonical clone/fork persistence regression rather than duplicating the upstream Study Case revision test. Added assertions that SLD document ID and active-document identity remain stable, document project scope is rebound, and the source package retains its original project scope.
+- Tests remain authored but NOT executed. Clone/fork GUI, full project-domain provenance inventory and end-to-end save/reopen acceptance remain open. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
