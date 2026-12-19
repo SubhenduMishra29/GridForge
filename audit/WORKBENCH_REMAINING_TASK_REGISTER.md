@@ -542,3 +542,8 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Madhuri PR #1898 carries the bounded Application insertion/move commands, transient reorder preview/commit, navigation zoom/fit lifecycle and projected dynamic rail extent.
 - Source regressions are authored but deliberately unexecuted under the current source-only review boundary.
 - PR remains Draft pending source review and engineer-journey acceptance; no tests or runtime checks are claimed.
+
+
+### CTL-03 source review correction — 2026-12-19
+- Integrated Madhuri PR #1898 into this canonical PR branch, then hardened the new `InsertLadderRung` command and service boundary: reject bool/float/string coercion for rung order, reject blank/non-string rung IDs and non-boolean enabled flags, and restore the original rung ordering if insertion reordering fails after the rung has been created.
+- The contribution remains source-reviewed and unaccepted. Regression tests in the contribution are authored but not executed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
