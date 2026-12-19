@@ -780,3 +780,5 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - MainWindow now separates the selected navigation destination from the canonical active editor workspace. Project/Libraries remain selected while hosted by SLD; Reports remains selected while hosted by Studies. Contextual toolbar scope continues to follow the real editor workspace.
 - Navigation selection is committed only after the composition-owned activation callback returns; failed transitions retain the previous checked route.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Interactive navigation, dirty-project transitions, visual shell review and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+- Added authored regression source `tests/ui/test_main_window_navigation_aliases.py` covering Project/Reports aliases, preservation across status refresh, and Study/Reports shared editor identity. Not executed.
