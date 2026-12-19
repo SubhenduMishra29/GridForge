@@ -445,6 +445,14 @@ def _build_application_impl(
         canvas_composition.selection_manager.select_single(object_id)
         engineering_context.update(selected_ids=(object_id,))
 
+    def _activate_library_tool(tool_id: str, cancel_active_creation: bool) -> object:
+        """Switch to the SLD editor before activating a catalogue placement tool."""
+        _activate_workspace(SLD_WORKSPACE_ID, "sld")
+        return tool_manager.activate(
+            tool_id,
+            cancel_active_creation=cancel_active_creation,
+        )
+
     workspace_surface_host = ControlSurfaceHost(
         surfaces={
             "sld": canvas_composition.widget,
@@ -474,6 +482,7 @@ def _build_application_impl(
         equipment_registry=equipment_registry,
         tool_manager=tool_manager,
         project_selection_handler=_select_library_project_object,
+        tool_activation_handler=_activate_library_tool,
         parent=None,
     )
     resources["workspace_surface_host"] = workspace_surface_host
