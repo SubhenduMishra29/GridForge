@@ -143,6 +143,33 @@ def test_focus_area_uses_first_visible_region_when_canvas_is_absent():
     assert realizer.focused_area_id == "overview-area"
 
 
+def test_manager_commit_failure_rolls_back_realized_workspace_and_presentation():
+    host = _Host()
+    manager = WorkspaceManager(
+        {"sld": _workspace("sld"), "control": _workspace("control")},
+        default_workspace_id="sld",
+    )
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+    controller.activate("sld")
+    realizer.focus_area("main-sld")
+    realizer.maximize_area("main-sld")
+
+    def fail_commit(state):
+        raise RuntimeError("manager commit rejected")
+
+    manager.commit = fail_commit
+    with pytest.raises(RuntimeError, match="manager commit rejected"):
+        controller.activate("control")
+
+    assert controller.active_workspace_id == "sld"
+    assert controller.state.workspace_id == "sld"
+    assert controller.realized_workspace_id == "sld"
+    assert realizer.focused_area_id == "main-sld"
+    assert host.active_area_id == "main-sld"
+    assert host.maximized_area_id == "main-sld"
+
+
 def test_failed_workspace_switch_restores_previous_focus_and_maximization():
     host = _Host()
     manager = WorkspaceManager(
