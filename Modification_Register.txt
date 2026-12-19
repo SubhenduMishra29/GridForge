@@ -22994,3 +22994,5 @@ Updated `ui/sld/sld_controller.py`, `ui/sld/sld_layer_manager_widget.py`, `ui/pa
 [2026-12-19] Control scheduler stop/session retirement — Cleared the scheduler session and activation marker after synchronous stop/Future collection so a paused scheduler can be restarted. Added authored regression. Tests not executed.
 
 [2026-12-19] Control Inspector pending-edit invalidation regression — Added an integrated workspace test source proving project close clears Inspector selection/incarnation/type and update affordance, ControlCanvas read model and LadderInteraction selection. Not executed.
+
+[2026-12-19] Control failed-transition recovery projection — Added explicit handling for ProjectTransitionFailed. Complete rollback refreshes execution controls and retains poller collection without clearing restored project state; incomplete rollback clears Control projections and disables stale presentation. Added UI regression source for both rollback outcomes, pending Future polling and paused scheduler retirement. Tests not executed.
