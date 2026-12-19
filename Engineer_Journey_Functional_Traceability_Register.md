@@ -3240,3 +3240,11 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - `StudyProjection` rejects unscoped, malformed, coercible or foreign-project lifecycle and mutation events before refreshing Study Cases/results; Study result activation identity is strictly typed.
 - `ProtectionWorkspace` validates exact project ID and positive integer activation generation at its final UI mutation boundary, including queued worker-thread deliveries; only `ProjectClosed` is exempt while no project is active.
 - Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains PARTIAL pending producer/consumer coverage, stale async completion fencing and document-switch acceptance.
+
+
+## 2026-12-19 — Panda #1936 selective lifecycle and SLD async reconciliation
+
+- DocumentManager.replace() now preserves manager-owned dirty reasons for a stable document identity even when the replacement Document is clean.
+- The SLD Commit Network UI action now uses Application.commit_draft_network_async(); a MainWindow-owned QTimer polls the Future and calls complete_async_commit() on the UI thread. The Application completion boundary rejects stale project activation or SLD document results before semantic event publication.
+- Source and Modification_Register changes were fetched back. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+- Panda #1936 remains open/unmerged. Remaining workspace transition, editor host and plugin lifecycle hunks remain candidates, not integrated claims, pending detailed per-file reconciliation.
