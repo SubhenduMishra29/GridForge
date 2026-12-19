@@ -584,9 +584,37 @@ class ControlInspector(QWidget):
     def _remove_interlock(self) -> None:
         selected = self._interlocks.currentItem()
         if selected is None:
+            self._signal_status.setText("Select a Control interlock to remove.")
             return
-        interlock_id = str(selected.data(Qt.ItemDataRole.UserRole))
+        interlock_id = selected.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(interlock_id, str) or not interlock_id.strip():
+            self._signal_status.setText("Interlock removal rejected: selected identity is invalid.")
+            return
         try:
+            read_model = self._application.read_control()
+            current = next(
+                (
+                    item for item in read_model.interlocks
+                    if item.interlock_id == interlock_id
+                ),
+                None,
+            )
+            if current is None:
+                self._refresh_interlock_choices(read_model)
+                raise ValueError(
+                    "Selected interlock no longer exists; the Inspector list was refreshed."
+                )
+            references = tuple(
+                binding.control_id
+                for binding in read_model.action_bindings
+                if binding.interlock_id == interlock_id
+            )
+            if references:
+                raise ValueError(
+                    "Interlock is still attached to action binding(s): "
+                    + ", ".join(references)
+                    + ". Reconfigure or remove those bindings first."
+                )
             result = self._application.execute(
                 RemoveControlInterlock(interlock_id=interlock_id)
             )
