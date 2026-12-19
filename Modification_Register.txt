@@ -23117,3 +23117,15 @@ Date: 2026-12-19
   and GUI checks were not run. SH-06 remains PARTIAL.
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 Properties child-editor observer inventory
+Date: 2026-12-19
+- Static inspection of the remaining currently bound Properties child editors
+  found no additional Application event-bus subscriptions in
+  TransformerConfigurationEditor or PhaseDomainConductorPanel.
+- CTTransientModelEditor was the remaining independent subscriber and its
+  exact/partial observer teardown is now included in this branch.
+- Source inspection only; no tests or runtime/GUI checks were run. SH-06
+  remains PARTIAL pending acceptance.
+======================================================================
+
