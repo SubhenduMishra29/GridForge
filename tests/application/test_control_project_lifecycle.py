@@ -107,3 +107,51 @@ def test_application_project_duplication_uses_persistence_without_activating_the
         assert application.project_lifecycle.activation_generation == active_generation
     finally:
         application.shutdown()
+
+
+def test_failed_project_transition_leaves_restored_control_runtime_reusable():
+    application = create_application()
+    try:
+        lifecycle = application.project_lifecycle
+        previous_context = lifecycle.context
+        previous_generation = lifecycle.activation_generation
+        original_provider = lifecycle._protection_snapshot_provider
+
+        def reject_candidate(project_id: str, generation: int):
+            if project_id != previous_context.project_id:
+                raise RuntimeError("forced candidate activation failure")
+            return original_provider(project_id, generation)
+
+        lifecycle._protection_snapshot_provider = reject_candidate
+        application.start_control_scheduler(
+            time_step=0.01,
+            period_seconds=3600.0,
+        )
+
+        with pytest.raises(RuntimeError, match="forced candidate activation failure"):
+            application.new_project(
+                "Rejected transition",
+                decision="discard",
+            )
+
+        assert lifecycle.context is previous_context
+        assert lifecycle.activation_generation == previous_generation
+        assert lifecycle.state == "ACTIVE"
+        assert application.control_scheduler_snapshot["state"] == "stopped"
+
+        restarted = application.start_control_scheduler(
+            time_step=0.01,
+            period_seconds=3600.0,
+        )
+        assert restarted["state"] == "running"
+        application.stop_control_scheduler()
+
+        future = application.advance_control_cycle_async(time_step=0.01)
+        result = future.result(timeout=5.0)
+        collected = application.collect_manual_control_cycle_future()
+
+        assert collected is future
+        assert result.project_id == previous_context.project_id
+        assert result.activation_generation == previous_generation
+    finally:
+        application.shutdown()
