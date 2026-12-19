@@ -782,6 +782,12 @@ class MeasurementChannelService:
             current_epoch = getattr(channel, "producer_clock_epoch", None)
             staged_transition = self._authorized_epoch_transitions.get(channel.id)
             epoch_transition = current_epoch is not None and current_epoch != attestation.producer_clock_epoch
+            if staged_transition is not None and not epoch_transition:
+                # An old-incarnation sample after staging invalidates the
+                # one-shot authorization; it cannot be carried forward after
+                # the baseline sequence has advanced.
+                self._authorized_epoch_transitions.pop(channel.id, None)
+                staged_transition = None
             if epoch_transition:
                 if (
                     staged_transition is None
