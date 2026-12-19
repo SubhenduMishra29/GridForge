@@ -804,3 +804,14 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Clone/fork now resets DraftNetworkCollection and every document child activation_generation to 1, clears source-Core-derived validation_state, and preserves pending authored equipment/connections and draft identities.
 - Expanded the existing clone/fork persistence regression to inspect raw package metadata, source byte immutability and the duplicated collection/child runtime fence. Test source authored only; not run.
 - PR #1922 is superseded by the canonical integration; its other audit/register content was reviewed and reconciled without replacing newer canonical entries.
+
+
+### Libraries, Reports and cross-workspace integration — reconciled to #1696 head 7f6139b9098e7f86386b7faad7e73627212ebff6 (2026-12-19)
+- Added canonical Libraries WorkspaceDefinition/Area/Editor route and enabled application-chrome + Workspaces-menu navigation. Libraries is an independent Editor; Project remains the focused SLD Explorer surface.
+- Equipment Library uses the one PresentationBootstrap EquipmentRegistry. Model Library exposes canonical EngineeringParameterDefinition/CreationDefinition schemas attached to equipment definitions. Project Models is an Application.read_network() projection. Shared type definitions remain read-only; creation uses ToolManager and project instance edits remain in PropertiesPanelWidget/Application commands.
+- Project model identity is fenced by (project_id, activation_generation, object_id). Selection hands the exact object ID to SelectionManager and navigates to SLD Properties. Project lifecycle and relevant element/network events refresh inventory; event subscriptions are released on widget destruction.
+- Added an independent Library Messages panel fed by ApplicationEventMessagesProjection and ValidationProjection through UIProjectionCoordinator. Action failures and targeted diagnostics are mirrored; SLD targets navigate back to SLD before selection. No second event bus or validation authority.
+- Reports navigation reuses existing StudyEditor/ReportsWorkspaceView (live results, transient runs, archive/integrity, detailed results and comparisons), preserving StudyProjection/Application result identity; no duplicate report store.
+- Added regression source for Library workspace registration, equipment/model schema listing, project identity selection and ToolManager activation. Not executed.
+- Boundary: Model Library currently exposes canonical equipment creation/model-parameter schemas; it does not invent a plugin-owned numerical solver model catalogue. Plugin-specific model family discovery remains a separate open integration contract.
+- Manual and engineering registers updated. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Full Libraries/Reports interactive acceptance and model-family catalogue breadth remain OPEN.
