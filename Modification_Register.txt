@@ -22859,3 +22859,5 @@ Study Case persistence now round-trips case_revision and defaults missing legacy
 Enabled Project, Libraries and Reports navigation routes in the MainWindow shell. Project focuses the canonical Project Explorer tab; Libraries focuses the existing Equipment Explorer surface; Reports activates the Study workspace and refreshes its published-result projection. Added navigation-alias to active-workspace mapping so selected shell destinations remain stable across project-status refreshes while contextual toolbar scope remains tied to the actual editor. Navigation selection updates only after successful composition activation. Source-only implementation; GUI/interactive acceptance remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
 
 - Added authored regression source `tests/ui/test_main_window_navigation_aliases.py` covering Project/Reports aliases, preservation across status refresh, and Study/Reports shared editor identity. Not executed.
+
+- Regression source also covers the Libraries alias and confirms it remains selected across canonical SLD project-state refreshes. Test remains unexecuted.
