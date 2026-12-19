@@ -6,10 +6,15 @@ Persistent changes are routed through immutable Application commands.
 
 from __future__ import annotations
 
+import math
 from uuid import uuid4
 from typing import Any
 
-from ui.core.qt import QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, Qt, QLineEdit
+from ui.core.qt import (
+    QComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QPushButton,
+    QVBoxLayout, QWidget, Qt, QLineEdit,
+)
+from core.application.errors import ApplicationError
 from core.control.component_capabilities import control_component_capability
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
 from core.application.commands.control_commands import (
@@ -40,26 +45,15 @@ class ControlInspector(QWidget):
         self._application = application
         self._selected_id: str | None = None
         self._selected_type: str | None = None
-        self._preset = 1.0
-        self._mode = "ton"
-        self._pickup = 0.0
-        self._pickup_unit = "V"
-        self._pickup_input = QLineEdit("0.0", self)
-        self._pickup_unit_input = QLineEdit("V", self)
-        self._pickup_input.setPlaceholderText("Voltage pickup")
-        self._pickup_unit_input.setPlaceholderText("V / kV / mV / pu")
+        self._configuration_fields: dict[str, tuple[str, QWidget]] = {}
         self._component_label = QLabel("Component: None", self)
         self._configuration_label = QLabel("", self)
         self._rung_label = QLabel("Rung: None", self)
         self._mode_label = QLabel("", self)
-        self._apply = QPushButton("Apply Timer Configuration", self)
+        self._configuration_editor = QWidget(self)
+        self._configuration_form = QFormLayout(self._configuration_editor)
+        self._apply = QPushButton("Apply Configuration", self)
         self._apply.clicked.connect(lambda _checked=False: self._apply_configuration())
-        self._preset_down = QPushButton("Preset -0.5", self)
-        self._preset_up = QPushButton("Preset +0.5", self)
-        self._preset_down.clicked.connect(lambda _checked=False: self._adjust_preset(-0.5))
-        self._preset_up.clicked.connect(lambda _checked=False: self._adjust_preset(0.5))
-        self._cycle_mode = QPushButton("Cycle TON / TOF / TP", self)
-        self._cycle_mode.clicked.connect(lambda _checked=False: self._cycle_timer_mode())
         self._outputs = QListWidget(self)
         self._targets = QListWidget(self)
         self._actions = QListWidget(self)
@@ -98,15 +92,7 @@ class ControlInspector(QWidget):
         root.addWidget(self._configuration_label)
         root.addWidget(self._rung_label)
         root.addWidget(self._mode_label)
-        controls = QHBoxLayout()
-        controls.addWidget(self._preset_down)
-        controls.addWidget(self._preset_up)
-        root.addLayout(controls)
-        root.addWidget(self._cycle_mode)
-        root.addWidget(QLabel("Undervoltage pickup", self))
-        root.addWidget(self._pickup_input)
-        root.addWidget(QLabel("Pickup unit (V, kV, mV, pu)", self))
-        root.addWidget(self._pickup_unit_input)
+        root.addWidget(self._configuration_editor)
         root.addWidget(self._apply)
         root.addWidget(QLabel("Logic output", self))
         root.addWidget(self._outputs)
@@ -140,16 +126,11 @@ class ControlInspector(QWidget):
         """Clear selection-bound Inspector state before a project is rebound."""
         self._selected_id = None
         self._selected_type = None
-        self._preset = 1.0
-        self._mode = "ton"
-        self._pickup = 0.0
-        self._pickup_unit = "V"
+        self._clear_configuration_editor()
         self._component_label.setText("Component: None")
         self._configuration_label.clear()
         self._rung_label.setText("Rung: None")
         self._mode_label.clear()
-        self._pickup_input.setText("0.0")
-        self._pickup_unit_input.setText("V")
         for widget in (
             self._outputs, self._targets, self._actions,
             self._signal_sources, self._signal_inputs, self._signal_actions,
@@ -176,6 +157,7 @@ class ControlInspector(QWidget):
         source_component, source_output, target_component, target_input = identity
         self._selected_id = None
         self._selected_type = None
+        self._clear_configuration_editor()
         self._component_label.setText("Component: None")
         self._rung_label.setText(
             f"Connection: {source_component}.{source_output} -> "
@@ -202,6 +184,7 @@ class ControlInspector(QWidget):
         component = next((c for c in read_model.components if c.component_id == component_id), None) if component_id else None
         if component is None:
             self._selected_type = None
+            self._clear_configuration_editor()
             self._component_label.setText("Component: None")
             self._configuration_label.setText("")
             self._rung_label.setText("Rung: None")
@@ -216,14 +199,8 @@ class ControlInspector(QWidget):
 
         self._selected_type = component.component_type
         capability = control_component_capability(component.component_type)
-        inspector_editor = capability.inspector_editor if capability is not None else None
         configuration = dict(component.configuration)
-        self._preset = float(configuration.get("preset", 1.0))
-        self._mode = str(configuration.get("mode", "ton")).lower()
-        self._pickup = float(configuration.get("pickup", 0.0))
-        self._pickup_unit = str(configuration.get("pickup_unit", "V"))
-        self._pickup_input.setText(str(self._pickup))
-        self._pickup_unit_input.setText(self._pickup_unit)
+        self._build_configuration_editor(capability, configuration)
         self._component_label.setText(f"Component: {component.component_id} ({component.component_type})")
         self._rung_label.setText(f"Rung: {component.rung_id or 'None'} | position={component.position}")
         self._configuration_label.setText(f"Configuration: {configuration}")
@@ -245,16 +222,12 @@ class ControlInspector(QWidget):
         self._update_locate_wiring_state()
         self._set_enabled(True)
         self._apply.setText(
-            "Apply Timer Configuration" if inspector_editor == "timer"
-            else "Apply Undervoltage Settings" if inspector_editor == "undervoltage"
-            else "Apply Configuration"
+            "Apply Configuration" if self._configuration_fields else "No Editable Configuration"
         )
         self._apply.setEnabled(
-            inspector_editor in {"timer", "undervoltage"}
+            bool(self._configuration_fields)
             and self._application.supports("control.update_component")
         )
-        self._pickup_input.setEnabled(inspector_editor == "undervoltage")
-        self._pickup_unit_input.setEnabled(inspector_editor == "undervoltage")
         self._bind_button.setEnabled(
             bool(self._outputs.currentItem())
             and bool(self._targets.count())
@@ -267,6 +240,7 @@ class ControlInspector(QWidget):
     def show_rung(self, read_model: Any, rung_id: str | None) -> None:
         self._selected_id = None
         self._selected_type = None
+        self._clear_configuration_editor()
         self._set_enabled(False)
         self._outputs.clear()
         self._targets.clear()
@@ -292,6 +266,7 @@ class ControlInspector(QWidget):
         self._locate_wiring_status.setText("")
         self._selected_id = component_id
         self._selected_type = None
+        self._clear_configuration_editor()
         component = next((item for item in read_model.components if item.component_id == component_id), None)
         self._component_label.setText(
             f"Control Interlock source: {component_id}" if component is not None else "Control Interlock source: select a logic component"
@@ -317,46 +292,105 @@ class ControlInspector(QWidget):
         self.show_read_model(read_model, component_id)
         self._mode_label.setText("Action Binding mode: configure logic output -> equipment action.")
 
-    def _adjust_preset(self, delta: float) -> None:
-        self._preset = max(0.0, self._preset + delta)
-        self._configuration_label.setText(f"Timer preset: {self._preset:g}; mode: {self._mode}")
+    def _clear_configuration_editor(self) -> None:
+        while self._configuration_form.rowCount():
+            self._configuration_form.removeRow(0)
+        self._configuration_fields.clear()
+        self._apply.setText("Apply Configuration")
+        self._apply.setEnabled(False)
 
-    def _cycle_timer_mode(self) -> None:
-        modes = ("ton", "tof", "tp")
-        self._mode = modes[(modes.index(self._mode) + 1) % len(modes)]
-        self._configuration_label.setText(f"Timer preset: {self._preset:g}; mode: {self._mode}")
+    def _build_configuration_editor(self, capability: Any, configuration: dict[str, Any]) -> None:
+        self._clear_configuration_editor()
+        if capability is None:
+            self._configuration_form.addRow(
+                QLabel("Configuration unavailable for this component type.", self)
+            )
+            return
+
+        identity_fields = (
+            set(capability.configuration_fields)
+            if capability.inspector_editor == "identity"
+            else set()
+        )
+        for field_name, value_type, _required in capability.configuration_contract():
+            value = configuration.get(
+                field_name,
+                capability.default_configuration.get(field_name),
+            )
+            value = getattr(value, "value", value)
+            if field_name in identity_fields:
+                self._configuration_form.addRow(
+                    field_name.replace("_", " ").title(),
+                    QLabel(str(value if value is not None else "Fixed by component type"), self),
+                )
+                continue
+
+            if value_type.startswith("enum:"):
+                editor = QComboBox(self)
+                choices = tuple(value_type.removeprefix("enum:").split("|"))
+                editor.addItems(choices)
+                if value is not None and str(value) in choices:
+                    editor.setCurrentText(str(value))
+            else:
+                editor = QLineEdit("" if value is None else str(value), self)
+                editor.setObjectName(f"ControlConfiguration_{field_name}")
+                editor.setPlaceholderText(field_name.replace("_", " ").title())
+
+            self._configuration_fields[field_name] = (value_type, editor)
+            self._configuration_form.addRow(field_name.replace("_", " ").title(), editor)
+
+        if not self._configuration_fields:
+            self._configuration_form.addRow(
+                QLabel("No editable parameters; behavior is fixed by component type.", self)
+            )
+
+    def _configuration_values(self) -> dict[str, Any]:
+        values: dict[str, Any] = {}
+        for field_name, (value_type, editor) in self._configuration_fields.items():
+            if value_type.startswith("enum:"):
+                if not isinstance(editor, QComboBox):
+                    raise TypeError(f"Configuration field {field_name!r} requires an enum editor.")
+                value = editor.currentText()
+                choices = value_type.removeprefix("enum:").split("|")
+                if value not in choices:
+                    raise ValueError(f"{field_name} must be one of {', '.join(choices)}.")
+            else:
+                if not isinstance(editor, QLineEdit):
+                    raise TypeError(f"Configuration field {field_name!r} requires a text editor.")
+                raw = editor.text().strip()
+                if value_type == "number":
+                    value = float(raw)
+                    if not math.isfinite(value):
+                        raise ValueError(f"{field_name} must be a finite number.")
+                elif value_type == "integer":
+                    value = int(raw)
+                else:
+                    value = raw
+            values[field_name] = value
+        return values
 
     def _apply_configuration(self) -> None:
-        if self._selected_id is None:
+        if self._selected_id is None or self._selected_type is None or not self._configuration_fields:
             return
-        capability = control_component_capability(self._selected_type or "")
-        inspector_editor = capability.inspector_editor if capability is not None else None
-        if inspector_editor == "timer":
-            component_type = capability.component_type
-            configuration = {"preset": self._preset, "mode": self._mode}
-        elif inspector_editor == "undervoltage":
-            component_type = "undervoltage_comparator"
-            try:
-                pickup = float(self._pickup_input.text().strip())
-                pickup_unit = self._pickup_unit_input.text().strip()
-                if pickup_unit.casefold() not in {"v", "kv", "mv", "pu"}:
-                    raise ValueError("Pickup unit must be V, kV, mV or pu.")
-                self._application.execute(UpdateControlComponent(
-                    component_id=self._selected_id,
-                    component_type=component_type,
-                    configuration={"pickup": pickup, "pickup_unit": pickup_unit},
-                ))
-                self._signal_status.setText("Undervoltage pickup settings submitted.")
-            except (TypeError, ValueError) as exc:
-                self._signal_status.setText(f"Invalid undervoltage settings: {exc}")
+        try:
+            configuration = self._configuration_values()
+            self._application.execute(UpdateControlComponent(
+                component_id=self._selected_id,
+                component_type=self._selected_type,
+                configuration=configuration,
+            ))
+        except ApplicationError as exc:
+            self._signal_status.setText(
+                f"Control configuration rejected [{exc.code}]: {exc.message}"
+            )
             return
-        else:
+        except (TypeError, ValueError) as exc:
+            self._signal_status.setText(f"Invalid Control configuration: {exc}")
             return
-        self._application.execute(UpdateControlComponent(
-            component_id=self._selected_id,
-            component_type=component_type,
-            configuration=configuration,
-        ))
+
+        component_id = self._selected_id
+        self.show_read_model(self._application.read_control(), component_id)
+        self._signal_status.setText(f"Control component {component_id} configuration saved.")
 
     def _refresh_action_choices(self) -> None:
         self._actions.clear()
@@ -800,9 +834,7 @@ class ControlInspector(QWidget):
 
     def _set_enabled(self, enabled: bool) -> None:
         for widget in (
-            self._preset_down, self._preset_up, self._cycle_mode,
             self._bind_button, self._interlock_button, self._interlocks,
-            self._pickup_input, self._pickup_unit_input,
         ):
             widget.setEnabled(bool(enabled))
 
