@@ -23165,3 +23165,22 @@ Date: 2026-12-19
   startup, runtime or GUI checks were run. SH-06 remains PARTIAL.
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 ProtectionWorkspace teardown retry
+Date: 2026-12-19
+- ProtectionWorkspace now tracks a labeled disposal queue. It attempts all
+  owned cleanup operations, removes only successful operations from the queue,
+  and retries failed operations on a subsequent dispose() call.
+- Application event subscriptions are removed from the ownership list only
+  after their exact unsubscribe succeeds. The workspace stops accepting
+  incoming events immediately but does not complete disposal while cleanup
+  remains pending.
+- Constructor rollback preserves the original initialization failure together
+  with any compensation failure.
+- Added regression source for a transient Application event unsubscribe error,
+  successful completion of all other cleanup operations, and retry of only
+  the failed event subscription.
+- Fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime
+  and GUI checks were not run. SH-06 remains PARTIAL.
+======================================================================
+
