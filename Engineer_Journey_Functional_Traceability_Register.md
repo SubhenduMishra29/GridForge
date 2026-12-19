@@ -3082,3 +3082,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 ### CTL-03 ladder middle-button pan correction — 2026-12-19
 - Connected `_LadderView` middle-button press/move/release events to the existing `NavigationController` pan lifecycle. The controller already owned fractional scroll-delta handling; the missing view event bridge prevented it from being usable in Control.
 - Left-click placement/selection and rung reorder remain distinct. Source-only correction; interactive pan/zoom and canvas navigation acceptance remains pending.
+
+
+### LIB-03 Line/Cable engineering editor — 2026-12-19
+- Added project-scoped Line and Cable editing to Libraries → Project Equipment. Line exposes positive-/zero-sequence R/X, shunt susceptance and rating; Cable exposes length, positive-/zero-sequence R/X/B, voltage/current ratings, thermal limit and conductor count with explicit units.
+- The view creates typed engineering intent and delegates validation/command preparation and mutation to Application. Project ID, activation generation and stable object ID are checked and the target is re-resolved before execution. Cable aliases map to canonical schema parameter IDs.
+- Line/Cable selection still synchronizes to the canonical SLD Properties Inspector. Empty/filtered project inventory clears stale editor state. Only expected application/validation exceptions are converted to user feedback.
+- Partial source implementation only. Manufacturer/nameplate/test provenance, versioned model references, explicit optional-field clearing, save/reopen and interactive GUI acceptance remain open. No tests or runtime checks run.
