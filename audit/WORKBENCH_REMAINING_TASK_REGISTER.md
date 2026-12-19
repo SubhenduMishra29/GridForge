@@ -1060,3 +1060,12 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added regression source demonstrating that a failed view teardown is retried without repeating successful teardown operations.
 - **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. SH-06 remains PARTIAL pending runtime acceptance.
 
+### SH-06 follow-up — composition-root cleanup retry and retired-shell retention (2026-12-19)
+- Static inspection found that startup rollback logged cleanup failures but discarded the failed operation list; normal shutdown raised an aggregate without retaining failed operations; recovery logged old-shell teardown failure and still scheduled the old window for deletion.
+- Added a composition-root cleanup queue keyed by startup/shutdown lifecycle. It attempts every pending operation, removes successful operations, and retains only failed operations for a subsequent cleanup pass.
+- Startup rollback performs a second pass over only failed operations and attaches the still-owned resource registry to the original startup exception if cleanup remains incomplete. Recovery-candidate rollback does the same and surfaces persistent cleanup failure to the recovery coordinator.
+- Normal shutdown retains its failed queue in the shell resource registry; main retries it once before allowing the teardown failure to propagate.
+- Recovery retries failed old-shell cleanup once. If it still fails, the old window and resource registry are retained by the replacement window rather than scheduling the old window for deletion. The active shell's final shutdown makes another pass over retained retired shells.
+- Added regression coverage for retrying only failed operations and updated the existing lifecycle failure expectations for aggregate errors.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only; tests were not run. No imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending runtime lifecycle acceptance.
+
