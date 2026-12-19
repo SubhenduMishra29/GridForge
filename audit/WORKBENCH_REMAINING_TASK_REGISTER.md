@@ -1014,3 +1014,13 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Integrated the narrow PluginManager event-observer isolation correction from Panda #1936. Canonical lifecycle event history is recorded first; exceptions from the optional observer are retained separately and cannot interrupt lifecycle rollback/commit.
 - Added source regression coverage. Tests are authored, not executed.
 - Remaining Panda plugin lifecycle changes (cleanup-pending compensation state, dependency invariants and panel/status/shell observer teardown) remain open for separate file-by-file reconciliation. SH-06 remains PARTIAL.
+
+### SH-06 — failed plugin-initialization cleanup retry and exact observer teardown (2026-12-19)
+- Reconciled the failed-initialization compensation lifecycle against the current #1696 source rather than copying the older Panda #1936 files wholesale.
+- Added canonical `PluginState.cleanup_pending` state. A failed compensation retains the registered/enabled plugin instance with `initialized=False`; pending cleanup blocks initialization, enablement, disablement and unregistration.
+- Added retry through `PluginManager.shutdown()`, `shutdown_all()` and `unload()`. A retry failure retains pending state and registration; only successful compensation clears the pending flag. Rollback no longer discards an instance whose cleanup failed.
+- Made PanelsPlugin always attempt Properties observer teardown even when `initialized=False`, preserving its references when teardown fails so a later manager retry can release them.
+- Added exact observer ownership/disconnection for Properties controller signals, CT and PT/CVT Application event subscriptions, StatusPlugin signals/Application/project observers, and ShellPlugin engineering-context subscription. Failed disconnections retain callback ownership for retry.
+- Added regression source for cleanup-pending state transitions, shutdown/unload retries, retry lifecycle observations and PanelsPlugin failed-init observer teardown.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED.** Source/test fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-06 remains PARTIAL pending static audit of any additional bound child-editor observers and runtime acceptance.
+
