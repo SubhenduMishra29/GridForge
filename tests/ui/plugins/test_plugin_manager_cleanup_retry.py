@@ -125,7 +125,9 @@ def test_pending_cleanup_blocks_disable_and_unregistration() -> None:
     manager, plugin = _manager()
     _cause_failed_compensation(manager)
 
-    with pytest.raises(RuntimeError, match="cleanup-pending"):
+    with pytest.raises(RuntimeError, match="pending cleanup"):
+        manager.enable("partial")
+    with pytest.raises(RuntimeError, match="pending cleanup"):
         manager.disable("partial")
     with pytest.raises(RuntimeError, match="cleanup-pending"):
         manager.registry.unregister("partial", shutdown=False)
