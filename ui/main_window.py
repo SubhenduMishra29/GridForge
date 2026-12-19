@@ -244,6 +244,10 @@ class MainWindow(QMainWindow):
         self._contextual_actions = actions
         self.set_active_workspace(active_workspace_id)
 
+    def refresh_contextual_toolbar(self) -> None:
+        """Re-project enabled and checked states from the canonical action router."""
+        self._refresh_contextual_toolbar()
+
     def _refresh_contextual_toolbar(self) -> None:
         router = self._contextual_action_router
         active = self._active_workspace_id
