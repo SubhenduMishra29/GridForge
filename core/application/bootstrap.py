@@ -81,6 +81,7 @@ from .services.protection_configuration_service import ProtectionConfigurationSe
 from .services.measurement_channel_service import (
     MeasurementChannelService,
     MeasurementSampleAttestation,
+    ProducerClockEpochTransitionAuthorization,
     SolverMeasurementBinding,
     SolverMeasurementResultAttestation,
 )
@@ -218,6 +219,7 @@ def create_application(
     *,
     measurement_source_verifier: Callable[[MeasurementSampleAttestation, Any, float | complex], bool] | None = None,
     measurement_solver_result_verifier: Callable[[SolverMeasurementResultAttestation, SolverMeasurementBinding, float | complex], bool] | None = None,
+    producer_epoch_transition_verifier: Callable[[ProducerClockEpochTransitionAuthorization, Any], bool] | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -237,6 +239,7 @@ def create_application(
     measurement_channel_service = MeasurementChannelService(
         source_verifier=measurement_source_verifier,
         solver_result_verifier=measurement_solver_result_verifier,
+        producer_epoch_transition_verifier=producer_epoch_transition_verifier,
         clock=measurement_clock,
         clock_domain=measurement_clock_domain,
         max_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
@@ -2140,6 +2143,7 @@ def recover_application(
         Network(),
         measurement_source_verifier=measurement_source_verifier,
         measurement_solver_result_verifier=measurement_solver_result_verifier,
+        producer_epoch_transition_verifier=producer_epoch_transition_verifier,
         measurement_clock=measurement_clock,
         measurement_clock_domain=measurement_clock_domain,
         max_measurement_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
