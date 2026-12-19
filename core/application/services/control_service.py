@@ -30,6 +30,7 @@ from ..transaction import Transaction
 @dataclass(frozen=True, slots=True)
 class ControlComponentReadModel:
     component_id: str
+    component_instance_id: str
     component_type: str
     inputs: tuple[str, ...]
     outputs: tuple[str, ...]
@@ -206,6 +207,9 @@ class ControlApplicationService:
         record = next((r for r in engine.records() if r.component_id == component_id), None)
         if record is None:
             raise ValueError(f"Unknown control component '{component_id}'.")
+        expected_instance_id = payload.get("component_instance_id")
+        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
+            raise ValueError(f"Stale Control component reference '{component_id}': incarnation identity has changed.")
         source_rung = next((r for r in self.program.rungs() if any(e.component_id == component_id for e in r.elements)), None)
         if source_rung is None:
             raise ValueError(f"Control component '{component_id}' is not placed in a Ladder rung.")
@@ -224,10 +228,11 @@ class ControlApplicationService:
         component = record.component
         order = record.order
         previous_state = dict(engine.state(component_id))
+        previous_instance_id = record.component_instance_id
         self.program.remove_component(component_id)
 
         def undo() -> None:
-            self.program.restore_component(component, rung_id=source_rung.rung_id, position=position, order=order, state=previous_state)
+            self.program.restore_component(component, rung_id=source_rung.rung_id, position=position, order=order, state=previous_state, component_instance_id=previous_instance_id)
             for c in affected_connections:
                 engine.connect(c.source_component, c.source_output, c.target_component, c.target_input)
             for d in affected_dependencies:
@@ -496,6 +501,7 @@ class ControlApplicationService:
             raise ValueError(f"Control component '{component_id}' is not placed in a Ladder rung.")
         position = next(e.position for e in rung.elements if e.component_id == component_id)
         old_component = record.component
+        old_instance_id = record.component_instance_id
         old_state = dict(self.program.engine.state(component_id))
         old_order = record.order
         connections = tuple(c for c in self.program.connections() if c.source_component == component_id or c.target_component == component_id)
@@ -528,7 +534,7 @@ class ControlApplicationService:
                 self.program.remove_component(component_id)
             self.program.restore_component(
                 component, rung_id=rung.rung_id, position=position,
-                order=old_order, state=old_state,
+                order=old_order, state=old_state, component_instance_id=old_instance_id,
             )
             for connection in connections:
                 self.program.engine.connect(
@@ -601,6 +607,7 @@ class ControlApplicationService:
         components = tuple(
             ControlComponentReadModel(
                 component_id=c.component_id,
+                component_instance_id=self.program.engine.component_instance_id(c.component_id),
                 component_type=c.component_type,
                 inputs=tuple(s.name for s in c.input_definition()),
                 outputs=tuple(s.name for s in c.output_definition()),
