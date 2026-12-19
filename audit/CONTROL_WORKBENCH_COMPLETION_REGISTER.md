@@ -335,3 +335,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The production portions of broad workspace integration PR #1700 are superseded by newer canonical workspace, Application, selection-domain and Protection-selection code.
 - All five stale PRs were closed with reconciliation comments as superseded; none was merged wholesale. The two standalone regression modules from #1700 and its legacy Qt toolbar suite remain unadopted pending API review/re-authoring.
 - Status remains implemented-source / unaccepted. No tests, imports, CI, startup, runtime or GUI checks were run.
+
+
+### CTL-06 — canvas connection selection incarnation fence (2026-12-19)
+- _ControlConnectionItem now carries both endpoint component incarnation UUIDs in addition to its semantic connection tuple. ControlCanvas.connection_incarnation_identity() resolves the pair from the current immutable Control read model; hit existence is now backed by the same identity-bearing lookup.
+- LadderInteraction stores selected_connection_instance_ids alongside the semantic tuple. The shared SelectionManager receives the semantic connection identity plus both UUIDs, so removing/re-adding a component under the same semantic ID produces a distinct selection identity. The Inspector callback retains its existing semantic tuple contract but is invoked only for an accepted selection.
+- The disconnect gesture compares the selected UUID pair captured from the canvas projection with the current Application read model before constructing the command. A stale selection is rejected rather than disconnecting a newly recreated connection that happens to reuse endpoint names.
+- Added tests/ui/test_control_connection_incarnation_selection.py for graphics-item identity, selection-manager identity, and stale-selection rejection. Tests are authored only; not run.
+- Atomic independent-project-fork UUID remapping remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
