@@ -1081,3 +1081,12 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Panda #1936 identified a direct-registry bypass: PluginManager already tracked failed-initialization compensation and retried it, but callers reaching PluginRegistry.initialize/unregister directly could bypass the manager-level cleanup-pending policy.
 - Added fail-closed guards at the registry boundary. A cleanup-pending plugin cannot be initialized or unregistered until its compensating cleanup succeeds. Existing PluginManager retry and PluginStateStore state were already present on #1696 and were retained.
 - **Disposition: SOURCE RECONCILED — VERIFICATION REQUIRED.** Static fetch-back only; no tests/imports/compile/CI/startup/runtime/GUI checks were run. SH-06 remains PARTIAL.
+
+### Panda #1936 selective reconciliation — inactive SLD document replacement (2026-12-19)
+- PR #1936 remains a separate open PR against root `main`; its 31-file/98-commit branch is not copied wholesale into the engineering-workbench line.
+- Re-audit confirmed that explicit clean-project CANCEL handling, SLD asynchronous Future/UI-thread completion, manager-owned document dirty-state preservation, inactive logical document/view identity, and WorkspaceRealizer rollback metadata clearing are already present on the latest engineering-workbench base.
+- One remaining defect was found: `ProjectWorkspaceApplicationAdapter.replace_document()` unconditionally redirected Application.presentation and its presentation bridge when replacing an inactive SLD document. It now does so only when the replacement identity is the active document; rollback restores presentation ownership only if it was changed. Added focused regression source.
+- PR #1936's proposed GF-MASTER-0123/0124 identifiers conflict with existing Control diagnostic navigation and CTL-11 cancellation architecture findings on this base. No conflicting rows imported. Added GF-MASTER-0125.
+- Master CSV integrity corrected: 124 unique IDs before this update; 125 unique IDs afterward, no duplicates, highest GF-MASTER-0125. Metadata count updated.
+- Source/test fetch-back only; tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run. SH-06 remains PARTIAL.
+

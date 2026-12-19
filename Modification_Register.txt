@@ -23252,3 +23252,25 @@ Date: 2026-12-19
 - Source fetch-back only. Tests/imports/compile/CI/startup/runtime/GUI checks
   were not run. No issue closed; SH-06 remains PARTIAL.
 ======================================================================
+
+======================================================================
+GridForge V2 — Panda #1936 selective inactive SLD replacement reconciliation
+Date: 2026-12-19
+- The engineering-workbench base already contains explicit CANCEL handling,
+  SLD asynchronous UI-thread completion, manager-owned dirty-state preservation,
+  logical inactive-document/view identity, and WorkspaceRealizer rollback
+  metadata clearing. These corrections were re-audited, not duplicated.
+- Fixed ProjectWorkspaceApplicationAdapter.replace_document(): inactive
+  SLD document replacement no longer calls Application.activate_presentation
+  or the presentation activation bridge. Failure rollback restores those
+  owners only when the replaced document was active.
+- Added regression source:
+  test_adapter_replacing_inactive_document_does_not_switch_application_presentation.
+- PR #1936's proposed GF-MASTER-0123/0124 IDs conflict with existing Control
+  diagnostic navigation and CTL-11 cancellation architecture findings.
+  Added GF-MASTER-0125 instead; no conflicting register rows imported.
+- Canonical CSV integrity corrected: 125 unique IDs, no duplicates,
+  highest GF-MASTER-0125. Source/test fetch-back only; no tests, imports,
+  compilation, CI/workflows, startup, runtime or GUI checks were run.
+======================================================================
+
