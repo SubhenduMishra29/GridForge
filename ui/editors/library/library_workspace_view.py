@@ -13,6 +13,7 @@ from typing import Any
 
 from ui.core.qt import (
     QLabel,
+    QCheckBox,
     QFormLayout,
     QLineEdit,
     QListWidget,
@@ -173,10 +174,19 @@ class LibraryWorkspaceView(QWidget):
             "Select a Line or Cable project object to edit its engineering data.",
             self._branch_editor,
         )
+        self._branch_clear_conductor_system = QCheckBox(
+            "Clear optional physical conductor inventory",
+            self._branch_editor,
+        )
+        self._branch_clear_conductor_system.setToolTip(
+            "Explicitly remove the attached conductor material/section inventory. "
+            "This does not change the electrical R/X/B parameters or conductor count."
+        )
         self._branch_editor_save = QPushButton("Apply Line/Cable Engineering Data", self._branch_editor)
         self._branch_editor_save.clicked.connect(self._save_branch_engineering_data)
         branch_editor_layout = QVBoxLayout(self._branch_editor)
         branch_editor_layout.addLayout(self._branch_editor_form)
+        branch_editor_layout.addWidget(self._branch_clear_conductor_system)
         branch_editor_layout.addWidget(self._branch_editor_save)
         branch_editor_layout.addWidget(self._branch_editor_status)
         self._branch_editor.setVisible(False)
@@ -540,6 +550,7 @@ class LibraryWorkspaceView(QWidget):
             self._branch_editor_form.removeRow(0)
         self._branch_editor_fields.clear()
         self._branch_editor_target = None
+        self._branch_clear_conductor_system.setChecked(False)
         field_specs = {
             "line": (
                 ("name", "Name", "text"),
@@ -587,7 +598,8 @@ class LibraryWorkspaceView(QWidget):
             self._branch_editor_fields[field_name] = editor
         self._branch_editor_target = (scope, object_id, element_type)
         self._branch_editor_status.setText(
-            "Blank optional fields are left unchanged; zero-sequence R/X must be supplied as a pair."
+            "Blank optional fields are left unchanged. Use the explicit checkbox to clear the optional "
+            "physical conductor inventory; zero-sequence R/X must be supplied as a pair."
         )
         self._branch_editor.setVisible(True)
 
@@ -643,6 +655,9 @@ class LibraryWorkspaceView(QWidget):
             )
             if any(key in values for key in pair) and not all(key in values for key in pair):
                 raise ValueError("Zero-sequence resistance and reactance must be entered together.")
+            clear_conductor_system = self._branch_clear_conductor_system.isChecked()
+            if clear_conductor_system:
+                values["clear_conductor_system"] = True
             if not values:
                 raise ValueError("Enter at least one engineering value before applying.")
             intent = SimpleNamespace(element_type=element_type, element_id=object_id, values=values)
