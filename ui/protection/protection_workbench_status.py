@@ -209,7 +209,7 @@ class ProtectionStatusPanel(QGroupBox):
                 f"Not configured: {max(0, len(protection.relays) - len(configured))}\n"
                 f"Projected decisions: {decision_count}\n"
                 f"Trip requests: {trip_requests} · Invalid: {invalid_decisions} · Blocked: {blocked_decisions}\n"
-                f"Selected: {selected_text}"
+                f"Selection: {selected_text}"
             )
             if not _project_scope_is_current(self._application, scope):
                 return
@@ -217,3 +217,6 @@ class ProtectionStatusPanel(QGroupBox):
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             if _project_scope_is_current(self._application, scope):
                 self._summary.setText(f"Protection status unavailable: {type(exc).__name__}: {exc}")
+
+
+__all__ = ["ProtectionDiagnosticsPanel", "ProtectionStatusPanel"]
