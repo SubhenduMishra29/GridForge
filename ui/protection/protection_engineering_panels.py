@@ -29,6 +29,21 @@ from ui.core.qt import (
 )
 
 
+def _active_project_scope(application: Any) -> tuple[str, int] | None:
+    """Capture the active project identity for Protection read-model panels."""
+    try:
+        lifecycle = application.project_lifecycle
+        context = lifecycle.context
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None:
+            return None
+        generation = int(lifecycle.activation_generation)
+        if generation <= 0:
+            return None
+        return str(context.project_id), generation
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        return None
+
+
 class ProtectionFunctionCatalogPanel(QGroupBox):
     """Display every canonical ANSI function and its actual implementation status."""
 
@@ -128,9 +143,14 @@ class ProtectionTCCPanel(QGroupBox):
     def refresh(self) -> None:
         self._table.setRowCount(0)
         self._chart.removeAllSeries()
+        project_scope = _active_project_scope(self._application)
+        if project_scope is None:
+            self._summary.setText("No active project; Protection TCC results are unavailable.")
+            return
         selected = self._selection_manager.selected_ids
         if not selected:
-            self._summary.setText("Select a relay to inspect its configured inverse-time function TCCs.")
+            if _active_project_scope(self._application) == project_scope:
+                self._summary.setText("Select a relay to inspect its configured inverse-time function TCCs.")
             return
         relay_id = str(selected[0]).split(":", 1)[0]
         try:
@@ -139,7 +159,10 @@ class ProtectionTCCPanel(QGroupBox):
                 relay_id=relay_id
             )
         except RuntimeError:
-            self._summary.setText("Protection read boundary unavailable.")
+            if _active_project_scope(self._application) == project_scope:
+                self._summary.setText("Protection read boundary unavailable.")
+            return
+        if _active_project_scope(self._application) != project_scope:
             return
         relay = next(
             (item for item in protection.relays if str(item.object_id) == relay_id),
@@ -231,6 +254,8 @@ class ProtectionTCCPanel(QGroupBox):
             summary = f"Relay {relay_id}: no eligible ANSI 51/51N TCC was generated."
         if notices:
             summary += "\n\n" + "\n".join(notices)
+        if _active_project_scope(self._application) != project_scope:
+            return
         self._summary.setText(summary)
 
 
@@ -314,35 +339,32 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
 
     def refresh(self) -> None:
         self._table.setRowCount(0)
+        project_scope = _active_project_scope(self._application)
+        if project_scope is None:
+            self._summary.setText("No active project; Protection Study coordination results are hidden.")
+            self._refresh_coordination_plot([])
+            return
         reader = getattr(self._application, "read_study_results", None)
         if not callable(reader):
-            self._summary.setText("Application does not expose the Protection Study result read model.")
+            if _active_project_scope(self._application) == project_scope:
+                self._summary.setText("Application does not expose the Protection Study result read model.")
             return
         try:
             results = tuple(reader())
         except Exception as exc:
-            self._summary.setText(f"Protection Study results unavailable: {type(exc).__name__}: {exc}")
+            if _active_project_scope(self._application) == project_scope:
+                self._summary.setText(f"Protection Study results unavailable: {type(exc).__name__}: {exc}")
+            return
+        if _active_project_scope(self._application) != project_scope:
             return
 
-        rows: list[tuple[str, ...]] = []
+        rows: list[tuple[str, ...]] = {
         plot_records: list[dict[str, Any]] = []
         stale_rows = 0
         ineligible_rows = 0
         in_progress_rows = 0
         reports_seen = 0
-        lifecycle = getattr(self._application, "project_lifecycle", None)
-        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
-        if (
-            lifecycle is None
-            or context is None
-            or not getattr(lifecycle, "has_project", False)
-            or getattr(lifecycle, "state", None) != "ACTIVE"
-        ):
-            self._summary.setText("No active project; Protection Study coordination results are hidden.")
-            self._refresh_coordination_plot([])
-            return
-        active_project_id = str(context.project_id)
-        active_generation = int(lifecycle.activation_generation)
+        active_project_id, active_generation = project_scope
 
         for result in results:
             if str(getattr(result, "study_type", "")).strip().lower() != "protection":
@@ -422,6 +444,8 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
 
         # Include study identity in the first visible column without inventing
         # relationships: each row is copied from one explicit Core grade.
+        if _active_project_scope(self._application) != project_scope:
+            return
         self._table.setColumnCount(len(self._COLUMNS) + 1)
         self._table.setHorizontalHeaderLabels(("Study ID",) + self._COLUMNS)
         self._table.setRowCount(len(rows))
@@ -444,6 +468,8 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             f"{ineligible_rows} evidence-ineligible result(s), and "
             f"{in_progress_rows} result(s) superseded by an in-progress rerun were excluded."
         )
+        if _active_project_scope(self._application) != project_scope:
+            return
         self._refresh_coordination_plot(plot_records)
 
     def _refresh_coordination_plot(self, records: list[dict[str, Any]]) -> None:
