@@ -504,54 +504,77 @@ class ControlWorkspace(QWidget):
 
     def _stop_scheduler(self) -> None:
         manual_future = self._manual_cycle_future
+        manual_activation = self._manual_cycle_activation
+        scheduler_activation = self._scheduler_activation
+        manual_current = self._activation_is_current(manual_activation)
+        scheduler_current = self._activation_is_current(scheduler_activation)
         manual_running = manual_future is not None and not manual_future.done()
         try:
             snapshot = self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control execution could not stop: {exc}")
+            if manual_current or scheduler_current:
+                self._status.set_status(f"Control execution could not stop: {exc}")
             return
         if manual_future is not None and not manual_future.done():
-            self._status.set_status("Stop requested; waiting for the Control cycle's safe cancellation boundary.")
+            if manual_current:
+                self._status.set_status("Stop requested; waiting for the Control cycle's safe cancellation boundary.")
             self._scheduler_timer.start()
             return
         if snapshot["state"] == "stopping" or self._application.control_scheduler_future_pending:
-            self._status.set_status("Stop requested; the active scheduled cycle is finishing safely.")
+            if scheduler_current:
+                self._status.set_status("Stop requested; the active scheduled cycle is finishing safely.")
             self._scheduler_timer.start()
             return
         self._scheduler_timer.stop()
         if manual_future is not None:
             self._manual_cycle_future = None
+            self._manual_cycle_activation = None
             self._application.collect_manual_control_cycle_future()
-            try:
-                result = manual_future.result()
-            except Exception as exc:
-                self._execution_report.setPlainText(
-                    f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
-                )
-                self._status.set_status(
-                    "Manual Control cycle stopped before evaluation commit."
-                    if manual_running else f"Manual Control cycle failed: {exc}"
-                )
-            else:
-                self._present_cycle_result(result)
-                self._status.set_status(
-                    "Stop arrived after evaluation commit; the active Control cycle completed atomically."
-                    if manual_running else "Manual Control cycle completed."
-                )
-        else:
-            scheduled_future = self._application.collect_control_scheduler_future()
-            if scheduled_future is not None:
+            if manual_current:
                 try:
-                    result = scheduled_future.result()
+                    result = manual_future.result()
                 except Exception as exc:
                     self._execution_report.setPlainText(
-                        f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
+                        f"Manual Control cycle cancelled/rejected: {type(exc).__name__}: {exc}"
+                    )
+                    self._status.set_status(
+                        "Manual Control cycle stopped before evaluation commit."
+                        if manual_running else f"Manual Control cycle failed: {exc}"
                     )
                 else:
-                    if result is not None:
-                        self._present_cycle_result(result)
+                    self._present_cycle_result(result)
+                    self._status.set_status(
+                        "Stop arrived after evaluation commit; the active Control cycle completed atomically."
+                        if manual_running else "Manual Control cycle completed."
+                    )
+            else:
+                try:
+                    manual_future.result()
+                except Exception:
+                    pass
+        else:
+            scheduled_future = self._application.collect_control_scheduler_future()
+            self._scheduler_session_pending = False
+            self._scheduler_activation = None
+            if scheduled_future is not None:
+                if scheduler_current:
+                    try:
+                        result = scheduled_future.result()
+                    except Exception as exc:
+                        self._execution_report.setPlainText(
+                            f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
+                        )
+                        self._status.set_status(f"Control scheduler stopped: {exc}")
+                    else:
+                        if result is not None:
+                            self._present_cycle_result(result)
+                else:
+                    try:
+                        scheduled_future.result()
+                    except Exception:
+                        pass
         self._refresh_scheduler_controls(str(snapshot["state"]))
-        if not manual_running and manual_future is None:
+        if manual_future is None and scheduler_current:
             self._status.set_status("Control scheduler stopped.")
 
     def _poll_scheduler(self) -> None:
