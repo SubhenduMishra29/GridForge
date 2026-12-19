@@ -3026,3 +3026,9 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added authored regression source `tests/ui/test_main_window_navigation_aliases.py` covering Project/Reports aliases, preservation across status refresh, and Study/Reports shared editor identity. Not executed.
 
 - Regression source also covers the Libraries alias and confirms it remains selected across canonical SLD project-state refreshes. Test remains unexecuted.
+
+
+### Protection zones — Application command lifecycle (2026-12-19)
+- Added transactional zone create/update/delete commands and a detached Application read API. The service validates project identity, protected-object existence/type, active Relay identities, Breaker trip targets, and canonical Protection element/measurement-binding membership.
+- Command handlers use immutable zone payloads and cross-check duplicated command identity metadata. Create/update/delete each register inverse operations for Application transaction rollback and undo history.
+- Not accepted: Protection zone UI authoring, topology revision freshness, coverage validation, trip-path/coordination integration, save/reopen and GUI acceptance. No tests or runtime checks run.
