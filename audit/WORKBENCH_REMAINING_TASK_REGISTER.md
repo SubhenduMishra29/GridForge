@@ -797,3 +797,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Follow-up integration: zone create/update/delete command IDs are included in Protection runtime recomposition and semantic ProtectionChanged event publication, so existing workspace projections receive the lifecycle event and runtime composition is not left on a prior zone snapshot. UI authoring and zone-aware execution/coverage semantics remain pending. No tests run.
 
 - Added explicit generic-Core-Branch target coverage to the Protection zone regression source. Concrete line/cable TYPE identity and generic `branch` identity are reconciled through the Core Branch abstraction. Test not run.
+
+
+### CTL-06 DraftNetwork clone/fork provenance correction (2026-12-19)
+- Selectively reconciled Madhuri PR #1922's non-overlapping DraftNetwork duplication correction onto the current #1696 head; did not merge its stale-base branch wholesale.
+- Clone/fork now resets DraftNetworkCollection and every document child activation_generation to 1, clears source-Core-derived validation_state, and preserves pending authored equipment/connections and draft identities.
+- Expanded the existing clone/fork persistence regression to inspect raw package metadata, source byte immutability and the duplicated collection/child runtime fence. Test source authored only; not run.
+- PR #1922 is superseded by the canonical integration; its other audit/register content was reviewed and reconciled without replacing newer canonical entries.
