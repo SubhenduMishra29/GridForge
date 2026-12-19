@@ -126,7 +126,7 @@ class LadderProgram:
     def rungs(self) -> tuple[LadderRung, ...]:
         return tuple(sorted(self._rungs.values(), key=lambda rung: (rung.order, rung.rung_id)))
 
-    def add_component(self, component: LogicControlComponent, *, rung_id: str, position: int | None = None) -> None:
+    def add_component(self, component: LogicControlComponent, *, rung_id: str, position: int | None = None, component_instance_id: str | None = None) -> None:
         rung = self.rung(rung_id)
         if self._engine.contains(component.component_id):
             raise LadderModelError(f"Component '{component.component_id}' already exists.")
@@ -137,7 +137,7 @@ class LadderProgram:
         position = int(position)
         if position < 0 or position > len(rung.elements):
             raise LadderModelError("Component position is outside the rung.")
-        self._engine.register(component)
+        self._engine.register(component, component_instance_id=component_instance_id)
         self._engine.set_component_enabled(component.component_id, rung.enabled)
         elements = list(rung.elements)
         elements.insert(position, LadderElementRef(component.component_id, position, self._engine.component_instance_id(component.component_id)))
