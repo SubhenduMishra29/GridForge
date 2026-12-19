@@ -34,12 +34,16 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] T0-06 Keep current instruction: source correction only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks until authorized.
 - [ ] T0-07 Keep PR #1696 Draft and main unchanged until merge gate is reviewed and authorized.
 
+
+
+**2026-12-19 global command/equipment search tranche update:** extended the existing command palette to include searchable active-project equipment results sourced from `Application.read_network()`. Selecting a result validates the current project object, activates SLD, selects its exact equipment identity and reveals Explorer. SH-05 remains PARTIAL; no GUI acceptance is claimed.
+
 ## Tranche 1 — Shared commercial application shell
 - [ ] SH-01 Complete persistent application chrome showing project identity, revision, dirty/save state and active workspace. **PARTIAL —** project identity, save/dirty state and active workspace are projected in the persistent top chrome; revision displays only when exposed by ProjectContext. Revision source and complete project/revision lifecycle acceptance remain open.
 - [ ] SH-02 Complete persistent top navigation: Project, SLD, Control, Protection, Studies, Libraries, Reports. **PARTIAL —** all seven entries are represented; SLD, Control, Protection and Studies are enabled; Project, Libraries and Reports are deliberately disabled until their canonical workspace routes exist.
 - [ ] SH-03 Ensure navigation switches workspaces within one application shell, not disconnected mini-apps or duplicate shells. **PARTIAL —** the four enabled engineering entries activate canonical workspaces in the same shell; the three disabled entries remain outstanding.
 - [ ] SH-04 Complete contextual toolbar/action routing for each workspace using canonical action definitions. **PARTIAL —** added a persistent contextual toolbar projected from canonical ActionDefinitions and routed through UIActionRouter. SLD editing/navigation/history actions and editor-scoped Control/Protection/Studies tools are included. Remaining: complete workspace-specific non-tool actions, context/selection refresh coverage, and later GUI acceptance.
-- [ ] SH-05 Implement global command/equipment search with actionable results and correct workspace routing.
+- [ ] SH-05 Implement global command/equipment search with actionable results and correct workspace routing. **PARTIAL —** the existing Ctrl+K command palette now searches the active project's Application network read model as well as canonical actions/tools. Equipment results route to SLD, validate the current identity, select the exact equipment ID and reveal Explorer. Remaining: broader cross-workspace object search, result freshness/ambiguity handling and GUI acceptance.
 - [ ] SH-06 Complete shared project/document switching and active-project scoping for all workspace services and diagnostics.
 - [ ] SH-07 Complete shared selection/navigation contracts; reject ambiguous or foreign-project identities.
 - [ ] SH-08 Complete persistent Diagnostics/Messages access, severity, source attribution and navigation.
