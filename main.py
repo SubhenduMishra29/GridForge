@@ -499,6 +499,9 @@ def _build_application_impl(
     workspace_surface_host.set_action_router(action_router)
     engineering_context = EngineeringContextStore()
     resources["engineering_context"] = engineering_context
+    engineering_context.subscribe(
+        lambda _context: window.refresh_contextual_toolbar()
+    )
 
     def _editor_context_factory(workspace_id: str, area: object, editor: object, region_id: str) -> object:
         editor_type = str(getattr(editor, "editor_type", "sld"))
