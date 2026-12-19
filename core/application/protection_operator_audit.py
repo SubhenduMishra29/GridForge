@@ -28,7 +28,6 @@ class ProtectionOperatorAuthorizationAuditSink(Protocol):
         ...
 
 
-@dataclass(frozen=True, slots=True)
 class ProtectionOperatorAuthorizationAuditStore:
     """SQLite-backed append-only sink for signed Protection authorization evidence.
 
@@ -36,12 +35,11 @@ class ProtectionOperatorAuthorizationAuditStore:
     this database; operators must still protect the database and its backups.
     """
 
-    database_path: str
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.database_path, str) or not self.database_path.strip():
+    def __init__(self, database_path: str) -> None:
+        if not isinstance(database_path, str) or not database_path.strip():
             raise ValueError("database_path must be a non-empty string.")
-        object.__setattr__(self, "_lock", RLock())
+        self.database_path = database_path
+        self._lock = RLock()
 
     @staticmethod
     def _canonical(value: Any) -> str:
