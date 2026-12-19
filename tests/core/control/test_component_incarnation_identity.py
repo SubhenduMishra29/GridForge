@@ -220,3 +220,97 @@ def test_control_schema_v2_rejects_action_binding_without_incarnation_identity()
     payload["action_bindings"] = [binding]
     with pytest.raises(ValueError, match="action binding is missing source component incarnation identity"):
         ControlConfiguration.from_dict(payload)
+
+
+
+def _configuration_with_all_component_references() -> ControlConfiguration:
+    from core.control.action import ControlActionBinding
+    from core.control.decision import ControlActionType
+
+    program = _two_component_program()
+    source_id = program.engine.component_instance_id("C-1")
+    target_id = program.engine.component_instance_id("C-2")
+    program.engine.connect(
+        "C-1", "OUT", "C-2", "IN",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+    program.engine.add_dependency(
+        "C-1", "C-2",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+    binding = ControlActionBinding(
+        control_id="ACTION-1",
+        source_component="C-1",
+        source_output="OUT",
+        target_equipment_id="BRK-1",
+        action_type=ControlActionType.TRIP,
+        reason="fork identity regression",
+        source_component_instance_id=source_id,
+    )
+    return ControlConfiguration(
+        project_id="PROJECT-1",
+        program=program,
+        action_bindings=(binding,),
+    )
+
+
+def test_project_clone_preserves_all_control_component_incarnations() -> None:
+    source = _configuration_with_all_component_references()
+    cloned = source.clone_for_project("PROJECT-CLONE")
+
+    assert cloned.project_id == "PROJECT-CLONE"
+    assert {
+        item.component_instance_id for item in cloned.program.engine.records()
+    } == {
+        item.component_instance_id for item in source.program.engine.records()
+    }
+    assert cloned.program.connections()[0].source_component_instance_id == (
+        source.program.connections()[0].source_component_instance_id
+    )
+    assert cloned.action_bindings[0].source_component_instance_id == (
+        source.action_bindings[0].source_component_instance_id
+    )
+
+
+def test_independent_project_fork_remaps_every_control_incarnation_reference() -> None:
+    source = _configuration_with_all_component_references()
+    source_payload_before = source.to_dict()
+    forked = source.fork_for_project("PROJECT-FORK")
+
+    source_ids = {
+        item.component_id: item.component_instance_id
+        for item in source.program.engine.records()
+    }
+    fork_ids = {
+        item.component_id: item.component_instance_id
+        for item in forked.program.engine.records()
+    }
+    assert forked.project_id == "PROJECT-FORK"
+    assert set(source_ids) == set(fork_ids)
+    assert all(source_ids[key] != fork_ids[key] for key in source_ids)
+
+    for rung in forked.program.rungs():
+        for element in rung.elements:
+            assert element.component_instance_id == fork_ids[element.component_id]
+
+    connection = forked.program.connections()[0]
+    assert connection.source_component_instance_id == fork_ids[connection.source_component]
+    assert connection.target_component_instance_id == fork_ids[connection.target_component]
+
+    dependency = forked.program.engine.explicit_dependencies()[0]
+    assert dependency.source_component_instance_id == fork_ids[dependency.source_component]
+    assert dependency.target_component_instance_id == fork_ids[dependency.target_component]
+
+    binding = forked.action_bindings[0]
+    assert binding.source_component_instance_id == fork_ids[binding.source_component]
+    assert source.to_dict() == source_payload_before
+
+
+def test_clone_and_fork_require_a_distinct_project_identity() -> None:
+    source = _configuration_with_all_component_references()
+    with pytest.raises(ValueError, match="distinct non-empty project_id"):
+        source.clone_for_project(source.project_id)
+    with pytest.raises(ValueError, match="distinct non-empty project_id"):
+        source.fork_for_project(source.project_id)
