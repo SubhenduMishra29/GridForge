@@ -187,10 +187,7 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
 
     window = resources.get("window")
     if isinstance(window, MainWindow):
-        operations.extend((
-            ("MainWindow.hide", window.hide),
-            ("MainWindow.deleteLater", window.deleteLater),
-        ))
+        operations.append(("MainWindow.hide", window.hide))
     startup_splash = resources.get("startup_splash")
     if isinstance(startup_splash, StartupSplash):
         operations.append(("StartupSplash.close", startup_splash.close))
@@ -2865,7 +2862,7 @@ def _retry_retired_shell_cleanup(active_window: MainWindow) -> None:
     remaining: list[tuple[MainWindow, tuple, dict[str, object]]] = []
     for old_window, old_shell, old_resources in retired:
         try:
-            old_app, _window, old_plugins, old_workspace, old_boundary, old_lifecycle = old_shell
+            _old_app, _window, old_plugins, old_workspace, old_boundary, old_lifecycle = old_shell
             _shutdown_components(
                 ui_lifecycle=old_lifecycle,
                 workspace_controller=old_workspace,
@@ -3038,7 +3035,16 @@ def recover_application_shell(
     def dispose_replacement(_replacement: Application) -> None:
         # Startup cleanup owns only candidate resources and never shuts down
         # QApplication, which is shared with the still-active old shell.
-        _cleanup_startup_failure(candidate_resources)
+        errors = _cleanup_startup_failure(candidate_resources)
+        if errors:
+            retry_errors = _cleanup_startup_failure(candidate_resources)
+            if retry_errors:
+                failure = BaseExceptionGroup(
+                    "Recovery candidate cleanup remains incomplete; resources retained for retry.",
+                    [error for _context, error in retry_errors],
+                )
+                setattr(failure, "_gridforge_cleanup_resources", candidate_resources)
+                raise failure
 
     composition = ApplicationRecoveryComposition(
         configure_replacement=configure_replacement,
@@ -3137,21 +3143,21 @@ def main() -> int:
         try:
             _shutdown_components(
                 ui_lifecycle=ui_lifecycle,
-            workspace_controller=workspace_controller,
-            ui_update_boundary=ui_update_boundary,
-            plugin_manager=plugin_manager,
-            engineering_plugin_host=(
-                engineering_plugin_host
-                if isinstance(engineering_plugin_host, EngineeringPluginHost)
-                else None
-            ),
-            motor_dynamics_dashboard=(
-                motor_dynamics_dashboard
-                if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget)
-                else None
-            ),
-            application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
-            control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
+                workspace_controller=workspace_controller,
+                ui_update_boundary=ui_update_boundary,
+                plugin_manager=plugin_manager,
+                engineering_plugin_host=(
+                    engineering_plugin_host
+                    if isinstance(engineering_plugin_host, EngineeringPluginHost)
+                    else None
+                ),
+                motor_dynamics_dashboard=(
+                    motor_dynamics_dashboard
+                    if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget)
+                    else None
+                ),
+                application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
+                control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
                 protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
                 sld_controller=resources.get("sld_controller") if isinstance(resources.get("sld_controller"), SLDController) else None,
                 cleanup_state=resources,
