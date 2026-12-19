@@ -1067,6 +1067,7 @@ def create_application(
         previous_protection_runtime = application.protection_runtime
         previous_protection_presentation = getattr(application, "protection_presentation", None)
         previous_pending_protection_runtime_state = getattr(application, "_pending_protection_runtime_state", ())
+        previous_protection_runtime_restore_status = getattr(application, "protection_runtime_restore_status", "NO_SAVED_RUNTIME_STATE")
         # Capture the exact pre-transition authority. Reconstructing a synthetic
         # ProjectContext or consulting lifecycle.network during compensation can
         # bind old channel definitions to the candidate network.
@@ -1120,6 +1121,7 @@ def create_application(
             application.protection_runtime = previous_protection_runtime
             application.protection_presentation = previous_protection_presentation
             application._pending_protection_runtime_state = previous_pending_protection_runtime_state
+            application.protection_runtime_restore_status = previous_protection_runtime_restore_status
             application.set_draft_network_collection(previous_draft_collection)
             if previous_draft_collection is None:
                 application.set_draft_network(previous_draft)
@@ -1192,6 +1194,8 @@ def create_application(
                 application.configure_control_signal_mapping(None)
                 protection_configuration_service.deactivate()
                 application.protection_runtime = None
+                application._pending_protection_runtime_state = ()
+                application.protection_runtime_restore_status = "NO_SAVED_RUNTIME_STATE"
                 application.protection_presentation = None
                 dynamic_models.replace(())
                 application.set_draft_network(DraftNetwork.empty(context.project_id if context is not None else "closed-project", generation))
