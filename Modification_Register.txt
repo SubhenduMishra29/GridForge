@@ -22711,3 +22711,23 @@ Target: PR #1696 / ui-rebuild/engineering-workbench-foundation
 2026-12-19 | CTL-06 typed Control connections and disconnection lifecycle | Madhuri branch `madhuri/control-ctl06-typed-connections-20261219`, based on #1696 head `287870f5a6b844fe7c97b4304ac45076a8e9632e`; selectively reconciled after CTL-05 follow-up merge | UI typed-port preflight rejects unsupported/unknown types and Boolean/numeric coercion; Application exact duplicate connect is a no-op without destructive undo registration; disconnect undo restores exact connection and leaves independent explicit dependencies intact; final pre-command read-model validation rejects removed components/ports and changed signal contracts, clearing stale gesture | Source and three regression modules integrated directly into canonical PR #1696; original PR #1902 not merged because its base became stale after #1901; tests authored/not run; CTL-06 implemented-unaccepted; interactive and persistence acceptance remain open
 
 2026-12-19 | CTL-06 component replacement identity | Reconciled to #1696 head 0742bcf546c6c3d153e162fcb9211883998a87df; UpdateControlComponent preserves semantic component_id; connected endpoint contract must survive replacement; incompatible port removal rolls back old object/topology; compatible NO-to-NC + undo and incompatible contact-to-comparator regression source authored/not run; remove/re-add incarnation token remains open pending persisted identity design
+
+
+======================================================================
+GridForge V2 — stale Madhuri Control contribution reconciliation (2026-12-19)
+Target: SubhenduMishra29/GridForge PR #1696
+Canonical branch: ui-rebuild/engineering-workbench-foundation
+Canonical head at reconciliation start: 501b983efd79dfd0e5a940b03d74d4b8f7efc6de
+
+Reconciled stale contribution PRs #1766, #1768, #1769, #1770 and #1700 against the current canonical branch using branch-to-branch comparisons and source inspection.
+
+- #1766 Control cycle execution surface: the current canonical Control workspace already exposes Application.execute_control_cycle(), explicit simulation-time input, read-only execution report, and runtime-output clearing through the Control update coordinator. No unique production delta remained.
+- #1768 ladder move retry: the canonical LadderInteraction already contains semantic move preview, current-read-model source resolution, snapped destination bounds, invalid/rejected destination retry, stale-source cancellation, and Application MoveLadderElement dispatch. No unique production delta remained.
+- #1769 feedback contract: canonical source already contains ControlFeedback evidence/evaluation, project/activation-generation fencing, MeasurementChannel feedback snapshots and freshness checks, persisted ControlFeedbackBinding, candidate-project feedback validation, and source/project ownership checks. Newer canonical implementations supersede the stale branch.
+- #1770 transactional runtime reset: canonical source already contains Application.reset_control_runtime(), ControlEngine reset delegation, and transactional LogicEngine state replacement with simulation-time epoch reset.
+- #1700 broad Control workspace integration: production changes overlap newer canonical Application, Control, workspace, selection-domain, ladder and Protection-selection implementations. Its legacy standalone history-persistence and Qt-toolbar regression modules were not copied: they are absent at their old paths on the current branch and require API-level review before adoption. No wholesale merge was performed.
+
+All five PRs were commented with the reconciliation outcome and closed as superseded (not merged). Their production functionality is represented by current canonical source; closure does not imply functional acceptance. Distinct legacy regression-source candidates from #1700 remain unadopted and must be reviewed/re-authored against current APIs if later required.
+
+Verification boundary: source/patch/branch comparison and fetch-back only. No tests, imports, compilation, CI/workflows, application startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft/Open; main was not changed; no issues were closed.
+======================================================================
