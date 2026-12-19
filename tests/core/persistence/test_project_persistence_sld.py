@@ -815,6 +815,13 @@ def test_project_duplication_resets_source_bound_runtime_provenance(tmp_path, mo
         settings={"generator_id": "GEN-001"},
     ))
     protection_snapshot = protection.create_snapshot(activation_generation=9)
+    from core.application.draft.collection import DraftNetworkCollection
+    draft_collection = DraftNetworkCollection(source_context.project_id, 9)
+    draft_collection.ensure_documents(("SLD-001",))
+    draft_collection.require("SLD-001").validation_state = {
+        "errors": ("source-project-only stale validation",),
+        "valid": False,
+    }
     runtime_state = ProtectionRuntimeStateSnapshot(
         identity=ProtectionRuntimeIdentity(
             project_id=source_context.project_id,
@@ -841,10 +848,17 @@ def test_project_duplication_resets_source_bound_runtime_provenance(tmp_path, mo
         dynamic_models=(dynamic_model,),
         protection_configuration=protection_snapshot,
         protection_runtime_state=(runtime_state.to_dict(),),
+        draft_network_collection=draft_collection,
     )
+    source_package_before = (source_path / "project.json").read_bytes()
     source_before = service.load(source_path)
     assert source_before.protection_runtime_state == (runtime_state.to_dict(),)
     assert source_before.dynamic_models[0].activation_generation == 9
+    assert source_before.draft_network_collection.activation_generation == 1
+    source_draft_package = service._read_json(source_path / "project.json")["draft_networks"]
+    assert source_draft_package["activation_generation"] == 9
+    assert source_draft_package["documents"][0]["draft_network"]["activation_generation"] == 9
+    assert source_draft_package["documents"][0]["draft_network"]["validation_state"]["valid"] is False
 
     duplicate_context = service.duplicate_project(
         source_path, target_path, mode=mode
@@ -858,9 +872,18 @@ def test_project_duplication_resets_source_bound_runtime_provenance(tmp_path, mo
     assert duplicated.protection_runtime_state == ()
     assert duplicated.dynamic_models[0].project_id == duplicate_context.project_id
     assert duplicated.dynamic_models[0].activation_generation == 1
+    duplicated_draft_package = service._read_json(target_path / "project.json")["draft_networks"]
+    assert duplicated_draft_package["project_id"] == duplicate_context.project_id
+    assert duplicated_draft_package["activation_generation"] == 1
+    duplicated_draft = duplicated_draft_package["documents"][0]["draft_network"]
+    assert duplicated_draft["project_id"] == duplicate_context.project_id
+    assert duplicated_draft["activation_generation"] == 1
+    assert duplicated_draft["validation_state"] == {}
+    assert duplicated.draft_network_collection.activation_generation == 1
     assert source_after.protection_runtime_state == (runtime_state.to_dict(),)
     assert source_after.dynamic_models[0].project_id == source_context.project_id
     assert source_after.dynamic_models[0].activation_generation == 9
+    assert (source_path / "project.json").read_bytes() == source_package_before
 
 @pytest.mark.parametrize("mode", ("clone", "fork"))
 def test_project_duplication_rebinds_study_case_revision_provenance(tmp_path, mode):
