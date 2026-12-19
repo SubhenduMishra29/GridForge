@@ -481,6 +481,8 @@ class PluginManager:
             raise RuntimeError(f"Plugin {plugin_id!r} is disabled by its PluginDefinition.")
         if not self._registry.contains(plugin_id):
             raise KeyError(f"Plugin {plugin_id!r} is not registered.")
+        if self._state_store.require(plugin_id).cleanup_pending:
+            raise RuntimeError(f"Plugin {plugin_id!r} has pending cleanup and cannot be enabled.")
         # Reject rather than silently enabling a dependant whose required
         # dependency closure is unavailable or runtime-disabled.
         for dependency_id in self.resolve_order((plugin_id,))[:-1]:
