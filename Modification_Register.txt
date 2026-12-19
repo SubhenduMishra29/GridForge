@@ -22990,3 +22990,5 @@ Updated `ui/sld/sld_controller.py`, `ui/sld/sld_layer_manager_widget.py`, `ui/pa
 [2026-12-19] ControlCanvas project-close snapshot cleanup — Overrode `ControlCanvas.reset_scene()` to clear the read-model snapshot and transient preview references as well as graphical items. Added a direct reset regression; the Control ProjectClosed regression now verifies the model is cleared. Tests not executed.
 
 [2026-12-19] Control execution active-project gating — Disabled scheduler/cycle controls when there is no active Application project; active project identity is required before execution controls become available. Added authored regression. Tests not executed.
+
+[2026-12-19] Control scheduler stop/session retirement — Cleared the scheduler session and activation marker after synchronous stop/Future collection so a paused scheduler can be restarted. Added authored regression. Tests not executed.
