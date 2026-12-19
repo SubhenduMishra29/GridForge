@@ -2940,3 +2940,12 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Ported Application lifecycle regression source covering exact prior-cycle/mapping restoration after a forced post-Control activation failure, successful project replacement, scheduler fencing, MeasurementChannel generation rebinding and close-time deactivation.
 - PR #1914 was based on the previous canonical head and overlapped the three engineering registers. Production/test source was reconciled selectively; no wholesale stale-branch merge was performed. The three canonical registers were updated on the current PR #1696 branch.
 - CTL-10 remains IMPLEMENTED — UNACCEPTED. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-09 — MeasurementChannel-to-Control signal mapping contract (2026-12-19)
+
+- Added Application-level resolver regression source covering exact MeasurementChannel ID resolution, source provenance preservation, and the absence of direct Core element reads for MeasurementChannel-backed inputs.
+- Added fail-closed cases for signal-family mismatch, phase/basis mismatch, unit mismatch (no implicit conversion), unavailable and invalid/unknown quality, timestamp-domain mismatch/missing domain, future and stale samples, missing/invalid publication sequence, missing/invalid freshness ceiling, non-finite engineering values and Boolean-as-analog leakage.
+- The existing canonical `ControlSignalMapping.resolve()` owns this policy and uses the Application MeasurementChannel read service; ControlInspector remains an authoring/read-model client and Application commands remain the mutation boundary.
+- No production code change was made because static inspection found the corresponding resolver gates already present. New regressions are authored and fetched back, not executed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+- Status: IMPLEMENTED — UNACCEPTED; authorized execution and full Control signal-mapping engineer journey remain outstanding.
