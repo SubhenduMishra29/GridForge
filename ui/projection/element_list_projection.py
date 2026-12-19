@@ -46,14 +46,62 @@ class ElementListProjection:
     def rows(self) -> tuple[dict[str, str], ...]:
         return self._rows
 
+    def _active_project_scope(self) -> tuple[str, int] | None:
+        """Capture the active project identity before projecting live inventory."""
+        try:
+            lifecycle = self._application.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            if (
+                lifecycle.state != "ACTIVE"
+                or not lifecycle.has_project
+                or context is None
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+            ):
+                return None
+            return str(context.project_id), generation
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+
     def refresh(self, event: Any) -> None:
         if self._disposed:
             return
+        project_scope = self._active_project_scope()
+        payload = getattr(event, "payload", {})
+        if hasattr(payload, "get") and project_scope is not None:
+            event_project_id = payload.get("project_id")
+            event_generation = payload.get("activation_generation")
+            if event_project_id is not None and str(event_project_id) != project_scope[0]:
+                return
+            if event_generation is not None:
+                if isinstance(event_generation, bool):
+                    return
+                try:
+                    if int(event_generation) != project_scope[1]:
+                        return
+                except (TypeError, ValueError):
+                    return
+
+        # A delayed close event must not clear the inventory of a newly
+        # activated project. Conversely, no live inventory survives a close.
         if isinstance(event, ProjectClosed):
+            if project_scope is not None:
+                return
             self._rows = ()
-        else:
-            network = self._application.read_network()
-            self._rows = tuple(self._row(element) for element in getattr(network, "elements", ()))
+            self._panel.set_rows(self._rows)
+            return
+        if project_scope is None:
+            self._rows = ()
+            self._panel.set_rows(self._rows)
+            return
+
+        network = self._application.read_network()
+        rows = tuple(self._row(element) for element in getattr(network, "elements", ()))
+        if self._disposed or self._active_project_scope() != project_scope:
+            return
+        self._rows = rows
         self._panel.set_rows(self._rows)
 
     @staticmethod
