@@ -1,3 +1,5 @@
+import pytest
+
 from ui.workspace.area import AreaDefinition
 from ui.workspace.editor import EditorDefinition
 from ui.workspace.region import RegionDefinition
@@ -5,7 +7,7 @@ from ui.workspace.workspace_controller import WorkspaceController
 from ui.workspace.workspace_definition import WorkspaceDefinition
 from ui.workspace.workspace_layout import WorkspaceLayout
 from ui.workspace.workspace_manager import WorkspaceManager
-from ui.workspace.workspace_realizer import WorkspaceRealizer
+from ui.workspace.workspace_realizer import WorkspaceRealizer, WorkspaceRealizationError
 
 
 class _Host:
@@ -103,3 +105,29 @@ def test_focus_area_context_retains_workspace_and_discipline():
     assert context.editor.editor_type == "control"
     assert context.region.region_id == "canvas"
     assert context.engineering.discipline == "control"
+
+
+def test_failed_switch_and_failed_restore_clear_untrusted_realization_identity():
+    host = _Host()
+    manager = WorkspaceManager(
+        {"sld": _workspace("sld"), "control": _workspace("control")},
+        default_workspace_id="sld",
+    )
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+    controller.activate("sld")
+
+    host.fail_editor_ids.update({"control-editor", "sld-editor"})
+    with pytest.raises(
+        WorkspaceRealizationError,
+        match="previous editor state could not be restored",
+    ):
+        controller.activate("control")
+
+    # The logical manager retains its last committed workspace, but the
+    # realizer must not claim that the editor host still displays it.
+    assert controller.active_workspace_id == "sld"
+    assert controller.state.workspace_id == "sld"
+    assert controller.realized_workspace_id is None
+    assert controller.realized_layout is None
+    assert host.deactivated == 1
