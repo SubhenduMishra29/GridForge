@@ -664,3 +664,23 @@ def test_repeated_project_save_reopen_preserves_endpoint_identity_and_route_geom
     assert second_connection.route.points == bends
     assert second_connection.properties["core_connection_id"] == "CORE-WIRE-001"
     assert second.model.get_node("NODE-LINE").equipment_id == "LINE-001"
+
+
+def _control_configuration(project_id: str = "PROJECT-001") -> ControlConfiguration:
+    program = LadderProgram("control")
+    program.add_rung("r1")
+    program.add_component(create_control_component("coil", "C-1", {}), rung_id="r1")
+    program.add_component(create_control_component("coil", "C-2", {}), rung_id="r1")
+    source_id = program.engine.component_instance_id("C-1")
+    target_id = program.engine.component_instance_id("C-2")
+    program.engine.connect(
+        "C-1", "OUT", "C-2", "IN",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+    program.engine.add_dependency(
+        "C-1", "C-2",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+    return ControlConfiguration(project_id=project_id, program=program)
