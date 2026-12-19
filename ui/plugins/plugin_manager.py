@@ -621,6 +621,12 @@ class PluginManager:
         ):
             if not self._registry.contains(current_id):
                 continue
+            if any(
+                dependant in failed_plugins
+                for dependant in self._dependent_closure(current_id)
+                if dependant != current_id
+            ):
+                continue
             if self._state_store.require(current_id).cleanup_pending:
                 try:
                     self._retry_pending_cleanup(current_id)
@@ -629,12 +635,6 @@ class PluginManager:
                     failed_plugins.add(current_id)
                 continue
             if not self._registry.is_initialized(current_id):
-                continue
-            if any(
-                dependant in failed_plugins
-                for dependant in self._dependent_closure(current_id)
-                if dependant != current_id
-            ):
                 continue
             try:
                 self._shutdown_one(current_id)
@@ -653,6 +653,12 @@ class PluginManager:
         for plugin_id in reversed(self.resolve_order()):
             if not self._registry.contains(plugin_id):
                 continue
+            if any(
+                dependant in failed_plugins
+                for dependant in self._dependent_closure(plugin_id)
+                if dependant != plugin_id
+            ):
+                continue
             if self._state_store.require(plugin_id).cleanup_pending:
                 try:
                     self._retry_pending_cleanup(plugin_id)
@@ -661,12 +667,6 @@ class PluginManager:
                     failed_plugins.add(plugin_id)
                 continue
             if not self._registry.is_initialized(plugin_id):
-                continue
-            if any(
-                dependant in failed_plugins
-                for dependant in self._dependent_closure(plugin_id)
-                if dependant != plugin_id
-            ):
                 continue
             try:
                 self._shutdown_one(plugin_id)
