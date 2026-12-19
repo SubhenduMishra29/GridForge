@@ -1846,14 +1846,28 @@ def create_application(
             if epochs != snapshot.producer_clock_epochs:
                 epoch_mismatch_found = True
             prefix = f"ansi{identity.function_code}"
-            plans.append((function, prefix, identity.element_id))
+            keys = (f"{prefix}_sample", f"{prefix}_pickup_started")
+            prior_state = tuple(
+                (key, function.runtime_has(key), function.runtime_get(key) if function.runtime_has(key) else None)
+                for key in keys
+            )
+            plans.append((function, prefix, identity.element_id, prior_state))
         if not epoch_mismatch_found:
             raise PermissionError("No producer clock-epoch mismatch exists; this disposition is not applicable.")
         # Validate the entire target set before removing any timer baseline.
-        for function, prefix, _ in plans:
-            for key in (f"{prefix}_sample", f"{prefix}_pickup_started"):
-                if function.runtime_has(key):
-                    function.runtime_remove(key)
+        try:
+            for function, prefix, _, _ in plans:
+                for key in (f"{prefix}_sample", f"{prefix}_pickup_started"):
+                    if function.runtime_has(key):
+                        function.runtime_remove(key)
+        except BaseException:
+            for function, _, _, prior_state in plans:
+                for key, was_present, value in prior_state:
+                    if was_present:
+                        function.runtime_set(key, value)
+                    elif function.runtime_has(key):
+                        function.runtime_remove(key)
+            raise
         application._pending_protection_runtime_state = ()
         application.protection_runtime_restore_status = "DISCARDED_REINITIALIZED"
         application._event_bus.publish(ProtectionChanged(
@@ -1867,7 +1881,7 @@ def create_application(
                 "reason": authorization.reason,
                 "snapshot_set_digest": digest,
                 "authorization_payload_digest": authorization.signed_payload_digest,
-                "element_ids": tuple(element_id for _, _, element_id in plans),
+                "element_ids": tuple(element_id for _, _, element_id, _ in plans),
                 "producer_epoch_mismatch": True,
                 "operated_latches_preserved": True,
             },
