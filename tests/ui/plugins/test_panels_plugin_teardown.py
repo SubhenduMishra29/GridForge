@@ -152,6 +152,8 @@ def test_status_plugin_shutdown_unsubscribes_authoritative_observers(qapp) -> No
     plugin._status_callbacks = [(signal, callback)]
     plugin._application_event_handler = event_callback
     plugin._project_change_handler = project_callback
+    plugin._application_event_subscribed = True
+    plugin._project_change_subscribed = True
     plugin._status_sources = (bus, object(), adapter)
 
     plugin.shutdown()
