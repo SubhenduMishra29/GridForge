@@ -15848,3 +15848,78 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-06 requested event, SLD async and lifecycle reconciliation
+Date: 2026-12-19
+Implementation branch: fix/project-transition-clean-cancel
+Contribution: SubhenduMishra29/GridForge PR #1936 (OPEN; not merged)
+
+Bounded corrections:
+1. Document replacement dirty-state preservation
+- DocumentManager.replace() now preserves the manager-owned dirty marker
+  associated with the stable document identity across unregister/replacement.
+- The replacement Document.modified flag remains independent; manager-owned
+  reasons such as document ordering are not lost when the replacement object
+  itself is clean.
+- Added a regression test through ProjectWorkspaceLifecycle.replace_document().
+
+2. SLD asynchronous DraftNetwork commit completion
+- The SLD Commit Network action now calls Application.commit_draft_network_async().
+- A QTimer owned by the window polls the Future without blocking the UI.
+- The Future result is completed through Application.complete_async_commit()
+  from the Qt/UI thread, preserving Application event publication ordering.
+- UIUpdateBoundary remains queued=True, so worker-originated Application
+  events are delivered to projections on the Qt owner thread.
+- Added a regression test that distinguishes worker completion from explicit
+  semantic-event publication.
+
+Non-Study Application event producer audit:
+- Non-Study semantic events remain published by the Application facade.
+- Inspected Application services and UI plugins did not reveal direct
+  ApplicationEventBus publishers outside the Application boundary.
+- StudyService remains the distinct Study lifecycle event producer.
+- ApplicationEventBus isolates ordinary observer exceptions.
+- GF-MASTER-0037 remains STATically VERIFIED — CLOSED; runtime delivery
+  remains unverified.
+
+Panda #1936 project/document lifecycle reconciliation:
+- Reconciled existing GF-MASTER-0016 with clean transition cancellation,
+  editor/workspace rollback, focus/maximization, active document/view and
+  manager-owned dirty-state restoration evidence.
+- Retained GF-MASTER-0059's effective SLDService document-binding disposition;
+  historical terminal-identity wording remains separately traceable.
+- Added GF-MASTER-0123 for replacement dirty-state preservation.
+- Added GF-MASTER-0124 for SLD asynchronous commit completion.
+
+Libraries:
+- Neither Panda implementation branch nor Subhendu root main contains a
+  Library/Libraries-named source module, package or workspace path.
+- Libraries async completion audit remains OPEN — SOURCE ENTRY POINT REQUIRED.
+- No speculative implementation or finding ID was introduced.
+
+Register updates:
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/MASTER_AUDIT_REGISTER.csv
+- audit/MASTER_AUDIT_REGISTER_METADATA.md
+- Modification_Register.txt
+- CSV integrity after update: 124 unique GF-MASTER IDs, 0 duplicates,
+  highest ID GF-MASTER-0124.
+- No SH-06-named register artifact was located in either repository tree or
+  the searched Library artifacts. The canonical audit artifacts above were
+  updated; the exact SH-06 register path/identifier remains to be identified.
+
+Files changed by bounded corrections:
+- ui/workspace/document_manager.py
+- tests/ui/workspace/test_project_workspace_lifecycle_canonical_document.py
+- main.py
+- tests/core/application/test_draft_core_commit_boundary.py
+
+Verification boundary:
+- All changed source, test and register files were fetched back and compared.
+- Tests were added but NOT executed.
+- No imports, compilation, CI, application startup, GUI or runtime operations.
+- Runtime/Qt thread completion and project/document lifecycle verification
+  remain deferred.
+======================================================================
