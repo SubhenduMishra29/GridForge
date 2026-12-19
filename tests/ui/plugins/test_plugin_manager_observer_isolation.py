@@ -48,7 +48,7 @@ def test_throwing_unload_observer_cannot_interrupt_registration_rollback(
     assert not manager.registry.contains("observer-test")
     assert len(manager.event_observer_failures) >= 2
     assert any(
-        event.event_type == "plugin.unload_requested"
+        event.event_type.value == "unload_requested"
         for event, _failure in manager.event_observer_failures
     )
 
