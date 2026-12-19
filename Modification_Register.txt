@@ -23129,3 +23129,24 @@ Date: 2026-12-19
   remains PARTIAL pending acceptance.
 ======================================================================
 
+======================================================================
+GridForge V2 — SH-06 SLD project observer teardown retry
+Date: 2026-12-19
+Target: ui-rebuild/engineering-workbench-foundation
+Implementation: Panda branch panda/sh06-sld-observer-retry-20261219
+
+- SLDLayerManagerWidget now retains exact event-type/callback ownership,
+  rolls back successfully acquired subscriptions when later acquisition fails,
+  and exposes explicit idempotent/retryable dispose(). QObject destruction
+  remains a guarded final cleanup fallback; owners can call dispose before
+  destruction and retry a failed disconnect while the object is alive.
+- SLDController now tracks ProjectLoaded and ProjectClosed subscriptions
+  individually, rolls back partial acquisition, suppresses callbacks after
+  disposal, and retains failed disconnects for another dispose attempt.
+- Added regression source for partial subscription acquisition and
+  unsubscribe-failure retry in both SLD owners.
+- Source/test files fetched back from Panda. Tests were not executed; no
+  imports, compilation, CI/workflows, startup, runtime or GUI checks run.
+- **Disposition: REMEDIATED — VERIFICATION REQUIRED; SH-06 remains PARTIAL.**
+======================================================================
+
