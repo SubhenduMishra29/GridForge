@@ -151,6 +151,14 @@ class ControlEngine:
         """Register one output-to-action binding and validate its source/interlock."""
         if not isinstance(binding, ControlActionBinding):
             raise TypeError("binding must be a ControlActionBinding.")
+        if self._logic_engine is None:
+            raise RuntimeError("Control runtime is inactive; no LogicEngine is configured.")
+        component = self._logic_engine.get(binding.source_component)
+        current_instance_id = self._logic_engine.component_instance_id(binding.source_component)
+        if binding.source_component_instance_id is None:
+            binding = replace(binding, source_component_instance_id=current_instance_id)
+        elif binding.source_component_instance_id != current_instance_id:
+            raise ValueError("Stale Control action binding source: component incarnation identity has changed.")
         if binding in self._bindings:
             return
         existing = next(
@@ -162,14 +170,6 @@ class ControlEngine:
                 f"Control action binding ID '{binding.control_id}' is already bound "
                 "to a different action."
             )
-        if self._logic_engine is None:
-            raise RuntimeError("Control runtime is inactive; no LogicEngine is configured.")
-        component = self._logic_engine.get(binding.source_component)
-        current_instance_id = self._logic_engine.component_instance_id(binding.source_component)
-        if binding.source_component_instance_id is None:
-            binding = replace(binding, source_component_instance_id=current_instance_id)
-        elif binding.source_component_instance_id != current_instance_id:
-            raise ValueError("Stale Control action binding source: component incarnation identity has changed.")
         if binding.source_output not in set(component.output_names):
             raise ValueError(
                 f"Unknown Control output '{binding.source_component}.{binding.source_output}'."
