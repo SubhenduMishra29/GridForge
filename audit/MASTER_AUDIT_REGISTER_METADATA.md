@@ -254,4 +254,4 @@ GF-MASTER-0124 is the next master finding after GF-MASTER-0123. It remains open 
 
 ## 2026-12-19 — CSV integrity correction
 
-The canonical CSV was counted by its Master ID column: 124 unique IDs before this update, no duplicate IDs, highest ID GF-MASTER-0124. GF-MASTER-0125 records the selective inactive SLD replacement correction. Current count: **125 unique Master IDs, 0 duplicate IDs, highest GF-MASTER-0125**. Earlier metadata reporting 139 unique IDs and highest GF-MASTER-0104 was stale.
+The canonical CSV was counted by its Master ID column: **123 unique IDs before this update**, no duplicate IDs, highest ID GF-MASTER-0124. GF-MASTER-0125 records the selective inactive SLD replacement correction. Current count: **124 unique Master IDs, 0 duplicate IDs, highest GF-MASTER-0125**. GF-MASTER-0122 is not present in the current CSV; no missing identifier has been invented or backfilled. Earlier metadata reporting 139 unique IDs and highest GF-MASTER-0104 was stale.
