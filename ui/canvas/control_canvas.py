@@ -97,6 +97,14 @@ class ControlCanvas(GridScene):
     def control_read_model(self):
         return self._control_read_model
 
+    def reset_scene(self) -> None:
+        """Clear graphics and the read-model snapshot owned by this projection."""
+        super().reset_scene()
+        self._control_read_model = None
+        self._preview_item = None
+        self._connection_preview = None
+        self._rung_preview_item = None
+
     def project(self, read_model: Any) -> None:
         """Replace the graphical projection from an immutable read model."""
         if read_model is None:
