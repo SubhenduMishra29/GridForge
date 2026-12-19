@@ -3182,3 +3182,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Canonical Application update validates action-binding payload types and source incarnation, and rejects interlocks whose source component ID or incarnation UUID does not match the binding source.
 - Update command remains immutable; stable binding identity is preserved. Inspector submits edits through Application.execute and refreshes read-model projections after success.
 - Source integration only. Interactive editing, undo/redo, project-switch and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-07 Inspector edit ownership correction — 2026-12-19
+The Inspector's interlock ownership guard was confirmed on create-binding but missing from action-binding edit. Added an explicit edit-path guard comparing interlock owner component ID and incarnation UUID with the selected component before command dispatch. Regression source covers foreign owner rejection. Application validation remains authoritative. Tests were not executed; selection/refresh, project-switch and undo/redo runtime acceptance remain open.
