@@ -3105,3 +3105,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - ControlUpdateCoordinator now fences event handling and Control read-model publication by active project ID plus ProjectLifecycle activation_generation.
 - Explicitly mismatched event metadata is rejected; a delayed close cannot reset a replacement project; activation is rechecked after read_control() before the canvas is updated.
 - This closes a stale Control projection path, not the complete asynchronous event-producer audit. GUI and project-transition acceptance remain outstanding. No tests or runtime checks were run.
+
+### SH-06 — DraftNetwork Future cleanup ownership (2026-12-19)
+- PropertiesPanelWidget no longer calls Application.abort_async_commit() redundantly after a failed worker Future. The worker's execute_captured_commit() already releases the in-flight guard on every execution exception.
+- This prevents a delayed UI callback from clearing a newer commit's application-wide pending state after the original worker has already released its guard. Successful completion and stale project/document rejection remain owned by Application.complete_async_commit(). Acceptance remains pending; no tests or runtime checks were run.
