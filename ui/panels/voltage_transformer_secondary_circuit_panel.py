@@ -151,6 +151,18 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         application.event_bus.subscribe(InstrumentationWiringChanged, self._event_callback)
         self._refresh()
 
+    def unbind_application(self) -> None:
+        """Release the exact Application event subscription owned by this editor."""
+        application = self._application
+        callback = self._event_callback
+        if application is not None and callback is not None:
+            event_bus = getattr(application, "event_bus", None)
+            unsubscribe = getattr(event_bus, "unsubscribe", None)
+            if callable(unsubscribe):
+                unsubscribe(InstrumentationWiringChanged, callback)
+        self._event_callback = None
+        self._application = None
+
     def set_target(self, projection: Any | None) -> None:
         target_id = None
         target_kind = None
