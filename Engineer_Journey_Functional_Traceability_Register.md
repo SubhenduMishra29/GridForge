@@ -3015,3 +3015,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Study Case codec now serializes/deserializes case_revision and defaults absent legacy values to 1. Clone/fork preserves authored case_revision and case_fingerprint while resetting source_revision to the duplicate project's initial revision.
 - Clone/fork regression now also verifies SLD document_id and active_document_id remain stable while document project_id is rebound, and verifies the source package remains unchanged. Not run.
 - Reviewed Madhuri PR #1920: its test/register contribution is based on d0f8be6, 6 commits behind current canonical head. SLD identity coverage was reconciled locally; source_revision-preservation assertion was not adopted because it conflicts with new-project freshness scope. PR remains open for rebase; no wholesale merge.
+
+
+### Shared shell navigation — Project / Libraries / Reports (2026-12-19)
+- Implemented functional navigation aliases for Project (canonical Project Explorer tab), Libraries (existing Equipment Explorer surface) and Reports (Study workspace published-results projection).
+- Navigation identity is kept separate from active editor identity so contextual toolbars and discipline-scoped commands remain bound to SLD or Study while the focused shell destination is Project, Libraries or Reports.
+- Activation errors do not pre-emptively change the selected navigation destination.
+- Source implementation only; interactive route, project dirty-state and GUI acceptance remain open. No tests or runtime checks run.
