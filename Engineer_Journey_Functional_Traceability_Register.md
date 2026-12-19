@@ -3058,3 +3058,9 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Added independent Library Messages panel fed by ApplicationEventMessagesProjection and ValidationProjection. Action failures and targeted diagnostics are mirrored; SLD diagnostic navigation activates SLD before focusing the exact target.
 - Reports navigation reuses StudyEditor/ReportsWorkspaceView and StudyProjection identity for live/archive/transient/comparison views; no duplicate result authority.
 - Added regression source for workspace registration, model-schema catalogue, project identity selection and ToolManager activation. Tests not executed. Plugin-owned numerical model-family catalogue integration and interactive acceptance remain OPEN.
+
+### Protection producer-epoch and ANSI 24/32 runtime reconciliation (2026-12-19)
+- Reconciled the scope of Madhuri PRs #1871, #1876 and #1879 against the current #1696 integration head. Their branches are stale; #1879 is 855 commits behind and cannot be merged directly.
+- Canonical source already carries authenticated producer clock epochs through measurement and RelayInput, fences ANSI 24/32 timer continuity to producer incarnations, and has stronger Application-owned typed runtime snapshot persistence/restore validation with project activation and signed disposition boundaries. Older candidate snapshots are not authoritative and were not merged.
+- Exported the canonical ANSI 24/32 generator relay settings and relay types through core.protection so public imports match the function catalogue.
+- Acceptance remains open: targeted producer restart and failed activation rollback regressions, operated-latch recovery/disposition policy, OEM curves/supervision, and engineering/numerical/field validation. No tests or runtime checks run.
