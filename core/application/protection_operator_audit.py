@@ -136,6 +136,16 @@ class ProtectionOperatorAuthorizationAuditStore:
                 connection.close()
 
 
+    def _connect_readonly(self) -> sqlite3.Connection:
+        """Open an existing audit database without schema or journal mutations."""
+        path = Path(self.database_path).expanduser().resolve()
+        connection = sqlite3.connect(
+            f"file:{path.as_posix()}?mode=ro", uri=True, timeout=2.0,
+        )
+        connection.execute("PRAGMA query_only=ON")
+        connection.execute("PRAGMA busy_timeout=2000")
+        return connection
+
     def verify_integrity(
         self, trusted_checkpoint: Mapping[str, Any] | None = None,
         *, audit_stream_id: str | None = None,
