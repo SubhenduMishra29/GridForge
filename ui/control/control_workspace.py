@@ -964,7 +964,16 @@ class ControlWorkspace(QWidget):
         if rung_id is None:
             self._status.set_status("Select a ladder rung before removing it.")
             return
-        self._execute_control_command(RemoveLadderRung(rung_id=rung_id))
+        try:
+            model = self._application.read_control()
+        except RuntimeError:
+            self._status.set_status("No active Control project.")
+            return
+        if not any(str(item.rung_id) == str(rung_id) for item in model.rungs):
+            self._status.set_status("The selected rung is no longer in the active project.")
+            self._interaction._select_rung(None)
+            return
+        self._execute_control_command(RemoveLadderRung(rung_id=str(rung_id)))
 
     def _toggle_rung(self) -> None:
         rung_id = self._interaction.selected_rung_id
