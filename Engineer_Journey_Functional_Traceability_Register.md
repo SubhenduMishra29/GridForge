@@ -2582,3 +2582,10 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Existing StudyProjection already applies project + activation-generation checks to Study lifecycle events; no duplicate fence was introduced there.
 - Remaining: apply the same scope audit to every other workspace projection/service and ensure all non-Study event producers publish both identity fields. Document-level diagnostics and asynchronous completion fencing remain open.
 - Status: PARTIAL, source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-06 follow-up — Protection queue and Control result activation fencing (2026-12-19)
+
+- ProtectionWorkspace queued Application events now carry the project ID and activation generation observed at worker-event ingress. The Qt-thread delivery path compares that snapshot to the live ProjectLifecycle and validates event identity metadata when supplied. Delayed queued events from an earlier activation are discarded; no-project queued delivery is limited to ProjectClosed.
+- ControlWorkspace result presentation now requires an exact active project ID and activation-generation match before presenting a worker result, then retains the existing independent Control runtime-generation guard. Missing or stale identity fails closed.
+- Static source review only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run. SH-06 remains unaccepted pending producer metadata audit, remaining async paths and transition/GUI acceptance.
