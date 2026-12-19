@@ -2751,11 +2751,16 @@ class StudyReadService:
                 or (current_revision is not None and not record.source_revision.matches_study_state(current_revision))
             ):
                 eligibility_diagnostics.append(f"{label}_LIVE_RESULT_NOT_CURRENT")
-            elif isinstance(record, ArchivedStudyResultReadModel) and not record.evidence_eligible:
-                eligibility_diagnostics.extend(
-                    f"{label}_ARCHIVED_EVIDENCE_INELIGIBLE:{reason}"
-                    for reason in record.eligibility_reasons
-                )
+            elif isinstance(record, ArchivedStudyResultReadModel):
+                if not record.evidence_eligible:
+                    eligibility_diagnostics.extend(
+                        f"{label}_ARCHIVED_EVIDENCE_INELIGIBLE:{reason}"
+                        for reason in record.eligibility_reasons
+                    )
+                if record.integrity_status != "verified":
+                    eligibility_diagnostics.append(
+                        f"{label}_ARCHIVE_INTEGRITY_NOT_VERIFIED:{record.integrity_status}"
+                    )
 
         compatible = (
             left.project_id == right.project_id
