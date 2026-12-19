@@ -994,3 +994,7 @@ Static review of the newly restored ProjectClosed path found that inherited `Gri
 
 ### Control execution active-project gating — 2026-12-19
 Scheduler and cycle controls now require a live Application project activation in addition to scheduler state. This keeps execution actions disabled after ProjectClosed and re-enables them only after a new project is active and outgoing Future handles have been collected. Added an authored no-active-project control-state regression. Tests not executed.
+
+
+### Control scheduler stop/session retirement — 2026-12-19
+A follow-up lifecycle review found that the synchronous stop path could leave `_scheduler_session_pending` set after a paused scheduler was stopped without an in-flight Future, preventing a later restart. The stop path now retires the scheduler session and activation identity once Application-owned Future collection is complete; stale outcomes remain suppressed. Added an authored paused-stop regression. Tests not executed.
