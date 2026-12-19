@@ -6,7 +6,6 @@ This protocol does not claim durability or tamper resistance by itself.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 import hashlib
 import json
 import math
