@@ -136,6 +136,7 @@ class LadderInteraction:
         rung = self._canvas.rung_at(y)
         if rung is not None:
             self._select_connection(None)
+            self._select_component(None)
             self._select_rung(str(rung.rung_id))
             self._status(f"Selected rung {rung.rung_id}.")
             return
