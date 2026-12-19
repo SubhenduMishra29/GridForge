@@ -140,7 +140,7 @@ def capture_protection_runtime_state(
     relay: Any, *, identity: ProtectionRuntimeIdentity,
 ) -> ProtectionRuntimeStateSnapshot | None:
     """Capture explicit ANSI 24/32 timer state from one physical relay."""
-    if getattr(relay, "id", None) != identity.relay_id:
+    if getattr(relay, "relay_id", None) != identity.relay_id:
         raise ValueError("Physical relay identity does not match the runtime identity.")
     prefix = f"ansi{identity.function_code}"
     keys = (f"{prefix}_sample", f"{prefix}_pickup_started", f"{prefix}_latched")
@@ -188,7 +188,7 @@ def validate_protection_runtime_state_restore(
     epochs = tuple(_text(item, "expected_producer_clock_epoch") for item in expected_producer_clock_epochs)
     if snapshot.producer_clock_epochs != epochs:
         raise ValueError("Protection runtime producer clock epoch is incompatible with the active acquisition incarnation.")
-    if getattr(relay, "id", None) != expected_identity.relay_id:
+    if getattr(relay, "relay_id", None) != expected_identity.relay_id:
         raise ValueError("Target physical relay identity does not match.")
     prefix = f"ansi{expected_identity.function_code}"
     sample_key, pickup_key, latch_key = f"{prefix}_sample", f"{prefix}_pickup_started", f"{prefix}_latched"
