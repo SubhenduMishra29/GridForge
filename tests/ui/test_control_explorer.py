@@ -66,3 +66,19 @@ def test_control_explorer_does_not_retain_selection_across_project_switch():
     assert explorer.selected_identity is None
     assert explorer._project_id == "project-2"
     assert app is not None
+
+
+
+def test_control_explorer_does_not_retain_selection_across_program_switch():
+    app = QApplication.instance() or QApplication([])
+    explorer = ControlExplorer()
+    model = _read_model("project-1")
+    explorer.refresh(model)
+    explorer.select_identity("component", "contact-1")
+
+    model.program_id = "ladder-secondary"
+    explorer.refresh(model)
+
+    assert explorer.selected_identity is None
+    assert explorer._program_id == "ladder-secondary"
+    assert app is not None

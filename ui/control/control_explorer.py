@@ -20,6 +20,7 @@ class ControlExplorer(QTreeWidget):
         self.setAlternatingRowColors(True)
         self.setExpandsOnDoubleClick(True)
         self._project_id: str | None = None
+        self._program_id: str | None = None
         self._synchronizing = False
         self.currentItemChanged.connect(self._on_current_item_changed)
         self.clear_project_context()
@@ -41,6 +42,7 @@ class ControlExplorer(QTreeWidget):
         try:
             self.clear()
             self._project_id = None
+            self._program_id = None
             QTreeWidgetItem(self, ["No active Control project"])
         finally:
             self._synchronizing = False
@@ -53,11 +55,16 @@ class ControlExplorer(QTreeWidget):
             self.clear_project_context()
             return
 
-        previous = self.selected_identity if self._project_id == project_id else None
+        previous = (
+            self.selected_identity
+            if self._project_id == project_id and self._program_id == program_id
+            else None
+        )
         self._synchronizing = True
         try:
             self.clear()
             self._project_id = project_id
+            self._program_id = program_id
             project_item = QTreeWidgetItem(self, [f"Project · {project_id}"])
             project_item.setToolTip(0, f"Project ID: {project_id}")
             program_item = QTreeWidgetItem(project_item, [f"Ladder Program · {program_id}"])
