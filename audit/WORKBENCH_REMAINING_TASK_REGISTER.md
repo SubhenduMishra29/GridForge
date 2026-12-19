@@ -956,3 +956,11 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - Application service rejects malformed payloads, invalid UUIDs, unsupported update fields, invalid field types and unsupported action/target types. Interlock attachment is rejected unless persisted interlock metadata matches both the action binding's source component ID and current component incarnation UUID.
 - The command's public export is present. Stable binding ID and source component incarnation are retained through updates.
 - Status: source integrated; CTL-07 remains partial/unaccepted pending interactive, undo/redo and project-switch acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-07 Inspector edit ownership correction — 2026-12-19
+Static re-audit found the Inspector's interlock owner check was present on the create-binding path but not in `_update_action_binding()`. Added the same fail-closed ownership check to the edit path: both recorded `source_component_id` and `source_component_instance_id` must match the selected component before `Application.execute()` is called. Focused Inspector regression source is present in Panda PR #1933 and deferred from canonical integration under the current no-tests tranche. Application service ownership validation remains authoritative. Tests are not executed; CTL-07 remains PARTIAL / UNACCEPTED pending runtime and engineer-journey acceptance.
+
+
+### CTL-07 action-binding selection refresh — 2026-12-19
+Static review found `_refresh_signal_mapping_lists()` cleared the selected action-binding item after a successful edit refresh. It now captures the selected binding ID and restores selection only when the refreshed binding still belongs to the same selected component ID and incarnation; a removed/replaced binding is not reselected. Focused UI regression source for selection preservation and incarnation mismatch clearing is present in Panda PR #1933 and deferred from canonical integration under the current no-tests tranche. Tests remain unexecuted; CTL-07 is still PARTIAL / UNACCEPTED.
