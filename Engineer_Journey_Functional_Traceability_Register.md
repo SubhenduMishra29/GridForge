@@ -2898,3 +2898,7 @@ The master register explicitly distinguishes IMPLEMENTED—UNACCEPTED, PARTIAL, 
 - Corrected generic glyph resolution so explicit ToolDefinition.icon_id metadata is considered when tool_id differs. Added SR/RS latch glyph entries and source regression coverage for the Control capability icon contracts.
 - Structured ApplicationError feedback and transient-preview cleanup remain present in LadderInteraction.
 - Source-only status: implementation and regression source updated; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. CTL-08 remains IMPLEMENTED — UNACCEPTED until authorized verification and full engineer-journey acceptance.
+
+### CTL-08 contribution integration — Madhuri PR #1912 (2026-12-19)
+- Merged PR #1912 at `0406b4a6c154895dcb89aee7e71e01cebcf09c2b` into the canonical #1696 branch. The contribution resolves generic tool glyphs by declared `ToolDefinition.icon_id`, adds SR/RS latch glyph metadata, and adds parameterized icon-resolution regression source.
+- CTL-08 is IMPLEMENTED — UNACCEPTED (SOURCE); tests remain authored/unexecuted and interactive Control engineer-journey acceptance remains open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
