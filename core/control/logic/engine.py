@@ -85,6 +85,7 @@ from enum import Enum
 import math
 from threading import Event
 from typing import Any
+from uuid import UUID, uuid4
 
 from .base import (
     LogicControlComponent,
@@ -313,6 +314,7 @@ class LogicComponentRecord:
 
     component: LogicControlComponent
     order: int
+    component_instance_id: str
 
     def __post_init__(self) -> None:
         if not isinstance(
@@ -327,6 +329,11 @@ class LogicComponentRecord:
             raise LogicEngineConfigurationError(
                 "component order cannot be negative."
             )
+        try:
+            instance_id = str(UUID(str(self.component_instance_id)))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise LogicEngineConfigurationError("component_instance_id must be a valid UUID.") from exc
+        object.__setattr__(self, "component_instance_id", instance_id)
 
     @property
     def component_id(self) -> str:
@@ -667,6 +674,7 @@ class LogicEngine:
             str,
             Any,
         ] | None = None,
+        component_instance_id: str | UUID | None = None,
     ) -> None:
         """Register one Logic Control component."""
 
@@ -734,11 +742,13 @@ class LogicEngine:
                 f"'{component_id}'."
             ) from exc
 
+        instance_id = str(UUID(str(component_instance_id))) if component_instance_id is not None else str(uuid4())
         self._records[
             component_id
         ] = LogicComponentRecord(
             component=component,
             order=order,
+            component_instance_id=instance_id,
         )
 
         self._states[
@@ -851,6 +861,14 @@ class LogicEngine:
             str(component_id).strip()
             in self._records
         )
+
+    def component_instance_id(self, component_id: str) -> str:
+        """Return the immutable incarnation identity of the active component."""
+        component_id = str(component_id).strip()
+        try:
+            return self._records[component_id].component_instance_id
+        except KeyError as exc:
+            raise UnknownLogicComponentError(f"Unknown logic component '{component_id}'.") from exc
 
     def get(
         self,
