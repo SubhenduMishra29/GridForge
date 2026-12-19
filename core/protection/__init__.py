@@ -19,6 +19,10 @@ from .residual_current import (
 )
 from .factory import ProtectionFactory
 from .frequency import FrequencyProtectionRelay, FrequencyProtectionSettings
+from .generator_protection import (
+    ReversePowerSettings, ReversePowerRelay,
+    VoltsPerHertzSettings, VoltsPerHertzRelay,
+)
 from .input_contracts import (
     ProtectionInputContract, ProtectionFunctionInputContract,
     CONTRACT_24, CONTRACT_32, CONTRACT_64, CONTRACT_64REF,
@@ -76,6 +80,8 @@ __all__ = [
     "ProtectionInputContract", "ProtectionFunctionInputContract", "CONTRACT_24", "CONTRACT_32", "CONTRACT_64", "CONTRACT_64REF", "ANSI64Settings", "ANSI64Relay", "ANSI64REFSettings", "ANSI64REFRelay",
     "ProtectionMeasurementBinding", "ProtectionFactory", "ProtectionRuntime",
     "FrequencyProtectionRelay", "FrequencyProtectionSettings",
+    "ReversePowerSettings", "ReversePowerRelay",
+    "VoltsPerHertzSettings", "VoltsPerHertzRelay",
     "NeutralCTConstruction", "CBCTConductor", "CBCTWindowConstruction",
     "ResidualCurrentInputConfiguration", "ResidualCurrentSample", "ResidualCurrentSourceSample", "normalize_residual_current_source", "resolve_residual_current",
     "ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration", "ProtectionZoneConfiguration",
