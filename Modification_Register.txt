@@ -22736,3 +22736,16 @@ Verification boundary: source/patch/branch comparison and fetch-back only. No te
 2026-12-19 | CTL-07 stale-safe Control action binding authoring | `ui/control/control_inspector.py` on canonical PR #1696 | Re-resolve selected component/output from current Control read model and exact equipment type/ID from current Core Network immediately before AddControlActionBinding; reject stale/missing output or target and action values outside the supported equipment-type action contract; revalidate selected interlock and required input ports; check Application result, surface structured/expected failures and refresh interlock/signal mapping projections after commit | Source change committed as 5095213db84de9dd065d2d81466118024dd21d89; source-only review/fetch-back, no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; CTL-07 remains implemented-unaccepted pending regression authoring and engineer-journey acceptance
 
 2026-12-19 | CTL-06 component incarnation identity proposal | Madhuri PR #1904 (`madhuri/control-component-instance-identity-contract-20261219`) | Contract proposes immutable component_instance_id, Control schema v2, deterministic legacy v1 UUIDv5 migration and stale-sensitive endpoint identity; no production code included | Not integrated pending architecture decision on project clone/fork identity semantics; remove/re-add stale-reference identity remains open; no verification performed
+
+
+
+======================================================================
+2026-12-19 | Rebased selective Control regression recovery | Madhuri branch `reconcile/control-regressions-1696-current-20261219` | Canonical #1696 source head at branch creation: `8ac5fee517a1ec594aefdb6ce1a6b417cd2d445e`
+
+- Reapplied only the two reviewed regression paths from the earlier selective recovery branch onto the latest #1696 head; no production files changed.
+- Added the legacy #1700 Application history/persistence regression module after confirming its command classes, Application history APIs, Control service/configuration APIs and project save/open entry points still exist on the current source.
+- Added three missing LadderProgram/ControlApplicationService move regressions for post-removal ordering, cross-rung identity/connection preservation with rollback, and fail-closed stale destination/unknown component handling.
+- The first draft PR #1905 was created against a moving #1696 base and became stale as the canonical branch advanced; this rebased branch supersedes it. No merge occurred.
+- The legacy #1700 Qt workspace module remains excluded because its assertions target superseded editor-canvas, cycle scheduling and toolbar contracts. Protection selection-domain changes remain excluded because the canonical workspace uses the default domain consistently.
+- Verification: static source/API review and GitHub fetch-back only. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run. New regression coverage remains authored/unaccepted.
+======================================================================
