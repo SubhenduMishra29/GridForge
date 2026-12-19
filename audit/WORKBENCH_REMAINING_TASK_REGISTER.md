@@ -359,3 +359,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - Commissioning evidence additionally binds the exact instrument, measurement binding, channel, ratio, phase/sequence, terminal/Bus attachment and explicit P1/P2 or H1/H2 polarity to the authoritative channel's source, signal type and polarity sign. ANSI 87 and other instrument-dependent paths require commissioned evidence before acceptance/evaluation.
 - CT/PT/CVT binding Inspector now applies matching UI filters for signal family and phase and displays physical ratio/commissioning state; Application remains the final validation authority.
 - PRO-03 source status: IMPLEMENTED—UNACCEPTED. Static contract/service review only; per-function physical wiring/phase/polarity commissioning acceptance remains pending.
+
+
+### SH-06 follow-up — queued Protection event and Control result activation fences (2026-12-19)
+
+- ProtectionWorkspace now captures the active project ID and ProjectLifecycle activation generation when a worker-published non-Study Application event enters the Qt queue. Delivery is discarded if the live activation changed; optional event project/generation metadata must agree. A no-project queued event is accepted only for ProjectClosed, preventing delayed close notifications from clearing a newly opened project's Protection presentation or selection.
+- ControlWorkspace now independently checks each completed ControlCycleResult project ID and activation generation against the live ProjectLifecycle before presentation, in addition to the existing control-runtime-generation check. Missing, malformed, stale or foreign activation identity fails closed and clears stale execution presentation.
+- SH-06 remains PARTIAL. Remaining: audit event producers for project/generation metadata, audit other asynchronous workspace completion paths, and complete document/project transition and GUI acceptance. Source-only review/fetch-back; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
