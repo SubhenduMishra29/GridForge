@@ -326,3 +326,12 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The Inspector selects the exact source row when present. Duplicate mapping candidates remain unselected; missing mapping/source projections are reported explicitly and never inferred.
 - The read-only report, project/read-model/activation-generation fencing and Core → Application → UI ownership boundary are preserved.
 - **Acceptance pending:** engineer-journey and interactive navigation across component, mapping and source, including missing/ambiguous targets and project-switch cases. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Stale contribution reconciliation — 2026-12-19
+
+- Reconciled Madhuri PRs #1766, #1768, #1769, #1770 and #1700 against current canonical #1696.
+- Cycle execution/reporting and lifecycle clearing (#1766), ladder move preview/retry (#1768), Control feedback evidence/freshness/persistence/project fencing (#1769), and transactional runtime reset (#1770) are already present in newer canonical source.
+- The production portions of broad workspace integration PR #1700 are superseded by newer canonical workspace, Application, selection-domain and Protection-selection code.
+- All five stale PRs were closed with reconciliation comments as superseded; none was merged wholesale. The two standalone regression modules from #1700 and its legacy Qt toolbar suite remain unadopted pending API review/re-authoring.
+- Status remains implemented-source / unaccepted. No tests, imports, CI, startup, runtime or GUI checks were run.
