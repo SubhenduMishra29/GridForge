@@ -419,3 +419,8 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The activation generation is a project-lifecycle fencing token; copying the source generation would carry stale runtime scope into the duplicate package.
 - Extended the persistence regression source for both clone and fork, including source preservation and Protection runtime reset. Not executed.
 - Acquisition profiles, temperature instrument records, instrumentation wiring, CT transient model definitions and Protection presentation were reviewed as authored configuration/presentation payloads, not live runtime snapshots. The broader project-owned identity/provenance audit remains open.
+
+### Cross-domain persistence correction — Study Case revision provenance (2026-12-19)
+- Clone/fork rebinds persisted Study Cases to the duplicate project's initial ProjectRevision, preserving the authored typed configuration, Study Case identity and fingerprint. This prevents source-project revision counters from being reused as freshness provenance in the new project.
+- Study Case persistence now round-trips all seven ProjectRevision dimensions, including instrumentation and Protection revisions previously omitted by the codec.
+- Added clone/fork persistence regression source and source-package preservation assertions. Not executed; Studies freshness and lifecycle acceptance remain open.
