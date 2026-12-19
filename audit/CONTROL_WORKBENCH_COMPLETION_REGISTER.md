@@ -424,3 +424,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Clone/fork rebinds persisted Study Cases to the duplicate project's initial ProjectRevision, preserving the authored typed configuration, Study Case identity and fingerprint. This prevents source-project revision counters from being reused as freshness provenance in the new project.
 - Study Case persistence now round-trips all seven ProjectRevision dimensions, including instrumentation and Protection revisions previously omitted by the codec.
 - Added clone/fork persistence regression source and source-package preservation assertions. Not executed; Studies freshness and lifecycle acceptance remain open.
+
+
+### CTL-06 synchronized Study Case/SLD clone-fork identity regression — 2026-12-19
+- Reconciled the existing Study Case/SLD identity regression against canonical #1696 head `45d3859c4ab15a92e459854b4f0b00e08967ec50`. Upstream's Study Case revision policy is authoritative: clone/fork resets source freshness counters to `ProjectRevision()`; authored case revision, Study UUID and configuration fingerprint remain preserved.
+- Extended the existing persistence regression with SLD document/active-document identity and source/duplicate project-scope assertions. No duplicate Study Case test or persistence implementation was added.
+- Source/fetch-back only; tests not executed. Full clone/fork GUI, broader provenance inventory and end-to-end save/reopen acceptance remain open.
