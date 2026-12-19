@@ -376,6 +376,48 @@ class ControlApplicationService:
         transaction.record_undo(lambda: self.program.remove_rung(rung.rung_id))
         return ApplicationResult.success_result(value=rung, message=f"Ladder rung '{rung.rung_id}' created.", metadata={"rung_id": rung.rung_id})
 
+    def insert_rung(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        """Insert one rung and preserve the prior order as one undoable command."""
+        rung_id = payload.get("rung_id")
+        target_order = payload.get("order")
+        enabled = payload.get("enabled", True)
+        if not isinstance(rung_id, str) or not rung_id.strip():
+            raise ValueError("rung_id must be a non-empty string.")
+        rung_id = rung_id.strip()
+        if isinstance(target_order, bool) or not isinstance(target_order, int):
+            raise TypeError("order must be an integer.")
+        if not isinstance(enabled, bool):
+            raise TypeError("enabled must be a boolean.")
+        previous = tuple((rung.rung_id, int(rung.order)) for rung in self.program.rungs())
+        if target_order < 0 or target_order > len(previous):
+            raise ValueError(
+                f"Rung insertion order {target_order} is outside 0 through {len(previous)}."
+            )
+
+        def restore_previous_order() -> None:
+            for previous_id, previous_order in sorted(previous, key=lambda item: item[1]):
+                self.program.move_rung(previous_id, order=previous_order)
+
+        append_order = max((order for _identity, order in previous), default=-1) + 1
+        self.program.add_rung(rung_id, order=append_order, enabled=enabled)
+        try:
+            self.program.move_rung(rung_id, order=target_order)
+        except Exception:
+            self.program.remove_rung(rung_id)
+            restore_previous_order()
+            raise
+
+        def undo() -> None:
+            self.program.remove_rung(rung_id)
+            restore_previous_order()
+
+        transaction.record_undo(undo)
+        return ApplicationResult.success_result(
+            value=self.program.rung(rung_id),
+            message=f"Ladder rung '{rung_id}' inserted at position {target_order + 1}.",
+            metadata={"rung_id": rung_id, "order": target_order},
+        )
+
     def remove_rung(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         rung = self.program.rung(payload["rung_id"])
         if rung.elements:

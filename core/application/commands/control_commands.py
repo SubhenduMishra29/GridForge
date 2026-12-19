@@ -17,6 +17,7 @@ DISCONNECT_CONTROL_SIGNALS = "control.disconnect_signals"
 ADD_LOGIC_DEPENDENCY = "control.add_dependency"
 REMOVE_LOGIC_DEPENDENCY = "control.remove_dependency"
 ADD_LADDER_RUNG = "control.add_rung"
+INSERT_LADDER_RUNG = "control.insert_rung"
 REMOVE_LADDER_RUNG = "control.remove_rung"
 MOVE_LADDER_ELEMENT = "control.move_element"
 UPDATE_CONTROL_COMPONENT = "control.update_component"
@@ -108,6 +109,26 @@ class AddLadderRung(Command):
         super().__init__(**_envelope(ADD_LADDER_RUNG, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
+
+
+class InsertLadderRung(Command):
+    """Insert a rung at an explicit zero-based position in the active program."""
+
+    def __init__(self, *, rung_id: str, order: int, enabled: bool = True,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        if not isinstance(rung_id, str) or not rung_id.strip():
+            raise ValueError("rung_id must be a non-empty string.")
+        identity = rung_id.strip()
+        if isinstance(order, bool) or not isinstance(order, int):
+            raise TypeError("order must be an integer.")
+        if order < 0:
+            raise ValueError("order must be a non-negative integer.")
+        if not isinstance(enabled, bool):
+            raise TypeError("enabled must be a boolean.")
+        super().__init__(**_envelope(INSERT_LADDER_RUNG,
+            {"rung_id": identity, "order": order, "enabled": enabled},
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 
 class RemoveLadderRung(Command):
@@ -203,7 +224,7 @@ class SetControlSignalMapping(Command):
 __all__ = [name for name in globals() if name.isupper() or name in {
     "AddControlComponent", "RemoveControlComponent", "ConnectControlSignals",
     "DisconnectControlSignals", "AddLogicDependency", "RemoveLogicDependency",
-    "AddLadderRung", "RemoveLadderRung", "MoveLadderElement",
+    "AddLadderRung", "InsertLadderRung", "RemoveLadderRung", "MoveLadderElement",
     "UpdateControlComponent", "SetLadderRungEnabled", "MoveLadderRung",
     "SetControlSignalMapping",
 }]

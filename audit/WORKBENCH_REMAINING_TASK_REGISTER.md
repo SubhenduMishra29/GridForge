@@ -107,8 +107,8 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 ### Workspace and component authoring
 - [ ] CTL-01 Complete Control activation through shared shell and canonical Tool Shelf/action routing. **IMPLEMENTED — UNACCEPTED (source-reviewed):** canonical Control workspace, editor-scoped ToolShelf activation and active-tool projection route through the shared WorkspaceController. Runtime/GUI acceptance pending.
 - [ ] CTL-02 Complete Control Explorer hierarchy and project-scoped program/routine/component navigation. **IN PROGRESS:** read-only Project → Ladder Program → Rungs → Components projection and workspace selection bridge are reconciled onto the latest canonical workspace source; `ControlWorkspace.editor_explorer` is exposed. Subhendu-owned `ControlSurfaceHost` still needs to inject it into `ControlEditor(explorer=...)`. Current read model has no routine collection.
-- [ ] CTL-03 Complete ladder canvas layout, rung authoring, insertion, move preview/commit, removal, selection and zoom.
-- [ ] CTL-04 Complete palette-to-canvas journeys for NO/NC contacts, coils, set/reset, TON/TOF/TP timers, latches, logic gates, interlocks and undervoltage comparator.
+- [ ] CTL-03 Ladder authoring/insertion/reorder/navigation contribution from Madhuri PR #1898 is merged into the canonical PR #1696 branch; full ladder layout/removal/selection and engineer-journey acceptance remain open. Keep unaccepted until required acceptance is complete.
+- [ ] CTL-04 Complete palette-to-canvas journeys for NO/NC contacts, coils, set/reset, TON/TOF/TP timers, latches, logic gates, interlocks and undervoltage comparator. **IN PROGRESS —** canonical capability-driven palette and Application placement path cover the requested component families; timer/latch variant identity is preserved in committed canvas projection and transient previews. Source regression coverage is authored but unexecuted; engineer-journey acceptance remains open.
 - [ ] CTL-05 Complete configuration Inspector editors and validation for every capability descriptor. **IN PROGRESS —** capability-contract-driven editors now cover timer mode/preset, latch priority, LogicInterlock condition count and undervoltage pickup/unit; contact identity is read-only and components without configurable fields are explicitly identified. Source regressions cover every capability descriptor and rejected invalid edits; tests and engineer acceptance remain pending.
 - [ ] CTL-06 Complete component connection/disconnection with typed port validation and clear diagnostics.
 - [ ] CTL-07 Complete action binding create/edit/remove with correct distinction between Control ID, component ID and input/output identity.
@@ -538,9 +538,26 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 
 - Source reconciliation follow-up: kept `_connect_readonly()` on the concrete SQLite store (not its Protocol), preserving the read-only verification/checkpoint path after tightening the interface boundary. Fetch-back confirms the helper is implemented by the store and absent from the Protocol. No execution or runtime checks performed.
 
+### CTL-03 contribution checkpoint — 2026-12-19
+- Madhuri PR #1898 carries the bounded Application insertion/move commands, transient reorder preview/commit, navigation zoom/fit lifecycle and projected dynamic rail extent.
+- Source regressions are authored but deliberately unexecuted under the current source-only review boundary.
+- PR remains Draft pending source review and engineer-journey acceptance; no tests or runtime checks are claimed.
+
+
+### CTL-03 source review correction — 2026-12-19
+- Integrated Madhuri PR #1898 into this canonical PR branch, then hardened the new `InsertLadderRung` command and service boundary: reject bool/float/string coercion for rung order, reject blank/non-string rung IDs and non-boolean enabled flags, and restore the original rung ordering if insertion reordering fails after the rung has been created.
+- The contribution remains source-reviewed and unaccepted. Regression tests in the contribution are authored but not executed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CTL-04 selective contribution integration — 2026-12-19
+- Reconciled Madhuri PR #1899 selectively against the latest #1696 head rather than merging its stale/diverged branch. The canonical capability registry and Application placement path were already present; the defect was loss of concrete TON/TOF/TP and SR/RS variant identity in presentation constructors.
+- Updated `TimerItem` and `LatchItem` to retain the concrete `component_type`; `ControlCanvas.project()` and `create_semantic_preview()` now pass that exact variant for committed symbols and transient previews. This preserves canonical component identity without introducing a second registry or changing Core/Application semantics.
+- Added the focused source regression module from #1899. Tests remain authored but unexecuted. CTL-04 remains in progress pending engineer-journey acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
 ### CTL-05 contribution checkpoint — 2026-12-19
-- Audited all 18 `CONTROL_COMPONENT_CAPABILITIES` descriptors against the Core configuration contract and existing Control Inspector. Previously only timer and undervoltage fields were exposed; generic latch and LogicInterlock configuration were not editable, and timer-specific variants were at risk of submitting fields outside their descriptor contract.
+- Audited all 18 `CONTROL_COMPONENT_CAPABILITIES` descriptors against the Core configuration contract and existing Control Inspector. Previously only timer and undervoltage fields were exposed; generic latch and LogicInterlock configuration were not editable, and timer-specific variants risked submitting fields outside their descriptor contract.
 - Control Inspector now builds its editor from each canonical capability's `configuration_contract()`: enum fields use constrained choices, numeric values must be finite, integer fields are parsed as integers, contact type identity is read-only, and components without mutable configuration are explicitly shown as fixed-function.
 - Added explicit capability metadata for fixed contact identity, generic latch priority and LogicInterlock condition-count editing. Persistent changes continue through `UpdateControlComponent`; Application errors are displayed without replacing the last accepted projection.
 - Added `tests/ui/test_control_inspector_configuration.py` covering all 18 creation descriptors plus timer mode/preset, latch priority, interlock condition-count and invalid-input rejection. The tests are authored but not executed.
+- Reconciled the contribution against live PR #1696 head `353d40a01cba5ed53d2a9fac85b6a5f8971166e`. No CTL-05 implementation paths overlap the 34 intervening target commits; only the three shared registers were rebuilt from the latest target versions and the CTL-05 entries reapplied.
 - CTL-05 remains in progress pending authorized regression execution, source review and engineer-journey acceptance. No imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
