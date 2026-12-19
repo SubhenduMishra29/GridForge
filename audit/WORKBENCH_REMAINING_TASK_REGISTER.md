@@ -940,3 +940,12 @@ PR #1927 is closed with `merged=false`; its Line/Cable source was selectively in
 - `ui/projection/validation_projection.py`: scope validation reads and diagnostic target publication to active project activation; reject stale explicit event provenance; delayed ProjectClosed cannot clear newer project diagnostics. Source-level correction only; SH-06 remains PARTIAL.
 
 - Follow-up refinement: fence batch Inspector target and phase-domain navigation writes at publication; ValidationProjection now clears diagnostics when no active Application project exists.
+
+
+### CTL-07 correction and canonical integration (2026-12-19)
+- Integrated Panda's Action Binding edit workflow into canonical PR #1696 after source reconciliation.
+- Corrected the public command export for `UpdateControlActionBinding`.
+- Strengthened Application service validation: strict binding/source UUID, mapping, non-empty text fields, action type and interlock ID checks; no implicit string coercion.
+- Added authoritative interlock ownership validation against both source component ID and source component incarnation UUID before applying an update.
+- Stable action-binding ID and source component incarnation remain unchanged. Invalid updates are rejected before mutation; configuration validation and transactional undo remain authoritative.
+- Status: source integrated, acceptance pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
