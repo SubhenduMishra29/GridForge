@@ -58,6 +58,7 @@ class PluginManager:
             raise TypeError("event_sink must be callable or None.")
         self._event_sink = event_sink
         self._events: list[PluginEvent] = []
+        self._event_sink_errors: list[str] = []
         self._loader = loader if loader is not None else create_default_plugin_loader()
         if not isinstance(self._loader, PluginLoader):
             raise TypeError("loader must be a PluginLoader.")
@@ -95,6 +96,11 @@ class PluginManager:
     def events(self) -> tuple[PluginEvent, ...]:
         """Return the immutable observational lifecycle event history."""
         return tuple(self._events)
+
+    @property
+    def event_sink_errors(self) -> tuple[str, ...]:
+        """Return immutable diagnostics for failures in the optional observer."""
+        return tuple(self._event_sink_errors)
 
     @property
     def definitions(self) -> tuple[PluginDefinition, ...]:
@@ -736,9 +742,21 @@ class PluginManager:
         return failures
 
     def _emit(self, event: PluginEvent) -> None:
+        """Record lifecycle truth before notifying a non-authoritative observer.
+
+        Observer failures are diagnostic only: they must never interrupt
+        registration, lifecycle transitions, or compensating cleanup.
+        """
         self._events.append(event)
-        if self._event_sink is not None:
+        if self._event_sink is None:
+            return
+        try:
             self._event_sink(event)
+        except Exception as exc:
+            self._event_sink_errors.append(
+                f"{event.event_type} [{event.plugin_id}]: "
+                f"{type(exc).__name__}: {exc}"
+            )
 
     def _require_definition(self, plugin_id: str) -> PluginDefinition:
         self._validate_plugin_id(plugin_id)
