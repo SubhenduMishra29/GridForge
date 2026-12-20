@@ -15848,3 +15848,30 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Plugin lifecycle observer failure isolation (Issue #1589)
+Date: 2026-12-20
+Branch: fix/issue-1589-observer-isolation-followup
+
+Corrections:
+- Kept PluginManager lifecycle event history authoritative and appended each
+  event before invoking the optional event sink.
+- Isolated ordinary observer exceptions so they cannot interrupt definition,
+  registration, unload, or rollback compensation.
+- Added immutable event_sink_errors diagnostics containing event identity,
+  exception type and message; exception objects/tracebacks are not retained.
+- BaseException subclasses continue to propagate; canonical PluginStateStore
+  state is not modified by observer failure handling.
+
+Files:
+- ui/plugins/plugin_manager.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source correction committed to a dedicated main-based branch.
+- No tests, imports, application startup, GUI operations, or CI were run.
+- Runtime acceptance for manager-owned and externally supplied registries
+  remains pending. Issue #1589 is not closed.
+======================================================================
