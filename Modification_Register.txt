@@ -15872,7 +15872,7 @@ Files:
 - Modification_Register.txt
 
 Verification boundary:
-- Source-only implementation and fetch-back/diff review planned.
+- Source and register fetched back; exact main-based diff reviewed.
 - No tests, imports, CI, application startup, Qt runtime or GUI checks run.
 - Runtime acceptance remains required for repeated compensation failure,
   successful retry, shutdown_all ordering and dependency failure behavior.
