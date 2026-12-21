@@ -499,6 +499,7 @@ class PluginManager:
         self._require_definition(plugin_id)
         if not self._registry.contains(plugin_id):
             raise KeyError(f"Plugin {plugin_id!r} is not registered.")
+        self._retry_failed_initialization_cleanup(plugin_id)
         if self._registry.is_initialized(plugin_id):
             self.shutdown(plugin_id)
         if not self._registry.is_enabled(plugin_id):
