@@ -15848,3 +15848,32 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+======================================================================
+GridForge V2 — retain and retry failed plugin initialization compensation
+Date: 2026-12-21
+Issue: #1588
+Branch: fix/issue-1588-retryable-init-compensation-mainline
+
+Correction:
+- Track plugins whose initialize() failed and whose compensating shutdown
+  also failed, without fabricating an initialized state in PluginStateStore.
+- Fence reinitialization while compensation remains pending.
+- Retry failed-initialization compensation through unload(), shutdown() and
+  shutdown_all(); preserve registration and enabled state when retry fails.
+- Clear the pending marker only after the registry compensation callback
+  succeeds, then allow the normal disable/unregister lifecycle to continue.
+- Keep PluginStateStore as the canonical registered/enabled/initialized state;
+  pending cleanup is manager-owned orchestration state, not a false lifecycle
+  transition.
+
+Files:
+- ui/plugins/plugin_manager.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source-only implementation and fetch-back/diff review planned.
+- No tests, imports, CI, application startup, Qt runtime or GUI checks run.
+- Runtime acceptance remains required for repeated compensation failure,
+  successful retry, shutdown_all ordering and dependency failure behavior.
+======================================================================
