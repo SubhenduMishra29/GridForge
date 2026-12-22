@@ -15878,3 +15878,9 @@ Verification boundary:
 - Focused lifecycle regression acceptance remains outstanding.
 ======================================================================
 
+
+Follow-up correction:
+- Enable preflight now checks the complete transitive dependency closure in
+  dependency order, not only direct dependencies. This prevents an enabled
+  direct dependency from masking a disabled or unregistered ancestor.
+- Static fetch-back and compare review only; no tests/imports/CI/runtime.
