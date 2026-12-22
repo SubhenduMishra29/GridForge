@@ -465,10 +465,11 @@ class PluginManager:
         if not self._registry.contains(plugin_id):
             raise KeyError(f"Plugin {plugin_id!r} is not registered.")
 
-        # Reject policy: runtime enablement is valid only when every declared
-        # dependency is definition-enabled, registered and runtime-enabled.
-        # Initialization remains a separate lifecycle transition.
-        for dependency_id in definition.dependencies:
+        # Reject policy: runtime enablement is valid only when the full
+        # transitive dependency closure is definition-enabled, registered
+        # and runtime-enabled. Initialization remains a separate transition.
+        dependency_order = self.resolve_order((plugin_id,))[:-1]
+        for dependency_id in dependency_order:
             dependency = self._definitions[dependency_id]
             if not dependency.enabled:
                 raise RuntimeError(
