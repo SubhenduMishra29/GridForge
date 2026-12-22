@@ -15848,3 +15848,33 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+======================================================================
+GridForge V2 — plugin dependency enable/disable invariants
+Date: 2026-12-22
+Branch: fix/issue-1587-plugin-dependency-enable-disable-mainline
+
+Corrections:
+- Enforced the reject policy for runtime enablement: a plugin whose
+  PluginDefinition is disabled cannot be runtime-enabled.
+- A dependant can be enabled only when each declared dependency is
+  definition-enabled, registered and runtime-enabled.
+- Disabling a dependency is rejected before any shutdown mutation while a
+  registered dependant remains enabled or initialized. This prevents a
+  failed dependant shutdown or partial dependency transition from leaving
+  an enabled dependant over a disabled dependency.
+- Kept declarative PluginDefinition values immutable and separate from
+  PluginStateStore runtime state. Initialization retains its existing
+  dependency-initialized guard.
+
+Files:
+- ui/plugins/plugin_manager.py
+- Modification_Register.txt
+
+Verification boundary:
+- Based directly on main at 46c5917915b0abf9a179cbfcffca4ee8cb922022.
+- Static source edit and fetch-back/diff review only.
+- No tests, imports, compilation, CI, startup, runtime or GUI checks.
+- Focused lifecycle regression acceptance remains outstanding.
+======================================================================
+
