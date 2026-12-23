@@ -1374,3 +1374,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Reconciled Protection Diagnostics' duplicate accessible-description assignment into one complete contract and named the runtime-restore status.
 - Messages/Diagnostics search, severity/stream/source filters and panel heading now expose descriptions and keyboard focus; existing project-scoped diagnostic routing is unchanged.
 - SH-10 remains PARTIAL — SOURCE; end-to-end focus order, shortcut collision/context audit, remaining dialogs/diagnostics and interactive keyboard-only/screen-reader acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### SH-10 follow-up — Control and Protection focus-chain reconciliation (2026-12-23)
+- `ui/control/control_workspace.py`: cycle time/period, scheduler lifecycle, physical readback, canvas zoom/fit, execution report and diagram surfaces now expose accessible names/descriptions and keyboard focus. Added explicit Control traversal sequence from cycle configuration through scheduler, canvas tools/view, execution report and diagnostics to shared Explorer/Inspector.
+- `ui/protection/protection_workspace.py`: Protection explorer and inspector tab widgets/tab bars are keyboard-focusable; added explicit traversal across explorer, Protection canvas, inspector, diagnostics and status projections.
+- `ui/main_window.py`: project/revision/save state has a read-only accessible description; workspace navigation actions have descriptions aligned to their status tips. Existing Alt+1..Alt+7 window-scoped shortcuts retained.
+- This is a deterministic local focus sequence, not proof of the complete cross-shell Qt focus chain. SH-10 remains PARTIAL — SOURCE pending SLD/global transitions, remaining focus surfaces, shortcut conflict/context audit and interactive acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
