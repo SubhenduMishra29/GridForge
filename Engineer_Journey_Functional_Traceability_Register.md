@@ -3429,3 +3429,7 @@ The residual direct PT/CVT and CT secondary-channel editor subscriptions now ret
 ### SH-06 — asynchronous completion activation fencing (2026-12-23)
 
 StudyProjection terminal lifecycle handling now captures event project/generation provenance, rechecks the active activation after result retrieval and before projection mutation, and accepts a live StudyResult only when its project/generation matches. PropertiesPanelWidget captures the original Application/controller and `(project_id, activation_generation, document_id)` for each background DraftNetwork commit; stale completions are suppressed from the current Inspector while the original Application is still asked to reject/finalize the captured completion and release its commit guard. Static source fetch-back only; runtime race acceptance remains deferred.
+
+### SH-06 — legacy shell asynchronous commit callback (2026-12-23)
+
+- Legacy composition-root `main.py` DraftNetwork commit polling now captures `(project_id, activation_generation, document_id)` at submission, suppresses worker errors and successful UI status updates after the activation/document changes, and still calls the canonical Application completion path so stale success is rejected and the Application commit guard is released.
