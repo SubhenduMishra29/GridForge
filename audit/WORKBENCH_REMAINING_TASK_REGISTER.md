@@ -1170,3 +1170,5 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 
 ### LIB-05B contribution disposition — 2026-12-23
 - Madhuri PR #1945 (`madhuri/lib-05b-reports-20261223`) contains a useful Reports Execution Catalog implementation but is based on an older #1696 head and GitHub reports it non-mergeable. Its six changed files overlap current Reports navigation and result projections. The catalog source was selectively ported and corrected onto the latest #1696 head; do not merge the stale fork branch wholesale. Keep the contributor PR open pending source reconciliation/closure decision; interactive acceptance remains open.
+
+- Catalog selection/export resolution also revalidates active project identity: live results must match both project ID and activation generation; archived records must match the active project ID while retaining historical generation provenance. A stale catalog row refreshes rather than opening/exporting a foreign-project record.
