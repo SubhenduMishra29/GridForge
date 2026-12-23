@@ -131,6 +131,7 @@ def _run_cleanup_queue(
     *,
     key: str,
     operations: list[tuple[str, Cleanup]],
+    stop_on_error: bool = False,
 ) -> list[tuple[str, BaseException]]:
     """Attempt pending cleanup once, retaining failures for retry only."""
     completed_key = f"{key}_completed"
@@ -145,7 +146,7 @@ def _run_cleanup_queue(
 
     errors: list[tuple[str, BaseException]] = []
     remaining: list[tuple[str, Cleanup]] = []
-    for context, cleanup in pending:
+    for index, (context, cleanup) in enumerate(pending):
         try:
             cleanup()
         except BaseException as exc:
@@ -155,6 +156,10 @@ def _run_cleanup_queue(
                 pass
             errors.append((context, exc))
             remaining.append((context, cleanup))
+            if stop_on_error:
+                # Preserve dependent work untouched; retry from this boundary.
+                remaining.extend(pending[index + 1 :])
+                break
 
     if remaining:
         owner[key] = remaining
@@ -176,14 +181,6 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     if isinstance(ui_update_boundary, UIUpdateBoundary):
         operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
     _append_owned_subscription_cleanup(operations, resources)
-    for key, workspace_type in (
-        ("control_workspace", ControlWorkspace),
-        ("protection_workspace", ProtectionWorkspace),
-    ):
-        workspace = resources.get(key)
-        if isinstance(workspace, workspace_type):
-            operations.append((f"{key}.dispose", workspace.dispose))
-
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
@@ -196,6 +193,14 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
             operations.append(("ProjectWorkspaceApplicationAdapter.close_project", adapter.close_project))
         if isinstance(workspace_controller, WorkspaceController):
             operations.append(("WorkspaceController.close", workspace_controller.close))
+
+    for key, workspace_type in (
+        ("control_workspace", ControlWorkspace),
+        ("protection_workspace", ProtectionWorkspace),
+    ):
+        workspace = resources.get(key)
+        if isinstance(workspace, workspace_type):
+            operations.append((f"{key}.dispose", workspace.dispose))
 
     canvas_composition = resources.get("canvas_composition")
     if isinstance(canvas_composition, CanvasComposition):
@@ -227,6 +232,7 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         resources,
         key="_gridforge_startup_cleanup_pending",
         operations=operations,
+        stop_on_error=True,
     )
     logger = logging.getLogger(__name__)
     for context, error in errors:
@@ -265,13 +271,13 @@ def _shutdown_components(
             operations.append((f"{registry_key}.stop_all", stop_all))
     operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
     _append_owned_subscription_cleanup(operations, owner)
+    # UILifecycle owns document close, workspace teardown and presentation
+    # cleanup. Keep dependent workspace disposal after that ordered sequence.
+    operations.append(("UILifecycle.close", ui_lifecycle.close))
     if control_workspace is not None:
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
         operations.append(("ProtectionWorkspace.dispose", protection_workspace.dispose))
-    # UILifecycle owns WorkspaceController.close via workspace_teardown;
-    # scheduling it separately would duplicate the same teardown operation.
-    operations.append(("UILifecycle.close", ui_lifecycle.close))
     if sld_controller is not None:
         operations.append(("SLDController.dispose", sld_controller.dispose))
     if motor_dynamics_dashboard is not None:
@@ -289,6 +295,7 @@ def _shutdown_components(
         owner,
         key="_gridforge_shutdown_cleanup_pending",
         operations=operations,
+        stop_on_error=True,
     )
     if errors:
         raise BaseExceptionGroup(
