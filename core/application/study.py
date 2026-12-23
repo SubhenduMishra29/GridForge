@@ -639,6 +639,8 @@ class StudyService:
 
         token = _reserved_token or StudyCancellationToken()
         with self._lock:
+            if self._shutdown and _reserved_token is None:
+                raise RuntimeError("StudyService scheduler is shut down.")
             handler = self._handlers.get(request.study_type)
             if handler is None:
                 raise KeyError(f"No study handler registered for {request.study_type!r}.")
