@@ -1653,9 +1653,35 @@ class ControlWorkspace(QWidget):
         try:
             self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError):
-            # Preserve the established shutdown policy for an already-stopped
-            # or unavailable Application scheduler.
-            return
+            # An already-stopped or unavailable scheduler still needs its
+            # completed Application-owned Futures collected below.
+            pass
+
+        if (
+            self._application.control_scheduler_future_pending
+            or self._application.control_manual_cycle_future_pending
+        ):
+            # Disposal is synchronous and must not block the UI waiting for a
+            # cooperative cancellation boundary. Keep this cleanup step
+            # retryable; a later disposal pass will collect the completed Future.
+            raise RuntimeError(
+                "Control execution is still cancelling; retry workspace disposal "
+                "after the Application-owned cycle reaches its completion boundary."
+            )
+
+        for collect in (
+            self._application.collect_manual_control_cycle_future,
+            self._application.collect_control_scheduler_future,
+        ):
+            future = collect()
+            if future is None:
+                continue
+            try:
+                future.result()
+            except BaseException:
+                # The workspace is being disposed: consume the outcome to
+                # release Future ownership, but do not present stale UI feedback.
+                pass
 
     def dispose(self) -> None:
         """Release Control workspace resources and retain failed steps for retry."""
