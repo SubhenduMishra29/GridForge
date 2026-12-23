@@ -226,6 +226,10 @@ class ControlConfiguration:
             str(item["component_instance_id"]): str(uuid4())
             for item in program_data["components"]
         }
+        source_component_instances = {
+            str(item["component_id"]): str(item["component_instance_id"])
+            for item in program_data["components"]
+        }
         for component in program_data["components"]:
             component["component_instance_id"] = incarnation_map[str(component["component_instance_id"])]
         for rung in program_data["rungs"]:
@@ -239,10 +243,6 @@ class ControlConfiguration:
             dependency["target_component_instance_id"] = incarnation_map[str(dependency["target_component_instance_id"])]
         for binding in payload["action_bindings"]:
             binding["source_component_instance_id"] = incarnation_map[str(binding["source_component_instance_id"])]
-        component_instances = {
-            str(item["component_id"]): str(item["component_instance_id"])
-            for item in program_data["components"]
-        }
         for interlock in payload["interlocks"]:
             metadata = dict(interlock.get("metadata") or {})
             source_component_id = metadata.get("source_component_id")
@@ -252,7 +252,7 @@ class ControlConfiguration:
                     raise ValueError(
                         "Source-owned Control interlocks require both source component ID and incarnation UUID."
                     )
-                expected_source_instance_id = component_instances.get(str(source_component_id))
+                expected_source_instance_id = source_component_instances.get(str(source_component_id))
                 if expected_source_instance_id is None or str(source_instance_id) != expected_source_instance_id:
                     raise ValueError(
                         "Control interlock metadata references a missing or stale source component incarnation."
