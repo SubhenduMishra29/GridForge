@@ -23675,6 +23675,9 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 [2026-12-23] Corrected `ui/projection/selection_projection_coordinator.py` `_observed_project_scope` annotation to `tuple[str, int, str] | None`, matching the live project/activation/document scope returned by `_active_project_scope()`.
 
 
+[2026-12-23] SH-07 diagnostic domain isolation — `ui/panels/messages_panel.py`: hardened MessagesPanelWidget diagnostic navigation so locator results can select only SLD NODE/CONNECTION/TERMINAL domains. A malformed/stale target cannot write into Control, Protection or arbitrary domains. Successful navigation continues through SelectionManager → SelectionProjectionCoordinator → Properties Inspector. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
 [2026-12-23] REP-02A/B — Application-owned Control and Protection report generation — core/application/report_document.py, core/application/control_cycle.py, core/application/protection_execution.py, core/application/application.py, core/application/__init__.py:
 - Added immutable versioned EngineeringReportDocument and ReportSection contracts with explicit section status/diagnostics, detached records and canonical JSON serialization.
 - Application-executed ControlCycleResult carries the input ProjectRevision captured under the Application execution lock and a unique Application-assigned cycle UUID. Application exposes project-activation-fenced build/export methods.
