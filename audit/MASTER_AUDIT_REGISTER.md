@@ -2145,3 +2145,11 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Correction:** both types now support `auto_subscribe=False` and explicit retryable `subscribe()` methods while preserving auto-subscription as the default for standalone callers. Canonical `main.py` creates each with deferred acquisition, records it in startup resources, and then subscribes. The layer manager is included in the shared owned-subscription cleanup queue used by startup failure and normal shutdown; SLDController is explicitly disposed by both lifecycle queues.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject subscribe-after-register and unsubscribe-failure cases for both owners and verify repeated startup/shutdown cleanup. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
+
+## 2026-12-23 — GF-MASTER-0140: Protection workspace partial-construction observer ownership
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** `ProtectionWorkspace` bound three shared SelectionManager signals and subscribed to Application events during construction. The composition root retained the workspace only after construction returned. If a binding or subscription failed after partial acquisition and compensating disposal also failed, the composition root had no explicit retryable owner.
+
+**Correction:** `ProtectionWorkspace` now supports `auto_subscribe=False` and an explicit retryable `subscribe()` method. The method acquires child SelectionManager bindings and Application subscriptions only after the workspace has been stored in startup resources. Canonical `main.py` uses deferred acquisition; the existing startup-failure and normal shutdown cleanup paths already own `ProtectionWorkspace.dispose()`.
+
+**Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject partial signal binding, late Application subscription, failed compensation and repeated disposal, and verify startup and normal shutdown ordering. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
