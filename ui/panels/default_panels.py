@@ -2054,13 +2054,69 @@ class PropertiesPanelWidget(QWidget):
             return
         self._refresh_sld_annotation_controls()
 
+    def _active_inspector_scope(self) -> tuple[str, int, str] | None:
+        """Return the authoritative active project/document scope for Inspector edits."""
+        application = self._application
+        if application is None:
+            return None
+        try:
+            lifecycle = application.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            presentation = lifecycle.presentation
+            project_id = getattr(context, "project_id", None)
+            document_id = getattr(presentation, "document_id", None)
+            if (
+                lifecycle.state != "ACTIVE"
+                or not lifecycle.has_project
+                or not isinstance(project_id, str)
+                or not project_id.strip()
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+                or not isinstance(document_id, str)
+                or not document_id.strip()
+            ):
+                return None
+            return project_id.strip(), generation, document_id.strip()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+
+    def _inspector_target_scope_is_current(self, target: Any, *, report: bool = True) -> bool:
+        """Fail closed unless an existing Inspector target belongs to the exact live activation."""
+        expected = (
+            getattr(target, "project_id", None),
+            getattr(target, "activation_generation", None),
+            getattr(target, "document_id", None),
+        )
+        valid_expected = (
+            isinstance(expected[0], str) and bool(expected[0].strip())
+            and isinstance(expected[1], int) and not isinstance(expected[1], bool)
+            and expected[1] >= 1
+            and isinstance(expected[2], str) and bool(expected[2].strip())
+        )
+        active = self._active_inspector_scope()
+        if valid_expected and expected == active:
+            return True
+        if report and self._validation_label is not None:
+            self._validation_label.setText(
+                "Engineering edit blocked: this Inspector target is missing or belongs to a "
+                "different project activation or SLD document. Reselect the current object and retry."
+            )
+            self._validation_label.setProperty("role", "validationError")
+        return False
+
     def configure_parameter(self, parameter_id: str, value: Any) -> Any:
         if self._engineering_editor is None:
             raise RuntimeError("Properties configuration runtime is not bound.")
         target = self.logical_panel.target
         if target is None:
             raise RuntimeError("No projected element is selected.")
+        if not self._inspector_target_scope_is_current(target):
+            raise RuntimeError("Inspector target is stale or lacks project/document provenance.")
         intent = self._engineering_editor.intent_from_projection(target, {parameter_id: value})
+        if self.logical_panel.target is not target or not self._inspector_target_scope_is_current(target):
+            raise RuntimeError("Inspector target changed before the engineering edit could be submitted.")
         return self._engineering_editor.submit(intent)
 
     def select_phase_domain_record(self, record_type: str, record_id: str) -> bool:
@@ -2187,8 +2243,15 @@ class PropertiesPanelWidget(QWidget):
         if self._engineering_editor is None or self._batch_table is None:
             raise RuntimeError("Batch engineering editor is not bound.")
         changes_by_target: list[dict[str, Any]] = []
+        batch_targets = self._batch_targets
+        if any(not self._inspector_target_scope_is_current(target, report=False) for target in batch_targets):
+            if self._batch_status_label is not None:
+                self._batch_status_label.setText(
+                    "Batch update blocked: one or more targets belong to a stale project activation or SLD document. Reselect the equipment."
+                )
+            return
         try:
-            for row, target in enumerate(self._batch_targets):
+            for row, target in enumerate(batch_targets):
                 parameter_states = {item.parameter_id: item for item in target.engineering_parameters}
                 changes: dict[str, Any] = {}
                 for column, common in enumerate(self._batch_parameters, start=1):
@@ -2222,8 +2285,17 @@ class PropertiesPanelWidget(QWidget):
                     self._batch_status_label.setText("No engineering changes to commit.")
                 return
             changed_equipment_count = sum(bool(changes) for changes in changes_by_target)
+            if (
+                self._batch_targets != batch_targets
+                or any(not self._inspector_target_scope_is_current(target, report=False) for target in batch_targets)
+            ):
+                if self._batch_status_label is not None:
+                    self._batch_status_label.setText(
+                        "Batch update blocked: the selected project/document scope changed before submission."
+                    )
+                return
             result = self._engineering_editor.submit_batch_per_target(
-                self._batch_targets, tuple(changes_by_target)
+                batch_targets, tuple(changes_by_target)
             )
         except ApplicationError as exc:
             if self._batch_status_label is not None:
@@ -3254,6 +3326,8 @@ class PropertiesPanelWidget(QWidget):
         target = self.logical_panel.target
         if target is None:
             raise RuntimeError("No projected element is selected.")
+        if not self._inspector_target_scope_is_current(target):
+            return
         changes: dict[str, Any] = {}
         try:
             for parameter_id, parameter in self._parameter_states.items():
@@ -3271,7 +3345,17 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText("No engineering changes to commit.")
             return
         try:
+            if (
+                self.logical_panel.target is not target
+                or not self._inspector_target_scope_is_current(target)
+            ):
+                return
             intent = self._engineering_editor.intent_from_projection(target, changes)
+            if (
+                self.logical_panel.target is not target
+                or not self._inspector_target_scope_is_current(target)
+            ):
+                return
             result = self._engineering_editor.submit(intent)
         except ApplicationError as exc:
             # Projection rendering resets transient feedback, so render first
