@@ -8978,7 +8978,34 @@ class Application:
         )
 
     def _publish_semantic_events(self, command: Command, result: ApplicationResult, *, operation: str) -> None:
-        metadata = {**dict(result.metadata), "command_id": str(command.command_id), "message": result.message, "operation": operation, **self._project_scope_metadata()}
+        project_scope = self._project_scope_metadata()
+        project_id = project_scope.get("project_id")
+        activation_generation = project_scope.get("activation_generation")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise RuntimeError("Application semantic event cannot be published without an active project identity.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise RuntimeError("Application semantic event cannot be published without a positive activation generation.")
+        result_project_id = result.metadata.get("project_id")
+        result_generation = result.metadata.get("activation_generation")
+        if result_project_id is not None and result_project_id != project_id:
+            raise RuntimeError("Application result provenance belongs to a different project than the active semantic-event scope.")
+        if result_generation is not None and (
+            isinstance(result_generation, bool)
+            or not isinstance(result_generation, int)
+            or result_generation != activation_generation
+        ):
+            raise RuntimeError("Application result provenance belongs to a different activation generation than the active semantic-event scope.")
+        metadata = {
+            **dict(result.metadata),
+            "command_id": str(command.command_id),
+            "message": result.message,
+            "operation": operation,
+            **project_scope,
+        }
         command_document_id = command.payload.get("document_id") if isinstance(command.payload, Mapping) else None
         if isinstance(command_document_id, str) and command_document_id.strip():
             metadata["document_id"] = command_document_id.strip()
@@ -9026,8 +9053,8 @@ class Application:
                 or command.payload.get("ct_id")
                 or ""
             ).strip()
-            project_id = result.metadata.get("project_id")
-            activation_generation = result.metadata.get("activation_generation")
+            project_id = metadata.get("project_id")
+            activation_generation = metadata.get("activation_generation")
             if not ct_id:
                 raise RuntimeError("CT transient model event lacks a stable CT identity.")
             if not isinstance(project_id, str) or not project_id.strip():
@@ -9065,8 +9092,8 @@ class Application:
             )
             if not changed_collections:
                 raise RuntimeError("Instrumentation wiring command changed no canonical inventory collection.")
-            project_id = result.metadata.get("project_id")
-            activation_generation = result.metadata.get("activation_generation")
+            project_id = metadata.get("project_id")
+            activation_generation = metadata.get("activation_generation")
             if not isinstance(project_id, str) or not project_id.strip():
                 raise RuntimeError("Instrumentation wiring semantic event lacks the active project identity.")
             if (
