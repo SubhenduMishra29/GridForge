@@ -22,7 +22,7 @@ from ui.core.qt import (
     QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
-from ui.projection.projection_state import ProjectionState
+from ui.projection.projection_state import ProjectionState, active_project_document_scope, projection_target_scope
 from .engineering_parameter_editor import (
     EngineeringConfigurationIntent,
     EngineeringParameterEditor,
@@ -142,6 +142,7 @@ class TransformerConfigurationEditor(QWidget):
         super().__init__(parent)
         self.setObjectName("TransformerConfigurationEditor")
         self._target: ProjectionState | None = None
+        self._target_scope: tuple[str, int, str] | None = None
         self._editor: EngineeringParameterEditor | None = None
         self._controls: dict[str, Any] = {}
         self._status = QLabel("Select a committed Transformer to configure winding and multiport data.", self)
@@ -237,6 +238,7 @@ class TransformerConfigurationEditor(QWidget):
 
     def set_target(self, target: ProjectionState | None) -> None:
         self._target = target if target is not None and str(target.display_type).lower() in {"transformer", "transformers"} else None
+        self._target_scope = projection_target_scope(self._target)
         visible = self._target is not None and self._target.identity_kind == "element"
         self.setVisible(visible)
         if not visible:
@@ -501,12 +503,17 @@ class TransformerConfigurationEditor(QWidget):
             raise RuntimeError("Transformer editor is not bound to a selected Transformer and Application.")
         if self._target.identity_kind != "element":
             raise ValueError("Transformer engineering configuration is available only for committed elements.")
+        target = self._target
+        if self._target_scope is None or active_project_document_scope(self._editor._application) != self._target_scope:
+            raise RuntimeError("Transformer edit blocked: the selected target belongs to a stale project activation or SLD document.")
         intent = EngineeringConfigurationIntent(
             element_type="transformer",
-            element_id=self._target.object_id,
+            element_id=target.object_id,
             values=values,
             identity_kind="element",
         )
+        if self._target is not target or active_project_document_scope(self._editor._application) != self._target_scope:
+            raise RuntimeError("Transformer target changed before the engineering command could be submitted.")
         result = self._editor.submit(intent)
         if not getattr(result, "success", False):
             raise ValueError(getattr(result, "message", None) or "Application rejected the Transformer update.")
