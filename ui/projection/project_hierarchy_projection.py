@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from core.application.events import ProjectClosed, ProjectLoaded
 
 
@@ -36,16 +38,19 @@ class ProjectHierarchyProjection:
             lifecycle = self._application.project_lifecycle
             context = lifecycle.context
             generation = lifecycle.activation_generation
+            project_id = getattr(context, "project_id", None)
             if (
                 lifecycle.state != "ACTIVE"
                 or not lifecycle.has_project
                 or context is None
+                or not isinstance(project_id, str)
+                or not project_id.strip()
                 or isinstance(generation, bool)
                 or not isinstance(generation, int)
                 or generation < 1
             ):
                 return None
-            return str(context.project_id), generation
+            return project_id.strip(), generation
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
 
@@ -53,24 +58,22 @@ class ProjectHierarchyProjection:
         if self._disposed:
             return
         scope = self._active_project_scope()
-        payload = getattr(event, "payload", {})
-        if scope is not None and hasattr(payload, "get"):
-            event_project_id = payload.get("project_id")
-            event_generation = payload.get("activation_generation")
-            if event_project_id is not None and str(event_project_id) != scope[0]:
-                return
-            if event_generation is not None:
-                if isinstance(event_generation, bool):
-                    return
-                try:
-                    if int(event_generation) != scope[1]:
-                        return
-                except (TypeError, ValueError):
-                    return
         if isinstance(event, ProjectClosed):
             if scope is not None:
                 return
             self._panel.clear_hierarchy()
+            return
+        payload = getattr(event, "payload", None)
+        if (
+            scope is None
+            or not isinstance(payload, Mapping)
+            or not isinstance(payload.get("project_id"), str)
+            or not payload.get("project_id", "").strip()
+            or payload.get("project_id", "").strip() != scope[0]
+            or isinstance(payload.get("activation_generation"), bool)
+            or not isinstance(payload.get("activation_generation"), int)
+            or payload.get("activation_generation") != scope[1]
+        ):
             return
         self.refresh_from_state()
 
@@ -139,11 +142,19 @@ class ProjectHierarchyProjection:
         if self._application is not None and callable(getattr(self._application, "read_network", None)):
             try:
                 network = self._application.read_network()
+                elements = tuple(network.elements)
+                identity_counts: dict[str, int] = {}
+                for element in elements:
+                    object_id = getattr(element, "object_id", None)
+                    if isinstance(object_id, str) and object_id.strip():
+                        identity_counts[object_id] = identity_counts.get(object_id, 0) + 1
                 network_elements = tuple({
-                    "id": str(element.object_id),
+                    "id": element.object_id,
                     "name": str(element.labels.get("name") or element.object_id),
                     "type": str(element.element_type),
-                } for element in network.elements)
+                } for element in elements
+                    if isinstance(getattr(element, "object_id", None), str)
+                    and identity_counts.get(getattr(element, "object_id")) == 1)
             except RuntimeError:
                 network_elements = ()
         if lifecycle is not None and self._active_project_scope() != expected_scope:
