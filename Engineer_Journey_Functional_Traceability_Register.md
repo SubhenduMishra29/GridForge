@@ -3438,3 +3438,7 @@ StudyProjection terminal lifecycle handling now captures event project/generatio
 ### SH-06 — Study scheduler shutdown and projection disposal (2026-12-23)
 
 StudyService now supports escalation from non-blocking to blocking shutdown without losing the executor-drain opportunity, and rejects direct new execution after shutdown while allowing pre-reserved submissions to complete cooperatively. StudyProjection detaches all four Study Cases panel callbacks and clears its state using retryable disposal steps; refresh is fenced while disposal is in progress. Runtime cancellation/disposal acceptance remains outstanding.
+
+### SH-06 — Study Case cancellation owner fencing (2026-12-23)
+
+- `StudyCaseController` now assigns a unique per-submission token to each active Study Case scope. Duplicate runs are rejected without overwriting the original cancellation owner; failed submission releases only its own reservation; a late completion callback can remove only the exact run token it created. Cancellation continues to use the project ID and activation generation captured for that execution.
