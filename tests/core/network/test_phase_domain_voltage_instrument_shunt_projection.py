@@ -7,6 +7,7 @@ import pytest
 from core.model.endpoint_reference import EndpointReference, EquipmentType
 from core.network.connectivity import SimpleWireConnection
 from core.network.phase_domain_conductor_network import (
+    PhaseDomainConductorNode,
     PhaseDomainNodeKind,
     build_phase_domain_conductor_network_from_sld,
 )
@@ -109,7 +110,7 @@ def test_pt_cvt_shunt_primary_projects_two_distinct_non_galvanic_terminals(
         lambda _network, _snapshot: SimpleNamespace(branches=()),
     )
     bus_nodes = tuple(
-        __import__("core.network.phase_domain_conductor_network", fromlist=["PhaseDomainConductorNode"]).PhaseDomainConductorNode(
+        PhaseDomainConductorNode(
             node_id=f"BUS:{bus_id}:A",
             kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
             conductor_role=role,
