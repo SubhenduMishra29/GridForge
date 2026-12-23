@@ -558,6 +558,11 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("PT/CVT Physical Secondary Circuits", parent)
         self.setObjectName("VoltageTransformerSecondaryCircuitPanel")
+        self.setAccessibleName("PT CVT physical secondary circuit inspector and editor")
+        self.setAccessibleDescription(
+            "Inspect and author physical PT/CVT secondary circuits, ordered carrier routes, fuse and protective-earth links. "
+            "Circuit validation and physical connectivity remain authoritative in Core."
+        )
         self._owner_thread_id = get_ident()
         self._queued_application_event.connect(
             self._apply_queued_application_event,
@@ -581,6 +586,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._content = QVBoxLayout(self)
         self._status = QLabel("Select a committed PT or CVT to inspect its physical secondary circuits.", self)
         self._status.setWordWrap(True)
+        self._status.setAccessibleName("PT CVT secondary circuit status and diagnostics")
+        self._status.setAccessibleDescription(
+            "Reports active project availability, selected circuit state, Core validation findings and Application command feedback."
+        )
         self._content.addWidget(self._status)
 
         self._selector = QComboBox(self)
@@ -599,6 +608,17 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._fused_leg.setObjectName("VoltageTransformerSecondaryFusedLeg")
         self._fused_leg.addItem("A", "A")
         self._fused_leg.addItem("B", "B")
+        accessible_controls = (
+            (self._selector, "Existing PT CVT secondary circuit", "Select an existing circuit in the active project's authoritative wiring inventory."),
+            (self._circuit_id, "Secondary circuit identity", "Enter the stable identity for this PT/CVT secondary circuit."),
+            (self._phase, "Secondary circuit phase", "Enter the phase designation represented by this secondary circuit."),
+            (self._state, "Declared secondary circuit service state", "Select IN_SERVICE or ISOLATED; Core diagnostics determine physical validity."),
+            (self._fused_leg, "Fused secondary leg", "Select which secondary leg contains the declared fuse accessory."),
+        )
+        for widget, name, description in accessible_controls:
+            widget.setAccessibleName(name)
+            widget.setAccessibleDescription(description)
+            widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._inputs: dict[str, Any] = {}
         self._route_inputs: dict[str, QLineEdit] = {}
         self._carrier_selectors: dict[str, QComboBox] = {}
@@ -622,6 +642,18 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             move_up = QPushButton("Move up", self)
             move_down = QPushButton("Move down", self)
             remove_carrier = QPushButton("Remove selected", self)
+            for widget, name, description in (
+                (route, f"{label} ordered physical carrier route", "Read-only ordered carrier identity list. Use the carrier selector and route actions to change the staged route."),
+                (carrier_selector, f"{label} available physical carrier", "Select a registered cable core or panel wire to append to this secondary leg."),
+                (add_carrier, f"Add carrier to {label}", "Append the selected registered carrier to the end of this route."),
+                (member_selector, f"{label} route member", "Select an existing carrier in this route before moving or removing it."),
+                (move_up, f"Move {label} carrier earlier", "Move the selected carrier one position toward the source terminal."),
+                (move_down, f"Move {label} carrier later", "Move the selected carrier one position toward the destination terminal."),
+                (remove_carrier, f"Remove {label} route carrier", "Remove the selected carrier from this staged route; this does not retire the physical carrier."),
+            ):
+                widget.setAccessibleName(name)
+                widget.setAccessibleDescription(description)
+                widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             add_carrier.clicked.connect(
                 lambda _=False, route_key=key: self._append_route_carrier(route_key)
             )
@@ -660,6 +692,11 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         for key, label in self._FIELDS[2:]:
             selector = QComboBox(self)
             selector.setObjectName("VoltageTransformerSecondary" + key.title())
+            selector.setAccessibleName(label)
+            selector.setAccessibleDescription(
+                f"Select the authoritative terminal-point or accessory identity for {label.lower()}; choices come from the active wiring inventory."
+            )
+            selector.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             self._inputs[key] = selector
             form.addRow(label, selector)
         self._inputs["fuse_accessory"].currentIndexChanged.connect(
@@ -682,6 +719,14 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._save_button.clicked.connect(self._save_record)
         self._delete_button.clicked.connect(self._delete_record)
         self._delete_button.setEnabled(False)
+        for widget, description in (
+            (self._new_button, "Start a new staged PT/CVT secondary circuit draft."),
+            (self._save_button, "Create or update the selected circuit through the Application instrumentation-wiring command boundary."),
+            (self._delete_button, "Delete the selected circuit through the Application boundary after the existing lifecycle checks."),
+        ):
+            widget.setAccessibleName(widget.text())
+            widget.setAccessibleDescription(description)
+            widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         actions.addWidget(self._new_button)
         actions.addWidget(self._save_button)
         actions.addWidget(self._delete_button)
@@ -692,7 +737,13 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._records_layout.setContentsMargins(0, 0, 0, 0)
         self._content.addWidget(self._records_widget)
         self._schematic = PTCVTSecondarySchematic(self)
+        self._schematic.setAccessibleName("PT CVT physical secondary wiring schematic")
+        self._schematic.setAccessibleDescription(
+            "Read-only schematic projection of the selected circuit. Pointer selection exposes physical terminal, carrier, fuse and earth references in the adjacent detail text; Core diagnostics remain authoritative."
+        )
         self._schematic_detail = QLabel("Select a carrier, fuse or earth symbol to inspect its physical references.", self)
+        self._schematic_detail.setAccessibleName("PT CVT schematic selection details")
+        self._schematic_detail.setAccessibleDescription("Displays the canonical physical identity and route evidence for the currently selected schematic item.")
         self._schematic_detail.setObjectName("PTCVTSecondarySchematicSelectionDetail")
         self._schematic_detail.setWordWrap(True)
         self._schematic.on_selection_changed = self._schematic_detail.setText
