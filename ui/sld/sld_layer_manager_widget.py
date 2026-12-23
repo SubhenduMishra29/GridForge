@@ -21,7 +21,7 @@ class SLDLayerManagerWidget(QWidget):
 
     _queued_application_event = Signal(object)
 
-    def __init__(self, *, sld_controller, parent=None) -> None:
+    def __init__(self, *, sld_controller, parent=None, auto_subscribe: bool = True) -> None:
         super().__init__(parent)
         self._controller = sld_controller
         self._owner_thread_id = get_ident()
@@ -33,25 +33,9 @@ class SLDLayerManagerWidget(QWidget):
         self._event_bus = sld_controller.application.event_bus
         self._event_subscriptions: list[tuple[type, object]] = []
         self.destroyed.connect(self._dispose_event_subscriptions)
-        try:
-            for event_type, callback in (
-                (SLDPresentationChanged, self._on_presentation_changed),
-                (ProjectLoaded, self._on_project_lifecycle_changed),
-                (ProjectClosed, self._on_project_lifecycle_changed),
-            ):
-                # Retain attempted ownership before acquisition so rollback
-                # also compensates a subscribe implementation that raises late.
-                self._event_subscriptions.append((event_type, callback))
-                self._event_bus.subscribe(event_type, callback)
-        except BaseException as exc:
-            try:
-                self.dispose()
-            except BaseException as cleanup_exc:
-                raise BaseExceptionGroup(
-                    "SLD layer manager initialization and observer rollback failed.",
-                    [exc, cleanup_exc],
-                ) from exc
-            raise
+        if not isinstance(auto_subscribe, bool):
+            raise TypeError("auto_subscribe must be bool.")
+        self._disposed = False
         self.setObjectName("SLDLayerManager")
         self.setAccessibleName("SLD layer manager")
         self.setAccessibleDescription("Manage SLD presentation layers, their order, visibility, lock state and opacity through the SLD controller.")
@@ -182,6 +166,32 @@ class SLDLayerManagerWidget(QWidget):
             ):
                 return
         self.refresh()
+
+    def subscribe(self) -> None:
+        """Acquire Application observers after the composition root records ownership."""
+        if self._disposed:
+            raise RuntimeError("A disposed SLDLayerManagerWidget cannot subscribe.")
+        if self._event_bus is None or self._event_subscriptions:
+            return
+        try:
+            for event_type, callback in (
+                (SLDPresentationChanged, self._on_presentation_changed),
+                (ProjectLoaded, self._on_project_lifecycle_changed),
+                (ProjectClosed, self._on_project_lifecycle_changed),
+            ):
+                # Retain attempted ownership before acquisition so rollback
+                # also compensates a subscribe implementation that raises late.
+                self._event_subscriptions.append((event_type, callback))
+                self._event_bus.subscribe(event_type, callback)
+        except BaseException as exc:
+            try:
+                self.dispose()
+            except BaseException as cleanup_exc:
+                raise BaseExceptionGroup(
+                    "SLD layer manager subscription acquisition and rollback failed.",
+                    [exc, cleanup_exc],
+                ) from exc
+            raise
 
     def dispose(self) -> None:
         """Release exact Application observers; failed unsubscriptions remain retryable."""
