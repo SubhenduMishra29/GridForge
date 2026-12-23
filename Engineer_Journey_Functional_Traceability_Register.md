@@ -3710,3 +3710,6 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 
 [2026-12-23] SH-10 PT/CVT secondary-circuit keyboard traversal — `ui/panels/voltage_transformer_secondary_circuit_panel.py`: added explicit focus order through circuit selection and identity/state, ordered leg-A/leg-B carrier selection and route actions, fused-leg/accessory/terminal-point fields, and New/Create/Delete lifecycle actions. This follows the displayed form sequence and keeps route manipulation separate from carrier lifecycle operations. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-23] SH-10 PT/CVT route evidence focus reconciliation — `ui/panels/voltage_transformer_secondary_circuit_panel.py`: included each read-only ordered route projection in the explicit keyboard sequence after its route-manipulation actions, and named/described the per-leg continuity feedback so screen readers can distinguish the two authoritative route checks. No route mutation or validation behavior changed. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
