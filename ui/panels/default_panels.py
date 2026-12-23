@@ -629,6 +629,7 @@ class PropertiesPanelWidget(QWidget):
 
     def _refresh_inspector_tab_order(self) -> None:
         """Keep focus traversal aligned with scroll content and persistent footer."""
+        self._apply_inspector_accessibility()
         ordered: list[QWidget] = []
 
         def collect(layout: Any) -> None:
@@ -653,7 +654,6 @@ class PropertiesPanelWidget(QWidget):
         collect(self._action_footer.layout())
         for previous, current in zip(ordered, ordered[1:]):
             QWidget.setTabOrder(previous, current)
-        self._apply_inspector_accessibility()
 
     def bind_configuration_runtime(self, application: Any, creation_context: CreationContext | None = None, controller: Any | None = None) -> None:
         if self._application is not None or self._creation_controller is not None or self._configuration_signal_bindings:
