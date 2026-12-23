@@ -2455,10 +2455,12 @@ class StudyReadService:
                 diagnostics.append("STUDY_TYPE_MISMATCH")
             if left.status != "completed" or right.status != "completed":
                 diagnostics.append("INCOMPLETE_OR_NON_SUCCESSFUL_EXECUTION")
-            if isinstance(left, StudyResultReadModel) and not left.evidence_eligible:
-                diagnostics.extend(f"LEFT_EVIDENCE_INELIGIBLE:{reason}" for reason in left.eligibility_reasons)
-            if isinstance(right, StudyResultReadModel) and not right.evidence_eligible:
-                diagnostics.extend(f"RIGHT_EVIDENCE_INELIGIBLE:{reason}" for reason in right.eligibility_reasons)
+            for label, record in (("LEFT", left), ("RIGHT", right)):
+                if isinstance(record, (StudyResultReadModel, ArchivedStudyResultReadModel)) and not record.evidence_eligible:
+                    diagnostics.extend(
+                        f"{label}_EVIDENCE_INELIGIBLE:{reason}"
+                        for reason in record.eligibility_reasons
+                    )
             if left_transient is not None and right_transient is not None:
                 if left_transient.time_s != right_transient.time_s:
                     diagnostics.append("TIME_GRID_MISMATCH")

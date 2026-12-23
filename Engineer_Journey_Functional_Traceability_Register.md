@@ -3318,3 +3318,9 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Corrected archive contract: schema 11 requires the complete manifest including both `case_revision` and `case_fingerprint`; schema 10 remains backward-compatible with either the original manifest shape or the later exact shape containing both fields. Partial/unknown field sets are rejected. Historical schema 9 and earlier decoding remain on their existing paths.
 - Provider resolution remains per-execution and per-instance when a handler actually creates provider-backed solver instances; built-in handlers may explicitly report `not_reported`. Full study-family integration and acceptance remain open.
 - Static source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Studies — archived transient evidence-eligibility parity (2026-12-23)
+- The transient branch of `ApplicationReadService.compare_study_results()` previously applied evidence eligibility only to live `StudyResultReadModel` instances. It now applies the same check to archived `ArchivedStudyResultReadModel` operands, using the already-computed archived eligibility reasons. Archive integrity remains an independent mandatory gate.
+- Reconciled the facility register: the generic comparison branch already enforced execution completion, discard/stale flags, evidence eligibility and archive integrity; export already includes eligibility/reasons and archive integrity metadata where available.
+- Static source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.

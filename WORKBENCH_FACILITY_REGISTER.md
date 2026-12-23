@@ -309,8 +309,8 @@ Open gaps:
 
 ### Cross-row implications
 
-- **STD-012 Archived execution comparison:** PARTIALLY IMPLEMENTED. Archive integrity is checked and transient comparison rejects non-successful executions, but the generic non-transient branch does not apply an equivalent status/evidence-eligibility gate. Reject failed, cancelled, stale-draft and discarded operands before numerical extraction.
-- **STD-013 Study result export:** PARTIALLY IMPLEMENTED. JSON/CSV serializers preserve execution source, status, message, draft identity, metadata and result payload, but do not independently classify discarded/stale results as non-engineering evidence. Include explicit eligibility/discard reason and verify complete evidence/units.
+- **STD-012 Archived execution comparison:** PARTIALLY IMPLEMENTED — SOURCE. Unified `compare_study_results()` re-resolves archived identities from the configured archive, requires verified archive integrity, rejects non-completed executions, and applies evidence-eligibility reasons to generic live/archive comparisons. The 2026-12-23 correction also applies the same eligibility contract to archived transient operands; before that correction, the transient branch checked live eligibility but omitted archived eligibility. Exact time-grid, signal/event semantics and physical provenance checks remain required; execution/GUI acceptance is pending.
+- **STD-013 Study result export:** PARTIALLY IMPLEMENTED — SOURCE. JSON/CSV export includes live/archive source, execution status, draft and Study Case provenance, archive integrity fields, freshness where available, and `evidence_eligible` plus explicit eligibility reasons from the Application read model. Remaining: ensure every export entry point receives the canonical read model, complete typed evidence/units, and verify live/archive parity and deliverable acceptance.
 - Archive integrity, execution success/currentness and engineering evidence eligibility are separate properties. A checksum-valid record is not necessarily a valid engineering result.
 
 **Ownership:** Product-code corrections belong to the #1696 Studies/Results implementation workstream. PR #1788 remains limited to this register and `Modification_Register.txt`.
@@ -365,3 +365,9 @@ Open gaps:
 - Source review at #1696 head `e4bf046761e825e44247bc9dfec60b48648c7057` confirms StudyRequest carries Study Case revision/fingerprint, StudyService builds an immutable StudyExecutionManifest, provider-backed solver compositions record per-instance resolution, StudyResult retains the manifest, and the archive serializes it.
 - Found a strict schema-10 reader defect: the writer emitted `case_revision` and `case_fingerprint`, but the reader allowlist rejected both. The implementation tranche now advances the archive writer to schema 11; schema 10 accepts either exact historical manifest field set (without case fields or with both), and schema 11 requires both. A partial pair remains invalid through the manifest contract.
 - Provider provenance remains conditional on actual provider-backed instance creation. Built-in handlers may correctly report `not_reported`; this is not equivalent to a provider being resolved. Complete study-family provider selection, composition replay and engineering acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### 2026-12-23 — archived transient comparison eligibility parity
+- `compare_study_results()` now applies the same `evidence_eligible` gate to both `StudyResultReadModel` and `ArchivedStudyResultReadModel` operands in the transient trajectory branch. A verified archive checksum alone no longer permits a discarded, stale-draft or manifest/case-provenance-ineligible archived transient result to produce comparison deltas.
+- The generic comparison path already checks completion, discard/stale metadata, live/archived evidence eligibility and archive integrity; the register's earlier statement that the generic path lacked those checks was stale and is corrected.
+- Static source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
