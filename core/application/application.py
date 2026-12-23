@@ -56,6 +56,7 @@ from .report_document import (
     build_control_cycle_report as _build_control_cycle_report,
     build_protection_cycle_report as _build_protection_cycle_report,
     build_sld_document_report as _build_sld_document_report,
+    build_study_result_report as _build_study_result_report,
 )
 from .control_signal_mapping import ControlSignalMapping, ControlSignalResolutionError
 from .control_diagnostic_navigation import (
@@ -867,6 +868,60 @@ class Application:
     def export_sld_report(self, document_id: str | None = None) -> str:
         """Return canonical JSON for one project-scoped SLD document report."""
         return self.build_sld_report(document_id).to_json()
+
+    def build_study_report(
+        self, record_id: UUID, *, source: str = "live"
+    ) -> EngineeringReportDocument:
+        """Build a report from an existing live or archived Study result without rerunning it."""
+        if not isinstance(record_id, UUID):
+            raise TypeError("Study report record identity must be a UUID.")
+        if not isinstance(source, str) or source.strip().lower() not in {"live", "archive"}:
+            raise ValueError("source must be 'live' or 'archive'.")
+        normalized_source = source.strip().lower()
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("An active project is required to build a Study report.")
+            activation_generation = lifecycle.activation_generation
+            if normalized_source == "live":
+                record = self._study_read_service.result(
+                    record_id,
+                    project_id=context.project_id,
+                    activation_generation=activation_generation,
+                    current_revision=self.revision,
+                )
+                if record is None:
+                    raise KeyError(f"Live Study result {record_id} is unavailable in the active project generation.")
+                if (
+                    record.project_id != context.project_id
+                    or record.activation_generation != activation_generation
+                ):
+                    raise RuntimeError("Live Study result belongs to a different project activation.")
+                payload = json.loads(self.export_study_result(record_id))
+            else:
+                record = self._study_read_service.archived_result(
+                    record_id,
+                    project_id=context.project_id,
+                )
+                if record is None:
+                    raise KeyError(f"Archived Study result {record_id} is unavailable in the active project.")
+                payload = json.loads(self.export_archived_study_result(record_id))
+
+            if (
+                lifecycle.context is not context
+                or lifecycle.activation_generation != activation_generation
+            ):
+                raise RuntimeError("Project activation changed while the Study report snapshot was being captured.")
+            return _build_study_result_report(
+                record=record,
+                source=normalized_source,
+                export_payload=payload,
+            )
+
+    def export_study_report(self, record_id: UUID, *, source: str = "live") -> str:
+        """Return canonical JSON for one existing live or archived Study report."""
+        return self.build_study_report(record_id, source=source).to_json()
 
     def build_protection_cycle_report(
         self, execution_result: ProtectionExecutionResult
