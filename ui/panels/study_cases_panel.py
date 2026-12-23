@@ -17,7 +17,7 @@ from core.application.read_models import TransientResultPresentationReadModel
 
 from ui.core.qt import (
     QComboBox, QDoubleValidator, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QFileDialog, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
+    QFileDialog, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget, Qt,
 )
 
 
@@ -487,6 +487,109 @@ class StudyCasesPanelWidget(QWidget):
         self._archive_list.itemSelectionChanged.connect(self._update_archive_comparison_enabled)
         self._archive_search.textChanged.connect(self._on_archive_search_changed)
         self.set_result_details("Select a completed study to inspect its results.", ())
+        self._apply_accessibility_contract()
+
+    def _apply_accessibility_contract(self) -> None:
+        """Name and keyboard-enable Study authoring, execution and result controls."""
+        controls = (
+            ("_list", "Study Case list", "Select a Study Case to inspect its configuration, execution state and results."),
+            ("_case_name", "Study Case name", "Optional descriptive name for the Study Case."),
+            ("_study_type", "Study type", "Select Power Flow, Short-Circuit, Transient Stability, Contingency or Protection Study authoring."),
+            ("_slack_bus", "Power Flow slack bus", "Select the in-service Core bus used as the Power Flow slack reference."),
+            ("_pv_buses", "Power Flow PV buses", "Optional comma-separated Core bus IDs treated as PV buses."),
+            ("_base_mva", "Study system base MVA", "System base apparent power in MVA for the selected study."),
+            ("_fault_bus", "Fault bus", "Select the Core bus for the Short-Circuit or Protection fault scenario."),
+            ("_fault_type", "Fault type", "Select the supported fault type; required sequence-network data is not inferred."),
+            ("_fault_r", "Fault resistance", "Fault resistance in ohms."),
+            ("_fault_x", "Fault reactance", "Fault reactance in ohms."),
+            ("_phase_domain_fault_id", "Phase-domain fault leg ID", "Identity of the explicit phase-domain fault leg."),
+            ("_phase_domain_fault_from", "Phase-domain fault from node", "Select the physical-conductor graph start node for this fault leg."),
+            ("_phase_domain_fault_to", "Phase-domain fault to node", "Select the physical-conductor graph end node for this fault leg."),
+            ("_phase_domain_fault_r", "Phase-domain fault resistance", "Explicit phase-domain fault-leg resistance in ohms."),
+            ("_phase_domain_fault_x", "Phase-domain fault reactance", "Explicit phase-domain fault-leg reactance in ohms."),
+            ("_add_phase_domain_fault", "Add phase-domain fault leg", "Add the explicitly configured phase-domain fault leg to this Study Case."),
+            ("_remove_phase_domain_fault", "Remove selected phase-domain fault leg", "Remove the selected fault leg from the draft Study Case."),
+            ("_phase_domain_fault_list", "Phase-domain fault legs", "List of explicitly configured phase-domain fault legs."),
+            ("_end_time", "Transient simulation end time", "Transient Stability simulation end time in seconds."),
+            ("_dt", "Transient simulation time step", "Transient Stability integration time step in seconds."),
+            ("_transient_events", "Transient event schedule", "Structured event schedule applied during the Transient Stability study."),
+            ("_contingency_type", "Contingency type", "Select the supported contingency study definition."),
+            ("_contingency_elements", "Contingency element IDs", "Comma-separated equipment identities included in the contingency definition."),
+            ("_contingency_element_types", "Contingency element types", "Optional explicit element-type constraints for the contingency definition."),
+            ("_voltage_min", "Minimum voltage limit", "Lower voltage acceptance limit in per unit."),
+            ("_voltage_max", "Maximum voltage limit", "Upper voltage acceptance limit in per unit."),
+            ("_thermal_limit", "Thermal loading limit", "Thermal loading acceptance limit in percent."),
+            ("_protection_evaluation_time", "Protection evaluation time", "Fault evaluation time in seconds."),
+            ("_protection_evaluation_step", "Protection evaluation step", "Optional evaluation step in seconds."),
+            ("_protection_scenario_id", "Protection fault scenario ID", "Optional exact fault scenario identity; blank uses the configured live snapshot."),
+            ("_protection_downstream", "Downstream protection function", "Select the downstream protection function for the coordination pair."),
+            ("_protection_downstream_binding", "Downstream CT binding", "Select the commissioned CT measurement binding for the downstream function."),
+            ("_protection_upstream", "Upstream protection function", "Select the upstream protection function for the coordination pair."),
+            ("_protection_upstream_binding", "Upstream CT binding", "Select the commissioned CT measurement binding for the upstream function."),
+            ("_protection_breaker_time", "Downstream breaker clearing time", "Nominal downstream breaker clearing time in seconds."),
+            ("_protection_breaker_time_max", "Maximum breaker clearing time", "Optional maximum downstream breaker clearing time in seconds."),
+            ("_protection_cti", "Required coordination time interval", "Required CTI between upstream and downstream protection in seconds."),
+            ("_protection_scenario_list", "Protection fault scenarios", "Configured fault scenarios included in this Protection Study Case."),
+            ("_add_protection_scenario", "Add Protection fault scenario", "Add the current fault definition to the Study Case."),
+            ("_remove_protection_scenario", "Remove selected Protection fault scenario", "Remove the selected fault scenario from the draft Study Case."),
+            ("_protection_coordination_list", "Protection coordination pairs", "Configured upstream and downstream protection coordination pairs."),
+            ("_add_protection_pair", "Add Protection coordination pair", "Add the selected upstream/downstream function and CT binding pair."),
+            ("_remove_protection_pair", "Remove selected Protection coordination pair", "Remove the selected coordination pair from the draft Study Case."),
+            ("_create", "Create or update Study Case", "Validate and submit the current Study Case definition through the configured Application handler."),
+            ("_edit_selected", "Edit selected Study Case", "Load the selected case into the authoring form when editing is supported."),
+            ("_cancel_edit", "Cancel Study Case editing", "Discard the current authoring edit session and restore the new-case form."),
+            ("_authoring_feedback", "Study Case authoring feedback", "Reports validation rejection or successful creation/update of the Study Case."),
+            ("_run", "Run selected Study", "Queue execution of the selected Study Case through the Study service."),
+            ("_run_draft", "Run draft Study", "Run the selected supported draft study without committing it as a saved Study Case."),
+            ("_cancel", "Cancel active Study", "Request cancellation of the currently queued or running Study."),
+            ("_result_detail_filter", "Study result detail search", "Filter the selected Study result detail rows."),
+            ("_result_section_filter", "Study result section filter", "Filter detailed Study results by section."),
+            ("_result_detail_table", "Study result detail table", "Read-only detailed engineering results for the selected Study execution."),
+            ("_comparison_table", "Study comparison table", "Read-only comparison of selected Study executions."),
+            ("_contingency_filter", "Contingency result filter", "Filter contingency results by category."),
+            ("_contingency_search", "Contingency result search", "Search contingency result identities and details."),
+            ("_contingency_table", "Contingency scenario results", "Read-only per-scenario contingency results."),
+            ("_contingency_aggregate_table", "Contingency aggregate results", "Read-only aggregate contingency results."),
+            ("_contingency_scenario_table", "Contingency scenario detail", "Read-only detailed results for the selected contingency scenario."),
+            ("_contingency_detail_table", "Contingency engineering detail", "Read-only engineering details for the selected contingency result."),
+            ("_archive_search", "Study archive search", "Search archived Study executions by their available identity and metadata."),
+            ("_archive_status_filter", "Study archive status filter", "Filter archived Study executions by lifecycle status."),
+            ("_archive_list", "Archived Study executions", "Select an immutable archived Study execution for inspection or comparison."),
+            ("_compare_archive", "Compare archived Study executions", "Compare the selected archived executions using their retained provenance."),
+            ("_export_button", "Export selected Study", "Export the selected Study result using the configured export workflow."),
+            ("_protection_scenario_id", "Protection scenario identity", "Optional exact fault scenario identity."),
+        )
+        for attribute, name, description in controls:
+            widget = getattr(self, attribute, None)
+            if widget is None:
+                continue
+            widget.setAccessibleName(name)
+            widget.setAccessibleDescription(description)
+            widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        for attribute, name, description in (
+            ("_result_list", "Study result executions", "Select a Study execution to inspect its detailed result projection."),
+            ("_sequence_requirements", "Short-Circuit sequence-data requirements", "Explains the sequence networks required by the selected fault type."),
+            ("_archive_integrity_status", "Study archive integrity status", "Reports archive provenance and integrity validation status."),
+        ):
+            widget = getattr(self, attribute, None)
+            if widget is not None:
+                widget.setAccessibleName(name)
+                widget.setAccessibleDescription(description)
+        for attribute, name, description in (
+            ("_protection_scenario_list", "Protection fault scenario draft list", "Fault scenarios staged in the current Study Case authoring form."),
+            ("_protection_coordination_list", "Protection coordination pair draft list", "Upstream and downstream coordination pairs staged in the current Study Case authoring form."),
+            ("_phase_domain_fault_list", "Phase-domain fault leg draft list", "Explicit physical-conductor fault legs staged in the current Study Case authoring form."),
+        ):
+            widget = getattr(self, attribute, None)
+            if widget is not None:
+                widget.setAccessibleName(name)
+                widget.setAccessibleDescription(description)
+                widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        for widget in self.findChildren(QTableWidget):
+            if not widget.accessibleName():
+                widget.setAccessibleName("Study engineering result table")
+                widget.setAccessibleDescription("Read-only tabular Study result projection.")
+            widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def authoring_widget(self) -> QWidget:
         """Return the contextual new-case authoring surface for Study Inspector."""
