@@ -771,7 +771,10 @@ class ShellPlugin:
             else None
         )
         if callable(getattr(selection_manager, "select_single", None)):
-            selection_manager.select_single(matches[0].object_id)
+            selection_manager.select_single(
+                matches[0].object_id,
+                domain=getattr(selection_manager, "NODE", "node"),
+            )
 
         lines = [f"{item.object_id} — {item.element_type}" for item in matches[:50]]
         suffix = "" if len(matches) <= 50 else f"\\n…and {len(matches) - 50} more"
