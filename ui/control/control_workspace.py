@@ -444,6 +444,8 @@ class ControlWorkspace(QWidget):
         self._execution_report.clear()
         self._diagnostic_list.clear()
         self._diagnostic_records = ()
+        if callable(self._diagnostic_sink):
+            self._diagnostic_sink("control", ())
         self._locate_diagnostic_button.setEnabled(False)
         self._last_cycle_result = None
         self._feedback_button.setEnabled(False)
