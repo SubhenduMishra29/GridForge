@@ -81,8 +81,10 @@ class SLDController:
                     (ProjectLoaded, self._on_project_loaded),
                     (ProjectClosed, self._on_project_closed),
                 ):
-                    self._application.event_bus.subscribe(event_type, callback)
+                    # Track first so constructor rollback can compensate a
+                    # subscription that registers before raising.
                     self._project_event_subscriptions.append((event_type, callback))
+                    self._application.event_bus.subscribe(event_type, callback)
             except BaseException as exc:
                 try:
                     self.dispose()
