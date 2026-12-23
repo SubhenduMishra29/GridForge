@@ -2734,6 +2734,12 @@ def _build_application_impl(
         # the CanvasComposition and its renderer/navigation/interaction owners.
         workspace_surface_host.editor_host.unregister_editor("sld-editor")
 
+    def _dispose_library_editor() -> None:
+        # The LibraryEditor owns the LibraryWorkspaceView subscription
+        # lifecycle. unregister_editor retains the widget if disposal fails,
+        # allowing the composition-root cleanup queue to retry it.
+        workspace_surface_host.editor_host.unregister_editor("library-editor")
+
     def _cleanup_presentation() -> None:
         # Playback labels are transient child items; release them before the
         # canonical SLD scene and its equipment items are disposed.
@@ -2742,6 +2748,7 @@ def _build_application_impl(
         # remain alive until EngineeringPluginHost has unregistered every
         # plugin-owned study handler and event-bus callback.
         _dispose_sld_editor()
+        _dispose_library_editor()
 
     ui_lifecycle = UILifecycle(
         workspace_ready=lambda: project_workspace_adapter.state.workspace_id is not None,
