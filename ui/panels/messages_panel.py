@@ -103,6 +103,15 @@ class MessagesPanelWidget(QWidget):
         self._list.itemClicked.connect(self._navigate_diagnostic)
         self._list.itemActivated.connect(self._navigate_diagnostic)
 
+        self._navigation_feedback = QLabel("No diagnostic navigation feedback.", self)
+        self._navigation_feedback.setObjectName("MessagesNavigationFeedback")
+        self._navigation_feedback.setAccessibleName("Diagnostic navigation feedback")
+        self._navigation_feedback.setAccessibleDescription(
+            "Reports whether the selected diagnostic target was reached or why navigation was rejected. "
+            "When focus moves here, review the message before choosing another diagnostic."
+        )
+        self._navigation_feedback.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
         self._count = QLabel("0 messages", self)
         self._count.setObjectName("MessagesResultCount")
         self._count.setAccessibleName("Visible message count")
@@ -121,6 +130,7 @@ class MessagesPanelWidget(QWidget):
         filters.addWidget(self._source_filter)
         root.addLayout(filters)
         root.addWidget(self._list)
+        root.addWidget(self._navigation_feedback)
         root.addWidget(self._count)
         self._count.setAccessibleDescription(
             "Number of visible messages after applying the current search, severity, stream and source filters."
@@ -130,7 +140,8 @@ class MessagesPanelWidget(QWidget):
             (self._severity_filter, self._stream_filter, self._source_filter, self._list),
         ):
             QWidget.setTabOrder(previous, current)
-        QWidget.setTabOrder(self._list, self._count)
+        QWidget.setTabOrder(self._list, self._navigation_feedback)
+        QWidget.setTabOrder(self._navigation_feedback, self._count)
 
     def set_messages(self, messages: Iterable[str]) -> None:
         self.set_validation_messages(messages)
@@ -260,7 +271,7 @@ class MessagesPanelWidget(QWidget):
             handler = self._routed_diagnostic_handlers.get(workspace_id)
             router = self._diagnostic_router
             if router is None or handler is None:
-                self.append_message("No shared diagnostic handler is registered for this workspace.")
+                self._report_navigation_failure("No shared diagnostic handler is registered for this workspace.")
                 return
             success, message = router.navigate(
                 workspace_id,
@@ -269,7 +280,7 @@ class MessagesPanelWidget(QWidget):
                 lambda: handler(target),
             )
             if not success:
-                self.append_message(message)
+                self._report_navigation_failure(message)
             return
         if not isinstance(target, tuple) or len(target) != 5:
             self._navigate_sld_diagnostic(item)
@@ -286,12 +297,19 @@ class MessagesPanelWidget(QWidget):
             lambda: self._navigate_sld_diagnostic(item),
         )
         if not success:
-            self.append_message(message)
+            self._report_navigation_failure(message)
+
+    def _report_navigation_failure(self, message: str) -> None:
+        """Expose stale-target feedback and return keyboard focus to its explanation."""
+        normalized = str(message).strip() or "Diagnostic navigation was rejected."
+        self._navigation_feedback.setText(normalized)
+        self.append_message(normalized)
+        self._navigation_feedback.setFocus()
 
     def _navigate_sld_diagnostic(self, item: QListWidgetItem) -> bool:
         target = item.data(Qt.ItemDataRole.UserRole)
         if not isinstance(target, tuple) or len(target) != 5:
-            self.append_message(
+            self._report_navigation_failure(
                 "Diagnostic target has no complete document/project provenance; navigation was rejected."
             )
             return False
@@ -312,19 +330,19 @@ class MessagesPanelWidget(QWidget):
             or activate_document is None
             or activate_document(document_id, project_id, activation_generation) is not True
         ):
-            self.append_message(
+            self._report_navigation_failure(
                 "Diagnostic document is stale, unavailable, or belongs to another project activation."
             )
             return False
         resolved = locator(identity, domain)
         if resolved is False or resolved is None:
-            self.append_message(
+            self._report_navigation_failure(
                 "Diagnostic target is no longer visible in the active SLD document."
             )
             return False
         if isinstance(resolved, tuple):
             if len(resolved) != 2 or resolved[0] is None or not isinstance(resolved[1], str) or not resolved[1].strip():
-                self.append_message("Diagnostic target could not be resolved to a selectable SLD object.")
+                self._report_navigation_failure("Diagnostic target could not be resolved to a selectable SLD object.")
                 return False
             selection_identity, selection_domain = resolved
         else:
@@ -335,7 +353,7 @@ class MessagesPanelWidget(QWidget):
             str(getattr(manager, "TERMINAL", "terminal")),
         }
         if not isinstance(selection_domain, str) or selection_domain not in allowed_domains:
-            self.append_message(
+            self._report_navigation_failure(
                 "Diagnostic target resolved outside the SLD selection domains; navigation was rejected."
             )
             return False
