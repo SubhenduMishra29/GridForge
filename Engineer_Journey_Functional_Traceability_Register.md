@@ -3424,3 +3424,8 @@ The residual direct PT/CVT and CT secondary-channel editor subscriptions now ret
 ### SH-06 — canonical Application producer provenance (2026-12-23)
 
 `Application._publish_semantic_events()` now fails closed when the active project ID or activation generation is absent/malformed, and rejects an ApplicationResult carrying foreign/stale project-generation provenance. CT transient-model and instrumentation-wiring publishers validate the canonical merged Application metadata envelope. StudyService lifecycle events already derive scope from the validated immutable StudyRequest, while project lifecycle events carry the project/generation of the activation they describe. Static source fetch-back only; no execution or runtime acceptance.
+
+
+### SH-06 — asynchronous completion activation fencing (2026-12-23)
+
+StudyProjection terminal lifecycle handling now captures event project/generation provenance, rechecks the active activation after result retrieval and before projection mutation, and accepts a live StudyResult only when its project/generation matches. PropertiesPanelWidget captures the original Application/controller and `(project_id, activation_generation, document_id)` for each background DraftNetwork commit; stale completions are suppressed from the current Inspector while the original Application is still asked to reject/finalize the captured completion and release its commit guard. Static source fetch-back only; runtime race acceptance remains deferred.
