@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 
 from core.control.component_capabilities import create_control_component
-from core.control.configuration import ControlConfiguration
+from core.control.configuration import ControlConfiguration, InterlockConfiguration
 from core.control.logic import LadderProgram
 from core.control.logic.engine import LogicConnectionError, LogicDependencyError
 
@@ -248,11 +248,21 @@ def _configuration_with_all_component_references() -> ControlConfiguration:
         action_type=ControlActionType.TRIP,
         reason="fork identity regression",
         source_component_instance_id=source_id,
+        interlock_id="INTERLOCK-1",
+    )
+    interlock = InterlockConfiguration(
+        interlock_id="INTERLOCK-1",
+        required_inputs=("IN",),
+        metadata={
+            "source_component_id": "C-1",
+            "source_component_instance_id": source_id,
+        },
     )
     return ControlConfiguration(
         project_id="PROJECT-1",
         program=program,
         action_bindings=(binding,),
+        interlocks=(interlock,),
     )
 
 
@@ -272,6 +282,7 @@ def test_project_clone_preserves_all_control_component_incarnations() -> None:
     assert cloned.action_bindings[0].source_component_instance_id == (
         source.action_bindings[0].source_component_instance_id
     )
+    assert dict(cloned.interlocks[0].metadata) == dict(source.interlocks[0].metadata)
 
 
 def test_independent_project_fork_remaps_every_control_incarnation_reference() -> None:
@@ -305,7 +316,29 @@ def test_independent_project_fork_remaps_every_control_incarnation_reference() -
 
     binding = forked.action_bindings[0]
     assert binding.source_component_instance_id == fork_ids[binding.source_component]
+    interlock = forked.interlocks[0]
+    assert interlock.metadata["source_component_id"] == "C-1"
+    assert interlock.metadata["source_component_instance_id"] == fork_ids["C-1"]
+    assert binding.interlock_id == interlock.interlock_id
     assert source.to_dict() == source_payload_before
+
+
+def test_control_configuration_rejects_stale_source_owned_interlock_identity() -> None:
+    program = _program_with_component()
+    stale_interlock = InterlockConfiguration(
+        interlock_id="INTERLOCK-STALE",
+        required_inputs=("IN",),
+        metadata={
+            "source_component_id": "C-1",
+            "source_component_instance_id": "00000000-0000-4000-8000-000000000001",
+        },
+    )
+    with pytest.raises(ValueError, match="stale source component incarnation"):
+        ControlConfiguration(
+            project_id="PROJECT-1",
+            program=program,
+            interlocks=(stale_interlock,),
+        )
 
 
 def test_clone_and_fork_require_a_distinct_project_identity() -> None:
