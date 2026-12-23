@@ -3665,3 +3665,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-10 — SLD Project Explorer accessibility
 - `ui/panels/default_panels.py`: named and described the SLD Project Explorer tree and enabled strong keyboard focus. Project, Network Elements, equipment-type groups, equipment rows, Documents, project-scoped document rows, Study Cases and workspace rows now expose explicit AccessibleTextRole/AccessibleDescriptionRole metadata. Equipment and document identities remain the existing canonical row data; no new selection, document activation or mutation path was introduced.
 - Existing SLD NODE selection synchronization and document navigation callbacks are unchanged. Source-only implementation and fetch-back required; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining shell/dialog coverage and interactive keyboard-only/screen-reader acceptance.
+
+
+### SH-10 — SLD Element List accessibility
+- `ui/panels/element_list_panel.py`: named/described the Element List panel, equipment search, empty state and read-only equipment table; enabled strong keyboard focus for search and table navigation. Column headers now describe their engineering meaning, and each result cell exposes the displayed value plus exact equipment/document/project/activation provenance for assistive technology.
+- Existing canonical SLD selection and document activation callbacks remain authoritative; no new mutation or navigation path was introduced. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining surfaces and interactive accessibility acceptance.
