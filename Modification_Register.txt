@@ -23850,3 +23850,23 @@ Canonical ID ownership:
 
 Source and regression files were already present on the #1696 integration head and are not duplicated here. Registers were reconciled on a branch based on the exact #1696 head. Tests, imports, compilation, CI, startup, Qt runtime and GUI checks were not executed. SH-06 acceptance remains deferred.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-12 retryable UI lifecycle shutdown
+Date: 2026-12-23
+Finding: GF-MASTER-0130
+Branch: panda/sh12-retryable-ui-lifecycle-close-rebased-20261223
+
+Correction:
+- UILifecycle tracks document-close, workspace-teardown and presentation-cleanup completion independently.
+- Failed stages remain pending for a later close() retry.
+- Successfully completed stages are not repeated.
+- UILifecyclePhase.CLOSED is reached only after every required stage succeeds.
+- Added tests/ui/lifecycle/test_ui_lifecycle_retryable_close.py for document close retry, workspace teardown retry, continuation to cleanup after failure, and idempotent close before startup.
+
+Verification boundary:
+- Source and regression test authored and fetched back.
+- Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed.
+- SH-12 remains PARTIAL; timer ownership, subscription teardown, stale selection and project-scoped service disposal still require broader audit and acceptance.
+======================================================================
