@@ -35,6 +35,8 @@ class MessagesPanelWidget(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("GridForgePanel_messages")
+        self.setAccessibleName("Messages and diagnostics panel")
+        self.setAccessibleDescription("Search, filter and navigate project-scoped application messages and engineering diagnostics.")
         self._validation: tuple[str, ...] = ()
         self._validation_targets: dict[
             int, tuple[Any, str, str | None, str | None, int | None]
@@ -55,11 +57,14 @@ class MessagesPanelWidget(QWidget):
         self._search.setAccessibleDescription(
             "Search visible message text and diagnostic source, object identity or code."
         )
+        self._search.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._search.textChanged.connect(self._apply_filters)
 
         self._severity_filter = QComboBox(self)
         self._severity_filter.setObjectName("MessagesSeverityFilter")
         self._severity_filter.setAccessibleName("Filter messages by severity")
+        self._severity_filter.setAccessibleDescription("Filter messages by diagnostic severity from debug through critical, or include unspecified severity.")
+        self._severity_filter.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._severity_filter.addItems(
             ["All severities", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL", "UNSPECIFIED"]
         )
@@ -68,6 +73,8 @@ class MessagesPanelWidget(QWidget):
         self._stream_filter = QComboBox(self)
         self._stream_filter.setObjectName("MessagesStreamFilter")
         self._stream_filter.setAccessibleName("Filter messages by stream")
+        self._stream_filter.setAccessibleDescription("Filter messages by validation, application event, Control, Protection or legacy diagnostic stream.")
+        self._stream_filter.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._stream_filter.addItem("All streams", "all")
         self._stream_filter.addItem("Validation", "validation")
         self._stream_filter.addItem("Application events", "event")
@@ -79,6 +86,8 @@ class MessagesPanelWidget(QWidget):
         self._source_filter = QComboBox(self)
         self._source_filter.setObjectName("MessagesSourceFilter")
         self._source_filter.setAccessibleName("Filter messages by source")
+        self._source_filter.setAccessibleDescription("Filter messages by the originating subsystem or source.")
+        self._source_filter.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._source_filter.addItem("All sources", "all")
         self._source_filter.currentIndexChanged.connect(self._apply_filters)
 
@@ -102,6 +111,8 @@ class MessagesPanelWidget(QWidget):
         root.setContentsMargins(6, 6, 6, 6)
         title = QLabel("Messages / Events", self)
         title.setProperty("role", "panelTitle")
+        title.setAccessibleName("Messages and Events")
+        title.setAccessibleDescription("Project-scoped engineering messages, events and actionable diagnostics.")
         root.addWidget(title)
         root.addWidget(self._search)
         filters = QHBoxLayout()
