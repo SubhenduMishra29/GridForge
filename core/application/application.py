@@ -4106,8 +4106,22 @@ class Application:
         for command_type, handler in SLDCommandHandlers(service).handlers().items():
             self._command_manager.register_handler(command_type, handler)
 
-    def attach_project_lifecycle(self, service: ProjectLifecycleService) -> None:
-        if not isinstance(service, ProjectLifecycleService): raise TypeError("service must be a ProjectLifecycleService.")
+    def attach_project_lifecycle(
+        self,
+        service: ProjectLifecycleService,
+        *,
+        measurement_activation_managed_by_project_state: bool = False,
+    ) -> None:
+        """Attach lifecycle services without duplicating composition-root activation.
+
+        Set measurement_activation_managed_by_project_state when the supplied
+        ProjectLifecycleService already has a project-state activator that
+        activates MeasurementChannelService in the required dependency order.
+        """
+        if not isinstance(service, ProjectLifecycleService):
+            raise TypeError("service must be a ProjectLifecycleService.")
+        if not isinstance(measurement_activation_managed_by_project_state, bool):
+            raise TypeError("measurement_activation_managed_by_project_state must be boolean.")
         if self._project_lifecycle is not None and self._project_lifecycle is not service: raise RuntimeError("Application project lifecycle is already configured.")
         self._project_lifecycle = service
         self._study_service.set_solver_composition_factory(
@@ -4171,12 +4185,12 @@ class Application:
 
         if self._measurement_lifecycle_service is not service and self._measurement_channel_service is not None:
             measurement_service = self._measurement_channel_service
+            if not measurement_activation_managed_by_project_state:
+                def activate_measurement_channels(context: ProjectContext | None, loaded: Any, network: Any, generation: int):
+                    definitions = loaded.measurement_definitions if context is not None and loaded is not None else ()
+                    return measurement_service.activate(context, network, definitions, generation)
 
-            def activate_measurement_channels(context: ProjectContext | None, loaded: Any, network: Any, generation: int):
-                definitions = loaded.measurement_definitions if context is not None and loaded is not None else ()
-                return measurement_service.activate(context, network, definitions, generation)
-
-            service.compose_project_state_activator(activate_measurement_channels)
+                service.compose_project_state_activator(activate_measurement_channels)
             measurement_service.bind_sample_published_handler(
                 self._on_measurement_sample_published
             )
