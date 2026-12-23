@@ -3642,3 +3642,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Properties Inspector surfaces now name the canonical selection/engineering context, validation/commit diagnostics, Apply/Commit, DraftNetwork commit, batch editor and discipline-specific transformer/CT/PT-CVT/phase-domain sub-editors. Dynamic parameter controls expose canonical parameter identity, datatype, units and required/optional status, with keyboard focus. Application mutation authority is unchanged.
 - SLD Line/Cable replacement and PT/CVT primary conductor dialogs identify their purpose, engineering choices and accept/cancel controls. Layer management and command/Getting Started dialogs expose accessible labels/descriptions and focusable actions.
 - Source-only implementation; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. Deterministic focus order, shortcut collision/context review and interactive keyboard/screen-reader acceptance remain open.
+
+
+### SH-10 — Inspector and diagnostic accessibility reconciliation (2026-12-23)
+- Dynamic Inspector numeric, Boolean and enum engineering controls now carry parameter-specific accessible names/descriptions and strong focus, alongside read-only/derived parameter presentation.
+- Protection Diagnostics description duplication was reconciled; runtime restore status is named and described. Messages panel, severity/stream/source filters and search have explicit descriptions and keyboard focus.
+- Diagnostic routing and Application command ownership unchanged. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. Interactive accessibility acceptance remains open.
