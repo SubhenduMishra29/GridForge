@@ -3455,3 +3455,6 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 - `UIProjectionCoordinator` now serializes event fan-out, registration and disposal under a re-entrant lifecycle lock. Disposal attempts each projection independently, removes successful owners immediately, and retains only failed owners for a retry; event fan-out is fenced throughout teardown.
 - Composition-root `_run_cleanup_queue()` now persists a per-owner completion marker after all operations succeed. Repeated shell shutdown/startup-cleanup calls therefore return without reseeding and re-running already-completed disposals; failed operations alone remain queued for retry.
+
+### SH-06 — Control projection disposal fencing (2026-12-23)
+- `ControlUpdateCoordinator` now has an explicit disposed state: late `refresh()` and `refresh_current()` calls are ignored, disposal is idempotent, and the coordinator releases both its canvas and Application references. This prevents post-disposal workspace callbacks from reaching a released Control canvas.
