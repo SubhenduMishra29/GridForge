@@ -114,8 +114,12 @@ class UILifecycle:
         if self._document_close_pending and self._document_close is not None:
             try:
                 self._document_close()
-            except BaseException as exc:
-                errors.append(exc)
+            except BaseException:
+                # Document close is a prerequisite for workspace teardown.
+                # Preserve the active workspace and presentation so a later
+                # close() call can retry the document boundary first.
+                self._phase = UILifecyclePhase.CLOSING
+                raise
             else:
                 self._document_close_pending = False
 
