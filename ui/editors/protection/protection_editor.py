@@ -92,7 +92,38 @@ class ProtectionEditor(QWidget):
             root.addWidget(bottom, 0)
 
         self.setObjectName("ProtectionEditor")
+        self.setAccessibleName("Protection engineering workspace")
+        self.setAccessibleDescription(
+            "Protection engineering workspace with Explorer, canonical tool shelf, editing canvas, "
+            "contextual Inspector, optional Tool Settings and Overlay, Diagnostics and Status regions."
+        )
         self._region_widgets = {"header": header, "explorer": explorer_region, "tool_shelf": shelf, "tool_settings": settings, "canvas": canvas, "sidebar": inspector_region, "overlay": overlay_region, "diagnostics": diagnostics_region, "status": status_region}
+        region_accessibility = (
+            (header, "Protection workspace header", "Protection editor identity and workspace context."),
+            (explorer_region, "Protection Explorer region", "Browse Protection relays, functions, zones and related engineering objects."),
+            (shelf, "Protection Tool Shelf region", "Select canonical Protection editing, measurement connection, inspection, fit and diagnostics tools."),
+            (settings, "Protection Tool Settings region", "Configure the active Protection tool; this region is shown when tool settings are available."),
+            (canvas, "Protection editing canvas region", "Interactive Protection engineering surface; edits continue through the canonical workspace controller and Application boundary."),
+            (inspector_region, "Protection Inspector region", "Inspect and author the selected Protection engineering object."),
+            (overlay_region, "Protection overlay region", "Optional contextual overlay for the Protection engineering surface."),
+            (diagnostics_region, "Protection diagnostics region", "Review active Protection validation and execution diagnostics."),
+            (status_region, "Protection workspace status region", "Read the current Protection workspace status."),
+        )
+        for widget, name, description in region_accessibility:
+            if widget is not None:
+                widget.setAccessibleName(name)
+                widget.setAccessibleDescription(description)
+        splitter_accessibility = (
+            (body, "Protection workspace horizontal splitter", "Resize Explorer and Tool Shelf, the central Protection canvas, and Inspector."),
+            (left, "Protection Explorer and Tool Shelf splitter", "Resize the Explorer and canonical Protection Tool Shelf vertically."),
+            (center, "Protection Tool Settings and canvas splitter", "Resize contextual Tool Settings and the Protection editing canvas."),
+            (sidebar, "Protection Inspector and overlay splitter", "Resize the Inspector and optional overlay."),
+            (bottom, "Protection diagnostics and status splitter", "Resize Diagnostics and workspace Status."),
+        )
+        for splitter, name, description in splitter_accessibility:
+            splitter.setAccessibleName(name)
+            splitter.setAccessibleDescription(description)
+            splitter.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         resolved_tool_shelf = shelf.contained_widget
         if not isinstance(resolved_tool_shelf, ToolShelf):
             raise TypeError("tool_shelf region must contain a ToolShelf instance.")
