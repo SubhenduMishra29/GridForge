@@ -63,17 +63,18 @@ class UILifecycleRetryableCloseTests(unittest.TestCase):
 
         self.assertEqual(lifecycle.phase, UILifecyclePhase.CLOSING)
         self.assertFalse(lifecycle.closed)
-        self.assertEqual(calls, {"workspace": 1, "cleanup": 1})
+        self.assertEqual(calls, {"workspace": 1, "cleanup": 0})
 
         self.assertEqual(lifecycle.close(), UILifecyclePhase.CLOSED)
         self.assertEqual(calls, {"workspace": 2, "cleanup": 1})
 
-    def test_close_continues_to_cleanup_when_workspace_teardown_fails(self):
+    def test_workspace_failure_blocks_dependent_presentation_cleanup(self):
         calls = []
 
         def teardown_workspace():
             calls.append("workspace")
-            raise RuntimeError("workspace teardown failed")
+            if calls.count("workspace") == 1:
+                raise RuntimeError("workspace teardown failed")
 
         def cleanup():
             calls.append("cleanup")
@@ -87,8 +88,11 @@ class UILifecycleRetryableCloseTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "workspace teardown failed"):
             lifecycle.close()
 
-        self.assertEqual(calls, ["workspace", "cleanup"])
+        self.assertEqual(calls, ["workspace"])
         self.assertFalse(lifecycle.closed)
+
+        self.assertEqual(lifecycle.close(), UILifecyclePhase.CLOSED)
+        self.assertEqual(calls, ["workspace", "workspace", "cleanup"])
 
     def test_cleanup_failure_is_retried_without_repeating_completed_stages(self):
         calls = {"document": 0, "workspace": 0, "cleanup": 0}
