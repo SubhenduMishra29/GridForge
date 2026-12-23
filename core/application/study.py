@@ -938,14 +938,21 @@ class StudyService:
                     self._active_study_types[request.study_type] = active_count - 1
 
     def shutdown(self, *, wait: bool = True) -> None:
-        """Stop accepting work, request cancellation, and drain the scheduler."""
+        """Stop accepting work and allow repeated calls to drain the scheduler.
+
+        A non-blocking shutdown may be followed by a blocking shutdown during
+        retryable application teardown. ThreadPoolExecutor permits repeated
+        shutdown calls; returning early after the first call would strand that
+        later drain request while worker threads are still active.
+        """
         with self._lock:
-            if self._shutdown:
-                return
+            first_shutdown = not self._shutdown
             self._shutdown = True
-            tokens = tuple(self._tokens.values())
+            tokens = tuple(self._tokens.values()) if first_shutdown else ()
         for token in tokens:
             token.cancel()
+        # Always delegate: wait=True must join workers even if an earlier
+        # wait=False call already closed submission.
         self._executor.shutdown(wait=wait, cancel_futures=False)
 
     @property
