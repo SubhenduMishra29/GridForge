@@ -340,16 +340,64 @@ class ControlApplicationService:
         return ApplicationResult.success_result(value=existing, message="Control signal connection removed.", metadata={"connection": existing})
 
     def add_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
-        dependency = self.program.engine.add_dependency(**payload)
-        transaction.record_undo(lambda: self.program.engine.remove_dependency(dependency.source_component, dependency.target_component, source_component_instance_id=dependency.source_component_instance_id, target_component_instance_id=dependency.target_component_instance_id))
-        return ApplicationResult.success_result(value=dependency, message="Control execution dependency created.", metadata={"dependency": dependency})
+        source_component = str(payload["source_component"])
+        target_component = str(payload["target_component"])
+        source_instance_id = payload.get("source_component_instance_id")
+        target_instance_id = payload.get("target_component_instance_id")
+        if source_instance_id is None or target_instance_id is None:
+            raise ValueError(
+                "Control execution dependency requires the expected incarnation identities for both endpoints."
+            )
+        engine = self.program.engine
+        for component_id, expected_instance_id in (
+            (source_component, source_instance_id),
+            (target_component, target_instance_id),
+        ):
+            if str(expected_instance_id) != engine.component_instance_id(component_id):
+                raise ValueError(
+                    "Stale Control dependency: component incarnation identity has changed."
+                )
+        dependency = engine.add_dependency(**payload)
+        undo_payload = {
+            "source_component": dependency.source_component,
+            "target_component": dependency.target_component,
+            "source_component_instance_id": dependency.source_component_instance_id,
+            "target_component_instance_id": dependency.target_component_instance_id,
+        }
+        transaction.record_undo(lambda: engine.remove_dependency(**undo_payload))
+        return ApplicationResult.success_result(
+            value=dependency,
+            message="Control execution dependency created.",
+            metadata={"dependency": dependency},
+        )
 
     def remove_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
-        removed = self.program.engine.remove_dependency(**payload)
+        source_component = str(payload["source_component"])
+        target_component = str(payload["target_component"])
+        source_instance_id = payload.get("source_component_instance_id")
+        target_instance_id = payload.get("target_component_instance_id")
+        if source_instance_id is None or target_instance_id is None:
+            raise ValueError(
+                "Control execution dependency removal requires the expected incarnation identities for both endpoints."
+            )
+        engine = self.program.engine
+        for component_id, expected_instance_id in (
+            (source_component, source_instance_id),
+            (target_component, target_instance_id),
+        ):
+            if str(expected_instance_id) != engine.component_instance_id(component_id):
+                raise ValueError(
+                    "Stale Control dependency: component incarnation identity has changed."
+                )
+        removed = engine.remove_dependency(**payload)
         if not removed:
             raise ValueError("Control execution dependency does not exist.")
-        transaction.record_undo(lambda: self.program.engine.add_dependency(**payload))
-        return ApplicationResult.success_result(value=None, message="Control execution dependency removed.", metadata={"source_component": payload["source_component"], "target_component": payload["target_component"]})
+        transaction.record_undo(lambda: engine.add_dependency(**payload))
+        return ApplicationResult.success_result(
+            value=None,
+            message="Control execution dependency removed.",
+            metadata={"source_component": source_component, "target_component": target_component},
+        )
 
     def add_action_binding(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         data = dict(payload.get("binding") or {})
