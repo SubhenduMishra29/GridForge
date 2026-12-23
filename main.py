@@ -234,6 +234,9 @@ def _shutdown_components(
     if sld_controller is not None:
         operations.append(("SLDController.dispose", sld_controller.dispose))
     if motor_dynamics_dashboard is not None:
+        dispose_dashboard = getattr(motor_dynamics_dashboard, "dispose", None)
+        if callable(dispose_dashboard):
+            operations.append(("MotorTelemetryDashboardWidget.dispose", dispose_dashboard))
         operations.append(("MotorTelemetryDashboardWidget.close", motor_dynamics_dashboard.close))
     operations.append(("PluginManager.shutdown_all", plugin_manager.shutdown_all))
     if engineering_plugin_host is not None:
