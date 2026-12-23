@@ -183,6 +183,9 @@ class ControlWorkspace(QWidget):
         self._diagnostic_records: tuple[Any, ...] = ()
         self._locate_diagnostic_button = QPushButton("Locate selected diagnostic", self)
         self._locate_diagnostic_button.setObjectName("LocateControlDiagnostic")
+        self._locate_diagnostic_button.setAccessibleName("Locate selected Control diagnostic")
+        self._locate_diagnostic_button.setAccessibleDescription("Resolve the selected structured diagnostic against the current Control cycle and select its exact component.")
+        self._locate_diagnostic_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._locate_diagnostic_button.setEnabled(False)
         self._locate_diagnostic_button.clicked.connect(self._locate_selected_diagnostic)
         self._diagnostic_list.currentItemChanged.connect(
