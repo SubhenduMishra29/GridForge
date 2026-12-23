@@ -3255,3 +3255,12 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - PluginManager now isolates exceptions from its optional lifecycle event observer after recording canonical lifecycle events. Observer failures remain available through a separate diagnostic collection; they cannot interrupt plugin lifecycle commit or rollback.
 - Focused regression source added for define, rollback and observer-failure retention. Not executed.
 - Failed-initialization cleanup retry, dependency invariants and plugin/panel teardown remain open; no broader plugin lifecycle acceptance is claimed.
+
+
+## Follow-on Reports contribution — LIB-05B (2026-12-23)
+
+- Added an Execution Catalog to the existing canonical `ReportsWorkspaceView`; it combines active-project live and archived executions across Study types while preserving source-specific execution identity.
+- The catalog presents execution status, live freshness or archived state, archive integrity, engineering evidence eligibility, project ID, source revision and execution identity as separate fields. Eligibility refusal reasons and archive integrity diagnostics remain distinct and are available in provenance tooltips.
+- Double-clicking a catalog row selects the exact live Study Case result or archive record in its existing detail view. The implementation reuses Application read models and comparison/export services; it does not introduce a duplicate result registry or UI-side engineering arithmetic.
+- Live and archive inventory is published only after the active project ID and activation generation remain stable across both reads. No active project clears the catalog.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Catalog filtering, export-from-catalog, complete report generation across SLD/Control/Protection/Studies, end-to-end equipment navigation, persistence/reproducibility and interactive GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
