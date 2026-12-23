@@ -2018,6 +2018,13 @@ class ProtectionWorkspace(QWidget):
                 ) from exc
             raise
 
+    def bind_diagnostic_sink(self, sink: Any) -> None:
+        """Mirror current Protection diagnostics into the shared Messages projection."""
+        self._diagnostics.bind_diagnostic_sink(sink)
+
+    def navigate_diagnostic_target(self, target: dict[str, Any]) -> bool:
+        return self._diagnostics.navigate_target(target)
+
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
         """Route Protection diagnostic activation through the shared shell boundary."""
         self._diagnostics.bind_diagnostic_navigation_router(router)
