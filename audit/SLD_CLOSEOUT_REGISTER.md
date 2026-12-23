@@ -280,3 +280,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - The existing PT/CVT secondary-circuit model and Application-backed editor remain in the separate instrumentation-wiring domain, with explicit A/B carrier routes, fuse accessory and protective-earth accessory records. No duplicate secondary graph was added to the power-conductor model.
 - Added source regression for PT and CVT primary-side separation. No tests or runtime checks were run.
 - **Disposition: PARTIAL — SOURCE ONLY.** Phase-neutral-earth variants, earth electrode/return topology, multi-role attachment authoring, commissioned PT/CVT equivalents, secondary end-to-end acceptance and solver integration remain open.
+
+
+### SLD-18 — grounding/bonding source reconciliation (2026-12-23)
+- Existing Core phase-domain graph already supports explicit EARTH_NODE/EARTH_REFERENCE, GROUND_ELECTRODE, EARTH_RETURN, BOND, EQUIPMENT_BOND and SCREEN_BOND records with declared impedance and strict endpoint/role validation.
+- Existing SLD Properties Inspector mounts `PhaseDomainConductorPanel`, backed by the Application-owned revision-fenced `PhaseDomainConductorEditorSession` and command service. It authors typed earth nodes and explicit R/X connections; network serialization and SLD projection are present.
+- **Disposition: SOURCE IMPLEMENTED — UNACCEPTED.** Full grounding/bonding engineer journeys, multi-electrode/return configurations, persistence round-trip and numerical/GUI acceptance remain open. No tests or runtime checks were run.
