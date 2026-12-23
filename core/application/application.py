@@ -755,6 +755,8 @@ class Application:
             not isinstance(document_id, str) or not document_id.strip()
         ):
             raise ValueError("document_id must be a non-empty string when supplied.")
+        if document_id is not None:
+            document_id = document_id.strip()
         with self._execution_lock:
             lifecycle = self.project_lifecycle
             context = lifecycle.context
@@ -764,14 +766,21 @@ class Application:
             source_revision = self.revision
             active_document = self.presentation
             diagnostics: list[str] = []
-            documents: tuple[Any, ...] = ()
+            network_diagnostics: list[str] = []
+            collection_documents: tuple[Any, ...] = ()
+            collection_snapshot_available = False
 
             try:
                 presentation_configuration = lifecycle.capture_presentation_configuration()
                 collection_provider = presentation_configuration.collection_snapshot_provider
                 if callable(collection_provider):
                     collection = collection_provider()
-                    documents = tuple(getattr(collection, "documents", ()))
+                    collection_documents = tuple(getattr(collection, "documents", ()))
+                    collection_snapshot_available = True
+                    if not collection_documents and active_document is not None:
+                        diagnostics.append(
+                            "Project presentation collection is empty while an active SLD document exists."
+                        )
                 else:
                     diagnostics.append(
                         "Project presentation collection snapshot provider is unavailable; only the active document can be reported."
@@ -780,6 +789,8 @@ class Application:
                 diagnostics.append(
                     f"Project presentation collection snapshot failed: {type(exc).__name__}: {exc}"
                 )
+
+            documents = collection_documents
             if not documents and active_document is not None:
                 documents = (active_document,)
 
@@ -799,21 +810,28 @@ class Application:
                 raise KeyError(f"SLD document {document_id!r} is not available in the active project.")
             if getattr(target_document, "project_id", None) != context.project_id:
                 raise RuntimeError("SLD document project identity does not match the active project.")
-            if not any(item is target_document for item in documents):
+            collection_member = collection_snapshot_available and any(
+                item is target_document for item in collection_documents
+            )
+            if not collection_member:
                 diagnostics.append(
-                    "Selected SLD document is not present in the project presentation collection snapshot."
+                    "Selected SLD document is not confirmed as a member of the project presentation collection snapshot."
                 )
 
             network_elements: dict[str, Any] = {}
+            network_available = False
             try:
                 network_snapshot = self.read_network()
                 network_elements = {
                     item.object_id: item for item in network_snapshot.elements
                 }
+                network_available = True
             except Exception as exc:
-                diagnostics.append(
+                message = (
                     f"Application Core network read model unavailable: {type(exc).__name__}: {exc}"
                 )
+                diagnostics.append(message)
+                network_diagnostics.append(message)
 
             validation: ValidationResult | None
             try:
@@ -839,6 +857,9 @@ class Application:
                 network_elements=network_elements,
                 validation=validation,
                 diagnostics=tuple(diagnostics),
+                network_available=network_available,
+                network_diagnostics=tuple(network_diagnostics),
+                collection_member=collection_member,
             )
 
     def export_sld_report(self, document_id: str | None = None) -> str:
