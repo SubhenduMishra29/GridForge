@@ -149,6 +149,54 @@ class TransientResultViewWidget(QWidget):
         self._quality_list.currentRowChanged.connect(self._show_selected_quality_details)
         self._discontinuity_list.currentRowChanged.connect(self._show_selected_discontinuity_details)
         self._boundary_comparison.currentCellChanged.connect(self._show_selected_boundary_identity_details)
+
+        accessibility = (
+            (self, "Transient Results playback and event inspection", "Read-only transient result projection with signal traces, bounded playback, solver event history, algebraic quality and pre/post event-boundary evidence."),
+            (self._signal_combo, "Transient engineering signal selector", "Select a published transient signal by engineering label and unit; the adjacent details report identity, provenance and sample coverage."),
+            (self._provenance, "Transient result execution and archive provenance", "Reports project, study, activation, source revision, archive/current status and source trajectory coverage."),
+            (self._solver_provenance, "Transient solver provenance and execution status", "Reports solver identity, execution status and recorded solver evidence; unavailable evidence is not inferred."),
+            (self._chart_view, "Transient signal time-series chart", "Read-only plotted signal and event markers. Use the event list and playback controls for keyboard-accessible navigation."),
+            (self._play, "Play transient playback", "Start read-only playback of the eligible current full-source trajectory."),
+            (self._pause, "Pause transient playback", "Pause the current read-only transient playback session."),
+            (self._stop, "Stop transient playback", "Stop playback and return the session to its stopped frame."),
+            (self._previous, "Step transient playback backward", "Move the playback cursor to the previous source sample."),
+            (self._next, "Step transient playback forward", "Move the playback cursor to the next source sample."),
+            (self._rate, "Transient playback rate", "Select the playback speed multiplier."),
+            (self._cursor, "Transient source-sample playback position", "Seek the read-only playback session by exact source sample index."),
+            (self._playback_time, "Transient playback time and state", "Reports simulation time, exact sample position and playback state."),
+            (self._event_list, "Transient solver event timeline", "Browse every recorded event in solver dispatch order, including simultaneous events and events outside the plotted time window."),
+            (self._fit_trace, "Fit complete transient trace", "Clear event focus and restore the complete displayed signal time range."),
+            (self._event_details, "Selected transient event transition evidence", "Reports event identity, scheduling and dispatch, revision transition, action result, failures and matching boundary evidence."),
+            (self._event_boundary_button, "Navigate to matching event boundary", "Move to the recorded pre/post electrical discontinuity associated with the selected event."),
+            (self._quality_list, "Transient algebraic solver quality samples", "Browse recorded sample-level solver acceptance, residual, conditioning, topology and provenance evidence."),
+            (self._quality_details, "Selected algebraic solver quality evidence", "Reports the selected sample's solver, acceptance, residuals, tolerance, condition estimate, topology and diagnostics."),
+            (self._discontinuity_list, "Transient event discontinuity timeline", "Browse recorded event boundaries and their pre-event and post-event solve status."),
+            (self._discontinuity_details, "Selected event pre/post electrical state", "Reports the recorded dynamic state, topology revisions and whether a successful post-event solution exists."),
+            (self._boundary_comparison, "Transient event boundary electrical comparison", "Read-only table comparing recorded terminal voltage, branch current, electrical power, switch state and switch availability before and after an event."),
+            (self._boundary_equipment_details, "Selected boundary equipment identity evidence", "Reports all recorded electrical quantities for the selected stable equipment identity."),
+            (self._signal_details, "Selected transient signal engineering identity and coverage", "Reports quantity, unit, machine, Bus, equipment, component, sample coverage, source indices, time window and value range."),
+            (self._message, "Transient chart and sample coverage status", "Reports event focus, displayed time range, display sampling and original source-index coverage."),
+        )
+        for widget, name, description in accessibility:
+            widget.setAccessibleName(name)
+            widget.setAccessibleDescription(description)
+        for widget in (
+            self._signal_combo, self._chart_view, self._play, self._pause, self._stop,
+            self._previous, self._next, self._rate, self._cursor, self._event_list,
+            self._fit_trace, self._event_boundary_button, self._quality_list,
+            self._discontinuity_list, self._boundary_comparison,
+        ):
+            widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+        focus_order = (
+            self._signal_combo, self._chart_view,
+            self._play, self._pause, self._stop, self._previous, self._next,
+            self._rate, self._cursor, self._event_list, self._fit_trace,
+            self._event_boundary_button, self._quality_list,
+            self._discontinuity_list, self._boundary_comparison,
+        )
+        for previous, current in zip(focus_order, focus_order[1:]):
+            QWidget.setTabOrder(previous, current)
         self.setVisible(False)
 
     def set_playback_frame_handler(self, handler) -> None:
