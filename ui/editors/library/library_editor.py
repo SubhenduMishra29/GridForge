@@ -144,6 +144,13 @@ class LibraryEditor(QWidget):
         if callable(refresh):
             refresh(context)
 
+    def dispose_editor(self) -> None:
+        """Release the Library surface's owned Application subscriptions."""
+        dispose = getattr(self._surface, "dispose", None)
+        if callable(dispose):
+            dispose()
+        self._editor_context = None
+
     def deactivate_workspace(self) -> None:
         self._editor_context = None
 
