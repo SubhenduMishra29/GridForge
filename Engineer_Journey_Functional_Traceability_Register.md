@@ -3654,3 +3654,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Control workspace now identifies cycle step/period, scheduler start/pause/resume/stop, physical readback, zoom/fit, execution report and canvas; source defines an explicit local tab sequence through execution diagnostics and Explorer/Inspector.
 - Protection explorer/inspector tab bars and workspace surfaces are focusable; source defines a local traversal sequence across explorer, canvas, inspector, diagnostics and status.
 - Main workspace navigation retains window-scoped Alt+1..Alt+7 and project state is explicitly read-only. This does not prove complete Qt shell traversal or eliminate all shortcut collisions. Source-only; interactive acceptance remains open.
+
+
+### SH-10 — SLD/Study deterministic focus sequence and shortcut scope review (2026-12-23)
+- SLD header controls now have a fixed local order through panel visibility and Restore, then document tabs, Tool Shelf, Tool Settings and canvas.
+- Study Cases source now establishes a fixed sequence through Study Case selection, all authoring disciplines, lifecycle actions, result/contingency detail and archive actions.
+- Shortcut contexts reviewed: MainWindow Alt+1..Alt+7 are window-scoped; SLD editor toggles G/Ctrl+G/O are editor-with-children; canonical canvas actions are canvas-with-children; SLD menu copies are menu-widget scoped. No collision is identified from the reviewed static definitions; dynamic toolbar definitions and live conflict behavior remain unverified.
