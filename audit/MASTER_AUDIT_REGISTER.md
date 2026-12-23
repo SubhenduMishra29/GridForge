@@ -2065,7 +2065,7 @@ The current #1696 integration head after these contributions is tracked by the P
 
 **Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending subscription-owner audit, stale-selection invalidation, project-scoped service disposal and lifecycle acceptance.
 
-**Identifier allocation:** GF-MASTER-0126 through GF-MASTER-0131 remain reserved for the pending Panda #1972/#1973 reconciliation; this canonical correction is recorded as GF-MASTER-0132 to avoid identifier collision.
+**Identifier allocation (reconciled 2026-12-23):** GF-MASTER-0126 through GF-MASTER-0129 are assigned to the four Panda #1970 lifecycle findings. Panda proposals GF-MASTER-0130/0131 are superseded by canonical SH-12 records GF-MASTER-0132/0133. Canonical SH-12 records GF-MASTER-0132 through GF-MASTER-0137 remain unchanged.
 
 
 ## 2026-12-23 — GF-MASTER-0133: composition-owned timer lifecycle
@@ -2079,7 +2079,7 @@ The current #1696 integration head after these contributions is tracked by the P
 
 ## 2026-12-23 — Current canonical register count after SH-12 corrections
 
-The current canonical CSV contains **127 records in the Master ID column, all 127 unique**; there are no duplicate master-record IDs. A separate whole-file text scan finds 140 GF-MASTER token occurrences across primary IDs, legacy-ID fields and historical relationship references, representing 129 distinct token values. Repeated text references must not be misreported as duplicate Master ID records, and a zero-duplicate claim must always specify that it refers to the primary Master ID column. GF-MASTER-0122 remains present and unchanged. The new SH-12 records are GF-MASTER-0132 (ordered lifecycle shutdown) and GF-MASTER-0133 (owned timer lifecycle); GF-MASTER-0126..0131 remain pending reconciliation in Panda PRs #1972/#1973.
+Current canonical CSV snapshot: **134 primary Master ID records, 134 unique IDs, zero duplicate primary IDs**. Whole-file scan: **148 GF-MASTER token occurrences and 135 distinct token values**; repeated aliases and relationship references are not duplicate primary records. GF-MASTER-0122 remains present and unchanged. GF-MASTER-0126 through GF-MASTER-0129 are now assigned to the four Panda #1970 lifecycle findings; canonical SH-12 findings GF-MASTER-0132 through GF-MASTER-0137 remain unchanged. Panda proposals GF-MASTER-0130/0131 are superseded by canonical GF-MASTER-0132/0133.
 
 
 ## 2026-12-23 — GF-MASTER-0134: transient selection scope invalidation
@@ -2116,3 +2116,16 @@ The current canonical CSV contains **127 records in the Master ID column, all 12
 **Correction:** `ProtectionDiagnosticsPanel.dispose()` now clears both retained references. `ProtectionWorkspace.dispose()` invokes that method as an owned cleanup operation, after queued/Application event delivery is disconnected and before disposal completes. The operation participates in the existing retryable cleanup-step queue. No Application event-bus, Core, or ProtectionRuntime ownership was added or changed.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending the remaining project-scoped observer/service audit and lifecycle acceptance.
+
+## 2026-12-23 — Panda #1970 lifecycle register reconciliation
+
+Panda #1970 was prepared from root `main`, where its proposed GF-MASTER-0123 through GF-MASTER-0126 identifiers were available. The current #1696 branch already assigns GF-MASTER-0123 to Control diagnostic navigation, GF-MASTER-0124 to CTL-11 cancellation architecture, and GF-MASTER-0125 to inactive SLD presentation replacement. Those historical canonical assignments remain unchanged.
+
+The four source corrections were independently confirmed on the current #1696 branch; this is a register/provenance reconciliation only. The canonical records are:
+
+- **GF-MASTER-0126 — CORRECTED — VERIFICATION DEFERRED:** `DocumentManager.replace()` preserves manager-owned dirty reasons across replacement of a Document object with the same stable identity.
+- **GF-MASTER-0127 — CORRECTED — VERIFICATION DEFERRED:** DraftNetwork commit uses the Application asynchronous API and UI-thread semantic completion boundary.
+- **GF-MASTER-0128 — CORRECTED — VERIFICATION DEFERRED:** `WorkspaceRealizer.clear_realization()` clears layout, workspace and focus identity in a `finally` path while preserving teardown failure.
+- **GF-MASTER-0129 — CORRECTED — VERIFICATION DEFERRED:** `EngineeringEditorHost.activate()` prepares the candidate before outgoing editor teardown and invalidates host identity if outgoing teardown fails.
+
+Panda's original identifiers are retained as aliases in the metadata rows; canonical IDs GF-MASTER-0123 through GF-MASTER-0125 were not reassigned. No production source was transplanted and no regression source was duplicated. SH-06 remains PARTIAL pending the separate event-delivery/consumer-ownership review and lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
