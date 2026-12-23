@@ -37,7 +37,7 @@ Required workflows:
 - Equipment properties, terminal identity, diagnostics, undo/redo and project save/reopen.
 - Publish canonical equipment, terminal, topology and measurement-source identities for other disciplines.
 
-SLD remains the immediate completion priority until the user explicitly changes priority.
+SLD remains the first engineer-facing baseline, but the current integration priority is reconciliation across shared contracts, project lifecycle, persistence, and cross-discipline workflows before adding further isolated feature slices.
 
 ### 3.2 Control — automation and operating logic
 
@@ -188,3 +188,13 @@ Rules:
 ### SLD-43 follow-up — endpoint replacement and rollback
 - Source regressions now cover both committed reconnect ends, route and opposite-end preservation, stable SLD companion identity, undo/redo, and Core rollback when SLD reconciliation fails.
 - Existing exact endpoint/Bus snap and stale-context checks remain in the canonical SelectTool flow. Interactive GUI acceptance remains pending.
+
+
+## Integration-wide reconciliation checkpoint — 2026-12-23
+
+- Current #1696 head at checkpoint: `e4bf046761e825e44247bc9dfec60b48648c7057`. The PR is Open/Draft, has 313 changed paths, is reported two commits behind `main`, and GitHub reports it not mergeable. No merge to `main` is authorized.
+- The branch is a broad cross-domain integration baseline. Its source inventory includes SLD/topology/instrumentation, Control execution and lifecycle, Protection settings/runtime, Studies/Results/archive, project persistence, workspace shell, events and projections. The register must distinguish source implementation, cross-layer wiring, persistence/history, and engineer acceptance rather than treating each module or closed feature PR as complete.
+- Shared navigation routes are source-present: Project focuses the SLD Explorer, Libraries activates the canonical Library workspace, and Reports focuses the Study Results view in the canonical Study workspace. The prior register statement that these three destinations were disabled is stale; they remain surface aliases where noted.
+- A Study archive writer/reader mismatch was found and corrected in the schema-v11 tranche: Study Case revision/fingerprint are serialized and now accepted under a strict versioned compatibility rule.
+- Continue reconciliation by vertical engineer journey and authoritative identity, not by adding parallel registries, editors, result stores or event buses. The next priorities are: SLD placement/connectivity/instrumentation save-reopen; Study provider/result/archive reproducibility; Protection zones/fault/evaluation/arbitration; Control lifecycle and cross-workspace signal journeys; shared project/revision/diagnostics; Libraries/Reports and deliverable generation.
+- Verification remains deferred: no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Source status is not acceptance.
