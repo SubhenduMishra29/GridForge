@@ -1303,3 +1303,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Project Explorer document rows are selectable navigation targets. Activation is delegated to the existing composition-root document activator, which validates project/generation provenance and uses the canonical ProjectWorkspaceApplicationAdapter transaction before changing the active document.
 - Document rows without complete provenance remain non-navigable. Equipment rows continue to use the SLD NODE selection domain; document activation does not create a second selection authority.
 - Source-only integration. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-07 follow-up — Element List document-qualified navigation (2026-12-23)
+- Element List rows now carry the active SLD document ID, project ID and activation generation alongside the unique Core equipment identity.
+- Row activation first delegates to the same canonical document activator used by Messages/Diagnostics and Project Explorer. Only after exact project/document activation succeeds does the panel write the equipment ID into the SLD NODE selection domain.
+- Rows without complete provenance, duplicate equipment identities, stale project generations or failed document activation do not mutate selection.
+- Source-only correction; interactive row navigation remains unaccepted. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
