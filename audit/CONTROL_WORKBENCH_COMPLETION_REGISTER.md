@@ -469,3 +469,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The repository contains no additional construction/call sites for this legacy adapter beyond its class definition. Configuration restoration remains a distinct reconstruction path; it intentionally resolves identities for the newly reconstructed component instances rather than replaying a stale UI command.
 - Added command-construction and direct Application service regressions for missing and stale endpoint identities and successful add/remove lifecycle.
 - Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+
+### CTL-06 — action-binding and source-owned interlock removal fences (2026-12-23)
+- `RemoveControlActionBinding` now requires the source component incarnation UUID. The Application service rejects a missing UUID, compares it with the binding's recorded source incarnation, and verifies it still matches the current LogicEngine component before removal.
+- Source-owned interlock removal now requires both source component ID and incarnation UUID whenever the interlock metadata identifies an owning component. The service compares both against the selected interlock and current LogicEngine identity. Interlocks without source-component ownership remain removable without an unrelated component identity.
+- Existing Control Inspector callers already supply the selected binding/interlock source identity; no production UI call-site change was needed.
+- Added regressions for command construction, missing/stale/current action-binding removal and missing source identity on source-owned interlock removal.
+- Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
