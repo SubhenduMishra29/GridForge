@@ -23384,3 +23384,17 @@ Base: #1696 head b82616546107bd7a7a4fe036b20d1c7d1fcb7d44
 - Keep `PluginStateStore.cleanup_pending` as the sole pending-cleanup authority already established on the #1696 branch; do not add main's parallel manager-owned pending set. Add whole-dependency-order cleanup preflight before load/initialize; definition-disabled and dependency-enabled/pending-cleanup checks before enable; active-dependant preflight before disable; retry pending compensation before disable/unload; and sanitized event-sink error reporting while retaining the branch's observer-failure compatibility surface.
 - Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Modification_Register.txt.
 - No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Align plugin cleanup ownership with main PR #1946
+Date: 2026-12-23
+Branch: fix/plugin-cleanup-single-owner-main-alignment
+Base: #1696 head 180daa1d0e8aedf37b8832fd4f35d35860321f03
+
+- ui/plugins/plugin_manager.py and ui/plugins/plugin_state.py are aligned to the main-side plugin lifecycle architecture from PRs #1938/#1946.
+- Single ownership: PluginManager owns the in-memory _cleanup_pending compensation obligation; PluginStateStore retains only canonical registered/enabled/initialized runtime facts and last lifecycle error. Removed the divergent duplicate PluginStateStore.cleanup_pending state from the #1696 branch.
+- Retained main's definition-enabled guard, transitive dependency enable preflight, active-dependant disable preflight, retry-before-disable/shutdown/unload, pending cleanup preflight before load/initialize, and sanitized event_sink_errors diagnostics.
+- Existing branch regression tests referencing the superseded state-store cleanup flag and event_observer_failures property are explicitly deferred for later test-source reconciliation. No tests were edited or run.
+- Static source review and fetch-back only. No imports, compilation, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft; no issue closed.
