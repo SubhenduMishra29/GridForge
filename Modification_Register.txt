@@ -23411,3 +23411,17 @@ Parents: feature head fca94de04a2db0aad5f2010ac6849c7df1717219; main head a700b8
 - Reconciled main-only PR #1938 observer isolation and PR #1946 retryable cleanup/dependency safeguards into the feature branch. Product source `ui/plugins/plugin_manager.py` and `ui/plugins/plugin_state.py` now match the main-side single-owner lifecycle architecture; the divergent state-store cleanup-pending implementation was removed.
 - Created a two-parent merge commit using the reconciled feature tree, with main as the second parent. The feature branch now has zero commits behind main and GitHub reports PR #1696 mergeable.
 - PR #1696 remains Open/Draft. This operation merged main into the feature branch only; it did not merge the feature branch into main. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+======================================================================
+
+GridForge V2 — Shared workbench canonical editor identity routing
+Date: 2026-12-23
+Branch: fix/unified-editor-alias-routing
+Base: #1696 head b92edc49ba0b59ffccf132d11fc7d10c0cdb5149
+
+- `ui/control/control_surface_host.py`: introduced one canonical editor alias table and resolver used by activation, region visibility reads/writes/toggles, region widget injection and required-region validation.
+- Aligned the `reports` alias with `study-editor` across every region API. Reports remains a navigation/presentation alias of the existing Study editor; Study Cases and immutable result projections retain one owner.
+- Removed five duplicated alias dictionaries and the separate activation alias dictionary. Unknown canonical editor IDs continue to pass through to the editor host; blank/non-string identifiers fail explicitly.
+- Updated the Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register with the source-only correction and remaining acceptance boundary.
+- Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains open; no issue closed.
