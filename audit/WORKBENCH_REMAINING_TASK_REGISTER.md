@@ -1152,7 +1152,7 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 ### 2026-12-23 — main-side plugin lifecycle reconciliation into #1696
 - Reconciled the two main-only commits after #1696's merge base: PR #1938 observer-failure isolation and PR #1946 retryable cleanup/dependency preflight. Current main-only diff was limited to `ui/plugins/plugin_manager.py` plus `Modification_Register.txt`.
 - The first reconciliation pass temporarily preserved the branch's state-store cleanup flag. The subsequent single-owner alignment below supersedes that intermediate design and adopts main's `PluginManager._cleanup_pending` authority; the dependency and retry safeguards remain.
-- Retained the branch's `event_observer_failures` compatibility surface and added sanitized `event_sink_errors` diagnostics that safely handle exceptions whose string conversion itself fails. Observer failures remain non-authoritative and cannot interrupt lifecycle compensation.
+- Adopted main's sanitized `event_sink_errors` diagnostics; the superseded `event_observer_failures` API is removed with the corresponding later test-source migration. Observer failures remain non-authoritative and cannot interrupt lifecycle compensation.
 - Source-only reconciliation; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. The #1696 branch remains two commits behind main in commit ancestry until the branch-level merge-base reconciliation is completed; no merge to main.
 
 
