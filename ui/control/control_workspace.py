@@ -142,6 +142,9 @@ class ControlWorkspace(QWidget):
         self._cycle_time_input.setObjectName("ControlCycleTimeStep")
         self._cycle_time_input.setText("0.01")
         self._cycle_time_input.setMaximumWidth(120)
+        self._cycle_time_input.setAccessibleName("Control cycle time step")
+        self._cycle_time_input.setAccessibleDescription("Control execution cycle integration step in seconds; minimum one nanosecond.")
+        self._cycle_time_input.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._cycle_time_input.setValidator(
             QDoubleValidator(0.000000001, 1e12, 9, self._cycle_time_input)
         )
@@ -149,6 +152,9 @@ class ControlWorkspace(QWidget):
         self._cycle_period_input.setObjectName("ControlCyclePeriod")
         self._cycle_period_input.setText("0.1")
         self._cycle_period_input.setMaximumWidth(100)
+        self._cycle_period_input.setAccessibleName("Control scheduler period")
+        self._cycle_period_input.setAccessibleDescription("Requested interval between scheduled Control execution cycles in seconds.")
+        self._cycle_period_input.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._cycle_period_input.setValidator(
             QDoubleValidator(0.02, 86400.0, 3, self._cycle_period_input)
         )
@@ -164,6 +170,9 @@ class ControlWorkspace(QWidget):
         self._execution_report = QPlainTextEdit(self)
         self._execution_report.setObjectName("ControlExecutionReport")
         self._execution_report.setReadOnly(True)
+        self._execution_report.setAccessibleName("Control execution report")
+        self._execution_report.setAccessibleDescription("Read-only result and engineering feedback from the latest Control execution cycle.")
+        self._execution_report.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._execution_report.setPlaceholderText(
             "Control execution results and diagnostics will appear here."
         )
@@ -235,8 +244,20 @@ class ControlWorkspace(QWidget):
         self._scheduler_pause_button = QPushButton("Pause", self._editor_surface)
         self._scheduler_resume_button = QPushButton("Resume", self._editor_surface)
         self._scheduler_stop_button = QPushButton("Stop", self._editor_surface)
+        for button, name, description in (
+            (self._scheduler_start_button, "Start Control scheduler", "Start scheduled Control execution for the active project."),
+            (self._scheduler_pause_button, "Pause Control scheduler", "Pause scheduled Control execution without discarding the current runtime state."),
+            (self._scheduler_resume_button, "Resume Control scheduler", "Resume scheduled Control execution from its paused state."),
+            (self._scheduler_stop_button, "Stop Control scheduler", "Stop scheduled Control execution for the active project."),
+        ):
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(description)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._feedback_button = QPushButton("Evaluate Readback", self._editor_surface)
         self._feedback_button.setObjectName("ControlEvaluateReadback")
+        self._feedback_button.setAccessibleName("Evaluate Control physical readback")
+        self._feedback_button.setAccessibleDescription("Evaluate the latest Control cycle against available physical readback and feedback evidence.")
+        self._feedback_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._feedback_button.setEnabled(False)
         self._feedback_button.clicked.connect(self._evaluate_cycle_feedback)
         self._scheduler_start_button.clicked.connect(self._start_scheduler)
@@ -255,8 +276,17 @@ class ControlWorkspace(QWidget):
         navigation_layout.setContentsMargins(6, 2, 6, 2)
         navigation_layout.addWidget(QLabel("Canvas navigation", self._editor_surface))
         zoom_in_button = QPushButton("Zoom In", self._editor_surface)
+        zoom_in_button.setAccessibleName("Zoom in Control diagram")
+        zoom_in_button.setAccessibleDescription("Increase the Control ladder canvas zoom level.")
+        zoom_in_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         zoom_out_button = QPushButton("Zoom Out", self._editor_surface)
+        zoom_out_button.setAccessibleName("Zoom out Control diagram")
+        zoom_out_button.setAccessibleDescription("Decrease the Control ladder canvas zoom level.")
+        zoom_out_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         fit_button = QPushButton("Fit", self._editor_surface)
+        fit_button.setAccessibleName("Fit Control diagram to view")
+        fit_button.setAccessibleDescription("Fit the complete Control ladder diagram within the visible canvas.")
+        fit_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         zoom_in_button.clicked.connect(self._view.zoom_in)
         zoom_out_button.clicked.connect(self._view.zoom_out)
         fit_button.clicked.connect(self._view.fit_content)
@@ -271,6 +301,10 @@ class ControlWorkspace(QWidget):
         surface_layout.addWidget(QLabel("Structured execution diagnostics", self._editor_surface), 0)
         surface_layout.addWidget(self._diagnostic_list, 0)
         surface_layout.addWidget(self._locate_diagnostic_button, 0)
+        self._canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._explorer.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._inspector.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._coordinator = ControlUpdateCoordinator(
             application=application,
             canvas=self._canvas,
@@ -288,6 +322,27 @@ class ControlWorkspace(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         root.addWidget(self._editor_surface, 1)
+        focus_sequence = (
+            self._cycle_time_input,
+            self._cycle_period_input,
+            self._scheduler_start_button,
+            self._scheduler_pause_button,
+            self._scheduler_resume_button,
+            self._scheduler_stop_button,
+            self._feedback_button,
+            zoom_in_button,
+            zoom_out_button,
+            fit_button,
+            self._toolbar,
+            self._view,
+            self._execution_report,
+            self._diagnostic_list,
+            self._locate_diagnostic_button,
+            self._explorer,
+            self._inspector,
+        )
+        for previous, current in zip(focus_sequence, focus_sequence[1:]):
+            QWidget.setTabOrder(previous, current)
         # ControlEditor owns the visible ToolShelf; this workspace retains only
         # registry metadata and activation, not a second tool-presentation widget.
 
