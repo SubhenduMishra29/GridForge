@@ -776,6 +776,8 @@ class Application:
                 if callable(collection_provider):
                     collection = collection_provider()
                     collection_documents = tuple(getattr(collection, "documents", ()))
+                    if active_document is None:
+                        active_document = getattr(collection, "active_document", None)
                     collection_snapshot_available = True
                     if not collection_documents and active_document is not None:
                         diagnostics.append(
