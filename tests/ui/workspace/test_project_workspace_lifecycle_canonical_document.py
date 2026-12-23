@@ -84,3 +84,29 @@ def test_collection_deserializer_uses_configured_symbol_presentation_factory(mon
 
     assert captured["factory"] is factory
     assert restored.active_document.document_id == "restored-sld"
+
+
+def test_document_replacement_preserves_manager_owned_dirty_state():
+    from ui.workspace.document import Document
+    from ui.workspace.document_manager import DocumentManager
+
+    manager = DocumentManager()
+    first = Document("document-A", "sld", project_id="project-1", name="A")
+    second = Document("document-B", "sld", project_id="project-1", name="B")
+    manager.register(first)
+    manager.register(second)
+
+    # Reordering marks the manager's persistence projection dirty without
+    # modifying the Document object itself.
+    manager.move("document-B", 0, mark_dirty=True)
+    assert manager.is_dirty("document-B")
+    assert not second.modified
+
+    replacement = Document(
+        "document-B", "sld", project_id="project-1", name="B replacement"
+    )
+    manager.replace(replacement)
+
+    assert manager.get("document-B") is replacement
+    assert manager.is_dirty("document-B")
+    assert not replacement.modified
