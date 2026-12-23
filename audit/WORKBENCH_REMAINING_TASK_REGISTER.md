@@ -1408,3 +1408,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - `_run_cleanup_queue()` supports stop-on-first-failure and retains unattempted operations for retry. Startup-failure and normal shutdown queues stop at dependency boundaries. UILifecycle runs before dependent workspace/service disposal; duplicate workspace teardown is removed.
 - Recorded as GF-MASTER-0132 (ordered shutdown) and GF-MASTER-0133 (timer ownership). IDs GF-MASTER-0126..0131 remain reserved for pending Panda #1972/#1973 contributions.
 - **Still open:** complete observer/subscription ownership audit, stale-selection invalidation, project-scoped service disposal, shutdown timer failure acceptance, startup/recovery-shell acceptance and interactive lifecycle journeys. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-12 — stale selection invalidation (2026-12-23)
+- **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** `main.py` now tracks the active project/document identity tuple at the canonical workspace event boundary. A committed project or active SLD document identity change clears the shared SelectionManager before workspace projection synchronization. Same-scope rollback publication retains selection.
+- Recorded as GF-MASTER-0134. Selection remains transient UI state; no Core or persisted engineering model data is changed.
+- **Still open:** project-scoped service disposal, complete observer/signal/subscription ownership audit, async completion fencing beyond workspace retry timers, and runtime lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
