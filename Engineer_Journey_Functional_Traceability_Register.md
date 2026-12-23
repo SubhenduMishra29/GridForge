@@ -3358,3 +3358,5 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Catalog follow-up: source, evidence-eligibility, archive-integrity and free-text provenance filters are presentation-only. The selected catalog execution can be exported through the existing Application-backed JSON/CSV path; archive CSV re-resolves the exact archive identity before serialization. Selection is cleared when filtered out. These paths remain source-only and unaccepted pending interactive and export-file verification.
 
 - Catalog navigation correction: live identity is the Application's Study Case/result key and archive identity is the archive record ID; the UI labels this as Source Record ID. Double-click clears destination-page filters and prior selection before opening the exact record, avoiding false misses for stale/ineligible results hidden by page-local filters.
+
+- Source contribution: Madhuri PR #1945, selectively ported to the current #1696 head. The original fork PR remains open/Draft and non-mergeable; no stale branch merge was performed. Integration and acceptance are tracked separately.
