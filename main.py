@@ -2384,10 +2384,44 @@ def _build_application_impl(
         retry_timer.timeout.connect(_run_scheduled_retry)
         retry_timer.start()
 
+    initial_workspace_state = project_workspace_adapter.state
+    _selection_scope = {
+        "project_id": (
+            initial_workspace_state.project.project_id
+            if initial_workspace_state.project is not None
+            else None
+        ),
+        "document_id": (
+            initial_workspace_state.document.document_id
+            if initial_workspace_state.document is not None
+            else None
+        ),
+    }
+
     def handle_project_workspace_changed(change: ProjectWorkspaceChanged) -> None:
         nonlocal workspace_sync_generation
         workspace_sync_generation += 1
         generation = workspace_sync_generation
+        next_project_id = (
+            change.state.project.project_id
+            if change.state.project is not None
+            else None
+        )
+        next_document_id = (
+            change.state.document.document_id
+            if change.state.document is not None
+            else None
+        )
+        # Selection identities are scoped to the active project/document.
+        # Clear them only after a committed scope change; rollback events that
+        # restore the same scope retain the user's prior selection.
+        if (
+            next_project_id != _selection_scope["project_id"]
+            or next_document_id != _selection_scope["document_id"]
+        ):
+            canvas_composition.selection_manager.clear()
+            _selection_scope["project_id"] = next_project_id
+            _selection_scope["document_id"] = next_document_id
         # A newer committed workspace transition invalidates and cancels
         # every delayed projection retry from the previous transition.
         for retry_timer in tuple(workspace_sync_retry_timers):
