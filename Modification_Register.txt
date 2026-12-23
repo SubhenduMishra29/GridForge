@@ -23344,3 +23344,18 @@ Base: #1696 head 1186733b1370d3787349cf54c35c6d00b24cba20
 - `ui/editors/common/tool_shelf.py`: explicitly enable keyboard focus for search and tool buttons; expose canonical tool display names and descriptions (category, purpose and declared shortcut metadata) to assistive technology.
 - Updated the Workbench Remaining Task Register and Engineer Journey Functional Traceability Register. SH-10 remains PARTIAL: full focus-order, menu/dialog/tree/tab/Inspector/Diagnostics accessibility, shortcut collision/context audit, screen-reader verification and keyboard-only GUI acceptance remain outstanding.
 - Static source review and GitHub fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Integration-wide reconciliation: Study Result archive manifest schema
+Date: 2026-12-23
+Branch: fix/study-archive-manifest-v11
+Base: #1696 head e4bf046761e825e44247bc9dfec60b48648c7057
+
+- `core/persistence/study_result_archive.py`: advance `ARCHIVE_SCHEMA_VERSION` from 10 to 11 because the persisted StudyExecutionManifest contract now includes Study Case revision/fingerprint fields.
+- Reader compatibility: schema 10 accepts exactly the legacy manifest field set or the exact extended field set containing both `case_revision` and `case_fingerprint`. It rejects partial pairs and unknown/missing fields. Schema 11 requires the extended field set. This aligns the strict reader with the writer without invalidating schema-10 records already written by either version of the schema-10 writer.
+- Source audit also corrected stale shared-shell register claims: all seven navigation entries have routes; Libraries is a canonical workspace; Project and Reports are aliases into SLD Explorer and Study Results respectively.
+- Updated Workbench Remaining Task Register, Workbench Facility Register, Engineer Journey Functional Traceability Register and Modification_Register.txt.
+- Provider resolution is recorded only when provider-backed solver instances are actually created. Built-in handlers can legitimately remain `not_reported`; provider-backed coverage across all applicable study families and replay policy remain open.
+- Static source review and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft; no issue closed.
