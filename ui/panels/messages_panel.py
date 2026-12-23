@@ -25,7 +25,14 @@ class MessagesPanelWidget(QWidget):
 
         self._list = QListWidget(self)
         self._list.setObjectName("MessagesEventsList")
+        self._list.setAccessibleName("Messages and diagnostics")
+        self._list.setAccessibleDescription(
+            "Application events and validation diagnostics. Activate a navigable diagnostic "
+            "to open its source SLD document and focus the affected object."
+        )
+        self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._list.itemClicked.connect(self._navigate_diagnostic)
+        self._list.itemActivated.connect(self._navigate_diagnostic)
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
         title = QLabel("Messages / Events", self)
