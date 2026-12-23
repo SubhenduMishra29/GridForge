@@ -59,6 +59,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._targets = QListWidget(self)
         self._targets.setObjectName("ProtectionDiagnosticTargets")
         self._targets.setAccessibleName("Actionable Protection diagnostics")
+        self._targets.setAccessibleDescription("Project-scoped relay, dependency-integrity and durable execution diagnostics. Use arrow keys to review rows and Enter to locate the exact current relay or ANSI function.")
         self._targets.setAccessibleDescription("Project-scoped relay configuration, dependency-integrity and durable execution diagnostics. Activate a row to locate one exact current relay or ANSI function.")
         self._targets.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._targets.setToolTip(
