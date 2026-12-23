@@ -23870,3 +23870,25 @@ Verification boundary:
 - Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed.
 - SH-12 remains PARTIAL; timer ownership, subscription teardown, stale selection and project-scoped service disposal still require broader audit and acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-12 composition-owned timer lifecycle
+Date: 2026-12-23
+Finding: GF-MASTER-0131
+Branch: panda/sh12-retryable-ui-lifecycle-close-rebased-20261223
+
+Correction:
+- Added ui/lifecycle/owned_timer_registry.py with retryable stop_all() ownership.
+- Registered the DraftNetwork commit polling QTimer with composition cleanup.
+- Replaced unowned QTimer.singleShot workspace projection retries with parented single-shot QTimers.
+- Workspace retry timers are registered with the shell timer registry and transition-scoped retry registry.
+- New committed workspace transitions cancel obsolete retry timers; generation fencing remains.
+- Startup-failure and normal shell cleanup stop owned timers; failed stops remain retryable.
+- Added tests/ui/lifecycle/test_owned_timer_registry.py.
+
+Verification boundary:
+- Source, regression test and registers fetched back.
+- Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed.
+- SH-12 remains PARTIAL: subscription teardown, stale selection and project-scoped service disposal still require audit and acceptance.
+======================================================================
