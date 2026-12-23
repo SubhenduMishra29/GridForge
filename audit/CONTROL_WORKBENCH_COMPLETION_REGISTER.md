@@ -435,3 +435,45 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Integrated the final DraftNetwork clone/fork provenance correction from Madhuri PR #1922: collection and child activation generations reset to the new project's initial epoch; source Core Network-derived validation cache is cleared; authored pending draft content and identities are retained.
 - Added clone/fork raw package assertions and source-byte immutability regression coverage. Not executed.
 - PR #1922 was stale against the current canonical head; only the isolated source/test delta was ported. It is superseded, not merged wholesale.
+
+
+### CTL-06 — require incarnation identity for every component configuration update (2026-12-23)
+- Tightened the immutable `UpdateControlComponent` command contract: `component_instance_id` is now required and UUID-normalized into every command payload.
+- `ControlApplicationService.update_component()` now rejects a missing expected incarnation before constructing/replacing the component, and continues to reject a mismatched incarnation. A semantic `component_id` alone can no longer authorize a delayed update against a replacement incarnation.
+- The Control Inspector already resolves the current read model and supplies the selected component UUID; this change closes the remaining optional-command/service bypass without changing the UI flow.
+- Updated compatible/incompatible replacement regressions to provide the current UUID; added source regressions for command-construction omission and direct Application-service omission.
+- Static source contribution only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); acceptance and the broader duplicate/fork, persistence, undo/redo and component-family journeys remain outstanding.
+
+
+### CTL-06 — require incarnation identity for component removal (2026-12-23)
+- Tightened `RemoveControlComponent`: the expected component incarnation UUID is mandatory and UUID-normalized into the immutable command payload.
+- `ControlApplicationService.remove_component()` now rejects a missing expected incarnation before removing the component and continues to reject stale mismatches. The existing LadderInteraction already resolves the UUID from the current canvas projection and supplies it.
+- Added command-construction and Application-service regressions for omitted and stale identities; updated the Ladder removal journey source to assert that the projected UUID is forwarded.
+- This closes the optional-identity bypass on deletion alongside the update-command fence in this contribution. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); broader lifecycle, undo/redo and save/reopen acceptance remains outstanding. No tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were run.
+
+
+### CTL-06 — require incarnation identity for Ladder moves and signal endpoint mutations (2026-12-23)
+- Tightened immutable `MoveLadderElement`, `ConnectControlSignals` and `DisconnectControlSignals` command contracts. A move now requires the component incarnation UUID; connect/disconnect each require both source and target incarnation UUIDs. Every UUID is normalized into the command payload.
+- `ControlApplicationService.move_element()` now rejects a missing or stale expected component incarnation before moving the Ladder element.
+- `connect_signals()` and `disconnect_signals()` now reject missing endpoint identities and compare both requested endpoint UUIDs with the current LogicEngine component incarnations before creating or removing a connection. Duplicate connect remains idempotent only for the exact current endpoint identities.
+- The LadderInteraction already captures the move source UUID, resolves current source/target UUIDs for a new connection, and resolves both endpoint UUIDs for disconnection. Updated signal-journey regressions to assert those payloads.
+- Reconciled the legacy `ui/tools/control_tools.py` adapters so their move, connect, disconnect and delete methods explicitly require and forward the UUIDs now required by their command contracts. No in-repository construction/call sites for these legacy adapter classes were found beyond their definitions.
+- Updated direct Application service contract/lifecycle regressions for explicit identities, missing IDs and stale endpoint/move identities.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); full duplicate/fork, persistence, undo/redo and project-lifecycle acceptance remains outstanding.
+
+
+### CTL-06 — require incarnation identity for explicit execution-dependency mutations (2026-12-23)
+- `AddLogicDependency` and `RemoveLogicDependency` now require UUIDs for both source and target component incarnations and normalize them into immutable command payloads.
+- `ControlApplicationService.add_dependency()` and `remove_dependency()` reject missing endpoint identities and compare both UUIDs with the current LogicEngine component incarnations before mutating the explicit dependency graph.
+- Undo payloads preserve the exact dependency endpoint incarnations. The legacy `ControlDependencyTool` adapter now requires and forwards both IDs.
+- The repository contains no additional construction/call sites for this legacy adapter beyond its class definition. Configuration restoration remains a distinct reconstruction path; it intentionally resolves identities for the newly reconstructed component instances rather than replaying a stale UI command.
+- Added command-construction and direct Application service regressions for missing and stale endpoint identities and successful add/remove lifecycle.
+- Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+
+### CTL-06 — action-binding and source-owned interlock removal fences (2026-12-23)
+- `RemoveControlActionBinding` now requires the source component incarnation UUID. The Application service rejects a missing UUID, compares it with the binding's recorded source incarnation, and verifies it still matches the current LogicEngine component before removal.
+- Source-owned interlock removal now requires both source component ID and incarnation UUID whenever the interlock metadata identifies an owning component. The service compares both against the selected interlock and current LogicEngine identity. Interlocks without source-component ownership remain removable without an unrelated component identity.
+- Existing Control Inspector callers already supply the selected binding/interlock source identity; no production UI call-site change was needed.
+- Added regressions for command construction, missing/stale/current action-binding removal and missing source identity on source-owned interlock removal.
+- Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).

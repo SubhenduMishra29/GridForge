@@ -12,6 +12,9 @@ from ui.items.control_items import ControlPortDirection, ControlPortPresentation
 
 
 CONNECTION = ("source", "OUT", "target", "IN")
+SOURCE_ID = "11111111-1111-4111-8111-111111111111"
+TARGET_ID = "22222222-2222-4222-8222-222222222222"
+CONNECTION_IDS = (SOURCE_ID, TARGET_ID)
 
 
 def _port(component_id, name, direction, signal_type="bool"):
@@ -29,6 +32,7 @@ class _Canvas:
         self.ports = {}
         self.connection = None
         self.connection_exists = False
+        self.connection_incarnations = CONNECTION_IDS
         self.cleared = False
 
     def port_at(self, _x, _y, *, direction):
@@ -40,6 +44,9 @@ class _Canvas:
     def connection_identity_exists(self, identity):
         return self.connection_exists and identity == self.connection
 
+    def connection_incarnation_identity(self, identity):
+        return self.connection_incarnations if identity == self.connection else None
+
     def clear_transient_preview(self):
         self.cleared = True
 
@@ -48,20 +55,24 @@ class _Application:
     def __init__(self):
         self.components = [
             SimpleNamespace(
-                component_id="source", rung_id="rung-1",
+                component_id="source", component_instance_id=SOURCE_ID, rung_id="rung-1",
                 inputs=(), outputs=("OUT",),
                 input_signal_types={}, output_signal_types={"OUT": "bool"},
             ),
             SimpleNamespace(
-                component_id="target", rung_id="rung-1",
+                component_id="target", component_instance_id=TARGET_ID, rung_id="rung-1",
                 inputs=("IN",), outputs=(),
                 input_signal_types={"IN": "bool"}, output_signal_types={},
             ),
         ]
         self.commands = []
+        self.connections = ()
 
     def read_control(self):
-        return SimpleNamespace(components=tuple(self.components))
+        return SimpleNamespace(
+            components=tuple(self.components),
+            connections=tuple(self.connections),
+        )
 
     def execute(self, command):
         self.commands.append(command)
@@ -105,7 +116,9 @@ def test_connect_signal_two_click_journey_dispatches_exact_application_command()
     assert (
         command.source_component, command.source_output,
         command.target_component, command.target_input,
-    ) == CONNECTION
+) == CONNECTION
+    assert command.payload["source_component_instance_id"] == SOURCE_ID
+    assert command.payload["target_component_instance_id"] == TARGET_ID
     assert interaction._signal_source is None
     assert interaction.active_tool is None
     assert canvas.cleared is True
@@ -132,6 +145,13 @@ def test_disconnect_journey_dispatches_exact_existing_connection_identity():
     interaction, application, canvas, _source, _target, _statuses = _journey()
     canvas.connection = CONNECTION
     canvas.connection_exists = True
+    application.connections = (SimpleNamespace(
+        source_component="source", source_output="OUT",
+        target_component="target", target_input="IN",
+        source_component_instance_id=SOURCE_ID,
+        target_component_instance_id=TARGET_ID,
+    ),)
+    canvas.connection_incarnations = CONNECTION_IDS
     interaction.activate(_tool(
         "signal.disconnect", "Disconnect Signal", "control.disconnect_signals",
     ))
@@ -145,7 +165,9 @@ def test_disconnect_journey_dispatches_exact_existing_connection_identity():
     assert (
         command.source_component, command.source_output,
         command.target_component, command.target_input,
-    ) == CONNECTION
+) == CONNECTION
+    assert command.payload["source_component_instance_id"] == SOURCE_ID
+    assert command.payload["target_component_instance_id"] == TARGET_ID
     assert interaction.active_tool is None
     assert canvas.cleared is True
 

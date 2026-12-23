@@ -62,11 +62,13 @@ class AddControlComponent(Command):
 
 
 class RemoveControlComponent(Command):
-    def __init__(self, *, component_id: str, component_instance_id: str | None = None, command_id: UUID | None = None,
+    def __init__(self, *, component_id: str, component_instance_id: str,
+                 command_id: UUID | None = None,
                  correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        payload = {"component_id": component_id}
-        if component_instance_id is not None:
-            payload["component_instance_id"] = str(UUID(str(component_instance_id)))
+        payload = {
+            "component_id": str(component_id),
+            "component_instance_id": str(UUID(str(component_instance_id))),
+        }
         super().__init__(**_envelope(REMOVE_CONTROL_COMPONENT, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
@@ -74,52 +76,77 @@ class RemoveControlComponent(Command):
 
 class ConnectControlSignals(Command):
     def __init__(self, *, source_component: str, source_output: str, target_component: str,
-                 target_input: str, source_component_instance_id: str | None = None, target_component_instance_id: str | None = None, command_id: UUID | None = None, correlation_id: UUID | None = None,
-                 causation_id: UUID | None = None) -> None:
-        payload = {"source_component": source_component, "source_output": source_output,
-                   "target_component": target_component, "target_input": target_input}
-        if source_component_instance_id is not None:
-            payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
-        if target_component_instance_id is not None:
-            payload["target_component_instance_id"] = str(UUID(str(target_component_instance_id)))
+                 target_input: str, source_component_instance_id: str,
+                 target_component_instance_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        payload = {
+            "source_component": source_component,
+            "source_output": source_output,
+            "target_component": target_component,
+            "target_input": target_input,
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
         super().__init__(**_envelope(CONNECT_CONTROL_SIGNALS, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
 
 
 class DisconnectControlSignals(Command):
-    def __init__(self, *, source_component: str, source_output: str, target_component: str, target_input: str, source_component_instance_id: str | None = None, target_component_instance_id: str | None = None, command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        payload = {"source_component": source_component, "source_output": source_output, "target_component": target_component, "target_input": target_input}
-        if source_component_instance_id is not None:
-            payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
-        if target_component_instance_id is not None:
-            payload["target_component_instance_id"] = str(UUID(str(target_component_instance_id)))
-        super().__init__(**_envelope(DISCONNECT_CONTROL_SIGNALS, payload, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
-
-
-class AddLogicDependency(Command):
-    def __init__(self, *, source_component: str, target_component: str, source_component_instance_id: str | None = None, target_component_instance_id: str | None = None,
+    def __init__(self, *, source_component: str, source_output: str,
+                 target_component: str, target_input: str,
+                 source_component_instance_id: str, target_component_instance_id: str,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
                  causation_id: UUID | None = None) -> None:
-        payload = {"source_component": source_component, "target_component": target_component}
-        if source_component_instance_id is not None:
-            payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
-        if target_component_instance_id is not None:
-            payload["target_component_instance_id"] = str(UUID(str(target_component_instance_id)))
-        super().__init__(**_envelope(ADD_LOGIC_DEPENDENCY,
-                                     payload,
+        payload = {
+            "source_component": source_component,
+            "source_output": source_output,
+            "target_component": target_component,
+            "target_input": target_input,
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
+        super().__init__(**_envelope(DISCONNECT_CONTROL_SIGNALS, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
 
 
+class AddLogicDependency(Command):
+    def __init__(
+        self, *, source_component: str, target_component: str,
+        source_component_instance_id: str, target_component_instance_id: str,
+        command_id: UUID | None = None, correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        payload = {
+            "source_component": source_component,
+            "target_component": target_component,
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
+        super().__init__(**_envelope(
+            ADD_LOGIC_DEPENDENCY, payload, command_id=command_id,
+            correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
 class RemoveLogicDependency(Command):
-    def __init__(self, *, source_component: str, target_component: str, source_component_instance_id: str | None = None, target_component_instance_id: str | None = None, command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        payload = {"source_component": source_component, "target_component": target_component}
-        if source_component_instance_id is not None:
-            payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
-        if target_component_instance_id is not None:
-            payload["target_component_instance_id"] = str(UUID(str(target_component_instance_id)))
-        super().__init__(**_envelope(REMOVE_LOGIC_DEPENDENCY, payload, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
+    def __init__(
+        self, *, source_component: str, target_component: str,
+        source_component_instance_id: str, target_component_instance_id: str,
+        command_id: UUID | None = None, correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        payload = {
+            "source_component": source_component,
+            "target_component": target_component,
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
+        super().__init__(**_envelope(
+            REMOVE_LOGIC_DEPENDENCY, payload, command_id=command_id,
+            correlation_id=correlation_id, causation_id=causation_id,
+        ))
 
 
 class AddLadderRung(Command):
@@ -164,12 +191,15 @@ class RemoveLadderRung(Command):
 
 class MoveLadderElement(Command):
     def __init__(self, *, component_id: str, rung_id: str, position: int,
-                 component_instance_id: str | None = None,
+                 component_instance_id: str,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
                  causation_id: UUID | None = None) -> None:
-        payload = {"component_id": component_id, "rung_id": rung_id, "position": int(position)}
-        if component_instance_id is not None:
-            payload["component_instance_id"] = str(UUID(str(component_instance_id)))
+        payload = {
+            "component_id": component_id,
+            "rung_id": rung_id,
+            "position": int(position),
+            "component_instance_id": str(UUID(str(component_instance_id))),
+        }
         super().__init__(**_envelope(MOVE_LADDER_ELEMENT, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
@@ -177,17 +207,16 @@ class MoveLadderElement(Command):
 
 class UpdateControlComponent(Command):
     def __init__(self, *, component_id: str, component_type: str,
+                 component_instance_id: str,
                  configuration: Mapping[str, Any] | None = None,
-                 component_instance_id: str | None = None,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
                  causation_id: UUID | None = None) -> None:
         payload = {
             "component_id": str(component_id),
             "component_type": str(component_type),
+            "component_instance_id": str(UUID(str(component_instance_id))),
             "configuration": dict(configuration or {}),
         }
-        if component_instance_id is not None:
-            payload["component_instance_id"] = str(UUID(str(component_instance_id)))
         super().__init__(**_envelope(UPDATE_CONTROL_COMPONENT, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
@@ -218,11 +247,19 @@ class AddControlActionBinding(Command):
         super().__init__(**_envelope(ADD_CONTROL_ACTION_BINDING, {"binding": dict(binding)}, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 class RemoveControlActionBinding(Command):
-    def __init__(self, *, binding_id: str, source_component_instance_id: str | None = None, command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        payload = {"binding_id": str(binding_id)}
-        if source_component_instance_id is not None:
-            payload["source_component_instance_id"] = str(UUID(str(source_component_instance_id)))
-        super().__init__(**_envelope(REMOVE_CONTROL_ACTION_BINDING, payload, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
+    def __init__(
+        self, *, binding_id: str, source_component_instance_id: str,
+        command_id: UUID | None = None, correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        payload = {
+            "binding_id": str(binding_id),
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+        }
+        super().__init__(**_envelope(
+            REMOVE_CONTROL_ACTION_BINDING, payload, command_id=command_id,
+            correlation_id=correlation_id, causation_id=causation_id,
+        ))
 
 class UpdateControlActionBinding(Command):
     """Update mutable action-binding settings without changing its stable identity."""

@@ -24,12 +24,14 @@ def _service_with_two_coils():
     )
 
 
-def _connection_payload():
+def _connection_payload(service):
     return {
         "source_component": "source",
         "source_output": "OUT",
         "target_component": "target",
         "target_input": "IN",
+        "source_component_instance_id": service.program.engine.component_instance_id("source"),
+        "target_component_instance_id": service.program.engine.component_instance_id("target"),
     }
 
 
@@ -38,9 +40,9 @@ def test_exact_duplicate_connection_does_not_register_destructive_undo():
     first_transaction = _UndoJournal()
     duplicate_transaction = _UndoJournal()
 
-    first = service.connect_signals(first_transaction, **_connection_payload())
+    first = service.connect_signals(first_transaction, **_connection_payload(service))
     duplicate = service.connect_signals(
-        duplicate_transaction, **_connection_payload()
+        duplicate_transaction, **_connection_payload(service)
     )
 
     assert first.success
@@ -56,10 +58,10 @@ def test_exact_duplicate_connection_does_not_register_destructive_undo():
 
 def test_disconnect_undo_restores_exact_connection():
     service = _service_with_two_coils()
-    created = service.connect_signals(_UndoJournal(), **_connection_payload())
+    created = service.connect_signals(_UndoJournal(), **_connection_payload(service))
     transaction = _UndoJournal()
 
-    removed = service.disconnect_signals(transaction, **_connection_payload())
+    removed = service.disconnect_signals(transaction, **_connection_payload(service))
 
     assert created.success
     assert removed.success

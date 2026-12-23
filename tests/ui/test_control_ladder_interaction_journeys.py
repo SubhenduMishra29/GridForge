@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from core.application.commands.control_commands import RemoveControlComponent, RemoveLadderRung
+from core.application.commands.control_commands import MoveLadderElement, RemoveControlComponent, RemoveLadderRung
 from ui.control.control_workspace import ControlWorkspace
 from ui.control.control_tool_palette import ControlToolDescriptor
 from ui.control.ladder.ladder_interaction import LadderInteraction
@@ -22,6 +22,9 @@ class _Selection:
         self.events.append(("deselect", domain, identity))
 
 
+CURRENT_ID = "11111111-1111-4111-8111-111111111111"
+
+
 class _Canvas:
     def __init__(self):
         self.component = SimpleNamespace(object_id="component-1")
@@ -31,6 +34,9 @@ class _Canvas:
 
     def component_at(self, x, y):
         return self.component if x == 1 else None
+
+    def component_incarnation_identity(self, component_id):
+        return CURRENT_ID if component_id == "component-1" else None
 
     def connection_at(self, x, y):
         return self.connection if x == 2 else None
@@ -52,11 +58,15 @@ class _Application:
     def __init__(self):
         self.commands = []
         self.component = SimpleNamespace(
-            component_id="component-1", rung_id="rung-1",
+            component_id="component-1", component_instance_id=CURRENT_ID, rung_id="rung-1",
+        )
+        self.rungs = (
+            SimpleNamespace(rung_id="rung-1", order=0, component_ids=("component-1",)),
+            SimpleNamespace(rung_id="rung-2", order=1, component_ids=()),
         )
 
     def read_control(self):
-        return SimpleNamespace(components=(self.component,))
+        return SimpleNamespace(components=(self.component,), rungs=self.rungs)
 
     def execute(self, command):
         self.commands.append(command)
@@ -119,6 +129,27 @@ def test_ladder_selection_projects_component_connection_rung_and_empty_canvas():
     ]
 
 
+def test_ladder_component_move_dispatches_expected_incarnation():
+    interaction, application, _canvas, _selection, _events = _interaction()
+    interaction.activate(ControlToolDescriptor(
+        tool_id="component.move",
+        display_name="Move Component",
+        category="Edit",
+        icon="",
+        command_type="control.move_element",
+    ))
+
+    assert interaction.place(1, 1) is None
+    result = interaction.place(8, 80)
+
+    assert result.success
+    assert len(application.commands) == 1
+    command = application.commands[0]
+    assert isinstance(command, MoveLadderElement)
+    assert command.payload["component_id"] == "component-1"
+    assert command.payload["component_instance_id"] == CURRENT_ID
+
+
 def test_ladder_component_removal_dispatches_application_command_and_clears_tool_state():
     interaction, application, canvas, _selection, _events = _interaction()
     interaction.activate(ControlToolDescriptor(
@@ -136,6 +167,7 @@ def test_ladder_component_removal_dispatches_application_command_and_clears_tool
     command = application.commands[0]
     assert isinstance(command, RemoveControlComponent)
     assert command.payload["component_id"] == "component-1"
+    assert command.payload["component_instance_id"] == CURRENT_ID
     assert interaction.active_tool is None
     assert canvas.cleared >= 2
 

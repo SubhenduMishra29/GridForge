@@ -214,8 +214,14 @@ class ControlApplicationService:
         if record is None:
             raise ValueError(f"Unknown control component '{component_id}'.")
         expected_instance_id = payload.get("component_instance_id")
-        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
-            raise ValueError(f"Stale Control component reference '{component_id}': incarnation identity has changed.")
+        if expected_instance_id is None:
+            raise ValueError(
+                f"Control component removal '{component_id}' requires the expected incarnation identity."
+            )
+        if str(expected_instance_id) != record.component_instance_id:
+            raise ValueError(
+                f"Stale Control component reference '{component_id}': incarnation identity has changed."
+            )
         source_rung = next((r for r in self.program.rungs() if any(e.component_id == component_id for e in r.elements)), None)
         if source_rung is None:
             raise ValueError(f"Control component '{component_id}' is not placed in a Ladder rung.")
@@ -249,12 +255,32 @@ class ControlApplicationService:
         return ApplicationResult.success_result(value=component, message=f"Control component '{component_id}' removed.", metadata={"component_id": component_id, "component_type": component.component_type})
 
     def connect_signals(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        source_component = str(payload["source_component"])
+        target_component = str(payload["target_component"])
+        source_instance_id = payload.get("source_component_instance_id")
+        target_instance_id = payload.get("target_component_instance_id")
+        if source_instance_id is None or target_instance_id is None:
+            raise ValueError(
+                "Control signal connection requires the expected incarnation identities for both endpoints."
+            )
+        engine = self.program.engine
+        for component_id, expected_instance_id in (
+            (source_component, source_instance_id),
+            (target_component, target_instance_id),
+        ):
+            if str(expected_instance_id) != engine.component_instance_id(component_id):
+                raise ValueError(
+                    "Stale Control connection: component incarnation identity has changed."
+                )
         requested = LogicConnection(**payload)
-        existing = self.program.engine.connection_for_input(
+        existing = engine.connection_for_input(
             requested.target_component, requested.target_input
         )
         if existing is not None and (existing.source_component, existing.source_output, existing.target_component, existing.target_input) == (requested.source_component, requested.source_output, requested.target_component, requested.target_input):
-            if any((expected is not None and expected != actual) for expected, actual in ((requested.source_component_instance_id, existing.source_component_instance_id), (requested.target_component_instance_id, existing.target_component_instance_id))):
+            if (
+                requested.source_component_instance_id != existing.source_component_instance_id
+                or requested.target_component_instance_id != existing.target_component_instance_id
+            ):
                 raise ValueError("Stale Control connection: component incarnation identity has changed.")
             # LogicEngine.connect is intentionally idempotent for an exact
             # duplicate. Do not register an inverse for a no-op: undoing that
@@ -280,11 +306,31 @@ class ControlApplicationService:
         )
 
     def disconnect_signals(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
-        existing = self.program.engine.connection_for_input(payload["target_component"], payload["target_input"])
+        source_component = str(payload["source_component"])
+        target_component = str(payload["target_component"])
+        source_instance_id = payload.get("source_component_instance_id")
+        target_instance_id = payload.get("target_component_instance_id")
+        if source_instance_id is None or target_instance_id is None:
+            raise ValueError(
+                "Control signal disconnection requires the expected incarnation identities for both endpoints."
+            )
+        engine = self.program.engine
+        for component_id, expected_instance_id in (
+            (source_component, source_instance_id),
+            (target_component, target_instance_id),
+        ):
+            if str(expected_instance_id) != engine.component_instance_id(component_id):
+                raise ValueError(
+                    "Stale Control connection: component incarnation identity has changed."
+                )
+        existing = engine.connection_for_input(target_component, payload["target_input"])
         if existing is None:
             raise ValueError("Control signal connection does not exist.")
-        requested = LogicConnection(**{**payload, "source_component_instance_id": payload.get("source_component_instance_id"), "target_component_instance_id": payload.get("target_component_instance_id")})
-        if any((expected is not None and expected != actual) for expected, actual in ((requested.source_component_instance_id, existing.source_component_instance_id), (requested.target_component_instance_id, existing.target_component_instance_id))):
+        requested = LogicConnection(**payload)
+        if (
+            requested.source_component_instance_id != existing.source_component_instance_id
+            or requested.target_component_instance_id != existing.target_component_instance_id
+        ):
             raise ValueError("Stale Control connection: component incarnation identity has changed.")
         if (existing.source_component, existing.source_output, existing.target_component, existing.target_input) != (requested.source_component, requested.source_output, requested.target_component, requested.target_input):
             raise ValueError("Control signal connection does not exist.")
@@ -294,16 +340,64 @@ class ControlApplicationService:
         return ApplicationResult.success_result(value=existing, message="Control signal connection removed.", metadata={"connection": existing})
 
     def add_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
-        dependency = self.program.engine.add_dependency(**payload)
-        transaction.record_undo(lambda: self.program.engine.remove_dependency(dependency.source_component, dependency.target_component, source_component_instance_id=dependency.source_component_instance_id, target_component_instance_id=dependency.target_component_instance_id))
-        return ApplicationResult.success_result(value=dependency, message="Control execution dependency created.", metadata={"dependency": dependency})
+        source_component = str(payload["source_component"])
+        target_component = str(payload["target_component"])
+        source_instance_id = payload.get("source_component_instance_id")
+        target_instance_id = payload.get("target_component_instance_id")
+        if source_instance_id is None or target_instance_id is None:
+            raise ValueError(
+                "Control execution dependency requires the expected incarnation identities for both endpoints."
+            )
+        engine = self.program.engine
+        for component_id, expected_instance_id in (
+            (source_component, source_instance_id),
+            (target_component, target_instance_id),
+        ):
+            if str(expected_instance_id) != engine.component_instance_id(component_id):
+                raise ValueError(
+                    "Stale Control dependency: component incarnation identity has changed."
+                )
+        dependency = engine.add_dependency(**payload)
+        undo_payload = {
+            "source_component": dependency.source_component,
+            "target_component": dependency.target_component,
+            "source_component_instance_id": dependency.source_component_instance_id,
+            "target_component_instance_id": dependency.target_component_instance_id,
+        }
+        transaction.record_undo(lambda: engine.remove_dependency(**undo_payload))
+        return ApplicationResult.success_result(
+            value=dependency,
+            message="Control execution dependency created.",
+            metadata={"dependency": dependency},
+        )
 
     def remove_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
-        removed = self.program.engine.remove_dependency(**payload)
+        source_component = str(payload["source_component"])
+        target_component = str(payload["target_component"])
+        source_instance_id = payload.get("source_component_instance_id")
+        target_instance_id = payload.get("target_component_instance_id")
+        if source_instance_id is None or target_instance_id is None:
+            raise ValueError(
+                "Control execution dependency removal requires the expected incarnation identities for both endpoints."
+            )
+        engine = self.program.engine
+        for component_id, expected_instance_id in (
+            (source_component, source_instance_id),
+            (target_component, target_instance_id),
+        ):
+            if str(expected_instance_id) != engine.component_instance_id(component_id):
+                raise ValueError(
+                    "Stale Control dependency: component incarnation identity has changed."
+                )
+        removed = engine.remove_dependency(**payload)
         if not removed:
             raise ValueError("Control execution dependency does not exist.")
-        transaction.record_undo(lambda: self.program.engine.add_dependency(**payload))
-        return ApplicationResult.success_result(value=None, message="Control execution dependency removed.", metadata={"source_component": payload["source_component"], "target_component": payload["target_component"]})
+        transaction.record_undo(lambda: engine.add_dependency(**payload))
+        return ApplicationResult.success_result(
+            value=None,
+            message="Control execution dependency removed.",
+            metadata={"source_component": source_component, "target_component": target_component},
+        )
 
     def add_action_binding(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         data = dict(payload.get("binding") or {})
@@ -449,7 +543,14 @@ class ControlApplicationService:
         if binding is None:
             raise ValueError(f"Unknown Control action binding '{binding_id}'.")
         expected_instance_id = payload.get("source_component_instance_id")
-        if expected_instance_id is not None and expected_instance_id != binding.source_component_instance_id:
+        if expected_instance_id is None:
+            raise ValueError(
+                "Control action binding removal requires the expected source component incarnation identity."
+            )
+        if expected_instance_id != binding.source_component_instance_id:
+            raise ValueError("Stale Control action binding: source component incarnation identity has changed.")
+        current_instance_id = self.program.engine.component_instance_id(binding.source_component)
+        if current_instance_id != expected_instance_id:
             raise ValueError("Stale Control action binding: source component incarnation identity has changed.")
         self._configuration.action_bindings = tuple(item for item in previous if item.control_id != binding_id)
         transaction.record_undo(lambda: setattr(self._configuration, "action_bindings", previous))
@@ -493,13 +594,19 @@ class ControlApplicationService:
         configuration = next((item for item in previous if item.interlock_id == interlock_id), None)
         if configuration is None:
             raise ValueError(f"Unknown Control interlock '{interlock_id}'.")
+        metadata = dict(configuration.metadata or {})
+        stored_component_id = metadata.get("source_component_id")
+        stored_instance_id = metadata.get("source_component_instance_id")
         expected_component_id = payload.get("source_component_id")
         expected_instance_id = payload.get("source_component_instance_id")
-        if expected_component_id is not None or expected_instance_id is not None:
-            metadata = dict(configuration.metadata or {})
+        if stored_component_id is not None or stored_instance_id is not None:
+            if not expected_component_id or not expected_instance_id:
+                raise ValueError(
+                    "Control interlock removal requires the expected source component ID and incarnation UUID."
+                )
             if (
-                str(metadata.get("source_component_id", "")) != str(expected_component_id or "")
-                or str(metadata.get("source_component_instance_id", "")) != str(expected_instance_id or "")
+                str(stored_component_id or "") != str(expected_component_id)
+                or str(stored_instance_id or "") != str(expected_instance_id)
             ):
                 raise ValueError("Stale Control interlock selection: source component incarnation identity has changed.")
             if self.program.engine.component_instance_id(str(expected_component_id)) != str(expected_instance_id):
@@ -620,7 +727,11 @@ class ControlApplicationService:
         if record is None:
             raise ValueError(f"Unknown Control component '{component_id}'.")
         expected_instance_id = payload.get("component_instance_id")
-        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
+        if expected_instance_id is None:
+            raise ValueError(
+                f"Control component move '{component_id}' requires the expected incarnation identity."
+            )
+        if str(expected_instance_id) != record.component_instance_id:
             raise ValueError(
                 f"Stale Control component reference '{component_id}': incarnation identity has changed."
             )
@@ -656,7 +767,11 @@ class ControlApplicationService:
         if record is None:
             raise ValueError(f"Unknown control component '{component_id}'.")
         expected_instance_id = payload.get("component_instance_id")
-        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
+        if expected_instance_id is None:
+            raise ValueError(
+                f"Control component update '{component_id}' requires the expected incarnation identity."
+            )
+        if str(expected_instance_id) != record.component_instance_id:
             raise ValueError(
                 f"Stale Control component reference '{component_id}': incarnation identity has changed."
             )
