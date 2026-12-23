@@ -23299,3 +23299,10 @@ Date: 2026-12-19
 - Final fetch-back audit added a guard to the Library queued refresh consumer so a refresh already in Qt's queue cannot run after disposal begins.
 - Motor telemetry now marks itself disposed only after subscription release succeeds and ignores already-queued StudyCompleted deliveries after successful disposal. Shutdown explicitly invokes dashboard disposal through the retry queue before requesting widget close.
 - This follow-up is source-only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Runtime acceptance remains pending.
+
+
+### SH-06 follow-up — BaseException-safe Library subscription compensation (2026-12-23)
+- Hardened `LibraryWorkspaceView` constructor rollback to preserve both subscription-acquisition and compensation failures even when either is a `BaseException`; the aggregate retains the original causes.
+- Teardown now attempts every outstanding unsubscribe operation, retains only failed event-type/callback pairs for explicit retry, and aggregates failures without abandoning later releases.
+- The QObject destruction fallback remains non-throwing; explicit owner disposal remains the authoritative retry path. Attempted subscription ownership is recorded before calling the event bus, preserving compensation when a custom bus registers and then raises.
+- This is a narrow source correction on the current #1696 head. No tests were added or executed, and no imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains source-reconciled, not runtime-accepted.
