@@ -362,8 +362,10 @@ class StatusPlugin(QObject):
             for signal, callback in bindings:
                 signal.connect(callback)
                 self._status_callbacks.append((signal, callback))
-            event_bus.subscribe(ApplicationEvent, application_event)
+            # Mark ownership before acquisition so rollback attempts removal
+            # even if a bus registers the handler and then raises.
             self._application_event_subscribed = True
+            event_bus.subscribe(ApplicationEvent, application_event)
             project_adapter.subscribe(project_changed)
             self._project_change_subscribed = True
             self.refresh_authoritative_state()
