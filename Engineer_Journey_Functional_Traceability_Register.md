@@ -3299,6 +3299,13 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - MessagesPanel item data now exposes normalized severity and stream kind (validation, event, targeted diagnostic) to support accessible downstream filtering and navigation without parsing display strings. Targeted diagnostics without an authored severity remain UNSPECIFIED.
 - **Status: PARTIAL — SOURCE.** Persistent panel visibility/retention policy, user filtering/search, richer per-diagnostic source attribution, complete cross-workspace diagnostic navigation and interactive acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
+### SH-08 follow-up — searchable, attributed and bounded Messages surface (2026-12-23)
+- `MessagesPanelWidget` now provides a text search field and independent severity, stream and source filters. Search matches rendered text plus extracted source/subsystem, object identity and diagnostic code; source options are populated from the currently projected rows and preserve the selected source when still available.
+- The list reports visible versus total rows and applies filters in-place, leaving the underlying diagnostic/navigation records unchanged. Pointer and keyboard item activation continue to use the same canonical navigation handlers.
+- Event history is bounded to the newest 500 rows at the panel boundary; routed diagnostics are bounded to 250 rows per source snapshot; legacy targeted diagnostics are bounded to 250 rows. Project-scoped producers continue to clear outgoing project data on lifecycle transitions. This is bounded in-session retention, not disk persistence or cross-restart history.
+- Message item roles now expose severity, stream, source, object identity and diagnostic code. Application event source extraction prefers explicit producer/subsystem/service metadata over the generic Application Event label; validation rows retain Application Validation plus their typed object identity and diagnostic code. Legacy targeted rows remain UNSPECIFIED severity.
+- **Status: PARTIAL — SOURCE.** Disk-backed history, richer structured producer metadata where event/diagnostic contracts omit it, full diagnostic journey coverage and interactive keyboard/screen-reader acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
 
 ### SH-09 follow-up — exact project-workspace rollback presentation state (2026-12-23)
 - ProjectWorkspaceLifecycle transition snapshots now capture the realized workspace's focused Area and maximized Area in addition to project/document/view/workspace identity and the manager-owned dirty-document set.
