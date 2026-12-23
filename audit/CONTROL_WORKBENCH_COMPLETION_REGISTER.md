@@ -504,8 +504,22 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Added regression source for unknown/non-palette capabilities and concrete TON/TOF/TP/SR/RS variant identity. Source only; not executed.
 - CTL-04 remains IMPLEMENTED — UNACCEPTED pending authorized verification and end-to-end placement/move acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
+### CTL-03 — atomic stale-projection component selection rejection (2026-12-23)
+- `LadderInteraction._select_component()` now resolves the projected incarnation and verifies it against the active Application read model before changing local selection, shared `SelectionManager` state, connection selection or Inspector callbacks. Missing project, missing component and stale/replaced incarnation reject without partially changing selection.
+- `select_at()` no longer clears an existing connection selection before component identity validation; valid component selection retires the connection only after the component passes validation.
+- Added regression source for stale projected incarnation and absent active project, asserting previous selection and callbacks remain unchanged.
+- Static source only; CTL-03 remains IMPLEMENTED — UNACCEPTED pending authorized verification and interactive stale-projection acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
-### CTL-06 — canonical selection incarnation projection (2026-12-23)
-- Found a bypass in ControlWorkspace._on_canonical_selection(): canonical SelectionManager updates set LadderInteraction._selected_component_id but did not set the paired _selected_component_instance_id. This path is used by cross-workspace/diagnostic navigation, not only direct canvas clicks. After the fail-closed interlock-mode change, a canonical component selection could appear selected while interlock mode received no incarnation UUID and rejected the operation.
-- Canonical component selection now projects the exact UUID from the same current Control read-model snapshot. Missing component, connection selection and empty selection clear both component and connection incarnation state consistently.
-- Added source regressions for canonical component UUID projection and clearing on connection/empty selection. Static source only; tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were not run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+### CTL-10 — drain Application-owned execution Futures during workspace disposal (2026-12-23)
+- Application now exposes lock-protected `control_manual_cycle_future_pending` alongside the scheduled Future pending state.
+- Control workspace disposal requests Stop, remains retryable while either manual or scheduled execution is still in flight, and collects both completed Future handles before releasing the workspace. Completed cancellation/error outcomes are consumed without updating disposed UI.
+- Added regression source for in-flight retryability and collection of completed manual/scheduled outcomes.
+- Existing Application execution lock, single-worker executor and outstanding-Future guards continue to serialize manual/scheduled cycles; no additional arbitration change was justified.
+- Static source only. CTL-10 remains IMPLEMENTED — UNACCEPTED pending authorized verification and lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-06 — canonical SelectionManager composite incarnation projection (2026-12-23)
+- The authoritative SelectionManager stores Control component selection as a composite `(component_id, component_instance_id)` identity. ControlWorkspace previously treated that pair as a string, so cross-workspace/diagnostic selection could not be projected correctly.
+- ControlWorkspace now requires the exact two-part identity and validates both fields against the same current Control read-model snapshot before updating LadderInteraction. Legacy string-only, malformed, missing and stale identities fail closed.
+- Invalid, connection and empty selection paths clear both component and connection incarnation state. Added source regressions for valid composite projection, stale pair rejection, legacy string rejection, connection selection and empty selection.
+- Static source contribution only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
