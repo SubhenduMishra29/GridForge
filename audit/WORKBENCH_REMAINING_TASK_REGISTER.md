@@ -1172,3 +1172,15 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Madhuri PR #1945 (`madhuri/lib-05b-reports-20261223`) contains a useful Reports Execution Catalog implementation but is based on an older #1696 head and GitHub reports it non-mergeable. Its six changed files overlap current Reports navigation and result projections. The catalog source was selectively ported and corrected onto the latest #1696 head; do not merge the stale fork branch wholesale. Keep the contributor PR open pending source reconciliation/closure decision; interactive acceptance remains open.
 
 - Catalog selection/export resolution also revalidates active project identity: live results must match both project ID and activation generation; archived records must match the active project ID while retaining historical generation provenance. A stale catalog row refreshes rather than opening/exporting a foreign-project record.
+
+
+### 2026-12-23 — shared editor identity and alias routing reconciliation
+- Corrected `ui/control/control_surface_host.py` so one canonical editor-alias table resolves SLD, Control, Protection, Study/Reports and Library/Libraries identifiers for activation, region visibility reads/writes/toggles, region-widget injection and required-region validation.
+- Before this correction, activation accepted the `reports` alias but the region APIs did not, while each operation maintained its own duplicated mapping. Reports remains a presentation/navigation alias of the Study editor; no second Study/Reports editor, Study Case store or result identity authority is introduced.
+- This is a source-level integration correction. It does not close SH-10 or establish complete workbench acceptance. Cross-workspace region operations, persisted layout behavior and GUI focus/keyboard acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-23 — workspace preference persistence inventory correction
+- Re-audited ui/workspace/workspace_preference_store.py, workspace_controller.py, workspace_realizer.py and main.py. Per-workspace QSettings persistence for region visibility and splitter sizes is already wired into the composition root; the prior Workbench Facility Register label WB-009 NOT IMPLEMENTED was stale.
+- WB-009 is now recorded as PARTIALLY IMPLEMENTED; interactive persistence/restore, cross-window sizing and reset acceptance remain outstanding. No new preference authority or project-package data was introduced.
+- SH-10 accessibility remains partial. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
