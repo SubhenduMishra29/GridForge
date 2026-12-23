@@ -99,8 +99,8 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 
 ### Instrumentation and conductor topology
 - [ ] SLD-13 Complete CT primary series insertion at first, middle and last feeder segments, including preview, commit, topology and route continuity.
-- [ ] SLD-14 Implement explicit intermediate conductor/series-node identity and terminal incidence required for stacked CT/PT/CVT insertion; current guard remains until implemented.
-- [ ] SLD-15 Complete multiple instruments on one feeder, including deterministic lineage, adjacency and insertion order.
+- [ ] SLD-14 Implement explicit intermediate conductor/series-node identity and terminal incidence required for stacked CT/PT/CVT insertion; current guard remains until implemented. **PARTIAL — SOURCE (2026-12-23):** CT P1/P2 series insertion now clears a prior direct Bus attachment and uses replacement Simple Wire terminal incidence; PT/CVT remain shunt-only. Focused contract regression source authored but unexecuted. Full transactional/multi-instrument lineage and lifecycle acceptance remain open.
+- [ ] SLD-15 Complete multiple instruments on one feeder, including deterministic lineage, adjacency and insertion order. **PARTIAL — SOURCE (2026-12-23):** stacked CT insertion now has a bounded P1/P2 endpoint path; deterministic multi-device ordering, full feeder combinations, PT/CVT shunt stacking and persistence/undo acceptance remain open.
 - [ ] SLD-16 Complete PT/CVT phase-neutral-earth attachment and explicit primary/secondary conductor arrangements; do not infer grounding, neutral or impedance.
 - [ ] SLD-17 Complete PT/CVT shunt primary electrical projection and secondary instrumentation circuits.
 - [ ] SLD-18 Complete explicit grounding/bonding variants and earth/neutral return topology with declared terminals and impedances.
@@ -1290,3 +1290,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - **Status: PARTIAL — SOURCE.** This closes stale cross-project diagnostic activation. Remaining: generalize the same document/project-qualified navigation contract to Explorer, Element List, Inspector, Control and Protection object targets; complete diagnostic-to-Inspector synchronization and interactive engineer-journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 - Corrected the `SelectionProjectionCoordinator` stored-scope type to match its actual project ID + activation generation + document ID tuple, keeping document identity explicit in the source contract.
+
+
+### SH-07 follow-up — diagnostic selection domain isolation (2026-12-23)
+- Hardened `MessagesPanelWidget` so validation/diagnostic locator results may write only to the SLD NODE, CONNECTION or TERMINAL selection domains.
+- A malformed or stale locator result that resolves to Control, Protection or an unknown domain remains visible as a diagnostic but cannot mutate another discipline's selection state.
+- This preserves the existing document/project activation provenance checks and the SelectionProjectionCoordinator → Properties Inspector projection path. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
