@@ -23322,3 +23322,11 @@ Date: 2026-12-19
 - Application event messages normalize severity and append explicit source/producer/subsystem/service, command ID, correlation ID and causation ID only when those fields are actually supplied by the event payload/contract.
 - MessagesPanel item data now exposes normalized severity and stream kind (validation, event, targeted diagnostic) to support accessible downstream filtering and navigation without parsing display strings. Targeted diagnostics without an authored severity remain UNSPECIFIED.
 - **Status: PARTIAL — SOURCE.** Persistent panel visibility/retention policy, user filtering/search, richer per-diagnostic source attribution, complete cross-workspace diagnostic navigation and interactive acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-09 follow-up — exact project-workspace rollback presentation state (2026-12-23)
+- ProjectWorkspaceLifecycle transition snapshots now capture the realized workspace's focused Area and maximized Area in addition to project/document/view/workspace identity and the manager-owned dirty-document set.
+- Rollback reconstructs the exact manager-owned dirty projection by clearing dirty markers for restored documents and reapplying only the captured dirty-document IDs. This preserves non-Document.modified reasons such as document ordering.
+- After restoring the prior workspace and layout, rollback independently attempts to restore focus and Area maximization. Missing maximize capability is reported as a rollback failure rather than silently claiming presentation restoration.
+- The existing adapter SAVE/DISCARD/CANCEL path was source-audited: CANCEL and Save-As cancellation return before transition guards/configuration; SAVE persists the project/workspace collection before transition; failed save propagates before outgoing project mutation; DISCARD is delegated to the Application transition boundary. This PR does not claim runtime acceptance of those paths.
+- **Status: PARTIAL — SOURCE.** Full failure-injection coverage, Save/Save-As cancellation GUI journeys, discard/reopen persistence checks, and transition rollback acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
