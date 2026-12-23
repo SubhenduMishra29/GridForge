@@ -202,12 +202,13 @@ class UIUpdateBoundary:
         self._subscribed = True
         try:
             self._event_bus.subscribe(ApplicationEvent, self._on_event)
-        except Exception as subscribe_error:
+        except BaseException as subscribe_error:
             try:
                 self._event_bus.unsubscribe(ApplicationEvent, self._on_event)
-            except Exception as cleanup_error:
-                # Retain the possibly-live subscription for dispose() retry.
-                raise ExceptionGroup(
+            except BaseException as cleanup_error:
+                # Retain the possibly-live subscription for dispose() retry,
+                # including interruption-style failures from custom buses.
+                raise BaseExceptionGroup(
                     "UIUpdateBoundary subscription failed and rollback remains pending.",
                     [subscribe_error, cleanup_error],
                 ) from subscribe_error
