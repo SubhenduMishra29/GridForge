@@ -100,17 +100,6 @@ class EngineeringEditorHost(QWidget):
         previous_widget = self._editors.get(previous_id or "")
         previous_workspace = getattr(previous_context, "workspace", None)
         next_workspace = getattr(context, "workspace", None)
-        # Project-scoped canvas cleanup belongs to the committed
-        # ProjectWorkspaceChanged projection handler. Editor activation can
-        # still be part of a transition that later rolls back, so clearing
-        # state here would both duplicate cleanup and break rollback semantics.
-        if previous_widget is not None and (
-            previous_id != editor_id
-            or (previous_workspace is not None and next_workspace is not None and previous_workspace != next_workspace)
-        ):
-            deactivate = getattr(previous_widget, "deactivate_workspace", None)
-            if callable(deactivate):
-                deactivate()
         if context is not None and getattr(context, "editor", None) is not None:
             canonical_editor_id = getattr(context.editor, "editor_id", editor_id)
             if canonical_editor_id != editor_id:
@@ -129,17 +118,39 @@ class EngineeringEditorHost(QWidget):
                 raise KeyError(f"Editor {editor_id!r} does not realize Region {resolved_region_id!r}.")
         if context is not None and callable(getattr(context, "with_updates", None)):
             context = context.with_updates(view_state=self._read_view_state(widget))
-        self._stack.setCurrentWidget(widget)
+        # Prepare the candidate while the current editor is still active.
+        # Configuration hooks may raise; they must not first switch the visible
+        # stack or discard the current editor's workspace context.
         configure = getattr(widget, "apply_editor_definition", None)
         if callable(configure) and context is not None and getattr(context, "editor", None) is not None:
             configure(context.editor)
+        apply_context = getattr(widget, "set_editor_context", None)
+        if callable(apply_context):
+            apply_context(context)
+
+        # Only release the outgoing editor after candidate preparation succeeds.
+        if previous_widget is not None and (
+            previous_id != editor_id
+            or (previous_workspace is not None and next_workspace is not None and previous_workspace != next_workspace)
+        ):
+            deactivate = getattr(previous_widget, "deactivate_workspace", None)
+            if callable(deactivate):
+                try:
+                    deactivate()
+                except BaseException:
+                    # Teardown may have partially released the outgoing
+                    # editor. Do not advertise either editor as active.
+                    self._stack.setCurrentIndex(-1)
+                    self._clear_active_identity()
+                    raise
+
+        # Publish the visible editor and host identity only after preparation
+        # and outgoing teardown have both completed successfully.
+        self._stack.setCurrentWidget(widget)
         self._active_editor_id = editor_id
         self._active_area = area
         self._active_region_id = resolved_region_id
         self._editor_context = context
-        apply_context = getattr(widget, "set_editor_context", None)
-        if callable(apply_context):
-            apply_context(context)
 
     @staticmethod
     def _read_view_state(widget: QWidget) -> dict[str, object]:
@@ -169,6 +180,15 @@ class EngineeringEditorHost(QWidget):
         resolver = getattr(widget, "default_region_id", None)
         value = resolver() if callable(resolver) else getattr(widget, "DEFAULT_REGION_ID", None)
         return str(value) if value is not None else None
+
+    def _clear_active_identity(self) -> None:
+        """Drop all host metadata for an editor whose realization is untrusted."""
+        self._active_editor_id = None
+        self._active_area = None
+        self._active_region_id = None
+        self._editor_context = None
+        self._maximized_area_id = None
+        self.setProperty("gridforge_area_maximized", False)
 
     def deactivate(self) -> None:
         """Deactivate the active editor before dropping its immutable context."""
