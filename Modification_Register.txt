@@ -23682,3 +23682,6 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 
 
 [2026-12-23] SH-07 Element List navigation — updated `ui/projection/element_list_projection.py` to attach active SLD document/project/generation provenance to unique equipment rows; updated `ui/panels/element_list_panel.py` to invoke the canonical document activator before SLD NODE selection; wired the same composition-root activator in `main.py`. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-23] SH-07 Inspector provenance — `ui/projection/projection_state.py` now represents complete project/document/activation-generation provenance on immutable Inspector targets and rejects partial scope. `ui/projection/selection_projection_coordinator.py` stamps each PropertiesPanel target from the active Application scope, rejects conflicting provenance, and rechecks the scope before publication. Registers updated. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
