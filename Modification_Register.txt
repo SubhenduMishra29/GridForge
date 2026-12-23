@@ -23676,3 +23676,6 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 
 
 [2026-12-23] SH-07 diagnostic domain isolation — `ui/panels/messages_panel.py`: hardened MessagesPanelWidget diagnostic navigation so locator results can select only SLD NODE/CONNECTION/TERMINAL domains. A malformed/stale target cannot write into Control, Protection or arbitrary domains. Successful navigation continues through SelectionManager → SelectionProjectionCoordinator → Properties Inspector. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-23] SH-07 Project Explorer document navigation — updated `ui/projection/project_hierarchy_projection.py` to project the complete registered document collection with project ID, activation generation and active state; updated `ui/panels/default_panels.py` to expose selectable document rows and delegate activation; wired `main.py` to the existing provenance-checking canonical document activator. Equipment selection remains SLD NODE-domain selection. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
