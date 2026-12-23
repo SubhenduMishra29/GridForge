@@ -15956,3 +15956,12 @@ Verification boundary:
   multi-document behavior remain unaccepted pending interactive verification.
 - Issues #1525 and #1585 remain open pending required acceptance.
 ======================================================================
+
+
+Follow-up correction — terminal selection identity:
+- DraftNetwork commit/undo/redo selection translation now recognizes the
+  presentation identity pair (equipment_id, terminal_role), maps only the
+  equipment owner through the authoritative created_elements table, and
+  retains the terminal role unchanged.
+- Static fetch-back/diff review only; terminal selection runtime acceptance
+  remains deferred.
