@@ -24,6 +24,7 @@ from ui.core.qt import (
     QPushButton,
     QListWidget,
     QVBoxLayout,
+    QWidget,
     Qt,
 )
 
@@ -241,6 +242,32 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         layout.addWidget(self._commission)
         layout.addWidget(self._commission_status)
         layout.addWidget(self._status)
+
+        # Match keyboard traversal to the visible engineering workflow rather
+        # than QObject construction order (the commissioning controls are
+        # constructed before the Create action but appear after the binding list).
+        focus_order = (
+            self._element,
+            self._relay_input,
+            self._instrument,
+            self._channel,
+            self._source_endpoint,
+            self._electrical_side,
+            self._phase,
+            self._result_quantity,
+            self._ratio,
+            self._create,
+            self._existing_bindings,
+            self._commission_primary,
+            self._commission_primary_unit,
+            self._commission_secondary,
+            self._commission_secondary_unit,
+            self._commission_polarity,
+            self._commission_revision,
+            self._commission,
+        )
+        for previous, current in zip(focus_order, focus_order[1:]):
+            QWidget.setTabOrder(previous, current)
 
         self._element.currentIndexChanged.connect(self._refresh_inputs)
         self._relay_input.currentIndexChanged.connect(self._refresh_input_channel)
