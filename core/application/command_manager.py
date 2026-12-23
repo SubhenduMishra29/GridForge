@@ -679,6 +679,17 @@ class CommandManager:
             description=description,
             undo_operations=undo_journal,
             clear_redo=clear_redo,
+            history_metadata=(
+                {
+                    "created_elements": tuple(
+                        dict(item)
+                        for item in result.metadata.get("created_elements", ())
+                        if isinstance(item, Mapping)
+                    )
+                }
+                if command.command_type == "network.commit_draft"
+                else {}
+            ),
             **dict(history_scope or self._history_scope(command)),
         )
 
@@ -818,6 +829,7 @@ class CommandManager:
                 f"{record.command_type}"
             ),
             metadata={
+                **dict(record.history_metadata),
                 "operation": "undo",
                 "command_type": record.command_type,
                 "command_id": str(
