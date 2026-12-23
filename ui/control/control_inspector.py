@@ -1155,10 +1155,12 @@ class ControlInspector(QWidget):
                 source_rows.append(row)
         if len(source_rows) == 1:
             self._signal_sources.setCurrentRow(source_rows[0])
+            self._signal_sources.setFocus()
             return (
                 f"mapping {destination.control_id} → {destination.component_id}.{destination.input_name} "
                 f"and source {':'.join(source_identity[:3])}.{source_identity[3]} selected"
             )
+        self._signal_bindings.setFocus()
         if len(source_rows) > 1:
             return "mapping selected; source identity is duplicated in the Inspector source list"
         return (
