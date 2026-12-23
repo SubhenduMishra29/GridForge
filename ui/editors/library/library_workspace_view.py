@@ -217,6 +217,9 @@ class LibraryWorkspaceView(QWidget):
         self._model_activate.clicked.connect(self.activate_selected_model)
         self._model_inspect_instances.clicked.connect(self.inspect_selected_model_instances)
         self._project_show_all.clicked.connect(self.clear_project_type_filter)
+        # Install the final safety net before acquiring any external
+        # subscription so partial-construction rollback also has an owner.
+        self.destroyed.connect(self._dispose_event_subscriptions_on_destroyed)
         if self._event_bus is not None:
             subscribe = getattr(self._event_bus, "subscribe", None)
             unsubscribe = getattr(self._event_bus, "unsubscribe", None)
@@ -238,9 +241,8 @@ class LibraryWorkspaceView(QWidget):
                             [subscribe_error, cleanup_error],
                         ) from subscribe_error
                     raise
-        # Explicit owner teardown is authoritative. This non-throwing Qt
-        # fallback is only a final safety net during QObject destruction.
-        self.destroyed.connect(self._dispose_event_subscriptions_on_destroyed)
+        # Explicit owner teardown is authoritative; the Qt callback above
+        # remains a non-throwing final safety net.
         self.refresh()
 
     @staticmethod
