@@ -187,9 +187,9 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
+        # UILifecycle is the sole owner of WorkspaceController.close through
+        # its workspace_teardown callback. Do not enqueue a second teardown.
         operations.append(("UILifecycle.close", ui_lifecycle.close))
-        if not ui_lifecycle.closed and isinstance(workspace_controller, WorkspaceController):
-            operations.append(("WorkspaceController.close", workspace_controller.close))
     else:
         adapter = resources.get("project_workspace_adapter")
         if isinstance(adapter, ProjectWorkspaceApplicationAdapter):
@@ -269,9 +269,9 @@ def _shutdown_components(
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
         operations.append(("ProtectionWorkspace.dispose", protection_workspace.dispose))
+    # UILifecycle owns WorkspaceController.close via workspace_teardown;
+    # scheduling it separately would duplicate the same teardown operation.
     operations.append(("UILifecycle.close", ui_lifecycle.close))
-    if not ui_lifecycle.closed:
-        operations.append(("WorkspaceController.close", workspace_controller.close))
     if sld_controller is not None:
         operations.append(("SLDController.dispose", sld_controller.dispose))
     if motor_dynamics_dashboard is not None:
