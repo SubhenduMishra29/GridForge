@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from core.application.bootstrap import create_application
+from core.application.events import NetworkCommitted
 from core.application.commands.draft_commands import (
     AddDraftEquipmentCommand,
     CommitNetworkCommand,
@@ -1047,3 +1048,30 @@ def test_application_connection_preflight_rejects_stale_document_and_draft_token
     assert not stale_snapshot.accepted
     assert stale_snapshot.findings[0].code == "stale_draft_snapshot"
     assert app.capture_draft_network_snapshot(document_id).revision == snapshot.revision
+
+
+def test_async_draft_commit_publishes_only_at_explicit_completion_boundary():
+    app = _application_for_project("project-async-commit")
+    try:
+        draft = DraftNetwork(
+            "project-async-commit",
+            app.project_lifecycle.activation_generation,
+        )
+        draft.add_equipment(_bus("async-bus"))
+        app.set_draft_network(draft)
+
+        committed_events = []
+        app.event_bus.subscribe(NetworkCommitted, committed_events.append)
+
+        future = app.commit_draft_network_async()
+        result = future.result(timeout=10)
+
+        assert result.success
+        assert committed_events == []
+
+        completed = app.complete_async_commit(result)
+
+        assert completed is result
+        assert len(committed_events) == 1
+    finally:
+        app.shutdown()
