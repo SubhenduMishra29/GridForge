@@ -1950,7 +1950,11 @@ class ProtectionWorkspace(QWidget):
             parent=self,
         )
         self._inspector = ProtectionInspector(application=application, selection_manager=selection_manager, parent=self)
-        self._diagnostics = ProtectionDiagnosticsPanel(application=application, parent=self)
+        self._diagnostics = ProtectionDiagnosticsPanel(
+            application=application,
+            selection_manager=selection_manager,
+            parent=self,
+        )
         self._status = ProtectionStatusPanel(
             application=application, selection_manager=selection_manager, parent=self
         )
