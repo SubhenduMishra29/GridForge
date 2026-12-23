@@ -344,7 +344,7 @@ class MessagesPanelWidget(QWidget):
         source_hint: str | None = None,
         target: dict[str, Any] | None = None,
     ) -> tuple[str, str, str]:
-        source = source_hint or ""
+        source = ""
         object_id = ""
         diagnostic_code = ""
         if target is not None:
@@ -380,7 +380,7 @@ class MessagesPanelWidget(QWidget):
                     source = source or value
                 else:
                     object_id = object_id or value
-        return source or "Unattributed", object_id, diagnostic_code
+        return source or source_hint or "Unattributed", object_id, diagnostic_code
 
     def _add_item(
         self,
@@ -390,10 +390,11 @@ class MessagesPanelWidget(QWidget):
         source_hint: str | None = None,
         target: Any = None,
         tooltip: str | None = None,
+        severity_override: str | None = None,
     ) -> None:
         item = QListWidgetItem(message)
         item.setData(Qt.ItemDataRole.UserRole, target)
-        item.setData(self._ROLE_SEVERITY, self._severity_for_message(message))
+        item.setData(self._ROLE_SEVERITY, severity_override or self._severity_for_message(message))
         item.setData(self._ROLE_STREAM, stream)
         source, object_id, code = self._message_metadata(
             message,
@@ -489,6 +490,7 @@ class MessagesPanelWidget(QWidget):
                 source_hint="Legacy targeted diagnostic",
                 target=(identity, domain),
                 tooltip="Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance.",
+                severity_override="UNSPECIFIED",
             )
         self._refresh_source_filter()
         self._apply_filters()
