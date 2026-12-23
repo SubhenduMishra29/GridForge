@@ -1,0 +1,120 @@
+from types import SimpleNamespace
+
+import pytest
+
+from ui.core.qt import QWidget
+from ui.editors.common.editor_host import EngineeringEditorHost
+
+
+class _EditorWidget(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.deactivation_count = 0
+        self.fail_configuration = False
+        self.fail_context = False
+        self.fail_deactivation = False
+
+    def region_widget(self, region_id):
+        return self if region_id == "canvas" else None
+
+    def apply_editor_definition(self, definition):
+        if self.fail_configuration:
+            raise RuntimeError("editor definition failed")
+
+    def set_editor_context(self, context):
+        if self.fail_context:
+            raise RuntimeError("editor context failed")
+
+    def deactivate_workspace(self):
+        self.deactivation_count += 1
+        if self.fail_deactivation:
+            raise RuntimeError("editor teardown failed")
+
+
+def _context(editor_id, area_id, workspace_id):
+    return SimpleNamespace(
+        editor=SimpleNamespace(editor_id=editor_id),
+        area=SimpleNamespace(area_id=area_id),
+        region=SimpleNamespace(region_id="canvas"),
+        workspace=workspace_id,
+    )
+
+
+def _activate(host, editor_id, area_id, workspace_id):
+    host.activate(
+        editor_id,
+        area=SimpleNamespace(area_id=area_id),
+        region_id="canvas",
+        context=_context(editor_id, area_id, workspace_id),
+    )
+
+
+@pytest.mark.parametrize(
+    ("failure_attribute", "message"),
+    [
+        ("fail_configuration", "editor definition failed"),
+        ("fail_context", "editor context failed"),
+    ],
+)
+def test_candidate_preparation_failure_preserves_current_editor(
+    qapp, failure_attribute, message
+):
+    host = EngineeringEditorHost()
+    current = _EditorWidget()
+    candidate = _EditorWidget()
+    setattr(candidate, failure_attribute, True)
+    host.register_editor("current", current)
+    host.register_editor("candidate", candidate)
+    _activate(host, "current", "current-area", "sld")
+    current_stack_widget = host._stack.currentWidget()
+
+    with pytest.raises(RuntimeError, match=message):
+        _activate(host, "candidate", "candidate-area", "control")
+
+    assert current.deactivation_count == 0
+    assert host._stack.currentWidget() is current_stack_widget
+    assert host.active_editor_id == "current"
+    assert host.active_area.area_id == "current-area"
+    assert host.editor_context.workspace == "sld"
+
+
+def test_invalid_candidate_context_does_not_deactivate_current_editor(qapp):
+    host = EngineeringEditorHost()
+    current = _EditorWidget()
+    candidate = _EditorWidget()
+    host.register_editor("current", current)
+    host.register_editor("candidate", candidate)
+    _activate(host, "current", "current-area", "sld")
+
+    with pytest.raises(ValueError, match="does not match"):
+        host.activate(
+            "candidate",
+            area=SimpleNamespace(area_id="candidate-area"),
+            region_id="canvas",
+            context=_context("different-editor", "candidate-area", "control"),
+        )
+
+    assert current.deactivation_count == 0
+    assert host.active_editor_id == "current"
+    assert host.active_area.area_id == "current-area"
+    assert host.editor_context.workspace == "sld"
+
+
+def test_failed_outgoing_teardown_invalidates_host_identity(qapp):
+    host = EngineeringEditorHost()
+    current = _EditorWidget()
+    candidate = _EditorWidget()
+    host.register_editor("current", current)
+    host.register_editor("candidate", candidate)
+    _activate(host, "current", "current-area", "sld")
+    current.fail_deactivation = True
+
+    with pytest.raises(RuntimeError, match="editor teardown failed"):
+        _activate(host, "candidate", "candidate-area", "control")
+
+    assert current.deactivation_count == 1
+    assert host.active_editor_id is None
+    assert host.active_area is None
+    assert host.editor_context is None
+    assert host.active_region_widget is None
+    assert host._stack.currentWidget() is None
