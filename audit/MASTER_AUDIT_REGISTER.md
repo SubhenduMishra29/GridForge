@@ -2036,3 +2036,15 @@ The previous replacement path unregistered the existing document before preservi
 **Affected files:** ui/workspace/document_manager.py; tests/ui/workspace/test_project_workspace_lifecycle_canonical_document.py.
 
 **Verification:** Source and regression fetched back from the Panda contribution branch. No tests, imports, compilation, CI, startup, Qt runtime or GUI checks were executed. Runtime verification remains deferred.
+
+
+## 2026-12-23 — GF-MASTER-0124 SLD asynchronous commit completion
+
+**Finding:** GF-MASTER-0124 — **REMEDIATED — VERIFICATION DEFERRED**.  
+**Scope:** SLD Commit Network UI action and the existing Application asynchronous completion boundary.
+
+Application already provided commit_draft_network_async() and complete_async_commit(), but main.py still invoked the synchronous commit operation from the UI action. The UI now starts the asynchronous Application operation, polls its Future with a window-owned QTimer, and calls complete_async_commit() from the Qt-thread timer callback. Worker completion alone does not publish NetworkCommitted or other semantic completion events. A focused Application regression asserts that NetworkCommitted remains unpublished after Future completion and is published once after explicit completion.
+
+**Affected files:** main.py; tests/core/application/test_draft_core_commit_boundary.py. Existing core/application/application.py async boundary retained.
+
+**Verification:** Source and regression fetched back from the Panda contribution branch. No tests, imports, compilation, CI, startup, Qt runtime or GUI checks were executed. Libraries asynchronous completion remains open; no current Library workspace/source entry point was established and no speculative module was added.
