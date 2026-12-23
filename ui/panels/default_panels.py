@@ -3291,11 +3291,17 @@ class PropertiesPanelWidget(QWidget):
                 validator.setTop(float(parameter.maximum if parameter.maximum is not None else 1.0e15))
             control.setValidator(validator)
             control.setToolTip(tooltip)
+            control.setAccessibleName(str(parameter.display_name or parameter.parameter_id))
+            control.setAccessibleDescription(tooltip)
+            control.setFocusPolicy(Qt.StrongFocus)
             return control
         if datatype in {"bool", "boolean"}:
             control = QCheckBox(self)
             control.setChecked(bool(value))
             control.setToolTip(tooltip)
+            control.setAccessibleName(str(parameter.display_name or parameter.parameter_id))
+            control.setAccessibleDescription(tooltip)
+            control.setFocusPolicy(Qt.StrongFocus)
             return control
         if datatype == "enum":
             control = QComboBox(self)
@@ -3306,6 +3312,9 @@ class PropertiesPanelWidget(QWidget):
             else:
                 control.setCurrentIndex(-1)
             control.setToolTip(tooltip)
+            control.setAccessibleName(str(parameter.display_name or parameter.parameter_id))
+            control.setAccessibleDescription(tooltip)
+            control.setFocusPolicy(Qt.StrongFocus)
             return control
         control = QLineEdit(self)
         control.setText("" if value is None else str(value))
