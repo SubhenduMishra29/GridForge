@@ -218,6 +218,9 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         operations.append(("StartupSplash.close", startup_splash.close))
     motor_dynamics_dashboard = resources.get("motor_dynamics_dashboard")
     if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
+        # Release the exact event subscription before widget close. A failed
+        # unsubscribe stops the queue here and leaves dispose() retryable.
+        operations.append(("MotorTelemetryDashboardWidget.dispose", motor_dynamics_dashboard.dispose))
         operations.append(("MotorTelemetryDashboardWidget.close", motor_dynamics_dashboard.close))
     plugin_manager = resources.get("plugin_manager")
     if isinstance(plugin_manager, PluginManager):
@@ -601,8 +604,12 @@ def _build_application_impl(
     motor_dynamics_dashboard = MotorTelemetryDashboardWidget(
         motor_dynamics_plugin.read_models,
         event_bus=gridforge_application.event_bus,
+        auto_subscribe=False,
     )
+    # Retain the partially constructed dashboard before acquiring its external
+    # Application subscription, so startup rollback can retry a failed release.
     resources["motor_dynamics_dashboard"] = motor_dynamics_dashboard
+    motor_dynamics_dashboard.subscribe()
     icon = branding.icon()
     if icon is not None:
         window.setWindowIcon(icon)
