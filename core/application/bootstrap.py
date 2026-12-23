@@ -1957,7 +1957,10 @@ def create_application(
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
     lifecycle.configure_protection_runtime_snapshot_provider(protection_runtime_snapshot_for_project)
     lifecycle.configure_control_snapshot_provider(control_snapshot_for_project)
-    application.attach_project_lifecycle(lifecycle)
+    application.attach_project_lifecycle(
+        lifecycle,
+        measurement_activation_managed_by_project_state=True,
+    )
     # Draft initialization reads Application.presentation, which is lifecycle-owned.
     # Attach the lifecycle first so initial composition does not access an unconfigured service.
     application.set_draft_network(DraftNetwork.empty(initial_context.project_id, lifecycle.activation_generation))
