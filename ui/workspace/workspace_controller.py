@@ -152,12 +152,8 @@ class WorkspaceController:
                         workspace_id=previous_workspace_id,
                         preferences=previous_preferences,
                     )
-                    if previous_focused_area_id is not None:
-                        self._realizer.focus_area(previous_focused_area_id)
-                    if previous_maximized_area_id is not None:
-                        maximize = getattr(self._realizer.editor_host, "set_area_maximized", None)
-                        if callable(maximize):
-                            maximize(previous_maximized_area_id, True)
+                    self._realizer.restore_focus(previous_focused_area_id)
+                    self._realizer.restore_maximized_area(previous_maximized_area_id)
             except BaseException as rollback_error:
                 try:
                     self._realizer.clear_realization()
