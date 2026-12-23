@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ui.core.qt import QGroupBox, QLabel, QListWidget, QVBoxLayout, QWidget, Qt
+from ui.core.qt import QGroupBox, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget, Qt
 
 
 def _active_project_scope(application: Any) -> tuple[str, int] | None:
@@ -102,7 +102,6 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             self._summary.setText("Diagnostic relay no longer exists in the active project.")
             return
         if selection_identity != relay_id:
-            prefix = f"{relay_id}:element:"
             matched = [
                 entry for entry in configurations
                 if str(entry.relay_id) == relay_id
@@ -122,6 +121,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         )
 
     def refresh(self) -> None:
+        self._targets.clear()
         scope = _active_project_scope(self._application)
         if scope is None:
             self._summary.setText("No active project. Protection diagnostics are unavailable.")
@@ -237,7 +237,6 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             self._summary.setText("\n".join(lines))
             self._targets.clear()
             for message, relay_id, selection_identity in diagnostic_targets:
-                from ui.core.qt import QListWidgetItem
                 item = QListWidgetItem(message)
                 item.setData(
                     Qt.ItemDataRole.UserRole,
