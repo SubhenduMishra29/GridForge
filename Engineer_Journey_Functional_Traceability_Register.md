@@ -3337,3 +3337,8 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Resolved the divergent cleanup-pending ownership between the #1696 branch and main. The temporary #1696 implementation had placed cleanup_pending in PluginStateStore; main PR #1946 established PluginManager-owned compensation state. This tranche aligns with main: PluginStateStore owns registered/enabled/initialized runtime facts, while PluginManager._cleanup_pending owns failed-initialization compensation obligations.
 - Adopted main's current PluginManager and PluginStateStore source, retaining dependency-closure enable/disable preflight, retry-before-disable/unload, whole-closure cleanup preflight before initialization, and safe observer diagnostics.
 - Existing branch tests that assert PluginStateStore.cleanup_pending or event_observer_failures are now stale and require later test-source reconciliation. No tests were edited or run under the current tests-later instruction. Runtime lifecycle acceptance remains open.
+
+
+### Main ancestry reconciliation into #1696 (2026-12-23)
+- The #1696 feature branch now includes the current main head `a700b8eb8cafc039aa4f492c383262d1cf0e6f9d` as a second parent in merge commit `1b8d8499ab2ec4bbf1c7ab3f93b24dca34d5b993`, after selective source reconciliation of the only main-side changed product file (`ui/plugins/plugin_manager.py`) and the corresponding register entry.
+- GitHub compare now reports zero commits behind main; #1696 remains Open/Draft and has not been merged to main. Source acceptance and all deferred verification remain outstanding.
