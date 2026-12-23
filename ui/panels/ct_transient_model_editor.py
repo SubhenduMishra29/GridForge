@@ -130,6 +130,8 @@ class CTTransientModelEditor(QGroupBox):
         payload = getattr(event, "payload", {})
         if self._ct_id is None or payload.get("ct_id") != self._ct_id:
             return
+        if self._target_scope is None or active_project_document_scope(self._application) != self._target_scope:
+            return
         lifecycle = getattr(self._application, "project_lifecycle", None)
         context = getattr(lifecycle, "context", None)
         if context is None or payload.get("project_id") != context.project_id:
@@ -145,10 +147,16 @@ class CTTransientModelEditor(QGroupBox):
     def _refresh_model(self) -> None:
         lifecycle = getattr(self._application, "project_lifecycle", None)
         context = getattr(lifecycle, "context", None)
-        if self._application is None or self._ct_id is None or context is None:
+        if (
+            self._application is None
+            or self._ct_id is None
+            or context is None
+            or self._target_scope is None
+            or active_project_document_scope(self._application) != self._target_scope
+        ):
             self._model = None
             self._set_enabled(False)
-            self._revision.setText("No active project / model")
+            self._revision.setText("No current project/document target")
             return
         models = self._application.ct_transient_model_service.models
         self._model = next((item for item in models if item.ct_id == self._ct_id), None)
