@@ -491,3 +491,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - `ControlInspector.enter_control_interlock_mode()` now captures both the semantic component ID and `component_instance_id` from the same current Control read-model snapshot. Missing selections clear both identities rather than retaining the previous component's incarnation.
 - This closes a mode-transition gap where interlock creation/removal called the authoritative selected-component resolver without the interlock-mode entry path refreshing its incarnation identity. Switching from one component to another could therefore block valid operations or carry stale selection state.
 - Added source regressions for first-entry identity capture, switching between component families, and clearing identity for a missing component. Static source only; tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were not run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+
+### CTL-06 — fail-closed interlock-mode selection provenance (2026-12-23)
+- Refined the interlock-mode correction: the Inspector no longer adopts the current incarnation from a semantic component ID alone. The mode now requires the exact incarnation captured by the canvas interaction and clears selection if the component is missing or the identity is absent/stale.
+- `ControlWorkspace` forwards `LadderInteraction.selected_component_instance_id` alongside the semantic ID. This prevents a delayed mode-entry action from silently rebinding a stale canvas selection to a replacement component that reused the same semantic ID.
+- Added source regression for stale canvas incarnation rejection. Static source only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
