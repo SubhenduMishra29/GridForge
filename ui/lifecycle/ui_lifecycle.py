@@ -100,64 +100,32 @@ class UILifecycle:
         return self._phase
 
     def close(self) -> UILifecyclePhase:
-        """Retry unfinished teardown stages and close only after all succeed."""
+        """Run teardown in dependency order and retry only the failed stage."""
         if self._phase is UILifecyclePhase.CLOSED:
             return self._phase
-        if self._phase is UILifecyclePhase.NEW:
-            self._document_close_pending = False
-            self._workspace_teardown_complete = True
-            self._cleanup_complete = True
-            self._phase = UILifecyclePhase.CLOSED
-            return self._phase
 
-        errors: list[BaseException] = []
-        if self._document_close_pending and self._document_close is not None:
-            try:
-                self._document_close()
-            except BaseException:
-                # Document close is a prerequisite for workspace teardown.
-                # Preserve the active workspace and presentation so a later
-                # close() call can retry the document boundary first.
-                self._phase = UILifecyclePhase.CLOSING
-                raise
-            else:
-                self._document_close_pending = False
-
+        # Closing a partially bootstrapped shell still has to release any
+        # workspace/presentation owners whose callbacks were already composed.
         self._phase = UILifecyclePhase.CLOSING
+
+        if self._document_close_pending and self._document_close is not None:
+            # Document close is a prerequisite for workspace teardown. If it
+            # fails, retain every later stage for a subsequent close() retry.
+            self._document_close()
+            self._document_close_pending = False
+
         if not self._workspace_teardown_complete and self._workspace_teardown is not None:
-            try:
-                self._workspace_teardown()
-            except BaseException as exc:
-                errors.append(exc)
-            else:
-                self._workspace_teardown_complete = True
+            # Presentation cleanup may unregister editors whose deactivation is
+            # owned by WorkspaceController.close(); never run it after a failed
+            # workspace teardown.
+            self._workspace_teardown()
+            self._workspace_teardown_complete = True
 
         if not self._cleanup_complete and self._cleanup is not None:
-            try:
-                self._cleanup()
-            except BaseException as exc:
-                errors.append(exc)
-            else:
-                self._cleanup_complete = True
+            self._cleanup()
+            self._cleanup_complete = True
 
-        if (
-            not self._document_close_pending
-            and self._workspace_teardown_complete
-            and self._cleanup_complete
-        ):
-            self._phase = UILifecyclePhase.CLOSED
-
-        if errors:
-            first_error = errors[0]
-            for additional_error in errors[1:]:
-                try:
-                    first_error.add_note(
-                        "Additional UI lifecycle teardown failure: "
-                        f"{type(additional_error).__name__}: {additional_error}"
-                    )
-                except (AttributeError, TypeError):
-                    pass
-            raise first_error
+        self._phase = UILifecyclePhase.CLOSED
         return self._phase
 
     def _advance(self, phase: UILifecyclePhase) -> None:
