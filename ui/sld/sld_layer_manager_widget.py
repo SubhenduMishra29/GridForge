@@ -53,20 +53,34 @@ class SLDLayerManagerWidget(QWidget):
                 ) from exc
             raise
         self.setObjectName("SLDLayerManager")
+        self.setAccessibleName("SLD layer manager")
+        self.setAccessibleDescription("Manage SLD presentation layers, their order, visibility, lock state and opacity through the SLD controller.")
         self._layers: tuple = ()
 
         root = QVBoxLayout(self)
         self._list = QListWidget(self)
         self._list.setObjectName("SLDLayerList")
+        self._list.setAccessibleName("SLD presentation layers")
+        self._list.setAccessibleDescription("Select a presentation layer to inspect or change its name, visibility, lock state and opacity.")
+        self._list.setFocusPolicy(Qt.StrongFocus)
         root.addWidget(self._list)
 
         self._name = QLineEdit(self)
         self._name.setObjectName("SLDLayerName")
+        self._name.setAccessibleName("Layer name")
+        self._name.setAccessibleDescription("Enter the display name for the selected SLD presentation layer.")
+        self._name.setFocusPolicy(Qt.StrongFocus)
         self._name.setPlaceholderText("Layer name")
         root.addWidget(self._name)
 
         self._visible = QCheckBox("Visible", self)
+        self._visible.setAccessibleName("Layer visibility")
+        self._visible.setAccessibleDescription("Show or hide the selected SLD presentation layer.")
+        self._visible.setFocusPolicy(Qt.StrongFocus)
         self._locked = QCheckBox("Locked", self)
+        self._locked.setAccessibleName("Layer edit lock")
+        self._locked.setAccessibleDescription("Prevent or allow editing of objects on the selected presentation layer.")
+        self._locked.setFocusPolicy(Qt.StrongFocus)
         checks = QHBoxLayout()
         checks.addWidget(self._visible)
         checks.addWidget(self._locked)
@@ -74,6 +88,9 @@ class SLDLayerManagerWidget(QWidget):
 
         self._opacity = QDoubleSpinBox(self)
         self._opacity.setObjectName("SLDLayerOpacity")
+        self._opacity.setAccessibleName("Layer opacity")
+        self._opacity.setAccessibleDescription("Set the selected presentation layer opacity from fully transparent to fully opaque.")
+        self._opacity.setFocusPolicy(Qt.StrongFocus)
         self._opacity.setRange(0.0, 1.0)
         self._opacity.setDecimals(2)
         self._opacity.setSingleStep(0.05)
@@ -86,12 +103,23 @@ class SLDLayerManagerWidget(QWidget):
         self._delete = QPushButton("Delete", self)
         self._up = QPushButton("Up", self)
         self._down = QPushButton("Down", self)
-        for button in (self._add, self._rename, self._delete, self._up, self._down):
+        for button, name, description in (
+            (self._add, "Add SLD layer", "Create a new presentation layer through the SLD controller."),
+            (self._rename, "Rename SLD layer", "Rename the selected presentation layer."),
+            (self._delete, "Delete SLD layer", "Delete the selected presentation layer using the controller's layer policy."),
+            (self._up, "Move SLD layer up", "Move the selected presentation layer earlier in drawing order."),
+            (self._down, "Move SLD layer down", "Move the selected presentation layer later in drawing order."),
+        ):
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(description)
+            button.setFocusPolicy(Qt.StrongFocus)
             actions.addWidget(button)
         root.addLayout(actions)
 
         self._status = QLabel(self)
         self._status.setObjectName("SLDLayerStatus")
+        self._status.setAccessibleName("SLD layer manager status")
+        self._status.setAccessibleDescription("Reports layer creation, editing, deletion and validation feedback.")
         root.addWidget(self._status)
 
         self._list.currentRowChanged.connect(self._selection_changed)
