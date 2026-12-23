@@ -44,6 +44,11 @@ class SLDEditor(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self.setAccessibleName("Single-line diagram engineering editor")
+        self.setAccessibleDescription(
+            "Electrical single-line diagram authoring surface. Use the canvas tools to select, place, "
+            "connect and inspect equipment; configure snapping and panel visibility from the editor header."
+        )
         if not isinstance(canvas, QWidget):
             raise TypeError("canvas must be QWidget.")
 
@@ -58,6 +63,12 @@ class SLDEditor(QWidget):
 
 
         self._canvas_surface = canvas
+        canvas.setAccessibleName("Electrical single-line diagram canvas")
+        canvas.setAccessibleDescription(
+            "Interactive electrical network diagram. Use the active SLD tool and keyboard shortcuts "
+            "to select equipment, create connections and inspect electrical objects."
+        )
+        canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         # These are user-level presentation preferences, deliberately kept
         # outside project data, Application revisions and Core engineering state.
         self._canvas_preferences = QSettings("GridForge", "GridForge")
@@ -66,6 +77,8 @@ class SLDEditor(QWidget):
         self._snap_tolerance_combo = QComboBox(header)
         self._snap_tolerance_combo.setObjectName("SLDSnapTolerance")
         self._snap_tolerance_combo.setAccessibleName("Electrical snap sensitivity")
+        self._snap_tolerance_combo.setAccessibleDescription("Set the electrical object and endpoint snap sensitivity in scene units.")
+        self._snap_tolerance_combo.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._snap_tolerance_combo.setToolTip("Electrical endpoint/object snap radius in scene units.")
         for value in (5.0, 10.0, 15.0, 20.0):
             self._snap_tolerance_combo.addItem(f"Snap {value:g}", value)
@@ -75,6 +88,8 @@ class SLDEditor(QWidget):
         self._endpoint_snap_radius_combo = QComboBox(header)
         self._endpoint_snap_radius_combo.setObjectName("SLDEndpointSnapRadius")
         self._endpoint_snap_radius_combo.setAccessibleName("Electrical endpoint snap radius")
+        self._endpoint_snap_radius_combo.setAccessibleDescription("Set the terminal and Bus attachment acquisition radius in device-independent pixels.")
+        self._endpoint_snap_radius_combo.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._endpoint_snap_radius_combo.setToolTip(
             "Wire terminal and bus attachment acquisition radius in device-independent pixels (DIP)."
         )
@@ -88,6 +103,8 @@ class SLDEditor(QWidget):
         self._terminal_visibility_combo = QComboBox(header)
         self._terminal_visibility_combo.setObjectName("SLDTerminalVisibility")
         self._terminal_visibility_combo.setAccessibleName("Terminal marker visibility")
+        self._terminal_visibility_combo.setAccessibleDescription("Choose when electrical terminal markers are visible.")
+        self._terminal_visibility_combo.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._terminal_visibility_combo.setToolTip(
             "Show electrical terminal markers always, on equipment hover, or hide idle markers. "
             "Wire source/target feedback and selected terminals remain visible."
@@ -112,6 +129,8 @@ class SLDEditor(QWidget):
             button.setText(label)
             button.setObjectName(f"SLDControl_{key}")
             button.setAccessibleName(label)
+            button.setAccessibleDescription(f"{tooltip} Keyboard shortcut: {shortcut}.")
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setToolTip(f"{tooltip} Shortcut: {shortcut}")
             button.setCheckable(True)
             button.setAutoRaise(True)
@@ -148,6 +167,8 @@ class SLDEditor(QWidget):
             button = QToolButton(header)
             button.setText(label)
             button.setAccessibleName(f"Toggle {label} panel")
+            button.setAccessibleDescription(f"Show or hide the SLD {label.lower()} region.")
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setCheckable(True)
             button.setAutoRaise(True)
             button.setToolTip(f"Show/hide {label.lower()}.")
@@ -160,6 +181,8 @@ class SLDEditor(QWidget):
         self._restore_button = QToolButton(header)
         self._restore_button.setText("Restore")
         self._restore_button.setAccessibleName("Restore SLD workspace panels")
+        self._restore_button.setAccessibleDescription("Restore the normal multi-region SLD editor layout.")
+        self._restore_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._restore_button.setAutoRaise(True)
         self._restore_button.setToolTip("Restore the SLD workspace panels.")
         self._restore_button.clicked.connect(lambda: self.set_presentation_maximized(False))
