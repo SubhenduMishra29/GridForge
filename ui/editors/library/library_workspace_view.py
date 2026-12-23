@@ -232,11 +232,11 @@ class LibraryWorkspaceView(QWidget):
                         # a custom bus may register and then raise.
                         self._subscriptions.append((event_type, self._event_callback))
                         subscribe(event_type, self._event_callback)
-                except Exception as subscribe_error:
+                except BaseException as subscribe_error:
                     try:
                         self._dispose_event_subscriptions()
-                    except Exception as cleanup_error:
-                        raise ExceptionGroup(
+                    except BaseException as cleanup_error:
+                        raise BaseExceptionGroup(
                             "Library event subscription failed and rollback remains pending.",
                             [subscribe_error, cleanup_error],
                         ) from subscribe_error
@@ -856,16 +856,18 @@ class LibraryWorkspaceView(QWidget):
         unsubscribe = getattr(self._event_bus, "unsubscribe", None)
         if self._subscriptions and not callable(unsubscribe):
             raise RuntimeError("Library Application event subscriptions cannot be released.")
-        failures: list[Exception] = []
+        failures: list[BaseException] = []
         for event_type, callback in tuple(reversed(self._subscriptions)):
             try:
                 unsubscribe(event_type, callback)
-            except Exception as exc:
+            except BaseException as exc:
+                # Continue releasing independent subscriptions. Retain only
+                # failed pairs so a later dispose() retries the exact remainder.
                 failures.append(exc)
             else:
                 self._subscriptions.remove((event_type, callback))
         if failures:
-            raise ExceptionGroup(
+            raise BaseExceptionGroup(
                 "Library Application event subscriptions remain pending disposal.",
                 failures,
             )
@@ -875,7 +877,9 @@ class LibraryWorkspaceView(QWidget):
         # owner calls dispose() first and retains the widget if retry is needed.
         try:
             self.dispose()
-        except Exception:
+        except BaseException:
+            # QObject destruction is a last-resort safety net; explicit owner
+            # teardown is responsible for retaining and retrying failed cleanup.
             return
 
     def activate_tab(self, tab_id: str) -> None:
