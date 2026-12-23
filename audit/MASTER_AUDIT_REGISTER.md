@@ -2071,3 +2071,14 @@ The four source corrections from Panda #1970 were independently confirmed alread
 **Register integrity:** 129 unique Master IDs, zero duplicates, highest GF-MASTER-0129. GF-MASTER-0122 remains absent and is not backfilled. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
 
 **Verification boundary:** current #1696 source presence was confirmed by static fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 acceptance remains deferred.
+
+
+## 2026-12-23 — GF-MASTER-0130: retryable UI lifecycle shutdown
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static review found that `UILifecycle.close()` marked the lifecycle `CLOSED` even when document close, workspace teardown or presentation cleanup callbacks failed. This made subsequent cleanup-queue retries ineffective because later calls returned immediately.
+
+Correction: track completion independently for document close, workspace teardown and presentation cleanup. Successful stages are not repeated; failed stages remain pending and are retried on a later `close()`. The lifecycle reaches `CLOSED` only when every required stage succeeds.
+
+Regression source: `tests/ui/lifecycle/test_ui_lifecycle_retryable_close.py` covers document-close retry without repeating successful later stages, workspace-teardown retry, cleanup continuation after workspace failure, and idempotent close before startup.
+
+**Verification:** source and test fetch-back only. Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed. SH-12 remains PARTIAL: timer ownership, subscription teardown, stale selection and project-scoped service disposal still require broader lifecycle audit and acceptance.
