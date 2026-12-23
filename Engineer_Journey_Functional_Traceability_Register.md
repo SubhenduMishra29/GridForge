@@ -3538,3 +3538,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Project Explorer now lists all registered project documents, not only the active document, and retains each row's project ID and activation generation.
 - Selecting a document row invokes the shared composition-root document activation callback. The callback checks the originating project activation and commits through ProjectWorkspaceApplicationAdapter; missing or stale provenance fails closed.
 - Equipment selection remains in the SLD NODE domain. Source-only; visual document switching and keyboard/screen-reader acceptance remain pending.
+
+
+### SH-07 — Element List document-qualified navigation (2026-12-23)
+- Element List equipment rows are qualified by active document ID, project ID and activation generation. Row activation calls the shared canonical document activator before selecting the unique equipment identity in the SLD NODE domain.
+- Incomplete/stale provenance or failed document activation fails closed and leaves selection unchanged. Runtime and keyboard acceptance remain pending.
