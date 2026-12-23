@@ -443,3 +443,10 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The Control Inspector already resolves the current read model and supplies the selected component UUID; this change closes the remaining optional-command/service bypass without changing the UI flow.
 - Updated compatible/incompatible replacement regressions to provide the current UUID; added source regressions for command-construction omission and direct Application-service omission.
 - Static source contribution only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); acceptance and the broader duplicate/fork, persistence, undo/redo and component-family journeys remain outstanding.
+
+
+### CTL-06 — require incarnation identity for component removal (2026-12-23)
+- Tightened `RemoveControlComponent`: the expected component incarnation UUID is mandatory and UUID-normalized into the immutable command payload.
+- `ControlApplicationService.remove_component()` now rejects a missing expected incarnation before removing the component and continues to reject stale mismatches. The existing LadderInteraction already resolves the UUID from the current canvas projection and supplies it.
+- Added command-construction and Application-service regressions for omitted and stale identities; updated the Ladder removal journey source to assert that the projected UUID is forwarded.
+- This closes the optional-identity bypass on deletion alongside the update-command fence in this contribution. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); broader lifecycle, undo/redo and save/reopen acceptance remains outstanding. No tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were run.
