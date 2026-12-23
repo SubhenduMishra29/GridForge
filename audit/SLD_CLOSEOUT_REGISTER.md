@@ -265,3 +265,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added source-level Application acceptance coverage for a three-CT series chain, including a CT terminal selected at the second connection endpoint and a CT-to-CT segment with both ends instrument-owned.
 - Added expected insertion provenance for CT-1/CT-2/CT-3 nodes and all final replacement wires; added three-step undo/redo checks.
 - Not closed: save/reopen identity, full P1/P2 × endpoint-orientation matrix, and failure-injection coverage across every child command. No tests executed.
+
+
+### SLD-14/15 — save/reopen identity coverage (2026-12-23)
+- Three-CT series insertion acceptance now includes Application save and reopen using the canonical ProjectPersistenceService.
+- Added post-reload assertions for project/equipment identity, active replacement wires, SLD projection identities, and CT/wire insertion lineage provenance.
+- Not closed: full P1/P2 endpoint-orientation matrix, exhaustive child-command failure injection, and execution of acceptance checks (not run under source-only instruction).
