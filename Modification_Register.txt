@@ -23441,3 +23441,30 @@ Parents: feature head fca94de04a2db0aad5f2010ac6849c7df1717219; main head a700b8
 
 [2026-12-23 — LIB-05B active-project resolution fence]
 - `ReportsWorkspaceView.result_for_execution()` now validates live source records against the active project ID and activation generation, and validates archived records against active project ID while preserving historical activation generation. Catalog double-click re-resolves before navigation and refreshes on stale/foreign identities; the same resolver is used by single-record export.
+
+
+======================================================================
+
+GridForge V2 — Shared workbench canonical editor identity routing
+Date: 2026-12-23
+Branch: fix/unified-editor-alias-routing
+Base: #1696 head b92edc49ba0b59ffccf132d11fc7d10c0cdb5149
+
+- `ui/control/control_surface_host.py`: introduced one canonical editor alias table and resolver used by activation, region visibility reads/writes/toggles, region widget injection and required-region validation.
+- Aligned the `reports` alias with `study-editor` across every region API. Reports remains a navigation/presentation alias of the existing Study editor; Study Cases and immutable result projections retain one owner.
+- Removed five duplicated alias dictionaries and the separate activation alias dictionary. Unknown canonical editor IDs continue to pass through to the editor host; blank/non-string identifiers fail explicitly.
+- Updated the Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register with the source-only correction and remaining acceptance boundary.
+- Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains open; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Workspace preference persistence inventory correction
+Date: 2026-12-23
+Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8
+
+- Reconciled stale WB-009 register status against current source. WorkspacePreferenceStore is QSettings-backed and schema-validates per-workspace region visibility and splitter sizes/proportions. WorkspaceController captures and persists preferences on workspace transitions and preference/visibility changes, restores on activation, and resets incompatible preferences. main.py creates and injects the store.
+- Reclassified WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; interactive restore across workspace/application restart, cross-window/display sizing, complete region coverage and reset acceptance remain open.
+- Refreshed WB-010 source evidence for the SH-10 keyboard/accessibility foundation; full keyboard-only and screen-reader acceptance remains open.
+- Updated Workbench Facility Register, Workbench Remaining Task Register, Engineer Journey Functional Traceability Register.
+- Static source review/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
