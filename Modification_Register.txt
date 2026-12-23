@@ -23381,6 +23381,6 @@ Branch: fix/plugin-lifecycle-main-reconciliation
 Base: #1696 head b82616546107bd7a7a4fe036b20d1c7d1fcb7d44
 
 - `ui/plugins/plugin_manager.py`: selectively port main-side PR #1938 observer isolation diagnostics and PR #1946 dependency/cleanup semantics.
-- Keep `PluginStateStore.cleanup_pending` as the sole pending-cleanup authority already established on the #1696 branch; do not add main's parallel manager-owned pending set. Add whole-dependency-order cleanup preflight before load/initialize; definition-disabled and dependency-enabled checks before enable; active-dependant preflight before disable; retry pending compensation before disable/unload; and sanitized event-sink error reporting while retaining the branch's observer-failure compatibility surface.
+- Keep `PluginStateStore.cleanup_pending` as the sole pending-cleanup authority already established on the #1696 branch; do not add main's parallel manager-owned pending set. Add whole-dependency-order cleanup preflight before load/initialize; definition-disabled and dependency-enabled/pending-cleanup checks before enable; active-dependant preflight before disable; retry pending compensation before disable/unload; and sanitized event-sink error reporting while retaining the branch's observer-failure compatibility surface.
 - Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Modification_Register.txt.
 - No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft; no issue closed.
