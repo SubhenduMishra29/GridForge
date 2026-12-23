@@ -350,26 +350,37 @@ class ReportsWorkspaceView(QWidget):
         ))
         catalog_filters = QHBoxLayout()
         self._catalog_search = QLineEdit(self._catalog_page)
+        self._catalog_search.setAccessibleName("Search Study execution catalog")
+        self._catalog_search.setAccessibleDescription(
+            "Search live and archived Study records by case, project, source revision, source record ID or provenance."
+        )
         self._catalog_search.setPlaceholderText("Search case, project, revision, execution or provenance…")
         self._catalog_source_filter = QComboBox(self._catalog_page)
         self._catalog_source_filter.addItem("All Sources", None)
         self._catalog_source_filter.addItem("Live", "LIVE")
         self._catalog_source_filter.addItem("Archive", "ARCHIVE")
+        self._catalog_source_filter.setAccessibleName("Execution source filter")
         self._catalog_evidence_filter = QComboBox(self._catalog_page)
         self._catalog_evidence_filter.addItem("All Evidence States", None)
         self._catalog_evidence_filter.addItem("Evidence Eligible", "ELIGIBLE")
         self._catalog_evidence_filter.addItem("Evidence Ineligible", "INELIGIBLE")
+        self._catalog_evidence_filter.setAccessibleName("Engineering evidence eligibility filter")
         self._catalog_integrity_filter = QComboBox(self._catalog_page)
         self._catalog_integrity_filter.addItem("All Integrity States", None)
         self._catalog_integrity_filter.addItem("Verified Archive", "VERIFIED")
         self._catalog_integrity_filter.addItem("Unverified Archive", "UNVERIFIED")
         self._catalog_integrity_filter.addItem("Invalid Archive", "INVALID")
+        self._catalog_integrity_filter.setAccessibleName("Archive integrity filter")
         for widget in (
             self._catalog_search, self._catalog_source_filter,
             self._catalog_evidence_filter, self._catalog_integrity_filter,
         ):
             catalog_filters.addWidget(widget)
         self._catalog_export_button = QPushButton("Export Selected Execution", self._catalog_page)
+        self._catalog_export_button.setAccessibleName("Export selected Study source record")
+        self._catalog_export_button.setAccessibleDescription(
+            "Export exactly the selected live result or archived record through the Application export service."
+        )
         self._catalog_export_button.setEnabled(False)
         self._catalog_export_button.clicked.connect(self._request_export)
         catalog_filters.addWidget(self._catalog_export_button)
@@ -381,10 +392,16 @@ class ReportsWorkspaceView(QWidget):
             "Freshness", "Archive Integrity", "Engineering Evidence",
             "Project ID", "Source Revision", "Source Record ID",
         ))
+        self._catalog_table.setAccessibleName("Live and archived Study execution catalog")
+        self._catalog_table.setAccessibleDescription(
+            "Each row identifies one live Study result or archived record. Status, freshness, archive integrity "
+            "and engineering evidence eligibility are separate. Press Enter or double-click to open the record."
+        )
+        self._catalog_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._catalog_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._catalog_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._catalog_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self._catalog_table.cellDoubleClicked.connect(self._open_catalog_execution)
+        self._catalog_table.itemActivated.connect(self._open_catalog_item)
         self._catalog_table.itemSelectionChanged.connect(self._update_catalog_export_enabled)
         self._catalog_search.textChanged.connect(self._apply_catalog_filters)
         self._catalog_source_filter.currentIndexChanged.connect(self._apply_catalog_filters)
@@ -557,6 +574,12 @@ class ReportsWorkspaceView(QWidget):
                 self._catalog_table.clearSelection()
                 self._catalog_table.setCurrentCell(-1, -1)
         self._update_catalog_export_enabled()
+
+    def _open_catalog_item(self, item: Any) -> None:
+        """Activate a catalog row by keyboard or pointer using the same navigation path."""
+        if item is None:
+            return
+        self._open_catalog_execution(item.row(), item.column())
 
     def _open_catalog_execution(self, row: int, _column: int) -> None:
         """Open the canonical live-result or archive detail view for the selected identity."""
@@ -1816,6 +1839,7 @@ class ReportsWorkspaceView(QWidget):
     def focus_execution_catalog(self) -> None:
         """Focus the unified live/archive execution inventory for Reports navigation."""
         self._tabs.setCurrentIndex(self._catalog_tab_index)
+        self._catalog_search.setFocus()
 
     def focus_result_filters(self) -> None:
         """Focus the existing presentation-only Study Case filter."""
