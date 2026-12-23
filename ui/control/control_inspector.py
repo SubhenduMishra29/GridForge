@@ -103,8 +103,48 @@ class ControlInspector(QWidget):
         self._remove_signal_binding_button = QPushButton("Remove Selected Signal Binding", self)
         self._remove_signal_binding_button.clicked.connect(lambda _checked=False: self._remove_signal_binding())
 
+        self.setAccessibleName("Control Inspector")
+        self.setAccessibleDescription(
+            "Inspect the selected Control component, edit its configuration, manage action "
+            "bindings and interlocks, map engineering signals, and locate physical wiring."
+        )
+        accessible_controls = (
+            (self._component_label, "Selected Control component", "Displays the selected component identity."),
+            (self._configuration_label, "Control configuration summary", "Displays the selected component configuration state."),
+            (self._rung_label, "Selected Control rung", "Displays the selected ladder rung identity."),
+            (self._mode_label, "Control Inspector mode", "Displays whether the Inspector is in an editable or read-only state."),
+            (self._apply, "Apply Control configuration", "Submits configuration changes through the Application command boundary."),
+            (self._outputs, "Control logic outputs", "Lists the selected component's projected logic outputs."),
+            (self._targets, "Control action targets", "Lists canonical action targets available to the selected component."),
+            (self._actions, "Control actions", "Lists actions available for the selected action target."),
+            (self._bind_button, "Create Control action binding", "Creates an action binding through the Application command boundary."),
+            (self._interlocks, "Control action interlocks", "Lists interlocks associated with the selected component."),
+            (self._interlock_button, "Create Control interlock", "Creates an interlock for the selected component."),
+            (self._remove_interlock_button, "Remove selected Control interlock", "Removes the selected interlock through the Application command boundary."),
+            (self._signal_sources, "Engineering signal sources", "Lists available project engineering signal sources."),
+            (self._signal_inputs, "Selected Control component inputs", "Lists signal inputs on the selected Control component."),
+            (self._signal_actions, "Control action and interlock destinations", "Lists valid action and interlock destinations for signal mapping."),
+            (self._remove_action_binding_button, "Remove selected action binding", "Removes the selected Control action binding."),
+            (self._update_action_binding_button, "Update selected action binding", "Updates the selected action binding from the current choices."),
+            (self._signal_bindings, "Project engineering signal bindings", "Lists persisted project signal-to-Control mappings."),
+            (self._add_signal_binding_button, "Add or update engineering signal binding", "Persists the selected engineering signal mapping."),
+            (self._remove_signal_binding_button, "Remove selected engineering signal binding", "Removes the selected project signal mapping."),
+            (self._signal_status, "Engineering signal mapping status", "Reports signal mapping validation and command outcomes."),
+            (self._wiring_provenance, "Selected component physical wiring provenance", "Lists authoritative instrumentation wiring provenance for this component."),
+            (self._locate_wiring_button, "Locate physical wiring in SLD", "Navigates to the exact physical wiring target when its provenance is current and unambiguous."),
+            (self._locate_wiring_status, "Physical wiring navigation status", "Reports whether the physical wiring target can be located."),
+        )
+        for widget, name, description in accessible_controls:
+            widget.setAccessibleName(name)
+            widget.setAccessibleDescription(description)
+            if isinstance(widget, (QListWidget, QPushButton)):
+                widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
         root = QVBoxLayout(self)
-        root.addWidget(QLabel("Control Inspector", self))
+        heading = QLabel("Control Inspector", self)
+        heading.setAccessibleName("Control Inspector heading")
+        heading.setAccessibleDescription("Inspector for the currently selected Control component.")
+        root.addWidget(heading)
         root.addWidget(self._component_label)
         root.addWidget(self._configuration_label)
         root.addWidget(self._rung_label)
@@ -394,6 +434,13 @@ class ControlInspector(QWidget):
 
             if value_type.startswith("enum:"):
                 editor = QComboBox(self)
+                editor.setAccessibleName(field_name.replace("_", " ").title())
+                editor.setAccessibleDescription(
+                    f"Control component configuration parameter {field_name}. "
+                    f"Allowed values: {', '.join(value_type.removeprefix('enum:').split('|'))}."
+                    + (" Required parameter." if required else " Optional parameter.")
+                )
+                editor.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                 choices = tuple(value_type.removeprefix("enum:").split("|"))
                 editor.addItems(choices)
                 if value is not None and str(value) in choices:
@@ -401,6 +448,12 @@ class ControlInspector(QWidget):
             else:
                 editor = QLineEdit("" if value is None else str(value), self)
                 editor.setObjectName(f"ControlConfiguration_{field_name}")
+                editor.setAccessibleName(field_name.replace("_", " ").title())
+                editor.setAccessibleDescription(
+                    f"Control component configuration parameter {field_name}; "
+                    f"data type {value_type}." + (" Required parameter." if required else " Optional parameter.")
+                )
+                editor.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                 editor.setPlaceholderText(field_name.replace("_", " ").title())
 
             self._configuration_fields[field_name] = (value_type, editor)
