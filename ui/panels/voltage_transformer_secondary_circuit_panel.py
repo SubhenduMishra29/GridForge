@@ -656,7 +656,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 widget.setAccessibleDescription(description)
                 widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             route_focus_controls.extend(
-                (carrier_selector, add_carrier, member_selector, move_up, move_down, remove_carrier)
+                (carrier_selector, add_carrier, member_selector, move_up, move_down, remove_carrier, route)
             )
             add_carrier.clicked.connect(
                 lambda _=False, route_key=key: self._append_route_carrier(route_key)
@@ -684,6 +684,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             route_layout.addWidget(route)
             feedback = QLabel("Route continuity will be checked against the active wiring inventory.", route_row)
             feedback.setObjectName("VoltageTransformerSecondary" + key.title() + "Continuity")
+            feedback.setAccessibleName(f"{label} route continuity status")
+            feedback.setAccessibleDescription(
+                "Displays route continuity feedback derived from the active authoritative wiring inventory."
+            )
             feedback.setWordWrap(True)
             route_layout.addWidget(feedback)
             self._route_feedback[key] = feedback
