@@ -1558,7 +1558,12 @@ class ControlWorkspace(QWidget):
 
     def _on_canonical_selection(self, selection_by_domain: object) -> None:
         """Project exact Control incarnation identities from shared selection."""
-        if not isinstance(selection_by_domain, dict):
+        if self._disposed or not isinstance(selection_by_domain, dict):
+            return
+        # Selection notifications can be queued across the project transition.
+        # The payload has no project identity, so reject it unless it still
+        # describes the SelectionManager's current snapshot.
+        if selection_by_domain != self._selection_manager.snapshot_selection():
             return
         component_selections = tuple(selection_by_domain.get("control.component", ()))
         connection_selections = tuple(selection_by_domain.get("control.connection", ()))
