@@ -135,8 +135,6 @@ class ProjectionState:
         return cls(object_id=object_id, display_type=display_type)
 
 
-__all__ = ["EngineeringParameterState", "ProjectionState"]
-
 def active_project_activation_scope(application: Any) -> tuple[str, int] | None:
     """Return the exact active Application project identity and activation generation."""
     lifecycle = getattr(application, "project_lifecycle", None)
@@ -194,3 +192,14 @@ def is_projection_target_current(application: Any, target: Any) -> bool:
 def is_project_activation_current(application: Any, expected: tuple[str, int] | None) -> bool:
     """Check a project-scoped editor session immediately before an Application mutation."""
     return expected is not None and expected == active_project_activation_scope(application)
+
+
+__all__ = [
+    "EngineeringParameterState",
+    "ProjectionState",
+    "active_project_activation_scope",
+    "active_project_document_scope",
+    "projection_target_scope",
+    "is_projection_target_current",
+    "is_project_activation_current",
+]
