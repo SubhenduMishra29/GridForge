@@ -23,7 +23,7 @@ class MessagesPanelWidget(QWidget):
         self._targeted_diagnostics: tuple[tuple[str, Any, str], ...] = ()
         self._selection_manager: Any | None = None
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
-        self._diagnostic_document_activator: Callable[[str], bool] | None = None
+        self._diagnostic_document_activator: Callable[[str, str, int], bool] | None = None
 
         self._list = QListWidget(self)
         self._list.setObjectName("MessagesEventsList")
@@ -98,7 +98,7 @@ class MessagesPanelWidget(QWidget):
         selection_manager: Any,
         locator: Callable[[Any, str], bool],
         *,
-        document_activator: Callable[[str], bool] | None = None,
+        document_activator: Callable[[str, str, int], bool] | None = None,
     ) -> None:
         if selection_manager is None or not callable(getattr(selection_manager, "select_single", None)):
             raise TypeError("selection_manager must provide select_single().")
