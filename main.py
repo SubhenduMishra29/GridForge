@@ -49,6 +49,7 @@ from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphic
 from ui.events.sld_update_coordinator import SLDUpdateCoordinator
 from ui.events.update_boundary import UIUpdateBoundary
 from ui.lifecycle import UILifecycle
+from ui.lifecycle.owned_timer_registry import OwnedTimerRegistry
 from ui.lifecycle.project_close_controller import ProjectCloseController
 from ui.main_window import MainWindow
 from ui.panels.panel_presentation_bridge import PanelPresentationBridge
@@ -130,6 +131,7 @@ def _run_cleanup_queue(
     *,
     key: str,
     operations: list[tuple[str, Cleanup]],
+    stop_on_error: bool = False,
 ) -> list[tuple[str, BaseException]]:
     """Attempt pending cleanup once, retaining failures for retry only."""
     completed_key = f"{key}_completed"
@@ -144,7 +146,7 @@ def _run_cleanup_queue(
 
     errors: list[tuple[str, BaseException]] = []
     remaining: list[tuple[str, Cleanup]] = []
-    for context, cleanup in pending:
+    for index, (context, cleanup) in enumerate(pending):
         try:
             cleanup()
         except BaseException as exc:
@@ -154,6 +156,9 @@ def _run_cleanup_queue(
                 pass
             errors.append((context, exc))
             remaining.append((context, cleanup))
+            if stop_on_error:
+                remaining.extend(pending[index + 1 :])
+                break
 
     if remaining:
         owner[key] = remaining
@@ -165,17 +170,27 @@ def _run_cleanup_queue(
 
 
 def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, BaseException]]:
+    operations: list[tuple[str, Cleanup]] = []
+    for registry_key in ("ui_timer_registry", "workspace_sync_retry_registry"):
+        registry = resources.get(registry_key)
+        stop_all = getattr(registry, "stop_all", None)
+        if callable(stop_all):
+            operations.append((f"{registry_key}.stop_all", stop_all))
+
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
-        # Preserve document/workspace dependencies when an ordered lifecycle
-        # stage fails. The caller retains resources and retries this function.
-        try:
-            ui_lifecycle.close()
-        except BaseException as exc:
-            return [("UILifecycle.close", exc)]
+        # UILifecycle is the sole owner of WorkspaceController.close through
+        # its workspace_teardown callback; stop here on failure and retain the
+        # remaining cleanup operations for a later retry.
+        operations.append(("UILifecycle.close", ui_lifecycle.close))
+    else:
+        adapter = resources.get("project_workspace_adapter")
+        if isinstance(adapter, ProjectWorkspaceApplicationAdapter):
+            operations.append(("ProjectWorkspaceApplicationAdapter.close_project", adapter.close_project))
+        if isinstance(workspace_controller, WorkspaceController):
+            operations.append(("WorkspaceController.close", workspace_controller.close))
 
-    operations: list[tuple[str, Cleanup]] = []
     ui_update_boundary = resources.get("ui_update_boundary")
     if isinstance(ui_update_boundary, UIUpdateBoundary):
         operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
@@ -187,13 +202,6 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         workspace = resources.get(key)
         if isinstance(workspace, workspace_type):
             operations.append((f"{key}.dispose", workspace.dispose))
-
-    if not isinstance(ui_lifecycle, UILifecycle):
-        adapter = resources.get("project_workspace_adapter")
-        if isinstance(adapter, ProjectWorkspaceApplicationAdapter):
-            operations.append(("ProjectWorkspaceApplicationAdapter.close_project", adapter.close_project))
-        if isinstance(workspace_controller, WorkspaceController):
-            operations.append(("WorkspaceController.close", workspace_controller.close))
 
     canvas_composition = resources.get("canvas_composition")
     if isinstance(canvas_composition, CanvasComposition):
@@ -225,6 +233,7 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         resources,
         key="_gridforge_startup_cleanup_pending",
         operations=operations,
+        stop_on_error=True,
     )
     logger = logging.getLogger(__name__)
     for context, error in errors:
@@ -255,17 +264,19 @@ def _shutdown_components(
     cleanup_state: dict[str, object] | None = None,
 ) -> None:
     owner = cleanup_state if cleanup_state is not None else {}
+    operations: list[tuple[str, Cleanup]] = []
+    for registry_key in ("ui_timer_registry", "workspace_sync_retry_registry"):
+        registry = owner.get(registry_key)
+        stop_all = getattr(registry, "stop_all", None)
+        if callable(stop_all):
+            operations.append((f"{registry_key}.stop_all", stop_all))
 
     # UILifecycle owns document close, workspace teardown and editor cleanup.
-    # Complete that dependency-ordered sequence before disposing observers or
-    # workspace services that a failed lifecycle stage may need on retry.
-    # Do not enqueue WorkspaceController.close separately: it is already the
-    # UILifecycle workspace_teardown callback.
-    ui_lifecycle.close()
-
-    operations: list[tuple[str, Cleanup]] = [
-        ("UIUpdateBoundary.dispose", ui_update_boundary.dispose),
-    ]
+    # It must succeed before dependent workspace services are disposed.
+    # WorkspaceController.close is not queued separately because it is already
+    # the UILifecycle workspace_teardown callback.
+    operations.append(("UILifecycle.close", ui_lifecycle.close))
+    operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
     _append_owned_subscription_cleanup(operations, owner)
     if control_workspace is not None:
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
@@ -288,6 +299,7 @@ def _shutdown_components(
         owner,
         key="_gridforge_shutdown_cleanup_pending",
         operations=operations,
+        stop_on_error=True,
     )
     if errors:
         raise BaseExceptionGroup(
@@ -309,6 +321,10 @@ def _build_application_impl(
         not isinstance(staging_project_id, str) or not staging_project_id.strip()
     ):
         raise ValueError("staging_project_id must be a non-empty string or None.")
+    ui_timer_registry = resources.setdefault("ui_timer_registry", OwnedTimerRegistry())
+    workspace_sync_retry_registry = resources.setdefault(
+        "workspace_sync_retry_registry", OwnedTimerRegistry()
+    )
     app = QApplication.instance()
     if app is None: app = QApplication(sys.argv)
     branding = BrandingService()
@@ -966,6 +982,7 @@ def _build_application_impl(
 
     commit_poll_timer = QTimer(window)
     commit_poll_timer.setInterval(16)
+    ui_timer_registry.register(commit_poll_timer)
 
     def _show_commit_error(error: BaseException) -> None:
         if isinstance(error, ExecutionError):
@@ -2200,6 +2217,7 @@ def _build_application_impl(
     # lifecycle state and is invalidated by any newer workspace event.
     workspace_sync_generation = 0
     workspace_sync_failures: dict[str, str] = {}
+    workspace_sync_retry_timers: list[QTimer] = []
     workspace_sync_max_retries = 3
     workspace_sync_retry_delays_ms = (250, 1000, 3000)
 
@@ -2348,12 +2366,76 @@ def _build_application_impl(
             # projections from the latest adapter state; never replay commands.
             _run_workspace_sync(retry_change, generation, retry_number + 1)
 
-        QTimer.singleShot(delay, retry_from_authoritative_state)
+        retry_timer = QTimer(window)
+        retry_timer.setSingleShot(True)
+        retry_timer.setInterval(delay)
+        workspace_sync_retry_timers.append(retry_timer)
+        ui_timer_registry.register(retry_timer)
+        workspace_sync_retry_registry.register(retry_timer)
+
+        def _run_scheduled_retry() -> None:
+            if retry_timer in workspace_sync_retry_timers:
+                workspace_sync_retry_timers.remove(retry_timer)
+            ui_timer_registry.discard(retry_timer)
+            workspace_sync_retry_registry.discard(retry_timer)
+            retry_timer.deleteLater()
+            retry_from_authoritative_state()
+
+        retry_timer.timeout.connect(_run_scheduled_retry)
+        retry_timer.start()
+
+    initial_workspace_state = project_workspace_adapter.state
+    _selection_scope = {
+        "project_id": (
+            initial_workspace_state.project.project_id
+            if initial_workspace_state.project is not None
+            else None
+        ),
+        "document_id": (
+            initial_workspace_state.document.document_id
+            if initial_workspace_state.document is not None
+            else None
+        ),
+    }
 
     def handle_project_workspace_changed(change: ProjectWorkspaceChanged) -> None:
         nonlocal workspace_sync_generation
         workspace_sync_generation += 1
         generation = workspace_sync_generation
+        next_project_id = (
+            change.state.project.project_id
+            if change.state.project is not None
+            else None
+        )
+        next_document_id = (
+            change.state.document.document_id
+            if change.state.document is not None
+            else None
+        )
+        # Selection identities are scoped to the active project/document.
+        # Clear them only after a committed scope change; rollback events that
+        # restore the same scope retain the user's prior selection.
+        if (
+            next_project_id != _selection_scope["project_id"]
+            or next_document_id != _selection_scope["document_id"]
+        ):
+            canvas_composition.selection_manager.clear()
+            _selection_scope["project_id"] = next_project_id
+            _selection_scope["document_id"] = next_document_id
+        # A newer committed workspace transition invalidates and cancels
+        # every delayed projection retry from the previous transition.
+        for retry_timer in tuple(workspace_sync_retry_timers):
+            try:
+                retry_timer.stop()
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "Failed to stop an obsolete workspace projection retry timer."
+                )
+                continue
+            workspace_sync_retry_registry.discard(retry_timer)
+            ui_timer_registry.discard(retry_timer)
+            retry_timer.deleteLater()
+            workspace_sync_retry_timers.remove(retry_timer)
         workspace_sync_failures.clear()
         _publish_workspace_sync_health()
         _run_workspace_sync(change, generation, 0)

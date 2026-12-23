@@ -23829,26 +23829,15 @@ Date: 2026-12-23
 
 [2026-12-23] SH-10 diagnostic focus restoration and stale-target feedback — `ui/panels/messages_panel.py`: added a keyboard-focusable, accessible navigation-feedback label; stale/missing/ambiguous target failures now expose the exact reason, retain the event message and return focus to the feedback. Successful navigation leaves focus in the destination workspace. `ui/control/control_inspector.py`: focus the exact matched signal source list, or the selected mapping list when the source projection is unavailable/non-unique. `ui/protection/protection_workspace.py`: return focus to the Protection canvas after successful project-scoped diagnostic selection. No alternate navigation or selection authority introduced. Static source and register fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run. SH-10 remains PARTIAL pending interactive acceptance.
 
-======================================================================
-GridForge V2 — canonical #1696 register reconciliation for Panda #1970 lifecycle corrections
-Date: 2026-12-23
-Disposition: metadata-only reconciliation; implementation already present on #1696
-Original Panda #1970 identifiers: GF-MASTER-0123, GF-MASTER-0124, GF-MASTER-0125, GF-MASTER-0126
-Canonical #1696 identifiers: GF-MASTER-0126, GF-MASTER-0127, GF-MASTER-0128, GF-MASTER-0129
+[2026-12-23] SH-12 dependency-ordered retryable shell shutdown — `ui/lifecycle/ui_lifecycle.py`: document close, workspace teardown and presentation cleanup now execute in dependency order; failed stages remain retryable and later owners are not disposed prematurely. `main.py::_shutdown_components()` and `_cleanup_startup_failure()`: execute UILifecycle before remaining composition cleanup; retain resources for retry when a lifecycle stage fails; remove duplicate WorkspaceController.close operations already owned by UILifecycle. Recorded as GF-MASTER-0132. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. SH-12 remains PARTIAL pending subscription ownership, stale-selection invalidation, project-scoped service disposal and acceptance.
 
-Corrections retained:
-- GF-MASTER-0126: DocumentManager.replace() preserves manager-owned dirty state for stable document identity.
-- GF-MASTER-0127: SLD DraftNetwork commit uses asynchronous Application completion, with semantic publication on the UI thread.
-- GF-MASTER-0128: WorkspaceRealizer.clear_realization() clears realization identity in finally when editor-host teardown fails.
-- GF-MASTER-0129: EngineeringEditorHost prepares candidate editor/context before outgoing editor teardown and visible-stack publication.
 
-Canonical ID ownership:
-- GF-MASTER-0123 remains Control diagnostic navigation.
-- GF-MASTER-0124 remains the CTL-11 cancellation architecture gap.
-- GF-MASTER-0125 remains inactive SLD presentation replacement.
-- The four Panda #1970 IDs are not reused; their meanings are retained under the new canonical IDs above.
+[2026-12-23] SH-12 composition-owned timer lifecycle — added `ui/lifecycle/owned_timer_registry.py` with retryable stop ownership; registered the DraftNetwork commit polling timer; replaced delayed workspace projection `QTimer.singleShot` calls with cancellable parented single-shot timers tracked by shell-wide and transition-scoped registries. New workspace transitions cancel obsolete retry timers while activation-generation fencing remains. `_run_cleanup_queue()` now supports stop-on-first-failure and preserves unattempted operations for retry; startup and normal shutdown use ordered cleanup. Recorded as GF-MASTER-0133. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. SH-12 remains PARTIAL pending subscriptions, stale selection, project-scoped service disposal and acceptance.
 
-Source and regression files were already present on the #1696 integration head and are not duplicated here. Registers were reconciled on a branch based on the exact #1696 head. Tests, imports, compilation, CI, startup, Qt runtime and GUI checks were not executed. SH-06 acceptance remains deferred.
-======================================================================
 
-[2026-12-23] Canonical SH-12 shell shutdown correction — GF-MASTER-0132: latest #1696 source now performs dependency-ordered UILifecycle.close() before remaining shell cleanup and removes duplicate WorkspaceController.close queue entries. Panda #1972 assigns GF-MASTER-0126 through GF-MASTER-0129 to distinct SH-06 lifecycle findings; GF-MASTER-0130/0131 remain reserved for timer/lifecycle work. Source fetch-back only; tests and runtime acceptance deferred.
+[2026-12-23] SH-12 stale selection invalidation — `main.py` tracks active project/document identity at the canonical ProjectWorkspaceChanged event boundary and clears the shared UI SelectionManager only when a committed project or active SLD document identity changes. Same-scope rollback events retain selection. This is transient UI state only and does not mutate Core or persisted engineering data. Recorded as GF-MASTER-0134. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. SH-12 remains PARTIAL pending project-scoped service disposal, complete subscription ownership and lifecycle acceptance.
+
+
+[2026-12-23] SH-12 project-scoped solver disposal — `Application._run_project_transition_locked()` now records a pending outgoing solver disposal obligation before closing `MultiPluginSolverOrchestrator`. Failed close/re-arm retains the obligation. Before any subsequent project activation, Application retries orchestrator close and only re-arms `SimulationSessionService` after all retained solver instances have been released; failed retry blocks activation. Recorded as GF-MASTER-0135. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. SH-12 remains PARTIAL pending audit of other project-scoped services/subscriptions and lifecycle acceptance.
+
+[2026-12-23] SH-06 Panda #1970 audit reconciliation — GF-MASTER-0126 through GF-MASTER-0129 record DocumentManager dirty-state preservation, SLD async completion, WorkspaceRealizer teardown identity clearing and EngineeringEditorHost candidate preparation. The corresponding source corrections/regression sources are already present on canonical #1696; this contribution reconciles audit IDs and provenance only. SH-06 remains PARTIAL; verification deferred.
