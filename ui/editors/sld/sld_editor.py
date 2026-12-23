@@ -191,10 +191,27 @@ class SLDEditor(QWidget):
         document_tabs_widget = document_tabs or SLDDocumentTabs(parent=self)
         document_tabs_region = EditorRegionFrame("SLD Documents", parent=self)
         document_tabs_region.set_widget(document_tabs_widget)
+        for widget in (header_content if False else None,):
+            pass
 
         header_content = QWidget(header)
         header_content.setLayout(header_layout)
         header.set_widget(header_content)
+        header_focus_sequence = (
+            self._snap_tolerance_combo,
+            self._endpoint_snap_radius_combo,
+            self._terminal_visibility_combo,
+            self._canvas_controls["grid_visible"],
+            self._canvas_controls["grid_snap"],
+            self._canvas_controls["object_snap"],
+            self._panel_buttons["tool_shelf"],
+            self._panel_buttons["explorer"],
+            self._panel_buttons["sidebar"],
+            self._panel_buttons["diagnostics"],
+            self._restore_button,
+        )
+        for previous, current in zip(header_focus_sequence, header_focus_sequence[1:]):
+            QWidget.setTabOrder(previous, current)
 
         if tool_shelf is None and icon_provider is None:
             _LOG.warning(
@@ -308,6 +325,12 @@ class SLDEditor(QWidget):
             "diagnostics": diagnostics_region,
             "status": status_region,
         }
+        document_tabs_widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        shelf.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        settings.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        for previous, current in ((self._restore_button, document_tabs_widget), (document_tabs_widget, shelf), (shelf, settings), (settings, canvas)):
+            QWidget.setTabOrder(previous, current)
         self._tool_shelf = shelf
         self._document_tabs = document_tabs_widget
         self._tool_settings = settings
