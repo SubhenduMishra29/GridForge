@@ -2020,6 +2020,8 @@ class ProtectionWorkspace(QWidget):
         self._explorer_tabs = QTabWidget(self)
         self._explorer_tabs.setAccessibleName("Protection explorer views")
         self._explorer_tabs.setAccessibleDescription("Switch between the relay inventory and the canonical ANSI function catalogue.")
+        self._explorer_tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._explorer_tabs.tabBar().setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._explorer_tabs.addTab(self._explorer, "Relays")
         self._function_catalog = ProtectionFunctionCatalogPanel(self)
         self._explorer_tabs.addTab(self._function_catalog, "ANSI Catalogue")
@@ -2027,6 +2029,8 @@ class ProtectionWorkspace(QWidget):
         self._inspector_tabs = QTabWidget(self)
         self._inspector_tabs.setAccessibleName("Protection inspector views")
         self._inspector_tabs.setAccessibleDescription("Switch between relay details, measurement bindings, TCC, analysis coverage and coordination study.")
+        self._inspector_tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._inspector_tabs.tabBar().setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._inspector_tabs.addTab(self._inspector, "Relay Details")
         self._binding_editor = ProtectionMeasurementBindingEditor(
             application=application, parent=self
@@ -2055,6 +2059,14 @@ class ProtectionWorkspace(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._canvas, 1)
+        self._canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._explorer.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._inspector.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._diagnostics.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._status.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        focus_sequence = (self._explorer_tabs, self._canvas, self._inspector_tabs, self._diagnostics, self._status)
+        for previous, current in zip(focus_sequence, focus_sequence[1:]):
+            QWidget.setTabOrder(previous, current)
         # Realize initial read models before establishing external signal and
         # event-bus subscriptions, so failed construction leaves no retained
         # workspace callbacks.
