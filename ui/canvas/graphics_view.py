@@ -791,11 +791,11 @@ class GraphicsView(QGraphicsView):
         kind_dialog.setModal(True)
         kind_dialog.setAccessibleName("Replace Simple Wire")
         kind_dialog.setAccessibleDescription("Choose whether the selected DraftNetwork Simple Wire will be replaced by a Line or Cable.")
+        kind_form = QFormLayout(kind_dialog)
+        kind_combo = QComboBox(kind_dialog)
         kind_combo.setAccessibleName("Replacement equipment type")
         kind_combo.setAccessibleDescription("Choose Line or Cable for the selected draft wire replacement.")
         kind_combo.setFocusPolicy(Qt.StrongFocus)
-        kind_form = QFormLayout(kind_dialog)
-        kind_combo = QComboBox(kind_dialog)
         kind_combo.addItem("Line", "line")
         kind_combo.addItem("Cable", "cable")
         kind_form.addRow("Replacement equipment", kind_combo)
@@ -1107,7 +1107,13 @@ class GraphicsView(QGraphicsView):
         dialog.setAccessibleName("PT/CVT primary connection configuration")
         dialog.setAccessibleDescription("Specify the PT or CVT primary conductor arrangement and exact conductor roles before insertion.")
         form = QFormLayout(dialog)
-        form.addRow(QLabel("Select the measured primary conductors. Phase-to-earth insertion is not yet available."))
+        instruction = QLabel("Select the measured primary conductors. Phase-to-earth insertion is not yet available.", dialog)
+        instruction.setAccessibleName("PT/CVT primary connection instructions")
+        instruction.setAccessibleDescription(
+            "Phase-to-phase and phase-to-neutral primary arrangements are supported by this insertion workflow; "
+            "phase-to-earth insertion is not available here."
+        )
+        form.addRow(instruction)
         arrangement = QComboBox(dialog)
         arrangement.setAccessibleName("Primary connection arrangement")
         arrangement.setAccessibleDescription("Select phase-to-phase or phase-to-neutral primary connection.")
