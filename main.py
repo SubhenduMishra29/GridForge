@@ -2745,6 +2745,9 @@ def _build_application_impl(
     bind_project_selection = getattr(project_panel, "bind_selection_manager", None)
     if callable(bind_project_selection):
         bind_project_selection(canvas_composition.selection_manager)
+    bind_project_document_navigation = getattr(project_panel, "bind_document_navigation", None)
+    if callable(bind_project_document_navigation):
+        bind_project_document_navigation(_activate_diagnostic_document)
     def _on_selection_changed(_selection_state: object) -> None:
         # Resolve the owning discipline from canonical selection domains. A
         # non-additive selection belongs to one domain group; mixed-domain
