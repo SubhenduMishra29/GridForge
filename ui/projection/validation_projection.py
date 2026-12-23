@@ -45,7 +45,7 @@ def _diagnostic_navigation_target(
     *,
     active_document_id: str | None,
     ambiguous_node_ids: frozenset[str] = frozenset(),
-) -> tuple[str, str] | None:
+) -> tuple[str, str, str] | None:
     """Return a target only for explicitly supported SLD identity contracts.
 
     ValidationIssue.element_id is not a single namespace: some SLD_NODE
@@ -71,9 +71,9 @@ def _diagnostic_navigation_target(
     if code in _SLD_NODE_IDENTITY_CODES and element_type == "SLD_NODE":
         if identity in ambiguous_node_ids:
             return None
-        return f"phase-domain:node:{identity}", "node"
+        return f"phase-domain:node:{identity}", "node", issue_document_id.strip()
     if code in _SLD_CONNECTION_IDENTITY_CODES and element_type == "SLD_CONNECTION":
-        return f"phase-domain:connection:{identity}", "connection"
+        return f"phase-domain:connection:{identity}", "connection", issue_document_id.strip()
     return None
 
 
@@ -199,7 +199,7 @@ class ValidationProjection:
             ):
                 self._clear_messages()
                 return
-        targets: list[tuple[int, str, str]] = []
+        targets: list[tuple[int, str, str, str]] = []
         if result is None:
             self._messages = ()
         else:
@@ -229,7 +229,7 @@ class ValidationProjection:
                     ambiguous_node_ids=ambiguous_node_ids,
                 )
                 if target is not None:
-                    targets.append((len(rows) - 1, target[0], target[1]))
+                    targets.append((len(rows) - 1, target[0], target[1], target[2]))
             self._messages = tuple(rows)
         if self._disposed or self._active_project_scope() != expected_scope:
             return
