@@ -3469,3 +3469,7 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 
 - Follow-up closure audit: each deferred cleanup callable captures its own exact `unsubscribe` method and observer through default arguments. This prevents late-bound local-variable capture from routing the two EngineeringContextStore releases through the ProjectWorkspaceAdapter. Static fetch-back only; runtime retry behavior remains unverified.
+
+### SH-06 — StatusPlugin partial-acquisition rollback (2026-12-23)
+- `StatusPlugin` now marks the project-workspace callback as an attempted subscription before adapter acquisition. Constructor/binding rollback therefore compensates a register-then-raise adapter and retains failed release state for retry. The canonical ApplicationEventBus handler already followed this acquire-after-ownership pattern.
+- Static source correction only; injected adapter register-then-raise and unsubscribe-retry acceptance remains unexecuted.
