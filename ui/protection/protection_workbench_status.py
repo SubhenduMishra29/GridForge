@@ -51,6 +51,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._diagnostic_navigation_router: Any | None = None
         self._diagnostic_sink: Any | None = None
         self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
+        self._summary.setAccessibleName("Protection diagnostic status")
         self._summary.setWordWrap(True)
         self._runtime_restore = QLabel("Saved timer state: not refreshed.", self)
         self._runtime_restore.setWordWrap(True)
