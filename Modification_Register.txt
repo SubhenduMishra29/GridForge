@@ -23740,3 +23740,15 @@ Date: 2026-12-23
 
 
 [2026-12-23] SH-07 Messages diagnostic provenance correction — `ui/panels/messages_panel.py`: `_navigate_diagnostic` now accepts only the complete five-part identity/domain/document/project/activation tuple, validates the fields, and requires the canonical document activator to succeed before resolving the SLD target. Legacy 2/3/4-part targets remain visible but non-navigable; tooltips identify their non-navigable status. Existing SLD-only domain allowlist retained. Cross-workspace routing remains open. Fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+======================================================================
+GridForge V2 — SH-07 shared cross-workspace diagnostic routing
+Date: 2026-12-23
+
+- Added `DiagnosticNavigationRouter` in `ui/projection/diagnostic_navigation.py`. It activates the owning SLD, Control or Protection workspace and checks exact project ID plus activation generation before and after route execution. Existing workspace resolvers and the canonical SelectionManager remain the only selection authorities.
+- `main.py` now composes the shared router and binds it to Messages, Control and Protection. Control execution diagnostics and Protection diagnostics are mirrored into both Messages surfaces with originating project activation. Messages routes SLD validation targets through exact document activation; Control and Protection targets route to their discipline-owned resolver and Inspector projection.
+- Control Messages targets retain the exact current diagnostic record, cycle project/activation identity and Control runtime generation. Navigation rejects stale cycles, stale runtime generations and records no longer present in the current report; successful navigation reuses the Application resolver and canonical Control selection/Inspector mapping.
+- Protection diagnostics now carry structured relay, element, ANSI function, dependency diagnostic and durable cycle identities. Dependency navigation re-reads the Application dependency registry and requires the exact diagnostic evidence to remain present. Durable outcome navigation re-reads the originating audit cycle and requires one exact element/function outcome under the same project activation.
+- Added accessible names/descriptions and strong keyboard focus for Protection diagnostics and the Control Locate action; Messages describes cross-workspace navigation. Messages, Control and Protection item activation shares the same route handler as pointer activation.
+- Fetch-back/source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Keyboard-only and screen-reader acceptance, and interactive SLD ↔ Control ↔ Protection ↔ Messages engineer journeys, remain deferred.
+- SH-07 disposition: SOURCE COMPLETE — ACCEPTANCE DEFERRED. Do not mark interactive acceptance complete until those journeys are exercised on the supported Qt runtime.
