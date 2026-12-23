@@ -104,7 +104,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] SLD-16 Complete PT/CVT phase-neutral-earth attachment and explicit primary/secondary conductor arrangements; do not infer grounding, neutral or impedance.
 - [ ] SLD-17 Complete PT/CVT shunt primary electrical projection and secondary instrumentation circuits.
 - [ ] SLD-18 Complete explicit grounding/bonding variants and earth/neutral return topology with declared terminals and impedances.
-- [ ] SLD-19 Complete phase-domain conductor graph projection for Simple Wire/Junction/terminal components; current Bus-level snapshot is insufficient to claim conductor-level continuity.
+- [ ] SLD-19 Complete phase-domain conductor graph projection for Simple Wire/Junction/terminal components; current Bus-level snapshot is insufficient to claim conductor-level continuity. **PARTIAL — SOURCE (2026-12-23):** committed Simple Wire segments and role-specific Junction nodes are now projected from exact endpoint identities; role ambiguity/mismatch fails closed. Regression source authored but unexecuted. In-service CT/PT/CVT primary projection and full solver/consumer acceptance remain open.
 - [ ] SLD-20 Complete CT/PT/CVT solver/sequence equivalents only from explicit commissioned parameters; retain fail-closed guards until supported.
 - [ ] SLD-21 Complete deletion dependencies, history/undo/redo and save/reopen for all instrument arrangements.
 - [ ] SLD-22 Complete multiple phases, reverse endpoint permutations and multi-device feeder combinations.
