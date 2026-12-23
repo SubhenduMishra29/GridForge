@@ -3545,6 +3545,12 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Incomplete/stale provenance or failed document activation fails closed and leaves selection unchanged. Runtime and keyboard acceptance remain pending.
 
 
+### SH-07 — document-qualified Inspector projection (2026-12-23)
+- `ProjectionState` now carries optional complete project ID, activation generation and document ID provenance. `SelectionProjectionCoordinator` attaches the exact active scope at the single PropertiesPanel publication boundary and rechecks scope before publishing.
+- Conflicting or incomplete scope cannot be published as a current Inspector target. This unifies provenance for all selection-derived target kinds without introducing a second selection authority.
+- Source-only. Interactive stale-target, document-switch, editing and accessibility acceptance remain outstanding.
+
+
 ### REP-02A — Application-owned Control report generation (2026-12-23)
 - Added core/application/report_document.py with a versioned immutable EngineeringReportDocument / ReportSection contract, explicit section availability and diagnostics, detached records, canonical JSON serialization and a Control-cycle report builder.
 - ControlCycleResult retains the input ProjectRevision captured by Application under the execution lock before evaluation/dispatch, plus an optional cycle UUID. The Application assigns the UUID when a cycle completes and exposes build_control_cycle_report() / export_control_cycle_report(); report generation rejects cycles from a different or stale project activation.
