@@ -1793,7 +1793,8 @@ class SelectTool(ToolBase):
         return True
 
     def _is_selected(self, object_id: Any) -> bool:
-        return bool(self.get_selection_manager().is_selected(object_id))
+        manager = self.get_selection_manager()
+        return bool(manager.is_selected(object_id, domain=manager.NODE))
 
     def _handle_node_click(self, object_id: Any, modifiers: int) -> None:
         manager = self.get_selection_manager()
