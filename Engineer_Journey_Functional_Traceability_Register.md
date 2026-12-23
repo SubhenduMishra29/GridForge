@@ -3487,3 +3487,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `ValidationProjection` retains the live project/generation/document tuple and grants a Messages-panel target only when the issue's document identity equals the active Application presentation document. Legacy diagnostics without document provenance and diagnostics for another document remain readable but cannot select against the current scene.
 - The composition root refreshes the engineering and Library validation projections after workspace document activation. The existing Messages → SLD focus resolver → SelectionManager path remains the navigation mechanism; no second selection authority was added.
 - **Evidence boundary:** source-only. Cross-document activation from a diagnostic, keyboard/accessible activation and interactive navigation/Inspector acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL.
+
+
+### SH-07 — cross-document diagnostic activation (2026-12-23)
+- `ValidationProjection` now emits source-document-qualified targets for diagnostics from any SLD document in the active project's validation result, rather than limiting targets to the currently active document.
+- `MessagesPanelWidget` preserves backward-compatible two-field targets while supporting document-qualified targets and a separate canonical document-activation callback.
+- `main.py` checks the target document against the active project's registered SLD documents, activates the SLD workspace and invokes `ProjectWorkspaceApplicationAdapter.activate_document()` before the existing focus resolver and SelectionManager are called.
+- Missing, foreign-project, removed or transition-blocked documents fail closed. This is source integration only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL for shared navigation, keyboard activation, Inspector integration and acceptance.
