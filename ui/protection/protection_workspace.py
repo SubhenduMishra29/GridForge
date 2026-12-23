@@ -2095,7 +2095,11 @@ class ProtectionWorkspace(QWidget):
         self._diagnostics.bind_diagnostic_sink(sink)
 
     def navigate_diagnostic_target(self, target: dict[str, Any]) -> bool:
-        return self._diagnostics.navigate_target(target)
+        """Resolve a shared Messages target and restore focus to the selected Protection canvas item."""
+        if not self._diagnostics.navigate_target(target):
+            return False
+        self._canvas.setFocus()
+        return True
 
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
         """Route Protection diagnostic activation through the shared shell boundary."""
