@@ -23425,3 +23425,16 @@ Base: #1696 head b92edc49ba0b59ffccf132d11fc7d10c0cdb5149
 - Removed five duplicated alias dictionaries and the separate activation alias dictionary. Unknown canonical editor IDs continue to pass through to the editor host; blank/non-string identifiers fail explicitly.
 - Updated the Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register with the source-only correction and remaining acceptance boundary.
 - Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains open; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Workspace preference persistence inventory correction
+Date: 2026-12-23
+Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8
+
+- Reconciled stale WB-009 register status against current source. WorkspacePreferenceStore is QSettings-backed and schema-validates per-workspace region visibility and splitter sizes/proportions. WorkspaceController captures and persists preferences on workspace transitions and preference/visibility changes, restores on activation, and resets incompatible preferences. main.py creates and injects the store.
+- Reclassified WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; interactive restore across workspace/application restart, cross-window/display sizing, complete region coverage and reset acceptance remain open.
+- Refreshed WB-010 source evidence for the SH-10 keyboard/accessibility foundation; full keyboard-only and screen-reader acceptance remains open.
+- Updated Workbench Facility Register, Workbench Remaining Task Register, Engineer Journey Functional Traceability Register.
+- Static source review/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
