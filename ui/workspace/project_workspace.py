@@ -517,25 +517,14 @@ class ProjectWorkspaceLifecycle:
                     "previous workspace layout restoration",
                     lambda: self._workspace_controller.apply_layout(snapshot.workspace_state.layout),
                 )
-            if snapshot.focused_area_id is not None:
-                attempt(
-                    "previous focused Area restoration",
-                    lambda: self._workspace_controller.realizer.focus_area(snapshot.focused_area_id),
-                )
-            if snapshot.maximized_area_id is not None:
-                def restore_maximized_area() -> None:
-                    maximize = getattr(
-                        self._workspace_controller.realizer.editor_host,
-                        "set_area_maximized",
-                        None,
-                    )
-                    if not callable(maximize):
-                        raise RuntimeError(
-                            "Editor host does not support Area maximization restoration."
-                        )
-                    maximize(snapshot.maximized_area_id, True)
-
-                attempt("previous maximized Area restoration", restore_maximized_area)
+            attempt(
+                "previous focused Area restoration",
+                lambda: self._workspace_controller.realizer.restore_focus(snapshot.focused_area_id),
+            )
+            attempt(
+                "previous maximized Area restoration",
+                lambda: self._workspace_controller.realizer.restore_maximized_area(snapshot.maximized_area_id),
+            )
         elif snapshot.realized_layout is not None:
             failures.append((
                 "snapshot consistency",
