@@ -1219,3 +1219,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Source-only integration correction. Independent splitter behavior, panel visibility, maximize/restore and application-restart restoration still require interactive acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 - The catalog search, source/evidence/integrity filters, export action and table now expose accessible names/descriptions. The table is explicitly keyboard-focusable and row activation uses the same navigation path for Enter and pointer activation; Reports navigation focuses the catalog search field. This is source-only SH-10 progress; screen-reader/keyboard-only acceptance remains open.
+
+
+### SH-06 follow-up — composition-root observer ownership (2026-12-23)
+- Corrected `main.py` ownership for two `EngineeringContextStore` observers and the `ProjectWorkspaceApplicationAdapter` workspace-change handler. Exact callback identities are retained in composition resources and explicitly unsubscribed by both startup-failure and normal/recovery cleanup queues.
+- Detachment occurs after `UIUpdateBoundary.dispose()` fences event ingress and before workspace/projection teardown. Failed unsubscriptions remain in the retry queue; successful cleanup is not repeated.
+- **Status: PARTIAL — SOURCE.** Remaining direct consumer inventory and runtime lifecycle acceptance are still open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
