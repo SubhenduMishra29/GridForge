@@ -70,6 +70,7 @@ class SelectionProjectionCoordinator:
         self._refresh_scope = None
         self._refresh_scope_active = False
         self._observed_project_scope: tuple[str, int, str] | None = None
+        self._observed_project_activation: tuple[str, int] | None = None
         self._project_scope_initialized = False
 
         signal = getattr(selection_manager, "selection_state_changed", None)
@@ -94,6 +95,8 @@ class SelectionProjectionCoordinator:
             raise TypeError("application must provide read_draft_network().")
         self.application = application
         self._project_scope_initialized = False
+        self._observed_project_scope = None
+        self._observed_project_activation = None
         self.refresh()
 
     def detach_application(self) -> Any:
@@ -101,7 +104,8 @@ class SelectionProjectionCoordinator:
         self.application = None
         self._project_scope_initialized = False
         self._observed_project_scope = None
-        self._clear_sld_selection()
+        self._observed_project_activation = None
+        self._clear_project_selection()
         self.clear_projection()
         return application
 
@@ -170,15 +174,24 @@ class SelectionProjectionCoordinator:
             raise RuntimeError(
                 "Active Application presentation does not match the committed workspace document."
             )
-        if scope != self._observed_project_scope or not self._project_scope_initialized:
+        activation_scope = scope[:2] if scope is not None else None
+        if not self._project_scope_initialized or activation_scope != self._observed_project_activation:
+            self._clear_project_selection()
+            self.clear_projection()
+        elif scope != self._observed_project_scope:
             self._clear_sld_selection()
             self.clear_projection()
         self._observed_project_scope = scope
+        self._observed_project_activation = activation_scope
         self._project_scope_initialized = True
         return True
 
+    def _clear_project_selection(self) -> None:
+        """Clear every discipline identity when the owning project activation changes."""
+        self.selection_manager.clear()
+
     def _clear_sld_selection(self) -> None:
-        """Clear only SLD-owned identities; other discipline domains remain independent."""
+        """Clear only SLD-owned identities when its active document changes."""
         for domain in (
             getattr(self.selection_manager, "NODE", "node"),
             getattr(self.selection_manager, "CONNECTION", "connection"),
@@ -194,8 +207,15 @@ class SelectionProjectionCoordinator:
         # transient IDs, not project-qualified identities. Observe the live
         # activation independently of event delivery so an old selection can
         # never be re-resolved against a replacement project's read models.
-        if not self._project_scope_initialized or scope != self._observed_project_scope:
+        activation_scope = scope[:2] if scope is not None else None
+        if not self._project_scope_initialized or activation_scope != self._observed_project_activation:
             self._project_scope_initialized = True
+            self._observed_project_scope = scope
+            self._observed_project_activation = activation_scope
+            self._clear_project_selection()
+            self.clear_projection()
+            return
+        if scope != self._observed_project_scope:
             self._observed_project_scope = scope
             self._clear_sld_selection()
             self.clear_projection()
@@ -233,9 +253,9 @@ class SelectionProjectionCoordinator:
     def _refresh_for_scope(self, event: ApplicationEvent | None = None) -> None:
         self._ensure_active()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
-            # Project scope changes are already observed and cleared in
-            # refresh(); retain this guard for a duplicate lifecycle delivery.
-            self._clear_sld_selection()
+            # A project lifecycle event invalidates every discipline selection,
+            # even when a reload reuses the same project ID and generation.
+            self._clear_project_selection()
             self.clear_projection()
             return
 
