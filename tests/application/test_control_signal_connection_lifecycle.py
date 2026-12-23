@@ -42,7 +42,7 @@ def test_exact_duplicate_connection_does_not_register_destructive_undo():
 
     first = service.connect_signals(first_transaction, **_connection_payload(service))
     duplicate = service.connect_signals(
-        duplicate_transaction, **_connection_payload()
+        duplicate_transaction, **_connection_payload(service)
     )
 
     assert first.success
