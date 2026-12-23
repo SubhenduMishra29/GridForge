@@ -84,8 +84,6 @@ class PluginState:
 
     initialized: bool = False
 
-    cleanup_pending: bool = False
-
     generation: int = 0
 
     last_error: str | None = None
@@ -141,9 +139,6 @@ class PluginState:
             raise TypeError(
                 "initialized must be bool."
             )
-
-        if not isinstance(self.cleanup_pending, bool):
-            raise TypeError("cleanup_pending must be bool.")
 
         # ----------------------------------------------------
         # Generation
@@ -213,11 +208,6 @@ class PluginState:
             raise ValueError(
                 "A plugin cannot be initialized while disabled."
             )
-
-        if self.cleanup_pending and self.initialized:
-            raise ValueError("Cleanup-pending plugins cannot be marked initialized.")
-        if self.cleanup_pending and not (self.registered and self.enabled):
-            raise ValueError("Cleanup-pending plugins must remain registered and enabled.")
 
         # ----------------------------------------------------
         # Freeze metadata container.
@@ -483,9 +473,6 @@ class PluginStateStore:
                 plugin_id
             )
 
-            if current.cleanup_pending:
-                raise RuntimeError(f"Cannot unregister cleanup-pending plugin {plugin_id!r}.")
-
             if current.initialized:
                 raise RuntimeError(
                     (
@@ -538,11 +525,6 @@ class PluginStateStore:
             current = self._require_locked(
                 plugin_id
             )
-
-            if enabled and current.cleanup_pending:
-                raise RuntimeError(f"Cannot enable cleanup-pending plugin {plugin_id!r}.")
-            if not enabled and current.cleanup_pending:
-                raise RuntimeError(f"Cannot disable cleanup-pending plugin {plugin_id!r}.")
 
             if enabled and not current.registered:
                 raise RuntimeError(
@@ -608,9 +590,6 @@ class PluginStateStore:
                     )
                 )
 
-            if current.cleanup_pending:
-                raise RuntimeError(f"Cannot initialize cleanup-pending plugin {plugin_id!r}.")
-
             if current.initialized:
                 return current
 
@@ -620,26 +599,6 @@ class PluginStateStore:
                 generation=current.generation + 1,
                 last_error=None,
             )
-
-    def mark_cleanup_pending(self, plugin_id: str) -> PluginState:
-        """Record incomplete failed-initialization compensation."""
-        self._validate_plugin_id(plugin_id)
-        with self._lock:
-            current = self._require_locked(plugin_id)
-            if current.initialized:
-                raise RuntimeError(f"Cannot mark initialized plugin {plugin_id!r} cleanup-pending.")
-            if current.cleanup_pending:
-                return current
-            return self._replace(current, cleanup_pending=True)
-
-    def clear_cleanup_pending(self, plugin_id: str) -> PluginState:
-        """Clear pending cleanup only after compensation succeeds."""
-        self._validate_plugin_id(plugin_id)
-        with self._lock:
-            current = self._require_locked(plugin_id)
-            if not current.cleanup_pending:
-                return current
-            return self._replace(current, cleanup_pending=False)
 
     def mark_uninitialized(
         self,
@@ -832,10 +791,6 @@ class PluginStateStore:
             initialized=changes.get(
                 "initialized",
                 current.initialized,
-            ),
-            cleanup_pending=changes.get(
-                "cleanup_pending",
-                current.cleanup_pending,
             ),
             generation=changes.get(
                 "generation",
