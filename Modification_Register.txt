@@ -23734,3 +23734,6 @@ Date: 2026-12-23
   diagnostic prose.
 - Static source fetch-back only. No tests, imports, compilation, CI/workflows,
   startup, runtime, GUI or numerical checks were run. SH-07 remains partial.
+
+
+[2026-12-23] SH-07 Control diagnostic navigation preflight — `ui/control/control_workspace.py`: replaced identity-presence-only Locate enablement with a read-only call to `Application.resolve_control_diagnostic_navigation`. The control is enabled only for a `resolved` result with exactly one component and matching cycle project ID/activation generation. Missing, partial, ambiguous, stale and resolver-failure rows remain visible but non-navigable. The activation handler continues to repeat resolution and revalidate project activation, Control runtime generation and current component membership before canonical selection. Fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-07 remains partial.
