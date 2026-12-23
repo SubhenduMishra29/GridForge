@@ -55,6 +55,7 @@ from .report_document import (
     EngineeringReportDocument,
     build_control_cycle_report as _build_control_cycle_report,
     build_protection_cycle_report as _build_protection_cycle_report,
+    build_sld_document_report as _build_sld_document_report,
 )
 from .control_signal_mapping import ControlSignalMapping, ControlSignalResolutionError
 from .control_diagnostic_navigation import (
@@ -747,6 +748,102 @@ class Application:
     def export_control_cycle_report(self, cycle_result: ControlCycleResult) -> str:
         """Return the canonical JSON representation of one active-generation Control report."""
         return self.build_control_cycle_report(cycle_result).to_json()
+
+    def build_sld_report(self, document_id: str | None = None) -> EngineeringReportDocument:
+        """Build a project-scoped SLD snapshot with fresh Application validation evidence."""
+        if document_id is not None and (
+            not isinstance(document_id, str) or not document_id.strip()
+        ):
+            raise ValueError("document_id must be a non-empty string when supplied.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("An active project is required to build an SLD report.")
+            activation_generation = lifecycle.activation_generation
+            source_revision = self.revision
+            active_document = self.presentation
+            diagnostics: list[str] = []
+            documents: tuple[Any, ...] = ()
+
+            try:
+                presentation_configuration = lifecycle.capture_presentation_configuration()
+                collection_provider = presentation_configuration.collection_snapshot_provider
+                if callable(collection_provider):
+                    collection = collection_provider()
+                    documents = tuple(getattr(collection, "documents", ()))
+                else:
+                    diagnostics.append(
+                        "Project presentation collection snapshot provider is unavailable; only the active document can be reported."
+                    )
+            except Exception as exc:
+                diagnostics.append(
+                    f"Project presentation collection snapshot failed: {type(exc).__name__}: {exc}"
+                )
+            if not documents and active_document is not None:
+                documents = (active_document,)
+
+            if document_id is None:
+                target_document = active_document
+            else:
+                target_document = next(
+                    (
+                        item for item in documents
+                        if getattr(item, "document_id", None) == document_id
+                    ),
+                    active_document
+                    if getattr(active_document, "document_id", None) == document_id
+                    else None,
+                )
+            if target_document is None:
+                raise KeyError(f"SLD document {document_id!r} is not available in the active project.")
+            if getattr(target_document, "project_id", None) != context.project_id:
+                raise RuntimeError("SLD document project identity does not match the active project.")
+            if not any(item is target_document for item in documents):
+                diagnostics.append(
+                    "Selected SLD document is not present in the project presentation collection snapshot."
+                )
+
+            network_elements: dict[str, Any] = {}
+            try:
+                network_snapshot = self.read_network()
+                network_elements = {
+                    item.object_id: item for item in network_snapshot.elements
+                }
+            except Exception as exc:
+                diagnostics.append(
+                    f"Application Core network read model unavailable: {type(exc).__name__}: {exc}"
+                )
+
+            validation: ValidationResult | None
+            try:
+                validation = self.validate_project()
+            except Exception as exc:
+                validation = None
+                diagnostics.append(
+                    f"Application project/SLD validation unavailable: {type(exc).__name__}: {exc}"
+                )
+
+            if (
+                lifecycle.context is not context
+                or lifecycle.activation_generation != activation_generation
+                or self.revision != source_revision
+            ):
+                raise RuntimeError("Project or source revision changed while the SLD report snapshot was being captured.")
+
+            return _build_sld_document_report(
+                project_id=context.project_id,
+                activation_generation=activation_generation,
+                source_revision=source_revision,
+                document=target_document,
+                network_elements=network_elements,
+                validation=validation,
+                diagnostics=tuple(diagnostics),
+            )
+
+    def export_sld_report(self, document_id: str | None = None) -> str:
+        """Return canonical JSON for one project-scoped SLD document report."""
+        return self.build_sld_report(document_id).to_json()
 
     def build_protection_cycle_report(
         self, execution_result: ProtectionExecutionResult
