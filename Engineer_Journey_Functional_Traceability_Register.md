@@ -3607,3 +3607,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Added an Application-level three-CT insertion journey covering a CT primary endpoint in the second connection position and a subsequent CT-to-CT lead with both CT primary endpoints selected.
 - Captures final Core terminal bindings, active Core/SLD replacement-wire identities, and insertion root/ordered lineage/depth/immediate-parent provenance on each inserted CT node and replacement wire.
 - Adds three-step project undo/redo assertions. Save/reopen identity acceptance remains outstanding. Source-only review; no tests or runtime checks executed.
+
+
+### SLD-14/15 — persisted three-CT series identity (2026-12-23)
+- Extended the three-CT Application journey to save the complete project package and reopen it through Application project lifecycle APIs.
+- Source assertions preserve project identity, CT equipment identities, active/inactive replacement-wire identities, SLD equipment nodes, and root/ordered lineage/depth/immediate-parent provenance on CT nodes and replacement wires after reload.
+- This is source-level acceptance coverage only; no tests or runtime checks were executed. Full endpoint-orientation matrix and child-command failure injection remain open.
