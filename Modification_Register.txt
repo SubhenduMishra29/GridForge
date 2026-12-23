@@ -23715,3 +23715,22 @@ Date: 2026-12-23
   but non-navigable because they do not establish one exact consumer.
 - Static source fetch-back only. No tests, imports, compilation, CI/workflows,
   startup, runtime, GUI or numerical checks were run. SH-07 remains partial.
+
+
+======================================================================
+GridForge V2 — SH-07 Control diagnostic navigation hardening
+Date: 2026-12-23
+
+- Added accessible name/description and strong keyboard focus to the Control
+  execution diagnostic list. Item activation (including Enter) delegates to
+  the same exact-target navigation handler as the Locate button.
+- Diagnostic navigation now requires the originating cycle's project ID,
+  activation generation and Control runtime generation to remain current.
+  The Locate control is disabled for stale cycles and freshness is rechecked
+  immediately before SelectionManager mutation.
+- Existing Application resolver remains authoritative for structured control,
+  component, interlock, input and source identities. Unstructured evaluation
+  diagnostics remain visible but non-navigable; no target is inferred from
+  diagnostic prose.
+- Static source fetch-back only. No tests, imports, compilation, CI/workflows,
+  startup, runtime, GUI or numerical checks were run. SH-07 remains partial.
