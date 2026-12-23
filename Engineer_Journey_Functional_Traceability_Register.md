@@ -3532,3 +3532,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The Messages/Diagnostics navigation handler now accepts resolved selections only in the SLD NODE, CONNECTION or TERMINAL domains. Control/Protection/unknown domain results fail closed and leave the existing selection unchanged.
 - Successful diagnostic navigation continues through the shared SelectionManager signal and SelectionProjectionCoordinator phase-domain record projection into the Properties Inspector; no parallel Inspector authority is introduced.
 - Source-only correction. No execution or interactive acceptance checks were run.
+
+
+### SH-07 — Project Explorer document navigation (2026-12-23)
+- Project Explorer now lists all registered project documents, not only the active document, and retains each row's project ID and activation generation.
+- Selecting a document row invokes the shared composition-root document activation callback. The callback checks the originating project activation and commits through ProjectWorkspaceApplicationAdapter; missing or stale provenance fails closed.
+- Equipment selection remains in the SLD NODE domain. Source-only; visual document switching and keyboard/screen-reader acceptance remain pending.
