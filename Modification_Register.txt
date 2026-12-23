@@ -23550,3 +23550,6 @@ Base: #1696 head 8281e9eba244abaad6b5eba2e9b7f6064a84b841
 - This aligns the common panel/region operations and live preference persistence across all five canonical editors without adding a second state owner.
 - Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register. Interactive splitter/visibility/maximize/restore and restart acceptance remain open.
 - Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+[2026-12-23 — LIB-05B catalog accessibility]
+- Added accessible names/descriptions for catalog search, source/evidence/integrity filters, export action and table; keyboard focus is explicit. Table item activation uses a single signal for Enter and pointer activation, avoiding duplicate activation paths; Reports navigation focuses the catalog search control.
