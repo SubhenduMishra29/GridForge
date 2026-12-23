@@ -3670,3 +3670,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-10 — SLD Element List accessibility
 - `ui/panels/element_list_panel.py`: named/described the Element List panel, equipment search, empty state and read-only equipment table; enabled strong keyboard focus for search and table navigation. Column headers now describe their engineering meaning, and each result cell exposes the displayed value plus exact equipment/document/project/activation provenance for assistive technology.
 - Existing canonical SLD selection and document activation callbacks remain authoritative; no new mutation or navigation path was introduced. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining surfaces and interactive accessibility acceptance.
+
+
+### SH-10 source reconciliation correction (2026-12-23)
+- ControlCanvas is a QGraphicsScene; keyboard focus and explicit tab traversal target its QGraphicsView instead. Removed a no-op SLD focus placeholder and kept accessible descriptions on QWidget surfaces, not QAction objects.
+- Fetch-back confirms corrected source. Interactive keyboard/screen-reader acceptance remains open.
