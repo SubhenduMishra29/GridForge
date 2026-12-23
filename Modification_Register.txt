@@ -23700,3 +23700,11 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - The CT primary segment records topological series continuity only. It does not infer CT ratio, polarity, burden, measurement transformation, primary impedance or a solver/sequence equivalent. Missing/ambiguous/mixed conductor-role evidence remains fail-closed. Active PT/CVT shunt primary paths remain guarded until their separate shunt projection is implemented.
 - Added regression source for a single CT primary path and a two-CT stacked series chain. Tests remain unexecuted.
 - **Disposition: PARTIAL — SOURCE ONLY.** Phase-specific CT attachment authoring, out-of-service instrument path representation, PT/CVT shunt projection, solver consumers, and end-to-end SLD acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+[2026-12-23] SLD-16/17/19 — PT/CVT shunt primary phase-domain projection (partial source implementation).
+- Reconciled active PT and CVT inventories against the canonical `InstrumentPrimaryPath` snapshot. Each PT/CVT primary terminal is projected as a separate equipment-terminal conductor node using its exact Bus-attachment/Junction/Simple-Wire component and explicit conductor role.
+- PT/CVT primary sides are deliberately not unioned and no galvanic continuity edge is created between their primary terminals. This preserves their shunt measurement boundary and avoids a false short across the instrument.
+- Existing PT/CVT secondary circuit functionality remains in the dedicated `VoltageTransformerSecondaryCircuit` / `InstrumentationWiringInventory` Core domain with an Application-backed `VoltageTransformerSecondaryCircuitPanel`; it is not duplicated in the power-conductor graph.
+- Added parameterized PT/CVT source regression coverage asserting two distinct primary terminal nodes and no direct galvanic connection between them.
+- **Disposition: PARTIAL — SOURCE ONLY.** Phase-to-neutral works only where the Bus attachment has one explicit N conductor node; earth/electrode/return topology, multi-role attachment selection, commissioned shunt equivalents, secondary-circuit end-to-end acceptance and solver consumers remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
