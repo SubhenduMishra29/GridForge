@@ -118,21 +118,17 @@ class EngineeringEditorHost(QWidget):
                 raise KeyError(f"Editor {editor_id!r} does not realize Region {resolved_region_id!r}.")
         if context is not None and callable(getattr(context, "with_updates", None)):
             context = context.with_updates(view_state=self._read_view_state(widget))
-        self._stack.setCurrentWidget(widget)
+        # Prepare the candidate while the current editor is still active.
+        # Configuration hooks may raise; they must not first switch the visible
+        # stack or discard the current editor's workspace context.
         configure = getattr(widget, "apply_editor_definition", None)
         if callable(configure) and context is not None and getattr(context, "editor", None) is not None:
             configure(context.editor)
-        self._active_editor_id = editor_id
-        self._active_area = area
-        self._active_region_id = resolved_region_id
-        self._editor_context = context
         apply_context = getattr(widget, "set_editor_context", None)
         if callable(apply_context):
             apply_context(context)
 
-        # Prepare and validate the candidate before releasing the current
-        # editor. A candidate configuration failure must leave the current
-        # editor, visible stack and host identity untouched.
+        # Only release the outgoing editor after candidate preparation succeeds.
         if previous_widget is not None and (
             previous_id != editor_id
             or (previous_workspace is not None and next_workspace is not None and previous_workspace != next_workspace)
@@ -147,6 +143,14 @@ class EngineeringEditorHost(QWidget):
                     self._stack.setCurrentIndex(-1)
                     self._clear_active_identity()
                     raise
+
+        # Publish the visible editor and host identity only after preparation
+        # and outgoing teardown have both completed successfully.
+        self._stack.setCurrentWidget(widget)
+        self._active_editor_id = editor_id
+        self._active_area = area
+        self._active_region_id = resolved_region_id
+        self._editor_context = context
 
     @staticmethod
     def _read_view_state(widget: QWidget) -> dict[str, object]:
