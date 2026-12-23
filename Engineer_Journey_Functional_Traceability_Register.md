@@ -3433,3 +3433,8 @@ StudyProjection terminal lifecycle handling now captures event project/generatio
 ### SH-06 — legacy shell asynchronous commit callback (2026-12-23)
 
 - Legacy composition-root `main.py` DraftNetwork commit polling now captures `(project_id, activation_generation, document_id)` at submission, suppresses worker errors and successful UI status updates after the activation/document changes, and still calls the canonical Application completion path so stale success is rejected and the Application commit guard is released.
+
+
+### SH-06 — Study scheduler shutdown and projection disposal (2026-12-23)
+
+StudyService now supports escalation from non-blocking to blocking shutdown without losing the executor-drain opportunity, and rejects direct new execution after shutdown while allowing pre-reserved submissions to complete cooperatively. StudyProjection detaches all four Study Cases panel callbacks and clears its state using retryable disposal steps; refresh is fenced while disposal is in progress. Runtime cancellation/disposal acceptance remains outstanding.
