@@ -3688,3 +3688,13 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Added strong keyboard focus to interactive lists and actions. Dynamic enum and text configuration editors now expose parameter-specific names, allowed values or data type, and required/optional status.
 - Existing Application command handlers, canonical Control identities, signal-mapping ownership and SLD wiring navigation remain unchanged.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining surfaces and interactive keyboard-only/screen-reader acceptance.
+
+
+### SH-10 — SLD dialog and instrument/transformer editor accessibility reconciliation
+
+- `ui/canvas/graphics_view.py`: corrected a source-order defect in the Line/Cable replacement dialog: accessibility metadata was being applied to `kind_combo` before the combo box was constructed. Metadata and focus policy now follow construction. Added accessible instructions to the PT/CVT primary-conductor configuration dialog clarifying supported phase-to-phase/phase-to-neutral arrangements and the phase-to-earth limitation.
+- `ui/panels/ct_secondary_channel_editor.py`: added accessible names/descriptions and strong focus to channel selection, identity/name, physical secondary terminal, phase/sequence, unit, polarity, producer, timestamp, numeric engineering fields, status and create/update/delete actions.
+- `ui/panels/ct_transient_model_editor.py`: named/described the CT transient/excitation editor, engineering inputs, model revision/status and save/remove actions; enabled keyboard focus for editable fields and actions.
+- `ui/panels/transformer_configuration_editor.py`: named/described winding and zero-sequence configuration, multiport group, ordered admittance matrix, dynamic JSON/engineering fields, matrix-grid action, guidance and staged apply/discard actions; enabled strong focus for interactive controls.
+- Existing Application command/service boundaries, staged-edit behavior, instrument identity and SLD insertion semantics are unchanged.
+- Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining dialog coverage and interactive keyboard-only/screen-reader acceptance.
