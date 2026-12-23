@@ -1161,3 +1161,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - This correction aligns #1696 with main: `PluginStateStore` again records only canonical plugin runtime facts; `PluginManager` owns retryable failed-initialization cleanup obligations and exposes `cleanup_pending_ids`. The main dependency guards, disable preflight, retry-before-disable/unload and observer diagnostics are retained.
 - The previous branch-specific `cleanup_pending_plugin_ids` / `event_observer_failures` API and tests referencing PluginStateStore cleanup state are superseded. Regression-source reconciliation is deferred under the current instruction to update tests later; no tests were run or edited.
 - This is a source-ownership correction, not plugin lifecycle acceptance. Fault-injection, dependency ordering, repeated cleanup failure/retry, observer failure and shutdown/unload acceptance remain open.
+
+
+### 2026-12-23 — shared editor identity and alias routing reconciliation
+- Corrected `ui/control/control_surface_host.py` so one canonical editor-alias table resolves SLD, Control, Protection, Study/Reports and Library/Libraries identifiers for activation, region visibility reads/writes/toggles, region-widget injection and required-region validation.
+- Before this correction, activation accepted the `reports` alias but the region APIs did not, while each operation maintained its own duplicated mapping. Reports remains a presentation/navigation alias of the Study editor; no second Study/Reports editor, Study Case store or result identity authority is introduced.
+- This is a source-level integration correction. It does not close SH-10 or establish complete workbench acceptance. Cross-workspace region operations, persisted layout behavior and GUI focus/keyboard acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
