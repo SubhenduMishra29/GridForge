@@ -69,7 +69,7 @@ class SelectionProjectionCoordinator:
         self._batch_projection_active = False
         self._refresh_scope = None
         self._refresh_scope_active = False
-        self._observed_project_scope: tuple[str, int] | None = None
+        self._observed_project_scope: tuple[str, int, str] | None = None
         self._project_scope_initialized = False
 
         signal = getattr(selection_manager, "selection_state_changed", None)
