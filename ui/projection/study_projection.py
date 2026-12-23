@@ -965,6 +965,12 @@ class StudyProjection:
         payload = getattr(event, "payload", {})
         if not _study_event_matches_active_project(self._application, payload):
             return
+        event_project_scope = (
+            str(payload.get("project_id")).strip(),
+            payload.get("activation_generation"),
+        )
+        if _active_study_project_scope(self._application) != event_project_scope:
+            return
         study_id = payload.get("study_id") if hasattr(payload, "get") else None
         study_type = payload.get("study_type") if hasattr(payload, "get") else None
         if study_id is None:
@@ -988,9 +994,15 @@ class StudyProjection:
         if status in {"completed", "failed", "cancelled"}:
             try:
                 result = self._application.read_study_result(UUID(str(study_id)))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, RuntimeError):
                 result = None
-            if result is not None:
+            # A worker may finish under one activation while the project is
+            # switched before this queued UI callback runs. Recheck both the
+            # live activation and the result's immutable provenance after the
+            # read; never cache a stale/foreign result under the new project.
+            if _active_study_project_scope(self._application) != event_project_scope:
+                return
+            if result is not None and _study_result_matches_scope(result, event_project_scope):
                 result_id = result.study_id
                 self._results[result_id] = result
                 self._last_results[result_id] = result
@@ -999,6 +1011,8 @@ class StudyProjection:
                 entry["current"] = "true" if bool(getattr(result, "current", False)) else "false"
                 if getattr(result, "message", ""):
                     entry["message"] = str(result.message)
+        if _active_study_project_scope(self._application) != event_project_scope:
+            return
         self._active[str(study_id)] = entry
         if status in {"completed", "failed", "cancelled"}:
             self._refresh_archive_projection()
