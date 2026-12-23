@@ -255,3 +255,6 @@ GF-MASTER-0124 is the next master finding after GF-MASTER-0123. It remains open 
 ## 2026-12-19 — CSV integrity correction
 
 The canonical CSV was counted by its Master ID column: **123 unique IDs before this update**, no duplicate IDs, highest ID GF-MASTER-0124. GF-MASTER-0125 records the selective inactive SLD replacement correction. Current count: **124 unique Master IDs, 0 duplicate IDs, highest GF-MASTER-0125**. GF-MASTER-0122 is not present in the current CSV; no missing identifier has been invented or backfilled. Earlier metadata reporting 139 unique IDs and highest GF-MASTER-0104 was stale.
+
+
+| GF-MASTER-0132 | main.py; ui/lifecycle/ui_lifecycle.py | 2026-12-23 | 2026-12-23 | SH-12; UI lifecycle ownership | Dependency-ordered shell shutdown with retryable document/workspace stages | Composition cleanup disposed dependencies before lifecycle completion and queued workspace teardown twice | UILifecycle.close runs before the remaining cleanup queue; duplicate WorkspaceController.close entry removed | GF-MASTER-0126..0131 reserved by pending Panda #1972/#1973 contributions; new canonical ID 0132 | CORRECTED — VERIFICATION DEFERRED | Source fetch-back only; tests/runtime/GUI not run. Verify document-close failure, workspace-teardown failure, cleanup retry, observer disposal order and shell replacement acceptance |
