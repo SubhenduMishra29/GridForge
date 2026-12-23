@@ -23728,3 +23728,10 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - Confirmed `VoltageTransformerSecondaryCircuitPanel` is constructed, mounted in `PropertiesPanelWidget`, bound to Application and targeted from the canonical Inspector selection. No parallel secondary-wiring editor or power-domain graph was introduced.
 - Combined with the new PT/CVT shunt primary terminal projection, the source implementation for the SLD-17 primary/secondary feature is present. **Disposition: SOURCE IMPLEMENTED — UNACCEPTED.** Commissioning completeness, cross-domain lifecycle, persistence, reports and GUI engineer-journey acceptance remain open.
 - SLD-16 remains partial: explicit N/PE conductor roles and earth/bond/return graph facilities exist, but direct earth terminal attachment and multi-role primary attachment authoring still require completion.
+
+
+[2026-12-23] SLD-20 — instrument solver-equivalent safety gate (partial source implementation).
+- Preserved the existing `SequenceNetworkPreparation` fail-closed guard for every active CT/PT/CVT `InstrumentPrimaryPath` lacking explicit sequence equivalents.
+- Added a corresponding fail-closed guard to `assemble_phase_domain_admittance()`: topology-only `CT-PRIMARY`, `PT-SHUNT` and `CVT-SHUNT` nodes cannot be interpreted as ideal CT continuity or as open-circuit PT/CVT shunts by the numerical phase-domain solver.
+- Added regression source covering CT, PT and CVT topology-only nodes. The test is authored but unexecuted.
+- **Disposition: PARTIAL — SAFETY GATE IMPLEMENTED; ELECTRICAL EQUIVALENTS NOT IMPLEMENTED.** Versioned commissioned primary sequence/phase impedance data, model-specific series/shunt stamping, sequence matrix integration and numerical acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
