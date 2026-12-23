@@ -613,43 +613,35 @@ def build_phase_domain_conductor_network_from_sld(
         consumer="Phase-domain conductor graph",
     )
 
-    # PT/CVT shunt primary projection remains explicitly unsupported here.
-    # CT primary paths are handled below as role-preserving series conductor
-    # segments; they do not introduce a measurement transformation or infer
-    # commissioned CT electrical parameters.
-    unsupported_instruments = (
-        ("potential_transformers", "PT"),
-        ("capacitive_voltage_transformers", "CVT"),
+    # Reconcile each in-service instrument inventory against the canonical
+    # topology snapshot. CT primary paths are series conductor boundaries;
+    # PT/CVT primary terminals are independent shunt measurement boundaries.
+    instrument_collections = (
+        ("current_transformers", "ct"),
+        ("potential_transformers", "pt"),
+        ("capacitive_voltage_transformers", "cvt"),
     )
-    for collection_name, display_name in unsupported_instruments:
-        active_ids = tuple(
+    paths_by_type = {
+        equipment_type: tuple(
+            path for path in topology_snapshot.instrument_primary_paths
+            if path.equipment_type == equipment_type and path.in_service
+        )
+        for _, equipment_type in instrument_collections
+    }
+    for collection_name, equipment_type in instrument_collections:
+        active_ids = tuple(sorted(
             str(item.id)
             for item in getattr(network, collection_name, ())
             if getattr(item, "in_service", True)
-        )
-        if active_ids:
+        ))
+        projected_ids = tuple(sorted(path.equipment_id for path in paths_by_type[equipment_type]))
+        if active_ids != projected_ids:
             raise ValueError(
-                f"Phase-domain conductor graph cannot be built while in-service "
-                f"{display_name} primary paths are present: {', '.join(active_ids)}. "
-                "Explicit shunt instrument terminal-to-conductor projection is not "
-                "implemented; refusing to bypass instrument topology."
+                f"Active {equipment_type.upper()} inventory does not match the canonical "
+                f"topology snapshot's primary paths: active={active_ids!r}, projected={projected_ids!r}."
             )
-
-    ct_paths = tuple(
-        path for path in topology_snapshot.instrument_primary_paths
-        if path.equipment_type == "ct" and path.in_service
-    )
-    active_ct_ids = tuple(sorted(
-        str(item.id)
-        for item in getattr(network, "current_transformers", ())
-        if getattr(item, "in_service", True)
-    ))
-    projected_ct_ids = tuple(sorted(path.equipment_id for path in ct_paths))
-    if active_ct_ids != projected_ct_ids:
-        raise ValueError(
-            "Active CT inventory does not match the canonical topology snapshot's "
-            f"primary paths: active={active_ct_ids!r}, projected={projected_ct_ids!r}."
-        )
+    ct_paths = paths_by_type["ct"]
+    shunt_paths = paths_by_type["pt"] + paths_by_type["cvt"]
 
     # Simple Wire endpoint roles are resolved only from explicit physical
     # conductor nodes later in this builder. The wire itself contributes a
@@ -1304,7 +1296,7 @@ def build_phase_domain_conductor_network_from_sld(
         ct_path_references: list[
             tuple[object, TopologyEndpointReference, TopologyEndpointReference]
         ] = []
-        ct_primary_reference_keys: set[tuple[str, ...]] = set()
+        instrument_primary_reference_keys: set[tuple[str, ...]] = set()
         for path in ct_paths:
             first_reference = TopologyEndpointReference.from_terminal(
                 EndpointReference.terminal(
@@ -1325,7 +1317,7 @@ def build_phase_domain_conductor_network_from_sld(
             references_by_key[second_key] = second_reference
             parent.setdefault(first_key, first_key)
             parent.setdefault(second_key, second_key)
-            ct_primary_reference_keys.update((first_key, second_key))
+            instrument_primary_reference_keys.update((first_key, second_key))
 
             for reference in path.first_attachment_component:
                 key = endpoint_key(reference)
@@ -1338,6 +1330,46 @@ def build_phase_domain_conductor_network_from_sld(
             union(first_key, second_key)
             ct_path_references.append((path, first_reference, second_reference))
 
+        # PT/CVT primary terminals are shunt measurement endpoints. Resolve
+        # each terminal against its own exact attachment component, but never
+        # union the two primary sides or create a galvanic continuity edge
+        # between them. Their secondary instrumentation circuits remain in
+        # the dedicated InstrumentWiring domain, not this power-conductor graph.
+        shunt_path_references: list[
+            tuple[object, TopologyEndpointReference, TopologyEndpointReference]
+        ] = []
+        for path in shunt_paths:
+            equipment_type = EquipmentType.PT if path.equipment_type == "pt" else EquipmentType.CVT
+            first_reference = TopologyEndpointReference.from_terminal(
+                EndpointReference.terminal(
+                    equipment_type=equipment_type,
+                    equipment_id=path.equipment_id,
+                    terminal_role=path.first_terminal_role,
+                )
+            )
+            second_reference = TopologyEndpointReference.from_terminal(
+                EndpointReference.terminal(
+                    equipment_type=equipment_type,
+                    equipment_id=path.equipment_id,
+                    terminal_role=path.second_terminal_role,
+                )
+            )
+            first_key, second_key = endpoint_key(first_reference), endpoint_key(second_reference)
+            references_by_key[first_key] = first_reference
+            references_by_key[second_key] = second_reference
+            parent.setdefault(first_key, first_key)
+            parent.setdefault(second_key, second_key)
+            instrument_primary_reference_keys.update((first_key, second_key))
+            for reference in path.first_attachment_component:
+                key = endpoint_key(reference)
+                references_by_key[key] = reference
+                union(first_key, key)
+            for reference in path.second_attachment_component:
+                key = endpoint_key(reference)
+                references_by_key[key] = reference
+                union(second_key, key)
+            shunt_path_references.append((path, first_reference, second_reference))
+
         component_keys: dict[tuple[str, ...], list[tuple[str, ...]]] = {}
         for key in parent:
             component_keys.setdefault(find(key), []).append(key)
@@ -1347,7 +1379,7 @@ def build_phase_domain_conductor_network_from_sld(
             declared_roles: set[str] = set()
             for key in keys:
                 reference = references_by_key[key]
-                if reference.is_junction or key in ct_primary_reference_keys:
+                if reference.is_junction or key in instrument_primary_reference_keys:
                     continue
                 candidates = endpoint_nodes(reference)
                 roles = {node.conductor_role for node in candidates}
@@ -1424,6 +1456,41 @@ def build_phase_domain_conductor_network_from_sld(
                 impedance_ohm=0j,
                 source_reference=f"CT-PRIMARY:{path.equipment_id}:P2",
             ))
+
+        # Materialize PT/CVT primary terminal nodes independently. These
+        # nodes retain the explicit primary phase/conductor attachment but
+        # intentionally have no continuity path between the two terminals.
+        for path, first_reference, second_reference in shunt_path_references:
+            for reference in (first_reference, second_reference):
+                root_key = find(endpoint_key(reference))
+                role = component_role[root_key]
+                existing = endpoint_nodes(reference)
+                if existing:
+                    raise ValueError(
+                        "PT/CVT primary terminal already has a competing phase-domain conductor node; "
+                        f"equipment={path.equipment_id!r}, terminal={reference.terminal_reference.terminal_role!r}."
+                    )
+                node_id = stable_id(
+                    f"{path.equipment_type}-shunt-terminal",
+                    path.equipment_id,
+                    reference.terminal_reference.terminal_role,
+                    role,
+                )
+                add_node(PhaseDomainConductorNode(
+                    node_id=node_id,
+                    kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+                    conductor_role=role,
+                    conductor_id=stable_id(
+                        f"{path.equipment_type}-shunt-conductor",
+                        path.equipment_id,
+                        reference.terminal_reference.terminal_role,
+                        role,
+                    ),
+                    equipment_id=path.equipment_id,
+                    terminal_role=reference.terminal_reference.terminal_role,
+                    source_reference=f"{path.equipment_type.upper()}-SHUNT:{path.equipment_id}:{reference.terminal_reference.terminal_role}",
+                    topology_reference=reference,
+                ))
 
         junction_node_by_key: dict[tuple[str, ...], str] = {}
         for root_key, keys in component_keys.items():
