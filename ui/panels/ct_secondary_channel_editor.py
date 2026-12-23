@@ -22,6 +22,7 @@ from core.application.commands.measurement_commands import (
     DeleteMeasurementChannelCommand,
     UpdateMeasurementChannelCommand,
 )
+from ui.projection.projection_state import active_project_document_scope, projection_target_scope
 from ui.core.qt import (
     QComboBox,
     QDoubleSpinBox,
@@ -54,6 +55,7 @@ class CTSecondaryChannelEditor(QGroupBox):
         self._application: Any | None = None
         self._target_id: str | None = None
         self._target_type: str | None = None
+        self._target_scope: tuple[str, int, str] | None = None
         self._refreshing = False
         self._channels_by_id: dict[str, Any] = {}
         self._samples_by_id: dict[str, Any] = {}
@@ -222,6 +224,7 @@ class CTSecondaryChannelEditor(QGroupBox):
         self._event_callback = None
         self._event_bus = None
         self._application = None
+        self._target_scope = None
 
     def _on_measurement_channel_changed(self, event: MeasurementChannelChanged) -> None:
         if get_ident() != self._owner_thread_id:
@@ -281,6 +284,7 @@ class CTSecondaryChannelEditor(QGroupBox):
         if target_id is None:
             self._target_type = None
         self._target_id = target_id
+        self._target_scope = projection_target_scope(projection) if target_id is not None else None
         if target_id is not None:
             self.setTitle({"ct": "CT Secondary Measurement Channels", "pt": "PT Voltage Secondary Channels", "cvt": "CVT Voltage Secondary Channels"}[self._target_type])
         self.setVisible(target_id is not None)
@@ -486,7 +490,16 @@ class CTSecondaryChannelEditor(QGroupBox):
         }
 
     def _submit(self, command: Any, success_message: str) -> None:
+        target_scope = self._target_scope
+        target_id = self._target_id
+        target_type = self._target_type
         try:
+            if (
+                target_scope is None
+                or active_project_document_scope(self._application) != target_scope
+                or (self._target_scope, self._target_id, self._target_type) != (target_scope, target_id, target_type)
+            ):
+                raise RuntimeError("Measurement-channel edit blocked: selected equipment belongs to a stale project activation or SLD document.")
             result = self._application.execute(command)
             if not getattr(result, "success", False):
                 raise ValueError(getattr(result, "message", None) or "Application rejected the channel command.")
