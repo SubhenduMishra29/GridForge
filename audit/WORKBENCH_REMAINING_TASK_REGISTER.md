@@ -1432,3 +1432,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** `ProtectionDiagnosticsPanel` retained the shared Messages diagnostic sink and cross-workspace diagnostic-navigation router after `ProtectionWorkspace.dispose()`; the retryable workspace cleanup queue did not release either reference.
 - Added `ProtectionDiagnosticsPanel.dispose()` to clear both external references and registered it as an owned retryable cleanup step. Application event subscriptions are disconnected before child observer references are released. No separate disposal contract was invented for the in-memory `ProtectionRuntime`.
 - Recorded as GF-MASTER-0137. **Still open:** audit any remaining project-scoped observers/services, verify partial-construction and retry paths, and complete lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### SH-06 — Panda #1970 lifecycle register reconciliation (2026-12-23)
+- Added four individual primary audit records GF-MASTER-0126 through GF-MASTER-0129 for manager-owned dirty-state preservation, asynchronous DraftNetwork completion, WorkspaceRealizer identity invalidation, and EngineeringEditorHost candidate preparation.
+- These production corrections and regression sources were already present on canonical #1696; this is provenance/register reconciliation only. Panda's original colliding identifiers are retained as aliases; canonical GF-MASTER-0123 through GF-MASTER-0125 remain unchanged.
+- Panda proposals GF-MASTER-0130/0131 are superseded by canonical SH-12 records GF-MASTER-0132/0133. GF-MASTER-0132 through GF-MASTER-0137 remain unchanged.
+- SH-06 remains PARTIAL pending the separate canonical event-delivery/consumer-ownership audit and runtime acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
