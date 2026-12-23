@@ -1767,21 +1767,36 @@ class Application:
                 ),
             )
 
-            self._event_bus.publish(ProtectionChanged(
-                operation="cycle_evaluated",
-                metadata={
-                    "project_id": None if project is None else str(project.project_id),
-                    "activation_generation": generation,
-                    "evaluation_time": float(evaluation_time),
-                    "cycle_id": cycle_id,
-                    "audit_persistence_status": audit_status,
-                    "audit_diagnostics": tuple(audit_errors),
-                    "decision_count": len(result.decisions),
-                    "command_count": len(result.commands),
-                    "outcome_statuses": tuple(item.status for item in result.outcomes),
-                    "physical_acknowledgement": "unknown/unavailable",
-                },
-            ))
+            # Protection evaluation can be invoked by non-project tooling, but
+            # ApplicationEvent consumers are project-scoped. Do not emit an
+            # unscoped event or attach a stale activation after a transition.
+            if (
+                project is not None
+                and lifecycle.state == "ACTIVE"
+                and lifecycle.has_project
+                and isinstance(project.project_id, str)
+                and project.project_id.strip()
+                and isinstance(generation, int)
+                and not isinstance(generation, bool)
+                and generation >= 1
+                and lifecycle.context is project
+                and lifecycle.activation_generation == generation
+            ):
+                self._event_bus.publish(ProtectionChanged(
+                    operation="cycle_evaluated",
+                    metadata={
+                        "project_id": str(project.project_id),
+                        "activation_generation": generation,
+                        "evaluation_time": float(evaluation_time),
+                        "cycle_id": cycle_id,
+                        "audit_persistence_status": audit_status,
+                        "audit_diagnostics": tuple(audit_errors),
+                        "decision_count": len(result.decisions),
+                        "command_count": len(result.commands),
+                        "outcome_statuses": tuple(item.status for item in result.outcomes),
+                        "physical_acknowledgement": "unknown/unavailable",
+                    },
+                ))
             return result
 
     def read_protection_execution_audit(
@@ -2056,19 +2071,32 @@ class Application:
             if tuple(getattr(self, "_pending_protection_runtime_state", ())):
                 self.protection_runtime_restore_status = "REJECTED_INCOMPATIBLE_SNAPSHOT"
             project = lifecycle.context
-            self._event_bus.publish(ProtectionChanged(
-                operation="cycle_failed",
-                metadata={
-                    "project_id": None if project is None else str(project.project_id),
-                    "activation_generation": lifecycle.activation_generation,
-                    "channel_id": channel_id,
-                    "acquisition_frame_id": acquisition_frame_id,
-                    "sample_timestamp": float(sample_timestamp),
-                    "evaluation_time": float(trusted_evaluation_time),
-                    "diagnostic": f"{type(exc).__name__}: {exc}",
-                    "physical_acknowledgement": "unknown/unavailable",
-                },
-            ))
+            generation = lifecycle.activation_generation
+            if (
+                project is not None
+                and lifecycle.state == "ACTIVE"
+                and lifecycle.has_project
+                and isinstance(project.project_id, str)
+                and project.project_id.strip()
+                and isinstance(generation, int)
+                and not isinstance(generation, bool)
+                and generation >= 1
+                and lifecycle.context is project
+                and lifecycle.activation_generation == generation
+            ):
+                self._event_bus.publish(ProtectionChanged(
+                    operation="cycle_failed",
+                    metadata={
+                        "project_id": str(project.project_id),
+                        "activation_generation": generation,
+                        "channel_id": channel_id,
+                        "acquisition_frame_id": acquisition_frame_id,
+                        "sample_timestamp": float(sample_timestamp),
+                        "evaluation_time": float(trusted_evaluation_time),
+                        "diagnostic": f"{type(exc).__name__}: {exc}",
+                        "physical_acknowledgement": "unknown/unavailable",
+                    },
+                ))
             return ProtectionExecutionResult(
                 diagnostics=(f"Measurement-triggered protection cycle failed: {type(exc).__name__}: {exc}",)
             )
