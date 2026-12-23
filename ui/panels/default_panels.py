@@ -2286,7 +2286,7 @@ class PropertiesPanelWidget(QWidget):
                 return
             changed_equipment_count = sum(bool(changes) for changes in changes_by_target)
             if (
-                self._batch_targets != batch_targets
+                self._batch_targets is not batch_targets
                 or any(not self._inspector_target_scope_is_current(target, report=False) for target in batch_targets)
             ):
                 if self._batch_status_label is not None:
