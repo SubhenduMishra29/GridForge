@@ -52,10 +52,13 @@ class UIUpdateBoundary:
         self._event_bus = event_bus
         self._projection_coordinator = projection_coordinator
         self._subscribed = False
+        self._disposing = False
         self._disposed = False
+        self._lifecycle_lock = Lock()
         self._metrics_lock = Lock()
         self._received_count = 0
         self._delivered_count = 0
+        self._dropped_count = 0
         self._pending_count = 0
         self._max_pending_count = 0
         self._received_by_event_type: dict[str, int] = {}
@@ -123,6 +126,7 @@ class UIUpdateBoundary:
                 "queued": self._queued_bridge is not None,
                 "received_count": self._received_count,
                 "delivered_count": self._delivered_count,
+                "dropped_count": self._dropped_count,
                 "pending_count": self._pending_count,
                 "max_pending_count": self._max_pending_count,
                 "received_last_5s": received_recent,
@@ -169,16 +173,27 @@ class UIUpdateBoundary:
     ) -> None:
         started = perf_counter()
         succeeded = False
+        dropped = False
         try:
-            self.handle(event)
-            succeeded = True
+            # Serialize projection delivery against the transition into
+            # disposal. Once disposal starts, no queued or direct callback
+            # may enter the projection coordinator.
+            with self._lifecycle_lock:
+                if self._disposing or self._disposed:
+                    dropped = True
+                else:
+                    self.handle(event)
+                    succeeded = True
         finally:
             completed = perf_counter()
             with self._metrics_lock:
                 self._pending_count = max(0, self._pending_count - 1)
-                self._delivered_count += 1
-                self._increment_rate_bucket(self._delivery_buckets, completed)
-                self._delivery_duration_samples.append(max(0.0, completed - started))
+                if dropped:
+                    self._dropped_count += 1
+                else:
+                    self._delivered_count += 1
+                    self._increment_rate_bucket(self._delivery_buckets, completed)
+                    self._delivery_duration_samples.append(max(0.0, completed - started))
                 if enqueued_at is not None:
                     self._queue_wait_samples.append(max(0.0, started - enqueued_at))
                 self._last_publisher_thread_id = publisher_thread_id
@@ -194,35 +209,37 @@ class UIUpdateBoundary:
         return self._projection_coordinator
 
     def subscribe(self) -> None:
-        if self._disposed:
-            raise RuntimeError("UIUpdateBoundary has been disposed.")
-        if self._subscribed:
-            return
-        # Record ownership before acquisition so partial success can be compensated.
-        self._subscribed = True
-        try:
-            self._event_bus.subscribe(ApplicationEvent, self._on_event)
-        except BaseException as subscribe_error:
+        with self._lifecycle_lock:
+            if self._disposing or self._disposed:
+                raise RuntimeError("UIUpdateBoundary is disposing or has been disposed.")
+            if self._subscribed:
+                return
+            # Record ownership before acquisition so partial success can be compensated.
+            self._subscribed = True
             try:
-                self._event_bus.unsubscribe(ApplicationEvent, self._on_event)
-            except BaseException as cleanup_error:
-                # Retain the possibly-live subscription for dispose() retry,
-                # including interruption-style failures from custom buses.
-                raise BaseExceptionGroup(
-                    "UIUpdateBoundary subscription failed and rollback remains pending.",
-                    [subscribe_error, cleanup_error],
-                ) from subscribe_error
-            self._subscribed = False
-            raise
+                self._event_bus.subscribe(ApplicationEvent, self._on_event)
+            except BaseException as subscribe_error:
+                try:
+                    self._event_bus.unsubscribe(ApplicationEvent, self._on_event)
+                except BaseException as cleanup_error:
+                    # Retain the possibly-live subscription for dispose() retry,
+                    # including interruption-style failures from custom buses.
+                    raise BaseExceptionGroup(
+                        "UIUpdateBoundary subscription failed and rollback remains pending.",
+                        [subscribe_error, cleanup_error],
+                    ) from subscribe_error
+                self._subscribed = False
+                raise
 
     def unsubscribe(self) -> None:
-        if not self._subscribed:
-            return
-        self._event_bus.unsubscribe(ApplicationEvent, self._on_event)
-        self._subscribed = False
+        with self._lifecycle_lock:
+            if not self._subscribed:
+                return
+            self._event_bus.unsubscribe(ApplicationEvent, self._on_event)
+            self._subscribed = False
 
     def handle(self, event: ApplicationEvent) -> None:
-        if self._disposed:
+        if self._disposed or self._disposing:
             return
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent.")
@@ -231,7 +248,10 @@ class UIUpdateBoundary:
     def _on_event(self, event: ApplicationEvent) -> None:
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent.")
-        self._record_received(event)
+        with self._lifecycle_lock:
+            if self._disposing or self._disposed:
+                return
+            self._record_received(event)
         bridge = self._queued_bridge
         if bridge is None:
             self._dispatch(
@@ -249,11 +269,19 @@ class UIUpdateBoundary:
             )
 
     def dispose(self) -> None:
-        if self._disposed:
-            return
+        """Stop ingress, suppress queued delivery, and dispose projections retryably."""
+        with self._lifecycle_lock:
+            if self._disposed:
+                return
+            self._disposing = True
+        # Unsubscription and coordinator disposal are intentionally separate:
+        # if either fails, _disposing remains true and a later call retries
+        # the unfinished owner without admitting more events.
         self.unsubscribe()
         self._projection_coordinator.dispose()
-        self._disposed = True
+        with self._lifecycle_lock:
+            self._disposed = True
+            self._disposing = False
 
 
 __all__ = ["UIUpdateBoundary"]
