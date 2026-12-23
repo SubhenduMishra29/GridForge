@@ -2616,25 +2616,54 @@ def _build_application_impl(
 
     canvas_composer.bind_selection_projection(composition=canvas_composition, properties_panel=properties_panel); selection_projection = canvas_composition.selection_projection
     if selection_projection is None: raise RuntimeError("CanvasComposer did not create the canonical SelectionProjectionCoordinator.")
-    def _activate_diagnostic_document(document_id: str) -> bool:
-        """Activate an exact same-project SLD document through the workspace transaction."""
-        if not isinstance(document_id, str) or not document_id.strip():
-            return False
-        document = project_workspace_adapter.documents.get(document_id.strip())
-        active_context = project_workspace_adapter.project_lifecycle.context
+    def _activate_diagnostic_document(
+        document_id: str,
+        expected_project_id: str,
+        expected_activation_generation: int,
+    ) -> bool:
+        """Activate only the exact document in the originating project activation."""
         if (
-            not isinstance(document, SLDDocument)
+            not isinstance(document_id, str)
+            or not document_id.strip()
+            or not isinstance(expected_project_id, str)
+            or not expected_project_id.strip()
+            or isinstance(expected_activation_generation, bool)
+            or not isinstance(expected_activation_generation, int)
+            or expected_activation_generation < 1
+        ):
+            return False
+        lifecycle = project_workspace_adapter.project_lifecycle
+        document = project_workspace_adapter.documents.get(document_id.strip())
+        active_context = lifecycle.context
+        if (
+            lifecycle.state != "ACTIVE"
             or active_context is None
-            or document.project_id != active_context.project_id
+            or active_context.project_id != expected_project_id
+            or lifecycle.activation_generation != expected_activation_generation
+            or not isinstance(document, SLDDocument)
+            or document.project_id != expected_project_id
         ):
             return False
         try:
             _activate_workspace(SLD_WORKSPACE_ID, "sld")
+            # Workspace activation must not replace the project activation;
+            # recheck before changing the active document.
+            if (
+                lifecycle.state != "ACTIVE"
+                or lifecycle.context is not active_context
+                or lifecycle.activation_generation != expected_activation_generation
+            ):
+                return False
             if project_workspace_adapter.active_document_id != document.document_id:
                 project_workspace_adapter.activate_document(document.document_id)
         except Exception:
             return False
-        return project_workspace_adapter.active_document_id == document.document_id
+        return (
+            lifecycle.state == "ACTIVE"
+            and lifecycle.context is active_context
+            and lifecycle.activation_generation == expected_activation_generation
+            and project_workspace_adapter.active_document_id == document.document_id
+        )
 
     def _focus_draft_diagnostic_target(identity: object, domain: str) -> bool | tuple[str, str]:
         """Focus a canonical SLD object or its exact electrical endpoint anchor."""
