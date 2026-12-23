@@ -193,7 +193,7 @@ class ValidationProjection:
             ):
                 self._clear_messages()
                 return
-        targets: list[tuple[int, str, str, str]] = []
+        targets: list[tuple[int, str, str, str, str, int]] = []
         if result is None:
             self._messages = ()
         else:
@@ -222,7 +222,14 @@ class ValidationProjection:
                     ambiguous_node_ids=ambiguous_node_ids,
                 )
                 if target is not None:
-                    targets.append((len(rows) - 1, target[0], target[1], target[2]))
+                    targets.append((
+                        len(rows) - 1,
+                        target[0],
+                        target[1],
+                        target[2],
+                        expected_scope[0],
+                        expected_scope[1],
+                    ))
             self._messages = tuple(rows)
         if self._disposed or self._active_project_scope() != expected_scope:
             return
