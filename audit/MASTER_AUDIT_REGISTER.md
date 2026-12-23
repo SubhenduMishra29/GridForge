@@ -2024,3 +2024,15 @@ The previous activation path invoked outgoing editor teardown before candidate c
 **Affected files:** ui/editors/common/editor_host.py; tests/ui/workspace/test_editor_host_activation.py.
 
 **Verification:** Source and regression fetched back from the Panda contribution branch. No tests, imports, compilation, CI, startup, Qt runtime or GUI checks were executed. Runtime verification remains deferred.
+
+
+## 2026-12-23 — GF-MASTER-0123 document replacement dirty-state preservation
+
+**Finding:** GF-MASTER-0123 — **REMEDIATED — VERIFICATION DEFERRED**.  
+**Scope:** DocumentManager.replace() and manager-owned dirty reasons.
+
+The previous replacement path unregistered the existing document before preserving the manager-owned dirty marker. Because Document.modified tracks object-level edits rather than collection-level reasons such as document ordering, the replacement could lose unsaved-state information. The correction captures the manager dirty marker before unregistering and restores it for the replacement object with the same stable document ID. A focused regression verifies that the manager remains dirty while the replacement Document.modified flag remains false.
+
+**Affected files:** ui/workspace/document_manager.py; tests/ui/workspace/test_project_workspace_lifecycle_canonical_document.py.
+
+**Verification:** Source and regression fetched back from the Panda contribution branch. No tests, imports, compilation, CI, startup, Qt runtime or GUI checks were executed. Runtime verification remains deferred.
