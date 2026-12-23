@@ -3543,3 +3543,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-07 — Element List document-qualified navigation (2026-12-23)
 - Element List equipment rows are qualified by active document ID, project ID and activation generation. Row activation calls the shared canonical document activator before selecting the unique equipment identity in the SLD NODE domain.
 - Incomplete/stale provenance or failed document activation fails closed and leaves selection unchanged. Runtime and keyboard acceptance remain pending.
+
+
+### SH-07 — document-qualified Inspector projection (2026-12-23)
+- `ProjectionState` now carries optional complete project ID, activation generation and document ID provenance. `SelectionProjectionCoordinator` attaches the exact active scope at the single PropertiesPanel publication boundary and rechecks scope before publishing.
+- Conflicting or incomplete scope cannot be published as a current Inspector target. This unifies provenance for all selection-derived target kinds without introducing a second selection authority.
+- Source-only. Interactive stale-target, document-switch, editing and accessibility acceptance remain outstanding.

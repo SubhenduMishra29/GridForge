@@ -86,6 +86,9 @@ class ProjectionState:
     endpoint_references: Mapping[str, Any] = field(default_factory=dict)
     validation_state: Mapping[str, Any] = field(default_factory=dict)
     attributes: Mapping[str, Any] = field(default_factory=dict)
+    project_id: str | None = None
+    activation_generation: int | None = None
+    document_id: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.object_id, str) or not self.object_id:
@@ -113,6 +116,18 @@ class ProjectionState:
         object.__setattr__(self, "endpoint_references", _freeze(self.endpoint_references))
         object.__setattr__(self, "validation_state", _freeze(self.validation_state))
         object.__setattr__(self, "attributes", _freeze(self.attributes))
+        provenance = (self.project_id, self.activation_generation, self.document_id)
+        if any(value is not None for value in provenance):
+            if (
+                not isinstance(self.project_id, str) or not self.project_id.strip()
+                or isinstance(self.activation_generation, bool)
+                or not isinstance(self.activation_generation, int)
+                or self.activation_generation < 1
+                or not isinstance(self.document_id, str) or not self.document_id.strip()
+            ):
+                raise ValueError("ProjectionState project/document provenance must be complete and valid.")
+            object.__setattr__(self, "project_id", self.project_id.strip())
+            object.__setattr__(self, "document_id", self.document_id.strip())
 
     @classmethod
     def empty(cls, object_id: str, display_type: str) -> "ProjectionState":
