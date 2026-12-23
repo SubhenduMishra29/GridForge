@@ -27,6 +27,7 @@ from ui.core.qt import (
     QValueAxis,
     QComboBox,
     QHBoxLayout,
+    QLineEdit,
     QListWidget,
     QPushButton,
     QSplitter,
@@ -347,6 +348,33 @@ class ReportsWorkspaceView(QWidget):
             "integrity and engineering-evidence eligibility are reported separately.",
             self._catalog_page,
         ))
+        catalog_filters = QHBoxLayout()
+        self._catalog_search = QLineEdit(self._catalog_page)
+        self._catalog_search.setPlaceholderText("Search case, project, revision, execution or provenance…")
+        self._catalog_source_filter = QComboBox(self._catalog_page)
+        self._catalog_source_filter.addItem("All Sources", None)
+        self._catalog_source_filter.addItem("Live", "LIVE")
+        self._catalog_source_filter.addItem("Archive", "ARCHIVE")
+        self._catalog_evidence_filter = QComboBox(self._catalog_page)
+        self._catalog_evidence_filter.addItem("All Evidence States", None)
+        self._catalog_evidence_filter.addItem("Evidence Eligible", "ELIGIBLE")
+        self._catalog_evidence_filter.addItem("Evidence Ineligible", "INELIGIBLE")
+        self._catalog_integrity_filter = QComboBox(self._catalog_page)
+        self._catalog_integrity_filter.addItem("All Integrity States", None)
+        self._catalog_integrity_filter.addItem("Verified Archive", "VERIFIED")
+        self._catalog_integrity_filter.addItem("Unverified Archive", "UNVERIFIED")
+        self._catalog_integrity_filter.addItem("Invalid Archive", "INVALID")
+        for widget in (
+            self._catalog_search, self._catalog_source_filter,
+            self._catalog_evidence_filter, self._catalog_integrity_filter,
+        ):
+            catalog_filters.addWidget(widget)
+        self._catalog_export_button = QPushButton("Export Selected Execution", self._catalog_page)
+        self._catalog_export_button.setEnabled(False)
+        self._catalog_export_button.clicked.connect(self._request_export)
+        catalog_filters.addWidget(self._catalog_export_button)
+        catalog_layout.addLayout(catalog_filters)
+
         self._catalog_table = QTableWidget(0, 10, self._catalog_page)
         self._catalog_table.setHorizontalHeaderLabels((
             "Source", "Study Case", "Study Type", "Execution Status",
@@ -357,6 +385,11 @@ class ReportsWorkspaceView(QWidget):
         self._catalog_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._catalog_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self._catalog_table.cellDoubleClicked.connect(self._open_catalog_execution)
+        self._catalog_table.itemSelectionChanged.connect(self._update_catalog_export_enabled)
+        self._catalog_search.textChanged.connect(self._apply_catalog_filters)
+        self._catalog_source_filter.currentIndexChanged.connect(self._apply_catalog_filters)
+        self._catalog_evidence_filter.currentIndexChanged.connect(self._apply_catalog_filters)
+        self._catalog_integrity_filter.currentIndexChanged.connect(self._apply_catalog_filters)
         catalog_layout.addWidget(self._catalog_table)
         self._catalog_tab_index = self._tabs.addTab(self._catalog_page, "Execution Catalog")
 
@@ -384,6 +417,7 @@ class ReportsWorkspaceView(QWidget):
         case_names: dict[Any, str],
     ) -> None:
         """Project all active-project executions without conflating source, integrity or eligibility."""
+        selected_reference = self._selected_catalog_execution_ref()
         rows: list[tuple[Any, ...]] = []
         for result in live_results:
             identity = getattr(result, "study_id", None)
@@ -467,6 +501,62 @@ class ReportsWorkspaceView(QWidget):
                     cell.setData(Qt.ItemDataRole.UserRole, reference)
                 self._catalog_table.setItem(row_index, column, cell)
         self._catalog_table.resizeColumnsToContents()
+        if selected_reference is not None:
+            for row_index in range(self._catalog_table.rowCount()):
+                cell = self._catalog_table.item(row_index, 0)
+                if cell is not None and cell.data(Qt.ItemDataRole.UserRole) == selected_reference:
+                    self._catalog_table.setCurrentCell(row_index, 0)
+                    break
+        self._apply_catalog_filters()
+        self._update_catalog_export_enabled()
+
+    def _selected_catalog_execution_ref(self) -> tuple[str, str] | None:
+        row = self._catalog_table.currentRow()
+        if row < 0:
+            return None
+        cell = self._catalog_table.item(row, 0)
+        reference = cell.data(Qt.ItemDataRole.UserRole) if cell is not None else None
+        if (
+            isinstance(reference, tuple) and len(reference) == 2
+            and reference[0] in {"live", "archive"}
+            and isinstance(reference[1], str) and reference[1].strip()
+        ):
+            return reference
+        return None
+
+    def _update_catalog_export_enabled(self) -> None:
+        self._catalog_export_button.setEnabled(
+            callable(self._export_handler)
+            and self._selected_catalog_execution_ref() is not None
+        )
+
+    def _apply_catalog_filters(self, *_args: Any) -> None:
+        source = self._catalog_source_filter.currentData()
+        evidence = self._catalog_evidence_filter.currentData()
+        integrity = self._catalog_integrity_filter.currentData()
+        needle = self._catalog_search.text().strip().casefold()
+        for row in range(self._catalog_table.rowCount()):
+            cells = tuple(
+                self._catalog_table.item(row, column)
+                for column in range(self._catalog_table.columnCount())
+            )
+            source_value = cells[0].text() if cells[0] is not None else ""
+            integrity_value = cells[5].text() if cells[5] is not None else ""
+            evidence_value = cells[6].text() if cells[6] is not None else ""
+            haystack = " ".join(
+                f"{cell.text()} {cell.toolTip()}" for cell in cells if cell is not None
+            ).casefold()
+            visible = (
+                (source is None or source_value == source)
+                and (evidence is None or evidence_value == evidence)
+                and (integrity is None or integrity_value == integrity)
+                and (not needle or needle in haystack)
+            )
+            self._catalog_table.setRowHidden(row, not visible)
+            if not visible and row == self._catalog_table.currentRow():
+                self._catalog_table.clearSelection()
+                self._catalog_table.setCurrentCell(-1, -1)
+        self._update_catalog_export_enabled()
 
     def _open_catalog_execution(self, row: int, _column: int) -> None:
         """Open the canonical live-result or archive detail view for the selected identity."""
@@ -517,6 +607,7 @@ class ReportsWorkspaceView(QWidget):
             self._results_by_id.clear()
             self._archive_records_by_id = {}
             self._catalog_table.setRowCount(0)
+            self._update_catalog_export_enabled()
             self._results_list.clear()
             self._transient_runs_list.clear()
             self._archive_list.clear()
@@ -784,6 +875,7 @@ class ReportsWorkspaceView(QWidget):
             handler is not None and len(self._selected_live_result_refs()) == 1
         )
         self._update_transient_export_enabled()
+        self._update_catalog_export_enabled()
 
     def _request_export(self) -> None:
         handler = self._export_handler
@@ -797,7 +889,9 @@ class ReportsWorkspaceView(QWidget):
             return
         if active_page in {1, 2} and len(execution_refs) not in {1, 2}:
             return
-        if active_page not in {0, 1, 2}:
+        if active_page == self._catalog_tab_index and len(execution_refs) != 1:
+            return
+        if active_page not in {0, 1, 2, self._catalog_tab_index}:
             return
         # The host callback contract is identity-bearing: it must resolve
         # precisely these live/archive records through the Application layer.
@@ -2078,6 +2172,9 @@ class ReportsWorkspaceView(QWidget):
             return self.selected_study_execution_refs()
         if active_page == 2:
             return tuple(("archive", str(identity)) for identity in self._selected_archive_ids())
+        if active_page == self._catalog_tab_index:
+            reference = self._selected_catalog_execution_ref()
+            return (reference,) if reference is not None else ()
         return ()
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
