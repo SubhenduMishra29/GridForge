@@ -1233,7 +1233,7 @@ def build_phase_domain_conductor_network_from_sld(
     # conductor nodes have been assembled. Every non-Junction endpoint must
     # resolve to exactly one existing physical conductor role; ambiguous or
     # absent role inventories fail closed instead of manufacturing continuity.
-    if simple_wire_connections or ct_paths:
+    if simple_wire_connections or ct_paths or shunt_paths:
         def endpoint_key(reference: TopologyEndpointReference) -> tuple[str, ...]:
             if reference.is_junction:
                 return ("junction", str(reference.junction_id))
@@ -1385,14 +1385,14 @@ def build_phase_domain_conductor_network_from_sld(
                 roles = {node.conductor_role for node in candidates}
                 if len(roles) != 1 or len(candidates) != 1:
                     raise ValueError(
-                        "Simple Wire/CT primary component must resolve each non-instrument endpoint "
+                        "Simple Wire/instrument primary component must resolve each non-instrument endpoint "
                         "to exactly one explicit physical conductor node; "
                         f"endpoint={reference.to_mapping()!r}, candidates={len(candidates)}, roles={sorted(roles)!r}."
                     )
                 declared_roles.update(roles)
             if len(declared_roles) != 1:
                 raise ValueError(
-                    "A connected Simple Wire/Junction/CT primary component requires one consistent, "
+                    "A connected Simple Wire/Junction/instrument primary component requires one consistent, "
                     "explicitly declared physical conductor role; "
                     f"component={keys!r}, roles={sorted(declared_roles)!r}."
                 )
