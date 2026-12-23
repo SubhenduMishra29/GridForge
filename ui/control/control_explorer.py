@@ -15,6 +15,12 @@ class ControlExplorer(QTreeWidget):
     def __init__(self, *, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("ControlExplorer")
+        self.setAccessibleName("Control project explorer")
+        self.setAccessibleDescription(
+            "Read-only hierarchy of the active Control project, Ladder program, rungs and components. "
+            "Use the arrow keys to move through the hierarchy; activate a rung or component to inspect it."
+        )
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setHeaderLabels(["Control Project"])
         self.setHeaderHidden(True)
         self.setAlternatingRowColors(True)
@@ -43,7 +49,13 @@ class ControlExplorer(QTreeWidget):
             self.clear()
             self._project_id = None
             self._program_id = None
-            QTreeWidgetItem(self, ["No active Control project"])
+            empty = QTreeWidgetItem(self, ["No active Control project"])
+            empty.setData(0, Qt.ItemDataRole.AccessibleTextRole, "No active Control project")
+            empty.setData(
+                0,
+                Qt.ItemDataRole.AccessibleDescriptionRole,
+                "The Control explorer is empty because no project is active.",
+            )
         finally:
             self._synchronizing = False
 
@@ -67,8 +79,12 @@ class ControlExplorer(QTreeWidget):
             self._program_id = program_id
             project_item = QTreeWidgetItem(self, [f"Project · {project_id}"])
             project_item.setToolTip(0, f"Project ID: {project_id}")
+            project_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"Project {project_id}")
+            project_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Active project root; expand to inspect its Ladder program.")
             program_item = QTreeWidgetItem(project_item, [f"Ladder Program · {program_id}"])
             program_item.setToolTip(0, f"Program ID: {program_id}")
+            program_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"Ladder program {program_id}")
+            program_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Ladder program containing the ordered rungs and unassigned components.")
 
             components_by_id = {
                 str(item.component_id): item
@@ -88,6 +104,8 @@ class ControlExplorer(QTreeWidget):
                 rung_item = QTreeWidgetItem(program_item, [f"Rung {order + 1}"])
                 rung_item.setData(0, Qt.ItemDataRole.UserRole, ("rung", rung_id))
                 rung_item.setToolTip(0, f"Rung ID: {rung_id}")
+                rung_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"Rung {order + 1}")
+                rung_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, f"Rung identity {rung_id}; select to inspect this rung.")
                 component_ids = tuple(getattr(rung, "component_ids", ()) or ())
                 ordered_ids = sorted(
                     (str(value) for value in component_ids if str(value) in components_by_id),
@@ -102,11 +120,15 @@ class ControlExplorer(QTreeWidget):
                     component_item = QTreeWidgetItem(rung_item, [f"{component_type} · {component_id}"])
                     component_item.setData(0, Qt.ItemDataRole.UserRole, ("component", component_id))
                     component_item.setToolTip(0, f"Component ID: {component_id}")
+                    component_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"{component_type}, {component_id}")
+                    component_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, f"Component identity {component_id}; select to inspect this component.")
                     assigned.add(component_id)
 
             unassigned = sorted(set(components_by_id) - assigned)
             if unassigned:
                 group = QTreeWidgetItem(program_item, ["Unassigned components"])
+                group.setData(0, Qt.ItemDataRole.AccessibleTextRole, "Unassigned components")
+                group.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Components that are not currently assigned to a Ladder rung.")
                 for component_id in unassigned:
                     component = components_by_id[component_id]
                     component_type = str(getattr(component, "component_type", "component")).replace("_", " ").title()
