@@ -353,15 +353,26 @@ class ControlInspector(QWidget):
         self.refresh_wiring_provenance(None)
         self._update_locate_wiring_state()
 
-    def enter_control_interlock_mode(self, read_model: Any, component_id: str | None) -> None:
+    def enter_control_interlock_mode(
+        self,
+        read_model: Any,
+        component_id: str | None,
+        component_instance_id: str | None = None,
+    ) -> None:
         self._locate_wiring_status.setText("")
         component = next(
             (item for item in read_model.components if item.component_id == component_id),
             None,
         )
-        # Interlock mode is still a component-owned Inspector operation. Capture
-        # the incarnation from the same read-model snapshot used to populate the
-        # mode so delayed actions cannot inherit a previous component's identity.
+        # A semantic ID alone cannot rebind a stale canvas selection to a
+        # replacement component. Require the exact incarnation captured by the
+        # interaction before entering this component-owned mutation mode.
+        if (
+            component is None
+            or component_instance_id is None
+            or str(component.component_instance_id) != str(component_instance_id)
+        ):
+            component = None
         self._selected_id = component.component_id if component is not None else None
         self._selected_instance_id = (
             str(component.component_instance_id) if component is not None else None
