@@ -172,9 +172,13 @@ class ToolShelf(QWidget):
             button = QToolButton(self._content_widget)
             button.setObjectName(f"GridForgeTool_{definition.tool_id}")
             button.setAccessibleName(definition.display_name)
-            button.setAccessibleDescription(
-                f"{definition.category}. {definition.description}".strip()
-                + (f" Keyboard shortcut: {            button.setToolTip(
+            shortcut_text = ", ".join(definition.shortcuts)
+            accessible_description = f"{definition.category}. {definition.description}".strip()
+            if shortcut_text:
+                accessible_description = f"{accessible_description} Keyboard shortcut: {shortcut_text}."
+            button.setAccessibleDescription(accessible_description)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.setToolTip(
                 f"{definition.display_name}"
                 + (f"  [{definition.shortcuts[0]}]" if definition.shortcuts else "")
                 + (f" — {definition.description}" if definition.description else "")
