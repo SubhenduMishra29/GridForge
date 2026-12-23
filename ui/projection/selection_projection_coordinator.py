@@ -72,9 +72,9 @@ class SelectionProjectionCoordinator:
         self._observed_project_scope: tuple[str, int] | None = None
         self._project_scope_initialized = False
 
-        signal = getattr(selection_manager, "selection_changed", None)
+        signal = getattr(selection_manager, "selection_state_changed", None)
         if signal is None or not callable(getattr(signal, "connect", None)):
-            raise TypeError("selection_manager must expose a selection_changed signal.")
+            raise TypeError("selection_manager must expose a selection_state_changed signal.")
         signal.connect(self._on_selection_changed)
 
         if application is not None:
@@ -717,7 +717,7 @@ class SelectionProjectionCoordinator:
     def dispose(self) -> None:
         if self._disposed:
             return
-        signal = getattr(self.selection_manager, "selection_changed", None)
+        signal = getattr(self.selection_manager, "selection_state_changed", None)
         disconnect = getattr(signal, "disconnect", None)
         if callable(disconnect):
             try:
