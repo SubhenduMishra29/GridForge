@@ -23330,3 +23330,17 @@ Date: 2026-12-19
 - After restoring the prior workspace and layout, rollback independently attempts to restore focus and Area maximization. Missing maximize capability is reported as a rollback failure rather than silently claiming presentation restoration.
 - The existing adapter SAVE/DISCARD/CANCEL path was source-audited: CANCEL and Save-As cancellation return before transition guards/configuration; SAVE persists the project/workspace collection before transition; failed save propagates before outgoing project mutation; DISCARD is delegated to the Application transition boundary. This PR does not claim runtime acceptance of those paths.
 - **Status: PARTIAL — SOURCE.** Full failure-injection coverage, Save/Save-As cancellation GUI journeys, discard/reopen persistence checks, and transition rollback acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+======================================================================
+
+GridForge V2 — SH-10 keyboard navigation and accessibility foundation
+Date: 2026-12-23
+Branch: fix/sh-10-keyboard-accessibility
+Base: #1696 head 1186733b1370d3787349cf54c35c6d00b24cba20
+
+- `ui/core/qt.py`: expose QKeySequence through the single Qt compatibility boundary.
+- `ui/main_window.py`: give the persistent workspace navigation toolbar an accessible name and description, make it keyboard-focusable, and bind configured navigation entries to Alt+1 through Alt+7 using WindowShortcut context. Shortcut labels are included in tool/status tips. Navigation still dispatches through the existing composition-owned workspace activation callback; MainWindow does not gain workspace lifecycle ownership.
+- `ui/editors/common/tool_shelf.py`: explicitly enable keyboard focus for search and tool buttons; expose canonical tool display names and descriptions (category, purpose and declared shortcut metadata) to assistive technology.
+- Updated the Workbench Remaining Task Register and Engineer Journey Functional Traceability Register. SH-10 remains PARTIAL: full focus-order, menu/dialog/tree/tab/Inspector/Diagnostics accessibility, shortcut collision/context audit, screen-reader verification and keyboard-only GUI acceptance remain outstanding.
+- Static source review and GitHub fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft; no issue closed.

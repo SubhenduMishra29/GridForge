@@ -52,6 +52,7 @@ class ToolShelf(QWidget):
         # owns tool identities and never bypasses UIActionRouter activation.
         self._search_edit = QLineEdit(self)
         self._search_edit.setObjectName("GridForgeToolShelfSearch")
+        self._search_edit.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._search_edit.setPlaceholderText("Search tools and symbols")
         self._search_edit.setMinimumWidth(100)
         self._search_edit.setToolTip("Filter the canonical engineering tools and electrical symbols.")
@@ -170,6 +171,13 @@ class ToolShelf(QWidget):
 
             button = QToolButton(self._content_widget)
             button.setObjectName(f"GridForgeTool_{definition.tool_id}")
+            button.setAccessibleName(definition.display_name)
+            shortcut_text = ", ".join(definition.shortcuts)
+            accessible_description = f"{definition.category}. {definition.description}".strip()
+            if shortcut_text:
+                accessible_description = f"{accessible_description} Keyboard shortcut: {shortcut_text}."
+            button.setAccessibleDescription(accessible_description)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setToolTip(
                 f"{definition.display_name}"
                 + (f"  [{definition.shortcuts[0]}]" if definition.shortcuts else "")
