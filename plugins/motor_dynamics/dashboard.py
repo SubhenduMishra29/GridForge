@@ -19,7 +19,14 @@ class _StudyCompletionBridge(QObject):
 
 
 class MotorTelemetryDashboardWidget(QWidget):
-    def __init__(self, read_models: Any, event_bus: Any = None, parent: QWidget | None = None):
+    def __init__(
+        self,
+        read_models: Any,
+        event_bus: Any = None,
+        parent: QWidget | None = None,
+        *,
+        auto_subscribe: bool = True,
+    ):
         super().__init__(parent)
         self.read_models = read_models
         self.event_bus = event_bus
@@ -48,9 +55,20 @@ class MotorTelemetryDashboardWidget(QWidget):
             self.splitter.addWidget(QChartView(chart))
             self._charts[key] = (series, xaxis, yaxis)
 
+        if not isinstance(auto_subscribe, bool):
+            raise TypeError("auto_subscribe must be bool.")
         self._subscribed = False
         self._disposed = False
-        self._subscribe(event_bus)
+        if auto_subscribe:
+            self.subscribe()
+
+    def subscribe(self) -> None:
+        """Acquire the Application subscription after the composition root owns this widget."""
+        if self._disposed:
+            raise RuntimeError("A disposed MotorTelemetryDashboardWidget cannot subscribe.")
+        if self._subscribed:
+            return
+        self._subscribe(self.event_bus)
 
     def _subscribe(self, bus: Any) -> None:
         subscribe = getattr(bus, "subscribe", None) if bus is not None else None
