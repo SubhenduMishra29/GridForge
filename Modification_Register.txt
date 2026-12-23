@@ -23509,3 +23509,44 @@ Base: #1696 head 8281e9eba244abaad6b5eba2e9b7f6064a84b841
 - This aligns the common panel/region operations and live preference persistence across all five canonical editors without adding a second state owner.
 - Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register. Interactive splitter/visibility/maximize/restore and restart acceptance remain open.
 - Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+======================================================================
+
+GridForge V2 — Shared workbench canonical editor identity routing
+Date: 2026-12-23
+Branch: fix/unified-editor-alias-routing
+Base: #1696 head b92edc49ba0b59ffccf132d11fc7d10c0cdb5149
+
+- `ui/control/control_surface_host.py`: introduced one canonical editor alias table and resolver used by activation, region visibility reads/writes/toggles, region widget injection and required-region validation.
+- Aligned the `reports` alias with `study-editor` across every region API. Reports remains a navigation/presentation alias of the existing Study editor; Study Cases and immutable result projections retain one owner.
+- Removed five duplicated alias dictionaries and the separate activation alias dictionary. Unknown canonical editor IDs continue to pass through to the editor host; blank/non-string identifiers fail explicitly.
+- Updated the Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register with the source-only correction and remaining acceptance boundary.
+- Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains open; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Workspace preference persistence inventory correction
+Date: 2026-12-23
+Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8
+
+- Reconciled stale WB-009 register status against current source. WorkspacePreferenceStore is QSettings-backed and schema-validates per-workspace region visibility and splitter sizes/proportions. WorkspaceController captures and persists preferences on workspace transitions and preference/visibility changes, restores on activation, and resets incompatible preferences. main.py creates and injects the store.
+- Reclassified WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; interactive restore across workspace/application restart, cross-window/display sizing, complete region coverage and reset acceptance remain open.
+- Refreshed WB-010 source evidence for the SH-10 keyboard/accessibility foundation; full keyboard-only and screen-reader acceptance remains open.
+- Updated Workbench Facility Register, Workbench Remaining Task Register, Engineer Journey Functional Traceability Register.
+- Static source review/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+======================================================================
+
+GridForge V2 — Unified region visibility and workspace preference signaling
+Date: 2026-12-23
+Branch: fix/unified-region-visibility-contract
+Base: #1696 head 8281e9eba244abaad6b5eba2e9b7f6064a84b841
+
+- ui/control/control_surface_host.py: added a shared visibility fallback for Control, Protection and Study editors that expose canonical region_widget objects but do not implement duplicate visibility methods. Enforced structural-region visibility rules and emitted the editor's workspace_preferences_changed signal after a real user change, so WorkspaceController persists the updated preferences immediately. Existing editor-owned setters remain authoritative for SLD and Libraries.
+- ui/editors/library/library_editor.py: added region_visibility_changed and workspace_preferences_changed signals; connected body splitter movement to workspace_preferences_changed; emitted region_visibility_changed only when a user actually changes region visibility.
+- This aligns the common panel/region operations and live preference persistence across all five canonical editors without adding a second state owner.
+- Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register. Interactive splitter/visibility/maximize/restore and restart acceptance remain open.
+- Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
