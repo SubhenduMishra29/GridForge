@@ -96,7 +96,12 @@ class ProjectHierarchyProjection:
         if self._application is not None:
             self._observe_project_scope(scope)
         state = self._adapter.state
-        if scope is not None and str(getattr(getattr(state, "project", None), "project_id", "")) != scope[0]:
+        state_project_id = getattr(getattr(state, "project", None), "project_id", None)
+        if scope is not None and (
+            not isinstance(state_project_id, str)
+            or not state_project_id.strip()
+            or state_project_id.strip() != scope[0]
+        ):
             return
         if self._application is not None and scope is None:
             self._panel.clear_hierarchy()
@@ -121,7 +126,14 @@ class ProjectHierarchyProjection:
             if scope is None:
                 self._panel.clear_hierarchy()
                 return
-            if str(getattr(getattr(change.state, "project", None), "project_id", "")) != scope[0]:
+            change_project_id = getattr(
+                getattr(change.state, "project", None), "project_id", None
+            )
+            if (
+                not isinstance(change_project_id, str)
+                or not change_project_id.strip()
+                or change_project_id.strip() != scope[0]
+            ):
                 return
         hierarchy = self._hierarchy(change.state, expected_scope=scope)
         if self._disposed or getattr(change, "state", None) is not self._adapter.state:
@@ -140,11 +152,16 @@ class ProjectHierarchyProjection:
         lifecycle = getattr(self._application, "project_lifecycle", None)
         context = getattr(lifecycle, "context", None)
         if lifecycle is not None:
+            context_project_id = getattr(context, "project_id", None)
+            hierarchy_project_id = getattr(project, "project_id", None)
             if (
                 expected_scope is None
                 or context is None
-                or str(getattr(context, "project_id", "")) != str(project.project_id)
-                or str(getattr(project, "project_id", "")) != expected_scope[0]
+                or not isinstance(context_project_id, str)
+                or context_project_id.strip() != expected_scope[0]
+                or not isinstance(hierarchy_project_id, str)
+                or not hierarchy_project_id.strip()
+                or hierarchy_project_id.strip() != expected_scope[0]
                 or self._active_project_scope() != expected_scope
             ):
                 return None
