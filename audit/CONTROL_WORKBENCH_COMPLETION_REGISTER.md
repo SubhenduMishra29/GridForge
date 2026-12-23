@@ -503,3 +503,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Ladder placement and move preview report an explicit status and do not create a generic fallback symbol when preview creation is rejected.
 - Added regression source for unknown/non-palette capabilities and concrete TON/TOF/TP/SR/RS variant identity. Source only; not executed.
 - CTL-04 remains IMPLEMENTED — UNACCEPTED pending authorized verification and end-to-end placement/move acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-06 — canonical selection incarnation projection (2026-12-23)
+- Found a bypass in ControlWorkspace._on_canonical_selection(): canonical SelectionManager updates set LadderInteraction._selected_component_id but did not set the paired _selected_component_instance_id. This path is used by cross-workspace/diagnostic navigation, not only direct canvas clicks. After the fail-closed interlock-mode change, a canonical component selection could appear selected while interlock mode received no incarnation UUID and rejected the operation.
+- Canonical component selection now projects the exact UUID from the same current Control read-model snapshot. Missing component, connection selection and empty selection clear both component and connection incarnation state consistently.
+- Added source regressions for canonical component UUID projection and clearing on connection/empty selection. Static source only; tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were not run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
