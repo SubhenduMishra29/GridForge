@@ -53,3 +53,53 @@ def test_control_workspace_retries_only_failed_teardown_step() -> None:
     assert calls["view"] == 2
     assert all(value == 1 for name, value in calls.items() if name != "view")
     assert first_pass == {name: value for name, value in calls.items() if name != "view"}
+
+class _CompletedFuture:
+    def __init__(self, error: BaseException | None = None) -> None:
+        self.error = error
+        self.consumed = False
+
+    def result(self):
+        self.consumed = True
+        if self.error is not None:
+            raise self.error
+        return None
+
+
+def test_control_disposal_keeps_stop_step_retryable_while_cycle_is_in_flight() -> None:
+    calls = {"manual": 0, "scheduled": 0}
+    application = SimpleNamespace(
+        stop_control_scheduler=lambda: {"state": "stopping"},
+        control_scheduler_future_pending=True,
+        control_manual_cycle_future_pending=False,
+        collect_manual_control_cycle_future=lambda: calls.__setitem__("manual", calls["manual"] + 1),
+        collect_control_scheduler_future=lambda: calls.__setitem__("scheduled", calls["scheduled"] + 1),
+    )
+    workspace = SimpleNamespace(_application=application)
+
+    try:
+        ControlWorkspace._stop_scheduler_for_disposal(workspace)
+    except RuntimeError as exc:
+        assert "retry workspace disposal" in str(exc)
+    else:
+        raise AssertionError("Expected disposal to remain retryable while a cycle is in flight")
+
+    assert calls == {"manual": 0, "scheduled": 0}
+
+
+def test_control_disposal_collects_completed_manual_and_scheduler_futures() -> None:
+    manual = _CompletedFuture(RuntimeError("cancelled manual cycle"))
+    scheduled = _CompletedFuture(RuntimeError("cancelled scheduled cycle"))
+    application = SimpleNamespace(
+        stop_control_scheduler=lambda: {"state": "stopped"},
+        control_scheduler_future_pending=False,
+        control_manual_cycle_future_pending=False,
+        collect_manual_control_cycle_future=lambda: manual,
+        collect_control_scheduler_future=lambda: scheduled,
+    )
+    workspace = SimpleNamespace(_application=application)
+
+    ControlWorkspace._stop_scheduler_for_disposal(workspace)
+
+    assert manual.consumed is True
+    assert scheduled.consumed is True
