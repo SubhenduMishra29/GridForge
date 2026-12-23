@@ -35,6 +35,11 @@ class ControlToolbar(QWidget):
         if application is None:
             raise ValueError("application is required.")
         self.setObjectName("ControlToolbar")
+        self.setAccessibleName("Control engineering actions")
+        self.setAccessibleDescription(
+            "Actions for editing Ladder rungs and components, cancelling the active tool, "
+            "project undo and redo, and executing a Control cycle."
+        )
         self._application = application
         self._editing_widgets: list[QPushButton] = []
         self._history_widgets: dict[str, QPushButton] = {}
@@ -74,11 +79,16 @@ class ControlToolbar(QWidget):
             group = QVBoxLayout()
             label = QLabel(title, self)
             label.setObjectName("ControlToolbarGroup")
+            label.setAccessibleName("Project History action group")
+            label.setAccessibleName(f"{title} action group")
             group.addWidget(label)
             for text, callback, tooltip in actions:
                 button = QPushButton(text, self)
                 button.setObjectName("ControlToolbarAction")
                 button.setToolTip(tooltip)
+                button.setAccessibleName(text)
+                button.setAccessibleDescription(tooltip)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                 button.clicked.connect(lambda _checked=False, callback=callback: callback())
                 group.addWidget(button)
                 self._editing_widgets.append(button)
