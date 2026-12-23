@@ -2012,3 +2012,15 @@ The previous implementation cleared _realized_layout, _realized_workspace_id and
 **Affected files:** ui/workspace/workspace_realizer.py; tests/ui/workspace/test_workspace_identity_and_realization.py.
 
 **Verification:** Source and regression fetched back from the Panda contribution branch. No tests, imports, compilation, CI, startup, Qt runtime or GUI checks were executed. Runtime verification remains deferred.
+
+
+## 2026-12-23 — GF-MASTER-0126 editor candidate preparation and activation ordering
+
+**Finding:** GF-MASTER-0126 — **REMEDIATED — VERIFICATION DEFERRED**.  
+**Scope:** EngineeringEditorHost.activate() candidate validation, preparation and outgoing editor teardown.
+
+The previous activation path invoked outgoing editor teardown before candidate context validation and configuration. An invalid context or candidate preparation callback failure could therefore deactivate the current editor even though the requested transition never became valid. Candidate validation, editor-definition application and context installation now occur before outgoing teardown and visible-stack publication. If outgoing teardown raises after partial release, the host clears the visible stack and active identity rather than advertising either editor as active. Focused regressions cover candidate configuration/context failure, invalid candidate identity and outgoing teardown failure.
+
+**Affected files:** ui/editors/common/editor_host.py; tests/ui/workspace/test_editor_host_activation.py.
+
+**Verification:** Source and regression fetched back from the Panda contribution branch. No tests, imports, compilation, CI, startup, Qt runtime or GUI checks were executed. Runtime verification remains deferred.
