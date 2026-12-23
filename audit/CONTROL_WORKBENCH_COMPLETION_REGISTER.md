@@ -524,3 +524,8 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Component, connection and empty-selection paths consistently clear the opposite selection domain and its incarnation state. Connection projection also validates both endpoint incarnation UUIDs against the current connection.
 - The Panda PR's string-only component and four-field connection fixtures did not model the authoritative composite payloads emitted by LadderInteraction; the canonical source correction now enforces the exact six-field connection identity.
 - Source fetch-back only. Regression test source is deferred to the later test tranche. CTL-06 remains IMPLEMENTED — UNACCEPTED; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### CTL-06 — reject stale queued SelectionManager notifications (2026-12-23)
+- `ControlWorkspace._on_canonical_selection()` now ignores notifications after disposal and compares the delivered snapshot with `SelectionManager.snapshot_selection()` before reading the active Control model or mutating canvas/Inspector state.
+- This prevents a queued notification emitted by an outgoing project from clearing or overwriting the current selection after a project switch. The event payload itself carries no project identity, so the current-snapshot fence is applied at the consumer boundary.
+- Regression source was proposed in Panda #1987 but remains deferred to the test tranche. CTL-06 remains IMPLEMENTED — UNACCEPTED; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
