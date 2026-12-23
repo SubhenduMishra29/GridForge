@@ -1228,3 +1228,7 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 
 
 - Follow-up source correction binds each deferred unsubscription to its exact owner method and observer at construction time, avoiding late-binding capture across the EngineeringContextStore and ProjectWorkspaceAdapter cleanup registrations. Static source check only; SH-06 remains partial pending runtime acceptance.
+
+### SH-06 follow-up — StatusPlugin observer acquisition boundary (2026-12-23)
+- Corrected `ui/plugins/status_plugin.py`: `_project_change_subscribed` is set before `project_adapter.subscribe(project_changed)`, so the existing rollback releases a callback even when subscription registers successfully and then raises. This closes a concrete observer leak in the status consumer's partial-acquisition path.
+- **Status: PARTIAL — SOURCE.** Remaining consumer audit and runtime fault-injection/lifecycle acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
