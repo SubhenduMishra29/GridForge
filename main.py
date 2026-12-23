@@ -881,6 +881,32 @@ def _build_application_impl(
         QMessageBox.information(window, title, f"{title} presentation is not configured in the current workspace.")
 
     commit_future = None
+    commit_scope: tuple[str, int, str] | None = None
+
+    def _active_commit_scope() -> tuple[str, int, str] | None:
+        """Capture the active project activation and SLD document for async UI fencing."""
+        try:
+            lifecycle = gridforge_application.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            document_id = getattr(gridforge_application.presentation, "document_id", None)
+            project_id = getattr(context, "project_id", None)
+            if (
+                lifecycle.state != "ACTIVE"
+                or not lifecycle.has_project
+                or not isinstance(project_id, str)
+                or not project_id.strip()
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+                or not isinstance(document_id, str)
+                or not document_id.strip()
+            ):
+                return None
+            return project_id.strip(), generation, document_id.strip()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+
     commit_poll_timer = QTimer(window)
     commit_poll_timer.setInterval(16)
 
@@ -896,16 +922,23 @@ def _build_application_impl(
         QMessageBox.critical(window, "Commit Network", diagnostic)
 
     def _poll_async_commit() -> None:
-        nonlocal commit_future
+        nonlocal commit_future, commit_scope
         future = commit_future
         if future is None or not future.done():
             return
         commit_poll_timer.stop()
         commit_future = None
+        submitted_scope = commit_scope
+        commit_scope = None
+        scope_is_current = (
+            submitted_scope is not None
+            and _active_commit_scope() == submitted_scope
+        )
         try:
             result = future.result()
         except Exception as exc:
-            _show_commit_error(exc)
+            if scope_is_current:
+                _show_commit_error(exc)
             return
 
         try:
@@ -914,9 +947,14 @@ def _build_application_impl(
             # This callback runs from the window-owned Qt timer on the UI thread.
             result = gridforge_application.complete_async_commit(result)
         except Exception as exc:
-            _show_commit_error(exc)
+            # A project/document transition between the preflight and this
+            # completion is a stale callback, not an error for the new workspace.
+            if _active_commit_scope() == submitted_scope:
+                _show_commit_error(exc)
             return
 
+        if not scope_is_current:
+            return
         if not result.success:
             QMessageBox.critical(
                 window,
@@ -930,11 +968,18 @@ def _build_application_impl(
 
     def _commit_network() -> None:
         """Commit DraftNetwork off-thread and publish completion on the UI thread."""
-        nonlocal commit_future
+        nonlocal commit_future, commit_scope
         if commit_future is not None:
+            return
+        scope = _active_commit_scope()
+        if scope is None:
+            _show_commit_error(RuntimeError(
+                "Cannot commit DraftNetwork without an active project and SLD document."
+            ))
             return
         try:
             commit_future = gridforge_application.commit_draft_network_async()
+            commit_scope = scope
         except Exception as exc:
             _show_commit_error(exc)
             return
