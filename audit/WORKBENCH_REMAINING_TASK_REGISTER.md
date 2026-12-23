@@ -1104,3 +1104,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - No duplicate event bus, second projection authority, Core dependency on Qt, or Panda wholesale merge was introduced.
 
 **Acceptance boundary:** authored regression coverage is present in the repository but was not executed in this tranche. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run. Live project-switch/close/open, worker-thread queue draining, injected partial-subscription rollback and forced-unsubscribe retry acceptance remain verification gates. SH-06 is source-reconciled, not runtime-accepted; keep PR #1696 Draft/open and do not merge to `main`.
+
+
+### SH-06 closeout follow-up — queued completion teardown fence (2026-12-23)
+- Final fetch-back audit added a guard to the Library queued refresh consumer so a refresh already in Qt's queue cannot run after disposal begins.
+- Motor telemetry now marks itself disposed only after subscription release succeeds and ignores already-queued StudyCompleted deliveries after successful disposal. Shutdown explicitly invokes dashboard disposal through the retry queue before requesting widget close.
+- This follow-up is source-only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Runtime acceptance remains pending.
