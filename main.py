@@ -125,6 +125,11 @@ def _append_owned_subscription_cleanup(
         if callable(unsubscribe) and callable(workspace_observer):
             operations.append(("ProjectWorkspaceApplicationAdapter.unsubscribe", lambda observer=workspace_observer, release=unsubscribe: release(observer)))
 
+    layer_manager = resources.get("sld_layer_manager_panel")
+    dispose_layer_manager = getattr(layer_manager, "dispose", None)
+    if callable(dispose_layer_manager):
+        operations.append(("SLDLayerManagerWidget.dispose", dispose_layer_manager))
+
 
 def _run_cleanup_queue(
     owner: dict[str, object],
@@ -445,8 +450,10 @@ def _build_application_impl(
         state=sld_state,
         projection_manager=sld_projection_manager,
         application=gridforge_application,
+        auto_subscribe=False,
     )
     resources["sld_controller"] = sld_controller
+    sld_controller.subscribe()
     sld_canvas_projection = SLDCanvasProjection(
         read_model_provider=sld_projection_manager.read_model,
     )
@@ -2554,7 +2561,13 @@ def _build_application_impl(
     explorer_tabs.setDocumentMode(True)
     explorer_tabs.setMovable(False)
     explorer_tabs.setTabsClosable(False)
-    layer_manager_panel = SLDLayerManagerWidget(sld_controller=sld_controller, parent=explorer_tabs)
+    layer_manager_panel = SLDLayerManagerWidget(
+        sld_controller=sld_controller,
+        parent=explorer_tabs,
+        auto_subscribe=False,
+    )
+    resources["sld_layer_manager_panel"] = layer_manager_panel
+    layer_manager_panel.subscribe()
     layer_manager_panel.setObjectName("SLDLayerManagerPanel")
     canvas_composition.view.layers_requested.connect(_show_layer_manager)
     if "project" in detached:
