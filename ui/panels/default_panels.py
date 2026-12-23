@@ -61,6 +61,13 @@ class ProjectPanelWidget(QWidget):
         self._tree = QTreeWidget(self)
         self._tree.setHeaderHidden(True)
         self._tree.setObjectName("ProjectHierarchyTree")
+        self._tree.setAccessibleName("SLD Project Explorer")
+        self._tree.setAccessibleDescription(
+            "Read-only project hierarchy for network equipment, SLD documents and study cases. "
+            "Use the arrow keys to inspect the hierarchy; activate an equipment or document row "
+            "to select the exact object or open the exact project-scoped document."
+        )
+        self._tree.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.addWidget(self._tree)
@@ -192,10 +199,14 @@ class ProjectPanelWidget(QWidget):
         project = self._hierarchy.get("project") or {}
         root = QTreeWidgetItem([str(project.get("name") or "Project")])
         root.setFlags(root.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+        root.setData(0, Qt.ItemDataRole.AccessibleTextRole, str(project.get("name") or "Project"))
+        root.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Active project root containing network elements, documents and study cases.")
         self._tree.addTopLevelItem(root)
 
         network = QTreeWidgetItem(["Network Elements"])
         network.setFlags(network.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+        network.setData(0, Qt.ItemDataRole.AccessibleTextRole, "Network Elements")
+        network.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Groups the active project's electrical equipment by engineering type.")
         root.addChild(network)
         grouped: dict[str, list[dict[str, Any]]] = {}
         for element in self._hierarchy.get("network_elements") or ():
@@ -203,14 +214,21 @@ class ProjectPanelWidget(QWidget):
         for element_type, elements in sorted(grouped.items()):
             group = QTreeWidgetItem([element_type.title()])
             group.setFlags(group.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+            group.setData(0, Qt.ItemDataRole.AccessibleTextRole, element_type.title())
+            group.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, f"{len(elements)} {element_type.lower()} equipment records.")
             network.addChild(group)
             for element in elements:
                 item = QTreeWidgetItem([str(element.get("name") or element.get("id"))])
-                item.setData(0, 32, str(element.get("id") or ""))
+                element_id = str(element.get("id") or "")
+                item.setData(0, 32, element_id)
+                item.setData(0, Qt.ItemDataRole.AccessibleTextRole, str(element.get("name") or element_id))
+                item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, f"{element_type.title()} equipment identity {element_id}; select to synchronize the canonical SLD selection and Inspector.")
                 group.addChild(item)
 
         documents_node = QTreeWidgetItem(["Documents"])
         documents_node.setFlags(documents_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+        documents_node.setData(0, Qt.ItemDataRole.AccessibleTextRole, "Documents")
+        documents_node.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Project-owned SLD documents. Activate a document row to open that exact document.")
         root.addChild(documents_node)
         for document in project.get("documents") or ():
             if isinstance(document, dict):
@@ -228,6 +246,8 @@ class ProjectPanelWidget(QWidget):
                     and generation >= 1
                 ):
                     document_item.setData(0, 33, (document_id, project_id, generation))
+                    document_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, str(document.get("name") or document.get("type") or "Document"))
+                    document_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, f"SLD document {document_id}; project {project_id}, activation generation {generation}. Activate to open this exact document.")
                     document_item.setToolTip(0, "Activate this document in the current project.")
                 else:
                     document_item.setFlags(document_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
@@ -235,11 +255,15 @@ class ProjectPanelWidget(QWidget):
 
         studies = QTreeWidgetItem(["Study Cases"])
         studies.setFlags(studies.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+        studies.setData(0, Qt.ItemDataRole.AccessibleTextRole, "Study Cases")
+        studies.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Project study-case collection.")
         root.addChild(studies)
         workspace_id = self._hierarchy.get("workspace_id")
         if workspace_id:
             workspace_item = QTreeWidgetItem([f"Workspace: {workspace_id}"])
             workspace_item.setFlags(workspace_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+            workspace_item.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"Workspace {workspace_id}")
+            workspace_item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, "Study workspace associated with the active project.")
             studies.addChild(workspace_item)
 
         root.setExpanded(True)
