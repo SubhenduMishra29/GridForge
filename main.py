@@ -503,8 +503,14 @@ def _build_application_impl(
     resources["canvas_composition"] = canvas_composition
     control_workspace = ControlWorkspace(application=gridforge_application, controller=controller, selection_manager=canvas_preparation.selection_manager, parent=None)
     resources["control_workspace"] = control_workspace
-    protection_workspace = ProtectionWorkspace(application=gridforge_application, selection_manager=canvas_preparation.selection_manager, parent=None)
+    protection_workspace = ProtectionWorkspace(
+        application=gridforge_application,
+        selection_manager=canvas_preparation.selection_manager,
+        parent=None,
+        auto_subscribe=False,
+    )
     resources["protection_workspace"] = protection_workspace
+    protection_workspace.subscribe()
     sld_tool_definitions = contextual_tool_definitions(
         tool_manager.get_tool_ids(),
         editor_type="sld",
