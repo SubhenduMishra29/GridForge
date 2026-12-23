@@ -1,13 +1,15 @@
 """Canonical Libraries workspace editor."""
 from __future__ import annotations
 
-from ui.core.qt import QLabel, QListWidget, QSplitter, QVBoxLayout, QWidget, Qt
+from ui.core.qt import QLabel, QListWidget, QSplitter, QVBoxLayout, QWidget, Qt, Signal
 from ui.editors.common.editor_host import EditorRegionFrame
 
 
 class LibraryEditor(QWidget):
     """Area → Editor → Region realization for equipment and model libraries."""
 
+    workspace_preferences_changed = Signal()
+    region_visibility_changed = Signal(str, bool)
     editor_type = "library"
     DEFAULT_REGION_ID = "canvas"
 
@@ -52,6 +54,7 @@ class LibraryEditor(QWidget):
             "diagnostics": diagnostics, "status": status,
         }
         self._region_splitters = {"body": body}
+        body.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
         activate_tab = getattr(surface, "activate_tab", None)
         if not callable(activate_tab):
             raise TypeError("Libraries surface must provide activate_tab().")
@@ -76,7 +79,10 @@ class LibraryEditor(QWidget):
             raise KeyError(f"Unknown Libraries region: {region_id!r}")
         if region_id in {"header", "canvas", "status"} and not visible:
             raise ValueError(f"Structural region {region_id!r} cannot be hidden.")
+        was_visible = not frame.isHidden()
         frame.setVisible(visible)
+        if user and was_visible != visible:
+            self.region_visibility_changed.emit(region_id, visible)
 
     def workspace_region_visibility(self) -> dict[str, bool]:
         return {key: not value.isHidden() for key, value in self._region_widgets.items()}
