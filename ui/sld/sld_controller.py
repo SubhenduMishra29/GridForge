@@ -60,6 +60,8 @@ class SLDController:
         projection_manager: Optional[SLDProjectionManager] = None,
         application: Optional[Application] = None,
         workspace_lifecycle: Optional[ProjectWorkspaceLifecycle] = None,
+        *,
+        auto_subscribe: bool = True,
     ) -> None:
         if not isinstance(projection_manager, SLDProjectionManager):
             raise TypeError(
@@ -75,25 +77,35 @@ class SLDController:
         self._active_layer_by_document: dict[str, str] = {}
         self._disposed = False
         self._project_event_subscriptions: list[tuple[type, object]] = []
-        if self._application is not None:
+        if not isinstance(auto_subscribe, bool):
+            raise TypeError("auto_subscribe must be bool.")
+        if auto_subscribe:
+            self.subscribe()
+
+    def subscribe(self) -> None:
+        """Acquire project observers after the composition root records ownership."""
+        if self._disposed:
+            raise RuntimeError("A disposed SLDController cannot subscribe.")
+        if self._application is None or self._project_event_subscriptions:
+            return
+        try:
+            for event_type, callback in (
+                (ProjectLoaded, self._on_project_loaded),
+                (ProjectClosed, self._on_project_closed),
+            ):
+                # Track first so rollback compensates a subscription that
+                # registers with the bus before raising.
+                self._project_event_subscriptions.append((event_type, callback))
+                self._application.event_bus.subscribe(event_type, callback)
+        except BaseException as exc:
             try:
-                for event_type, callback in (
-                    (ProjectLoaded, self._on_project_loaded),
-                    (ProjectClosed, self._on_project_closed),
-                ):
-                    # Track first so constructor rollback can compensate a
-                    # subscription that registers before raising.
-                    self._project_event_subscriptions.append((event_type, callback))
-                    self._application.event_bus.subscribe(event_type, callback)
-            except BaseException as exc:
-                try:
-                    self.dispose()
-                except BaseException as cleanup_exc:
-                    raise BaseExceptionGroup(
-                        "SLDController initialization and event observer rollback failed.",
-                        [exc, cleanup_exc],
-                    ) from exc
-                raise
+                self.dispose()
+            except BaseException as cleanup_exc:
+                raise BaseExceptionGroup(
+                    "SLDController subscription acquisition and rollback failed.",
+                    [exc, cleanup_exc],
+                ) from exc
+            raise
 
     @property
     def state(self) -> SLDState:
