@@ -645,7 +645,7 @@ class ProtectionExplorer(QListWidget):
             self.addItem(label)
             row = self.count() - 1
             self.item(row).setData(self._OBJECT_ID_ROLE, relay_id)
-            self.item(row).setData( Qt.ItemDataRole.AccessibleTextRole, f"Relay {relay.name}, {relay.function_type}, {state}")
+            self.item(row).setData(Qt.ItemDataRole.AccessibleTextRole, f"Relay {relay.name}, {relay.function_type}, {state}")
             self.item(row).setData(
                 Qt.ItemDataRole.AccessibleDescriptionRole,
                 f"Relay identity {relay_id}; {len(relay_configurations)} configured Protection function(s). "
