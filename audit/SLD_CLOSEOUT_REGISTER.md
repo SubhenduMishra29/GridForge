@@ -264,3 +264,11 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### SLD-15 — multi-instrument feeder insertion (2026-12-23; partial source implementation)
 - The SLD-14 change establishes the initial CT-to-CT primary-lead insertion path. It is not yet sufficient to claim deterministic multi-instrument ordering, lineage, full feeder permutations or CT/PT/CVT mixed arrangements.
 - **Disposition: PARTIAL — SOURCE ONLY.** End-to-end insertion and persistence acceptance remain open.
+
+
+### SLD-19 follow-up — in-service CT primary graph projection (2026-12-23; partial source implementation)
+- Added canonical in-service CT path reconciliation against the active Core CT inventory.
+- Each CT P1/P2 pair now has explicit phase-domain terminal nodes and a separate intermediate primary conductor segment with exactly two same-role continuity incidences. CT primary paths and connected Simple Wire/Junction components share deterministic role resolution, so the role can propagate through a stacked CT chain when explicitly established by endpoint conductor inventory.
+- This is topological continuity only. CT ratio, polarity, burden, measurement transform, primary impedance and solver equivalents are not inferred. Active PT/CVT paths remain guarded pending separate shunt projection.
+- Added source regressions for a single CT and two stacked CTs. No tests or numerical checks were run.
+- **Disposition: PARTIAL — SOURCE ONLY.** Phase-specific attachment contracts, out-of-service paths, PT/CVT shunt graph, solver integration and GUI acceptance remain open.
