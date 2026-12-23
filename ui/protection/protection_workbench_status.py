@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ui.core.qt import QGroupBox, QLabel, QVBoxLayout, QWidget
+from ui.core.qt import QGroupBox, QLabel, QListWidget, QVBoxLayout, QWidget, Qt
 
 
 def _active_project_scope(application: Any) -> tuple[str, int] | None:
@@ -36,18 +36,90 @@ def _project_scope_is_current(application: Any, scope: tuple[str, int]) -> bool:
 class ProtectionDiagnosticsPanel(QGroupBox):
     """Show durable Protection execution outcomes and configuration gaps."""
 
-    def __init__(self, *, application: Any, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        application: Any,
+        selection_manager: Any,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__("Protection Diagnostics", parent)
+        if selection_manager is None or not callable(getattr(selection_manager, "select_single", None)):
+            raise TypeError("selection_manager must provide select_single().")
         self._application = application
+        self._selection_manager = selection_manager
         self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
         self._summary.setWordWrap(True)
         self._runtime_restore = QLabel("Saved timer state: not refreshed.", self)
         self._runtime_restore.setWordWrap(True)
         self._runtime_restore.setObjectName("ProtectionRuntimeRestoreStatus")
+        self._targets = QListWidget(self)
+        self._targets.setObjectName("ProtectionDiagnosticTargets")
+        self._targets.setAccessibleName("Actionable Protection diagnostics")
+        self._targets.setToolTip(
+            "Activate a diagnostic to select its exact relay or Protection function in the Inspector."
+        )
+        self._targets.itemClicked.connect(self._navigate_diagnostic)
+        self._targets.itemActivated.connect(self._navigate_diagnostic)
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
+        layout.addWidget(self._targets)
         layout.addWidget(self._runtime_restore)
         self.refresh()
+
+    def _navigate_diagnostic(self, item: Any) -> None:
+        target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        if not isinstance(target, tuple) or len(target) != 4:
+            return
+        project_id, generation, relay_id, selection_identity = target
+        scope = _active_project_scope(self._application)
+        if (
+            scope is None
+            or scope != (project_id, generation)
+            or not isinstance(relay_id, str)
+            or not relay_id.strip()
+            or not isinstance(selection_identity, str)
+            or not selection_identity.strip()
+        ):
+            self._summary.setText(
+                "Diagnostic target is stale or belongs to another project activation; no selection was applied."
+            )
+            return
+        try:
+            protection = self._application.read_protection()
+            configurations = self._application.read_protection_function_configurations()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            self._summary.setText("Diagnostic target is no longer available in the Protection read model.")
+            return
+        if _active_project_scope(self._application) != scope:
+            self._summary.setText("Project activation changed during diagnostic navigation; no selection was applied.")
+            return
+        relay = next(
+            (entry for entry in protection.relays if str(entry.object_id) == relay_id),
+            None,
+        )
+        if relay is None:
+            self._summary.setText("Diagnostic relay no longer exists in the active project.")
+            return
+        if selection_identity != relay_id:
+            prefix = f"{relay_id}:element:"
+            matched = [
+                entry for entry in configurations
+                if str(entry.relay_id) == relay_id
+                and selection_identity.startswith(
+                    f"{relay_id}:element:{entry.element_id}:"
+                )
+            ]
+            if len(matched) != 1:
+                self._summary.setText("Diagnostic Protection function is stale or ambiguous; no selection was applied.")
+                return
+        self._selection_manager.select_single(
+            selection_identity,
+            domain=getattr(self._selection_manager, "PROTECTION", "protection.object"),
+        )
+        self._summary.setText(
+            f"Located Protection diagnostic target {selection_identity} in project {project_id}."
+        )
 
     def refresh(self) -> None:
         scope = _active_project_scope(self._application)
@@ -83,6 +155,20 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             configured_relay_ids = {str(item.relay_id) for item in configurations} & relay_ids
             unconfigured = [
                 str(getattr(relay, "name", relay.object_id))
+                for relay in protection.relays
+                if str(relay.object_id) not in configured_relay_ids
+            ]
+            relay_by_element_id: dict[str, list[str]] = {}
+            for configuration in configurations:
+                relay_by_element_id.setdefault(str(configuration.element_id), []).append(
+                    str(configuration.relay_id)
+                )
+            diagnostic_targets: list[tuple[str, str, str]] = [
+                (
+                    f"Relay {getattr(relay, 'name', relay.object_id)} has no configured Protection function.",
+                    str(relay.object_id),
+                    str(relay.object_id),
+                )
                 for relay in protection.relays
                 if str(relay.object_id) not in configured_relay_ids
             ]
@@ -131,10 +217,34 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                         if detail_text:
                             line += f" — {detail_text}"
                         lines.append(line)
+                        mapped_relays = relay_by_element_id.get(str(element_id), ())
+                        record_generation = getattr(record, "activation_generation", None)
+                        if (
+                            len(mapped_relays) == 1
+                            and isinstance(record_generation, int)
+                            and not isinstance(record_generation, bool)
+                            and record_generation == scope[1]
+                        ):
+                            relay_id = mapped_relays[0]
+                            diagnostic_targets.append((
+                                line,
+                                relay_id,
+                                f"{relay_id}:element:{element_id}:function",
+                            ))
             if not _project_scope_is_current(self._application, scope):
                 return
             self._runtime_restore.setText(runtime_text)
             self._summary.setText("\n".join(lines))
+            self._targets.clear()
+            for message, relay_id, selection_identity in diagnostic_targets:
+                from ui.core.qt import QListWidgetItem
+                item = QListWidgetItem(message)
+                item.setData(
+                    Qt.ItemDataRole.UserRole,
+                    (scope[0], scope[1], relay_id, selection_identity),
+                )
+                item.setToolTip("Select this exact relay or Protection function in the Inspector.")
+                self._targets.addItem(item)
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             if _project_scope_is_current(self._application, scope):
                 self._summary.setText(
