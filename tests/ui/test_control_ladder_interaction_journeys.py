@@ -22,6 +22,9 @@ class _Selection:
         self.events.append(("deselect", domain, identity))
 
 
+CURRENT_ID = "11111111-1111-4111-8111-111111111111"
+
+
 class _Canvas:
     def __init__(self):
         self.component = SimpleNamespace(object_id="component-1")
@@ -31,6 +34,9 @@ class _Canvas:
 
     def component_at(self, x, y):
         return self.component if x == 1 else None
+
+    def component_incarnation_identity(self, component_id):
+        return CURRENT_ID if component_id == "component-1" else None
 
     def connection_at(self, x, y):
         return self.connection if x == 2 else None
@@ -52,7 +58,7 @@ class _Application:
     def __init__(self):
         self.commands = []
         self.component = SimpleNamespace(
-            component_id="component-1", rung_id="rung-1",
+            component_id="component-1", component_instance_id=CURRENT_ID, rung_id="rung-1",
         )
 
     def read_control(self):
@@ -136,6 +142,7 @@ def test_ladder_component_removal_dispatches_application_command_and_clears_tool
     command = application.commands[0]
     assert isinstance(command, RemoveControlComponent)
     assert command.payload["component_id"] == "component-1"
+    assert command.payload["component_instance_id"] == CURRENT_ID
     assert interaction.active_tool is None
     assert canvas.cleared >= 2
 
