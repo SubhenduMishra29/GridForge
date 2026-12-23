@@ -503,3 +503,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Ladder placement and move preview report an explicit status and do not create a generic fallback symbol when preview creation is rejected.
 - Added regression source for unknown/non-palette capabilities and concrete TON/TOF/TP/SR/RS variant identity. Source only; not executed.
 - CTL-04 remains IMPLEMENTED — UNACCEPTED pending authorized verification and end-to-end placement/move acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### CTL-03 — atomic stale-projection component selection rejection (2026-12-23)
+- `LadderInteraction._select_component()` now resolves the projected incarnation and verifies it against the active Application read model before changing local selection, shared `SelectionManager` state, connection selection or Inspector callbacks. Missing project, missing component and stale/replaced incarnation reject without partially changing selection.
+- `select_at()` no longer clears an existing connection selection before component identity validation; valid component selection retires the connection only after the component passes validation.
+- Added regression source for stale projected incarnation and absent active project, asserting previous selection and callbacks remain unchanged.
+- Static source only; CTL-03 remains IMPLEMENTED — UNACCEPTED pending authorized verification and interactive stale-projection acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
