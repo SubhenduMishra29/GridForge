@@ -350,7 +350,7 @@ class PhaseDomainConductorNetwork:
                 for edge in incident
             ):
                 raise ValueError(f"Junction conductor node {node_id!r} cannot join different physical conductor roles.")
-        for node_id, incident in intermediate_incidence.items()
+        for node_id, incident in intermediate_incidence.items():
             if len(incident) != 2:
                 raise ValueError(
                     f"Intermediate conductor node {node_id!r} requires exactly "
