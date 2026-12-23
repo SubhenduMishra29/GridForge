@@ -1438,3 +1438,8 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - These production corrections and regression sources were already present on canonical #1696; this is provenance/register reconciliation only. Panda's original colliding identifiers are retained as aliases; canonical GF-MASTER-0123 through GF-MASTER-0125 remain unchanged.
 - Panda proposals GF-MASTER-0130/0131 are superseded by canonical SH-12 records GF-MASTER-0132/0133. GF-MASTER-0132 through GF-MASTER-0137 remain unchanged.
 - SH-06 remains PARTIAL pending the separate canonical event-delivery/consumer-ownership audit and runtime acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### SH-12 — Motor Telemetry dashboard partial-construction ownership (2026-12-23)
+- **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** MotorTelemetryDashboardWidget previously acquired its external StudyCompleted subscription in its constructor, before main.py stored the widget in startup cleanup resources. A failed compensating unsubscribe could leave a bus-retained callback without a retryable composition owner.
+- Added `auto_subscribe=False` plus explicit idempotent `subscribe()`. Canonical composition records the dashboard in resources before subscription acquisition. Startup-failure cleanup explicitly calls `dispose()` before `close()` and retains the failed operation for retry.
+- Recorded as GF-MASTER-0138. **Still open:** injected subscribe-after-register failure, failed compensation, disposal retry, and startup cleanup ordering; continue the audit for other partially constructed external owners. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
