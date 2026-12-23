@@ -266,3 +266,6 @@ The canonical CSV was counted by its Master ID column: **123 unique IDs before t
 ## 2026-12-23 — Canonical CSV count semantics
 
 Current #1696 snapshot: **127 primary Master ID records, 127 unique IDs, zero duplicate IDs in the Master ID column**. Whole-file scan: 140 GF-MASTER token occurrences and 129 distinct token values because legacy-ID and historical relationship fields repeat identifiers. These are not duplicate primary records. GF-MASTER-0122 remains present and unchanged. Current additions: GF-MASTER-0132 and GF-MASTER-0133; Panda #1972/#1973 still need rebase and register reconciliation for the reserved 0126..0131 range.
+
+
+| GF-MASTER-0134 | main.py; ui/core/selection_manager.py; ui/workspace/project_workspace_adapter.py | 2026-12-23 | 2026-12-23 | SH-12; transient UI state | Clear canonical selection when committed project/document identity changes | Shared SelectionManager retained transient identities across active workspace scope changes | Track active project/document scope at workspace event boundary and clear only when committed scope identity changes; same-scope rollback retains selection | UI-only correction; no Core or persisted model mutation | CORRECTED — VERIFICATION DEFERRED | Source fetch-back only; verify project open/close, document activate/close/replace, rollback and reused IDs in runtime acceptance |
