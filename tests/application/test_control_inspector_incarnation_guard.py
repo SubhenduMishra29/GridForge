@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.application.commands.control_commands import (ConnectControlSignals, DisconnectControlSignals, MoveLadderElement, RemoveControlComponent, UpdateControlComponent)
+from core.application.commands.control_commands import (AddLogicDependency, ConnectControlSignals, DisconnectControlSignals, MoveLadderElement, RemoveControlComponent, RemoveLogicDependency, UpdateControlComponent)
 from core.application.services.control_service import ControlApplicationService
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
@@ -149,6 +149,104 @@ def test_application_rejects_signal_disconnection_for_replaced_endpoint():
             target_component="C-2", target_input="IN",
             source_component_instance_id=STALE_ID,
             target_component_instance_id=STALE_ID,
+        )
+
+
+def test_add_logic_dependency_command_requires_both_endpoint_incarnations():
+    with pytest.raises(TypeError, match="source_component_instance_id"):
+        AddLogicDependency(
+            source_component="C-1", target_component="C-2",
+            target_component_instance_id=STALE_ID,
+        )
+
+
+def test_remove_logic_dependency_command_requires_both_endpoint_incarnations():
+    with pytest.raises(TypeError, match="target_component_instance_id"):
+        RemoveLogicDependency(
+            source_component="C-1", target_component="C-2",
+            source_component_instance_id=CURRENT_ID,
+        )
+
+
+def test_application_rejects_dependency_add_without_both_endpoint_incarnations():
+    service = _service_with_two_components()
+
+    with pytest.raises(ValueError, match="requires the expected incarnation identities"):
+        service.add_dependency(
+            Mock(), source_component="C-1", target_component="C-2",
+            source_component_instance_id=CURRENT_ID,
+        )
+
+
+def test_application_rejects_dependency_add_for_replaced_endpoint():
+    service = _service_with_two_components()
+
+    with pytest.raises(ValueError, match="Stale Control dependency"):
+        service.add_dependency(
+            Mock(), source_component="C-1", target_component="C-2",
+            source_component_instance_id=STALE_ID,
+            target_component_instance_id=STALE_ID,
+        )
+
+
+def test_dependency_add_and_remove_preserve_endpoint_incarnations_and_undo():
+    service = _service_with_two_components()
+    source_id = service.program.engine.component_instance_id("C-1")
+    target_id = service.program.engine.component_instance_id("C-2")
+    add_tx = Mock()
+    added = service.add_dependency(
+        add_tx, source_component="C-1", target_component="C-2",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+
+    assert added.success
+    dependency = added.value
+    assert dependency.source_component_instance_id == source_id
+    assert dependency.target_component_instance_id == target_id
+
+    remove_tx = Mock()
+    removed = service.remove_dependency(
+        remove_tx, source_component="C-1", target_component="C-2",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+
+    assert removed.success
+    assert service.program.engine.explicit_dependencies() == ()
+
+
+def test_application_rejects_dependency_remove_without_both_endpoint_incarnations():
+    service = _service_with_two_components()
+    source_id = service.program.engine.component_instance_id("C-1")
+    target_id = service.program.engine.component_instance_id("C-2")
+    service.add_dependency(
+        Mock(), source_component="C-1", target_component="C-2",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+
+    with pytest.raises(ValueError, match="requires the expected incarnation identities"):
+        service.remove_dependency(
+            Mock(), source_component="C-1", target_component="C-2",
+        )
+
+
+def test_application_rejects_dependency_remove_for_replaced_endpoint():
+    service = _service_with_two_components()
+    source_id = service.program.engine.component_instance_id("C-1")
+    target_id = service.program.engine.component_instance_id("C-2")
+    service.add_dependency(
+        Mock(), source_component="C-1", target_component="C-2",
+        source_component_instance_id=source_id,
+        target_component_instance_id=target_id,
+    )
+
+    with pytest.raises(ValueError, match="Stale Control dependency"):
+        service.remove_dependency(
+            Mock(), source_component="C-1", target_component="C-2",
+            source_component_instance_id=STALE_ID,
+            target_component_instance_id=target_id,
         )
 
 
