@@ -224,6 +224,10 @@ class Application:
             self._solver_provider_registry
         )
         self._simulation_session_service: SimulationSessionService | None = None
+        # A committed project transition may leave plugin solver instances
+        # whose close() failed. Retain that disposal obligation and retry it
+        # before allowing another project activation.
+        self._project_scope_cleanup_pending = False
         # Extension factories are durable across project-runtime replacement.
         # Each factory must bind handlers to the candidate CommandManager rather
         # than retaining handlers that capture the previous project's runtime.
@@ -4337,6 +4341,21 @@ class Application:
             # Preserve Future handles so the UI can collect final outcomes.
             # The worker owns this flag and clears it in its finally block.
 
+    def _retry_project_scope_cleanup(self) -> None:
+        """Retry disposal of outgoing-project solver resources before another activation."""
+        if not self._project_scope_cleanup_pending:
+            return
+        session = self._simulation_session_service
+        if session is None:
+            self._project_scope_cleanup_pending = False
+            return
+        # MultiPluginSolverOrchestrator.close() retains failed instances and
+        # removes successfully closed instances, so this retry is idempotent
+        # with respect to already-released providers.
+        self._multi_plugin_solver_orchestrator.close()
+        session.prepare_for_new_project()
+        self._project_scope_cleanup_pending = False
+
     def _run_project_transition(self, transition: Any) -> Any:
         """Serialize lifecycle activation against all scheduled and manual Control work."""
         with self._execution_lock:
@@ -4346,6 +4365,9 @@ class Application:
         """Coordinate revision/validation state around one lifecycle activation transaction."""
         if not callable(transition):
             raise TypeError("transition must be callable.")
+        # Do not advance to another project while disposal from the previous
+        # committed activation is still pending.
+        self._retry_project_scope_cleanup()
         self._fence_control_execution_for_lifecycle(
             "Control execution stopped because the active project is transitioning."
         )
@@ -4379,10 +4401,15 @@ class Application:
         session = self._simulation_session_service
         if session is not None:
             session.invalidate("Project activation changed; invalidating the outgoing solver session.")
+            self._project_scope_cleanup_pending = True
             try:
                 self._multi_plugin_solver_orchestrator.close()
                 session.prepare_for_new_project()
+                self._project_scope_cleanup_pending = False
             except Exception as exc:
+                # The project transition is already committed. Keep the
+                # outgoing solver disposal obligation explicit and retryable;
+                # the next activation is blocked until it is discharged.
                 transition_error = exc
 
         # The outgoing project's history must never be replayed against the newly authoritative network.
