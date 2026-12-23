@@ -245,3 +245,11 @@ The implementation is sufficiently mature to stop broad feature development and 
 - CT/PT/CVT deletion through the SLD selection batch now advances instrumentation freshness and transactionally recomposes Protection runtime from the active MeasurementChannel collection. Relay deletion advances protection-equipment freshness and follows the same runtime recomposition boundary.
 - If runtime composition fails against the post-delete network, the outer deletion transaction rolls back rather than leaving stale protection state. Undo/redo recognizes child equipment deletions and rebuilds runtime against the restored/reapplied network.
 - Core model revision, topology revision, instrumentation revision and protection-equipment revision remain distinct. Source regressions authored, not executed.
+
+
+### SLD-19 — Simple Wire/Junction conductor projection (2026-12-23; partial source implementation)
+- Added role-specific Junction conductor nodes and explicit intermediate conductor segments for committed Simple Wire relationships.
+- Endpoint resolution uses exact canonical Bus attachment or equipment-terminal identity. Each endpoint must resolve to one declared physical conductor node; connected Simple Wire/Junction components must agree on exactly one declared conductor role.
+- Junction fan-out is represented by a stable Junction/role node. Ambiguous, mixed-role, missing and incomplete conductor inventories fail closed. No conductor role, phase, neutral, earth path or continuity is inferred from SLD geometry or display labels.
+- Added regression source for Bus-to-terminal continuity, three-way Junction fan-out, mixed-role rejection and ambiguous terminal identity rejection.
+- **Disposition: PARTIAL — SOURCE ONLY.** Tests and all runtime/GUI/numerical checks remain unexecuted. In-service CT/PT/CVT primary projection is still explicitly guarded and SLD-19 cannot be closed until that graph contract and its consumer integration are complete.
