@@ -23795,3 +23795,6 @@ Date: 2026-12-23
 
 
 [2026-12-23] SH-10 focus source reconciliation: corrected Control keyboard focus to target the QGraphicsView (ControlCanvas is a QGraphicsScene); removed the obsolete SLD focus-order placeholder; removed an attempted QAction accessibility-description call and retained QWidget toolbar accessibility. Affected files and registers fetched back. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-23] SH-10 SLD Equipment Library accessibility — `ui/panels/default_panels.py`: named/described Equipment Library, catalogue search, category filter and equipment list; enabled strong keyboard focus for search/filter/list; equipment rows expose canonical display name, category, equipment type, ToolManager creation-tool ID and symbol ID through accessible text/description roles. Existing ToolManager activation and stable equipment-type drag payload unchanged. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains partial pending remaining surfaces and interactive acceptance.
