@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from core.application.events import (
@@ -41,6 +42,8 @@ class ElementListProjection:
         self._panel = panel
         self._disposed = False
         self._rows: tuple[dict[str, str], ...] = ()
+        self._observed_project_scope: tuple[str, int] | None = None
+        self._project_scope_initialized = False
 
     @property
     def rows(self) -> tuple[dict[str, str], ...]:
@@ -52,37 +55,36 @@ class ElementListProjection:
             lifecycle = self._application.project_lifecycle
             context = lifecycle.context
             generation = lifecycle.activation_generation
+            project_id = getattr(context, "project_id", None)
             if (
                 lifecycle.state != "ACTIVE"
                 or not lifecycle.has_project
                 or context is None
+                or not isinstance(project_id, str)
+                or not project_id.strip()
                 or isinstance(generation, bool)
                 or not isinstance(generation, int)
                 or generation < 1
             ):
                 return None
-            return str(context.project_id), generation
+            return project_id.strip(), generation
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
 
-    def refresh(self, event: Any) -> None:
+    def refresh(self, event: Any = None) -> None:
         if self._disposed:
             return
         project_scope = self._active_project_scope()
-        payload = getattr(event, "payload", {})
-        if hasattr(payload, "get") and project_scope is not None:
-            event_project_id = payload.get("project_id")
-            event_generation = payload.get("activation_generation")
-            if event_project_id is not None and str(event_project_id) != project_scope[0]:
-                return
-            if event_generation is not None:
-                if isinstance(event_generation, bool):
-                    return
-                try:
-                    if int(event_generation) != project_scope[1]:
-                        return
-                except (TypeError, ValueError):
-                    return
+        if (
+            not self._project_scope_initialized
+            or project_scope != self._observed_project_scope
+        ):
+            self._project_scope_initialized = True
+            self._observed_project_scope = project_scope
+            # Clear immediately on activation change, before inspecting event
+            # provenance or reading the replacement project's inventory.
+            self._rows = ()
+            self._panel.set_rows(self._rows)
 
         # A delayed close event must not clear the inventory of a newly
         # activated project. Conversely, no live inventory survives a close.
@@ -92,13 +94,41 @@ class ElementListProjection:
             self._rows = ()
             self._panel.set_rows(self._rows)
             return
+        if event is not None:
+            payload = getattr(event, "payload", None)
+            if project_scope is None or not isinstance(payload, Mapping):
+                return
+            event_project_id = payload.get("project_id")
+            event_generation = payload.get("activation_generation")
+            if (
+                not isinstance(event_project_id, str)
+                or not event_project_id.strip()
+                or event_project_id.strip() != project_scope[0]
+                or isinstance(event_generation, bool)
+                or not isinstance(event_generation, int)
+                or event_generation != project_scope[1]
+            ):
+                return
         if project_scope is None:
             self._rows = ()
             self._panel.set_rows(self._rows)
             return
 
         network = self._application.read_network()
-        rows = tuple(self._row(element) for element in getattr(network, "elements", ()))
+        elements = tuple(getattr(network, "elements", ()))
+        identity_counts: dict[str, int] = {}
+        for element in elements:
+            object_id = getattr(element, "object_id", None)
+            if isinstance(object_id, str) and object_id.strip():
+                identity_counts[object_id] = identity_counts.get(object_id, 0) + 1
+        # Do not expose duplicate IDs as separate clickable rows: navigation
+        # cannot safely disambiguate them using an unqualified object ID.
+        rows = tuple(
+            self._row(element)
+            for element in elements
+            if isinstance(getattr(element, "object_id", None), str)
+            and identity_counts.get(getattr(element, "object_id")) == 1
+        )
         if self._disposed or self._active_project_scope() != project_scope:
             return
         self._rows = rows
