@@ -348,7 +348,7 @@ class StatusPlugin(QObject):
         bindings = (
             (controller.tool_changed, lambda *_: refresh()),
             (controller.state_changed, lambda: refresh()),
-            (selection_manager.selection_changed, lambda *_: refresh()),
+            (selection_manager.selection_state_changed, lambda *_: refresh()),
             (selection_manager.selection_cleared, lambda: refresh()),
             (graphics_view.cursor_scene_position, lambda: refresh()),
         )
