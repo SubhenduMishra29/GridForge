@@ -126,12 +126,8 @@ class WorkspaceRealizer:
             if previous is not None and previous_workspace_id is not None:
                 try:
                     self._realize_areas(previous, workspace_id=previous_workspace_id, preferences=previous_preferences)
-                    if previous_focused_area_id is not None:
-                        self.focus_area(previous_focused_area_id)
-                    if previous_maximized_area_id is not None:
-                        maximize = getattr(self._editor_host, "set_area_maximized", None)
-                        if callable(maximize):
-                            maximize(previous_maximized_area_id, True)
+                    self.restore_focus(previous_focused_area_id)
+                    self.restore_maximized_area(previous_maximized_area_id)
                 except BaseException as restore_exc:
                     deactivate_error: BaseException | None = None
                     deactivate = getattr(self._editor_host, "deactivate", None)
@@ -283,6 +279,33 @@ class WorkspaceRealizer:
         )
         activate(area.editor.editor_id, area=area, region_id=region_id, context=context)
         self._focused_area_id = area.area_id
+
+    def restore_focus(self, area_id: str | None) -> None:
+        """Restore the exact focus snapshot, including a previously unfocused host."""
+        if area_id is None:
+            deactivate = getattr(self._editor_host, "deactivate", None)
+            if not callable(deactivate):
+                raise WorkspaceRealizationError(
+                    "Editor host does not expose deactivate() for focus restoration."
+                )
+            try:
+                deactivate()
+            finally:
+                self._focused_area_id = None
+            return
+        self.focus_area(area_id)
+
+    def restore_maximized_area(self, area_id: str | None) -> None:
+        """Restore maximization exactly; None explicitly clears a transient maximize."""
+        maximize = getattr(self._editor_host, "set_area_maximized", None)
+        if not callable(maximize):
+            current = getattr(self._editor_host, "maximized_area_id", None)
+            if area_id is not None or current is not None:
+                raise WorkspaceRealizationError(
+                    "Editor host does not expose set_area_maximized() for state restoration."
+                )
+            return
+        maximize(area_id, area_id is not None)
 
     def focus_region(self, area_id: str, region_id: str) -> None:
         if self._realized_layout is None:
