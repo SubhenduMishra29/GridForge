@@ -111,13 +111,6 @@ class SelectionProjectionCoordinator:
         if isinstance(event, ProtectionChanged) and not self._is_selected_protection_target(event):
             return
 
-        terminal_selection = tuple(
-            self.selection_manager.get_selected_ids(domain="terminal")
-        )
-        if terminal_selection:
-            self._project_selected_terminal(terminal_selection)
-            return
-
         transition_operation = None
         if isinstance(event, NetworkCommitted):
             transition_operation = "commit"
@@ -133,7 +126,7 @@ class SelectionProjectionCoordinator:
             # Draft IDs are intentionally distinct from deterministic Core IDs.
             # Reconcile transient selection across commit, undo and redo using
             # the identity mapping emitted by the authoritative commit handler.
-            selected_before_transition = tuple(self.selection_manager.get_selected_ids())
+            selection_before_transition = self.selection_manager.snapshot_selection()
             created_elements = event.payload.get("created_elements", ())
             core_ids_by_draft_id = {
                 str(item.get("draft_id")): str(item.get("core_id"))
@@ -151,18 +144,31 @@ class SelectionProjectionCoordinator:
                 for item in (draft_snapshot or {}).get("equipment", ())
                 if item.get("draft_id")
             }
-            for selected_id in selected_before_transition:
-                selected_key = str(selected_id)
-                if transition_operation in {"commit", "redo"}:
-                    core_id = core_ids_by_draft_id.get(selected_key)
-                    if core_id is not None:
-                        self.selection_manager.select_single(core_id)
-                        return
-                elif transition_operation == "undo":
-                    draft_id = draft_ids_by_core_id.get(selected_key)
-                    if draft_id is not None and draft_id in existing_draft_ids:
-                        self.selection_manager.select_single(draft_id)
-                        return
+            reconciled_selection: dict[str, tuple[Any, ...]] = {}
+            for domain, selected_values in selection_before_transition.items():
+                translated: list[Any] = []
+                for selected_id in selected_values:
+                    selected_key = str(selected_id)
+                    if transition_operation in {"commit", "redo"}:
+                        translated.append(core_ids_by_draft_id.get(selected_key, selected_id))
+                    elif transition_operation == "undo":
+                        draft_id = draft_ids_by_core_id.get(selected_key)
+                        if draft_id is not None:
+                            if draft_id in existing_draft_ids:
+                                translated.append(draft_id)
+                            # A mapped Core identity whose draft object was not
+                            # restored is stale and is deliberately discarded.
+                        else:
+                            translated.append(selected_id)
+                reconciled_selection[domain] = tuple(dict.fromkeys(translated))
+            self.selection_manager.restore_selection(reconciled_selection)
+
+        terminal_selection = tuple(
+            self.selection_manager.get_selected_ids(domain="terminal")
+        )
+        if terminal_selection:
+            self._project_selected_terminal(terminal_selection)
+            return
 
         selected_ids = tuple(dict.fromkeys(self.selection_manager.get_selected_ids()))
         if self._batch_projection_active and len(selected_ids) > 1:
