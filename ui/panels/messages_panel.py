@@ -173,6 +173,20 @@ class MessagesPanelWidget(QWidget):
             selection_identity, selection_domain = resolved
         else:
             selection_identity, selection_domain = identity, domain
+
+        # Messages/validation diagnostics are SLD navigation surfaces. Never
+        # allow a stale or malformed locator result to write into Control,
+        # Protection, or an arbitrary SelectionManager domain.
+        allowed_domains = {
+            str(getattr(manager, "NODE", "node")),
+            str(getattr(manager, "CONNECTION", "connection")),
+            str(getattr(manager, "TERMINAL", "terminal")),
+        }
+        if not isinstance(selection_domain, str) or selection_domain not in allowed_domains:
+            self.append_message(
+                "Diagnostic target resolved outside the SLD selection domains; navigation was rejected."
+            )
+            return
         manager.select_single(selection_identity, domain=selection_domain)
 
     @staticmethod
