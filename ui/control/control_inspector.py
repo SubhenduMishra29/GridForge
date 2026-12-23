@@ -353,12 +353,32 @@ class ControlInspector(QWidget):
         self.refresh_wiring_provenance(None)
         self._update_locate_wiring_state()
 
-    def enter_control_interlock_mode(self, read_model: Any, component_id: str | None) -> None:
+    def enter_control_interlock_mode(
+        self,
+        read_model: Any,
+        component_id: str | None,
+        component_instance_id: str | None = None,
+    ) -> None:
         self._locate_wiring_status.setText("")
-        self._selected_id = component_id
+        component = next(
+            (item for item in read_model.components if item.component_id == component_id),
+            None,
+        )
+        # A semantic ID alone cannot rebind a stale canvas selection to a
+        # replacement component. Require the exact incarnation captured by the
+        # interaction before entering this component-owned mutation mode.
+        if (
+            component is None
+            or component_instance_id is None
+            or str(component.component_instance_id) != str(component_instance_id)
+        ):
+            component = None
+        self._selected_id = component.component_id if component is not None else None
+        self._selected_instance_id = (
+            str(component.component_instance_id) if component is not None else None
+        )
         self._selected_type = None
         self._clear_configuration_editor()
-        component = next((item for item in read_model.components if item.component_id == component_id), None)
         self._component_label.setText(
             f"Control Interlock source: {component_id}" if component is not None else "Control Interlock source: select a logic component"
         )

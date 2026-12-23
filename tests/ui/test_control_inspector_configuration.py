@@ -189,3 +189,68 @@ def test_commissioning_required_capability_is_visible_in_inspector():
 
     assert "Commissioning required before execution" in inspector._configuration_label.text()
     assert app is not None
+
+
+def test_interlock_mode_captures_and_replaces_selected_component_incarnation():
+    app = QApplication.instance() or QApplication([])
+    application = _application_with_components()
+    inspector = ControlInspector(application=application)
+    read_model = application.read_control()
+
+    first = next(
+        item for item in read_model.components
+        if item.component_id == "component-coil"
+    )
+    inspector.enter_control_interlock_mode(
+        read_model, first.component_id, first.component_instance_id
+    )
+    assert inspector._selected_instance_id == str(first.component_instance_id)
+    assert inspector._resolve_selected_component().component_id == first.component_id
+
+    second = next(
+        item for item in read_model.components
+        if item.component_id == "component-ton_timer"
+    )
+    inspector.enter_control_interlock_mode(
+        read_model, second.component_id, second.component_instance_id
+    )
+    assert inspector._selected_id == second.component_id
+    assert inspector._selected_instance_id == str(second.component_instance_id)
+    assert inspector._resolve_selected_component().component_id == second.component_id
+    assert app is not None
+
+
+def test_interlock_mode_clears_component_identity_when_selection_is_missing():
+    app = QApplication.instance() or QApplication([])
+    application = _application_with_components()
+    inspector = ControlInspector(application=application)
+    read_model = application.read_control()
+    current = next(item for item in read_model.components if item.component_id == "component-coil")
+
+    inspector.enter_control_interlock_mode(
+        read_model, current.component_id, current.component_instance_id
+    )
+    inspector.enter_control_interlock_mode(read_model, "missing-component", None)
+
+    assert inspector._selected_id is None
+    assert inspector._selected_instance_id is None
+    assert app is not None
+
+
+def test_interlock_mode_rejects_stale_canvas_incarnation_instead_of_rebinding_by_id():
+    app = QApplication.instance() or QApplication([])
+    application = _application_with_components()
+    inspector = ControlInspector(application=application)
+    read_model = application.read_control()
+    current = next(item for item in read_model.components if item.component_id == "component-coil")
+
+    inspector.enter_control_interlock_mode(
+        read_model,
+        current.component_id,
+        "00000000-0000-4000-8000-000000000000",
+    )
+
+    assert inspector._selected_id is None
+    assert inspector._selected_instance_id is None
+    assert not inspector._interlock_button.isEnabled()
+    assert app is not None

@@ -226,6 +226,10 @@ class ControlConfiguration:
             str(item["component_instance_id"]): str(uuid4())
             for item in program_data["components"]
         }
+        source_component_instances = {
+            str(item["component_id"]): str(item["component_instance_id"])
+            for item in program_data["components"]
+        }
         for component in program_data["components"]:
             component["component_instance_id"] = incarnation_map[str(component["component_instance_id"])]
         for rung in program_data["rungs"]:
@@ -239,6 +243,22 @@ class ControlConfiguration:
             dependency["target_component_instance_id"] = incarnation_map[str(dependency["target_component_instance_id"])]
         for binding in payload["action_bindings"]:
             binding["source_component_instance_id"] = incarnation_map[str(binding["source_component_instance_id"])]
+        for interlock in payload["interlocks"]:
+            metadata = dict(interlock.get("metadata") or {})
+            source_component_id = metadata.get("source_component_id")
+            source_instance_id = metadata.get("source_component_instance_id")
+            if source_component_id is not None or source_instance_id is not None:
+                if not source_component_id or not source_instance_id:
+                    raise ValueError(
+                        "Source-owned Control interlocks require both source component ID and incarnation UUID."
+                    )
+                expected_source_instance_id = source_component_instances.get(str(source_component_id))
+                if expected_source_instance_id is None or str(source_instance_id) != expected_source_instance_id:
+                    raise ValueError(
+                        "Control interlock metadata references a missing or stale source component incarnation."
+                    )
+                metadata["source_component_instance_id"] = incarnation_map[str(source_instance_id)]
+                interlock["metadata"] = metadata
         payload["project_id"] = target_project_id
         # Rehydration validates the entire detached aggregate before it is returned;
         # the source configuration is never mutated if any reference is inconsistent.
@@ -275,6 +295,23 @@ class ControlConfiguration:
                 )
             control_component_configuration(record.component)
         interlock_ids = {item.interlock_id for item in self.interlocks}
+        for interlock in self.interlocks:
+            metadata = dict(interlock.metadata or {})
+            source_component_id = metadata.get("source_component_id")
+            source_instance_id = metadata.get("source_component_instance_id")
+            if source_component_id is not None or source_instance_id is not None:
+                if not source_component_id or not source_instance_id:
+                    raise ValueError(
+                        f"Interlock {interlock.interlock_id!r} requires both source component ID and incarnation UUID."
+                    )
+                if source_component_id not in component_ids:
+                    raise ValueError(
+                        f"Interlock {interlock.interlock_id!r} references a missing source component."
+                    )
+                if str(source_instance_id) != self.program.engine.component_instance_id(str(source_component_id)):
+                    raise ValueError(
+                        f"Interlock {interlock.interlock_id!r} references a stale source component incarnation."
+                    )
         for binding in self.action_bindings:
             if binding.source_component not in component_ids:
                 raise ValueError(f"Action binding {binding.control_id!r} references a missing source component.")
