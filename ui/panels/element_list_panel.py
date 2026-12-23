@@ -58,14 +58,15 @@ class ElementListPanelWidget(QWidget):
             getattr(selection_manager, "select_single", None)
         ):
             raise TypeError("selection_manager must provide select_single().")
-        signal = getattr(selection_manager, "selection_changed", None)
+        signal = getattr(selection_manager, "selection_state_changed", None)
         if signal is None or not callable(getattr(signal, "connect", None)):
-            raise TypeError("selection_manager must expose selection_changed.")
+            raise TypeError("selection_manager must expose selection_state_changed().")
+        self._selection_domain = getattr(selection_manager, "NODE", "node")
         if self._selection_manager is selection_manager:
             self._sync_selection_from_manager()
             return
         previous = self._selection_manager
-        previous_signal = getattr(previous, "selection_changed", None)
+        previous_signal = getattr(previous, "selection_state_changed", None)
         disconnect = getattr(previous_signal, "disconnect", None)
         if callable(disconnect):
             try:
@@ -136,7 +137,7 @@ class ElementListPanelWidget(QWidget):
         getter = getattr(manager, "get_selected_ids", None)
         if not callable(getter):
             return
-        selected = {str(identity) for identity in getter()}
+        selected = {str(identity) for identity in getter(domain=self._selection_domain)}
         matching_row = next(
             (
                 index
@@ -165,7 +166,7 @@ class ElementListPanelWidget(QWidget):
                 "id", self._visible_rows[row_index].get("element_id")
             )
             if object_id is not None:
-                self._selection_manager.select_single(str(object_id))
+                self._selection_manager.select_single(str(object_id), domain=self._selection_domain)
 
 
 __all__ = ["ElementListPanelWidget"]
