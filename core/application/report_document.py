@@ -574,6 +574,9 @@ def build_sld_document_report(
             if callable(getattr(getattr(item, "target_endpoint", None), "to_dict", None))
             else None
         ),
+        "routing_mode": getattr(getattr(item, "route", None), "routing_mode", None),
+        "route_ownership": getattr(getattr(item, "route", None), "ownership", None),
+        "route_points": getattr(getattr(item, "route", None), "points", ()),
         "layer_id": item.layer_id,
     } for item in connections)
 
