@@ -3409,3 +3409,8 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Source-only correction. GUI interaction, cross-window splitter sizing, restart restoration and maximize/restore acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 - Accessibility addition: the catalog search/filters/export/table expose accessible names and descriptions; the table is keyboard-focusable and Enter/double-click use one activation path. Reports navigation moves focus to catalog search. Screen-reader and keyboard-only GUI acceptance remain open.
+
+
+### LIB-05B unified Reports catalog integration (2026-12-23)
+- PR #1956 merged into #1696 at `0f3fa8a189cda81e84e4361bda380c8fa074eef1`. It selectively integrated Madhuri PR #1945's live/archive Execution Catalog into the canonical ReportsWorkspaceView, with source-record identity, separate status/freshness/integrity/evidence dimensions, project-scope revalidation, filter-safe exact navigation, Application-backed export and keyboard/screen-reader labels.
+- The original contributor PR #1945 remains open/Draft and non-mergeable on its older base; it was not merged wholesale. REP-01/03/04 remain PARTIAL — SOURCE; report packages, interactive acceptance and export reproducibility remain open.
