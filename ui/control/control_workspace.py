@@ -129,6 +129,7 @@ class ControlWorkspace(QWidget):
         self._application = application
         self._controller = controller
         self._diagnostic_navigation_router: Any | None = None
+        self._diagnostic_sink: Any | None = None
         if selection_manager is None:
             raise ValueError("ControlWorkspace requires the canonical SelectionManager.")
         self._selection_manager = selection_manager
@@ -306,6 +307,33 @@ class ControlWorkspace(QWidget):
     @property
     def active_tool_id(self) -> str | None:
         return getattr(self._interaction.active_tool, "tool_id", None)
+
+    def bind_diagnostic_sink(self, sink: Any) -> None:
+        if not callable(sink):
+            raise TypeError("diagnostic sink must be callable.")
+        self._diagnostic_sink = sink
+
+    def navigate_diagnostic_target(self, target: dict[str, Any]) -> bool:
+        """Resolve one Messages mirror against the current Control cycle and runtime."""
+        if not isinstance(target, dict):
+            return False
+        cycle = self._last_cycle_result
+        if (
+            cycle is None
+            or str(getattr(cycle, "project_id", "")) != target.get("project_id")
+            or getattr(cycle, "activation_generation", None) != target.get("activation_generation")
+            or getattr(cycle, "control_runtime_generation", None) != target.get("control_runtime_generation")
+            or not self._diagnostic_cycle_is_current(cycle)
+        ):
+            self._status.set_status("Messages diagnostic belongs to an outdated Control cycle or runtime generation.")
+            return False
+        record = target.get("payload")
+        index = next((i for i, value in enumerate(self._diagnostic_records) if value is record), -1)
+        if index < 0:
+            self._status.set_status("Messages diagnostic no longer belongs to the current Control report.")
+            return False
+        self._diagnostic_list.setCurrentRow(index)
+        return self._locate_selected_diagnostic_local()
 
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
         if router is None or not callable(getattr(router, "navigate", None)):
@@ -858,9 +886,23 @@ class ControlWorkspace(QWidget):
                 if source_labels:
                     prefix += f" | Sources: {'; '.join(source_labels)}"
             self._diagnostic_list.addItem(f"{prefix} — {record.message}")
+        if callable(self._diagnostic_sink):
+            self._diagnostic_sink("control", tuple(
+                {
+                    "workspace_id": "control",
+                    "message": str(getattr(record, "message", "Control diagnostic")),
+                    "domain": "control.component",
+                    "project_id": str(result.project_id),
+                    "activation_generation": result.activation_generation,
+                    "control_runtime_generation": result.control_runtime_generation,
+                    "payload": record,
+                }
+                for record in self._diagnostic_records
+            ))
         self._update_diagnostic_navigation_state()
 
-    def _diagnostic_cycle_is_current(self, cycle: Any | None) -> bool:
+    def _diagnostic_cycle_is_current
+(self, cycle: Any | None) -> bool:
         """Require both project activation and Control runtime generation to match."""
         if (
             cycle is None
