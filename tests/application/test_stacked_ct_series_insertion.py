@@ -98,3 +98,34 @@ def test_non_ct_inserted_equipment_cannot_be_stacked_on_ct_primary():
         )
 
     assert error.value.code == "INSERTION_CT_STACKING_REQUIRES_CT"
+
+@pytest.mark.parametrize("target_endpoint_index", (0, 1))
+@pytest.mark.parametrize("target_role", ("P1", "P2"))
+def test_stacked_ct_target_resolution_covers_both_endpoint_orientations(
+    target_endpoint_index, target_role
+):
+    """The existing CT may occupy either selected-wire endpoint and either primary role."""
+    target_reference = _reference(
+        EquipmentType.CURRENTTRANSFORMER, "CT-ORIENTED", target_role
+    )
+    other_reference = EndpointReference.bus(
+        "BUS-OTHER", "attachment-0"
+    )
+    terminal = SimpleNamespace(role=target_role, endpoint=None)
+    equipment = SimpleNamespace(id="CT-ORIENTED", terminals=(terminal,))
+    network = SimpleNamespace(
+        get_by_identity=lambda identity: equipment
+        if identity == "CT-ORIENTED"
+        else pytest.fail(f"Unexpected equipment lookup: {identity!r}")
+    )
+    endpoints = [other_reference, other_reference]
+    endpoints[target_endpoint_index] = target_reference
+
+    resolved = ElectricalInsertionService._resolve_series_ct_targets(
+        network, tuple(endpoints)
+    )
+
+    assert resolved == {target_reference: terminal}
+    assert endpoints[target_endpoint_index] in resolved
+    assert endpoints[1 - target_endpoint_index] not in resolved
+
