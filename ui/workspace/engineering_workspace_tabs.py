@@ -337,9 +337,165 @@ class ReportsWorkspaceView(QWidget):
         self._tabs.addTab(archive_page, "Execution Archive")
         self._tabs.addTab(self._specialized_results_page, "Detailed Results")
         self._tabs.addTab(self._comparison_page, "Comparison")
+
+        # One project-scoped inventory brings live and archived executions
+        # together without merging their identities or lifecycle semantics.
+        self._catalog_page = QWidget(self)
+        catalog_layout = QVBoxLayout(self._catalog_page)
+        catalog_layout.addWidget(QLabel(
+            "All published executions — live and archived records remain distinct; "
+            "integrity and engineering-evidence eligibility are reported separately.",
+            self._catalog_page,
+        ))
+        self._catalog_table = QTableWidget(0, 10, self._catalog_page)
+        self._catalog_table.setHorizontalHeaderLabels((
+            "Source", "Study Case", "Study Type", "Execution Status",
+            "Freshness", "Archive Integrity", "Engineering Evidence",
+            "Project ID", "Source Revision", "Execution Identity",
+        ))
+        self._catalog_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._catalog_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._catalog_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self._catalog_table.cellDoubleClicked.connect(self._open_catalog_execution)
+        catalog_layout.addWidget(self._catalog_table)
+        self._tabs.addTab(self._catalog_page, "Execution Catalog")
+
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
         self.refresh()
+
+    @staticmethod
+    def _evidence_presentation(record: Any) -> tuple[str, str]:
+        eligible = bool(getattr(record, "evidence_eligible", False))
+        reasons = tuple(
+            str(reason).strip()
+            for reason in (getattr(record, "eligibility_reasons", ()) or ())
+            if str(reason).strip()
+        )
+        return (
+            "ELIGIBLE" if eligible else "INELIGIBLE",
+            "; ".join(reasons) if reasons else ("None" if eligible else "No refusal reason was published."),
+        )
+
+    def _populate_execution_catalog(
+        self,
+        live_results: tuple[Any, ...],
+        archived_results: tuple[Any, ...],
+        case_names: dict[Any, str],
+    ) -> None:
+        """Project all active-project executions without conflating source, integrity or eligibility."""
+        rows: list[tuple[Any, ...]] = []
+        for result in live_results:
+            identity = getattr(result, "study_id", None)
+            if identity is None:
+                continue
+            evidence, reasons = self._evidence_presentation(result)
+            value_status = getattr(getattr(result, "value", None), "status", None)
+            status = str(getattr(result, "status", "unknown")).upper()
+            if str(getattr(result, "study_type", "")).strip().lower() == "protection" and value_status is not None:
+                status += f" / STUDY {str(value_status).upper()}"
+            case_id = getattr(result, "study_id", None)
+            tooltip = "\\n".join((
+                f"Source: LIVE",
+                f"Study Case: {case_id}",
+                f"Project: {getattr(result, 'project_id', 'unknown')}",
+                f"Activation generation: {getattr(result, 'activation_generation', 'unknown')}",
+                f"Source revision: {getattr(result, 'source_revision', 'unknown')}",
+                f"Freshness: {'CURRENT' if bool(getattr(result, 'current', False)) else 'STALE'}",
+                f"Engineering evidence: {evidence}",
+                f"Eligibility refusal reasons: {reasons}",
+            ))
+            rows.append((
+                "LIVE",
+                case_names.get(case_id) or str(case_id),
+                str(getattr(result, "study_type", "unknown")).replace("_", " ").title(),
+                status,
+                "CURRENT" if bool(getattr(result, "current", False)) else "STALE",
+                "NOT APPLICABLE",
+                evidence,
+                str(getattr(result, "project_id", "unknown")),
+                str(getattr(result, "source_revision", "unknown")),
+                str(identity),
+                ("live", str(identity)),
+                tooltip,
+            ))
+        for record in archived_results:
+            identity = getattr(record, "record_id", None)
+            if identity is None:
+                continue
+            evidence, reasons = self._evidence_presentation(record)
+            value_status = getattr(getattr(record, "value", None), "status", None)
+            status = str(getattr(record, "status", "unknown")).upper()
+            if str(getattr(record, "study_type", "")).strip().lower() == "protection" and value_status is not None:
+                status += f" / STUDY {str(value_status).upper()}"
+            case_id = getattr(record, "study_id", None)
+            integrity = str(getattr(record, "integrity_status", "unverified")).strip().upper()
+            tooltip = "\\n".join((
+                f"Source: ARCHIVE",
+                f"Archive record: {identity}",
+                f"Study Case: {case_id}",
+                f"Project: {getattr(record, 'project_id', 'unknown')}",
+                f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
+                f"Saved at (UTC): {getattr(record, 'saved_at', 'unknown')}",
+                f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+                f"Archive integrity: {integrity}",
+                f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+                f"Engineering evidence: {evidence}",
+                f"Eligibility refusal reasons: {reasons}",
+            ))
+            rows.append((
+                "ARCHIVE",
+                case_names.get(case_id) or str(case_id),
+                str(getattr(record, "study_type", "unknown")).replace("_", " ").title(),
+                status,
+                "ARCHIVED",
+                integrity,
+                evidence,
+                str(getattr(record, "project_id", "unknown")),
+                str(getattr(record, "source_revision", "unknown")),
+                str(identity),
+                ("archive", str(identity)),
+                tooltip,
+            ))
+        self._catalog_table.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            *values, reference, tooltip = row
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setToolTip(tooltip)
+                if column == 0:
+                    cell.setData(Qt.ItemDataRole.UserRole, reference)
+                self._catalog_table.setItem(row_index, column, cell)
+        self._catalog_table.resizeColumnsToContents()
+
+    def _open_catalog_execution(self, row: int, _column: int) -> None:
+        """Open the canonical live-result or archive detail view for the selected identity."""
+        if row < 0 or row >= self._catalog_table.rowCount():
+            return
+        source_cell = self._catalog_table.item(row, 0)
+        reference = source_cell.data(Qt.ItemDataRole.UserRole) if source_cell is not None else None
+        if not isinstance(reference, tuple) or len(reference) != 2:
+            return
+        source, identity = reference
+        if source == "live":
+            self._tabs.setCurrentIndex(0)
+            for index in range(self._results_list.count()):
+                item = self._results_list.item(index)
+                if str(item.data(Qt.ItemDataRole.UserRole)) == identity:
+                    self._result_selection_explicitly_cleared = False
+                    self._results_list.setCurrentRow(index)
+                    item.setSelected(True)
+                    return
+        elif source == "archive":
+            self._tabs.setCurrentIndex(2)
+            for index in range(self._archive_list.count()):
+                item = self._archive_list.item(index)
+                if str(item.data(Qt.ItemDataRole.UserRole)) == identity:
+                    self._archive_selection_explicitly_cleared = False
+                    self._archive_list.clearSelection()
+                    self._archive_list.setCurrentRow(index)
+                    item.setSelected(True)
+                    return
 
     def _active_project_scope(self) -> tuple[str, int] | None:
         """Return the active project identity for Reports read-model fencing."""
@@ -360,6 +516,7 @@ class ReportsWorkspaceView(QWidget):
         if project_scope is None:
             self._results_by_id.clear()
             self._archive_records_by_id = {}
+            self._catalog_table.setRowCount(0)
             self._results_list.clear()
             self._transient_runs_list.clear()
             self._archive_list.clear()
@@ -491,6 +648,7 @@ class ReportsWorkspaceView(QWidget):
         # same project activation before any result inventory is published.
         if self._active_project_scope() != project_scope:
             return
+        self._populate_execution_catalog(results, archive_records, case_names)
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
             tuple((
@@ -515,17 +673,23 @@ class ReportsWorkspaceView(QWidget):
             archive_status_label = archive_lifecycle_status
             if str(getattr(record, "study_type", "")).strip().lower() == "protection" and archive_value_status is not None:
                 archive_status_label += f" / STUDY {str(archive_value_status).upper()}"
+            evidence_label, evidence_reasons = self._evidence_presentation(record)
+            integrity_label = str(getattr(record, "integrity_status", "unverified")).upper()
             self._archive_list.addItem(
                 f"{case_names.get(getattr(record, 'study_id', None)) or record.study_id} | "
                 f"{str(record.study_type).replace('_', ' ').title()} | "
-                f"{archive_status_label} | {record.saved_at}"
+                f"{archive_status_label} | {record.saved_at} | "
+                f"INTEGRITY {integrity_label} | EVIDENCE {evidence_label}"
             )
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
             archive_item.setToolTip(
                 f"Record: {record.record_id}\nStudy Case: {getattr(record, 'study_id', 'unknown')}\n"
                 f"Project: {getattr(record, 'project_id', 'unknown')}\n"
-                f"Source revision: {getattr(record, 'source_revision', 'unknown')}"
+                f"Source revision: {getattr(record, 'source_revision', 'unknown')}\n"
+                f"Archive integrity: {integrity_label}\n"
+                f"Engineering evidence: {evidence_label}\n"
+                f"Eligibility refusal reasons: {evidence_reasons}"
             )
         matching_archive_rows = tuple(
             index for index in range(self._archive_list.count())
@@ -1625,6 +1789,8 @@ class ReportsWorkspaceView(QWidget):
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
             f"Archive integrity: {getattr(record, 'integrity_status', 'unverified').upper()}",
             f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+            f"Engineering evidence: {self._evidence_presentation(record)[0]}",
+            f"Eligibility refusal reasons: {self._evidence_presentation(record)[1]}",
             f"SLD draft document: {getattr(record, 'draft_document_id', None) or 'not recorded'}",
             f"SLD draft snapshot: {getattr(record, 'draft_snapshot_id', None) or 'not recorded'}",
             f"SLD draft revision: {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
@@ -1775,6 +1941,8 @@ class ReportsWorkspaceView(QWidget):
                 f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
                 f"{label} — Record integrity: {getattr(record, 'integrity_status', 'not_applicable').upper()}",
                 f"{label} — Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+                f"{label} — Engineering evidence: {self._evidence_presentation(record)[0]}",
+                f"{label} — Eligibility refusal reasons: {self._evidence_presentation(record)[1]}",
                 f"{label} — SLD draft document/snapshot/revision: {getattr(record, 'draft_document_id', None) or 'not recorded'} / {getattr(record, 'draft_snapshot_id', None) or 'not recorded'} / {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             ):
                 self._comparison_details.addItem(line)
