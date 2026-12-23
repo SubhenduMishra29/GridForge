@@ -355,10 +355,19 @@ class ControlInspector(QWidget):
 
     def enter_control_interlock_mode(self, read_model: Any, component_id: str | None) -> None:
         self._locate_wiring_status.setText("")
-        self._selected_id = component_id
+        component = next(
+            (item for item in read_model.components if item.component_id == component_id),
+            None,
+        )
+        # Interlock mode is still a component-owned Inspector operation. Capture
+        # the incarnation from the same read-model snapshot used to populate the
+        # mode so delayed actions cannot inherit a previous component's identity.
+        self._selected_id = component.component_id if component is not None else None
+        self._selected_instance_id = (
+            str(component.component_instance_id) if component is not None else None
+        )
         self._selected_type = None
         self._clear_configuration_editor()
-        component = next((item for item in read_model.components if item.component_id == component_id), None)
         self._component_label.setText(
             f"Control Interlock source: {component_id}" if component is not None else "Control Interlock source: select a logic component"
         )
