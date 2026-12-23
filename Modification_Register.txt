@@ -23676,3 +23676,13 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 
 
 [2026-12-23] SH-07 diagnostic domain isolation — `ui/panels/messages_panel.py`: hardened MessagesPanelWidget diagnostic navigation so locator results can select only SLD NODE/CONNECTION/TERMINAL domains. A malformed/stale target cannot write into Control, Protection or arbitrary domains. Successful navigation continues through SelectionManager → SelectionProjectionCoordinator → Properties Inspector. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-23] REP-02A/B — Application-owned Control and Protection report generation — core/application/report_document.py, core/application/control_cycle.py, core/application/protection_execution.py, core/application/application.py, core/application/__init__.py:
+- Added immutable versioned EngineeringReportDocument and ReportSection contracts with explicit section status/diagnostics, detached records and canonical JSON serialization.
+- Application-executed ControlCycleResult carries the input ProjectRevision captured under the Application execution lock and a unique Application-assigned cycle UUID. Application exposes project-activation-fenced build/export methods.
+- ProtectionExecutionResult carries project/activation identity, input ProjectRevision, cycle ID, evaluation time/domain and configuration revision/content identity. Application captures provenance before evaluation, adds exact scope to completed and duplicate-suppressed results, and exposes project-activation-fenced build/export methods.
+- Control reports preserve decision/outcome, feedback disposition, runtime generation and structured interlock/source diagnostics. Protection reports preserve decisions, per-element lifecycle outcomes, correlated dispatch/postcondition evidence, explicit physical acknowledgement state, exact-cycle audit records and audit-store hash-chain integrity disposition. Audit rows are filtered by project, activation generation and cycle identity; duplicate attempts do not inherit the original cycle's records.
+- Updated the master remaining-task, Engineer Journey and Workbench Facility registers. REP-02 remains PARTIAL — SOURCE ONLY: Control/Protection report foundations are present; SLD/Studies, Reports catalog integration, reproducibility and acceptance remain open.
+- Current contribution branch: reports/rep-02-control-protection-upstream-current-20261223. Base: Subhendu #1696 head 4a415fb513199b4bc4c6a52f6d1b60945e553dfa.
+- Static GitHub fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
