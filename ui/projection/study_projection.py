@@ -848,7 +848,9 @@ class StudyProjection:
         # Retain the latest terminal execution separately while a rerun is active.
         self._last_results: dict[UUID, Any] = {}
         self._selected_study_id: UUID | None = None
+        self._disposing = False
         self._disposed = False
+        self._dispose_pending_steps: list[tuple[str, Callable[[], None]]] | None = None
         bind_selection = getattr(panel, "set_result_selection_handler", None)
         if callable(bind_selection):
             bind_selection(self.select_result)
@@ -873,7 +875,7 @@ class StudyProjection:
         return self._cases
 
     def refresh(self, event: Any) -> None:
-        if self._disposed:
+        if self._disposed or self._disposing:
             return
         if isinstance(event, ProjectClosed):
             # A delayed close notification from the previous activation must
@@ -1685,8 +1687,57 @@ class StudyProjection:
         self._panel.set_cases(self._cases)
 
     def dispose(self) -> None:
+        """Detach panel callbacks and clear the projection with retryable cleanup."""
         if self._disposed:
             return
+        self._disposing = True
+        if self._dispose_pending_steps is None:
+            self._dispose_pending_steps = [
+                (
+                    "Study result selection callback",
+                    lambda: self._panel.set_result_selection_handler(None),
+                ),
+                (
+                    "Study archive selection callback",
+                    lambda: self._panel.set_archive_selection_handler(None),
+                ),
+                (
+                    "Study archive comparison callback",
+                    lambda: self._panel.set_archive_comparison_handler(None),
+                ),
+                (
+                    "Study archive search callback",
+                    lambda: self._panel.set_archive_search_handler(None),
+                ),
+                ("Study projection state", self._clear_projection_state),
+            ]
+        failures: list[Exception] = []
+        remaining: list[tuple[str, Callable[[], None]]] = []
+        for context, cleanup in tuple(self._dispose_pending_steps):
+            try:
+                cleanup()
+            except Exception as exc:
+                failures.append(exc)
+                remaining.append((context, cleanup))
+        self._dispose_pending_steps = remaining
+        if failures:
+            details = "; ".join(
+                f"{context}: {error!r}"
+                for context, error in zip(
+                    (context for context, _cleanup in self._dispose_pending_steps),
+                    failures,
+                )
+            )
+            raise ExceptionGroup(
+                "StudyProjection disposal remains incomplete: "
+                + (details or "one or more cleanup operations failed."),
+                failures,
+            )
+        self._dispose_pending_steps = []
+        self._disposing = False
+        self._disposed = True
+
+    def _clear_projection_state(self) -> None:
         self._active.clear()
         self._results.clear()
         self._last_results.clear()
@@ -1694,7 +1745,6 @@ class StudyProjection:
         self._selected_study_id = None
         self._panel.set_cases(())
         self._show_empty_result()
-        self._disposed = True
 
 
 __all__ = ["StudyCaseRow", "StudyProjection", "study_result_detail_lines"]
