@@ -430,6 +430,15 @@ class PhaseDomainConductorPanel(QWidget):
         if session is None:
             self._status.setText("Bind an active project to inspect physical conductors.")
             return
+        if not self._project_scope_is_current():
+            self._records.clear()
+            self._details.setText("Select a physical conductor node or segment.")
+            self._edit_button.setEnabled(False)
+            self._remove_button.setEnabled(False)
+            self._update_node_button.setEnabled(False)
+            self._update_segment_button.setEnabled(False)
+            self._status.setText("Physical conductor view blocked: the originating project activation is no longer active. Rebind the editor.")
+            return
         try:
             graph = session.snapshot()
             catalog = session.endpoint_catalog()
