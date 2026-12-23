@@ -1988,8 +1988,10 @@ class ProtectionWorkspace(QWidget):
             self._explorer.bind_selection_manager()
             self._inspector.bind_selection_manager()
             for event_type in self._EVENT_TYPES:
-                application.event_bus.subscribe(event_type, self._on_application_event)
+                # Track attempted ownership before acquisition so partial
+                # subscribe failures are included in constructor rollback.
                 self._subscriptions.append((event_type, self._on_application_event))
+                application.event_bus.subscribe(event_type, self._on_application_event)
         except BaseException as exc:
             try:
                 self.dispose()
