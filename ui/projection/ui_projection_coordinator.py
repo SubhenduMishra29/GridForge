@@ -127,8 +127,8 @@ class UIProjectionCoordinator:
         self._disposed = True
 
     def _ensure_active(self) -> None:
-        if self._disposed:
-            raise RuntimeError("UIProjectionCoordinator has been disposed.")
+        if self._disposed or self._disposing:
+            raise RuntimeError("UIProjectionCoordinator is disposing or has been disposed.")
 
 
 __all__ = ["UIProjectionCoordinator"]
