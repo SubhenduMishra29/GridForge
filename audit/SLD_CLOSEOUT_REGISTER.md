@@ -286,3 +286,10 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Existing Core phase-domain graph already supports explicit EARTH_NODE/EARTH_REFERENCE, GROUND_ELECTRODE, EARTH_RETURN, BOND, EQUIPMENT_BOND and SCREEN_BOND records with declared impedance and strict endpoint/role validation.
 - Existing SLD Properties Inspector mounts `PhaseDomainConductorPanel`, backed by the Application-owned revision-fenced `PhaseDomainConductorEditorSession` and command service. It authors typed earth nodes and explicit R/X connections; network serialization and SLD projection are present.
 - **Disposition: SOURCE IMPLEMENTED — UNACCEPTED.** Full grounding/bonding engineer journeys, multi-electrode/return configurations, persistence round-trip and numerical/GUI acceptance remain open. No tests or runtime checks were run.
+
+
+### SLD-16/17 — PT/CVT primary/secondary editor integration audit (2026-12-23)
+- `VoltageTransformerSecondaryCircuit` and `InstrumentationWiringInventory` are the existing Core authorities for secondary circuits, with typed carrier routes, terminal identities and fuse/earth/screen accessories. `InstrumentationWiringService` is the Application boundary.
+- `VoltageTransformerSecondaryCircuitPanel` is mounted in `PropertiesPanelWidget`, bound to Application and driven from the canonical Inspector target. The new phase-domain PT/CVT primary terminal projection remains separate from this secondary wiring authority.
+- **SLD-17: SOURCE IMPLEMENTED — UNACCEPTED.** Cross-domain lifecycle, commissioning, persistence, report and GUI engineer-journey acceptance remain open; no numerical shunt equivalent is inferred.
+- **SLD-16: PARTIAL — SOURCE.** Explicit N/PE conductor roles and grounding/bond/earth-return facilities are available when declared, but direct earth terminal attachment, multi-role Bus attachment authoring and the complete PT/CVT phase-neutral-earth arrangement matrix remain open.
