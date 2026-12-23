@@ -23842,3 +23842,9 @@ Date: 2026-12-23
 
 
 [2026-12-23] SH-12 / GF-MASTER-0136 — Removed duplicate early MeasurementChannelService activation from canonical bootstrap composition. Application.attach_project_lifecycle now accepts explicit `measurement_activation_managed_by_project_state`; canonical bootstrap declares its existing project-state activator as owner. This preserves required order: candidate instrumentation wiring, temperature instruments, MeasurementChannelService, then Protection configuration/runtime. Without this, early PT/CVT validation could read outgoing-project secondary circuit inventory. Generic attachment fallback remains the default for other compositions. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run.
+
+### 2026-12-23 — CTL-04 follow-up: fail-closed semantic preview capability gate
+- Reconciled against canonical #1696 head `0adfa7ba35ad07b9cc2685e986da36cfe1e46f74`. Persisted canvas projection requires canonical executable/persistable capabilities and a dedicated presentation, but transient placement/move preview still used `_ITEM_TYPES.get(component_type, ControlLogicItem)`, allowing unknown or non-palette components to receive a generic preview.
+- `ControlCanvas.create_semantic_preview()` now returns a success flag and requires a canonical capability that is palette-available, executable and persistable, then resolves only its declared `presentation_key`; unknown presentation keys fail closed.
+- Ladder placement and move preview stop with explicit status feedback when preview creation is rejected. Added source regression coverage for unknown types, the non-palette generic timer, and concrete TON/TOF/TP/SR/RS variant identity.
+- CTL-04 remains IMPLEMENTED — UNACCEPTED. Static fetch-back and commit comparison only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were run.
