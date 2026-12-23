@@ -3328,7 +3328,7 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 
 ### Shared Plugin Lifecycle — main-side reconciliation (2026-12-23)
 - Selectively reconciled main's PR #1938 observer-isolation and PR #1946 retryable-cleanup/dependency-preflight semantics into the #1696 branch's existing PluginManager/PluginStateStore architecture.
-- PluginStateStore remains the sole cleanup-pending authority; no duplicate manager-owned pending set is introduced. Initialization preflights the entire dependency order for pending cleanup before loading anything; enable rejects definition-disabled plugins and requires every dependency to be registered, definition-enabled, runtime-enabled and free of pending cleanup; disable refuses to disable a plugin with active registered dependants; disable/unload retry pending compensation before proceeding.
+- The initial reconciliation retained the branch's state-store cleanup flag; this was superseded by the later single-owner alignment. Current source adopts main's PluginManager-owned cleanup obligation, with initialization preflight, definition/dependency enable guards, active-dependant disable preflight and retry-before-disable/unload.
 - Added sanitized observer diagnostics while retaining the existing observer-failure API. Observer failures cannot interrupt lifecycle transitions.
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI checks were run. Runtime fault-injection and plugin lifecycle acceptance remain deferred.
 
