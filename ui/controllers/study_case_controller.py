@@ -39,7 +39,7 @@ class StudyCaseController:
             raise TypeError("application must expose submit_study_case().")
         self._application = application
         self._error_handler = error_handler
-        self._active_scopes: dict[UUID, tuple[str, int]] = {}
+        self._active_scopes: dict[UUID, tuple[str, int, object]] = {}
         self._scope_lock = RLock()
 
     def read_phase_domain_conductor_nodes(self) -> tuple[Any, ...]:
@@ -132,12 +132,21 @@ class StudyCaseController:
                 study_id = UUID(str(study_id))
             except (TypeError, ValueError) as exc:
                 return self._handle_error(ValueError("Selected Study Case identity is invalid."), cause=exc)
+        run_token = object()
         try:
             case = self._application.study_case(study_id)
-            scope = (case.project_id, case.activation_generation)
+            scope = (case.project_id, case.activation_generation, run_token)
             with self._scope_lock:
+                if study_id in self._active_scopes:
+                    raise RuntimeError("This Study Case already has an active execution.")
                 self._active_scopes[study_id] = scope
-            future = self._application.submit_study_case(study_id)
+            try:
+                future = self._application.submit_study_case(study_id)
+            except Exception:
+                with self._scope_lock:
+                    if self._active_scopes.get(study_id) == scope:
+                        self._active_scopes.pop(study_id, None)
+                raise
 
             def _release_scope(_completed: object) -> None:
                 with self._scope_lock:
@@ -147,8 +156,6 @@ class StudyCaseController:
             future.add_done_callback(_release_scope)
             return future
         except Exception as exc:
-            with self._scope_lock:
-                self._active_scopes.pop(study_id, None)
             return self._handle_error(exc)
 
     def run_draft_study(self, study_id: UUID) -> object | None:
@@ -158,6 +165,7 @@ class StudyCaseController:
                 study_id = UUID(str(study_id))
             except (TypeError, ValueError) as exc:
                 return self._handle_error(ValueError("Selected Study Case identity is invalid."), cause=exc)
+        run_token = object()
         try:
             case = self._application.study_case(study_id)
             if case.study_type not in {"power_flow", "short_circuit"}:
@@ -165,10 +173,18 @@ class StudyCaseController:
             submit = getattr(self._application, "submit_draft_study_case", None)
             if not callable(submit):
                 raise RuntimeError("Application draft-study execution is not configured.")
-            scope = (case.project_id, case.activation_generation)
+            scope = (case.project_id, case.activation_generation, run_token)
             with self._scope_lock:
+                if study_id in self._active_scopes:
+                    raise RuntimeError("This Study Case already has an active execution.")
                 self._active_scopes[study_id] = scope
-            future = submit(study_id)
+            try:
+                future = submit(study_id)
+            except Exception:
+                with self._scope_lock:
+                    if self._active_scopes.get(study_id) == scope:
+                        self._active_scopes.pop(study_id, None)
+                raise
 
             def _release_scope(_completed: object) -> None:
                 with self._scope_lock:
@@ -178,8 +194,6 @@ class StudyCaseController:
             future.add_done_callback(_release_scope)
             return future
         except Exception as exc:
-            with self._scope_lock:
-                self._active_scopes.pop(study_id, None)
             return self._handle_error(exc)
 
     def cancel_study(self, study_id: UUID) -> bool:
@@ -188,7 +202,7 @@ class StudyCaseController:
             scope = self._active_scopes.get(study_id)
         if scope is None:
             return False
-        project_id, activation_generation = scope
+        project_id, activation_generation, _run_token = scope
         try:
             return bool(self._application.cancel_study(
                 study_id, project_id=project_id,
