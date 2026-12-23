@@ -1394,3 +1394,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Control focus is correctly assigned to the QGraphicsView, not the canonical ControlCanvas QGraphicsScene. The explicit local sequence now targets QWidget surfaces only.
 - Removed an obsolete no-op placeholder from SLD focus construction and kept workspace QAction accessibility metadata on the owning toolbar rather than calling QWidget-only accessibility APIs on QAction.
 - Re-fetched all affected source and register files after these corrections. These are source inspections only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### SH-12 — dependency-ordered retryable shell shutdown (2026-12-23)
+- **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** `ui/lifecycle/ui_lifecycle.py` now retains failed document-close, workspace-teardown and presentation-cleanup stages for retry, and stops at the failed dependency boundary instead of disposing later owners prematurely.
+- `main.py::_shutdown_components()` now completes `UILifecycle.close()` before disposing UI event delivery, subscriptions, workspace services, plugins and Application services. The duplicate `WorkspaceController.close()` cleanup operation was removed because the lifecycle already owns that callback.
+- Recorded as GF-MASTER-0132. IDs GF-MASTER-0126 through GF-MASTER-0131 remain reserved for the pending Panda #1972/#1973 contributions.
+- **Still open:** timer registry integration/review, complete observer and subscription ownership audit, stale-selection invalidation, project-scoped service disposal, startup-failure/recovery-shell ordering, cleanup failure injection and interactive lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
