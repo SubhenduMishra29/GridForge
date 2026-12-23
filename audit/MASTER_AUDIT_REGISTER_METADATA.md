@@ -1,8 +1,9 @@
 # Master Register — Required Field Metadata
 
-**Canonical repository authority:** `madhuri196mishra-cpu/GridForge`
-**Canonical branch:** `main`
-**Historical repository provenance:** Any other repository identity appearing in historical evidence is provenance only and is not current audit authority.
+**Canonical repository authority:** `SubhenduMishra29/GridForge`
+**Active integration branch:** `ui-rebuild/engineering-workbench-foundation`
+**Downstream release branch:** `main`
+**Contributor-fork provenance:** `madhuri196mishra-cpu/GridForge` and `pandaraseswari03-collab/GridForge` are contribution sources only; the root repository and active integration branch own the canonical register.
 
 This companion table completes the required fields for the canonical findings in `MASTER_AUDIT_REGISTER.md`. It is part of the same audit-only register set; no production source is modified.
 
@@ -269,7 +270,7 @@ The canonical CSV was counted by its Master ID column: **123 unique IDs before t
 
 ## 2026-12-23 — Canonical CSV count semantics
 
-Current canonical CSV snapshot: **142 primary Master ID records, 142 unique IDs, zero duplicate primary IDs**. Whole-file scan: **155 GF-MASTER token occurrences and 142 distinct token values**; repeated aliases and relationship references are not duplicate primary records. GF-MASTER-0122 remains present and unchanged. GF-MASTER-0126 through GF-MASTER-0129 are now assigned to the four Panda #1970 lifecycle findings; canonical SH-12 findings GF-MASTER-0132 through GF-MASTER-0137 remain unchanged. Panda proposals GF-MASTER-0130/0131 are superseded by canonical GF-MASTER-0132/0133.
+Current canonical CSV snapshot: **142 primary Master ID records, 142 unique IDs, zero duplicate primary IDs**. Whole-file scan: **156 GF-MASTER token occurrences and 143 distinct token values**; repeated aliases and relationship references are not duplicate primary records. GF-MASTER-0122 remains present and unchanged. GF-MASTER-0126 through GF-MASTER-0129 are now assigned to the four Panda #1970 lifecycle findings; canonical SH-12 findings GF-MASTER-0132 through GF-MASTER-0137 remain unchanged. Panda proposals GF-MASTER-0130/0131 are superseded by canonical GF-MASTER-0132/0133.
 
 
 | GF-MASTER-0134 | main.py; ui/core/selection_manager.py; ui/workspace/project_workspace_adapter.py | 2026-12-23 | 2026-12-23 | SH-12; transient UI state | Clear canonical selection when committed project/document identity changes | Shared SelectionManager retained transient identities across active workspace scope changes | Track active project/document scope at workspace event boundary and clear only when committed scope identity changes; same-scope rollback retains selection | UI-only correction; no Core or persisted model mutation | CORRECTED — VERIFICATION DEFERRED | Source fetch-back only; verify project open/close, document activate/close/replace, rollback and reused IDs in runtime acceptance |
