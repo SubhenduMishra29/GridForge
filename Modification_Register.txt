@@ -15917,3 +15917,42 @@ Verification boundary:
   dependency cases, repeated compensation failures, retry/unload, shutdown
   ordering, and state/event snapshots. Issues #1587 and #1588 remain open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — DraftNetwork selection identity across commit/undo/redo
+Date: 2026-12-23
+Issues: #1525, #1585
+Branch: fix/sld-draft-selection-identity-undo-redo-mainline
+
+Corrections:
+- Preserve the DraftNetwork commit's authoritative created_elements identity
+  mapping in its immutable CommandRecord history metadata.
+- Undo semantic events now carry the original draft_id → core_id mapping;
+  redo continues to publish the fresh mapping from normal command execution.
+- SelectionProjectionCoordinator translates the complete selection snapshot
+  across commit, undo and redo, retaining selection domains and ordering.
+- Multiple selected draft equipment identities are translated atomically
+  through SelectionManager.restore_selection(), rather than first-match
+  select_single() calls that discard the rest of the selection.
+- On undo, a mapped Core identity is restored to its draft identity only when
+  the authoritative DraftNetwork read model confirms that draft equipment
+  exists; stale mapped identities are dropped.
+- Terminal-domain projection runs after identity reconciliation so the
+  transition does not bypass the shared selection transformation.
+- No Core electrical state, endpoint identity, Qt/Core dependency or second
+  selection authority was introduced.
+
+Files:
+- core/application/history.py
+- core/application/command_manager.py
+- ui/projection/selection_projection_coordinator.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source edits based on main a700b8eb8cafc039aa4f492c383262d1cf0e6f9d; static review and fetch-back required.
+- No tests, imports, compilation, CI, startup, runtime, GUI or numerical checks.
+- Commit/undo/redo selection journeys, terminal-domain selection and
+  multi-document behavior remain unaccepted pending interactive verification.
+- Issues #1525 and #1585 remain open pending required acceptance.
+======================================================================
