@@ -99,4 +99,79 @@ def focus_sld_diagnostic_target(
     return True
 
 
-__all__ = ["focus_sld_diagnostic_target"]
+
+class DiagnosticNavigationRouter:
+    """One project-activation-fenced route boundary for engineering diagnostics.
+
+    Discipline workspaces retain ownership of their exact target resolvers and
+    selection domains. This router owns only workspace activation and the
+    before/after project identity fence shared by SLD, Control and Protection.
+    """
+
+    def __init__(self, *, application: Any, activate_workspace: Any) -> None:
+        if application is None or not callable(activate_workspace):
+            raise TypeError("application and activate_workspace callback are required.")
+        self._application = application
+        self._activate_workspace = activate_workspace
+
+    def _active_scope(self) -> tuple[str, int] | None:
+        try:
+            lifecycle = self._application.project_lifecycle
+            context = lifecycle.context
+            project_id = getattr(context, "project_id", None)
+            generation = lifecycle.activation_generation
+            if (
+                lifecycle.state != "ACTIVE"
+                or not lifecycle.has_project
+                or context is None
+                or not isinstance(project_id, str)
+                or not project_id.strip()
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+            ):
+                return None
+            return project_id.strip(), generation
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+
+    def navigate(
+        self,
+        workspace_id: str,
+        project_id: str,
+        activation_generation: int,
+        action: Any,
+    ) -> tuple[bool, str]:
+        """Activate one workspace and execute its resolver only in the same project activation."""
+        if (
+            not isinstance(workspace_id, str)
+            or workspace_id.strip() not in {"sld", "control", "protection"}
+            or not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+            or not callable(action)
+        ):
+            return False, "Diagnostic navigation request is incomplete or unsupported."
+        expected = (project_id.strip(), activation_generation)
+        if self._active_scope() != expected:
+            return False, "Diagnostic belongs to a stale or different project activation."
+        try:
+            self._activate_workspace(workspace_id.strip(), workspace_id.strip())
+        except Exception as exc:
+            return False, f"Could not activate the {workspace_id} workspace: {exc}"
+        if self._active_scope() != expected:
+            return False, "Project activation changed while opening the diagnostic workspace."
+        try:
+            outcome = action()
+        except Exception as exc:
+            return False, f"Diagnostic target resolution failed closed: {exc}"
+        if self._active_scope() != expected:
+            return False, "Project activation changed during diagnostic navigation; no selection is trusted."
+        if outcome is False or outcome is None:
+            return False, "The diagnostic target is stale, ambiguous, or no longer available."
+        return True, str(outcome) if isinstance(outcome, str) else "Diagnostic target located."
+
+
+__all__ = ["focus_sld_diagnostic_target", "DiagnosticNavigationRouter"]
