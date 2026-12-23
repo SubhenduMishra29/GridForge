@@ -181,6 +181,25 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                 ):
                     self._summary.setText("Protection dependency diagnostic changed or is no longer current; no selection was applied.")
                     return False
+        elif target_kind == "outcome":
+            cycle_id = target.get("cycle_id")
+            if not isinstance(cycle_id, str) or not cycle_id.strip():
+                self._summary.setText("Durable Protection diagnostic has no cycle identity.")
+                return False
+            try:
+                records = tuple(self._application.read_protection_execution_audit_cycle(project_id=project_id, cycle_id=cycle_id))
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                records = ()
+            exact_outcomes = tuple(
+                record for record in records
+                if getattr(record, "record_type", None) == "ELEMENT_CYCLE_OUTCOME"
+                and str(getattr(record, "element_id", "") or getattr(record, "record_key", "")) == element_id
+                and getattr(record, "activation_generation", None) == generation
+                and str((getattr(record, "payload", None) or {}).get("function_code") or getattr(record, "function_code", "")) == function_code
+            )
+            if len(exact_outcomes) != 1:
+                self._summary.setText("Durable Protection outcome is no longer present uniquely in its originating cycle.")
+                return False
         elif target_kind != "relay" or selection_identity != relay_id:
             self._summary.setText("Protection diagnostic target has an unsupported identity shape.")
             return False
