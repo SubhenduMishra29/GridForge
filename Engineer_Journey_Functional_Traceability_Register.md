@@ -3500,3 +3500,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `MessagesPanelWidget` connects the QListWidget item-activation signal to the same handler used by pointer selection. The diagnostic list has an accessible name, descriptive activation guidance and explicit strong keyboard focus.
 - Keyboard activation uses the existing document activator, SLD locator and SelectionManager flow. No separate keyboard selection path is created.
 - Source-only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run; keyboard-only and screen-reader acceptance remain pending.
+
+
+### SH-06 source closeout — producer inventory and Protection scope correction (2026-12-23)
+- Completed the ApplicationEventBus producer inventory across Application-owned semantic/model/topology/SLD/Control/Protection/measurement/validation, project lifecycle and Study Case publication, plus StudyService queued/started/terminal lifecycle publication.
+- Confirmed StudyService lifecycle events carry study identity, project ID, activation generation and source revision metadata. ProjectLoaded/ProjectSaved/ProjectClosed carry project ID and activation generation; ProjectClosed intentionally identifies the outgoing activation.
+- Plugin inventory found no ApplicationEventBus publishers. MotorTelemetryDashboard subscribes to canonical StudyCompleted events. `ui/tools/tool_dispatcher.py` remains on the distinct ToolEventBus domain.
+- Corrected `Application.evaluate_protection_cycle()` and `Application._on_measurement_sample_published()` so `ProtectionChanged` cycle-evaluated/cycle-failed events are emitted only while the exact source project context and positive activation generation remain active. Missing or changed project scope no longer generates a null/stale project event.
+- **SH-06 source implementation complete; runtime/GUI acceptance deferred.** Remaining work is acceptance only: injected partial-subscription/unsubscription failure, project close/open/switch, document-switch and worker-queue drain journeys. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks run.
