@@ -23686,3 +23686,11 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - Updated the master remaining-task, Engineer Journey and Workbench Facility registers. REP-02 remains PARTIAL — SOURCE ONLY: Control/Protection report foundations are present; SLD/Studies, Reports catalog integration, reproducibility and acceptance remain open.
 - Current contribution branch: reports/rep-02-control-protection-upstream-current-20261223. Base: Subhendu #1696 head 4a415fb513199b4bc4c6a52f6d1b60945e553dfa.
 - Static GitHub fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+[2026-12-23] REP-02C — Application-owned SLD document report generation — core/application/report_document.py, core/application/application.py:
+- Added build_sld_report(document_id=None) and export_sld_report(document_id=None) to the Application boundary. The default report target is the active SLD document; exact document_id can select another document from the active project's presentation collection.
+- Captures project ID, activation generation and full ProjectRevision under the Application execution lock; rejects cross-project documents and fails closed if project/generation/revision changes during capture.
+- Structured SLD report sections include document/schema identity, node/Core equipment association inventory, semantic connection endpoint descriptors, route ownership/waypoints, presentation layers and annotation blocks. Core equipment type/labels are read only from NetworkReadModel; SLD geometry remains presentation data.
+- Includes fresh Application project/SLD validation diagnostics, scoped to the selected document plus project-level issues. The existing validate_project() path updates the validation read snapshot and emits ValidationChanged; no Core mutation or UI-side engineering calculations are introduced. Missing collection, Core read-model or validation evidence remains explicit.
+- REP-02 now has SLD/Control/Protection source builders. Studies report generation, Reports catalog integration, archive/reproducibility and acceptance remain open. Static GitHub fetch-back only; no tests/imports/compilation/lint/CI/startup/runtime/GUI/numerical checks run.
