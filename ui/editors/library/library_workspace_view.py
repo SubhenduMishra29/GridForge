@@ -839,6 +839,8 @@ class LibraryWorkspaceView(QWidget):
         self._refresh_requested.emit(event)
 
     def _refresh_from_event(self, _event: object) -> None:
+        if self._disposed or self._disposing:
+            return
         self.refresh()
 
     def dispose(self) -> None:
