@@ -42,7 +42,7 @@ class OwnedTimerRegistry:
                 errors.append(exc)
         self._timers = remaining
         if errors:
-            raise ExceptionGroup(
+            raise BaseExceptionGroup(
                 "One or more owned timers failed to stop; failed timers remain retryable.",
                 errors,
             )
