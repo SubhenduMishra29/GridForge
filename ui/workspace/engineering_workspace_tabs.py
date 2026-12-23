@@ -379,7 +379,7 @@ class ReportsWorkspaceView(QWidget):
         self._catalog_table.setHorizontalHeaderLabels((
             "Source", "Study Case", "Study Type", "Execution Status",
             "Freshness", "Archive Integrity", "Engineering Evidence",
-            "Project ID", "Source Revision", "Execution Identity",
+            "Project ID", "Source Revision", "Source Record ID",
         ))
         self._catalog_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._catalog_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -569,15 +569,31 @@ class ReportsWorkspaceView(QWidget):
         source, identity = reference
         if source == "live":
             self._tabs.setCurrentIndex(0)
+            # A catalog row is authoritative across the full live inventory.
+            # Clear the Study Results page's presentation-only filters before
+            # locating it; otherwise an ineligible/stale result can be absent
+            # from this list even though the catalog intentionally exposes it.
+            self._result_case_filter.setCurrentIndex(0)
+            self._result_type_filter.setCurrentIndex(0)
+            self._result_freshness_filter.setCurrentIndex(0)
+            self._apply_result_filters()
             for index in range(self._results_list.count()):
                 item = self._results_list.item(index)
                 if str(item.data(Qt.ItemDataRole.UserRole)) == identity:
                     self._result_selection_explicitly_cleared = False
+                    self._results_list.clearSelection()
+                    self._results_list.setCurrentRow(-1)
                     self._results_list.setCurrentRow(index)
                     item.setSelected(True)
+                    self._show_selected_result(index)
                     return
         elif source == "archive":
             self._tabs.setCurrentIndex(2)
+            # The catalog's identity selection must not be hidden by filters
+            # left behind on the separate archive page.
+            self._archive_case_filter.setCurrentIndex(0)
+            self._archive_type_filter.setCurrentIndex(0)
+            self._apply_archive_filters()
             for index in range(self._archive_list.count()):
                 item = self._archive_list.item(index)
                 if str(item.data(Qt.ItemDataRole.UserRole)) == identity:
