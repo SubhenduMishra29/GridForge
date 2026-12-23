@@ -3446,3 +3446,5 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-06 — UIUpdateBoundary queued delivery shutdown fencing (2026-12-23)
 
 - `UIUpdateBoundary` now serializes ingress/delivery against disposal, rejects new direct and queued ingress once teardown begins, and suppresses already-queued callbacks before they enter `UIProjectionCoordinator`. Suppressed envelopes decrement `pending_count` and increment a separate `dropped_count` rather than being reported as delivered. Subscription rollback/unsubscription and projection disposal remain retryable; the lifecycle lock is re-entrant to permit synchronous event-bus callbacks without deadlocking the boundary.
+
+- Public direct `handle()` calls now use the same re-entrant lifecycle gate as queued delivery, closing the direct-call race with coordinator disposal.
