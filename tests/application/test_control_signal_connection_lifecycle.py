@@ -61,7 +61,7 @@ def test_disconnect_undo_restores_exact_connection():
     created = service.connect_signals(_UndoJournal(), **_connection_payload(service))
     transaction = _UndoJournal()
 
-    removed = service.disconnect_signals(transaction, **_connection_payload())
+    removed = service.disconnect_signals(transaction, **_connection_payload(service))
 
     assert created.success
     assert removed.success
