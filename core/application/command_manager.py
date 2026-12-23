@@ -74,6 +74,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from datetime import datetime, timezone
+from types import MappingProxyType
 import json
 import os
 from pathlib import Path
@@ -109,6 +110,20 @@ RecoverySnapshotProvider = Callable[[], Mapping[str, Any]]
 # ============================================================
 # COMMAND MANAGER
 # ============================================================
+
+def _freeze_history_value(value: Any) -> Any:
+    """Recursively detach and freeze commit metadata retained by command history."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({
+            key: _freeze_history_value(item)
+            for key, item in value.items()
+        })
+    if isinstance(value, (tuple, list)):
+        return tuple(_freeze_history_value(item) for item in value)
+    if isinstance(value, set):
+        return frozenset(_freeze_history_value(item) for item in value)
+    return deepcopy(value)
+
 
 class CommandManager:
     """
@@ -674,11 +689,22 @@ class CommandManager:
             or command.command_type
         )
 
+        history_metadata: dict[str, Any] = {}
+        if command.command_type == "network.commit_draft":
+            created_elements = result.metadata.get("created_elements", ())
+            if isinstance(created_elements, (tuple, list)):
+                history_metadata["created_elements"] = tuple(
+                    _freeze_history_value(item)
+                    for item in created_elements
+                    if isinstance(item, Mapping)
+                )
+
         return self._history.record(
             command,
             description=description,
             undo_operations=undo_journal,
             clear_redo=clear_redo,
+            history_metadata=history_metadata,
             **dict(history_scope or self._history_scope(command)),
         )
 
@@ -818,6 +844,7 @@ class CommandManager:
                 f"{record.command_type}"
             ),
             metadata={
+                **dict(record.history_metadata),
                 "operation": "undo",
                 "command_type": record.command_type,
                 "command_id": str(
