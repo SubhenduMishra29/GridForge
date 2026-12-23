@@ -2082,3 +2082,14 @@ Correction: track completion independently for document close, workspace teardow
 Regression source: `tests/ui/lifecycle/test_ui_lifecycle_retryable_close.py` covers document-close retry without repeating successful later stages, workspace-teardown retry, cleanup continuation after workspace failure, and idempotent close before startup.
 
 **Verification:** source and test fetch-back only. Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed. SH-12 remains PARTIAL: timer ownership, subscription teardown, stale selection and project-scoped service disposal still require broader lifecycle audit and acceptance.
+
+
+## 2026-12-23 — GF-MASTER-0131: composition-owned timer lifecycle
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static review found that the DraftNetwork commit polling timer was parented to the window but not registered with composition cleanup, while delayed workspace projection retries used `QTimer.singleShot` and therefore had no cancellable owner. Generation fencing made stale callbacks no-ops after a newer workspace transition, but did not provide deterministic cancellation or teardown ownership.
+
+Correction: added `OwnedTimerRegistry`, which attempts every owned timer stop and retains failures for cleanup-queue retry. The DraftNetwork commit polling timer is registered. Workspace projection retries now use window-parented single-shot `QTimer` instances registered with both the shell timer owner and a transition-scoped retry registry; a newer committed workspace transition cancels prior retry timers, and shell cleanup stops remaining timers. The existing generation check remains in place as a second stale-callback guard.
+
+Regression source: `tests/ui/lifecycle/test_owned_timer_registry.py` covers stop failure/retry, attempting all timers, retaining only failures, identity de-duplication and safe discard.
+
+**Verification:** source, test and register fetch-back only. Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed. SH-12 remains PARTIAL: subscription teardown, stale selection and project-scoped service disposal still require broader audit and runtime acceptance.
