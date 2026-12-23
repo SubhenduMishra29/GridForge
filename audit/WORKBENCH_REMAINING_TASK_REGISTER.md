@@ -1239,3 +1239,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - The canonical presentation-activation bridge in `main.py` notifies the coordinator synchronously after the workspace host accepts the activated document. A changed document scope clears only SLD NODE/CONNECTION/TERMINAL selections and the Inspector projection; Control and Protection domains are preserved.
 - The notification rejects a mismatch between the committed workspace document ID and the Application-authoritative presentation ID. This avoids treating a partially completed or divergent activation as a valid selection scope.
 - **Status: PARTIAL — SOURCE.** The document-scope fence is implemented; shared navigation, diagnostics deep links, keyboard navigation and interactive Explorer/Element List/Inspector/canvas journeys remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-07 follow-up — document-qualified diagnostic navigation (2026-12-23)
+- Extended `ValidationIssue` with optional `document_id` provenance. `ValidationService` now preserves the source SLD document ID when projecting association and connection-audit diagnostics across the project's document collection.
+- `ValidationProjection` now scopes retained messages to `(project_id, activation_generation, active_document_id)`. It creates a navigation target only when the diagnostic's document ID exactly matches the active Application presentation; missing, legacy-unqualified, inactive-document and ambiguous identities remain visible but non-navigable.
+- The workspace activation reconciliation refreshes both engineering and Library validation projections after updating the active document context, so an old document's target set is cleared and rebuilt against the new active presentation.
+- **Status: PARTIAL — SOURCE.** Active-document diagnostic navigation is source-wired; cross-document jump-to-document behavior, keyboard activation and interactive diagnostic-to-Inspector acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
