@@ -27,6 +27,7 @@ class ProjectHierarchyProjection:
         self._panel = panel
         self._application = application
         self._disposed = False
+        self._observed_project_scope = self._active_project_scope()
         adapter.subscribe(self._on_workspace_changed)
         self.refresh_from_state()
 
@@ -54,33 +55,46 @@ class ProjectHierarchyProjection:
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
 
+    def _observe_project_scope(self, scope) -> None:
+        if scope == self._observed_project_scope:
+            return
+        self._observed_project_scope = scope
+        # Clear the previous project's hierarchy before validating the event
+        # that may have triggered this observation.
+        self._panel.clear_hierarchy()
+
     def refresh(self, event) -> None:
         if self._disposed:
             return
         scope = self._active_project_scope()
+        if self._application is not None:
+            self._observe_project_scope(scope)
         if isinstance(event, ProjectClosed):
-            if scope is not None:
+            if self._application is not None and scope is not None:
                 return
             self._panel.clear_hierarchy()
             return
-        payload = getattr(event, "payload", None)
-        if (
-            scope is None
-            or not isinstance(payload, Mapping)
-            or not isinstance(payload.get("project_id"), str)
-            or not payload.get("project_id", "").strip()
-            or payload.get("project_id", "").strip() != scope[0]
-            or isinstance(payload.get("activation_generation"), bool)
-            or not isinstance(payload.get("activation_generation"), int)
-            or payload.get("activation_generation") != scope[1]
-        ):
-            return
+        if self._application is not None:
+            payload = getattr(event, "payload", None)
+            if (
+                scope is None
+                or not isinstance(payload, Mapping)
+                or not isinstance(payload.get("project_id"), str)
+                or not payload.get("project_id", "").strip()
+                or payload.get("project_id", "").strip() != scope[0]
+                or isinstance(payload.get("activation_generation"), bool)
+                or not isinstance(payload.get("activation_generation"), int)
+                or payload.get("activation_generation") != scope[1]
+            ):
+                return
         self.refresh_from_state()
 
     def refresh_from_state(self) -> None:
         if self._disposed:
             return
         scope = self._active_project_scope()
+        if self._application is not None:
+            self._observe_project_scope(scope)
         state = self._adapter.state
         if scope is not None and str(getattr(getattr(state, "project", None), "project_id", "")) != scope[0]:
             return
@@ -103,6 +117,7 @@ class ProjectHierarchyProjection:
             return
         scope = self._active_project_scope()
         if self._application is not None:
+            self._observe_project_scope(scope)
             if scope is None:
                 self._panel.clear_hierarchy()
                 return
