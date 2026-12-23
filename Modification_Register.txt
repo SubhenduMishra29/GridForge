@@ -23576,3 +23576,12 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - Shared UIUpdateBoundary now compensates BaseException-class subscription failures and preserves acquisition plus cleanup causes in a BaseExceptionGroup.
 - Motor telemetry dashboard subscription rollback now preserves BaseException-class failures without prematurely marking the dashboard disposed, leaving its exact subscription available to the existing owner disposal path.
 - Updated source only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains SOURCE-RECONCILED — VERIFICATION REQUIRED.
+
+
+### SH-06 producer provenance correction — Application semantic publication (2026-12-23)
+- Reconciled the canonical `Application._publish_semantic_events()` producer boundary. Every command-derived semantic event now requires a nonblank active `project_id` and positive non-boolean `activation_generation` before publication.
+- If an `ApplicationResult` supplies project/generation provenance, it must exactly match the live active project activation; stale or foreign provenance is rejected instead of being overwritten by the active scope.
+- CT transient-model and instrumentation-wiring event validation now reads the already reconciled canonical metadata envelope, rather than requiring duplicate project/generation fields to be independently repeated in `ApplicationResult.metadata`.
+- StudyService lifecycle publisher was source-audited: queued, started, completed, failed and cancelled events derive project ID, activation generation and source revisions from the immutable validated `StudyRequest`; terminal events are published after the canonical StudyResult is stored. Motor Dynamics result publisher consumes those canonical event fields and performs scoped Application result lookup before projecting plugin telemetry.
+- ProjectLoaded, ProjectSaved and ProjectClosed producers were source-audited and carry project identity plus activation generation; ProjectClosed intentionally carries the previous activation generation for the project being closed. ToolDispatcher publishes to the separate UI ToolEventBus domain and is not an Application engineering-event producer.
+- Source-only correction. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains verification-pending.
