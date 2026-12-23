@@ -29,6 +29,7 @@ class UIProjectionCoordinator:
         self._routes: dict[type[ApplicationEvent], list[Any]] = defaultdict(list)
         self._projections: list[Any] = []
         self._disposed = False
+        self._disposing = False
         for projection in projections:
             self.register(projection)
 
@@ -67,9 +68,11 @@ class UIProjectionCoordinator:
 
     def handle(self, event: ApplicationEvent) -> None:
         """Fan one immutable Application fact to each interested projection once."""
-        self._ensure_active()
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent.")
+        # Drain already-queued deliveries without touching projections being released.
+        if self._disposed or self._disposing:
+            return
         delivered: set[int] = set()
         for event_type, projections in tuple(self._routes.items()):
             if isinstance(event, event_type):
@@ -91,26 +94,37 @@ class UIProjectionCoordinator:
                         )
 
     def dispose(self) -> None:
-        """Dispose registered projections and release all routing state."""
+        """Dispose projections, retaining failed owners for a later retry."""
         if self._disposed:
             return
-        failures: list[BaseException] = []
+        self._disposing = True
+        failures: list[Exception] = []
         for projection in tuple(self._projections):
             dispose = getattr(projection, "dispose", None)
-            if callable(dispose):
-                try:
+            try:
+                if callable(dispose):
                     dispose()
-                except BaseException as exc:
-                    failures.append(exc)
-                    _LOGGER.exception(
-                        "UI projection disposal failed: projection=%s",
-                        type(projection).__qualname__,
-                    )
+            except Exception as exc:
+                failures.append(exc)
+                _LOGGER.exception(
+                    "UI projection disposal failed: projection=%s",
+                    type(projection).__qualname__,
+                )
+            else:
+                self._projections.remove(projection)
+                for event_type in tuple(self._routes):
+                    routes = self._routes[event_type]
+                    if projection in routes:
+                        routes.remove(projection)
+                    if not routes:
+                        self._routes.pop(event_type, None)
+        if failures:
+            # Remain non-delivering and retain only owners whose disposal failed.
+            raise ExceptionGroup("One or more UI projections remain pending disposal.", failures)
         self._routes.clear()
         self._projections.clear()
+        self._disposing = False
         self._disposed = True
-        if failures:
-            raise ExceptionGroup("One or more UI projections failed to dispose.", failures)
 
     def _ensure_active(self) -> None:
         if self._disposed:
