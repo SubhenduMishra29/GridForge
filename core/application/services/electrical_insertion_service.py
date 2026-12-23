@@ -81,6 +81,84 @@ class ElectricalInsertionService:
             raise TypeError("command_executor must be callable.")
         self._command_executor = command_executor
 
+    @staticmethod
+    def _resolve_series_ct_targets(
+        network: Any,
+        terminal_targets: tuple[EndpointReference, ...] | list[EndpointReference],
+    ) -> dict[EndpointReference, Any]:
+        """Resolve only canonical CT P1/P2 terminals as stackable series endpoints.
+
+        PT/CVT primary terminals remain shunt-only. Other terminal families are
+        not silently converted into CT series boundaries. A target CT terminal
+        may be unbound or Bus-attached; its old Bus attachment is released
+        transactionally by the caller before the replacement Simple Wire is
+        committed.
+        """
+        resolved: dict[EndpointReference, Any] = {}
+        for reference in terminal_targets:
+            if not reference.is_terminal:
+                continue
+            equipment_type = (
+                reference.equipment_type.value
+                if reference.equipment_type is not None
+                else ""
+            )
+            if equipment_type != "ct" or reference.terminal_role not in {"P1", "P2"}:
+                raise ValidationError(
+                    code="INSERTION_TERMINAL_ENDPOINT_UNSUPPORTED",
+                    message=(
+                        "Series insertion into a terminal endpoint is supported only for "
+                        "explicit CT primary terminals P1/P2. PT/CVT primary terminals are "
+                        "shunt measurement boundaries and cannot be treated as series CT leads."
+                    ),
+                    details={
+                        "endpoint_equipment_id": reference.object_id,
+                        "endpoint_terminal_role": reference.terminal_role,
+                        "endpoint_equipment_type": equipment_type,
+                    },
+                )
+            try:
+                equipment = network.get_by_identity(reference.object_id)
+            except KeyError as exc:
+                raise ValidationError(
+                    code="INSERTION_CT_PRIMARY_TARGET_MISSING",
+                    message="The selected CT primary terminal owner is no longer registered.",
+                    details={"equipment_id": reference.object_id},
+                ) from exc
+            terminal = next(
+                (
+                    item for item in getattr(equipment, "terminals", ())
+                    if str(getattr(item, "role", "")) == reference.terminal_role
+                ),
+                None,
+            )
+            if terminal is None:
+                raise ValidationError(
+                    code="INSERTION_CT_PRIMARY_TARGET_INVALID",
+                    message="The selected CT primary terminal identity cannot be resolved.",
+                    details={
+                        "equipment_id": reference.object_id,
+                        "terminal_role": reference.terminal_role,
+                    },
+                )
+            endpoint = getattr(terminal, "endpoint", None)
+            if endpoint is not None and not isinstance(endpoint, Bus):
+                raise ValidationError(
+                    code="INSERTION_CT_PRIMARY_TARGET_ENDPOINT_UNSUPPORTED",
+                    message=(
+                        "Stacked CT insertion requires the selected CT primary terminal "
+                        "to be unbound or attached to one canonical Bus; another endpoint "
+                        "kind cannot be safely replaced."
+                    ),
+                    details={
+                        "equipment_id": reference.object_id,
+                        "terminal_role": reference.terminal_role,
+                        "endpoint_type": type(endpoint).__name__,
+                    },
+                )
+            resolved[reference] = terminal
+        return resolved
+
     def execute(
         self,
         command: Command,
@@ -490,78 +568,7 @@ class ElectricalInsertionService:
                 )
             terminal_targets.append(target_reference)
 
-        # A CT primary terminal may be one endpoint of an existing series
-        # Simple Wire. In that case the wire, not Terminal.endpoint, owns the
-        # connection to the adjacent CT. Clear any former direct Bus endpoint
-        # before replacing the wire; the new CT terminal on that side remains
-        # unbound and is connected by the canonical Simple Wire relationship.
-        # This preserves distinct primary-side conductor components instead of
-        # resolving both sides through the old terminal's former Bus.
-        series_ct_targets: dict[EndpointReference, Any] = {}
-        for target_reference in terminal_targets:
-            if not target_reference.is_terminal:
-                continue
-            target_type = (
-                target_reference.equipment_type.value
-                if target_reference.equipment_type is not None
-                else ""
-            )
-            if target_type == "ct" and target_reference.terminal_role in {"P1", "P2"}:
-                try:
-                    target_equipment = network.get_by_identity(target_reference.object_id)
-                except KeyError as exc:
-                    raise ValidationError(
-                        code="INSERTION_CT_PRIMARY_TARGET_MISSING",
-                        message="The selected CT primary terminal owner is no longer registered.",
-                        details={"equipment_id": target_reference.object_id},
-                    ) from exc
-                target_terminal = next(
-                    (
-                        item for item in getattr(target_equipment, "terminals", ())
-                        if str(getattr(item, "role", "")) == target_reference.terminal_role
-                    ),
-                    None,
-                )
-                if target_terminal is None:
-                    raise ValidationError(
-                        code="INSERTION_CT_PRIMARY_TARGET_INVALID",
-                        message="The selected CT primary terminal identity cannot be resolved.",
-                        details={
-                            "equipment_id": target_reference.object_id,
-                            "terminal_role": target_reference.terminal_role,
-                        },
-                    )
-                current_endpoint = getattr(target_terminal, "endpoint", None)
-                if current_endpoint is not None and not isinstance(current_endpoint, Bus):
-                    raise ValidationError(
-                        code="INSERTION_CT_PRIMARY_TARGET_ENDPOINT_UNSUPPORTED",
-                        message=(
-                            "Stacked CT insertion requires the selected CT primary terminal "
-                            "to be unbound or attached to one canonical Bus; another endpoint "
-                            "kind cannot be safely replaced."
-                        ),
-                        details={
-                            "equipment_id": target_reference.object_id,
-                            "terminal_role": target_reference.terminal_role,
-                            "endpoint_type": type(current_endpoint).__name__,
-                        },
-                    )
-                series_ct_targets[target_reference] = target_terminal
-                continue
-            raise ValidationError(
-                code="INSERTION_TERMINAL_ENDPOINT_UNSUPPORTED",
-                message=(
-                    "Series insertion into a terminal endpoint is supported only for "
-                    "explicit CT primary terminals P1/P2. PT/CVT primary terminals are "
-                    "shunt measurement boundaries and cannot be treated as series CT leads."
-                ),
-                details={
-                    "connection_id": connection_id,
-                    "endpoint_equipment_id": target_reference.object_id,
-                    "endpoint_terminal_role": target_reference.terminal_role,
-                    "endpoint_equipment_type": target_type,
-                },
-            )
+        series_ct_targets = self._resolve_series_ct_targets(network, terminal_targets)
 
         # All endpoint-kind and stacked-instrument preflight checks above must
         # complete before a new Core object is created. Rejected insertion
