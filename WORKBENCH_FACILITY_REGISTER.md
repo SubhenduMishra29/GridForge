@@ -371,3 +371,23 @@ Open gaps:
 - `compare_study_results()` now applies the same `evidence_eligible` gate to both `StudyResultReadModel` and `ArchivedStudyResultReadModel` operands in the transient trajectory branch. A verified archive checksum alone no longer permits a discarded, stale-draft or manifest/case-provenance-ineligible archived transient result to produce comparison deltas.
 - The generic comparison path already checks completion, discard/stale metadata, live/archived evidence eligibility and archive integrity; the register's earlier statement that the generic path lacked those checks was stale and is corrected.
 - Static source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 20. 2026-12-23 — current #1696 shared-workbench reconciliation delta
+
+**Assessed feature head before this correction:** `b92edc49ba0b59ffccf132d11fc7d10c0cdb5149`. **Target:** PR #1696 integration branch `ui-rebuild/engineering-workbench-foundation`. This section supersedes the older baseline only for the specific composition/alias findings below; it is not a claim that every facility row has been re-audited.
+
+### Unified composition findings
+- The canonical workspace registry currently defines five workspace identities: SLD, Control, Protection, Study and Libraries. The seven approved shell navigation destinations are Project, SLD, Control, Protection, Studies, Libraries and Reports. Project is a focused SLD Explorer surface; Reports is a navigation/presentation alias hosted by the Study editor. These aliases must not create duplicate project, Study Case, result or Library authorities.
+- The Reports specialized-results page has a construction-time fallback label, but the composition root calls `bind_study_case_panel`; `ReportsWorkspaceView.bind_study_cases_panel` replaces that fallback with the existing Study Cases panel's specialized result widget. This is source integration, not a missing widget implementation. Interactive/engineering acceptance remains pending.
+- A real alias-consistency defect was found in `ControlSurfaceHost`: `activate` accepted `reports` as an alias for `study-editor`, but five separate region/widget APIs duplicated a mapping that omitted `reports`. This made navigation aliases inconsistent across editor activation and panel operations.
+
+### Correction applied
+- One `_EDITOR_ID_ALIASES` map and `_canonical_editor_id` resolver now govern activation, region visibility read/write/toggle, region-widget injection and required-region validation. `reports` consistently resolves to `study-editor`; `library` and `libraries` resolve to `library-editor`; canonical editor IDs pass through unchanged.
+- No duplicate editor, project lifecycle, Study result store, or projection authority was introduced. The correction preserves the existing Core → Application → UI ownership model.
+
+### Product-wide status interpretation
+- The facility inventory remains a mixed-status ledger: many discipline facilities are source-present but explicitly awaiting interactive/engineering acceptance; other rows are partial or not implemented. In particular, the prior inventory marks persisted workspace customization, engineering report generation, SLD print/page setup, and Control/Protection arbitration as outstanding. These entries require fresh source reconciliation before being treated as a definitive current inventory.
+- The next integration pass must refresh every domain row against the current #1696 head, reconcile duplicate/obsolete register claims, and prioritize end-to-end journeys over isolated widgets: project lifecycle + SLD topology + instrument/channel identity + Control/Protection consumers + Studies/Results + archive/revision provenance.
+
+**Verification boundary:** source inspection and GitHub fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains open/Draft and is not merged to `main`.
