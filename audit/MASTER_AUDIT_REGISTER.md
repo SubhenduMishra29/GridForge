@@ -2137,3 +2137,11 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Correction:** the dashboard now supports `auto_subscribe=False` and an explicit idempotent `subscribe()` method. Canonical `main.py` constructs the dashboard without acquiring the subscription, stores the widget in startup resources, and only then subscribes. Startup-failure cleanup explicitly queues `dispose()` before `close()`; the existing stop-on-error cleanup queue retains both operations for retry if disposal fails. The default constructor behavior remains auto-subscribing for standalone callers.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject subscribe-after-register failure, compensating unsubscribe failure, successful retry, and startup cleanup ordering. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
+
+## 2026-12-23 — GF-MASTER-0139: SLD observer partial-construction ownership
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** `SLDController` and `SLDLayerManagerWidget` both acquired Application event subscriptions from their constructors. The composition root retained each object only after construction returned. If subscription acquisition registered a callback and then raised, and compensating unsubscription also failed, the event bus could retain a bound callback without a retryable composition-root owner.
+
+**Correction:** both types now support `auto_subscribe=False` and explicit retryable `subscribe()` methods while preserving auto-subscription as the default for standalone callers. Canonical `main.py` creates each with deferred acquisition, records it in startup resources, and then subscribes. The layer manager is included in the shared owned-subscription cleanup queue used by startup failure and normal shutdown; SLDController is explicitly disposed by both lifecycle queues.
+
+**Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject subscribe-after-register and unsubscribe-failure cases for both owners and verify repeated startup/shutdown cleanup. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
