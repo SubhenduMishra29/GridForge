@@ -106,13 +106,13 @@ class UIProjectionCoordinator:
             if self._disposed:
                 return
             self._disposing = True
-            failures: list[Exception] = []
+            failures: list[BaseException] = []
             for projection in tuple(self._projections):
                 dispose = getattr(projection, "dispose", None)
                 try:
                     if callable(dispose):
                         dispose()
-                except Exception as exc:
+                except BaseException as exc:
                     failures.append(exc)
                     _LOGGER.exception(
                         "UI projection disposal failed: projection=%s",
@@ -128,7 +128,7 @@ class UIProjectionCoordinator:
                             self._routes.pop(event_type, None)
             if failures:
                 # Remain non-delivering and retain only owners whose disposal failed.
-                raise ExceptionGroup("One or more UI projections remain pending disposal.", failures)
+                raise BaseExceptionGroup("One or more UI projections remain pending disposal.", failures)
             self._routes.clear()
             self._projections.clear()
             self._disposing = False
