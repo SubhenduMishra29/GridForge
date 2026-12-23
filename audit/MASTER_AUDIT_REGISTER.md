@@ -2000,3 +2000,15 @@ The `QEvent` dependency is imported through `ui.core.qt`, and `QEvent` is export
 Static inspection supports the pending-state checks, geometry guard, flag-clear ordering, editor show/resize retry path, nested-splitter event filter, Qt-boundary export, and retained targeted/maximize-restore sizing logic. This does not establish actual Qt event ordering or rendered visual results. Initial sizing after visibility, nested-splitter realization, preservation of user-adjusted positions, and maximize/restore behavior remain runtime verification criteria. UI Batch 1 is not declared fully closed until those criteria are verified separately.
 
 **Change boundary:** no production source changes were made for this register reconciliation.
+
+
+## 2026-12-23 — GF-MASTER-0125 workspace realization teardown consistency
+
+**Finding:** GF-MASTER-0125 — **REMEDIATED — VERIFICATION DEFERRED**.  
+**Scope:** WorkspaceRealizer.clear_realization() and its teardown failure path.
+
+The previous implementation cleared _realized_layout, _realized_workspace_id and _focused_area_id only after editor-host deactivation returned. If deactivation raised after partial resource release, the realizer could continue to advertise an active workspace whose editor state was no longer trustworthy. The correction moves the three metadata clears into finally; the original teardown exception continues to propagate. A focused regression asserts both exception propagation and metadata invalidation.
+
+**Affected files:** ui/workspace/workspace_realizer.py; tests/ui/workspace/test_workspace_identity_and_realization.py.
+
+**Verification:** Source and regression fetched back from the Panda contribution branch. No tests, imports, compilation, CI, startup, Qt runtime or GUI checks were executed. Runtime verification remains deferred.
