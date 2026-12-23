@@ -366,8 +366,10 @@ class StatusPlugin(QObject):
             # even if a bus registers the handler and then raises.
             self._application_event_subscribed = True
             event_bus.subscribe(ApplicationEvent, application_event)
-            project_adapter.subscribe(project_changed)
+            # Retain attempted ownership before acquisition so rollback also
+            # compensates an adapter that registers the handler and then raises.
             self._project_change_subscribed = True
+            project_adapter.subscribe(project_changed)
             self.refresh_authoritative_state()
         except BaseException as exc:
             try:
