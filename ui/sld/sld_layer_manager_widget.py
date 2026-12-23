@@ -35,7 +35,6 @@ class SLDLayerManagerWidget(QWidget):
         self.destroyed.connect(self._dispose_event_subscriptions)
         if not isinstance(auto_subscribe, bool):
             raise TypeError("auto_subscribe must be bool.")
-        self._disposed = False
         self.setObjectName("SLDLayerManager")
         self.setAccessibleName("SLD layer manager")
         self.setAccessibleDescription("Manage SLD presentation layers, their order, visibility, lock state and opacity through the SLD controller.")
@@ -116,6 +115,8 @@ class SLDLayerManagerWidget(QWidget):
         self._up.clicked.connect(lambda: self._move_layer(-1))
         self._down.clicked.connect(lambda: self._move_layer(1))
         self.refresh()
+        if auto_subscribe:
+            self.subscribe()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
