@@ -1225,3 +1225,6 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Corrected `main.py` ownership for two `EngineeringContextStore` observers and the `ProjectWorkspaceApplicationAdapter` workspace-change handler. Exact callback identities are retained in composition resources and explicitly unsubscribed by both startup-failure and normal/recovery cleanup queues.
 - Detachment occurs after `UIUpdateBoundary.dispose()` fences event ingress and before workspace/projection teardown. Failed unsubscriptions remain in the retry queue; successful cleanup is not repeated.
 - **Status: PARTIAL — SOURCE.** Remaining direct consumer inventory and runtime lifecycle acceptance are still open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+- Follow-up source correction binds each deferred unsubscription to its exact owner method and observer at construction time, avoiding late-binding capture across the EngineeringContextStore and ProjectWorkspaceAdapter cleanup registrations. Static source check only; SH-06 remains partial pending runtime acceptance.
