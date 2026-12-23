@@ -23678,6 +23678,12 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 [2026-12-23] SH-07 diagnostic domain isolation — `ui/panels/messages_panel.py`: hardened MessagesPanelWidget diagnostic navigation so locator results can select only SLD NODE/CONNECTION/TERMINAL domains. A malformed/stale target cannot write into Control, Protection or arbitrary domains. Successful navigation continues through SelectionManager → SelectionProjectionCoordinator → Properties Inspector. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
 
 
+[2026-12-23] SH-07 Project Explorer document navigation — updated `ui/projection/project_hierarchy_projection.py` to project the complete registered document collection with project ID, activation generation and active state; updated `ui/panels/default_panels.py` to expose selectable document rows and delegate activation; wired `main.py` to the existing provenance-checking canonical document activator. Equipment selection remains SLD NODE-domain selection. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-23] SH-07 Element List navigation — updated `ui/projection/element_list_projection.py` to attach active SLD document/project/generation provenance to unique equipment rows; updated `ui/panels/element_list_panel.py` to invoke the canonical document activator before SLD NODE selection; wired the same composition-root activator in `main.py`. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
 [2026-12-23] SLD-19 — explicit Simple Wire/Junction phase-domain projection (partial source implementation).
 - Added role-specific Junction conductor nodes and same-role continuity validation. Existing intermediate conductor nodes remain constrained to exactly two in-service CONTINUITY incidences.
 - Removed the blanket rejection of Networks containing committed Simple Wire connections. Each Simple Wire endpoint is resolved against its exact Bus attachment or equipment-terminal topology identity after explicit physical conductor inventories are assembled.
