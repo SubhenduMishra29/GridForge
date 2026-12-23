@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.application.commands.control_commands import (AddLogicDependency, ConnectControlSignals, DisconnectControlSignals, MoveLadderElement, RemoveControlComponent, RemoveLogicDependency, UpdateControlComponent)
+from core.application.commands.control_commands import (AddLogicDependency, ConnectControlSignals, DisconnectControlSignals, MoveLadderElement, RemoveControlActionBinding, RemoveControlComponent, RemoveLogicDependency, UpdateControlComponent)
 from core.application.services.control_service import ControlApplicationService
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
@@ -248,6 +248,75 @@ def test_application_rejects_dependency_remove_for_replaced_endpoint():
             source_component_instance_id=STALE_ID,
             target_component_instance_id=target_id,
         )
+
+
+def test_remove_action_binding_command_requires_source_component_incarnation():
+    with pytest.raises(TypeError, match="source_component_instance_id"):
+        RemoveControlActionBinding(binding_id="B-1")
+
+
+def _service_with_action_binding():
+    service = _service()
+    service.add_action_binding(
+        Mock(),
+        binding={
+            "control_id": "B-1",
+            "source_component": "C-1",
+            "source_component_instance_id": CURRENT_ID,
+            "source_output": "OUT",
+            "target_equipment_id": "EQ-1",
+            "action_type": "trip",
+            "reason": "incarnation regression",
+        },
+    )
+    return service
+
+
+def test_application_rejects_action_binding_removal_without_source_incarnation():
+    service = _service_with_action_binding()
+
+    with pytest.raises(ValueError, match="requires the expected source component incarnation"):
+        service.remove_action_binding(Mock(), binding_id="B-1")
+
+
+def test_application_rejects_action_binding_removal_for_replaced_source():
+    service = _service_with_action_binding()
+
+    with pytest.raises(ValueError, match="Stale Control action binding"):
+        service.remove_action_binding(
+            Mock(), binding_id="B-1",
+            source_component_instance_id=STALE_ID,
+        )
+
+
+def test_application_removes_action_binding_with_current_source_incarnation():
+    service = _service_with_action_binding()
+
+    result = service.remove_action_binding(
+        Mock(), binding_id="B-1",
+        source_component_instance_id=CURRENT_ID,
+    )
+
+    assert result.success
+    assert service.action_bindings == ()
+
+
+def test_application_rejects_source_owned_interlock_removal_without_incarnation():
+    service = _service()
+    service.add_interlock(
+        Mock(),
+        configuration={
+            "interlock_id": "I-1",
+            "required_inputs": ["IN"],
+            "metadata": {
+                "source_component_id": "C-1",
+                "source_component_instance_id": CURRENT_ID,
+            },
+        },
+    )
+
+    with pytest.raises(ValueError, match="requires the expected source component ID and incarnation UUID"):
+        service.remove_interlock(Mock(), interlock_id="I-1")
 
 
 def test_update_control_component_command_carries_expected_incarnation():
