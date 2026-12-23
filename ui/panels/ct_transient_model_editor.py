@@ -19,6 +19,7 @@ from ui.core.qt import (
     QPushButton,
     QVBoxLayout,
     QWidget,
+    Qt,
 )
 
 
@@ -53,6 +54,23 @@ class CTTransientModelEditor(QGroupBox):
         self._curve = QLineEdit(self)
         self._curve.setObjectName("CTTransientExcitationCurve")
         self._curve.setPlaceholderText("Measured points: 0,0; flux_linkage_vs,magnetizing_current_a; ...")
+        self.setAccessibleName("CT transient and excitation model editor")
+        self.setAccessibleDescription("Author the selected Current Transformer's engineer-supplied transient equivalent and measured excitation curve.")
+        for control, name, description in (
+            (self._ratio, "CT primary to secondary ratio", "Engineer-entered primary-to-secondary current ratio."),
+            (self._resistance, "CT total secondary circuit resistance", "Total measured secondary circuit resistance in ohms."),
+            (self._inductance, "CT total secondary circuit inductance", "Total measured secondary circuit inductance in henries."),
+            (self._initial_flux, "CT initial remanent flux linkage", "Initial remanent flux linkage in volt-seconds."),
+            (self._curve, "CT measured excitation curve", "Semicolon-separated measured flux-linkage and magnetizing-current pairs; each pair is flux_linkage_vs,magnetizing_current_a."),
+            (self._revision, "CT transient model revision", "Displays the persisted model revision."),
+            (self._status, "CT transient model status", "Reports model validation, project-scope and Application service outcomes."),
+            (self._save, "Save CT transient model", "Persists the engineer-authored CT transient model through the Application service."),
+            (self._remove, "Remove CT transient model", "Removes the selected CT transient model through the Application service."),
+        ):
+            control.setAccessibleName(name)
+            control.setAccessibleDescription(description)
+            if control in (self._ratio, self._resistance, self._inductance, self._initial_flux, self._curve, self._save, self._remove):
+                control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._revision = QLabel("No model configured", self)
         self._revision.setObjectName("CTTransientRevision")
         self._status = QLabel("Select a Current Transformer to configure its transient model.", self)
