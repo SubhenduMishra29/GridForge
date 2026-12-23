@@ -1547,8 +1547,8 @@ class ControlWorkspace(QWidget):
         """Project exact Control incarnation identities from shared selection."""
         if not isinstance(selection_by_domain, dict):
             return
-        component_ids = tuple(selection_by_domain.get("control.component", ()))
-        connection_ids = tuple(selection_by_domain.get("control.connection", ()))
+        component_selections = tuple(selection_by_domain.get("control.component", ()))
+        connection_selections = tuple(selection_by_domain.get("control.connection", ()))
         try:
             model = self._application.read_control()
         except RuntimeError:
@@ -1556,45 +1556,29 @@ class ControlWorkspace(QWidget):
             return
 
         self._canvas.clear_graphical_selection()
-        if component_ids:
-            selected_identity = component_ids[-1]
-            selected_instance_id: str | None = None
-            if isinstance(selected_identity, tuple) and len(selected_identity) == 2:
-                component_id = str(selected_identity[0])
-                selected_instance_id = str(selected_identity[1])
-            elif isinstance(selected_identity, str):
-                # Compatibility for older callers that still publish a semantic
-                # ID. New Control interaction selections always carry both values.
-                component_id = selected_identity
-            else:
-                component_id = ""
-
+        if component_selections:
+            identity = component_selections[-1]
+            if (
+                not isinstance(identity, tuple)
+                or len(identity) != 2
+                or any(not isinstance(value, str) or not value.strip() for value in identity)
+            ):
+                self._clear_canonical_control_selection()
+                return
+            component_id, component_instance_id = identity
             component = next(
                 (item for item in model.components if str(item.component_id) == component_id),
                 None,
             )
             if (
                 component is None
-                or not component_id
-                or (
-                    selected_instance_id is not None
-                    and str(component.component_instance_id) != selected_instance_id
-                )
+                or str(component.component_instance_id) != component_instance_id
             ):
-                self._interaction._selected_component_id = None
-                self._interaction._selected_component_instance_id = None
-                self._interaction._selected_connection = None
-                self._interaction._selected_connection_instance_ids = None
-                self._interaction._selected_rung_id = None
-                self._on_component_selected(None)
-                self._on_connection_selected(None)
-                self._on_rung_selected(None)
+                self._clear_canonical_control_selection()
                 return
 
             self._interaction._selected_component_id = component_id
-            self._interaction._selected_component_instance_id = str(
-                component.component_instance_id
-            )
+            self._interaction._selected_component_instance_id = component_instance_id
             self._interaction._selected_connection = None
             self._interaction._selected_connection_instance_ids = None
             self._interaction._selected_rung_id = (
@@ -1608,17 +1592,17 @@ class ControlWorkspace(QWidget):
             self._on_rung_selected(self._interaction._selected_rung_id)
             return
 
-        if connection_ids:
-            selected_identity = connection_ids[-1]
-            semantic_identity: tuple[str, str, str, str] | None = None
-            expected_instances: tuple[str, str] | None = None
-            if isinstance(selected_identity, tuple) and len(selected_identity) in {4, 6}:
-                semantic_identity = tuple(str(value) for value in selected_identity[:4])
-                if len(selected_identity) == 6:
-                    expected_instances = (
-                        str(selected_identity[4]),
-                        str(selected_identity[5]),
-                    )
+        if connection_selections:
+            identity = connection_selections[-1]
+            if (
+                not isinstance(identity, tuple)
+                or len(identity) != 6
+                or any(not isinstance(value, str) or not value.strip() for value in identity)
+            ):
+                self._clear_canonical_control_selection()
+                return
+            semantic_identity = identity[:4]
+            expected_instances = identity[4:]
             connection = next(
                 (
                     item for item in getattr(model, "connections", ())
@@ -1630,7 +1614,7 @@ class ControlWorkspace(QWidget):
                     ) == semantic_identity
                 ),
                 None,
-            ) if semantic_identity is not None else None
+            )
             actual_instances = (
                 (
                     str(connection.source_component_instance_id),
@@ -1638,21 +1622,24 @@ class ControlWorkspace(QWidget):
                 )
                 if connection is not None else None
             )
-            if (
-                connection is not None
-                and actual_instances is not None
-                and (expected_instances is None or expected_instances == actual_instances)
-            ):
-                self._interaction._selected_component_id = None
-                self._interaction._selected_component_instance_id = None
-                self._interaction._selected_rung_id = None
-                self._interaction._selected_connection = semantic_identity
-                self._interaction._selected_connection_instance_ids = actual_instances
-                self._on_component_selected(None)
-                self._on_rung_selected(None)
-                self._on_connection_selected(semantic_identity)
+            if connection is None or actual_instances != expected_instances:
+                self._clear_canonical_control_selection()
                 return
 
+            self._interaction._selected_component_id = None
+            self._interaction._selected_component_instance_id = None
+            self._interaction._selected_rung_id = None
+            self._interaction._selected_connection = semantic_identity
+            self._interaction._selected_connection_instance_ids = expected_instances
+            self._on_component_selected(None)
+            self._on_rung_selected(None)
+            self._on_connection_selected(semantic_identity)
+            return
+
+        self._clear_canonical_control_selection()
+
+    def _clear_canonical_control_selection(self) -> None:
+        """Clear every Control selection identity when shared selection is invalid or empty."""
         self._interaction._selected_component_id = None
         self._interaction._selected_component_instance_id = None
         self._interaction._selected_connection = None
