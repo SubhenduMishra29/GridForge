@@ -933,7 +933,7 @@ class ControlWorkspace(QWidget):
         index = self._diagnostic_list.row(item) if item is not None else -1
         if index < 0 or index >= len(self._diagnostic_records):
             self._status.set_status("Select a structured Control diagnostic first.")
-            return
+            return False
         record = self._diagnostic_records[index]
         control_id = getattr(record, "control_id", None)
         component_id = getattr(record, "component_id", None)
@@ -944,7 +944,7 @@ class ControlWorkspace(QWidget):
             self._status.set_status(
                 "This diagnostic has no structured Control/component/interlock/input/source identity."
             )
-            return
+            return False
         cycle = self._last_cycle_result
         if not self._diagnostic_cycle_is_current(cycle):
             self._status.set_status(
@@ -952,7 +952,7 @@ class ControlWorkspace(QWidget):
                 "refresh the Control execution report."
             )
             self._update_diagnostic_navigation_state()
-            return
+            return False
         try:
             resolution = self._application.resolve_control_diagnostic_navigation(
                 control_id=str(control_id) if control_id else None,
@@ -963,7 +963,7 @@ class ControlWorkspace(QWidget):
             )
         except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
             self._status.set_status(f"Diagnostic navigation unavailable: {exc}")
-            return
+            return False
         if (
             resolution.project_id != cycle.project_id
             or resolution.activation_generation != cycle.activation_generation
@@ -971,19 +971,19 @@ class ControlWorkspace(QWidget):
             self._status.set_status(
                 "Diagnostic belongs to a previous project activation; refresh the Control execution report."
             )
-            return
+            return False
         if resolution.status != "resolved" or len(resolution.component_ids) != 1:
             detail = " ".join(resolution.diagnostics)
             self._status.set_status(
                 f"Diagnostic target {resolution.status}: {detail or 'no unique current component target.'}"
             )
-            return
+            return False
         component_id = resolution.component_ids[0]
         try:
             current = self._application.read_control()
         except RuntimeError as exc:
             self._status.set_status(f"Diagnostic target is no longer available: {exc}")
-            return
+            return False
         if (
             str(getattr(current, "project_id", "")).strip() != resolution.project_id
             or not any(str(component.component_id) == component_id for component in current.components)
@@ -991,7 +991,7 @@ class ControlWorkspace(QWidget):
             self._status.set_status(
                 "Diagnostic component is no longer present in the same active Control project."
             )
-            return
+            return False
         try:
             lifecycle = self._application.project_lifecycle
             active_context = lifecycle.context
@@ -1002,7 +1002,7 @@ class ControlWorkspace(QWidget):
             self._status.set_status(
                 "Diagnostic target lost its active project context before selection."
             )
-            return
+            return False
         if (
             active_project_id != resolution.project_id
             or active_generation != resolution.activation_generation
@@ -1012,7 +1012,7 @@ class ControlWorkspace(QWidget):
             self._status.set_status(
                 "Project activation changed during diagnostic navigation; no selection was applied."
             )
-            return
+            return False
         self._selection_manager.select_single(
             component_id, domain="control.component"
         )
