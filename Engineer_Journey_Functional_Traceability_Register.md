@@ -3448,3 +3448,5 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `UIUpdateBoundary` now serializes ingress/delivery against disposal, rejects new direct and queued ingress once teardown begins, and suppresses already-queued callbacks before they enter `UIProjectionCoordinator`. Suppressed envelopes decrement `pending_count` and increment a separate `dropped_count` rather than being reported as delivered. Subscription rollback/unsubscription and projection disposal remain retryable; the lifecycle lock is re-entrant to permit synchronous event-bus callbacks without deadlocking the boundary.
 
 - Public direct `handle()` calls now use the same re-entrant lifecycle gate as queued delivery, closing the direct-call race with coordinator disposal.
+
+- Queued Qt event envelopes now carry unique IDs and are tracked until delivery. Disposal drains envelopes that have not reached the UI thread, decrements their pending count, records them as dropped, and makes any late Qt callback a no-op so it cannot double-decrement metrics or enter a disposed projection.
