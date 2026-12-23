@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from ui.core.qt import QHBoxLayout, QTabBar, QToolButton, QWidget
+from ui.core.qt import QHBoxLayout, QTabBar, QToolButton, QWidget, Qt
 
 
 class SLDDocumentTabs(QWidget):
@@ -27,6 +27,12 @@ class SLDDocumentTabs(QWidget):
         self._reordering = False
 
         self._tabs = QTabBar(self)
+        self._tabs.setAccessibleName("Open SLD documents")
+        self._tabs.setAccessibleDescription(
+            "Switch between open SLD documents with Left and Right arrows. "
+            "Use the tab close control to request document closure."
+        )
+        self._tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._tabs.setMovable(True)
         self._tabs.setTabsClosable(True)
         self._tabs.setDocumentMode(True)
@@ -36,6 +42,9 @@ class SLDDocumentTabs(QWidget):
 
         self._new_button = QToolButton(self)
         self._new_button.setText("+")
+        self._new_button.setAccessibleName("New SLD document")
+        self._new_button.setAccessibleDescription("Create a new SLD document in the active project.")
+        self._new_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._new_button.setToolTip("New SLD Document")
         self._new_button.setAutoRaise(True)
         self._new_button.clicked.connect(self._on_new_clicked)
@@ -47,6 +56,8 @@ class SLDDocumentTabs(QWidget):
         layout.addWidget(self._new_button, 0)
 
         self.setObjectName("SLDDocumentTabs")
+        self.setAccessibleName("SLD document navigation")
+        self.setAccessibleDescription("Open document tabs and the command to create a new SLD document.")
 
     @property
     def tab_bar(self) -> QTabBar:
