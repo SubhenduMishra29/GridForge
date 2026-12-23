@@ -165,7 +165,8 @@ class SelectionProjectionCoordinator:
             raise ValueError("document_id must be a non-empty string or None.")
         scope = self._active_project_scope()
         expected_document_id = document_id.strip() if isinstance(document_id, str) else None
-        if scope is not None and scope[2] != expected_document_id:
+        active_document_id = scope[2] if scope is not None else None
+        if active_document_id != expected_document_id:
             raise RuntimeError(
                 "Active Application presentation does not match the committed workspace document."
             )
