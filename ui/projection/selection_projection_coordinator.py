@@ -143,9 +143,38 @@ class SelectionProjectionCoordinator:
                 or generation < 1
             ):
                 return None
-            return project_id.strip(), generation
+            presentation = lifecycle.presentation
+            document_id = getattr(presentation, "document_id", None)
+            if not isinstance(document_id, str) or not document_id.strip():
+                return None
+            return project_id.strip(), generation, document_id.strip()
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
+
+    def on_document_activated(self, document_id: str | None) -> bool:
+        """Fence SLD selection after the canonical presentation bridge commits a document switch.
+
+        This is called synchronously by the Application presentation-activation
+        bridge, after ProjectWorkspaceLifecycle and Application agree on the
+        active document. Control and Protection selection domains are untouched.
+        """
+        self._ensure_active()
+        if document_id is not None and (
+            not isinstance(document_id, str) or not document_id.strip()
+        ):
+            raise ValueError("document_id must be a non-empty string or None.")
+        scope = self._active_project_scope()
+        expected_document_id = document_id.strip() if isinstance(document_id, str) else None
+        if scope is not None and scope[2] != expected_document_id:
+            raise RuntimeError(
+                "Active Application presentation does not match the committed workspace document."
+            )
+        if scope != self._observed_project_scope or not self._project_scope_initialized:
+            self._clear_sld_selection()
+            self.clear_projection()
+        self._observed_project_scope = scope
+        self._project_scope_initialized = True
+        return True
 
     def _clear_sld_selection(self) -> None:
         """Clear only SLD-owned identities; other discipline domains remain independent."""
