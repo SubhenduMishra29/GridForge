@@ -620,11 +620,7 @@ class ControlApplicationService:
         if record is None:
             raise ValueError(f"Unknown Control component '{component_id}'.")
         expected_instance_id = payload.get("component_instance_id")
-        if expected_instance_id is None:
-            raise ValueError(
-                f"Control component update '{component_id}' requires the expected incarnation identity."
-            )
-        if str(expected_instance_id) != record.component_instance_id:
+        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
             raise ValueError(
                 f"Stale Control component reference '{component_id}': incarnation identity has changed."
             )
@@ -660,7 +656,11 @@ class ControlApplicationService:
         if record is None:
             raise ValueError(f"Unknown control component '{component_id}'.")
         expected_instance_id = payload.get("component_instance_id")
-        if expected_instance_id is not None and str(expected_instance_id) != record.component_instance_id:
+        if expected_instance_id is None:
+            raise ValueError(
+                f"Control component update '{component_id}' requires the expected incarnation identity."
+            )
+        if str(expected_instance_id) != record.component_instance_id:
             raise ValueError(
                 f"Stale Control component reference '{component_id}': incarnation identity has changed."
             )
