@@ -32,8 +32,8 @@ class MessagesPanelWidget(QWidget):
         self._list.setObjectName("MessagesEventsList")
         self._list.setAccessibleName("Messages and diagnostics")
         self._list.setAccessibleDescription(
-            "Application events and validation diagnostics. Activate a navigable diagnostic "
-            "to open its source SLD document and focus the affected object."
+            "Application events and engineering diagnostics. Activate an SLD, Control or Protection diagnostic "
+            "to open its owning workspace and focus the exact current object in the originating project activation."
         )
         self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._list.itemClicked.connect(self._navigate_diagnostic)
