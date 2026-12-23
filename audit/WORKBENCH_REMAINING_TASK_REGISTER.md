@@ -1310,3 +1310,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Row activation first delegates to the same canonical document activator used by Messages/Diagnostics and Project Explorer. Only after exact project/document activation succeeds does the panel write the equipment ID into the SLD NODE selection domain.
 - Rows without complete provenance, duplicate equipment identities, stale project generations or failed document activation do not mutate selection.
 - Source-only correction; interactive row navigation remains unaccepted. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-07 follow-up — document-qualified Inspector projection (2026-12-23)
+- Extended immutable `ProjectionState` with optional project ID, activation generation and document ID provenance. Partial/invalid provenance is rejected at state construction.
+- Centralized Inspector publication in `SelectionProjectionCoordinator._set_panel_target`: every projected target is stamped with the exact active Application project/document scope; pre-qualified conflicting targets fail closed; scope is rechecked immediately before publishing to PropertiesPanel.
+- This applies uniformly to equipment, connections, terminals, draft objects, instrumentation records and protection/measurement-derived Inspector projections that use the shared publication boundary. Targets are cleared when no valid active project/document scope exists.
+- Source-only correction; Inspector document switching, stale-target behavior, editing and GUI acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
