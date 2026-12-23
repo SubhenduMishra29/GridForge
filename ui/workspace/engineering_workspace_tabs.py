@@ -567,6 +567,16 @@ class ReportsWorkspaceView(QWidget):
         if not isinstance(reference, tuple) or len(reference) != 2:
             return
         source, identity = reference
+        if self.result_for_execution(source, identity) is None:
+            self.refresh()
+            self._tabs.setCurrentIndex(0 if source == "live" else 2)
+            details = self._result_details if source == "live" else self._archive_details
+            details.clear()
+            details.addItem(
+                "The selected catalog record is no longer available in the active project; "
+                "the catalog has been refreshed."
+            )
+            return
         if source == "live":
             self._tabs.setCurrentIndex(0)
             # A catalog row is authoritative across the full live inventory.
@@ -921,16 +931,31 @@ class ReportsWorkspaceView(QWidget):
         return self._results_by_id.get(item.data(Qt.ItemDataRole.UserRole))
 
     def result_for_execution(self, source: str, record_id: str) -> Any | None:
-        """Resolve a selected live/archive execution without copying its identity."""
+        """Resolve an execution only while its source record belongs to the active project scope."""
         normalized_source = str(source).strip().lower()
+        scope = self._active_project_scope()
+        if scope is None:
+            return None
         try:
             identity = UUID(str(record_id))
         except (TypeError, ValueError):
             return None
         if normalized_source == "live":
-            return self._results_by_id.get(identity)
+            record = self._results_by_id.get(identity)
+            if (
+                record is None
+                or str(getattr(record, "project_id", "")) != scope[0]
+                or getattr(record, "activation_generation", None) != scope[1]
+            ):
+                return None
+            return record
         if normalized_source == "archive":
-            return self._archive_records_by_id.get(identity)
+            record = self._archive_records_by_id.get(identity)
+            # Archived executions remain historical evidence across activation
+            # generations, but must still belong to the currently open project.
+            if record is None or str(getattr(record, "project_id", "")) != scope[0]:
+                return None
+            return record
         return None
 
     def _update_live_compare_enabled(self) -> None:
