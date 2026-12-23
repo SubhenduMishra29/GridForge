@@ -27,6 +27,7 @@ from ui.core.qt import (
     QValueAxis,
     QComboBox,
     QHBoxLayout,
+    QLineEdit,
     QListWidget,
     QPushButton,
     QSplitter,
@@ -337,9 +338,303 @@ class ReportsWorkspaceView(QWidget):
         self._tabs.addTab(archive_page, "Execution Archive")
         self._tabs.addTab(self._specialized_results_page, "Detailed Results")
         self._tabs.addTab(self._comparison_page, "Comparison")
+
+        # One project-scoped inventory brings live and archived executions
+        # together without merging their identities or lifecycle semantics.
+        self._catalog_page = QWidget(self)
+        catalog_layout = QVBoxLayout(self._catalog_page)
+        catalog_layout.addWidget(QLabel(
+            "All published executions — live and archived records remain distinct; "
+            "integrity and engineering-evidence eligibility are reported separately.",
+            self._catalog_page,
+        ))
+        catalog_filters = QHBoxLayout()
+        self._catalog_search = QLineEdit(self._catalog_page)
+        self._catalog_search.setAccessibleName("Search Study execution catalog")
+        self._catalog_search.setAccessibleDescription(
+            "Search live and archived Study records by case, project, source revision, source record ID or provenance."
+        )
+        self._catalog_search.setPlaceholderText("Search case, project, revision, execution or provenance…")
+        self._catalog_source_filter = QComboBox(self._catalog_page)
+        self._catalog_source_filter.addItem("All Sources", None)
+        self._catalog_source_filter.addItem("Live", "LIVE")
+        self._catalog_source_filter.addItem("Archive", "ARCHIVE")
+        self._catalog_source_filter.setAccessibleName("Execution source filter")
+        self._catalog_evidence_filter = QComboBox(self._catalog_page)
+        self._catalog_evidence_filter.addItem("All Evidence States", None)
+        self._catalog_evidence_filter.addItem("Evidence Eligible", "ELIGIBLE")
+        self._catalog_evidence_filter.addItem("Evidence Ineligible", "INELIGIBLE")
+        self._catalog_evidence_filter.setAccessibleName("Engineering evidence eligibility filter")
+        self._catalog_integrity_filter = QComboBox(self._catalog_page)
+        self._catalog_integrity_filter.addItem("All Integrity States", None)
+        self._catalog_integrity_filter.addItem("Verified Archive", "VERIFIED")
+        self._catalog_integrity_filter.addItem("Unverified Archive", "UNVERIFIED")
+        self._catalog_integrity_filter.addItem("Invalid Archive", "INVALID")
+        self._catalog_integrity_filter.setAccessibleName("Archive integrity filter")
+        for widget in (
+            self._catalog_search, self._catalog_source_filter,
+            self._catalog_evidence_filter, self._catalog_integrity_filter,
+        ):
+            catalog_filters.addWidget(widget)
+        self._catalog_export_button = QPushButton("Export Selected Execution", self._catalog_page)
+        self._catalog_export_button.setAccessibleName("Export selected Study source record")
+        self._catalog_export_button.setAccessibleDescription(
+            "Export exactly the selected live result or archived record through the Application export service."
+        )
+        self._catalog_export_button.setEnabled(False)
+        self._catalog_export_button.clicked.connect(self._request_export)
+        catalog_filters.addWidget(self._catalog_export_button)
+        catalog_layout.addLayout(catalog_filters)
+
+        self._catalog_table = QTableWidget(0, 10, self._catalog_page)
+        self._catalog_table.setHorizontalHeaderLabels((
+            "Source", "Study Case", "Study Type", "Execution Status",
+            "Freshness", "Archive Integrity", "Engineering Evidence",
+            "Project ID", "Source Revision", "Source Record ID",
+        ))
+        self._catalog_table.setAccessibleName("Live and archived Study execution catalog")
+        self._catalog_table.setAccessibleDescription(
+            "Each row identifies one live Study result or archived record. Status, freshness, archive integrity "
+            "and engineering evidence eligibility are separate. Press Enter or double-click to open the record."
+        )
+        self._catalog_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._catalog_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._catalog_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._catalog_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self._catalog_table.itemActivated.connect(self._open_catalog_item)
+        self._catalog_table.itemSelectionChanged.connect(self._update_catalog_export_enabled)
+        self._catalog_search.textChanged.connect(self._apply_catalog_filters)
+        self._catalog_source_filter.currentIndexChanged.connect(self._apply_catalog_filters)
+        self._catalog_evidence_filter.currentIndexChanged.connect(self._apply_catalog_filters)
+        self._catalog_integrity_filter.currentIndexChanged.connect(self._apply_catalog_filters)
+        catalog_layout.addWidget(self._catalog_table)
+        self._catalog_tab_index = self._tabs.addTab(self._catalog_page, "Execution Catalog")
+
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
         self.refresh()
+
+    @staticmethod
+    def _evidence_presentation(record: Any) -> tuple[str, str]:
+        eligible = bool(getattr(record, "evidence_eligible", False))
+        reasons = tuple(
+            str(reason).strip()
+            for reason in (getattr(record, "eligibility_reasons", ()) or ())
+            if str(reason).strip()
+        )
+        return (
+            "ELIGIBLE" if eligible else "INELIGIBLE",
+            "; ".join(reasons) if reasons else ("None" if eligible else "No refusal reason was published."),
+        )
+
+    def _populate_execution_catalog(
+        self,
+        live_results: tuple[Any, ...],
+        archived_results: tuple[Any, ...],
+        case_names: dict[Any, str],
+    ) -> None:
+        """Project all active-project executions without conflating source, integrity or eligibility."""
+        selected_reference = self._selected_catalog_execution_ref()
+        rows: list[tuple[Any, ...]] = []
+        for result in live_results:
+            identity = getattr(result, "study_id", None)
+            if identity is None:
+                continue
+            evidence, reasons = self._evidence_presentation(result)
+            value_status = getattr(getattr(result, "value", None), "status", None)
+            status = str(getattr(result, "status", "unknown")).upper()
+            if str(getattr(result, "study_type", "")).strip().lower() == "protection" and value_status is not None:
+                status += f" / STUDY {str(value_status).upper()}"
+            case_id = getattr(result, "study_id", None)
+            tooltip = "\n".join((
+                f"Source: LIVE",
+                f"Study Case: {case_id}",
+                f"Project: {getattr(result, 'project_id', 'unknown')}",
+                f"Activation generation: {getattr(result, 'activation_generation', 'unknown')}",
+                f"Source revision: {getattr(result, 'source_revision', 'unknown')}",
+                f"Freshness: {'CURRENT' if bool(getattr(result, 'current', False)) else 'STALE'}",
+                f"Engineering evidence: {evidence}",
+                f"Eligibility refusal reasons: {reasons}",
+            ))
+            rows.append((
+                "LIVE",
+                case_names.get(case_id) or str(case_id),
+                str(getattr(result, "study_type", "unknown")).replace("_", " ").title(),
+                status,
+                "CURRENT" if bool(getattr(result, "current", False)) else "STALE",
+                "NOT APPLICABLE",
+                evidence,
+                str(getattr(result, "project_id", "unknown")),
+                str(getattr(result, "source_revision", "unknown")),
+                str(identity),
+                ("live", str(identity)),
+                tooltip,
+            ))
+        for record in archived_results:
+            identity = getattr(record, "record_id", None)
+            if identity is None:
+                continue
+            evidence, reasons = self._evidence_presentation(record)
+            value_status = getattr(getattr(record, "value", None), "status", None)
+            status = str(getattr(record, "status", "unknown")).upper()
+            if str(getattr(record, "study_type", "")).strip().lower() == "protection" and value_status is not None:
+                status += f" / STUDY {str(value_status).upper()}"
+            case_id = getattr(record, "study_id", None)
+            integrity = str(getattr(record, "integrity_status", "unverified")).strip().upper()
+            tooltip = "\n".join((
+                f"Source: ARCHIVE",
+                f"Archive record: {identity}",
+                f"Study Case: {case_id}",
+                f"Project: {getattr(record, 'project_id', 'unknown')}",
+                f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
+                f"Saved at (UTC): {getattr(record, 'saved_at', 'unknown')}",
+                f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+                f"Archive integrity: {integrity}",
+                f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+                f"Engineering evidence: {evidence}",
+                f"Eligibility refusal reasons: {reasons}",
+            ))
+            rows.append((
+                "ARCHIVE",
+                case_names.get(case_id) or str(case_id),
+                str(getattr(record, "study_type", "unknown")).replace("_", " ").title(),
+                status,
+                "ARCHIVED",
+                integrity,
+                evidence,
+                str(getattr(record, "project_id", "unknown")),
+                str(getattr(record, "source_revision", "unknown")),
+                str(identity),
+                ("archive", str(identity)),
+                tooltip,
+            ))
+        self._catalog_table.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            *values, reference, tooltip = row
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setToolTip(tooltip)
+                if column == 0:
+                    cell.setData(Qt.ItemDataRole.UserRole, reference)
+                self._catalog_table.setItem(row_index, column, cell)
+        self._catalog_table.resizeColumnsToContents()
+        if selected_reference is not None:
+            for row_index in range(self._catalog_table.rowCount()):
+                cell = self._catalog_table.item(row_index, 0)
+                if cell is not None and cell.data(Qt.ItemDataRole.UserRole) == selected_reference:
+                    self._catalog_table.setCurrentCell(row_index, 0)
+                    break
+        self._apply_catalog_filters()
+        self._update_catalog_export_enabled()
+
+    def _selected_catalog_execution_ref(self) -> tuple[str, str] | None:
+        row = self._catalog_table.currentRow()
+        if row < 0:
+            return None
+        cell = self._catalog_table.item(row, 0)
+        reference = cell.data(Qt.ItemDataRole.UserRole) if cell is not None else None
+        if (
+            isinstance(reference, tuple) and len(reference) == 2
+            and reference[0] in {"live", "archive"}
+            and isinstance(reference[1], str) and reference[1].strip()
+        ):
+            return reference
+        return None
+
+    def _update_catalog_export_enabled(self) -> None:
+        self._catalog_export_button.setEnabled(
+            callable(self._export_handler)
+            and self._selected_catalog_execution_ref() is not None
+        )
+
+    def _apply_catalog_filters(self, *_args: Any) -> None:
+        source = self._catalog_source_filter.currentData()
+        evidence = self._catalog_evidence_filter.currentData()
+        integrity = self._catalog_integrity_filter.currentData()
+        needle = self._catalog_search.text().strip().casefold()
+        for row in range(self._catalog_table.rowCount()):
+            cells = tuple(
+                self._catalog_table.item(row, column)
+                for column in range(self._catalog_table.columnCount())
+            )
+            source_value = cells[0].text() if cells[0] is not None else ""
+            integrity_value = cells[5].text() if cells[5] is not None else ""
+            evidence_value = cells[6].text() if cells[6] is not None else ""
+            haystack = " ".join(
+                f"{cell.text()} {cell.toolTip()}" for cell in cells if cell is not None
+            ).casefold()
+            visible = (
+                (source is None or source_value == source)
+                and (evidence is None or evidence_value == evidence)
+                and (integrity is None or integrity_value == integrity)
+                and (not needle or needle in haystack)
+            )
+            self._catalog_table.setRowHidden(row, not visible)
+            if not visible and row == self._catalog_table.currentRow():
+                self._catalog_table.clearSelection()
+                self._catalog_table.setCurrentCell(-1, -1)
+        self._update_catalog_export_enabled()
+
+    def _open_catalog_item(self, item: Any) -> None:
+        """Activate a catalog row by keyboard or pointer using the same navigation path."""
+        if item is None:
+            return
+        self._open_catalog_execution(item.row(), item.column())
+
+    def _open_catalog_execution(self, row: int, _column: int) -> None:
+        """Open the canonical live-result or archive detail view for the selected identity."""
+        if row < 0 or row >= self._catalog_table.rowCount():
+            return
+        source_cell = self._catalog_table.item(row, 0)
+        reference = source_cell.data(Qt.ItemDataRole.UserRole) if source_cell is not None else None
+        if not isinstance(reference, tuple) or len(reference) != 2:
+            return
+        source, identity = reference
+        if self.result_for_execution(source, identity) is None:
+            self.refresh()
+            self._tabs.setCurrentIndex(0 if source == "live" else 2)
+            details = self._result_details if source == "live" else self._archive_details
+            details.clear()
+            details.addItem(
+                "The selected catalog record is no longer available in the active project; "
+                "the catalog has been refreshed."
+            )
+            return
+        if source == "live":
+            self._tabs.setCurrentIndex(0)
+            # A catalog row is authoritative across the full live inventory.
+            # Clear the Study Results page's presentation-only filters before
+            # locating it; otherwise an ineligible/stale result can be absent
+            # from this list even though the catalog intentionally exposes it.
+            self._result_case_filter.setCurrentIndex(0)
+            self._result_type_filter.setCurrentIndex(0)
+            self._result_freshness_filter.setCurrentIndex(0)
+            self._apply_result_filters()
+            for index in range(self._results_list.count()):
+                item = self._results_list.item(index)
+                if str(item.data(Qt.ItemDataRole.UserRole)) == identity:
+                    self._result_selection_explicitly_cleared = False
+                    self._results_list.clearSelection()
+                    self._results_list.setCurrentRow(-1)
+                    self._results_list.setCurrentRow(index)
+                    item.setSelected(True)
+                    self._show_selected_result(index)
+                    return
+        elif source == "archive":
+            self._tabs.setCurrentIndex(2)
+            # The catalog's identity selection must not be hidden by filters
+            # left behind on the separate archive page.
+            self._archive_case_filter.setCurrentIndex(0)
+            self._archive_type_filter.setCurrentIndex(0)
+            self._apply_archive_filters()
+            for index in range(self._archive_list.count()):
+                item = self._archive_list.item(index)
+                if str(item.data(Qt.ItemDataRole.UserRole)) == identity:
+                    self._archive_selection_explicitly_cleared = False
+                    self._archive_list.clearSelection()
+                    self._archive_list.setCurrentRow(index)
+                    item.setSelected(True)
+                    return
 
     def _active_project_scope(self) -> tuple[str, int] | None:
         """Return the active project identity for Reports read-model fencing."""
@@ -360,6 +655,8 @@ class ReportsWorkspaceView(QWidget):
         if project_scope is None:
             self._results_by_id.clear()
             self._archive_records_by_id = {}
+            self._catalog_table.setRowCount(0)
+            self._update_catalog_export_enabled()
             self._results_list.clear()
             self._transient_runs_list.clear()
             self._archive_list.clear()
@@ -490,6 +787,11 @@ class ReportsWorkspaceView(QWidget):
         # All live, transient and archive reads above must belong to the
         # same project activation before any result inventory is published.
         if self._active_project_scope() != project_scope:
+            self._catalog_table.setRowCount(0)
+            return
+        self._populate_execution_catalog(results, archive_records, case_names)
+        if self._active_project_scope() != project_scope:
+            self._catalog_table.setRowCount(0)
             return
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
@@ -515,17 +817,23 @@ class ReportsWorkspaceView(QWidget):
             archive_status_label = archive_lifecycle_status
             if str(getattr(record, "study_type", "")).strip().lower() == "protection" and archive_value_status is not None:
                 archive_status_label += f" / STUDY {str(archive_value_status).upper()}"
+            evidence_label, evidence_reasons = self._evidence_presentation(record)
+            integrity_label = str(getattr(record, "integrity_status", "unverified")).upper()
             self._archive_list.addItem(
                 f"{case_names.get(getattr(record, 'study_id', None)) or record.study_id} | "
                 f"{str(record.study_type).replace('_', ' ').title()} | "
-                f"{archive_status_label} | {record.saved_at}"
+                f"{archive_status_label} | {record.saved_at} | "
+                f"INTEGRITY {integrity_label} | EVIDENCE {evidence_label}"
             )
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
             archive_item.setToolTip(
                 f"Record: {record.record_id}\nStudy Case: {getattr(record, 'study_id', 'unknown')}\n"
                 f"Project: {getattr(record, 'project_id', 'unknown')}\n"
-                f"Source revision: {getattr(record, 'source_revision', 'unknown')}"
+                f"Source revision: {getattr(record, 'source_revision', 'unknown')}\n"
+                f"Archive integrity: {integrity_label}\n"
+                f"Engineering evidence: {evidence_label}\n"
+                f"Eligibility refusal reasons: {evidence_reasons}"
             )
         matching_archive_rows = tuple(
             index for index in range(self._archive_list.count())
@@ -616,20 +924,23 @@ class ReportsWorkspaceView(QWidget):
             handler is not None and len(self._selected_live_result_refs()) == 1
         )
         self._update_transient_export_enabled()
+        self._update_catalog_export_enabled()
 
     def _request_export(self) -> None:
         handler = self._export_handler
         if not callable(handler):
             return
         execution_refs = self.export_execution_refs_for_active_view()
-        # Results is a single-record export action; only Transient Runs and
-        # Execution Archive expose one-or-two execution export/comparison.
+        # Study Results and Execution Catalog export one selected record;
+        # Transient Runs and Execution Archive may export one or compare two.
         active_page = self._tabs.currentIndex()
         if active_page == 0 and len(execution_refs) != 1:
             return
         if active_page in {1, 2} and len(execution_refs) not in {1, 2}:
             return
-        if active_page not in {0, 1, 2}:
+        if active_page == self._catalog_tab_index and len(execution_refs) != 1:
+            return
+        if active_page not in {0, 1, 2, self._catalog_tab_index}:
             return
         # The host callback contract is identity-bearing: it must resolve
         # precisely these live/archive records through the Application layer.
@@ -643,16 +954,31 @@ class ReportsWorkspaceView(QWidget):
         return self._results_by_id.get(item.data(Qt.ItemDataRole.UserRole))
 
     def result_for_execution(self, source: str, record_id: str) -> Any | None:
-        """Resolve a selected live/archive execution without copying its identity."""
+        """Resolve an execution only while its source record belongs to the active project scope."""
         normalized_source = str(source).strip().lower()
+        scope = self._active_project_scope()
+        if scope is None:
+            return None
         try:
             identity = UUID(str(record_id))
         except (TypeError, ValueError):
             return None
         if normalized_source == "live":
-            return self._results_by_id.get(identity)
+            record = self._results_by_id.get(identity)
+            if (
+                record is None
+                or str(getattr(record, "project_id", "")) != scope[0]
+                or getattr(record, "activation_generation", None) != scope[1]
+            ):
+                return None
+            return record
         if normalized_source == "archive":
-            return self._archive_records_by_id.get(identity)
+            record = self._archive_records_by_id.get(identity)
+            # Archived executions remain historical evidence across activation
+            # generations, but must still belong to the currently open project.
+            if record is None or str(getattr(record, "project_id", "")) != scope[0]:
+                return None
+            return record
         return None
 
     def _update_live_compare_enabled(self) -> None:
@@ -1510,6 +1836,11 @@ class ReportsWorkspaceView(QWidget):
         self._update_archive_compare_enabled()
         return False
 
+    def focus_execution_catalog(self) -> None:
+        """Focus the unified live/archive execution inventory for Reports navigation."""
+        self._tabs.setCurrentIndex(self._catalog_tab_index)
+        self._catalog_search.setFocus()
+
     def focus_result_filters(self) -> None:
         """Focus the existing presentation-only Study Case filter."""
         self._tabs.setCurrentIndex(0)
@@ -1625,6 +1956,8 @@ class ReportsWorkspaceView(QWidget):
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
             f"Archive integrity: {getattr(record, 'integrity_status', 'unverified').upper()}",
             f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+            f"Engineering evidence: {self._evidence_presentation(record)[0]}",
+            f"Eligibility refusal reasons: {self._evidence_presentation(record)[1]}",
             f"SLD draft document: {getattr(record, 'draft_document_id', None) or 'not recorded'}",
             f"SLD draft snapshot: {getattr(record, 'draft_snapshot_id', None) or 'not recorded'}",
             f"SLD draft revision: {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
@@ -1775,6 +2108,8 @@ class ReportsWorkspaceView(QWidget):
                 f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
                 f"{label} — Record integrity: {getattr(record, 'integrity_status', 'not_applicable').upper()}",
                 f"{label} — Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+                f"{label} — Engineering evidence: {self._evidence_presentation(record)[0]}",
+                f"{label} — Eligibility refusal reasons: {self._evidence_presentation(record)[1]}",
                 f"{label} — SLD draft document/snapshot/revision: {getattr(record, 'draft_document_id', None) or 'not recorded'} / {getattr(record, 'draft_snapshot_id', None) or 'not recorded'} / {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             ):
                 self._comparison_details.addItem(line)
@@ -1888,9 +2223,9 @@ class ReportsWorkspaceView(QWidget):
     def export_execution_refs_for_active_view(self) -> tuple[tuple[str, str], ...]:
         """Return export identities from the active Reports page only.
 
-        Results, Transient Runs and Execution Archive keep independent
-        selections. Never let a stale selection on an inactive page override
-        the execution the operator is currently exporting.
+        Study Results, Transient Runs, Execution Archive and Execution
+        Catalog keep independent selections. Never let a stale selection on
+        an inactive page override the execution the operator is exporting.
         """
         active_page = self._tabs.currentIndex()
         if active_page == 0:
@@ -1902,6 +2237,9 @@ class ReportsWorkspaceView(QWidget):
             return self.selected_study_execution_refs()
         if active_page == 2:
             return tuple(("archive", str(identity)) for identity in self._selected_archive_ids())
+        if active_page == self._catalog_tab_index:
+            reference = self._selected_catalog_execution_ref()
+            return (reference,) if reference is not None else ()
         return ()
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:

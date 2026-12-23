@@ -3344,6 +3344,37 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - GitHub compare now reports zero commits behind main; #1696 remains Open/Draft and has not been merged to main. Source acceptance and all deferred verification remain outstanding.
 
 
+
+## Follow-on Reports contribution — LIB-05B (2026-12-23)
+
+- Added an Execution Catalog to the existing canonical `ReportsWorkspaceView`; it combines active-project live and archived executions across Study types while preserving source-specific record identity.
+- The catalog presents execution status, live freshness or archived state, archive integrity, engineering evidence eligibility, project ID, source revision and execution identity as separate fields. Eligibility refusal reasons and archive integrity diagnostics remain distinct and are available in provenance tooltips.
+- Double-clicking a catalog row selects the exact live Study Case result or archive record in its existing detail view. The implementation reuses Application read models and comparison/export services; it does not introduce a duplicate result registry or UI-side engineering arithmetic.
+- Live and archive inventory is published only after the active project ID and activation generation remain stable across both reads. No active project clears the catalog.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Catalog filtering, export-from-catalog, complete report generation across SLD/Control/Protection/Studies, end-to-end equipment navigation, persistence/reproducibility and interactive GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Reports engineer entry: the persistent Reports navigation item and `view.reports` action now open the Execution Catalog in the existing Study editor after refreshing Application-owned live/archive read models. Catalog rows double-click into the exact existing live or archive detail projection. This is source-only; navigation, selection and project-switch behavior remain unaccepted pending authorized interactive verification.
+
+- Catalog follow-up: source, evidence-eligibility, archive-integrity and free-text provenance filters are presentation-only. The selected catalog execution can be exported through the existing Application-backed JSON/CSV path; archive CSV re-resolves the exact archive identity before serialization. Selection is cleared when filtered out. These paths remain source-only and unaccepted pending interactive and export-file verification.
+
+- Catalog navigation correction: live identity is the Application's Study Case/result key and archive identity is the archive record ID; the UI labels this as Source Record ID. Double-click clears destination-page filters and prior selection before opening the exact record, avoiding false misses for stale/ineligible results hidden by page-local filters.
+
+- Source contribution: Madhuri PR #1945, selectively ported to the current #1696 head. The original fork PR remains open/Draft and non-mergeable; no stale branch merge was performed. Integration and acceptance are tracked separately.
+
+- Catalog open/export re-resolves the source record against the current active project. Live records must match active project ID and activation generation; archived records must match project ID while retaining their original historical activation generation. Stale catalog rows trigger refresh rather than cross-project navigation.
+
+
+### Shared workbench — canonical editor identity routing (2026-12-23)
+- `ControlSurfaceHost` now resolves all compatibility aliases through one canonical editor-ID map for activation, region visibility, region-widget injection and required-region validation. The `reports` alias now has the same `study-editor` resolution in every region API as it already had in activation. Reports and Studies continue to share the existing Study editor and Application-owned Study result projection; no duplicate editor/result authority was created.
+- Source-only correction. Cross-workspace UI interaction, panel persistence, focus order and runtime/GUI acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Shared workbench — workspace preference persistence inventory reconciliation (2026-12-23)
+- Confirmed the existing QSettings-backed WorkspacePreferenceStore is instantiated and injected into WorkspaceController from main.py. The controller captures/saves workspace region visibility and splitter sizes, loads them on activation, and resets incompatible preferences. WorkspaceRealizer captures/applies editor preferences.
+- Corrected WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; application-restart, cross-window sizing, full-region coverage and reset GUI acceptance remain open. Preferences remain UI presentation state, outside project packages and Core engineering data.
+- Source-only re-audit; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
 ### Shared workbench — canonical editor identity routing (2026-12-23)
 - `ControlSurfaceHost` now resolves all compatibility aliases through one canonical editor-ID map for activation, region visibility, region-widget injection and required-region validation. The `reports` alias now has the same `study-editor` resolution in every region API as it already had in activation. Reports and Studies continue to share the existing Study editor and Application-owned Study result projection; no duplicate editor/result authority was created.
 - Source-only correction. Cross-workspace UI interaction, panel persistence, focus order and runtime/GUI acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
@@ -3359,3 +3390,22 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - ControlSurfaceHost now applies one region visibility contract across editors. Where an editor exposes its own set_region_visible method (SLD/Libraries), the host delegates; Control/Protection/Study use their existing canonical region_widget and emit workspace_preferences_changed after a user visibility change. Structural header/canvas/status regions cannot be hidden through the fallback.
 - LibraryEditor now exposes region_visibility_changed and workspace_preferences_changed; body splitter movement and user visibility changes trigger the existing WorkspaceController persistence path. No second preference store or editor visibility authority was introduced.
 - Source-only correction. GUI interaction, cross-window splitter sizing, restart restoration and maximize/restore acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Shared workbench — canonical editor identity routing (2026-12-23)
+- `ControlSurfaceHost` now resolves all compatibility aliases through one canonical editor-ID map for activation, region visibility, region-widget injection and required-region validation. The `reports` alias now has the same `study-editor` resolution in every region API as it already had in activation. Reports and Studies continue to share the existing Study editor and Application-owned Study result projection; no duplicate editor/result authority was created.
+- Source-only correction. Cross-workspace UI interaction, panel persistence, focus order and runtime/GUI acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Shared workbench — workspace preference persistence inventory reconciliation (2026-12-23)
+- Confirmed the existing QSettings-backed WorkspacePreferenceStore is instantiated and injected into WorkspaceController from main.py. The controller captures/saves workspace region visibility and splitter sizes, loads them on activation, and resets incompatible preferences. WorkspaceRealizer captures/applies editor preferences.
+- Corrected WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; application-restart, cross-window sizing, full-region coverage and reset GUI acceptance remain open. Preferences remain UI presentation state, outside project packages and Core engineering data.
+- Source-only re-audit; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Shared workbench — cross-editor region visibility and preference signaling (2026-12-23)
+- ControlSurfaceHost now applies one region visibility contract across editors. Where an editor exposes its own set_region_visible method (SLD/Libraries), the host delegates; Control/Protection/Study use their existing canonical region_widget and emit workspace_preferences_changed after a user visibility change. Structural header/canvas/status regions cannot be hidden through the fallback.
+- LibraryEditor now exposes region_visibility_changed and workspace_preferences_changed; body splitter movement and user visibility changes trigger the existing WorkspaceController persistence path. No second preference store or editor visibility authority was introduced.
+- Source-only correction. GUI interaction, cross-window splitter sizing, restart restoration and maximize/restore acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+- Accessibility addition: the catalog search/filters/export/table expose accessible names and descriptions; the table is keyboard-focusable and Enter/double-click use one activation path. Reports navigation moves focus to catalog search. Screen-reader and keyboard-only GUI acceptance remain open.

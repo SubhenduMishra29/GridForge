@@ -452,6 +452,16 @@ class ControlSurfaceHost(QWidget):
         if reports is not None:
             reports.refresh()
 
+    def focus_reports_catalog(self) -> None:
+        """Open the unified Reports catalog in the canonical Study editor."""
+        reports = self._study_reports_view
+        if reports is None:
+            raise RuntimeError("Study Reports view is not configured.")
+        focus = getattr(reports, "focus_execution_catalog", None)
+        if not callable(focus):
+            raise RuntimeError("Study Reports view does not expose its execution catalog.")
+        focus()
+
     def set_editor_context(self, context: object | None) -> None:
         self._host.set_editor_context(context)
 

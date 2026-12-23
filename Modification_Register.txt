@@ -20750,9 +20750,9 @@ were run, per current instruction.
 
 [2026-12-16] Reports export handler selection boundary — `ui/workspace/engineering_workspace_tabs.py`: `_request_export()` now obtains execution identities exclusively from the active Reports page, refuses to invoke the host export callback when that page has no selection, and passes the identity tuple to handlers that accept a positional selection argument. Existing zero-argument handlers remain supported, but are invoked only after a non-empty active-page selection is established. Export serialization remains host/Application-owned. Static fetch-back only; tests and runtime/GUI checks were not run, per instruction.
 
-[2026-12-16] Reports export host binding contract — `ui/workspace/engineering_workspace_tabs.py`: `EngineeringWorkspaceTabs.set_study_export_handler()` now exposes the Reports export binding at the canonical workspace host. `ReportsWorkspaceView._request_export()` invokes the host callback with the active page's non-empty immutable execution identity tuple; the previous signature-inspection/zero-argument fallback was removed so an export cannot silently lose selection identity. The callback remains responsible for Application-level record resolution and export serialization. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
+[2026-12-16] Reports export host binding contract — `ui/workspace/engineering_workspace_tabs.py`: `EngineeringWorkspaceTabs.set_study_export_handler()` now exposes the Reports export binding at the canonical workspace host. `ReportsWorkspaceView._request_export()` invokes the host callback with the active page's non-empty immutable source record identity tuple; the previous signature-inspection/zero-argument fallback was removed so an export cannot silently lose selection identity. The callback remains responsible for Application-level record resolution and export serialization. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
 
-[2026-12-16] Reports-to-host export identity handoff — `ui/workspace/engineering_workspace_tabs.py` and `ui/control/control_surface_host.py`: the canonical Reports callback now passes its active-page execution identity tuple into `ControlSurfaceHost.export_selected_study_comparison()`. The host consumes that supplied tuple instead of rereading a potentially different/stale selection, validates each live/archive identity, and resolves one-record exports or two-record comparisons through the existing Application/runtime path. Empty selections are rejected at the Reports boundary; the host no longer falls back to an unrelated current result. Export file serialization and atomic destination handling remain host/Application-owned. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
+[2026-12-16] Reports-to-host export identity handoff — `ui/workspace/engineering_workspace_tabs.py` and `ui/control/control_surface_host.py`: the canonical Reports callback now passes its active-page source record identity tuple into `ControlSurfaceHost.export_selected_study_comparison()`. The host consumes that supplied tuple instead of rereading a potentially different/stale selection, validates each live/archive identity, and resolves one-record exports or two-record comparisons through the existing Application/runtime path. Empty selections are rejected at the Reports boundary; the host no longer falls back to an unrelated current result. Export file serialization and atomic destination handling remain host/Application-owned. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
 
 [2026-12-16] Study Results export cardinality guard — `ui/workspace/engineering_workspace_tabs.py`: the Study Results page's “Export Selected Result” control is enabled only for exactly one selected live execution, and its request path rejects zero or multiple identities. Transient Runs and Execution Archive retain their one-record export / two-record comparison behaviour. This prevents a multi-selected live Results list from accidentally dispatching a comparison through a single-result action. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
 
@@ -20819,7 +20819,7 @@ were run, per current instruction.
 
 [2026-12-17] Study Result export — preserve nested archive execution provenance
 - Corrected `StudyResultExportService.build_document` in `core/application/study_result_export.py` for the `ArchivedStudyResult` envelope shape.
-- Archive exports now read execution identity, project, activation generation, source revision, study type/status, message, draft provenance, metadata and numerical result from the nested `StudyResult`, while retaining archive record UUID, save timestamp and integrity fields from the envelope.
+- Archive exports now read source record identity, project, activation generation, source revision, study type/status, message, draft provenance, metadata and numerical result from the nested `StudyResult`, while retaining archive record UUID, save timestamp and integrity fields from the envelope.
 - Archived exports explicitly label freshness as `ARCHIVED`; live exports retain current/stale freshness from the live read model. JSON and CSV continue to share the same provenance document.
 - Commit: `a49ad587e791ea7cdf94b8e181112461b4653e76`.
 - Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Export fixture and end-to-end acceptance remain pending.
@@ -23413,6 +23413,63 @@ Parents: feature head fca94de04a2db0aad5f2010ac6849c7df1717219; main head a700b8
 - PR #1696 remains Open/Draft. This operation merged main into the feature branch only; it did not merge the feature branch into main. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
+[2026-12-23 — LIB-05B unified Reports execution catalog]
+- Reconciled the current #1696 baseline before implementation: the live PR branch and its main base are identical to the previously synchronized SHA `628521f26c66b547591bb9a815a6c002577734da`; the earlier nine-commit-behind condition is no longer present in the current GitHub comparison. No upstream commits needed replay and no Subhendu branch/main mutation was made.
+- Updated `ui/workspace/engineering_workspace_tabs.py` with a unified, active-project-scoped Execution Catalog containing both live and archived Study Results across study types. The catalog preserves separate source identity and displays execution status, live freshness / archived state, archive integrity, engineering evidence eligibility, project identity, source revision and source record identity.
+- Eligibility refusal reasons and archive-integrity diagnostics are available in row provenance tooltips. Archive list/detail and comparison diagnostics now also expose evidence eligibility and refusal reasons independently from archive integrity. The catalog's double-click action routes to the existing live-result or archived-result selection/detail projection; it does not create a second result authority or perform engineering calculations.
+- Population occurs only after live and archive reads pass the same active project ID / activation-generation fence. No project clears the catalog. Existing Application read services remain the authority for archive verification, eligibility, comparison and export.
+- Updated `audit/WORKBENCH_REMAINING_TASK_REGISTER.md` (REP-01 PARTIAL — SOURCE) and `Engineer_Journey_Functional_Traceability_Register.md` with this follow-on Reports contribution. The full Reports workspace, generation for all disciplines, catalog filtering/export, export reproducibility and cross-workspace acceptance remain open.
+- Source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run. LIB-05B is IMPLEMENTED — UNACCEPTED (SOURCE); do not mark REP-01/REP-03 complete.
+
+[2026-12-23 — LIB-05B Reports navigation integration]
+- The persistent Reports navigation entry and canonical `view.reports` action now focus the Execution Catalog inside the existing Study editor. `ControlSurfaceHost.focus_reports_catalog()` delegates to the canonical `ReportsWorkspaceView.focus_execution_catalog()`; no second editor, workspace definition, result registry or activation owner was introduced.
+- The Reports route still activates the canonical Study workspace and refreshes its project-scoped Application read models before focusing the catalog. The catalog publication rechecks active project ID and activation generation before and after population; a scope change clears the catalog rather than retaining stale cross-project rows.
+- Static fetch-back confirms `main.py`, `ui/control/control_surface_host.py` and `ui/workspace/engineering_workspace_tabs.py`. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+[2026-12-23 — LIB-05B Reports catalog filtering and export]
+- Added local catalog filters for source (live/archive), engineering evidence eligibility, archive integrity state and free-text provenance search. Filtering is presentation-only and does not change Application query, archive verification or evidence eligibility authority. Selection is preserved across refresh when the exact source/identity remains available; a filtered-out selection is cleared so it cannot be exported accidentally.
+- Added single-record export from the Execution Catalog through the existing Reports export callback. The callback resolves the selected live/archive identity through the canonical Reports/Application path; live and archived JSON/CSV behavior remains in the existing Application/export service. No UI-side serialization was added.
+- Updated REP-01 and REP-04 in the master backlog to PARTIAL — SOURCE. Advanced grouping, complete report packages across SLD/Control/Protection/Studies, reproducibility and acceptance remain open.
+- Source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+[2026-12-23 — LIB-05B catalog identity/navigation correction]
+- Renamed the final catalog column to Source Record ID because live StudyResult exposes the Study Case/result key, not a distinct run ID; archived results use the unique archive record ID. No synthetic live execution identifier is created.
+- Double-click navigation now resets destination-page presentation filters and clears previous live multi-selection before opening the exact catalog identity. This keeps ineligible/stale results reachable from the unified catalog even when separate Results/Archive filters previously hid them.
+
+[2026-12-23 — LIB-05B source contribution disposition]
+- Selectively ported Madhuri PR #1945 (`madhuri/lib-05b-reports-20261223`) onto the current #1696 head rather than merging its stale fork branch. The fork PR targets an older base SHA and is currently non-mergeable. The unified Execution Catalog, canonical Reports navigation focus, active-project fencing, filters and Application-backed single-record export are being integrated on the canonical branch with source-identity and filter-reveal corrections. The contributor PR remains open; no issue/PR closure is claimed.
+
+[2026-12-23 — LIB-05B active-project resolution fence]
+- `ReportsWorkspaceView.result_for_execution()` now validates live source records against the active project ID and activation generation, and validates archived records against active project ID while preserving historical activation generation. Catalog double-click re-resolves before navigation and refreshes on stale/foreign identities; the same resolver is used by single-record export.
+
+
+======================================================================
+
+GridForge V2 — Shared workbench canonical editor identity routing
+Date: 2026-12-23
+Branch: fix/unified-editor-alias-routing
+Base: #1696 head b92edc49ba0b59ffccf132d11fc7d10c0cdb5149
+
+- `ui/control/control_surface_host.py`: introduced one canonical editor alias table and resolver used by activation, region visibility reads/writes/toggles, region widget injection and required-region validation.
+- Aligned the `reports` alias with `study-editor` across every region API. Reports remains a navigation/presentation alias of the existing Study editor; Study Cases and immutable result projections retain one owner.
+- Removed five duplicated alias dictionaries and the separate activation alias dictionary. Unknown canonical editor IDs continue to pass through to the editor host; blank/non-string identifiers fail explicitly.
+- Updated the Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register with the source-only correction and remaining acceptance boundary.
+- Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains open; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Workspace preference persistence inventory correction
+Date: 2026-12-23
+Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8
+
+- Reconciled stale WB-009 register status against current source. WorkspacePreferenceStore is QSettings-backed and schema-validates per-workspace region visibility and splitter sizes/proportions. WorkspaceController captures and persists preferences on workspace transitions and preference/visibility changes, restores on activation, and resets incompatible preferences. main.py creates and injects the store.
+- Reclassified WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; interactive restore across workspace/application restart, cross-window/display sizing, complete region coverage and reset acceptance remain open.
+- Refreshed WB-010 source evidence for the SH-10 keyboard/accessibility foundation; full keyboard-only and screen-reader acceptance remains open.
+- Updated Workbench Facility Register, Workbench Remaining Task Register, Engineer Journey Functional Traceability Register.
+- Static source review/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
 ======================================================================
 
 GridForge V2 — Shared workbench canonical editor identity routing
@@ -23452,3 +23509,47 @@ Base: #1696 head 8281e9eba244abaad6b5eba2e9b7f6064a84b841
 - This aligns the common panel/region operations and live preference persistence across all five canonical editors without adding a second state owner.
 - Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register. Interactive splitter/visibility/maximize/restore and restart acceptance remain open.
 - Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+======================================================================
+
+GridForge V2 — Shared workbench canonical editor identity routing
+Date: 2026-12-23
+Branch: fix/unified-editor-alias-routing
+Base: #1696 head b92edc49ba0b59ffccf132d11fc7d10c0cdb5149
+
+- `ui/control/control_surface_host.py`: introduced one canonical editor alias table and resolver used by activation, region visibility reads/writes/toggles, region widget injection and required-region validation.
+- Aligned the `reports` alias with `study-editor` across every region API. Reports remains a navigation/presentation alias of the existing Study editor; Study Cases and immutable result projections retain one owner.
+- Removed five duplicated alias dictionaries and the separate activation alias dictionary. Unknown canonical editor IDs continue to pass through to the editor host; blank/non-string identifiers fail explicitly.
+- Updated the Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register with the source-only correction and remaining acceptance boundary.
+- Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains open; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Workspace preference persistence inventory correction
+Date: 2026-12-23
+Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8
+
+- Reconciled stale WB-009 register status against current source. WorkspacePreferenceStore is QSettings-backed and schema-validates per-workspace region visibility and splitter sizes/proportions. WorkspaceController captures and persists preferences on workspace transitions and preference/visibility changes, restores on activation, and resets incompatible preferences. main.py creates and injects the store.
+- Reclassified WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; interactive restore across workspace/application restart, cross-window/display sizing, complete region coverage and reset acceptance remain open.
+- Refreshed WB-010 source evidence for the SH-10 keyboard/accessibility foundation; full keyboard-only and screen-reader acceptance remains open.
+- Updated Workbench Facility Register, Workbench Remaining Task Register, Engineer Journey Functional Traceability Register.
+- Static source review/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+======================================================================
+
+GridForge V2 — Unified region visibility and workspace preference signaling
+Date: 2026-12-23
+Branch: fix/unified-region-visibility-contract
+Base: #1696 head 8281e9eba244abaad6b5eba2e9b7f6064a84b841
+
+- ui/control/control_surface_host.py: added a shared visibility fallback for Control, Protection and Study editors that expose canonical region_widget objects but do not implement duplicate visibility methods. Enforced structural-region visibility rules and emitted the editor's workspace_preferences_changed signal after a real user change, so WorkspaceController persists the updated preferences immediately. Existing editor-owned setters remain authoritative for SLD and Libraries.
+- ui/editors/library/library_editor.py: added region_visibility_changed and workspace_preferences_changed signals; connected body splitter movement to workspace_preferences_changed; emitted region_visibility_changed only when a user actually changes region visibility.
+- This aligns the common panel/region operations and live preference persistence across all five canonical editors without adding a second state owner.
+- Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Workbench Facility Register. Interactive splitter/visibility/maximize/restore and restart acceptance remain open.
+- Static source inspection/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+[2026-12-23 — LIB-05B catalog accessibility]
+- Added accessible names/descriptions for catalog search, source/evidence/integrity filters, export action and table; keyboard focus is explicit. Table item activation uses a single signal for Enter and pointer activation, avoiding duplicate activation paths; Reports navigation focuses the catalog search control.

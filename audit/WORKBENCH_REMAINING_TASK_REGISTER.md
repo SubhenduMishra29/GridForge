@@ -168,10 +168,10 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] LIB-02 Complete library editors, validation, versioning and project-scoped model references.
 - [ ] LIB-03 Complete line/cable electrical data editors and manufacturer/nameplate data lifecycle. **PARTIAL — SOURCE:** project-scoped Line/Cable engineering editor now routes updates through canonical Application commands and schema validation; manufacturer/nameplate/test provenance, versioning, optional-field clearing and lifecycle acceptance remain open.
 - [ ] LIB-04 Complete transformer, generator, motor, instrument and protection model editors with explicit units and commissioning state. **PARTIAL — SOURCE:** approved CT A/A and PT/CVT V/V commissioning schema-v2, schema-v1 legacy preservation, Application channel qualification, Control fail-closed mapping and Protection Study evidence gating are integrated; remaining model-family breadth, persistence/migration round-trip, Reports presentation and interactive acceptance remain open.
-- [ ] REP-01 Complete unified Reports workspace and report catalog.
+- [ ] REP-01 Complete unified Reports workspace and report catalog. **PARTIAL — SOURCE (LIB-05B, 2026-12-23):** added a project-scoped Execution Catalog combining live and archived records across study types, with distinct execution status, freshness, archive-integrity and engineering-evidence columns; stable project/Study Case/source-record identity; refusal reasons in provenance tooltips; double-click routing to the existing canonical live/archive detail views, and Reports navigation/action routing directly to the catalog. Full report generation for all disciplines, advanced catalog grouping, interactive acceptance and verification remain open.
 - [ ] REP-02 Complete report generation for SLD, Control, Protection and Studies.
-- [ ] REP-03 Complete comparison, diagnostics, provenance and revision/evidence traceability in reports.
-- [ ] REP-04 Complete report export, archive linkage and reproducibility.
+- [ ] REP-03 Complete comparison, diagnostics, provenance and revision/evidence traceability in reports. **PARTIAL — SOURCE (LIB-05B):** the Execution Catalog and archived comparison detail now expose evidence eligibility/refusal reasons separately from archive integrity, alongside project, activation and source-revision provenance. Full cross-discipline comparison/report diagnostics and end-to-end acceptance remain open.
+- [ ] REP-04 Complete report export, archive linkage and reproducibility. **PARTIAL — SOURCE (LIB-05B):** the unified Execution Catalog now exports one selected live or archived execution through the existing Application-backed JSON/CSV handler; archived CSV re-resolves the exact record through the Application archive boundary. Full discipline report packages, export reproducibility and end-to-end acceptance remain open.
 - [ ] INT-01 Complete cross-workspace links: SLD equipment ↔ instrument ↔ Control signal ↔ protection relay ↔ Study case/result.
 - [ ] INT-02 Complete cross-workspace diagnostics navigation and shared selection where identities are valid.
 - [ ] INT-03 Complete common dirty-state, save/reopen, revision, undo/redo and project lifecycle policies.
@@ -1163,6 +1163,29 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - This is a source-ownership correction, not plugin lifecycle acceptance. Fault-injection, dependency ordering, repeated cleanup failure/retry, observer failure and shutdown/unload acceptance remain open.
 
 
+### LIB-05B catalog navigation correction (2026-12-23)
+- The catalog's final column is named **Source Record ID**, not Execution ID. The live source key is the Study Case/result key currently exposed by the Application read model; the archive source key is the unique archive record ID. The catalog does not invent a separate live run ID that the current StudyResult contract does not expose.
+- Double-click navigation now clears only the destination page's presentation filters before locating the exact source record, and clears prior multi-selection before opening a live result. This ensures stale/ineligible results visible in the catalog remain reachable even if the separate Results/Archive page had filters hiding them.
+
+
+### LIB-05B contribution disposition — 2026-12-23
+- Madhuri PR #1945 (`madhuri/lib-05b-reports-20261223`) contains a useful Reports Execution Catalog implementation but is based on an older #1696 head and GitHub reports it non-mergeable. Its six changed files overlap current Reports navigation and result projections. The catalog source was selectively ported and corrected onto the latest #1696 head; do not merge the stale fork branch wholesale. Keep the contributor PR open pending source reconciliation/closure decision; interactive acceptance remains open.
+
+- Catalog selection/export resolution also revalidates active project identity: live results must match both project ID and activation generation; archived records must match the active project ID while retaining historical generation provenance. A stale catalog row refreshes rather than opening/exporting a foreign-project record.
+
+
+### 2026-12-23 — shared editor identity and alias routing reconciliation
+- Corrected `ui/control/control_surface_host.py` so one canonical editor-alias table resolves SLD, Control, Protection, Study/Reports and Library/Libraries identifiers for activation, region visibility reads/writes/toggles, region-widget injection and required-region validation.
+- Before this correction, activation accepted the `reports` alias but the region APIs did not, while each operation maintained its own duplicated mapping. Reports remains a presentation/navigation alias of the Study editor; no second Study/Reports editor, Study Case store or result identity authority is introduced.
+- This is a source-level integration correction. It does not close SH-10 or establish complete workbench acceptance. Cross-workspace region operations, persisted layout behavior and GUI focus/keyboard acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-23 — workspace preference persistence inventory correction
+- Re-audited ui/workspace/workspace_preference_store.py, workspace_controller.py, workspace_realizer.py and main.py. Per-workspace QSettings persistence for region visibility and splitter sizes is already wired into the composition root; the prior Workbench Facility Register label WB-009 NOT IMPLEMENTED was stale.
+- WB-009 is now recorded as PARTIALLY IMPLEMENTED; interactive persistence/restore, cross-window sizing and reset acceptance remain outstanding. No new preference authority or project-package data was introduced.
+- SH-10 accessibility remains partial. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
 ### 2026-12-23 — shared editor identity and alias routing reconciliation
 - Corrected `ui/control/control_surface_host.py` so one canonical editor-alias table resolves SLD, Control, Protection, Study/Reports and Library/Libraries identifiers for activation, region visibility reads/writes/toggles, region-widget injection and required-region validation.
 - Before this correction, activation accepted the `reports` alias but the region APIs did not, while each operation maintained its own duplicated mapping. Reports remains a presentation/navigation alias of the Study editor; no second Study/Reports editor, Study Case store or result identity authority is introduced.
@@ -1179,3 +1202,5 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Corrected the shared ControlSurfaceHost region visibility route. SLD and Libraries use their editor-owned visibility methods; Control, Protection and Study now use the same host-level fallback over their canonical Region widgets, with structural-region guards and workspace_preferences_changed emission so WorkspaceController persists user changes immediately.
 - LibraryEditor now emits region_visibility_changed for actual user visibility changes and workspace_preferences_changed when its body splitter moves. This brings Libraries into the same live preference-persistence contract as the other editors.
 - Source-only integration correction. Independent splitter behavior, panel visibility, maximize/restore and application-restart restoration still require interactive acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- The catalog search, source/evidence/integrity filters, export action and table now expose accessible names/descriptions. The table is explicitly keyboard-focusable and row activation uses the same navigation path for Enter and pointer activation; Reports navigation focuses the catalog search field. This is source-only SH-10 progress; screen-reader/keyboard-only acceptance remains open.
