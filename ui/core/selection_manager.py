@@ -16,7 +16,9 @@ class SelectionManager(QObject):
     """Own transient UI selection state and project it to graphics.
 
     Selection is UI interaction state. The electrical Core is not involved.
-    ``selection_changed`` is the UI-local observation point for projections.
+    ``selection_state_changed`` is the authoritative domain-aware observation point.
+    ``selection_changed`` remains a flattened compatibility signal and emits only
+    when the flattened identity tuple changes.
     """
 
     selection_changed = Signal(object)
