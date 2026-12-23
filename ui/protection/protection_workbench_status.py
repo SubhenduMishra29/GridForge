@@ -141,6 +141,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._summary.setText(
             f"Located Protection diagnostic target {selection_identity} in project {project_id}."
         )
+        return True
 
     def refresh(self) -> None:
         self._targets.clear()
