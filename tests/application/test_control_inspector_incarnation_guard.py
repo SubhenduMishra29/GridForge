@@ -4,11 +4,12 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.application.commands.control_commands import RemoveControlComponent, UpdateControlComponent
+from core.application.commands.control_commands import (ConnectControlSignals, DisconnectControlSignals, MoveLadderElement, RemoveControlComponent, UpdateControlComponent)
 from core.application.services.control_service import ControlApplicationService
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
 from core.control.logic import LadderProgram
+from core.control.logic.coils import LogicCoil
 
 
 CURRENT_ID = "11111111-1111-4111-8111-111111111111"
@@ -26,6 +27,129 @@ def _service():
     return ControlApplicationService(
         ControlConfiguration(project_id="PROJECT-1", program=program)
     )
+
+
+def _service_with_two_components():
+    program = LadderProgram("control")
+    program.add_rung("R-1")
+    program.add_component(
+        create_control_component("coil", "C-1", {}),
+        rung_id="R-1",
+        component_instance_id=CURRENT_ID,
+    )
+    program.add_component(
+        LogicCoil("C-2"),
+        rung_id="R-1",
+        component_instance_id=STALE_ID,
+    )
+    return ControlApplicationService(
+        ControlConfiguration(project_id="PROJECT-1", program=program)
+    )
+
+
+def test_move_ladder_element_command_requires_expected_incarnation():
+    with pytest.raises(TypeError, match="component_instance_id"):
+        MoveLadderElement(component_id="C-1", rung_id="R-1", position=1)
+
+
+def test_application_rejects_move_without_expected_incarnation():
+    service = _service()
+
+    with pytest.raises(ValueError, match="requires the expected incarnation identity"):
+        service.move_element(
+            Mock(), component_id="C-1", rung_id="R-1", position=1,
+        )
+
+
+def test_application_rejects_move_for_replaced_incarnation():
+    service = _service()
+
+    with pytest.raises(ValueError, match="Stale Control component reference"):
+        service.move_element(
+            Mock(), component_id="C-1", rung_id="R-1", position=1,
+            component_instance_id=STALE_ID,
+        )
+
+
+def test_connect_control_signals_command_requires_both_endpoint_incarnations():
+    with pytest.raises(TypeError, match="source_component_instance_id"):
+        ConnectControlSignals(
+            source_component="C-1", source_output="OUT",
+            target_component="C-2", target_input="IN",
+            target_component_instance_id=STALE_ID,
+        )
+
+
+def test_disconnect_control_signals_command_requires_both_endpoint_incarnations():
+    with pytest.raises(TypeError, match="target_component_instance_id"):
+        DisconnectControlSignals(
+            source_component="C-1", source_output="OUT",
+            target_component="C-2", target_input="IN",
+            source_component_instance_id=CURRENT_ID,
+        )
+
+
+def test_application_rejects_signal_connection_without_both_endpoint_incarnations():
+    service = _service_with_two_components()
+
+    with pytest.raises(ValueError, match="requires the expected incarnation identities"):
+        service.connect_signals(
+            Mock(),
+            source_component="C-1", source_output="OUT",
+            target_component="C-2", target_input="IN",
+            source_component_instance_id=CURRENT_ID,
+        )
+
+
+def test_application_rejects_signal_connection_from_replaced_endpoint():
+    service = _service_with_two_components()
+
+    with pytest.raises(ValueError, match="Stale Control connection"):
+        service.connect_signals(
+            Mock(),
+            source_component="C-1", source_output="OUT",
+            target_component="C-2", target_input="IN",
+            source_component_instance_id=STALE_ID,
+            target_component_instance_id=STALE_ID,
+        )
+
+
+def test_application_rejects_signal_disconnection_without_both_endpoint_incarnations():
+    service = _service_with_two_components()
+    service.connect_signals(
+        Mock(),
+        source_component="C-1", source_output="OUT",
+        target_component="C-2", target_input="IN",
+        source_component_instance_id=CURRENT_ID,
+        target_component_instance_id=STALE_ID,
+    )
+
+    with pytest.raises(ValueError, match="requires the expected incarnation identities"):
+        service.disconnect_signals(
+            Mock(),
+            source_component="C-1", source_output="OUT",
+            target_component="C-2", target_input="IN",
+        )
+
+
+def test_application_rejects_signal_disconnection_for_replaced_endpoint():
+    service = _service_with_two_components()
+    service.connect_signals(
+        Mock(),
+        source_component="C-1", source_output="OUT",
+        target_component="C-2", target_input="IN",
+        source_component_instance_id=CURRENT_ID,
+        target_component_instance_id=STALE_ID,
+    )
+
+    with pytest.raises(ValueError, match="Stale Control connection"):
+        service.disconnect_signals(
+            Mock(),
+            source_component="C-1", source_output="OUT",
+            target_component="C-2", target_input="IN",
+            source_component_instance_id=STALE_ID,
+            target_component_instance_id=STALE_ID,
+        )
 
 
 def test_update_control_component_command_carries_expected_incarnation():
