@@ -516,6 +516,9 @@ def build_sld_document_report(
     network_elements: Mapping[str, Any],
     validation: ValidationResult | None,
     diagnostics: tuple[str, ...] = (),
+    network_available: bool = True,
+    network_diagnostics: tuple[str, ...] = (),
+    collection_member: bool = True,
 ) -> EngineeringReportDocument:
     """Build one SLD document report without treating presentation as Core authority."""
     if not isinstance(source_revision, ProjectRevision):
@@ -596,6 +599,7 @@ def build_sld_document_report(
 
     validation_diagnostics = tuple(diagnostics)
     validation_records: tuple[Mapping[str, Any], ...] = ()
+    validation_summary_record: Mapping[str, Any] | None = None
     validation_status = "unavailable"
     if validation is not None:
         if (
@@ -616,6 +620,18 @@ def build_sld_document_report(
                 "element_type": issue.element_type,
                 "document_id": issue.document_id,
             } for issue in scoped_issues)
+            scoped_errors = sum(issue.severity.value == "error" for issue in scoped_issues)
+            scoped_warnings = sum(issue.severity.value == "warning" for issue in scoped_issues)
+            scoped_infos = sum(issue.severity.value == "info" for issue in scoped_issues)
+            validation_summary_record = {
+                "valid": scoped_errors == 0,
+                "errors": scoped_errors,
+                "warnings": scoped_warnings,
+                "infos": scoped_infos,
+                "authoritative": validation.authoritative,
+                "model_revision": validation.model_revision,
+                "topology_revision": validation.topology_revision,
+            }
             validation_status = "available"
         else:
             validation_diagnostics += (
@@ -638,6 +654,7 @@ def build_sld_document_report(
         "model_revision": source_revision.model_revision,
         "topology_revision": source_revision.topology_revision,
         "presentation_revision": source_revision.presentation_revision,
+        "project_collection_member": collection_member,
     }
 
     sections = (
@@ -650,10 +667,10 @@ def build_sld_document_report(
         ReportSection(
             section_id="equipment_nodes",
             title="SLD equipment-node inventory",
-            status="available" if node_records and network_elements else (
+            status="available" if node_records and network_available else (
                 "partial" if node_records else "empty"
             ),
-            diagnostics=tuple(diagnostics) if not network_elements else (),
+            diagnostics=tuple(network_diagnostics),
             records=tuple(node_records),
         ),
         ReportSection(
@@ -680,15 +697,8 @@ def build_sld_document_report(
             status=validation_status,
             diagnostics=validation_diagnostics,
             records=(
-                ({
-                    "valid": validation.valid,
-                    "errors": validation.summary.errors,
-                    "warnings": validation.summary.warnings,
-                    "infos": validation.summary.infos,
-                    "model_revision": validation.model_revision,
-                    "topology_revision": validation.topology_revision,
-                }, *validation_records)
-                if validation_status == "available"
+                (validation_summary_record, *validation_records)
+                if validation_status == "available" and validation_summary_record is not None
                 else ()
             ),
         ),
