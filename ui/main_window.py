@@ -54,6 +54,7 @@ from typing import Any
 from ui.core.qt import (
     QAction,
     QActionGroup,
+    QKeySequence,
     QDockWidget,
     QLabel,
     QMainWindow,
@@ -165,6 +166,9 @@ class MainWindow(QMainWindow):
 
         toolbar = QToolBar("Engineering Workspaces", self)
         toolbar.setObjectName("GridForgeEngineeringNavigation")
+        toolbar.setAccessibleName("Engineering workspace navigation")
+        toolbar.setAccessibleDescription("Use Tab to move between workspaces; Alt+1 through Alt+7 activates the corresponding navigation entry.")
+        toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
@@ -172,11 +176,14 @@ class MainWindow(QMainWindow):
         group.setExclusive(True)
         actions: dict[str, QAction] = {}
         self._workspace_activation_handler = activate_workspace
-        for workspace_id, label in normalized:
+        for navigation_index, (workspace_id, label) in enumerate(normalized, start=1):
             action = QAction(label, self)
             action.setObjectName(f"GridForgeWorkspace_{workspace_id}")
             action.setCheckable(True)
-            action.setToolTip(f"Open the {label} workspace")
+            action.setToolTip(f"Open the {label} workspace (Alt+{navigation_index})")
+            action.setStatusTip(f"Open the {label} workspace with Alt+{navigation_index}")
+            action.setShortcut(QKeySequence(f"Alt+{navigation_index}"))
+            action.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
             action.triggered.connect(
                 lambda _checked=False, selected_id=workspace_id: self._activate_workspace_from_navigation(selected_id)
             )
