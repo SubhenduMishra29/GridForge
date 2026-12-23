@@ -460,3 +460,12 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Reconciled the legacy `ui/tools/control_tools.py` adapters so their move, connect, disconnect and delete methods explicitly require and forward the UUIDs now required by their command contracts. No in-repository construction/call sites for these legacy adapter classes were found beyond their definitions.
 - Updated direct Application service contract/lifecycle regressions for explicit identities, missing IDs and stale endpoint/move identities.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); full duplicate/fork, persistence, undo/redo and project-lifecycle acceptance remains outstanding.
+
+
+### CTL-06 — require incarnation identity for explicit execution-dependency mutations (2026-12-23)
+- `AddLogicDependency` and `RemoveLogicDependency` now require UUIDs for both source and target component incarnations and normalize them into immutable command payloads.
+- `ControlApplicationService.add_dependency()` and `remove_dependency()` reject missing endpoint identities and compare both UUIDs with the current LogicEngine component incarnations before mutating the explicit dependency graph.
+- Undo payloads preserve the exact dependency endpoint incarnations. The legacy `ControlDependencyTool` adapter now requires and forwards both IDs.
+- The repository contains no additional construction/call sites for this legacy adapter beyond its class definition. Configuration restoration remains a distinct reconstruction path; it intentionally resolves identities for the newly reconstructed component instances rather than replaying a stale UI command.
+- Added command-construction and direct Application service regressions for missing and stale endpoint identities and successful add/remove lifecycle.
+- Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
