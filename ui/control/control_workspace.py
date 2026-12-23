@@ -120,7 +120,7 @@ class ControlWorkspace(QWidget):
 
     workspace_id = "control"
 
-    def __init__(self, *, application: Any, controller: Any = None, selection_manager: SelectionManager | None = None, parent: QWidget | None = None) -> None:
+    def __init__(self, *, application: Any, controller: Any = None, selection_manager: SelectionManager | None = None, parent: QWidget | None = None, auto_bind_selection: bool = True) -> None:
         super().__init__(parent)
         if application is None:
             raise ValueError("application is required.")
@@ -133,6 +133,9 @@ class ControlWorkspace(QWidget):
         if selection_manager is None:
             raise ValueError("ControlWorkspace requires the canonical SelectionManager.")
         self._selection_manager = selection_manager
+        self._selection_bound = False
+        if not isinstance(auto_bind_selection, bool):
+            raise TypeError("auto_bind_selection must be bool.")
         self._canvas = ControlCanvas()
         self._explorer = ControlExplorer(parent=self)
         self._explorer.selection_requested.connect(self._on_explorer_selection_requested)
@@ -347,7 +350,17 @@ class ControlWorkspace(QWidget):
         # registry metadata and activation, not a second tool-presentation widget.
 
         self.refresh()
+        if auto_bind_selection:
+            self.bind_selection_manager()
+
+    def bind_selection_manager(self) -> None:
+        """Bind the shared SelectionManager after the composition root records ownership."""
+        if self._disposed:
+            raise RuntimeError("A disposed ControlWorkspace cannot bind selection.")
+        if self._selection_bound:
+            return
         self._selection_manager.selection_state_changed.connect(self._on_canonical_selection)
+        self._selection_bound = True
 
     @property
     def update_coordinator(self) -> ControlUpdateCoordinator:
