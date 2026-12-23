@@ -33,6 +33,25 @@ from ui.workspace.engineering_workspace_tabs import MapWorkspaceView, ReportsWor
 class ControlSurfaceHost(QWidget):
     """Compatibility facade whose actual composition is the canonical editor host."""
 
+    # One canonical alias table is shared by activation and every region API.
+    # Reports is a navigation/presentation alias of the Study editor; it must
+    # not create a second owner for Study Cases or immutable result projections.
+    _EDITOR_ID_ALIASES = {
+        "sld": "sld-editor",
+        "control": "control-editor",
+        "protection": "protection-editor",
+        "study": "study-editor",
+        "reports": "study-editor",
+        "library": "library-editor",
+        "libraries": "library-editor",
+    }
+
+    @classmethod
+    def _canonical_editor_id(cls, editor_type: str) -> str:
+        if not isinstance(editor_type, str) or not editor_type.strip():
+            raise TypeError("editor_type must be a non-empty string.")
+        return cls._EDITOR_ID_ALIASES.get(editor_type, editor_type)
+
     region_visibility_changed = Signal(str, str, bool)
 
     def __init__(
@@ -400,16 +419,7 @@ class ControlSurfaceHost(QWidget):
         region_id: str | None = None,
         context: Any | None = None,
     ) -> None:
-        aliases = {
-            "sld": "sld-editor",
-            "control": "control-editor",
-            "protection": "protection-editor",
-            "study": "study-editor",
-            "library": "library-editor",
-            "libraries": "library-editor",
-            "reports": "study-editor",
-        }
-        canonical_id = aliases.get(surface_id, surface_id)
+        canonical_id = self._canonical_editor_id(surface_id)
         self._host.activate(canonical_id, area=area, region_id=region_id, context=context)
         if canonical_id == "topology":
             widget = self._host.widget("topology")
@@ -446,14 +456,7 @@ class ControlSurfaceHost(QWidget):
         self._host.set_editor_context(context)
 
     def set_region_visible(self, editor_type: str, region_id: str, visible: bool) -> None:
-        editor_id = {
-            "sld": "sld-editor",
-            "control": "control-editor",
-            "protection": "protection-editor",
-            "study": "study-editor",
-            "library": "library-editor",
-            "libraries": "library-editor",
-        }.get(editor_type, editor_type)
+        editor_id = self._canonical_editor_id(editor_type)
         editor = self._host.widget(editor_id)
         if editor is None:
             raise KeyError(f"Unknown editor type: {editor_type!r}")
@@ -469,14 +472,7 @@ class ControlSurfaceHost(QWidget):
 
     def region_visibility(self, editor_type: str, region_id: str) -> bool | None:
         """Read the owning editor's effective region visibility without adding state."""
-        editor_id = {
-            "sld": "sld-editor",
-            "control": "control-editor",
-            "protection": "protection-editor",
-            "study": "study-editor",
-            "library": "library-editor",
-            "libraries": "library-editor",
-        }.get(editor_type, editor_type)
+        editor_id = self._canonical_editor_id(editor_type)
         editor = self._host.widget(editor_id)
         if editor is None:
             return None
@@ -489,14 +485,7 @@ class ControlSurfaceHost(QWidget):
         return None if widget is None else not widget.isHidden()
 
     def toggle_region(self, editor_type: str, region_id: str) -> bool:
-        editor_id = {
-            "sld": "sld-editor",
-            "control": "control-editor",
-            "protection": "protection-editor",
-            "study": "study-editor",
-            "library": "library-editor",
-            "libraries": "library-editor",
-        }.get(editor_type, editor_type)
+        editor_id = self._canonical_editor_id(editor_type)
         editor = self._host.widget(editor_id)
         if editor is None:
             raise KeyError(f"Unknown editor type: {editor_type!r}")
@@ -566,14 +555,7 @@ class ControlSurfaceHost(QWidget):
         status: QWidget | None = None,
         tool_settings: QWidget | None = None,
     ) -> None:
-        editor_id = {
-            "sld": "sld-editor",
-            "control": "control-editor",
-            "protection": "protection-editor",
-            "study": "study-editor",
-            "library": "library-editor",
-            "libraries": "library-editor",
-        }.get(editor_type, editor_type)
+        editor_id = self._canonical_editor_id(editor_type)
         editor = self._host.widget(editor_id)
         if editor is None:
             raise KeyError(f"Unknown editor type: {editor_type!r}")
@@ -601,14 +583,7 @@ class ControlSurfaceHost(QWidget):
         required_regions: tuple[str, ...],
     ) -> None:
         """Reject a production editor composition that silently mounts empty placeholders."""
-        editor_id = {
-            "sld": "sld-editor",
-            "control": "control-editor",
-            "protection": "protection-editor",
-            "study": "study-editor",
-            "library": "library-editor",
-            "libraries": "library-editor",
-        }.get(editor_type, editor_type)
+        editor_id = self._canonical_editor_id(editor_type)
         editor = self._host.widget(editor_id)
         if editor is None:
             raise KeyError(f"Unknown editor type: {editor_type!r}")
