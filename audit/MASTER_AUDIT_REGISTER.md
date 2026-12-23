@@ -2153,3 +2153,11 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Correction:** `ProtectionWorkspace` now supports `auto_subscribe=False` and an explicit retryable `subscribe()` method. The method acquires child SelectionManager bindings and Application subscriptions only after the workspace has been stored in startup resources. Canonical `main.py` uses deferred acquisition; the existing startup-failure and normal shutdown cleanup paths already own `ProtectionWorkspace.dispose()`.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject partial signal binding, late Application subscription, failed compensation and repeated disposal, and verify startup and normal shutdown ordering. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
+
+## 2026-12-23 — GF-MASTER-0141: Control selection observer partial-construction ownership
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** `ControlWorkspace` connected its canonical shared SelectionManager callback at the end of construction. The composition root stored the workspace in startup cleanup resources only after construction returned. A late signal-binding failure could therefore leave a shared callback without an explicit composition-root owner.
+
+**Correction:** `ControlWorkspace` now supports `auto_bind_selection=False` and an idempotent `bind_selection_manager()` method. Canonical `main.py` constructs the workspace without the external signal binding, stores it in resources, and then binds. The existing startup-failure and normal shutdown queues own `ControlWorkspace.dispose()`, which disconnects the callback as a retryable cleanup step.
+
+**Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject a late signal-binding failure, verify callback release/repeated disposal, and verify startup/normal shutdown ordering. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
