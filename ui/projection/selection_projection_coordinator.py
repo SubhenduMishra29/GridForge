@@ -69,6 +69,7 @@ class SelectionProjectionCoordinator:
         self.properties_panel = properties_panel
         self._disposed = False
         self._batch_projection_active = False
+        self._selection_reconciliation_active = False
         self._refresh_scope = None
         self._refresh_scope_active = False
         self._observed_project_scope: tuple[str, int, str] | None = None
@@ -297,12 +298,13 @@ class SelectionProjectionCoordinator:
             if operation in {"undo", "redo"} and "created_elements" in event.payload:
                 transition_operation = str(operation)
 
-        terminal_selection = tuple(
-            self.selection_manager.get_selected_ids(domain="terminal")
-        )
-        if terminal_selection and transition_operation is not None:
-            terminal_identity = terminal_selection[0]
-            created_elements = event.payload.get("created_elements", ())
+        if transition_operation is not None:
+            # Reconcile all transient selection domains from one snapshot.
+            # Draft equipment identity is translated only in the SLD node,
+            # connection and terminal domains; Control/Protection identities
+            # must never be interpreted as draft equipment IDs.
+            selection_before_transition = self.selection_manager.snapshot_selection()
+            created_elements = tuple(event.payload.get("created_elements", ()))
             core_ids_by_draft_id = {
                 str(item.get("draft_id")): str(item.get("core_id"))
                 for item in created_elements
@@ -318,90 +320,96 @@ class SelectionProjectionCoordinator:
                 for item in created_elements
                 if isinstance(item, Mapping) and item.get("core_id")
             }
-            replacement = None
-            if (
-                isinstance(terminal_identity, tuple)
-                and len(terminal_identity) == 3
-                and terminal_identity[1] in {"DRAFT_TERMINAL", "DRAFT_BUS_ATTACHMENT"}
-                and transition_operation in {"commit", "redo"}
-            ):
-                core_id = core_ids_by_draft_id.get(str(terminal_identity[0]))
-                if core_id is not None:
-                    replacement = (core_id, terminal_identity[2])
-            elif (
-                isinstance(terminal_identity, tuple)
-                and len(terminal_identity) == 2
-                and transition_operation == "undo"
-            ):
-                core_id = str(terminal_identity[0])
-                draft_id = draft_ids_by_core_id.get(core_id)
-                if draft_id is not None and self.application is not None:
-                    draft_snapshot = self.application.read_draft_network()
-                    existing_draft_ids = {
-                        str(item.get("draft_id"))
-                        for item in (draft_snapshot or {}).get("equipment", ())
-                        if isinstance(item, Mapping) and item.get("draft_id")
-                    }
-                    if draft_id in existing_draft_ids:
-                        marker = (
-                            "DRAFT_BUS_ATTACHMENT"
-                            if element_types_by_core_id.get(core_id) == "bus"
-                            else "DRAFT_TERMINAL"
-                        )
-                        replacement = (draft_id, marker, terminal_identity[1])
-            if replacement is not None:
-                self.selection_manager.select_single(
-                    replacement,
-                    domain=getattr(self.selection_manager, "TERMINAL", "terminal"),
-                )
-                terminal_selection = tuple(
-                    self.selection_manager.get_selected_ids(domain="terminal")
-                )
-        if terminal_selection:
-            self._project_selected_terminal(terminal_selection)
-            return
-
-        if transition_operation is not None:
-            # Draft IDs are intentionally distinct from deterministic Core IDs.
-            # Reconcile transient selection across commit, undo and redo using
-            # the identity mapping emitted by the authoritative commit handler.
-            selected_before_transition = tuple(
-                (domain, identity)
-                for domain in (
-                    getattr(self.selection_manager, "NODE", "node"),
-                    getattr(self.selection_manager, "CONNECTION", "connection"),
-                )
-                for identity in self.selection_manager.get_selected_ids(domain=domain)
+            draft_snapshot = (
+                self.application.read_draft_network()
+                if transition_operation == "undo" and self.application is not None
+                else None
             )
-            created_elements = event.payload.get("created_elements", ())
-            core_ids_by_draft_id = {
-                str(item.get("draft_id")): str(item.get("core_id"))
-                for item in created_elements
-                if isinstance(item, Mapping)
-                and item.get("draft_id")
-                and item.get("core_id")
-            }
-            draft_ids_by_core_id = {
-                core_id: draft_id for draft_id, core_id in core_ids_by_draft_id.items()
-            }
-            draft_snapshot = self.application.read_draft_network() if self.application is not None else None
             existing_draft_ids = {
                 str(item.get("draft_id"))
                 for item in (draft_snapshot or {}).get("equipment", ())
-                if item.get("draft_id")
+                if isinstance(item, Mapping) and item.get("draft_id")
             }
-            for domain, selected_id in selected_before_transition:
-                selected_key = str(selected_id)
-                if transition_operation in {"commit", "redo"}:
-                    core_id = core_ids_by_draft_id.get(selected_key)
-                    if core_id is not None:
-                        self.selection_manager.select_single(core_id, domain=domain)
-                        return
-                elif transition_operation == "undo":
-                    draft_id = draft_ids_by_core_id.get(selected_key)
-                    if draft_id is not None and draft_id in existing_draft_ids:
-                        self.selection_manager.select_single(draft_id, domain=domain)
-                        return
+            node_domain = getattr(self.selection_manager, "NODE", "node")
+            connection_domain = getattr(self.selection_manager, "CONNECTION", "connection")
+            terminal_domain = getattr(self.selection_manager, "TERMINAL", "terminal")
+            reconciled_selection = dict(selection_before_transition)
+
+            for domain, selected_values in selection_before_transition.items():
+                translated: list[Any] = []
+                if domain == terminal_domain:
+                    for identity in selected_values:
+                        if (
+                            isinstance(identity, tuple)
+                            and len(identity) == 3
+                            and identity[1] in {"DRAFT_TERMINAL", "DRAFT_BUS_ATTACHMENT"}
+                            and transition_operation in {"commit", "redo"}
+                        ):
+                            core_id = core_ids_by_draft_id.get(str(identity[0]))
+                            translated.append(
+                                (core_id, identity[2]) if core_id is not None else identity
+                            )
+                        elif (
+                            isinstance(identity, tuple)
+                            and len(identity) == 2
+                            and transition_operation == "undo"
+                        ):
+                            core_id = str(identity[0])
+                            draft_id = draft_ids_by_core_id.get(core_id)
+                            if draft_id is not None:
+                                if draft_id in existing_draft_ids:
+                                    marker = (
+                                        "DRAFT_BUS_ATTACHMENT"
+                                        if element_types_by_core_id.get(core_id) == "bus"
+                                        else "DRAFT_TERMINAL"
+                                    )
+                                    translated.append((draft_id, marker, identity[1]))
+                                # A mapped Core terminal whose draft object was
+                                # not restored is stale and is deliberately dropped.
+                            else:
+                                translated.append(identity)
+                        else:
+                            translated.append(identity)
+                elif domain in {node_domain, connection_domain}:
+                    for identity in selected_values:
+                        selected_key = str(identity)
+                        if transition_operation in {"commit", "redo"}:
+                            translated.append(
+                                core_ids_by_draft_id.get(selected_key, identity)
+                            )
+                        elif transition_operation == "undo":
+                            draft_id = draft_ids_by_core_id.get(selected_key)
+                            if draft_id is not None:
+                                if draft_id in existing_draft_ids:
+                                    translated.append(draft_id)
+                                # Do not retain a mapped Core identity when
+                                # undo did not restore its draft owner.
+                            else:
+                                translated.append(identity)
+                else:
+                    # Non-SLD domains are preserved exactly and are never
+                    # remapped through the DraftNetwork equipment table.
+                    translated.extend(selected_values)
+
+                reconciled = tuple(dict.fromkeys(translated))
+                if reconciled != selected_values:
+                    reconciled_selection[domain] = reconciled
+
+            if reconciled_selection != selection_before_transition:
+                self._selection_reconciliation_active = True
+                try:
+                    self.selection_manager.restore_selection(reconciled_selection)
+                finally:
+                    self._selection_reconciliation_active = False
+
+        terminal_selection = tuple(
+            self.selection_manager.get_selected_ids(
+                domain=getattr(self.selection_manager, "TERMINAL", "terminal")
+            )
+        )
+        if terminal_selection:
+            self._project_selected_terminal(terminal_selection)
+            return
 
         selected_ids = self._selected_sld_ids()
         selected_identity_keys = {str(value) for value in selected_ids}
@@ -765,7 +773,7 @@ class SelectionProjectionCoordinator:
 
     def _on_selection_changed(self, selected_ids: Any) -> None:
         del selected_ids
-        if not self._disposed:
+        if not self._disposed and not self._selection_reconciliation_active:
             self.refresh()
 
     def _project_selected_terminal(self, selected_ids: tuple[Any, ...]) -> None:
