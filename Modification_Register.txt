@@ -16008,3 +16008,38 @@ Verification boundary:
   branch. Tests, imports, compilation, CI, startup, Qt runtime and GUI checks
   were not executed. Runtime verification remains deferred.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — route SLD DraftNetwork commit through asynchronous UI completion
+Date: 2026-12-23
+Finding: GF-MASTER-0124
+Branch: panda/reconcile-workspace-teardown-20261223
+
+Correction:
+- The SLD Commit Network UI action now calls Application.commit_draft_network_async()
+  rather than running the synchronous commit operation on the UI thread.
+- A window-owned QTimer polls the Future; the Future result is collected on
+  the Qt thread and passed to Application.complete_async_commit() there.
+- Worker completion alone does not publish semantic events. Failed Futures
+  are surfaced without attempting completion publication; successful results
+  publish through the canonical Application completion boundary.
+- Added an Application regression proving NetworkCommitted is not published
+  when the worker Future completes and is published exactly once after the
+  explicit complete_async_commit() call.
+
+Files:
+- main.py
+- core/application/application.py (existing async Application boundary retained)
+- tests/core/application/test_draft_core_commit_boundary.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.csv
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/MASTER_AUDIT_REGISTER_METADATA.md
+
+Verification boundary:
+- UI/source/test/register changes fetched back from the contribution branch.
+- Tests, imports, compilation, CI, startup, Qt runtime and GUI checks were not
+  executed. Libraries async completion remains open because no current Library
+  workspace/source entry point was established; no speculative module added.
+======================================================================
