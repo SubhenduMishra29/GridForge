@@ -61,12 +61,12 @@ class MotorTelemetryDashboardWidget(QWidget):
             self._subscribed = True
             try:
                 subscribe(StudyCompleted, self._handle_study_completed_event)
-            except Exception as subscribe_error:
+            except BaseException as subscribe_error:
                 try:
                     unsubscribe(StudyCompleted, self._handle_study_completed_event)
-                except Exception as cleanup_error:
-                    self._disposed = True
-                    raise ExceptionGroup(
+                except BaseException as cleanup_error:
+                    # Keep the exact bus/callback ownership for dispose() retry.
+                    raise BaseExceptionGroup(
                         "Motor telemetry subscription failed and rollback remains pending.",
                         [subscribe_error, cleanup_error],
                     ) from subscribe_error
