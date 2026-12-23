@@ -23792,3 +23792,6 @@ Date: 2026-12-23
 
 
 [2026-12-23] SH-10 SLD Element List accessibility — `ui/panels/element_list_panel.py`: added accessible panel/search/empty-state/table names and descriptions, strong focus for search/table, engineering descriptions for table headers, and accessible text/description metadata on result cells including exact equipment/document/project/activation provenance. Existing canonical selection/document activation remains unchanged. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains partial pending remaining surfaces and interactive acceptance.
+
+
+[2026-12-23] SH-10 focus source reconciliation: corrected Control keyboard focus to target the QGraphicsView (ControlCanvas is a QGraphicsScene); removed the obsolete SLD focus-order placeholder; removed an attempted QAction accessibility-description call and retained QWidget toolbar accessibility. Affected files and registers fetched back. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
