@@ -23603,3 +23603,7 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - `StudyService.shutdown()` now remains retryable: a first `wait=False` shutdown still closes submission and requests cooperative cancellation, while a subsequent `wait=True` call delegates to the executor again and joins outstanding workers rather than returning early. Direct `execute()` admission is also rejected after scheduler shutdown; already-reserved submissions may finish their cancellation lifecycle.
 - `StudyProjection.dispose()` now detaches its four panel callbacks (result selection, archive selection, archive comparison, archive search) and clears projection state through individually tracked cleanup steps. Failed steps remain pending for a later disposal retry; `_disposing` blocks further projection refresh during teardown.
 - Source-only correction. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains verification-pending.
+
+### SH-06 follow-up — Study controller cancellation ownership (2026-12-23)
+
+- `StudyCaseController` now assigns a unique per-submission token to each active Study Case scope. Duplicate runs are rejected without overwriting the original cancellation owner; failed submission releases only its own reservation; a late completion callback can remove only the exact run token it created. Cancellation continues to use the project ID and activation generation captured for that execution.
