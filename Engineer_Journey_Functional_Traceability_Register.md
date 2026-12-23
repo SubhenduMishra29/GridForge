@@ -3675,3 +3675,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-10 source reconciliation correction (2026-12-23)
 - ControlCanvas is a QGraphicsScene; keyboard focus and explicit tab traversal target its QGraphicsView instead. Removed a no-op SLD focus placeholder and kept accessible descriptions on QWidget surfaces, not QAction objects.
 - Fetch-back confirms corrected source. Interactive keyboard/screen-reader acceptance remains open.
+
+
+### SH-10 — SLD Equipment Library accessibility
+- `ui/panels/default_panels.py`: named/described the Equipment Library, catalogue search, category filter and keyboard-navigable equipment list; enabled strong focus for all three interactive controls. Each equipment row now exposes its canonical display name, category, equipment type, creation tool and symbol identity to assistive technology, including its activate/drag interaction contract.
+- Existing ToolManager activation and stable equipment-type drag payload remain unchanged. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining surfaces and interactive keyboard-only/screen-reader acceptance.
