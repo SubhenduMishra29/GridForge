@@ -297,6 +297,8 @@ class EquipmentPanelWidget(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("GridForgePanel_equipment")
+        self.setAccessibleName("SLD Equipment Library")
+        self.setAccessibleDescription("Search and filter the canonical equipment catalogue. Activating an equipment type selects its registered creation tool; dragging a row carries only the stable catalogue type.")
         self._equipment_registry: Any | None = None
         self._tool_manager: Any | None = None
         self._definitions: tuple[Any, ...] = ()
@@ -310,8 +312,14 @@ class EquipmentPanelWidget(QWidget):
         self._search = QLineEdit(self)
         self._search.setPlaceholderText("Search components…")
         self._search.setObjectName("EquipmentSearch")
+        self._search.setAccessibleName("Search equipment catalogue")
+        self._search.setAccessibleDescription("Filter available electrical equipment by name, category, equipment type or tool identity.")
+        self._search.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._category_filter = QComboBox(self)
         self._category_filter.setObjectName("EquipmentCategoryFilter")
+        self._category_filter.setAccessibleName("Filter equipment by category")
+        self._category_filter.setAccessibleDescription("Show all equipment categories or restrict the catalogue to one engineering category.")
+        self._category_filter.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._category_filter.addItem("All categories", "")
         self._category_filter.setToolTip("Limit the equipment library to one catalogue category.")
         self._list = EquipmentPaletteListWidget(self)
@@ -321,11 +329,16 @@ class EquipmentPanelWidget(QWidget):
         self._list.setMovement(QListWidget.Movement.Static)
         self._list.setIconSize(QSize(72, 52))
         self._list.setObjectName("EquipmentPalette")
+        self._list.setAccessibleName("Available electrical equipment")
+        self._list.setAccessibleDescription("Keyboard-navigable equipment catalogue. Activate a row to select its canonical creation tool; drag a row to begin placement.")
+        self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._list.setGridSize(QSize(112, 88))
         self._list.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
-        layout.addWidget(QLabel("Equipment Library", self))
+        heading = QLabel("Equipment Library", self)
+        heading.setAccessibleName("Equipment Library heading")
+        layout.addWidget(heading)
         layout.addWidget(self._search)
         layout.addWidget(self._category_filter)
         layout.addWidget(self._list, 1)
@@ -404,6 +417,13 @@ class EquipmentPanelWidget(QWidget):
                 f"Symbol: {definition.symbol_id}"
             )
             item.setData(32, definition.equipment_type)
+            item.setData(Qt.ItemDataRole.AccessibleTextRole, str(definition.display_name))
+            item.setData(
+                Qt.ItemDataRole.AccessibleDescriptionRole,
+                f"Category {definition.category}; equipment type {definition.equipment_type}; "
+                f"creation tool {definition.tool_id}; symbol {definition.symbol_id}. "
+                "Activate to select the canonical creation tool or drag to place a preview.",
+            )
 
     def _filter_equipment(self, _value: Any = None) -> None:
         if self._equipment_registry is not None:
