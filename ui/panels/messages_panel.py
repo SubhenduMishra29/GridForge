@@ -226,7 +226,11 @@ class MessagesPanelWidget(QWidget):
                 else:
                     item_target = (identity, domain)
                 item.setData(Qt.ItemDataRole.UserRole, item_target)
-                item.setToolTip("Open the originating SLD document and focus the affected object.")
+                item.setToolTip(
+                    "Open the originating SLD document and focus the affected object."
+                    if len(item_target) == 5
+                    else "Visible diagnostic only: complete document/project provenance is unavailable."
+                )
             self._list.addItem(item)
         for message in self._events:
             item = QListWidgetItem(message)
@@ -238,7 +242,9 @@ class MessagesPanelWidget(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, (identity, domain))
             item.setData(Qt.ItemDataRole.UserRole + 1, "UNSPECIFIED")
             item.setData(Qt.ItemDataRole.UserRole + 2, "targeted_diagnostic")
-            item.setToolTip("Select and focus the affected SLD object.")
+            item.setToolTip(
+                "Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance."
+            )
             self._list.addItem(item)
 
 
