@@ -2055,3 +2055,19 @@ The current #1696 integration head after these contributions is tracked by the P
 
 **Acceptance boundary:** source integration and fetch-back are not runtime acceptance. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks remain unexecuted.
 
+
+
+## 2026-12-23 — Panda #1970 lifecycle register reconciliation
+
+Panda #1970 was prepared from root `main`, where its proposed GF-MASTER-0123 through GF-MASTER-0126 identifiers were available. The current #1696 integration branch has different established ownership for GF-MASTER-0123 (Control diagnostic navigation), GF-MASTER-0124 (CTL-11 cancellation architecture), and GF-MASTER-0125 (inactive SLD presentation replacement). Those identifiers are retained unchanged.
+
+The four source corrections from Panda #1970 were independently confirmed already present on the current #1696 integration head. No source implementation or regression files are duplicated by this metadata-only reconciliation. The findings are assigned new canonical IDs:
+
+- **GF-MASTER-0126 — CORRECTED — VERIFICATION DEFERRED:** DocumentManager preserves manager-owned dirty reasons across replacement of a stable document identity. Regression source exists; tests not run.
+- **GF-MASTER-0127 — CORRECTED — VERIFICATION DEFERRED:** DraftNetwork commit uses the asynchronous Application API and UI-thread completion boundary. Worker completion alone does not publish semantic events. Regression source exists; tests not run.
+- **GF-MASTER-0128 — CORRECTED — VERIFICATION DEFERRED:** WorkspaceRealizer clears layout/workspace/focus identity in a finally block when editor-host teardown fails. Regression source exists; tests not run.
+- **GF-MASTER-0129 — CORRECTED — VERIFICATION DEFERRED:** EngineeringEditorHost prepares the candidate editor before releasing the outgoing editor; teardown failure invalidates host identity. Regression source exists; tests not run.
+
+**Register integrity:** 128 unique Master IDs, zero duplicates, highest GF-MASTER-0129. GF-MASTER-0122 remains absent and is not backfilled. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
+
+**Verification boundary:** current #1696 source presence was confirmed by static fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 acceptance remains deferred.
