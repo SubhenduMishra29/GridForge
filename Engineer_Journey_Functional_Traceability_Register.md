@@ -3528,6 +3528,12 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Corrected `SelectionProjectionCoordinator._observed_project_scope` to the exact three-part project/generation/document tuple returned by the active-scope resolver.
 
 
+### SH-07 — diagnostic domain isolation (2026-12-23)
+- The Messages/Diagnostics navigation handler now accepts resolved selections only in the SLD NODE, CONNECTION or TERMINAL domains. Control/Protection/unknown domain results fail closed and leave the existing selection unchanged.
+- Successful diagnostic navigation continues through the shared SelectionManager signal and SelectionProjectionCoordinator phase-domain record projection into the Properties Inspector; no parallel Inspector authority is introduced.
+- Source-only correction. No execution or interactive acceptance checks were run.
+
+
 ### REP-02A — Application-owned Control report generation (2026-12-23)
 - Added core/application/report_document.py with a versioned immutable EngineeringReportDocument / ReportSection contract, explicit section availability and diagnostics, detached records, canonical JSON serialization and a Control-cycle report builder.
 - ControlCycleResult retains the input ProjectRevision captured by Application under the execution lock before evaluation/dispatch, plus an optional cycle UUID. The Application assigns the UUID when a cycle completes and exposes build_control_cycle_report() / export_control_cycle_report(); report generation rejects cycles from a different or stale project activation.
