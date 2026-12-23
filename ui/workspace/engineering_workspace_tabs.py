@@ -358,7 +358,7 @@ class ReportsWorkspaceView(QWidget):
         self._catalog_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self._catalog_table.cellDoubleClicked.connect(self._open_catalog_execution)
         catalog_layout.addWidget(self._catalog_table)
-        self._tabs.addTab(self._catalog_page, "Execution Catalog")
+        self._catalog_tab_index = self._tabs.addTab(self._catalog_page, "Execution Catalog")
 
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
@@ -647,8 +647,12 @@ class ReportsWorkspaceView(QWidget):
         # All live, transient and archive reads above must belong to the
         # same project activation before any result inventory is published.
         if self._active_project_scope() != project_scope:
+            self._catalog_table.setRowCount(0)
             return
         self._populate_execution_catalog(results, archive_records, case_names)
+        if self._active_project_scope() != project_scope:
+            self._catalog_table.setRowCount(0)
+            return
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
             tuple((
@@ -1673,6 +1677,10 @@ class ReportsWorkspaceView(QWidget):
         )
         self._update_archive_compare_enabled()
         return False
+
+    def focus_execution_catalog(self) -> None:
+        """Focus the unified live/archive execution inventory for Reports navigation."""
+        self._tabs.setCurrentIndex(self._catalog_tab_index)
 
     def focus_result_filters(self) -> None:
         """Focus the existing presentation-only Study Case filter."""
