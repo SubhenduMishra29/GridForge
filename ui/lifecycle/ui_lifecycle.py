@@ -103,13 +103,8 @@ class UILifecycle:
         """Retry teardown in dependency order without disposing later owners early."""
         if self._phase is UILifecyclePhase.CLOSED:
             return self._phase
-        if self._phase is UILifecyclePhase.NEW:
-            self._document_close_pending = False
-            self._workspace_teardown_complete = True
-            self._cleanup_complete = True
-            self._phase = UILifecyclePhase.CLOSED
-            return self._phase
-
+        # Closing a partially bootstrapped shell still releases any
+        # workspace/presentation owners whose callbacks were already composed.
         self._phase = UILifecyclePhase.CLOSING
 
         # A document-close failure must leave its workspace dependencies alive.
