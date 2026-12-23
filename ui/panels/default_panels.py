@@ -72,21 +72,21 @@ class ProjectPanelWidget(QWidget):
             or not callable(getattr(selection_manager, "get_selected_ids", None))
         ):
             raise TypeError("selection_manager must provide select_single() and get_selected_ids().")
-        signal = getattr(selection_manager, "selection_changed", None)
+        signal = getattr(selection_manager, "selection_state_changed", None)
         connect = getattr(signal, "connect", None)
         if not callable(connect):
-            raise TypeError("selection_manager must expose selection_changed.connect().")
+            raise TypeError("selection_manager must expose selection_state_changed.connect().")
         if self._selection_manager is selection_manager:
             return
         self.unbind_selection_manager()
         connect(self._on_canonical_selection)
         self._selection_manager = selection_manager
-        self._on_canonical_selection(selection_manager.get_selected_ids())
+        self._on_canonical_selection(selection_manager.snapshot_selection())
 
     def unbind_selection_manager(self) -> None:
         """Detach the Project Explorer from a replaced/disposed selection authority."""
         manager = self._selection_manager
-        signal = getattr(manager, "selection_changed", None) if manager is not None else None
+        signal = getattr(manager, "selection_state_changed", None) if manager is not None else None
         disconnect = getattr(signal, "disconnect", None)
         if callable(disconnect):
             try:
@@ -133,10 +133,15 @@ class ProjectPanelWidget(QWidget):
         # the Canvas/Inspector selection authority.
         getter = getattr(self._selection_manager, "get_selected_ids", None)
         if callable(getter):
-            self._on_canonical_selection(getter())
+            self._on_canonical_selection(None)
 
     def _on_canonical_selection(self, ids: object) -> None:
-        selected = {str(value) for value in (ids or ())}
+        del ids
+        manager = self._selection_manager
+        selected = (
+            {str(value) for value in manager.get_selected_ids(domain=getattr(manager, "NODE", "node"))}
+            if manager is not None else set()
+        )
         self._updating_selection = True
         try:
             self._tree.clearSelection()
@@ -639,10 +644,10 @@ class PropertiesPanelWidget(QWidget):
             or not callable(getattr(selection_manager, "get_selected_ids", None))
         ):
             raise TypeError("selection_manager must be the canonical selection manager.")
-        signal = getattr(selection_manager, "selection_changed", None)
+        signal = getattr(selection_manager, "selection_state_changed", None)
         connect = getattr(signal, "connect", None)
         if not callable(connect):
-            raise TypeError("selection_manager must expose selection_changed.connect().")
+            raise TypeError("selection_manager must expose selection_state_changed.connect().")
         if self._sld_controller is controller and self._sld_selection_manager is selection_manager:
             self._refresh_sld_annotation_controls()
             return
@@ -650,9 +655,7 @@ class PropertiesPanelWidget(QWidget):
         connect(self._on_sld_selection_changed)
         self._sld_controller = controller
         self._sld_selection_manager = selection_manager
-        self._sld_selection_ids = tuple(
-            str(value) for value in selection_manager.get_selected_ids()
-        )
+        self._sld_selection_ids = self._read_sld_selection_ids()
         self._refresh_sld_annotation_controls()
 
     def _activate_terminal_wire_reconnect(self, connection_id: str) -> None:
@@ -920,7 +923,7 @@ class PropertiesPanelWidget(QWidget):
     def unbind_sld_annotation_runtime(self) -> None:
         """Disconnect the selection observer before Canvas composition teardown."""
         manager = self._sld_selection_manager
-        signal = getattr(manager, "selection_changed", None) if manager is not None else None
+        signal = getattr(manager, "selection_state_changed", None) if manager is not None else None
         disconnect = getattr(signal, "disconnect", None)
         if callable(disconnect):
             try:
@@ -938,8 +941,18 @@ class PropertiesPanelWidget(QWidget):
         self._last_commit_diagnostics = ()
         self._refresh_sld_annotation_controls()
 
-    def _on_sld_selection_changed(self, ids: Any) -> None:
-        self._sld_selection_ids = tuple(str(value) for value in (ids or ()))
+    def _read_sld_selection_ids(self) -> tuple[str, ...]:
+        manager = self._sld_selection_manager
+        if manager is None:
+            return ()
+        return tuple(
+            str(value)
+            for domain in (manager.NODE, manager.CONNECTION, manager.TERMINAL)
+            for value in manager.get_selected_ids(domain=domain)
+        )
+
+    def _on_sld_selection_changed(self, _selection_state: Any) -> None:
+        self._sld_selection_ids = self._read_sld_selection_ids()
         if self._sld_annotations_cleared:
             self.clear_sld_annotation_controls()
             return
