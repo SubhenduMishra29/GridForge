@@ -23892,3 +23892,10 @@ Verification boundary:
 - Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed.
 - SH-12 remains PARTIAL: subscription teardown, stale selection and project-scoped service disposal still require audit and acceptance.
 ======================================================================
+
+[2026-12-23] SH-12 — ordered document close and single-owner workspace teardown — `ui/lifecycle/ui_lifecycle.py`, `main.py`:
+- `UILifecycle.close()` now treats successful document close as a prerequisite for workspace teardown and presentation cleanup. If document close fails, the lifecycle retains that stage as pending, leaves the workspace/presentation intact, and propagates the error so a later close attempt retries the document boundary first.
+- The composition root no longer queues `WorkspaceController.close()` separately when `UILifecycle` is present. `UILifecycle` is the sole owner through its `workspace_teardown` callback; startup-failure cleanup follows the same ownership rule.
+- Added regression source for document-close retry ordering and presentation-cleanup failure retry without repeating completed stages.
+- Recorded as GF-MASTER-0132. SH-12 remains PARTIAL; subscription teardown, stale selection and project-scoped service disposal remain open.
+- Source/register fetch-back only. Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed.
