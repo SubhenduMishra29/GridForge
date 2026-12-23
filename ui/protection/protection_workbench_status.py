@@ -49,6 +49,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._application = application
         self._selection_manager = selection_manager
         self._diagnostic_navigation_router: Any | None = None
+        self._diagnostic_sink: Any | None = None
         self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
         self._summary.setWordWrap(True)
         self._runtime_restore = QLabel("Saved timer state: not refreshed.", self)
@@ -69,6 +70,19 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         layout.addWidget(self._targets)
         layout.addWidget(self._runtime_restore)
         self.refresh()
+
+    def bind_diagnostic_sink(self, sink: Any) -> None:
+        if not callable(sink):
+            raise TypeError("diagnostic sink must be callable.")
+        self._diagnostic_sink = sink
+
+    def navigate_target(self, target: dict[str, Any]) -> bool:
+        """Resolve a Messages mirror through the same Protection target preflight."""
+        if not isinstance(target, dict):
+            return False
+        item = QListWidgetItem(str(target.get("message", "Protection diagnostic")))
+        item.setData(Qt.ItemDataRole.UserRole, target)
+        return self._navigate_diagnostic_local(item)
 
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
         if router is None or not callable(getattr(router, "navigate", None)):
@@ -179,6 +193,8 @@ class ProtectionDiagnosticsPanel(QGroupBox):
 
     def refresh(self) -> None:
         self._targets.clear()
+        if callable(self._diagnostic_sink):
+            self._diagnostic_sink("protection", ())
         scope = _active_project_scope(self._application)
         if scope is None:
             self._summary.setText("No active project. Protection diagnostics are unavailable.")
@@ -377,18 +393,22 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             self._runtime_restore.setText(runtime_text)
             self._summary.setText("\n".join(lines))
             self._targets.clear()
+            routed_entries = []
             for message, target in diagnostic_targets:
+                routed_target = {
+                    **target,
+                    "workspace_id": "protection",
+                    "message": message,
+                    "project_id": scope[0],
+                    "activation_generation": scope[1],
+                }
+                routed_entries.append(routed_target)
                 item = QListWidgetItem(message)
-                item.setData(
-                    Qt.ItemDataRole.UserRole,
-                    {
-                        **target,
-                        "project_id": scope[0],
-                        "activation_generation": scope[1],
-                    },
-                )
+                item.setData(Qt.ItemDataRole.UserRole, routed_target)
                 item.setToolTip("Select this exact relay or Protection function in the Inspector.")
                 self._targets.addItem(item)
+            if callable(self._diagnostic_sink):
+                self._diagnostic_sink("protection", tuple(routed_entries))
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             if _project_scope_is_current(self._application, scope):
                 self._summary.setText(
