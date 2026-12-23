@@ -395,7 +395,7 @@ class ReportsWorkspaceView(QWidget):
             if str(getattr(result, "study_type", "")).strip().lower() == "protection" and value_status is not None:
                 status += f" / STUDY {str(value_status).upper()}"
             case_id = getattr(result, "study_id", None)
-            tooltip = "\\n".join((
+            tooltip = "\n".join((
                 f"Source: LIVE",
                 f"Study Case: {case_id}",
                 f"Project: {getattr(result, 'project_id', 'unknown')}",
@@ -430,7 +430,7 @@ class ReportsWorkspaceView(QWidget):
                 status += f" / STUDY {str(value_status).upper()}"
             case_id = getattr(record, "study_id", None)
             integrity = str(getattr(record, "integrity_status", "unverified")).strip().upper()
-            tooltip = "\\n".join((
+            tooltip = "\n".join((
                 f"Source: ARCHIVE",
                 f"Archive record: {identity}",
                 f"Study Case: {case_id}",
