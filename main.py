@@ -251,6 +251,14 @@ def _shutdown_components(
     cleanup_state: dict[str, object] | None = None,
 ) -> None:
     owner = cleanup_state if cleanup_state is not None else {}
+
+    # UILifecycle owns document close, workspace teardown and editor cleanup.
+    # Complete that dependency-ordered sequence before disposing observers or
+    # workspace services that a failed lifecycle stage may need on retry.
+    # Do not enqueue WorkspaceController.close separately: it is already the
+    # UILifecycle workspace_teardown callback.
+    ui_lifecycle.close()
+
     operations: list[tuple[str, Cleanup]] = [
         ("UIUpdateBoundary.dispose", ui_update_boundary.dispose),
     ]
@@ -259,9 +267,6 @@ def _shutdown_components(
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
         operations.append(("ProtectionWorkspace.dispose", protection_workspace.dispose))
-    operations.append(("UILifecycle.close", ui_lifecycle.close))
-    if not ui_lifecycle.closed:
-        operations.append(("WorkspaceController.close", workspace_controller.close))
     if sld_controller is not None:
         operations.append(("SLDController.dispose", sld_controller.dispose))
     if motor_dynamics_dashboard is not None:
