@@ -199,8 +199,6 @@ class MainWindow(QMainWindow):
         state_label.setAccessibleDescription("Read-only active project identity, revision and persistence status.")
         toolbar.addWidget(state_label)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
-        for action in actions.values():
-            action.setAccessibleDescription(action.statusTip())
         self._workspace_navigation_toolbar = toolbar
         self._workspace_navigation_group = group
         self._workspace_actions = actions
