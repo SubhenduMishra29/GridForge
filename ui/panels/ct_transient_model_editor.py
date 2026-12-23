@@ -9,6 +9,7 @@ from weakref import ref
 
 from core.application.events import CTTransientModelChanged, ProjectClosed, ProjectLoaded
 from core.measurement.ct_saturation import CTExcitationPoint, CTTransientModel
+from ui.projection.projection_state import active_project_document_scope, projection_target_scope
 from ui.core.qt import (
     QFormLayout,
     QGroupBox,
@@ -29,6 +30,7 @@ class CTTransientModelEditor(QGroupBox):
         self.setObjectName("CTTransientModelEditor")
         self._application: Any | None = None
         self._ct_id: str | None = None
+        self._target_scope: tuple[str, int, str] | None = None
         self._model: Any | None = None
         self._event_callback: Any | None = None
         self._lifecycle_callback: Any | None = None
@@ -120,6 +122,7 @@ class CTTransientModelEditor(QGroupBox):
                 candidate = str(getattr(projection, "object_id", "")).strip()
                 target_id = candidate or None
         self._ct_id = target_id
+        self._target_scope = projection_target_scope(projection) if target_id is not None else None
         self.setVisible(target_id is not None)
         self._refresh_model()
 
@@ -178,6 +181,10 @@ class CTTransientModelEditor(QGroupBox):
     def _save_model(self) -> None:
         if self._application is None or self._ct_id is None or self._refreshing:
             return
+        target_id, target_scope = self._ct_id, self._target_scope
+        if target_scope is None or active_project_document_scope(self._application) != target_scope:
+            self._status.setText("CT model edit blocked: selected CT belongs to a stale project activation or SLD document.")
+            return
         try:
             points = []
             for entry in self._curve.text().split(";"):
@@ -195,6 +202,8 @@ class CTTransientModelEditor(QGroupBox):
                 excitation_curve=tuple(points),
                 revision=revision,
             )
+            if self._ct_id != target_id or self._target_scope != target_scope or active_project_document_scope(self._application) != target_scope:
+                raise RuntimeError("CT target changed before the model could be submitted.")
             result = self._application.ct_transient_model_service.configure(model)
             if not getattr(result, "success", False):
                 self._status.setText(getattr(result, "message", None) or "CT model update was rejected.")
@@ -209,8 +218,14 @@ class CTTransientModelEditor(QGroupBox):
     def _remove_model(self) -> None:
         if self._application is None or self._ct_id is None or self._model is None:
             return
+        target_id, target_scope = self._ct_id, self._target_scope
+        if target_scope is None or active_project_document_scope(self._application) != target_scope:
+            self._status.setText("CT model removal blocked: selected CT belongs to a stale project activation or SLD document.")
+            return
         try:
-            result = self._application.ct_transient_model_service.remove(self._ct_id)
+            if self._ct_id != target_id or self._target_scope != target_scope or active_project_document_scope(self._application) != target_scope:
+                raise RuntimeError("CT target changed before model removal.")
+            result = self._application.ct_transient_model_service.remove(target_id)
             if not getattr(result, "success", False):
                 self._status.setText(getattr(result, "message", None) or "CT model removal was rejected.")
                 return
@@ -253,6 +268,7 @@ class CTTransientModelEditor(QGroupBox):
         self._lifecycle_callback = None
         self._application = None
         self._ct_id = None
+        self._target_scope = None
         self._model = None
 
 
