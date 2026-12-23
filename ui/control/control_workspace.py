@@ -301,7 +301,7 @@ class ControlWorkspace(QWidget):
         surface_layout.addWidget(QLabel("Structured execution diagnostics", self._editor_surface), 0)
         surface_layout.addWidget(self._diagnostic_list, 0)
         surface_layout.addWidget(self._locate_diagnostic_button, 0)
-        self._canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        # ControlCanvas is the canonical QGraphicsScene; keyboard focus belongs to its view.
         self._view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._explorer.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._inspector.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
