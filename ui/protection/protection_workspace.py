@@ -1959,7 +1959,7 @@ class ProtectionWorkspace(QWidget):
     )
 
     def __init__(self, *, application: Any, selection_manager: SelectionManager | None = None,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, auto_subscribe: bool = True) -> None:
         super().__init__(parent)
         if application is None:
             raise ValueError("application is required.")
@@ -2067,25 +2067,34 @@ class ProtectionWorkspace(QWidget):
         focus_sequence = (self._explorer_tabs, self._canvas, self._inspector_tabs, self._diagnostics, self._status)
         for previous, current in zip(focus_sequence, focus_sequence[1:]):
             QWidget.setTabOrder(previous, current)
-        # Realize initial read models before establishing external signal and
-        # event-bus subscriptions, so failed construction leaves no retained
-        # workspace callbacks.
+        # Realize initial read models before external observer acquisition.
         self.refresh()
+        if not isinstance(auto_subscribe, bool):
+            raise TypeError("auto_subscribe must be bool.")
+        if auto_subscribe:
+            self.subscribe()
+
+    def subscribe(self) -> None:
+        """Acquire child signal and Application observers after owner registration."""
+        if self._disposed:
+            raise RuntimeError("A disposed ProtectionWorkspace cannot subscribe.")
+        if self._subscriptions:
+            return
         try:
             self._canvas.bind_selection_manager()
             self._explorer.bind_selection_manager()
             self._inspector.bind_selection_manager()
             for event_type in self._EVENT_TYPES:
                 # Track attempted ownership before acquisition so partial
-                # subscribe failures are included in constructor rollback.
+                # subscribe failures are included in retryable disposal.
                 self._subscriptions.append((event_type, self._on_application_event))
-                application.event_bus.subscribe(event_type, self._on_application_event)
+                self._application.event_bus.subscribe(event_type, self._on_application_event)
         except BaseException as exc:
             try:
                 self.dispose()
             except BaseException as cleanup_exc:
                 raise BaseExceptionGroup(
-                    "ProtectionWorkspace initialization and observer rollback failed.",
+                    "ProtectionWorkspace subscription acquisition and rollback failed.",
                     [exc, cleanup_exc],
                 ) from exc
             raise
