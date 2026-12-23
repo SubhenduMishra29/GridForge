@@ -2684,6 +2684,19 @@ def _build_application_impl(
     protection_workspace.bind_diagnostic_navigation_router(diagnostic_navigation_router)
     messages_panel.bind_diagnostic_navigation_router(diagnostic_navigation_router)
     library_messages_panel.bind_diagnostic_navigation_router(diagnostic_navigation_router)
+    def _publish_shared_diagnostics(source: str, entries: object) -> None:
+        messages_panel.set_routed_diagnostics(source, entries)
+        library_messages_panel.set_routed_diagnostics(source, entries)
+
+    control_workspace.bind_diagnostic_sink(_publish_shared_diagnostics)
+    protection_workspace.bind_diagnostic_sink(_publish_shared_diagnostics)
+    for diagnostic_panel in (messages_panel, library_messages_panel):
+        diagnostic_panel.bind_routed_diagnostic_handler(
+            "control", control_workspace.navigate_diagnostic_target
+        )
+        diagnostic_panel.bind_routed_diagnostic_handler(
+            "protection", protection_workspace.navigate_diagnostic_target
+        )
 
     properties_panel.bind_diagnostic_locator(_focus_draft_diagnostic_target)
     messages_panel.bind_diagnostic_navigation(
