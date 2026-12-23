@@ -177,7 +177,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                     or getattr(registry, "activation_generation", None) != generation
                     or descriptor is None
                     or str(getattr(descriptor, "function_code", "")) != function_code
-                    or not current_diagnostics
+                    or target.get("diagnostic") not in current_diagnostics
                 ):
                     self._summary.setText("Protection dependency diagnostic changed or is no longer current; no selection was applied.")
                     return False
@@ -321,6 +321,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                                     "selection_identity": f"{mapped_relays[0]}:element:{element_id}:function",
                                     "element_id": str(element_id),
                                     "function_code": function_code,
+                                    "diagnostic": detail,
                                 },
                             ))
                 registry_diagnostics = tuple(
