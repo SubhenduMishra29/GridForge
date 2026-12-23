@@ -69,6 +69,8 @@ class SelectionProjectionCoordinator:
         self._batch_projection_active = False
         self._refresh_scope = None
         self._refresh_scope_active = False
+        self._observed_project_scope: tuple[str, int] | None = None
+        self._project_scope_initialized = False
 
         signal = getattr(selection_manager, "selection_changed", None)
         if signal is None or not callable(getattr(signal, "connect", None)):
@@ -91,11 +93,15 @@ class SelectionProjectionCoordinator:
         if not callable(getattr(application, "read_draft_network", None)):
             raise TypeError("application must provide read_draft_network().")
         self.application = application
+        self._project_scope_initialized = False
         self.refresh()
 
     def detach_application(self) -> Any:
         application = self.application
         self.application = None
+        self._project_scope_initialized = False
+        self._observed_project_scope = None
+        self._clear_sld_selection()
         self.clear_projection()
         return application
 
@@ -125,38 +131,65 @@ class SelectionProjectionCoordinator:
             lifecycle = application.project_lifecycle
             context = lifecycle.context
             generation = lifecycle.activation_generation
+            project_id = getattr(context, "project_id", None)
             if (
                 lifecycle.state != "ACTIVE"
                 or not lifecycle.has_project
                 or context is None
+                or not isinstance(project_id, str)
+                or not project_id.strip()
                 or isinstance(generation, bool)
                 or not isinstance(generation, int)
                 or generation < 1
             ):
                 return None
-            return str(context.project_id), generation
+            return project_id.strip(), generation
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
+
+    def _clear_sld_selection(self) -> None:
+        """Clear only SLD-owned identities; other discipline domains remain independent."""
+        for domain in (
+            getattr(self.selection_manager, "NODE", "node"),
+            getattr(self.selection_manager, "CONNECTION", "connection"),
+            getattr(self.selection_manager, "TERMINAL", "terminal"),
+        ):
+            self.selection_manager.clear(domain=domain)
 
     def refresh(self, event: ApplicationEvent | None = None) -> None:
         self._ensure_active()
         scope = self._active_project_scope()
-        payload = getattr(event, "payload", {})
-        if scope is not None and hasattr(payload, "get"):
+
+        # SelectionManager is shared across project workspaces but stores
+        # transient IDs, not project-qualified identities. Observe the live
+        # activation independently of event delivery so an old selection can
+        # never be re-resolved against a replacement project's read models.
+        if not self._project_scope_initialized or scope != self._observed_project_scope:
+            self._project_scope_initialized = True
+            self._observed_project_scope = scope
+            self._clear_sld_selection()
+            self.clear_projection()
+            return
+
+        if isinstance(event, ProjectClosed):
+            if scope is not None:
+                return
+        elif event is not None:
+            payload = getattr(event, "payload", None)
+            if scope is None or not isinstance(payload, Mapping):
+                return
             event_project_id = payload.get("project_id")
             event_generation = payload.get("activation_generation")
-            if event_project_id is not None and str(event_project_id) != scope[0]:
+            if (
+                not isinstance(event_project_id, str)
+                or not event_project_id.strip()
+                or event_project_id.strip() != scope[0]
+                or isinstance(event_generation, bool)
+                or not isinstance(event_generation, int)
+                or event_generation != scope[1]
+            ):
                 return
-            if event_generation is not None:
-                if isinstance(event_generation, bool):
-                    return
-                try:
-                    if int(event_generation) != scope[1]:
-                        return
-                except (TypeError, ValueError):
-                    return
-        if isinstance(event, ProjectClosed) and scope is not None:
-            return
+
         previous_scope = self._refresh_scope
         previous_active = self._refresh_scope_active
         self._refresh_scope = scope
@@ -170,14 +203,9 @@ class SelectionProjectionCoordinator:
     def _refresh_for_scope(self, event: ApplicationEvent | None = None) -> None:
         self._ensure_active()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
-            # Project lifecycle invalidates SLD presentation identities only.
-            # Keep transient selections owned by other discipline domains intact.
-            for domain in (
-                getattr(self.selection_manager, "NODE", "node"),
-                getattr(self.selection_manager, "CONNECTION", "connection"),
-                getattr(self.selection_manager, "TERMINAL", "terminal"),
-            ):
-                self.selection_manager.clear(domain=domain)
+            # Project scope changes are already observed and cleared in
+            # refresh(); retain this guard for a duplicate lifecycle delivery.
+            self._clear_sld_selection()
             self.clear_projection()
             return
 
@@ -1581,15 +1609,22 @@ class SelectionProjectionCoordinator:
         ))
 
     def _read_selected_draft(self, object_id: Any) -> Mapping[str, Any] | None:
-        if self.application is None or not isinstance(object_id, str):
+        if self.application is None or not isinstance(object_id, str) or not object_id.strip():
             return None
-        snapshot = self.application.read_draft_network()
-        if not snapshot:
+        try:
+            snapshot = self.application.read_draft_network()
+        except (RuntimeError, TypeError, ValueError):
             return None
-        for item in tuple(snapshot.get("equipment", ())):
-            if str(item.get("draft_id", "")) == object_id:
-                return item
-        return None
+        if not isinstance(snapshot, Mapping):
+            return None
+        matches = tuple(
+            item
+            for item in snapshot.get("equipment", ())
+            if isinstance(item, Mapping)
+            and isinstance(item.get("draft_id"), str)
+            and item["draft_id"] == object_id
+        )
+        return matches[0] if len(matches) == 1 else None
 
     @staticmethod
     def _project_draft(item: Mapping[str, Any]) -> ProjectionState:
@@ -1700,23 +1735,45 @@ class SelectionProjectionCoordinator:
         }
 
     def _read_selected_element(self, object_id: Any) -> Any | None:
-        if self.application is None:
+        if (
+            self.application is None
+            or not isinstance(object_id, str)
+            or not object_id.strip()
+        ):
             return None
-        network = self.application.read_network()
-        for element in getattr(network, "elements", ()):
-            if getattr(element, "object_id", None) == object_id:
-                element_type = getattr(element, "element_type", None)
-                if not element_type:
-                    return None
-                return self.application.read_element(element_type, str(object_id))
+        try:
+            network = self.application.read_network()
+        except (RuntimeError, TypeError, ValueError):
+            return None
+        matches = tuple(
+            element
+            for element in getattr(network, "elements", ())
+            if getattr(element, "object_id", None) == object_id
+        )
+        if len(matches) > 1:
+            # Duplicate object identity is ambiguous; never choose the first
+            # read-model row and accidentally navigate to another asset.
+            return None
+        if matches:
+            element_type = getattr(matches[0], "element_type", None)
+            if not isinstance(element_type, str) or not element_type.strip():
+                return None
+            try:
+                return self.application.read_element(element_type, object_id)
+            except (KeyError, RuntimeError, TypeError, ValueError):
+                return None
 
         try:
             protection = self.application.read_protection()
-        except (RuntimeError, KeyError):
+        except (RuntimeError, KeyError, TypeError, ValueError):
             return None
-        relay = next((item for item in protection.relays if item.object_id == str(object_id)), None)
-        if relay is None:
+        relays = tuple(
+            item for item in protection.relays
+            if getattr(item, "object_id", None) == object_id
+        )
+        if len(relays) != 1:
             return None
+        relay = relays[0]
         return type(
             "_RelayProjectionReadModel",
             (),

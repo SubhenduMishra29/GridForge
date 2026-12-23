@@ -3282,3 +3282,11 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Teardown now attempts every outstanding unsubscribe operation, retains only failed event-type/callback pairs for explicit retry, and aggregates failures without abandoning later releases.
 - The QObject destruction fallback remains non-throwing; explicit owner disposal remains the authoritative retry path. Attempted subscription ownership is recorded before calling the event bus, preserving compensation when a custom bus registers and then raises.
 - This is a narrow source correction on the current #1696 head. No tests were added or executed, and no imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains source-reconciled, not runtime-accepted.
+
+
+### SH-07 follow-up — exact project-scoped selection and Explorer navigation (2026-12-23)
+- `SelectionProjectionCoordinator` now observes the live project ID/activation-generation pair independently of event delivery. On first attachment or any activation change it clears only SLD-owned transient selection domains and the prior Inspector projection, preventing an old unqualified object ID from being re-resolved against a replacement project.
+- Project-owned Application events are accepted only with an exact nonblank string project ID and positive, non-boolean integer activation generation matching the live activation. Missing, malformed, coercible or foreign-project metadata fails closed.
+- Selected draft equipment, Core equipment and Protection relay identities now require exactly one matching read-model record; duplicate IDs are treated as ambiguous and are not projected.
+- Element List and Project Hierarchy now apply strict event provenance and active-project scope checks. Both suppress duplicate/invalid equipment IDs rather than exposing ambiguous clickable rows.
+- **Status: PARTIAL — SOURCE.** This closes identified stale/ambiguous selection paths only. Shared navigation across all Explorer/List/Inspector/SLD/Control/Protection surfaces, document-level selection identity, diagnostic deep links, keyboard navigation and interactive engineer-journey acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
