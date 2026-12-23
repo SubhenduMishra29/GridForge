@@ -3564,3 +3564,6 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 
 [2026-12-23] SH-07 Protection dependency-integrity diagnostic navigation — incomplete Application dependency descriptors now produce visible diagnostic rows in the Protection Diagnostics panel. Rows navigate to the canonical Protection Inspector only when descriptor element identity, function code, unique configuration mapping, relay membership and project activation provenance all agree. Registry-global diagnostics are visible without a guessed target. Source-only; execution and accessibility acceptance remain pending.
+
+
+[2026-12-23] SH-07 Control diagnostic navigation hardening — Control diagnostic rows now support keyboard activation through the same navigation handler as pointer/button activation. Navigation requires the originating ControlCycleResult project activation and runtime generation to remain current, with a second freshness check immediately before canonical Control-domain selection. Unstructured evaluation diagnostics remain readable and non-navigable; no prose-derived target inference is permitted. Source-only; keyboard/screen-reader and interactive acceptance remain pending.
