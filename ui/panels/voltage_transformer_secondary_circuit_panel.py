@@ -624,6 +624,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._carrier_selectors: dict[str, QComboBox] = {}
         self._route_member_selectors: dict[str, QComboBox] = {}
         self._route_feedback: dict[str, QLabel] = {}
+        route_focus_controls: list[QWidget] = []
         form = QFormLayout()
         form.addRow("Existing circuit", self._selector)
         form.addRow("Circuit ID", self._circuit_id)
@@ -654,6 +655,9 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 widget.setAccessibleName(name)
                 widget.setAccessibleDescription(description)
                 widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            route_focus_controls.extend(
+                (carrier_selector, add_carrier, member_selector, move_up, move_down, remove_carrier)
+            )
             add_carrier.clicked.connect(
                 lambda _=False, route_key=key: self._append_route_carrier(route_key)
             )
@@ -749,6 +753,16 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._schematic.on_selection_changed = self._schematic_detail.setText
         self._content.addWidget(self._schematic)
         self._content.addWidget(self._schematic_detail)
+
+        focus_order = (
+            self._selector, self._circuit_id, self._phase, self._state,
+            *route_focus_controls,
+            self._fused_leg,
+            *(self._inputs[key] for key, _label in self._FIELDS[2:]),
+            self._new_button, self._save_button, self._delete_button,
+        )
+        for previous, current in zip(focus_order, focus_order[1:]):
+            QWidget.setTabOrder(previous, current)
         self.hide()
 
     def bind_application(self, application: Any) -> None:
