@@ -101,6 +101,30 @@ from ui.splash_screen import StartupSplash
 Cleanup = Callable[[], None]
 
 
+def _append_owned_subscription_cleanup(
+    operations: list[tuple[str, Cleanup]],
+    resources: dict[str, object],
+) -> None:
+    """Detach composition-root observers before their owners are torn down."""
+    engineering_context = resources.get("engineering_context")
+    toolbar_observer = resources.get("engineering_context_toolbar_observer")
+    action_observer = resources.get("engineering_context_action_observer")
+    if engineering_context is not None:
+        unsubscribe = getattr(engineering_context, "unsubscribe", None)
+        if callable(unsubscribe):
+            if callable(toolbar_observer):
+                operations.append(("EngineeringContextStore.unsubscribe(toolbar)", lambda: unsubscribe(toolbar_observer)))
+            if callable(action_observer):
+                operations.append(("EngineeringContextStore.unsubscribe(actions)", lambda: unsubscribe(action_observer)))
+
+    project_workspace_adapter = resources.get("project_workspace_adapter")
+    workspace_observer = resources.get("project_workspace_observer")
+    if project_workspace_adapter is not None:
+        unsubscribe = getattr(project_workspace_adapter, "unsubscribe", None)
+        if callable(unsubscribe) and callable(workspace_observer):
+            operations.append(("ProjectWorkspaceApplicationAdapter.unsubscribe", lambda: unsubscribe(workspace_observer)))
+
+
 def _run_cleanup_queue(
     owner: dict[str, object],
     *,
@@ -145,6 +169,7 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     ui_update_boundary = resources.get("ui_update_boundary")
     if isinstance(ui_update_boundary, UIUpdateBoundary):
         operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
+    _append_owned_subscription_cleanup(operations, resources)
     for key, workspace_type in (
         ("control_workspace", ControlWorkspace),
         ("protection_workspace", ProtectionWorkspace),
@@ -229,6 +254,7 @@ def _shutdown_components(
     operations: list[tuple[str, Cleanup]] = [
         ("UIUpdateBoundary.dispose", ui_update_boundary.dispose),
     ]
+    _append_owned_subscription_cleanup(operations, owner)
     if control_workspace is not None:
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
@@ -549,9 +575,11 @@ def _build_application_impl(
     workspace_surface_host.set_action_router(action_router)
     engineering_context = EngineeringContextStore()
     resources["engineering_context"] = engineering_context
-    engineering_context.subscribe(
-        lambda _context: window.refresh_contextual_toolbar()
-    )
+    def _refresh_contextual_toolbar(_context: object) -> None:
+        window.refresh_contextual_toolbar()
+
+    resources["engineering_context_toolbar_observer"] = _refresh_contextual_toolbar
+    engineering_context.subscribe(_refresh_contextual_toolbar)
 
     def _editor_context_factory(workspace_id: str, area: object, editor: object, region_id: str) -> object:
         editor_type = str(getattr(editor, "editor_type", "sld"))
@@ -2282,6 +2310,7 @@ def _build_application_impl(
         _publish_workspace_sync_health()
         _run_workspace_sync(change, generation, 0)
 
+    resources["project_workspace_observer"] = handle_project_workspace_changed
     project_workspace_adapter.subscribe(handle_project_workspace_changed)
 
     def _new_sld_document() -> None:
@@ -2333,6 +2362,7 @@ def _build_application_impl(
             if callable(refresh):
                 refresh()
 
+    resources["engineering_context_action_observer"] = _refresh_action_presentations
     engineering_context.subscribe(_refresh_action_presentations)
     workspace_surface_host.region_visibility_changed.connect(
         lambda *_: _refresh_action_presentations(engineering_context.current)
