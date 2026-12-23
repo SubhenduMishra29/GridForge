@@ -520,6 +520,11 @@ class PluginManager:
                     f"Cannot enable plugin {plugin_id!r}; dependency "
                     f"{dependency_id!r} is runtime-disabled."
                 )
+            if self._state_store.require(dependency_id).cleanup_pending:
+                raise RuntimeError(
+                    f"Cannot enable plugin {plugin_id!r}; dependency "
+                    f"{dependency_id!r} has pending failed-initialization cleanup."
+                )
         if self._state_store.require(plugin_id).cleanup_pending:
             raise RuntimeError(f"Plugin {plugin_id!r} has pending cleanup and cannot be enabled.")
         if self._registry.is_enabled(plugin_id):
