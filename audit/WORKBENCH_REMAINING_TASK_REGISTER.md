@@ -1335,3 +1335,15 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - SLD-19 PARTIAL: committed Simple Wire/Junction, in-service CT primary and separate PT/CVT shunt-primary projection; out-of-service CT paths and all supported terminal families remain open.
 - SLD-20 PARTIAL / SAFETY GATE: solver preparation rejects active instrument paths without explicit sequence equivalents and admittance assembly rejects topology-only CT/PT/CVT nodes. Versioned commissioned impedance records, series/shunt stamps and numerical acceptance remain open.
 - SLD-21–23 and SLD interaction/engineer-journey requirements remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; source implementation is not acceptance.
+
+
+### 2026-12-23 — Point C SLD electrical tranche (reconciled onto current #1696 head)
+- Current integration baseline: 1628bba2f4cbd1c4ca77b543db89fcdee997965a (16 upstream commits newer than prior PR #1960 base 1802076c377654eb6d0ed61c07eb0c23fb13356b). Original stale branch preserved; this contribution branch starts at the latest authoritative head.
+- Ported phase-domain Simple Wire/Junction/CT/PT/CVT primary conductor projection, CT P1/P2 stacked-series insertion handling and fail-closed solver preparation for topology-only instrument nodes. Added five source regression modules for conductor identity/continuity, CT insertion and instrument-equivalent safety gating.
+- SLD-14/15 PARTIAL: bounded CT P1/P2 path exists; deterministic multi-instrument feeder lineage, 3+ stacked ordering, complete rollback/history and all endpoint permutations remain open.
+- SLD-16 PARTIAL: explicit PT/CVT primary conductor roles retained; direct multi-role phase/neutral/earth attachment and electrode/return arrangements remain open.
+- SLD-17 SOURCE IMPLEMENTED — UNACCEPTED: separate PT/CVT primary terminal projection and existing Application-backed secondary circuit/wiring authority retained; full commissioning and cross-domain lifecycle acceptance remain open.
+- SLD-18 SOURCE IMPLEMENTED — UNACCEPTED: explicit earth/reference/electrode/return and bond connection kinds with finite impedance and persisted phase-domain records exist; multi-electrode journeys and acceptance remain open.
+- SLD-19 PARTIAL: committed Simple Wire/Junction, in-service CT primary and separate PT/CVT shunt-primary projection; out-of-service CT paths and all supported terminal families remain open.
+- SLD-20 PARTIAL / SAFETY GATE: solver preparation rejects active instrument paths without explicit sequence equivalents and admittance assembly rejects topology-only CT/PT/CVT nodes. Versioned commissioned impedance records, series/shunt stamps and numerical acceptance remain open.
+- SLD-21–23 and SLD interaction/engineer-journey requirements remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; source implementation is not acceptance.
