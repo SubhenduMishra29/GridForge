@@ -3680,3 +3680,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-10 — SLD Equipment Library accessibility
 - `ui/panels/default_panels.py`: named/described the Equipment Library, catalogue search, category filter and keyboard-navigable equipment list; enabled strong focus for all three interactive controls. Each equipment row now exposes its canonical display name, category, equipment type, creation tool and symbol identity to assistive technology, including its activate/drag interaction contract.
 - Existing ToolManager activation and stable equipment-type drag payload remain unchanged. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining surfaces and interactive keyboard-only/screen-reader acceptance.
+
+
+### SH-10 Control Inspector accessibility — source implementation
+
+- `ui/control/control_inspector.py`: added accessible name/description to the Control Inspector, selected-component/configuration/rung/mode status, logic outputs, action targets/actions, action bindings, interlocks, engineering signal sources/inputs/destinations, persisted signal mappings, physical-wiring provenance and navigation status/actions.
+- Added strong keyboard focus to interactive lists and actions. Dynamic enum and text configuration editors now expose parameter-specific names, allowed values or data type, and required/optional status.
+- Existing Application command handlers, canonical Control identities, signal-mapping ownership and SLD wiring navigation remain unchanged.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining surfaces and interactive keyboard-only/screen-reader acceptance.
