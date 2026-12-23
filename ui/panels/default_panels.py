@@ -2817,13 +2817,16 @@ class PropertiesPanelWidget(QWidget):
                 pass
             else:
                 complete = (
-                    getattr(submitted_controller, "complete_network_commit", None)
-                    if submitted_controller is not None else None
+                    getattr(submitted_application, "complete_async_commit", None)
+                    if submitted_application is not None else None
                 )
                 if callable(complete):
                     try:
                         complete(result)
                     except BaseException:
+                        # A stale activation is expected to be rejected by
+                        # Application; complete_async_commit() releases its
+                        # single-flight guard in its own finally block.
                         pass
             if self._commit_network_button is not None:
                 self._commit_network_button.setText("Commit Network")
