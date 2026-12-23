@@ -242,9 +242,9 @@ def test_component_selection_without_active_project_preserves_existing_selection
     assert events == previous_events
 
 def test_control_workspace_ignores_delayed_selection_notification_after_project_switch():
-    old_project_selection = {
-        "control.component": (("component-old", "11111111-1111-4111-8111-111111111111"),)
-    }
+    # A delayed clear emitted by the outgoing project is the dangerous case:
+    # without the snapshot fence it would clear the new project's live selection.
+    old_project_selection = {"control.component": ()}
     current_project_selection = {
         "control.component": (("component-new", "22222222-2222-4222-8222-222222222222"),)
     }
