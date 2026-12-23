@@ -17,6 +17,7 @@ from ui.core.qt import (
     QVBoxLayout, QWidget, Qt,
 )
 from ui.phase_domain.phase_domain_conductor_editor import PhaseDomainConductorEditorSession
+from ui.projection.projection_state import active_project_activation_scope, is_project_activation_current
 
 
 class PhaseDomainConductorPanel(QWidget):
@@ -28,6 +29,8 @@ class PhaseDomainConductorPanel(QWidget):
         super().__init__(parent)
         self.setObjectName("PhaseDomainConductorInspector")
         self._session: PhaseDomainConductorEditorSession | None = None
+        self._application: Any | None = None
+        self._project_scope: tuple[str, int] | None = None
         self._terminal_references: tuple[Any, ...] = ()
         self._editing_node_id: str | None = None
         self._editing_connection_id: str | None = None
@@ -176,10 +179,18 @@ class PhaseDomainConductorPanel(QWidget):
 
     def bind_application(self, application: Any) -> None:
         self._session = PhaseDomainConductorEditorSession(application)
+        self._application = application
+        self._project_scope = active_project_activation_scope(application)
         self.refresh()
+
+    def _require_current_project_scope(self) -> None:
+        if not is_project_activation_current(self._application, self._project_scope):
+            raise RuntimeError("Phase-domain edit blocked: originating project activation is no longer active. Rebind the editor to the current project.")
 
     def clear(self) -> None:
         self._session = None
+        self._application = None
+        self._project_scope = None
         self._editing_node_id = None
         self._editing_connection_id = None
         self._records.clear()
@@ -303,7 +314,9 @@ class PhaseDomainConductorPanel(QWidget):
 
     def create_node(self) -> None:
         try:
+            self._require_current_project_scope()
             node = self._build_node()
+            self._require_current_project_scope()
             result = self._session.commit_node(node)  # type: ignore[union-attr]
             self._node_status.setText(result.message if result.success else f"Creation rejected: {result.message}")
             if result.success:
@@ -318,11 +331,13 @@ class PhaseDomainConductorPanel(QWidget):
         try:
             if self._editing_node_id is None:
                 raise RuntimeError("Load an existing node before saving changes.")
+            self._require_current_project_scope()
             node = self._build_node()
             candidate = self._session.preview_updated_node(node)
             self._node_status.setText(
                 f"Replacement candidate is structurally valid at topology revision {candidate.topology_revision}."
             )
+            self._require_current_project_scope()
             result = self._session.commit_updated_node(node)
             self._node_status.setText(result.message if result.success else f"Update rejected: {result.message}")
             if result.success:
@@ -374,7 +389,9 @@ class PhaseDomainConductorPanel(QWidget):
 
     def create_connection(self) -> None:
         try:
+            self._require_current_project_scope()
             connection = self._build_connection()
+            self._require_current_project_scope()
             result = self._session.commit_connection(connection)  # type: ignore[union-attr]
             self._segment_status.setText(result.message if result.success else f"Creation rejected: {result.message}")
             if result.success:
@@ -390,11 +407,13 @@ class PhaseDomainConductorPanel(QWidget):
         try:
             if self._editing_connection_id is None:
                 raise RuntimeError("Load an existing segment before saving changes.")
+            self._require_current_project_scope()
             connection = self._build_connection()
             candidate = self._session.preview_updated_connection(connection)
             self._segment_status.setText(
                 f"Replacement candidate is structurally valid at topology revision {candidate.topology_revision}."
             )
+            self._require_current_project_scope()
             result = self._session.commit_updated_connection(connection)
             self._segment_status.setText(result.message if result.success else f"Update rejected: {result.message}")
             if result.success:
@@ -594,6 +613,7 @@ class PhaseDomainConductorPanel(QWidget):
         if session is None:
             return
         try:
+            self._require_current_project_scope()
             result = session.remove_selected()
             self._status.setText(result.message if result.success else f"Removal rejected: {result.message}")
             self.refresh()
