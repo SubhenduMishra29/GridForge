@@ -2015,15 +2015,38 @@ class SelectionProjectionCoordinator:
         return attributes
 
     def _set_panel_target(self, state: ProjectionState) -> None:
-        if self._refresh_scope_active and self._active_project_scope() != self._refresh_scope:
+        """Publish an Inspector target qualified by the exact active document scope."""
+        scope = self._active_project_scope()
+        if self._refresh_scope_active and scope != self._refresh_scope:
             return
         panel = self.properties_panel
         if panel is None:
             return
+        if scope is None:
+            self.clear_projection()
+            return
+        supplied_scope = (
+            state.project_id, state.activation_generation, state.document_id
+        )
+        if any(value is not None for value in supplied_scope) and supplied_scope != (
+            scope[0], scope[1], scope[2]
+        ):
+            self.clear_projection()
+            return
+        qualified_state = replace(
+            state,
+            project_id=scope[0],
+            activation_generation=scope[1],
+            document_id=scope[2],
+        )
+        # Recheck immediately before publication; a document/project switch
+        # during read-model projection must not leave a stale Inspector target.
+        if self._active_project_scope() != scope:
+            return
         setter = getattr(panel, "set_target", None)
         if not callable(setter):
             raise TypeError("properties_panel must provide set_target().")
-        setter(state)
+        setter(qualified_state)
 
     @staticmethod
     def _status(attributes: Any) -> str | None:
