@@ -1296,3 +1296,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Hardened `MessagesPanelWidget` so validation/diagnostic locator results may write only to the SLD NODE, CONNECTION or TERMINAL selection domains.
 - A malformed or stale locator result that resolves to Control, Protection or an unknown domain remains visible as a diagnostic but cannot mutate another discipline's selection state.
 - This preserves the existing document/project activation provenance checks and the SelectionProjectionCoordinator → Properties Inspector projection path. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-07 follow-up — Project Explorer document navigation (2026-12-23)
+- Project hierarchy projection now publishes the complete registered document collection with document ID, owning project ID, project activation generation and active-document state.
+- Project Explorer document rows are selectable navigation targets. Activation is delegated to the existing composition-root document activator, which validates project/generation provenance and uses the canonical ProjectWorkspaceApplicationAdapter transaction before changing the active document.
+- Document rows without complete provenance remain non-navigable. Equipment rows continue to use the SLD NODE selection domain; document activation does not create a second selection authority.
+- Source-only integration. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
