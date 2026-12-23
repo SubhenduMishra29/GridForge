@@ -937,13 +937,14 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             if target_kind in {"PT", "CVT"}:
                 target_id = str(getattr(projection, "object_id", "")).strip() or None
         next_kind = target_kind if target_id else None
-        if (target_id, next_kind) != (self._target_id, self._target_kind):
+        next_scope = projection_target_scope(projection) if target_id is not None else None
+        if (target_id, next_kind, next_scope) != (self._target_id, self._target_kind, self._target_scope):
             self._pending_record_identity = None
             self._records = {}
             self._new_record()
         self._target_id = target_id
         self._target_kind = next_kind
-        self._target_scope = projection_target_scope(projection) if target_id is not None else None
+        self._target_scope = next_scope
         self.setVisible(target_id is not None)
         self.setTitle(f"{self._target_kind} Physical Secondary Circuits" if target_id else "PT/CVT Physical Secondary Circuits")
         self._refresh()
