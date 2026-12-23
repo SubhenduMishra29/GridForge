@@ -1547,7 +1547,7 @@ class ControlWorkspace(QWidget):
         """Project only Control-owned identities into the Control presentation."""
         if not isinstance(selection_by_domain, dict):
             return
-        component_ids = tuple(selection_by_domain.get("control.component", ()))
+        component_selections = tuple(selection_by_domain.get("control.component", ()))
         connection_ids = tuple(selection_by_domain.get("control.connection", ()))
         try:
             model = self._application.read_control()
@@ -1556,24 +1556,29 @@ class ControlWorkspace(QWidget):
             return
 
         self._canvas.clear_graphical_selection()
-        if component_ids:
-            component_id = str(component_ids[-1])
+        if component_selections:
+            identity = component_selections[-1]
+            if not isinstance(identity, tuple) or len(identity) != 2:
+                self._clear_canonical_control_selection()
+                return
+            raw_component_id, raw_instance_id = identity
+            if raw_component_id is None or raw_instance_id is None:
+                self._clear_canonical_control_selection()
+                return
+            component_id = str(raw_component_id)
+            component_instance_id = str(raw_instance_id)
             component = next(
                 (item for item in model.components if str(item.component_id) == component_id),
                 None,
             )
-            if component is None:
-                self._interaction._selected_component_id = None
-                self._interaction._selected_component_instance_id = None
-                self._interaction._selected_connection = None
-                self._interaction._selected_connection_instance_ids = None
-                self._interaction._selected_rung_id = None
-                self._on_component_selected(None)
+            if (
+                component is None
+                or str(component.component_instance_id) != component_instance_id
+            ):
+                self._clear_canonical_control_selection()
                 return
             self._interaction._selected_component_id = component_id
-            self._interaction._selected_component_instance_id = str(
-                component.component_instance_id
-            )
+            self._interaction._selected_component_instance_id = component_instance_id
             self._interaction._selected_connection = None
             self._interaction._selected_connection_instance_ids = None
             self._interaction._selected_rung_id = (
@@ -1597,6 +1602,11 @@ class ControlWorkspace(QWidget):
                 self._on_connection_selected(identity)
                 return
 
+        self._clear_canonical_control_selection()
+
+
+    def _clear_canonical_control_selection(self) -> None:
+        """Clear every Control selection identity when shared selection is invalid or empty."""
         self._interaction._selected_component_id = None
         self._interaction._selected_component_instance_id = None
         self._interaction._selected_connection = None
@@ -1663,9 +1673,35 @@ class ControlWorkspace(QWidget):
         try:
             self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError):
-            # Preserve the established shutdown policy for an already-stopped
-            # or unavailable Application scheduler.
-            return
+            # An already-stopped or unavailable scheduler still needs its
+            # completed Application-owned Futures collected below.
+            pass
+
+        if (
+            self._application.control_scheduler_future_pending
+            or self._application.control_manual_cycle_future_pending
+        ):
+            # Disposal is synchronous and must not block the UI waiting for a
+            # cooperative cancellation boundary. Keep this cleanup step
+            # retryable; a later disposal pass will collect the completed Future.
+            raise RuntimeError(
+                "Control execution is still cancelling; retry workspace disposal "
+                "after the Application-owned cycle reaches its completion boundary."
+            )
+
+        for collect in (
+            self._application.collect_manual_control_cycle_future,
+            self._application.collect_control_scheduler_future,
+        ):
+            future = collect()
+            if future is None:
+                continue
+            try:
+                future.result()
+            except BaseException:
+                # The workspace is being disposed: consume the outcome to
+                # release Future ownership, but do not present stale UI feedback.
+                pass
 
     def dispose(self) -> None:
         """Release Control workspace resources and retain failed steps for retry."""
