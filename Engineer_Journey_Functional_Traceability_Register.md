@@ -3524,3 +3524,5 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The composition-root activator checks active project identity and generation before and after workspace activation, then confirms the canonical document adapter activated the exact requested document. SLD target resolution occurs only after those checks succeed.
 - A stale diagnostic from an earlier project activation can no longer activate a same-named/reused document in a replacement project. Non-document targeted diagnostics retain their legacy selection contract.
 - **Status: PARTIAL — SOURCE.** Remaining work is shared project/document-qualified navigation for Explorer, Element List, Inspector, Control and Protection, diagnostic-to-Inspector synchronization, and interactive engineer-journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+- Corrected `SelectionProjectionCoordinator._observed_project_scope` to the exact three-part project/generation/document tuple returned by the active-scope resolver.
