@@ -192,7 +192,7 @@ Rules:
 
 ## Integration-wide reconciliation checkpoint — 2026-12-23
 
-- Current #1696 head at checkpoint: `e4bf046761e825e44247bc9dfec60b48648c7057`. The PR is Open/Draft, has 313 changed paths, is reported two commits behind `main`, and GitHub reports it not mergeable. No merge to `main` is authorized.
+- Current #1696 head after reconciliation: `1b8d8499ab2ec4bbf1c7ab3f93b24dca34d5b993`. The PR remains Open/Draft, has 311 changed paths, GitHub reports it mergeable, and the feature branch now includes main head `a700b8eb8cafc039aa4f492c383262d1cf0e6f9d` as its second parent. This is a main-into-feature reconciliation only; no merge of #1696 into main is authorized.
 - The branch is a broad cross-domain integration baseline. Its source inventory includes SLD/topology/instrumentation, Control execution and lifecycle, Protection settings/runtime, Studies/Results/archive, project persistence, workspace shell, events and projections. The register must distinguish source implementation, cross-layer wiring, persistence/history, and engineer acceptance rather than treating each module or closed feature PR as complete.
 - Shared navigation routes are source-present: Project focuses the SLD Explorer, Libraries activates the canonical Library workspace, and Reports focuses the Study Results view in the canonical Study workspace. The prior register statement that these three destinations were disabled is stale; they remain surface aliases where noted.
 - A Study archive writer/reader mismatch was found and corrected in the schema-v11 tranche: Study Case revision/fingerprint are serialized and now accepted under a strict versioned compatibility rule.
