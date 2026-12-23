@@ -81,7 +81,7 @@ class ProjectPanelWidget(QWidget):
         self.unbind_selection_manager()
         connect(self._on_canonical_selection)
         self._selection_manager = selection_manager
-        self._on_canonical_selection(selection_manager.snapshot_selection())
+        self._on_canonical_selection(None)
 
     def unbind_selection_manager(self) -> None:
         """Detach the Project Explorer from a replaced/disposed selection authority."""
@@ -121,9 +121,8 @@ class ProjectPanelWidget(QWidget):
         object_id = items[0].data(0, 32)
         if isinstance(object_id, str) and object_id.strip():
             # Explorer equipment identities are Core equipment IDs. Store them
-            # in the SLD NODE domain so the canvas resolves the matching
-            # presentation node by equipment_id, while the projection
-            # coordinator still reads the same flattened Core identity.
+            # in the SLD NODE domain so the canvas, Element List, Inspector
+            # and selection projection share one canonical equipment identity.
             node_domain = getattr(self._selection_manager, "NODE", "node")
             self._selection_manager.select_single(object_id, domain=node_domain)
             return
