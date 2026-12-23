@@ -107,7 +107,10 @@ def _run_cleanup_queue(
     key: str,
     operations: list[tuple[str, Cleanup]],
 ) -> list[tuple[str, BaseException]]:
-    """Attempt every pending cleanup and retain only failures for a later pass."""
+    """Attempt pending cleanup once, retaining failures for retry only."""
+    completed_key = f"{key}_completed"
+    if owner.get(completed_key) is True:
+        return []
     pending = owner.get(key)
     if pending is None:
         pending = list(operations)
@@ -130,8 +133,10 @@ def _run_cleanup_queue(
 
     if remaining:
         owner[key] = remaining
+        owner.pop(completed_key, None)
     else:
         owner.pop(key, None)
+        owner[completed_key] = True
     return errors
 
 
