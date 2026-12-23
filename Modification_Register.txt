@@ -15917,3 +15917,35 @@ Verification boundary:
   dependency cases, repeated compensation failures, retry/unload, shutdown
   ordering, and state/event snapshots. Issues #1587 and #1588 remain open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — prepare editor candidates before releasing current editor
+Date: 2026-12-23
+Finding: GF-MASTER-0126
+Branch: panda/reconcile-editor-activation-prepare-20261223
+
+Correction:
+- EngineeringEditorHost.activate() now validates and prepares the candidate
+  editor/context before deactivating the currently active editor or changing
+  the visible stack widget.
+- Invalid context, apply_editor_definition() failure and set_editor_context()
+  failure therefore leave the current editor and host identity intact.
+- If outgoing editor teardown itself fails, the stack and host identity are
+  invalidated rather than advertising a partially released editor as active.
+- Added focused regressions for candidate configuration/context failure,
+  invalid candidate identity and outgoing teardown failure.
+
+Files:
+- ui/editors/common/editor_host.py
+- tests/ui/workspace/test_editor_host_activation.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.csv
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/MASTER_AUDIT_REGISTER_METADATA.md
+
+Verification boundary:
+- Source, regression and register files fetched back from the contribution
+  branch. Tests, imports, compilation, CI, startup, Qt runtime and GUI checks
+  were not executed. Runtime verification remains deferred.
+======================================================================
