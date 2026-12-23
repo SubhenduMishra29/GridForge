@@ -3516,3 +3516,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The composition root activates the workspace owning a single unambiguous selected domain group; SLD activation preserves the selected node when navigation originated in Element List/Explorer. Mixed-domain additive selections fail closed for auto-routing.
 - Instrumentation wiring reverse navigation now passes the owning editor through the selection callback and writes Control targets to `control.component` and Protection targets to `protection.object`. Project Search selects through the SLD NODE domain.
 - Source fetch-back only. SH-07 remains partial pending complete document-qualified cross-workspace navigation and diagnostic-to-Inspector routing; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-07 follow-up — project-activation-qualified diagnostic deep links (2026-12-23)
+- `ValidationProjection` attaches project ID, activation generation and originating document ID to each navigable diagnostic. Targets are not created when the active project scope is unavailable.
+- `MessagesPanelWidget` rejects document-qualified navigation without complete provenance and passes the exact scope to the document activator.
+- The composition-root activator checks active project identity and generation before and after workspace activation, then confirms the canonical document adapter activated the exact requested document. SLD target resolution occurs only after those checks succeed.
+- A stale diagnostic from an earlier project activation can no longer activate a same-named/reused document in a replacement project. Non-document targeted diagnostics retain their legacy selection contract.
+- **Status: PARTIAL — SOURCE.** Remaining work is shared project/document-qualified navigation for Explorer, Element List, Inspector, Control and Protection, diagnostic-to-Inspector synchronization, and interactive engineer-journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
