@@ -10,7 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from math import ceil
-from threading import Lock, get_ident
+from threading import Lock, RLock, get_ident
 from time import perf_counter
 
 from core.application.event_bus import ApplicationEventBus
@@ -54,7 +54,7 @@ class UIUpdateBoundary:
         self._subscribed = False
         self._disposing = False
         self._disposed = False
-        self._lifecycle_lock = Lock()
+        self._lifecycle_lock = RLock()
         self._metrics_lock = Lock()
         self._received_count = 0
         self._delivered_count = 0
