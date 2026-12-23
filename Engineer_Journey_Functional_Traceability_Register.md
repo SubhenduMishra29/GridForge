@@ -3347,7 +3347,7 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 
 ## Follow-on Reports contribution — LIB-05B (2026-12-23)
 
-- Added an Execution Catalog to the existing canonical `ReportsWorkspaceView`; it combines active-project live and archived executions across Study types while preserving source-specific execution identity.
+- Added an Execution Catalog to the existing canonical `ReportsWorkspaceView`; it combines active-project live and archived executions across Study types while preserving source-specific record identity.
 - The catalog presents execution status, live freshness or archived state, archive integrity, engineering evidence eligibility, project ID, source revision and execution identity as separate fields. Eligibility refusal reasons and archive integrity diagnostics remain distinct and are available in provenance tooltips.
 - Double-clicking a catalog row selects the exact live Study Case result or archive record in its existing detail view. The implementation reuses Application read models and comparison/export services; it does not introduce a duplicate result registry or UI-side engineering arithmetic.
 - Live and archive inventory is published only after the active project ID and activation generation remain stable across both reads. No active project clears the catalog.
@@ -3356,3 +3356,5 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Reports engineer entry: the persistent Reports navigation item and `view.reports` action now open the Execution Catalog in the existing Study editor after refreshing Application-owned live/archive read models. Catalog rows double-click into the exact existing live or archive detail projection. This is source-only; navigation, selection and project-switch behavior remain unaccepted pending authorized interactive verification.
 
 - Catalog follow-up: source, evidence-eligibility, archive-integrity and free-text provenance filters are presentation-only. The selected catalog execution can be exported through the existing Application-backed JSON/CSV path; archive CSV re-resolves the exact archive identity before serialization. Selection is cleared when filtered out. These paths remain source-only and unaccepted pending interactive and export-file verification.
+
+- Catalog navigation correction: live identity is the Application's Study Case/result key and archive identity is the archive record ID; the UI labels this as Source Record ID. Double-click clears destination-page filters and prior selection before opening the exact record, avoiding false misses for stale/ineligible results hidden by page-local filters.
