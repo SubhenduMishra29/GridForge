@@ -79,7 +79,6 @@ class ControlToolbar(QWidget):
             group = QVBoxLayout()
             label = QLabel(title, self)
             label.setObjectName("ControlToolbarGroup")
-            label.setAccessibleName("Project History action group")
             label.setAccessibleName(f"{title} action group")
             group.addWidget(label)
             for text, callback, tooltip in actions:
@@ -98,6 +97,7 @@ class ControlToolbar(QWidget):
             group = QVBoxLayout()
             label = QLabel("Project History", self)
             label.setObjectName("ControlToolbarGroup")
+            label.setAccessibleName("Project History action group")
             group.addWidget(label)
             for key, text, callback, tooltip in (
                 ("undo", "Undo Project", on_undo_project, "Undo the latest project-scoped Application command."),
@@ -108,6 +108,9 @@ class ControlToolbar(QWidget):
                 button = QPushButton(text, self)
                 button.setObjectName("ControlToolbarHistoryAction")
                 button.setToolTip(tooltip)
+                button.setAccessibleName(text)
+                button.setAccessibleDescription(tooltip)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                 button.setEnabled(False)
                 button.clicked.connect(lambda _checked=False, callback=callback: callback())
                 group.addWidget(button)
