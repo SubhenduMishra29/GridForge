@@ -270,3 +270,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Three-CT series insertion acceptance now includes Application save and reopen using the canonical ProjectPersistenceService.
 - Added post-reload assertions for project/equipment identity, active replacement wires, SLD projection identities, and CT/wire insertion lineage provenance.
 - Not closed: full P1/P2 endpoint-orientation matrix, exhaustive child-command failure injection, and execution of acceptance checks (not run under source-only instruction).
+
+
+### SLD-14/15 — CT endpoint-orientation preflight matrix (2026-12-23)
+- Added a four-case source regression for existing CT P1/P2 targets at either selected Simple Wire endpoint position.
+- Scope is deliberately limited to exact CT target resolution. It is not end-to-end proof that all four combinations complete insertion, preserve terminal binding, and round-trip through SLD/Core.
+- Exhaustive child-command failure injection and full transaction rollback verification remain open. No tests executed.
