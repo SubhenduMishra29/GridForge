@@ -1090,3 +1090,17 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Master CSV integrity corrected: 124 unique IDs before this update; 125 unique IDs afterward, no duplicates, highest GF-MASTER-0125. Metadata count updated.
 - Source/test fetch-back only; tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run. SH-06 remains PARTIAL.
 
+
+
+## SH-06 — shared event delivery and Library subscription lifecycle closeout (2026-12-23)
+
+**Implementation disposition: SOURCE-RECONCILED — VERIFICATION REQUIRED.** Canonical implementation was completed directly on PR #1696; no Panda branch or contributor availability is required.
+
+- Shared ingress: `UIUpdateBoundary` retains subscription ownership when acquisition rollback fails. `UIProjectionCoordinator` now enters a non-delivering teardown state, releases each projection only after successful disposal, and retains failed projection owners for a later `dispose()` retry. Queued deliveries arriving during teardown are drained without refreshing projections.
+- Library: `LibraryWorkspaceView` records each attempted event subscription before acquisition, compensates partial construction, exposes explicit retryable `dispose()`, retains only failed unsubscriptions, and uses a non-throwing Qt destruction fallback. `LibraryEditor.dispose_editor()` owns that release. The composition-root presentation cleanup unregisters the Library editor before Application shutdown; failed unregistration leaves the editor registered for the existing cleanup retry queue.
+- Remaining direct Application-event consumers reconciled: SLD layer manager, SLDController, ProtectionWorkspace and StatusPlugin now record attempted subscriptions before acquisition so constructor rollback can compensate a late subscribe failure. Their existing disposal paths retain failed unsubscriptions for retry. MotorTelemetryDashboard now has explicit retryable disposal, acquisition rollback, and a composition-root shutdown operation ahead of widget close.
+- Consumer audit: Control, SLD, Protection, Study/Reports, Selection, Validation, Element Explorer, Project Hierarchy and diagnostic projections are routed through the canonical UI projection ingress or their existing project-scoped coordinators. Direct subscribers in CT secondary-channel and PT/CVT wiring editors retain exact callback/application references until unsubscription succeeds. The separate ToolEventBus in tool dispatch remains a distinct UI-tool event domain and is not misrepresented as an ApplicationEventBus consumer.
+- Project activation provenance remains enforced at the consumer boundary for queued Control, Protection, Study, SLD, Status and motor telemetry deliveries; Library inventory refresh reads the currently active Application model rather than applying event payload data as a model snapshot.
+- No duplicate event bus, second projection authority, Core dependency on Qt, or Panda wholesale merge was introduced.
+
+**Acceptance boundary:** authored regression coverage is present in the repository but was not executed in this tranche. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical checks were not run. Live project-switch/close/open, worker-thread queue draining, injected partial-subscription rollback and forced-unsubscribe retry acceptance remain verification gates. SH-06 is source-reconciled, not runtime-accepted; keep PR #1696 Draft/open and do not merge to `main`.
