@@ -109,7 +109,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
     def bind_selection_manager(self) -> None:
         if self._disposed or self._selection_bound:
             return
-        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._selection_manager.selection_state_changed.connect(self._on_canonical_selection)
         self._selection_bound = True
 
     def dispose(self) -> None:
@@ -118,7 +118,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
         self._disposed = True
         if self._selection_bound:
             try:
-                self._selection_manager.selection_changed.disconnect(self._on_canonical_selection)
+                self._selection_manager.selection_state_changed.disconnect(self._on_canonical_selection)
             except (RuntimeError, TypeError):
                 pass
             self._selection_bound = False
@@ -474,13 +474,13 @@ class ProtectionGraphicsSurface(QGraphicsView):
             event.accept()
             return
         if self._interaction.active_tool == "select":
-            self._selection_manager.clear()
+            self._selection_manager.clear(domain=self._selection_manager.PROTECTION)
         super().mousePressEvent(event)
 
     def _on_scene_selection(self) -> None:
         selected = [item for item in self._scene.selectedItems() if isinstance(item, ProtectionGraphicsNode)]
         if selected and self._interaction.active_tool == "select":
-            self._selection_manager.select_single(selected[0].object_id)
+            self._selection_manager.select_single(selected[0].object_id, domain=self._selection_manager.PROTECTION)
 
     def _on_canonical_selection(self, ids: object) -> None:
         selected = {str(value) for value in (ids or ())}
@@ -526,7 +526,7 @@ class ProtectionExplorer(QListWidget):
     def bind_selection_manager(self) -> None:
         if self._disposed or self._selection_bound:
             return
-        self._selection_manager.selection_changed.connect(self._selection_changed_from_manager)
+        self._selection_manager.selection_state_changed.connect(self._selection_changed_from_manager)
         self._selection_bound = True
 
     def dispose(self) -> None:
@@ -535,7 +535,7 @@ class ProtectionExplorer(QListWidget):
         self._disposed = True
         if self._selection_bound:
             try:
-                self._selection_manager.selection_changed.disconnect(self._selection_changed_from_manager)
+                self._selection_manager.selection_state_changed.disconnect(self._selection_changed_from_manager)
             except (RuntimeError, TypeError):
                 pass
             self._selection_bound = False
@@ -543,7 +543,7 @@ class ProtectionExplorer(QListWidget):
     def refresh(self) -> None:
         if self._disposed:
             return
-        selected_ids = {str(value) for value in (self._selection_manager.selected_ids or ())}
+        selected_ids = {str(value) for value in (self._selection_manager.get_selected_ids(domain=self._selection_manager.PROTECTION))}
         self._refreshing = True
         self.blockSignals(True)
         self.clear()
@@ -648,7 +648,7 @@ class ProtectionExplorer(QListWidget):
         item = self.item(row)
         object_id = item.data(self._OBJECT_ID_ROLE) if item is not None else None
         if object_id:
-            self._selection_manager.select_single(str(object_id))
+            self._selection_manager.select_single(str(object_id), domain=self._selection_manager.PROTECTION)
 
     def _selection_changed_from_manager(self, ids: object) -> None:
         selected = {str(value) for value in (ids or ())}
@@ -969,7 +969,7 @@ class ProtectionInspector(QGroupBox):
     def bind_selection_manager(self) -> None:
         if self._selection_bound:
             return
-        self._selection_manager.selection_changed.connect(self._on_selection_changed)
+        self._selection_manager.selection_state_changed.connect(self._on_selection_changed)
         self._selection_bound = True
 
     def _on_selection_changed(self, _ids: Any) -> None:
@@ -989,7 +989,8 @@ class ProtectionInspector(QGroupBox):
             if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.created_element_id:
                 return
             self._selection_manager.select_single(
-                f"{relay_id}:element:{dialog.created_element_id}:function"
+                f"{relay_id}:element:{dialog.created_element_id}:function",
+                domain=self._selection_manager.PROTECTION,
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._editor_status.setText(
@@ -1005,7 +1006,8 @@ class ProtectionInspector(QGroupBox):
         # Select the existing canonical canvas function node; no new selection
         # identity or UI-owned Protection object is introduced.
         self._selection_manager.select_single(
-            f"{self._navigator_relay_id}:element:{element_id}:function"
+            f"{self._navigator_relay_id}:element:{element_id}:function",
+            domain=self._selection_manager.PROTECTION,
         )
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
@@ -1037,7 +1039,7 @@ class ProtectionInspector(QGroupBox):
         self._update_locate_wiring_state()
         if self._selection_bound:
             try:
-                self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
+                self._selection_manager.selection_state_changed.disconnect(self._on_selection_changed)
             except (RuntimeError, TypeError):
                 pass
             self._selection_bound = False
@@ -1435,7 +1437,7 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_status.setText("")
         self._visible_element_ids = ()
         self._update_locate_wiring_state()
-        selected = self._selection_manager.selected_ids
+        selected = self._selection_manager.get_selected_ids(domain=self._selection_manager.PROTECTION)
         if not selected:
             self._label.setText("Select a relay or a specific Protection function element.")
             self._update_locate_wiring_state()
@@ -2218,7 +2220,7 @@ class ProtectionWorkspace(QWidget):
             self._coordination_study.clear_in_progress()
             self._interaction.cancel()
             self._presentation.clear()
-            self._selection_manager.clear()
+            self._selection_manager.clear(domain=self._selection_manager.PROTECTION)
         elif isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
             payload = getattr(event, "payload", {})
             # Study execution is scoped to a project activation. A late event
