@@ -4,7 +4,7 @@
 # ============================================================
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from ui.core.qt import QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
@@ -76,6 +76,18 @@ class ElementListPanelWidget(QWidget):
         self._selection_manager = selection_manager
         signal.connect(self._on_selection_changed)
         self._sync_selection_from_manager()
+
+    def bind_document_activator(
+        self,
+        activator: Callable[[str, str, int], bool],
+    ) -> None:
+        """Bind row navigation to the canonical project/document activation boundary."""
+        if not callable(activator):
+            raise TypeError("document activator must be callable.")
+        self._document_activator = activator
+
+    def unbind_document_activator(self) -> None:
+        self._document_activator = None
 
     def set_rows(self, rows: Iterable[Mapping[str, Any]]) -> None:
         self._rows = tuple(rows)
@@ -166,6 +178,21 @@ class ElementListPanelWidget(QWidget):
                 "id", self._visible_rows[row_index].get("element_id")
             )
             if object_id is not None:
+                row = self._visible_rows[row_index]
+                document_id = row.get("document_id")
+                project_id = row.get("project_id")
+                generation = row.get("activation_generation")
+                activator = self._document_activator
+                if (
+                    activator is None
+                    or not isinstance(document_id, str) or not document_id.strip()
+                    or not isinstance(project_id, str) or not project_id.strip()
+                    or isinstance(generation, bool) or not isinstance(generation, int)
+                    or generation < 1
+                    or activator(document_id, project_id, generation) is not True
+                ):
+                    self._sync_selection_from_manager()
+                    return
                 self._selection_manager.select_single(str(object_id), domain=self._selection_domain)
 
 

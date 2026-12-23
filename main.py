@@ -2745,6 +2745,9 @@ def _build_application_impl(
     bind_project_selection = getattr(project_panel, "bind_selection_manager", None)
     if callable(bind_project_selection):
         bind_project_selection(canvas_composition.selection_manager)
+    bind_project_document_navigation = getattr(project_panel, "bind_document_navigation", None)
+    if callable(bind_project_document_navigation):
+        bind_project_document_navigation(_activate_diagnostic_document)
     def _on_selection_changed(_selection_state: object) -> None:
         # Resolve the owning discipline from canonical selection domains. A
         # non-additive selection belongs to one domain group; mixed-domain
@@ -2884,6 +2887,9 @@ def _build_application_impl(
         synchronize_canvas()
         canvas_composition.view.setFocus()
 
+    bind_element_document_activator = getattr(element_list_panel, "bind_document_activator", None)
+    if callable(bind_element_document_activator):
+        bind_element_document_activator(_activate_diagnostic_document)
     element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(
         panel=messages_panel,
         project_id_provider=lambda: getattr(

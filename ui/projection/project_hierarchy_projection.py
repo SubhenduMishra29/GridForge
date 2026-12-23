@@ -165,11 +165,31 @@ class ProjectHierarchyProjection:
                 or self._active_project_scope() != expected_scope
             ):
                 return None
-        documents = () if document is None else ({
-            "id": str(document.document_id),
-            "name": str(document.name),
-            "type": str(document.document_type),
-        },)
+        # Project Explorer represents the complete registered document
+        # collection, not only the currently active document. Each row carries
+        # the project activation that owns it so a delayed click cannot target
+        # a same-named document in a replacement project.
+        lifecycle_generation = expected_scope[1] if expected_scope is not None else None
+        lifecycle_project_id = expected_scope[0] if expected_scope is not None else None
+        document_items = ()
+        document_manager = getattr(self._adapter, "documents", None)
+        documents_reader = getattr(document_manager, "documents", None)
+        if callable(documents_reader):
+            document_items = tuple(
+                item for item in documents_reader()
+                if isinstance(getattr(item, "document_id", None), str)
+                and getattr(item, "project_id", None) in (None, lifecycle_project_id)
+            )
+        if not document_items and document is not None:
+            document_items = (document,)
+        documents = tuple({
+            "id": str(item.document_id),
+            "name": str(item.name),
+            "type": str(item.document_type),
+            "project_id": lifecycle_project_id,
+            "activation_generation": lifecycle_generation,
+            "active": str(item.document_id) == str(getattr(state, "active_document_id", "")),
+        } for item in document_items)
         network_elements = ()
         if self._application is not None and callable(getattr(self._application, "read_network", None)):
             try:

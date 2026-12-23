@@ -41,7 +41,7 @@ class ElementListProjection:
         self._application = application
         self._panel = panel
         self._disposed = False
-        self._rows: tuple[dict[str, str], ...] = ()
+        self._rows: tuple[dict[str, Any], ...] = ()
         self._observed_project_scope: tuple[str, int] | None = None
         self._project_scope_initialized = False
 
@@ -123,8 +123,23 @@ class ElementListProjection:
                 identity_counts[object_id] = identity_counts.get(object_id, 0) + 1
         # Do not expose duplicate IDs as separate clickable rows: navigation
         # cannot safely disambiguate them using an unqualified object ID.
+        presentation = getattr(self._application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        document_project_id = getattr(presentation, "project_id", None)
+        if (
+            not isinstance(document_id, str) or not document_id.strip()
+            or document_project_id not in (None, project_scope[0])
+        ):
+            self._rows = ()
+            self._panel.set_rows(self._rows)
+            return
         rows = tuple(
-            self._row(element)
+            {
+                **self._row(element),
+                "document_id": document_id,
+                "project_id": project_scope[0],
+                "activation_generation": project_scope[1],
+            }
             for element in elements
             if isinstance(getattr(element, "object_id", None), str)
             and identity_counts.get(getattr(element, "object_id")) == 1
