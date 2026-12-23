@@ -501,8 +501,15 @@ def _build_application_impl(
         comparison_viewport=comparison_viewport,
     )
     resources["canvas_composition"] = canvas_composition
-    control_workspace = ControlWorkspace(application=gridforge_application, controller=controller, selection_manager=canvas_preparation.selection_manager, parent=None)
+    control_workspace = ControlWorkspace(
+        application=gridforge_application,
+        controller=controller,
+        selection_manager=canvas_preparation.selection_manager,
+        parent=None,
+        auto_bind_selection=False,
+    )
     resources["control_workspace"] = control_workspace
+    control_workspace.bind_selection_manager()
     protection_workspace = ProtectionWorkspace(
         application=gridforge_application,
         selection_manager=canvas_preparation.selection_manager,
