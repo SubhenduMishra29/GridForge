@@ -122,6 +122,15 @@ class MessagesPanelWidget(QWidget):
         root.addLayout(filters)
         root.addWidget(self._list)
         root.addWidget(self._count)
+        self._count.setAccessibleDescription(
+            "Number of visible messages after applying the current search, severity, stream and source filters."
+        )
+        for previous, current in zip(
+            (self._search, self._severity_filter, self._stream_filter, self._source_filter),
+            (self._severity_filter, self._stream_filter, self._source_filter, self._list),
+        ):
+            QWidget.setTabOrder(previous, current)
+        QWidget.setTabOrder(self._list, self._count)
 
     def set_messages(self, messages: Iterable[str]) -> None:
         self.set_validation_messages(messages)
@@ -416,8 +425,22 @@ class MessagesPanelWidget(QWidget):
         item.setData(self._ROLE_SOURCE, source)
         item.setData(self._ROLE_OBJECT, object_id)
         item.setData(self._ROLE_CODE, code)
-        if tooltip:
-            item.setToolTip(tooltip)
+        workspace = target.get("workspace_id") if isinstance(target, dict) else None
+        project_id = target.get("project_id") if isinstance(target, dict) else None
+        generation = target.get("activation_generation") if isinstance(target, dict) else None
+        navigation = (
+            f"Workspace: {workspace}; project: {project_id}; activation generation: {generation}."
+            if workspace and project_id and isinstance(generation, int)
+            else "Navigation target is not available or does not carry complete project activation provenance."
+        )
+        description = (
+            f"Stream: {stream}; severity: {severity_override or self._severity_for_message(message)}; "
+            f"source: {source}; object: {object_id or 'not recorded'}; "
+            f"diagnostic code: {code or 'not recorded'}. {navigation}"
+        )
+        item.setData(Qt.ItemDataRole.AccessibleTextRole, message)
+        item.setData(Qt.ItemDataRole.AccessibleDescriptionRole, description)
+        item.setToolTip(f"{tooltip or ''} {description}".strip())
         self._list.addItem(item)
 
     def _refresh_source_filter(self) -> None:
