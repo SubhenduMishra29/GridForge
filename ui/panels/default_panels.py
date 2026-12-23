@@ -582,6 +582,50 @@ class PropertiesPanelWidget(QWidget):
         self._batch_status_label.hide()
         self._batch_table.hide()
         self._batch_apply_button.hide()
+        self._apply_inspector_accessibility()
+
+    def _apply_inspector_accessibility(self) -> None:
+        """Refresh accessible identity for persistent and dynamically rebuilt Inspector controls."""
+        self.setAccessibleName("SLD Properties Inspector")
+        self.setAccessibleDescription("Inspect the selected canonical equipment or connection, review engineering parameters and associations, and submit edits through Application commands.")
+        named = (
+            (self._scroll_area, "Inspector engineering properties", "Scrollable selected-equipment identity, engineering parameters and discipline-specific configuration editors."),
+            (self._validation_label, "Inspector validation and command status", "Reports selection context, engineering validation feedback and Application command outcomes."),
+            (self._commit_diagnostics, "Draft network commit diagnostics", "Select a diagnostic to navigate to the affected equipment, terminal or connection."),
+            (self._apply_button, "Apply Inspector changes or place draft equipment", "Submit selected equipment parameter edits or place the configured draft through the existing Application boundary."),
+            (self._commit_network_button, "Commit draft network", "Validate and commit the current DraftNetwork through the canonical commit workflow."),
+            (self._batch_status_label, "Batch Inspector status", "Explains compatibility and mixed-value state for the selected equipment batch."),
+            (self._batch_table, "Batch engineering parameter editor", "Edit compatible non-topology engineering parameters across the selected equipment rows."),
+            (self._batch_apply_button, "Apply batch engineering changes", "Submit the batch parameter edits through the canonical Application command path."),
+        )
+        for widget, name, description in named:
+            if widget is not None:
+                widget.setAccessibleName(name)
+                widget.setAccessibleDescription(description)
+        for editor, name, description in (
+            (self._transformer_configuration_editor, "Transformer configuration", "Inspect and edit the selected transformer's canonical winding and configuration data."),
+            (self._ct_secondary_channel_editor, "CT secondary measurement channels", "Inspect and edit CT secondary channel configuration through Application commands."),
+            (self._ct_transient_model_editor, "CT transient model", "Inspect and edit the CT secondary transient and saturation model."),
+            (self._voltage_transformer_secondary_circuit_panel, "PT/CVT secondary circuit", "Inspect and edit the voltage instrument secondary circuit and wiring associations."),
+            (self._phase_domain_conductor_panel, "Phase-domain conductor configuration", "Inspect physical conductor identity, connectivity and phase-domain attributes."),
+        ):
+            editor.setAccessibleName(name)
+            editor.setAccessibleDescription(description)
+        interactive_types = (QLineEdit, QComboBox, QCheckBox, QDoubleSpinBox, QPushButton, QListWidget, QTreeWidget, QTableWidget)
+        for widget in self.findChildren(QWidget):
+            if isinstance(widget, interactive_types):
+                widget.setFocusPolicy(Qt.StrongFocus)
+                if widget.accessibleName():
+                    continue
+                label = self._form_layout.labelForField(widget) if self._form_layout is not None else None
+                label_text = label.text().replace("&", "").strip() if label is not None else ""
+                placeholder = widget.placeholderText() if isinstance(widget, QLineEdit) else ""
+                object_name = widget.objectName().replace("_", " ").strip()
+                accessible_name = label_text or placeholder or object_name or widget.toolTip().strip()
+                if accessible_name:
+                    widget.setAccessibleName(accessible_name)
+                if widget.toolTip():
+                    widget.setAccessibleDescription(widget.toolTip())
 
     def _refresh_inspector_tab_order(self) -> None:
         """Keep focus traversal aligned with scroll content and persistent footer."""
@@ -609,6 +653,7 @@ class PropertiesPanelWidget(QWidget):
         collect(self._action_footer.layout())
         for previous, current in zip(ordered, ordered[1:]):
             QWidget.setTabOrder(previous, current)
+        self._apply_inspector_accessibility()
 
     def bind_configuration_runtime(self, application: Any, creation_context: CreationContext | None = None, controller: Any | None = None) -> None:
         if self._application is not None or self._creation_controller is not None or self._configuration_signal_bindings:
@@ -3146,11 +3191,17 @@ class PropertiesPanelWidget(QWidget):
             if value is not None:
                 control.setValue(float(value))
             control.valueChanged.connect(lambda new_value, pid=definition.parameter_id: self._update_creation_value(pid, float(new_value)))
+            control.setAccessibleName(str(definition.display_name or definition.parameter_id))
+            control.setAccessibleDescription(f"Creation parameter {definition.parameter_id}; data type {datatype}; units {getattr(definition, 'unit', None) or 'unspecified'}.")
+            control.setFocusPolicy(Qt.StrongFocus)
             return control
         if datatype in {"bool", "boolean"}:
             control = QCheckBox(self)
             control.setChecked(bool(value))
             control.toggled.connect(lambda new_value, pid=definition.parameter_id: self._update_creation_value(pid, bool(new_value)))
+            control.setAccessibleName(str(definition.display_name or definition.parameter_id))
+            control.setAccessibleDescription(f"Boolean creation parameter {definition.parameter_id}.")
+            control.setFocusPolicy(Qt.StrongFocus)
             return control
         if datatype == "enum":
             control = QComboBox(self)
@@ -3159,10 +3210,16 @@ class PropertiesPanelWidget(QWidget):
             if value is not None and str(value) in choices:
                 control.setCurrentText(str(value))
             control.currentTextChanged.connect(lambda new_value, pid=definition.parameter_id: self._update_creation_value(pid, str(new_value)))
+            control.setAccessibleName(str(definition.display_name or definition.parameter_id))
+            control.setAccessibleDescription(f"Select an allowed value for creation parameter {definition.parameter_id}.")
+            control.setFocusPolicy(Qt.StrongFocus)
             return control
         control = QLineEdit(self)
         control.setText("" if value is None else str(value))
         control.textChanged.connect(lambda new_value, pid=definition.parameter_id: self._update_creation_value(pid, new_value))
+        control.setAccessibleName(str(definition.display_name or definition.parameter_id))
+        control.setAccessibleDescription(f"Creation parameter {definition.parameter_id}; data type {datatype}; { 'required' if definition.required_before_create else 'optional' }.")
+        control.setFocusPolicy(Qt.StrongFocus)
         return control
 
     def _update_creation_value(self, parameter_id: str, value: Any) -> None:
@@ -3212,6 +3269,9 @@ class PropertiesPanelWidget(QWidget):
         if parameter.derived or not parameter.editable:
             control = QLabel(self._display_value(value), self)
             control.setToolTip(tooltip)
+            control.setAccessibleName(str(parameter.display_name or parameter.parameter_id))
+            control.setAccessibleDescription(tooltip)
+            control.setFocusPolicy(Qt.StrongFocus)
             return control
         datatype = str(parameter.datatype).strip().lower()
         if datatype in {"float", "number", "int", "integer"}:
@@ -3250,6 +3310,9 @@ class PropertiesPanelWidget(QWidget):
         control = QLineEdit(self)
         control.setText("" if value is None else str(value))
         control.setToolTip(tooltip)
+        control.setAccessibleName(str(parameter.display_name or parameter.parameter_id))
+        control.setAccessibleDescription(tooltip)
+        control.setFocusPolicy(Qt.StrongFocus)
         return control
 
     @staticmethod
