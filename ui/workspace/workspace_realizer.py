@@ -224,11 +224,15 @@ class WorkspaceRealizer:
 
     def clear_realization(self) -> None:
         deactivate = getattr(self._editor_host, "deactivate", None)
-        if callable(deactivate):
-            deactivate()
-        self._realized_layout = None
-        self._realized_workspace_id = None
-        self._focused_area_id = None
+        try:
+            if callable(deactivate):
+                deactivate()
+        finally:
+            # Host teardown may fail after partially releasing its editor.
+            # Do not keep advertising a realization whose state is unknown.
+            self._realized_layout = None
+            self._realized_workspace_id = None
+            self._focused_area_id = None
 
 
 __all__ = ["DockBinding", "WorkspaceRealizationError", "WorkspaceRealizer"]
