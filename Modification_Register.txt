@@ -23381,7 +23381,7 @@ Branch: fix/plugin-lifecycle-main-reconciliation
 Base: #1696 head b82616546107bd7a7a4fe036b20d1c7d1fcb7d44
 
 - `ui/plugins/plugin_manager.py`: selectively port main-side PR #1938 observer isolation diagnostics and PR #1946 dependency/cleanup semantics.
-- Keep `PluginStateStore.cleanup_pending` as the sole pending-cleanup authority already established on the #1696 branch; do not add main's parallel manager-owned pending set. Add whole-dependency-order cleanup preflight before load/initialize; definition-disabled and dependency-enabled/pending-cleanup checks before enable; active-dependant preflight before disable; retry pending compensation before disable/unload; and sanitized event-sink error reporting while retaining the branch's observer-failure compatibility surface.
+- Intermediate plugin lifecycle reconciliation note, superseded by the following single-owner alignment: the branch initially retained `PluginStateStore.cleanup_pending`, then aligned to main PR #1946 by moving the compensation obligation into `PluginManager._cleanup_pending` and restoring `PluginStateStore` to canonical registered/enabled/initialized runtime facts. The final implementation is in PR #1955.
 - Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Modification_Register.txt.
 - No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft; no issue closed.
 
@@ -23398,3 +23398,16 @@ Base: #1696 head 180daa1d0e8aedf37b8832fd4f35d35860321f03
 - Retained main's definition-enabled guard, transitive dependency enable preflight, active-dependant disable preflight, retry-before-disable/shutdown/unload, pending cleanup preflight before load/initialize, and sanitized event_sink_errors diagnostics.
 - Existing branch regression tests referencing the superseded state-store cleanup flag and event_observer_failures property are explicitly deferred for later test-source reconciliation. No tests were edited or run.
 - Static source review and fetch-back only. No imports, compilation, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Reconcile main ancestry into #1696 feature branch
+Date: 2026-12-23
+Branch: ui-rebuild/engineering-workbench-foundation
+Merge commit: 1b8d8499ab2ec4bbf1c7ab3f93b24dca34d5b993
+Parents: feature head fca94de04a2db0aad5f2010ac6849c7df1717219; main head a700b8eb8cafc039aa4f492c383262d1cf0e6f9d
+
+- Reconciled main-only PR #1938 observer isolation and PR #1946 retryable cleanup/dependency safeguards into the feature branch. Product source `ui/plugins/plugin_manager.py` and `ui/plugins/plugin_state.py` now match the main-side single-owner lifecycle architecture; the divergent state-store cleanup-pending implementation was removed.
+- Created a two-parent merge commit using the reconciled feature tree, with main as the second parent. The feature branch now has zero commits behind main and GitHub reports PR #1696 mergeable.
+- PR #1696 remains Open/Draft. This operation merged main into the feature branch only; it did not merge the feature branch into main. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
