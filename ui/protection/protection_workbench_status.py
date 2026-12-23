@@ -48,6 +48,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             raise TypeError("selection_manager must provide select_single().")
         self._application = application
         self._selection_manager = selection_manager
+        self._diagnostic_navigation_router: Any | None = None
         self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
         self._summary.setWordWrap(True)
         self._runtime_restore = QLabel("Saved timer state: not refreshed.", self)
@@ -67,7 +68,28 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         layout.addWidget(self._runtime_restore)
         self.refresh()
 
+    def bind_diagnostic_navigation_router(self, router: Any) -> None:
+        if router is None or not callable(getattr(router, "navigate", None)):
+            raise TypeError("diagnostic router must provide navigate().")
+        self._diagnostic_navigation_router = router
+
     def _navigate_diagnostic(self, item: Any) -> None:
+        target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        if not isinstance(target, tuple) or len(target) != 4:
+            self._navigate_diagnostic_local(item)
+            return
+        router = self._diagnostic_navigation_router
+        if router is None:
+            self._navigate_diagnostic_local(item)
+            return
+        success, message = router.navigate(
+            "protection", target[0], target[1],
+            lambda: self._navigate_diagnostic_local(item),
+        )
+        if not success:
+            self._summary.setText(message)
+
+    def _navigate_diagnostic_local(self, item: Any) -> None:
         target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if not isinstance(target, tuple) or len(target) != 4:
             return
