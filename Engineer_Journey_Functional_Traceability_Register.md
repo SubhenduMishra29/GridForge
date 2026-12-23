@@ -3460,3 +3460,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `ControlUpdateCoordinator` now has an explicit disposed state: late `refresh()` and `refresh_current()` calls are ignored, disposal is idempotent, and the coordinator releases both its canvas and Application references. This prevents post-disposal workspace callbacks from reaching a released Control canvas.
 
 - Projection teardown now isolates `BaseException` failures as well as ordinary exceptions, continues attempting sibling projection owners, and raises a `BaseExceptionGroup` containing the failed owners; successfully disposed projections are removed immediately, leaving only failed owners for retry.
+
+
+### SH-06 — composition-root observer ownership correction (2026-12-23)
+- `main.py` now retains the exact callback identities for both `EngineeringContextStore` subscriptions and the `ProjectWorkspaceApplicationAdapter` workspace-change subscription.
+- A shared cleanup-registration helper adds their matching `unsubscribe()` operations to both startup-failure and regular/recovery shell cleanup queues. Cleanup order fences `UIUpdateBoundary` first, then detaches composition-root observers before workspace/projection owners are closed. The existing retry queue retains failed detach operations without repeating successful ones.
+- This corrects stale-shell callback retention across recovery and prevents context/workspace notifications from continuing to target a retired window. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. SH-06 remains partial pending the remaining consumer audit and runtime acceptance.
