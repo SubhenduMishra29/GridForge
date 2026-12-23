@@ -1517,6 +1517,11 @@ def _build_application_impl(
             )
             if callable(refresh_results):
                 refresh_results()
+            focus_reports = getattr(
+                workspace_surface_host, "focus_reports_catalog", None
+            )
+            if callable(focus_reports):
+                focus_reports()
             return
         target = workspace_navigation_targets.get(workspace_id)
         if target is None:
@@ -1674,7 +1679,7 @@ def _build_application_impl(
         "view.libraries_workspace": lambda: _activate_workspace(LIBRARY_WORKSPACE_ID, "libraries"),
         "view.topology": lambda: _activate_surface("topology"),
         "view.map": lambda: _activate_surface("map"),
-        "view.reports": lambda: _activate_workspace(STUDY_WORKSPACE_ID, "study"),
+        "view.reports": lambda: _navigate_from_application_chrome("reports"),
         "view.maximize_editor": _toggle_active_editor_maximize,
         "view.toggle_explorer": lambda: _toggle_active_region("explorer"),
         "view.toggle_inspector": lambda: _toggle_active_region("sidebar"),
