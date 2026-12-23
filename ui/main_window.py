@@ -240,6 +240,11 @@ class MainWindow(QMainWindow):
 
         toolbar = QToolBar("Workspace Tools", self)
         toolbar.setObjectName("GridForgeContextualToolbar")
+        toolbar.setAccessibleName("Workspace contextual actions")
+        toolbar.setAccessibleDescription(
+            "Actions available in the active engineering workspace. Use Tab to move between actions."
+        )
+        toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
@@ -257,6 +262,7 @@ class MainWindow(QMainWindow):
             if definition.shortcut:
                 tooltip = f"{tooltip} ({definition.shortcut})"
             action.setToolTip(tooltip)
+            action.setStatusTip(tooltip)
             action.setCheckable(definition.checkable)
             action.triggered.connect(
                 lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id)
