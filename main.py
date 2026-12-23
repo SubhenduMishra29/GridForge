@@ -113,16 +113,16 @@ def _append_owned_subscription_cleanup(
         unsubscribe = getattr(engineering_context, "unsubscribe", None)
         if callable(unsubscribe):
             if callable(toolbar_observer):
-                operations.append(("EngineeringContextStore.unsubscribe(toolbar)", lambda: unsubscribe(toolbar_observer)))
+                operations.append(("EngineeringContextStore.unsubscribe(toolbar)", lambda observer=toolbar_observer, release=unsubscribe: release(observer)))
             if callable(action_observer):
-                operations.append(("EngineeringContextStore.unsubscribe(actions)", lambda: unsubscribe(action_observer)))
+                operations.append(("EngineeringContextStore.unsubscribe(actions)", lambda observer=action_observer, release=unsubscribe: release(observer)))
 
     project_workspace_adapter = resources.get("project_workspace_adapter")
     workspace_observer = resources.get("project_workspace_observer")
     if project_workspace_adapter is not None:
         unsubscribe = getattr(project_workspace_adapter, "unsubscribe", None)
         if callable(unsubscribe) and callable(workspace_observer):
-            operations.append(("ProjectWorkspaceApplicationAdapter.unsubscribe", lambda: unsubscribe(workspace_observer)))
+            operations.append(("ProjectWorkspaceApplicationAdapter.unsubscribe", lambda observer=workspace_observer, release=unsubscribe: release(observer)))
 
 
 def _run_cleanup_queue(
