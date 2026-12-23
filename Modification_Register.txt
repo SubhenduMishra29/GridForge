@@ -15917,3 +15917,33 @@ Verification boundary:
   dependency cases, repeated compensation failures, retry/unload, shutdown
   ordering, and state/event snapshots. Issues #1587 and #1588 remain open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — invalidate workspace realization after failed editor teardown
+Date: 2026-12-23
+Finding: GF-MASTER-0125
+Branch: panda/reconcile-workspace-teardown-20261223
+
+Correction:
+- WorkspaceRealizer.clear_realization() now clears realized layout,
+  workspace identity and focused-area identity in a finally block.
+- If editor-host deactivation fails after partial teardown, the original
+  exception still propagates while the realizer stops advertising an
+  untrustworthy workspace as active.
+- Added a regression covering teardown failure, exception propagation and
+  clearing of all three realization identity fields.
+
+Files:
+- ui/workspace/workspace_realizer.py
+- tests/ui/workspace/test_workspace_identity_and_realization.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.csv
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/MASTER_AUDIT_REGISTER_METADATA.md
+
+Verification boundary:
+- Source and test changes fetched back from the contribution branch.
+- Tests, imports, compilation, CI, startup, Qt runtime and GUI checks were
+  not executed. Runtime verification remains deferred.
+======================================================================
