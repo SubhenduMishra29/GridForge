@@ -1077,10 +1077,15 @@ class CanvasComposer:
 
         selection_projection = SelectionProjectionCoordinator(
             selection_manager=selection_manager,
-            application=application,
+            application=None,
             properties_panel=properties_panel,
+            auto_bind_selection=False,
         )
+        # Register the projection cleanup owner before acquiring its external
+        # SelectionManager callback or attaching Application read models.
         _cleanup_stack.append(("selection projection subscription", selection_projection.dispose))
+        selection_projection.bind_selection_manager()
+        selection_projection.attach_application(application)
 
         sld_inspector = None
         bind_sld_annotation_runtime = getattr(properties_panel, "bind_sld_annotation_runtime", None)
