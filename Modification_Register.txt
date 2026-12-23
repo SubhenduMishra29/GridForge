@@ -23857,3 +23857,6 @@ Date: 2026-12-23
 
 
 [2026-12-23] CTL-06 — explicit execution dependency mutation incarnation fence — `AddLogicDependency` and `RemoveLogicDependency` now require UUID identities for both endpoints. Application service rejects missing/stale endpoint identities before graph mutation; undo payloads retain the exact endpoint identities. Legacy `ControlDependencyTool` adapter updated to require/forward both IDs. Added command and service regressions. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+
+[2026-12-23] CTL-06 — action-binding and source-owned interlock removal incarnation fences — `RemoveControlActionBinding` now requires source component UUID and Application rejects missing/stale identity against both binding and current LogicEngine component. Source-owned `RemoveControlInterlock` service path requires source component ID + incarnation UUID and validates both against stored ownership and current engine identity; unowned interlocks remain independent. Existing Inspector callers already forward identity. Added regression sources. Static fetch-back only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
