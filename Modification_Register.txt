@@ -23657,3 +23657,8 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - `ui/panels/messages_panel.py` supports document-qualified validation targets and invokes a separately bound document activator before resolving the SLD target; existing two-field target behavior remains compatible.
 - `main.py` validates same-project registered SLD document identity, activates the SLD workspace, and uses `ProjectWorkspaceApplicationAdapter.activate_document()` before the canonical SLD focus resolver and SelectionManager.
 - Removed/foreign documents and blocked transitions fail closed. Fetch-back/source review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL pending shared cross-workspace navigation, keyboard activation and diagnostic-to-Inspector acceptance.
+
+
+### SH-07 — keyboard-accessible diagnostic activation (2026-12-23)
+- Updated `ui/panels/messages_panel.py` to expose an accessible name/description and strong keyboard focus for the Messages/Diagnostics list. The item-activation signal now invokes the same document-qualified navigation handler as pointer activation.
+- The canonical document activation and SLD selection path is shared; no keyboard-only duplicate selection authority was introduced. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Keyboard-only and screen-reader acceptance remain pending.
