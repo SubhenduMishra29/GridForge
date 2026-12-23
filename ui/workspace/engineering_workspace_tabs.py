@@ -882,8 +882,8 @@ class ReportsWorkspaceView(QWidget):
         if not callable(handler):
             return
         execution_refs = self.export_execution_refs_for_active_view()
-        # Results is a single-record export action; only Transient Runs and
-        # Execution Archive expose one-or-two execution export/comparison.
+        # Study Results and Execution Catalog export one selected record;
+        # Transient Runs and Execution Archive may export one or compare two.
         active_page = self._tabs.currentIndex()
         if active_page == 0 and len(execution_refs) != 1:
             return
@@ -2158,9 +2158,9 @@ class ReportsWorkspaceView(QWidget):
     def export_execution_refs_for_active_view(self) -> tuple[tuple[str, str], ...]:
         """Return export identities from the active Reports page only.
 
-        Results, Transient Runs and Execution Archive keep independent
-        selections. Never let a stale selection on an inactive page override
-        the execution the operator is currently exporting.
+        Study Results, Transient Runs, Execution Archive and Execution
+        Catalog keep independent selections. Never let a stale selection on
+        an inactive page override the execution the operator is exporting.
         """
         active_page = self._tabs.currentIndex()
         if active_page == 0:
