@@ -3362,3 +3362,14 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Source contribution: Madhuri PR #1945, selectively ported to the current #1696 head. The original fork PR remains open/Draft and non-mergeable; no stale branch merge was performed. Integration and acceptance are tracked separately.
 
 - Catalog open/export re-resolves the source record against the current active project. Live records must match active project ID and activation generation; archived records must match project ID while retaining their original historical activation generation. Stale catalog rows trigger refresh rather than cross-project navigation.
+
+
+### Shared workbench — canonical editor identity routing (2026-12-23)
+- `ControlSurfaceHost` now resolves all compatibility aliases through one canonical editor-ID map for activation, region visibility, region-widget injection and required-region validation. The `reports` alias now has the same `study-editor` resolution in every region API as it already had in activation. Reports and Studies continue to share the existing Study editor and Application-owned Study result projection; no duplicate editor/result authority was created.
+- Source-only correction. Cross-workspace UI interaction, panel persistence, focus order and runtime/GUI acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Shared workbench — workspace preference persistence inventory reconciliation (2026-12-23)
+- Confirmed the existing QSettings-backed WorkspacePreferenceStore is instantiated and injected into WorkspaceController from main.py. The controller captures/saves workspace region visibility and splitter sizes, loads them on activation, and resets incompatible preferences. WorkspaceRealizer captures/applies editor preferences.
+- Corrected WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; application-restart, cross-window sizing, full-region coverage and reset GUI acceptance remain open. Preferences remain UI presentation state, outside project packages and Core engineering data.
+- Source-only re-audit; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
