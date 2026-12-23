@@ -23279,3 +23279,11 @@ Date: 2026-12-19
   startup, runtime or GUI checks were run.
 ======================================================================
 
+
+[2026-12-23 — LIB-05B unified Reports execution catalog]
+- Reconciled the current #1696 baseline before implementation: the live PR branch and its main base are identical to the previously synchronized SHA `628521f26c66b547591bb9a815a6c002577734da`; the earlier nine-commit-behind condition is no longer present in the current GitHub comparison. No upstream commits needed replay and no Subhendu branch/main mutation was made.
+- Updated `ui/workspace/engineering_workspace_tabs.py` with a unified, active-project-scoped Execution Catalog containing both live and archived Study Results across study types. The catalog preserves separate source identity and displays execution status, live freshness / archived state, archive integrity, engineering evidence eligibility, project identity, source revision and execution identity.
+- Eligibility refusal reasons and archive-integrity diagnostics are available in row provenance tooltips. Archive list/detail and comparison diagnostics now also expose evidence eligibility and refusal reasons independently from archive integrity. The catalog's double-click action routes to the existing live-result or archived-result selection/detail projection; it does not create a second result authority or perform engineering calculations.
+- Population occurs only after live and archive reads pass the same active project ID / activation-generation fence. No project clears the catalog. Existing Application read services remain the authority for archive verification, eligibility, comparison and export.
+- Updated `audit/WORKBENCH_REMAINING_TASK_REGISTER.md` (REP-01 PARTIAL — SOURCE) and `Engineer_Journey_Functional_Traceability_Register.md` with this follow-on Reports contribution. The full Reports workspace, generation for all disciplines, catalog filtering/export, export reproducibility and cross-workspace acceptance remain open.
+- Source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run. LIB-05B is IMPLEMENTED — UNACCEPTED (SOURCE); do not mark REP-01/REP-03 complete.
