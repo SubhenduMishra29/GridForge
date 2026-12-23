@@ -253,3 +253,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Application stacked insertion is bounded to a newly created CT inserted at an existing CT P1/P2 endpoint. The old Bus attachment is disconnected through the canonical command/transaction path; the replacement Simple Wire joins old and new CT terminal identities without collapsing both sides onto a Bus. PT/CVT primary and CT secondary endpoints remain rejected. Existing ordinary equipment-terminal insertion is preserved.
 - Added source regressions for a three-CT chain, insertion endpoint validation, Simple Wire/Junction projection, PT/CVT shunt separation and the solver-equivalent safety gate. Tests were not executed.
 - **PARTIAL / NOT ACCEPTED:** first/middle/last interactive insertion, reverse endpoint permutations, persisted SLD-42 lineage/order through repeated 3+ insertion, rollback/undo/redo, deletion and save/reopen remain outstanding. Solver use remains blocked until explicit commissioned CT/PT/CVT equivalents are implemented.
+
+
+### SLD-15 — deterministic multi-instrument insertion lineage (2026-12-23)
+- Refactored the existing SLD-42 lineage validation/advancement into `SLDService._resolve_insertion_lineage`; the persisted property contract is unchanged (`insertion_root_connection_id`, ordered `insertion_lineage`, `insertion_depth`, immediate `insertion_parent_connection_id`).
+- Added source regressions for deterministic three-stage lineage advancement and fail-closed duplicate/mismatched ancestry, root, depth and parent metadata.
+- Source only; tests were not executed. Actual repeated 3+ instrument Core/SLD insertion, rollback/undo/redo and save/reopen remain unaccepted.
