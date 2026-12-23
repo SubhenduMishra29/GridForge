@@ -103,3 +103,33 @@ def test_focus_area_context_retains_workspace_and_discipline():
     assert context.editor.editor_type == "control"
     assert context.region.region_id == "canvas"
     assert context.engineering.discipline == "control"
+
+
+def test_clear_realization_clears_identity_when_editor_teardown_fails():
+    host = _Host()
+    manager = WorkspaceManager(
+        {"sld": _workspace("sld")},
+        default_workspace_id="sld",
+    )
+    realizer = WorkspaceRealizer(editor_host=host)
+    controller = WorkspaceController(manager=manager, realizer=realizer)
+    controller.activate("sld")
+
+    assert realizer.realized_layout is not None
+    assert realizer.realized_workspace_id == "sld"
+    assert realizer.focused_area_id == "main-sld"
+
+    def fail_deactivate():
+        raise RuntimeError("editor teardown failed")
+
+    host.deactivate = fail_deactivate
+    try:
+        realizer.clear_realization()
+    except RuntimeError as exc:
+        assert str(exc) == "editor teardown failed"
+    else:
+        raise AssertionError("editor teardown failure should propagate")
+
+    assert realizer.realized_layout is None
+    assert realizer.realized_workspace_id is None
+    assert realizer.focused_area_id is None
