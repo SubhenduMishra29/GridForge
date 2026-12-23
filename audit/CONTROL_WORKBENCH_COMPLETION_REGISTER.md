@@ -450,3 +450,13 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - `ControlApplicationService.remove_component()` now rejects a missing expected incarnation before removing the component and continues to reject stale mismatches. The existing LadderInteraction already resolves the UUID from the current canvas projection and supplies it.
 - Added command-construction and Application-service regressions for omitted and stale identities; updated the Ladder removal journey source to assert that the projected UUID is forwarded.
 - This closes the optional-identity bypass on deletion alongside the update-command fence in this contribution. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); broader lifecycle, undo/redo and save/reopen acceptance remains outstanding. No tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were run.
+
+
+### CTL-06 — require incarnation identity for Ladder moves and signal endpoint mutations (2026-12-23)
+- Tightened immutable `MoveLadderElement`, `ConnectControlSignals` and `DisconnectControlSignals` command contracts. A move now requires the component incarnation UUID; connect/disconnect each require both source and target incarnation UUIDs. Every UUID is normalized into the command payload.
+- `ControlApplicationService.move_element()` now rejects a missing or stale expected component incarnation before moving the Ladder element.
+- `connect_signals()` and `disconnect_signals()` now reject missing endpoint identities and compare both requested endpoint UUIDs with the current LogicEngine component incarnations before creating or removing a connection. Duplicate connect remains idempotent only for the exact current endpoint identities.
+- The LadderInteraction already captures the move source UUID, resolves current source/target UUIDs for a new connection, and resolves both endpoint UUIDs for disconnection. Updated signal-journey regressions to assert those payloads.
+- Reconciled the legacy `ui/tools/control_tools.py` adapters so their move, connect, disconnect and delete methods explicitly require and forward the UUIDs now required by their command contracts. No in-repository construction/call sites for these legacy adapter classes were found beyond their definitions.
+- Updated direct Application service contract/lifecycle regressions for explicit identities, missing IDs and stale endpoint/move identities.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); full duplicate/fork, persistence, undo/redo and project-lifecycle acceptance remains outstanding.
