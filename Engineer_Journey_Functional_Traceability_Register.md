@@ -3630,3 +3630,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Snap sensitivity, endpoint snap radius and terminal visibility selectors expose descriptions and strong focus. Grid, Grid Snap and Object Snap controls expose descriptions containing their existing keyboard shortcuts and explicit focus. Region visibility toggles and Restore expose accessible descriptions and strong focus.
 - Existing G, Ctrl+G and O canvas shortcut actions and canonical SLD tool/controller dispatch remain unchanged. No new shortcut assignments or engineering mutation paths were introduced.
 - **Status: PARTIAL — SOURCE.** Remaining SLD contextual forms and menus, Protection TCC/coordination panels, Study authoring controls, other dialogs and diagnostics, full deterministic focus order, shortcut collision/context review, screen-reader checks and keyboard-only GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### SH-10 — Protection results and Study authoring accessibility (2026-12-23)
+- Protection ANSI catalogue, TCC status/chart/sample table, and coordination status/plot/grading table now expose accessible names and descriptions with keyboard focus on interactive read surfaces.
+- Study Case authoring controls now identify their engineering purpose and unit/domain, including Power Flow, Short-Circuit sequence/phase-domain fault legs, Transient Stability, Contingency and Protection fault scenarios/coordination pairs. Study execution, cancellation, archive, comparison, export and result-detail controls are named and keyboard-focusable.
+- Existing Application/StudyService ownership and command handlers are unchanged. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains partial pending deterministic focus order, shortcut audit and interactive accessibility acceptance.
