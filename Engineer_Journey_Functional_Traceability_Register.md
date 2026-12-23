@@ -3342,3 +3342,17 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 ### Main ancestry reconciliation into #1696 (2026-12-23)
 - The #1696 feature branch now includes the current main head `a700b8eb8cafc039aa4f492c383262d1cf0e6f9d` as a second parent in merge commit `1b8d8499ab2ec4bbf1c7ab3f93b24dca34d5b993`, after selective source reconciliation of the only main-side changed product file (`ui/plugins/plugin_manager.py`) and the corresponding register entry.
 - GitHub compare now reports zero commits behind main; #1696 remains Open/Draft and has not been merged to main. Source acceptance and all deferred verification remain outstanding.
+
+
+
+## Follow-on Reports contribution — LIB-05B (2026-12-23)
+
+- Added an Execution Catalog to the existing canonical `ReportsWorkspaceView`; it combines active-project live and archived executions across Study types while preserving source-specific execution identity.
+- The catalog presents execution status, live freshness or archived state, archive integrity, engineering evidence eligibility, project ID, source revision and execution identity as separate fields. Eligibility refusal reasons and archive integrity diagnostics remain distinct and are available in provenance tooltips.
+- Double-clicking a catalog row selects the exact live Study Case result or archive record in its existing detail view. The implementation reuses Application read models and comparison/export services; it does not introduce a duplicate result registry or UI-side engineering arithmetic.
+- Live and archive inventory is published only after the active project ID and activation generation remain stable across both reads. No active project clears the catalog.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Catalog filtering, export-from-catalog, complete report generation across SLD/Control/Protection/Studies, end-to-end equipment navigation, persistence/reproducibility and interactive GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Reports engineer entry: the persistent Reports navigation item and `view.reports` action now open the Execution Catalog in the existing Study editor after refreshing Application-owned live/archive read models. Catalog rows double-click into the exact existing live or archive detail projection. This is source-only; navigation, selection and project-switch behavior remain unaccepted pending authorized interactive verification.
+
+- Catalog follow-up: source, evidence-eligibility, archive-integrity and free-text provenance filters are presentation-only. The selected catalog execution can be exported through the existing Application-backed JSON/CSV path; archive CSV re-resolves the exact archive identity before serialization. Selection is cleared when filtered out. These paths remain source-only and unaccepted pending interactive and export-file verification.
