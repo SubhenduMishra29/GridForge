@@ -3660,3 +3660,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - SLD header controls now have a fixed local order through panel visibility and Restore, then document tabs, Tool Shelf, Tool Settings and canvas.
 - Study Cases source now establishes a fixed sequence through Study Case selection, all authoring disciplines, lifecycle actions, result/contingency detail and archive actions.
 - Shortcut contexts reviewed: MainWindow Alt+1..Alt+7 are window-scoped; SLD editor toggles G/Ctrl+G/O are editor-with-children; canonical canvas actions are canvas-with-children; SLD menu copies are menu-widget scoped. No collision is identified from the reviewed static definitions; dynamic toolbar definitions and live conflict behavior remain unverified.
+
+
+### SH-10 — SLD Project Explorer accessibility
+- `ui/panels/default_panels.py`: named and described the SLD Project Explorer tree and enabled strong keyboard focus. Project, Network Elements, equipment-type groups, equipment rows, Documents, project-scoped document rows, Study Cases and workspace rows now expose explicit AccessibleTextRole/AccessibleDescriptionRole metadata. Equipment and document identities remain the existing canonical row data; no new selection, document activation or mutation path was introduced.
+- Existing SLD NODE selection synchronization and document navigation callbacks are unchanged. Source-only implementation and fetch-back required; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run. SH-10 remains partial pending remaining shell/dialog coverage and interactive keyboard-only/screen-reader acceptance.
