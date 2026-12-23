@@ -437,7 +437,7 @@ class PropertiesPanelWidget(QWidget):
         self._batch_targets: tuple[ProjectionState, ...] = ()
         self._batch_parameters: tuple[EngineeringParameterState, ...] = ()
         self._batch_apply_button: QPushButton | None = None
-        self._commit_scopes: dict[int, tuple[str, int, str]] = {}
+        self._commit_scopes: dict[int, tuple[tuple[str, int, str], Any, Any]] = {}
         self._commit_future_completed.connect(self._on_commit_future_completed)
         self._build_controls()
 
@@ -2793,13 +2793,20 @@ class PropertiesPanelWidget(QWidget):
         if self._validation_label is not None:
             self._validation_label.setText("Validating and committing network in the background…")
             self._validation_label.setProperty("role", "validationInfo")
-        self._commit_scopes[id(future)] = scope
+        self._commit_scopes[id(future)] = (scope, self._application, controller)
         future.add_done_callback(self._commit_future_completed.emit)
 
     def _on_commit_future_completed(self, future: Any) -> None:
         """Present only completions belonging to the still-active project/document."""
-        submitted_scope = self._commit_scopes.pop(id(future), None)
-        if submitted_scope is None or self._active_async_commit_scope() != submitted_scope:
+        submitted = self._commit_scopes.pop(id(future), None)
+        submitted_scope, submitted_application, submitted_controller = (
+            submitted if submitted is not None else (None, None, None)
+        )
+        if (
+            submitted_scope is None
+            or submitted_application is not self._application
+            or self._active_async_commit_scope() != submitted_scope
+        ):
             # The worker may have committed its captured transaction before a
             # project/document switch, but its completion must not repaint the
             # newly active Inspector. Ask Application to finalize/reject the
@@ -2809,8 +2816,10 @@ class PropertiesPanelWidget(QWidget):
             except BaseException:
                 pass
             else:
-                controller = self._creation_controller
-                complete = getattr(controller, "complete_network_commit", None) if controller is not None else None
+                complete = (
+                    getattr(submitted_controller, "complete_network_commit", None)
+                    if submitted_controller is not None else None
+                )
                 if callable(complete):
                     try:
                         complete(result)
@@ -2867,8 +2876,10 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setProperty("role", "validationError")
         else:
             self._last_commit_diagnostics = ()
-            controller = self._creation_controller
-            complete = getattr(controller, "complete_network_commit", None) if controller is not None else None
+            complete = (
+                getattr(submitted_controller, "complete_network_commit", None)
+                if submitted_controller is not None else None
+            )
             if callable(complete):
                 try:
                     complete(result)
