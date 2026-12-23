@@ -14,6 +14,7 @@ from core.model.instrument_wiring import (
     VoltageTransformerSecondaryState,
     WiringTerminalReference,
 )
+from ui.projection.projection_state import active_project_document_scope, projection_target_scope
 from ui.core.qt import (
     QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QVBoxLayout, QWidget, QPainter, QColor, QPen, Qt, Signal,
@@ -565,6 +566,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._application: Any | None = None
         self._target_id: str | None = None
         self._target_kind: str | None = None
+        self._target_scope: tuple[str, int, str] | None = None
         self._event_callback: Any | None = None
         self._project_event_callback: Any | None = None
         self._event_bus: Any | None = None
@@ -941,9 +943,13 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             self._new_record()
         self._target_id = target_id
         self._target_kind = next_kind
+        self._target_scope = projection_target_scope(projection) if target_id is not None else None
         self.setVisible(target_id is not None)
         self.setTitle(f"{self._target_kind} Physical Secondary Circuits" if target_id else "PT/CVT Physical Secondary Circuits")
         self._refresh()
+
+    def _target_scope_is_current(self) -> bool:
+        return self._application is not None and self._target_scope is not None and active_project_document_scope(self._application) == self._target_scope
 
     def _new_record(self) -> None:
         self._schematic.set_circuit({}, self._inventory, self._target_kind or "PT")
@@ -1009,6 +1015,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if self._application is None or not record_id or record_id not in self._records:
             self._status.setText("Select an existing PT/CVT secondary circuit before deleting.")
             return
+        target_identity = (self._target_id, self._target_kind, self._target_scope)
+        if not self._target_scope_is_current():
+            self._status.setText("PT/CVT circuit deletion blocked: selected equipment belongs to a stale project activation or SLD document.")
+            return
         dialog = QMessageBox(self)
         dialog.setIcon(QMessageBox.Icon.Warning)
         dialog.setWindowTitle("Delete PT/CVT secondary circuit")
@@ -1024,6 +1034,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if dialog.exec() != QMessageBox.StandardButton.Yes:
             return
         try:
+            if (self._target_id, self._target_kind, self._target_scope) != target_identity or not self._target_scope_is_current():
+                raise RuntimeError("PT/CVT target changed before circuit deletion.")
             result = self._application.remove_instrumentation_wiring_record(
                 VoltageTransformerSecondaryCircuit, record_id
             )
@@ -1303,6 +1315,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if self._application is None or not self._target_id or self._target_kind not in {"PT", "CVT"}:
             self._status.setText("Select a committed PT or CVT in an active project first.")
             return
+        target_identity = (self._target_id, self._target_kind, self._target_scope)
+        if not self._target_scope_is_current():
+            self._status.setText("PT/CVT circuit edit blocked: selected equipment belongs to a stale project activation or SLD document.")
+            return
         try:
             circuit_id = self._circuit_id.text().strip()
             phase = self._phase.text().strip()
@@ -1334,6 +1350,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             if self._editing_id is not None and circuit_id != self._editing_id:
                 raise ValueError("Circuit ID is a stable identity and cannot be changed during update.")
             existing = self._records.get(self._editing_id) if self._editing_id is not None else None
+            if (self._target_id, self._target_kind, self._target_scope) != target_identity or not self._target_scope_is_current():
+                raise RuntimeError("PT/CVT target changed before the circuit could be submitted.")
             result = (
                 self._application.update_instrumentation_wiring_record(record)
                 if existing is not None
