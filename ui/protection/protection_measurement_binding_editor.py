@@ -179,6 +179,40 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._create.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._create.clicked.connect(self._create_binding)
 
+        self._ratio_reference.setAccessibleName("Authoritative instrument model ratio reference")
+        self._ratio_reference.setAccessibleDescription(
+            "Read-only ratio published by the selected CT, PT or CVT engineering model; it does not replace the explicit binding ratio."
+        )
+        self._commission_ratio.setAccessibleName("Selected binding commissioning ratio")
+        self._commission_ratio.setAccessibleDescription(
+            "Read-only ratio evidence associated with the selected persisted measurement binding."
+        )
+        self._status.setAccessibleDescription(
+            "Reports binding validation, project-scope availability and Application command feedback."
+        )
+        self._commission_status.setAccessibleDescription(
+            "Reports commissioning eligibility, validation and persistence feedback for the selected binding."
+        )
+        input_descriptions = (
+            (self._element, "Select the Protection relay or element that owns the target RelayInput."),
+            (self._relay_input, "Select the exact typed RelayInput declared by the selected Protection element."),
+            (self._instrument, "Select a physical CT, PT or CVT from the active project's engineering inventory."),
+            (self._channel, "Select the configured physical measurement channel supplied by the selected instrument."),
+            (self._source_endpoint, "Select the measured Core equipment endpoint; this is not a free-form equipment identity."),
+            (self._electrical_side, "Select the electrical side represented by the physical instrument channel."),
+            (self._phase, "Select the phase or sequence represented by the measurement channel."),
+            (self._result_quantity, "Enter the exact result quantity key expected by the target RelayInput; no quantity alias is inferred."),
+            (self._ratio, "Enter the explicit physical instrument ratio. The authoritative model ratio is shown separately for comparison."),
+            (self._commission_primary, "Enter the commissioned primary rating in the selected primary display unit."),
+            (self._commission_secondary, "Enter the commissioned secondary rating in the selected secondary display unit."),
+            (self._commission_primary_unit, "Select the display unit for the commissioned primary rating."),
+            (self._commission_secondary_unit, "Select the display unit for the commissioned secondary rating."),
+            (self._commission_polarity, "Select the documented CT/PT/CVT polarity convention used by the commissioned channel."),
+            (self._commission_revision, "Enter the approved commissioning revision or record reference supporting these values."),
+        )
+        for widget, description in input_descriptions:
+            widget.setAccessibleDescription(description)
+
         form = QFormLayout()
         form.addRow("Protection element", self._element)
         form.addRow("RelayInput", self._relay_input)
