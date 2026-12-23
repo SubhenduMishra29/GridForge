@@ -43,7 +43,6 @@ _SLD_CONNECTION_IDENTITY_CODES = frozenset({
 def _diagnostic_navigation_target(
     issue: Any,
     *,
-    active_document_id: str | None,
     ambiguous_node_ids: frozenset[str] = frozenset(),
 ) -> tuple[str, str, str] | None:
     """Return a target only for explicitly supported SLD identity contracts.
@@ -54,12 +53,7 @@ def _diagnostic_navigation_target(
     a clickable target.
     """
     issue_document_id = getattr(issue, "document_id", None)
-    if (
-        not isinstance(active_document_id, str)
-        or not active_document_id.strip()
-        or not isinstance(issue_document_id, str)
-        or issue_document_id.strip() != active_document_id.strip()
-    ):
+    if not isinstance(issue_document_id, str) or not issue_document_id.strip():
         return None
     code = str(getattr(issue, "code", "") or "").strip()
     element_type = str(getattr(issue, "element_type", "") or "").strip().upper()
@@ -225,7 +219,6 @@ class ValidationProjection:
                 )
                 target = _diagnostic_navigation_target(
                     issue,
-                    active_document_id=expected_scope[2] if expected_scope is not None else None,
                     ambiguous_node_ids=ambiguous_node_ids,
                 )
                 if target is not None:
