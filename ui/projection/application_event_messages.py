@@ -144,7 +144,10 @@ class ApplicationEventMessagesProjection:
     def _format(event: ApplicationEvent) -> str:
         p = getattr(event, "payload", {}) or {}
         metadata = getattr(event, "metadata", {}) or {}
-        severity = str(metadata.get("severity") or p.get("severity") or "INFO").upper()
+        raw_severity = str(metadata.get("severity") or p.get("severity") or "INFO").upper()
+        severity = "WARNING" if raw_severity == "WARN" else raw_severity
+        if severity not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+            severity = "INFO"
         occurred_at = getattr(event, "occurred_at", None)
         if occurred_at is not None and getattr(occurred_at, "tzinfo", None) is not None:
             timestamp = occurred_at.astimezone().strftime("%H:%M:%S")
@@ -193,6 +196,25 @@ class ApplicationEventMessagesProjection:
             message = f"Network changed: {p.get('operation','updated')}"
         else:
             message = event_type
-        suffix = f" [{identity}]" if identity else ""
-        return f"{timestamp} | {severity:<7} | {event_type} | {message}{suffix}"
+        suffix_parts: list[str] = []
+        if identity:
+            suffix_parts.append(f"identity={identity}")
+        source = next((
+            str(p.get(key)).strip()
+            for key in ("source", "producer", "subsystem", "service")
+            if isinstance(p.get(key), str) and p.get(key).strip()
+        ), None)
+        if source:
+            suffix_parts.append(f"source={source}")
+        command_id = p.get("command_id")
+        if isinstance(command_id, str) and command_id.strip():
+            suffix_parts.append(f"command={command_id.strip()}")
+        correlation_id = getattr(event, "correlation_id", None)
+        if correlation_id is not None:
+            suffix_parts.append(f"correlation={correlation_id}")
+        causation_id = getattr(event, "causation_id", None)
+        if causation_id is not None:
+            suffix_parts.append(f"causation={causation_id}")
+        suffix = f" [{'; '.join(suffix_parts)}]" if suffix_parts else ""
+        return f"{timestamp} | {severity:<8} | {event_type} | {message}{suffix}"
 __all__=["ApplicationEventMessagesProjection"]

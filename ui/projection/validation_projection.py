@@ -5,6 +5,7 @@
 # ============================================================
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from core.application.events import ProjectClosed, ProjectLoaded, ValidationChanged
@@ -73,6 +74,7 @@ class ValidationProjection:
         self._panel = panel
         self._messages: tuple[str, ...] = ()
         self._disposed = False
+        self._observed_project_scope = self._active_project_scope()
         self.refresh_from_application()
 
     @property
@@ -84,46 +86,55 @@ class ValidationProjection:
             lifecycle = self._application.project_lifecycle
             context = lifecycle.context
             generation = lifecycle.activation_generation
+            project_id = getattr(context, "project_id", None)
             if (
                 lifecycle.state != "ACTIVE"
                 or not lifecycle.has_project
                 or context is None
+                or not isinstance(project_id, str)
+                or not project_id.strip()
                 or isinstance(generation, bool)
                 or not isinstance(generation, int)
                 or generation < 1
             ):
                 return None
-            return str(context.project_id), generation
+            return project_id.strip(), generation
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
+
+    def _clear_messages(self) -> None:
+        self._messages = ()
+        self._panel.set_validation_messages(())
 
     def refresh(self, event: Any) -> None:
         if self._disposed:
             return
         scope = self._active_project_scope()
-        payload = getattr(event, "payload", {})
-        if scope is not None and hasattr(payload, "get"):
-            event_project_id = payload.get("project_id")
-            event_generation = payload.get("activation_generation")
-            if event_project_id is not None and str(event_project_id) != scope[0]:
-                return
-            if event_generation is not None:
-                if isinstance(event_generation, bool):
-                    return
-                try:
-                    if int(event_generation) != scope[1]:
-                        return
-                except (TypeError, ValueError):
-                    return
+        if scope != self._observed_project_scope:
+            # The live lifecycle is authoritative even if its queued event is
+            # delayed or malformed. Clear outgoing diagnostics immediately.
+            self._observed_project_scope = scope
+            self._clear_messages()
+            return
         if isinstance(event, ProjectClosed):
             if scope is not None:
                 return
-            self._messages = ()
-            self._panel.set_validation_messages(())
+            self._clear_messages()
+            return
+        payload = getattr(event, "payload", None)
+        if (
+            scope is None
+            or not isinstance(payload, Mapping)
+            or not isinstance(payload.get("project_id"), str)
+            or not payload.get("project_id", "").strip()
+            or payload.get("project_id", "").strip() != scope[0]
+            or isinstance(payload.get("activation_generation"), bool)
+            or not isinstance(payload.get("activation_generation"), int)
+            or payload.get("activation_generation") != scope[1]
+        ):
             return
         if isinstance(event, ProjectLoaded):
-            self._messages = ()
-            self._panel.set_validation_messages(())
+            self._clear_messages()
             return
         self.refresh_from_application(expected_scope=scope)
 
@@ -143,6 +154,25 @@ class ValidationProjection:
         result = self._application.read_validation()
         if self._disposed or self._active_project_scope() != expected_scope:
             return
+        if result is not None and expected_scope is not None:
+            result_project_id = getattr(result, "project_id", None)
+            result_generation = getattr(result, "activation_generation", None)
+            if (
+                result_project_id is not None
+                and (
+                    not isinstance(result_project_id, str)
+                    or result_project_id.strip() != expected_scope[0]
+                )
+            ) or (
+                result_generation is not None
+                and (
+                    isinstance(result_generation, bool)
+                    or not isinstance(result_generation, int)
+                    or result_generation != expected_scope[1]
+                )
+            ):
+                self._clear_messages()
+                return
         targets: list[tuple[int, str, str]] = []
         if result is None:
             self._messages = ()
@@ -163,7 +193,7 @@ class ValidationProjection:
             )
             for issue in result.issues:
                 rows.append(
-                    f"{issue.severity.value.upper()} {issue.code}"
+                    f"{issue.severity.value.upper()} [Application Validation] {issue.code}"
                     f" [{issue.element_type or 'element'}:{issue.element_id}]"
                     f": {issue.message}"
                 )
