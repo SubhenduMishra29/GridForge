@@ -668,7 +668,7 @@ def build_sld_document_report(
             section_id="equipment_nodes",
             title="SLD equipment-node inventory",
             status="available" if node_records and network_available else (
-                "partial" if node_records else "empty"
+                "partial" if node_records or not network_available else "empty"
             ),
             diagnostics=tuple(network_diagnostics),
             records=tuple(node_records),
