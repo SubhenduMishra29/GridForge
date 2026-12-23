@@ -95,7 +95,7 @@ def test_ladder_selection_projects_component_connection_rung_and_empty_canvas():
     interaction.select_at(1, 1)
     assert interaction.selected_component_id == "component-1"
     assert interaction.selected_rung_id == "rung-1"
-    assert selection.selected["control.component"] == "component-1"
+    assert selection.selected["control.component"] == ("component-1", CURRENT_ID)
 
     # Selecting the rung itself must retire the previously selected component.
     interaction.select_at(0, 3)
@@ -212,79 +212,144 @@ def test_workspace_rung_removal_clears_stale_selection_without_dispatch():
         "The selected rung is no longer in the active project."
     ]
 
+def test_stale_component_projection_preserves_existing_selection_and_callbacks():
+    interaction, _application, canvas, selection, events = _interaction()
+    interaction.select_at(1, 1)
+    previous_events = list(events)
+    previous_selection = dict(selection.selected)
+    canvas.component_incarnation_identity = lambda _component_id: "replaced-instance"
 
-def test_canonical_component_selection_projects_exact_incarnation_into_interaction():
+    interaction.select_at(1, 1)
+
+    assert interaction.selected_component_id == "component-1"
+    assert interaction.selected_component_instance_id == CURRENT_ID
+    assert selection.selected == previous_selection
+    assert events == previous_events
+
+
+def test_component_selection_without_active_project_preserves_existing_selection():
+    interaction, application, _canvas, selection, events = _interaction()
+    interaction.select_at(1, 1)
+    previous_events = list(events)
+    previous_selection = dict(selection.selected)
+    application.read_control = lambda: (_ for _ in ()).throw(RuntimeError("closed"))
+
+    interaction.select_at(1, 1)
+
+    assert interaction.selected_component_id == "component-1"
+    assert interaction.selected_component_instance_id == CURRENT_ID
+    assert selection.selected == previous_selection
+    assert events == previous_events
+
+
+def _canonical_selection_workspace(component):
+    workspace = ControlWorkspace.__new__(ControlWorkspace)
+    workspace._application = SimpleNamespace(
+        read_control=lambda: SimpleNamespace(components=(component,)),
+    )
+    workspace._canvas = SimpleNamespace(
+        clear_graphical_selection=lambda: None,
+        find_item_by_object_id=lambda _identity: None,
+    )
+    workspace._interaction = SimpleNamespace(
+        _selected_component_id="old-component",
+        _selected_component_instance_id="old-incarnation",
+        _selected_connection=("a", "OUT", "b", "IN"),
+        _selected_connection_instance_ids=("old-a", "old-b"),
+        _selected_rung_id="old-rung",
+    )
+    workspace.component_events = []
+    workspace.rung_events = []
+    workspace.connection_events = []
+    workspace._on_component_selected = workspace.component_events.append
+    workspace._on_rung_selected = workspace.rung_events.append
+    workspace._on_connection_selected = workspace.connection_events.append
+    return workspace
+
+
+def test_canonical_selection_projects_composite_component_identity():
     component = SimpleNamespace(
         component_id="component-1",
         component_instance_id=CURRENT_ID,
         rung_id="rung-1",
     )
-    interaction = SimpleNamespace(
-        _selected_component_id=None,
-        _selected_component_instance_id=None,
-        _selected_connection=None,
-        _selected_connection_instance_ids=None,
-        _selected_rung_id=None,
+    workspace = _canonical_selection_workspace(component)
+
+    ControlWorkspace._on_canonical_selection(
+        workspace,
+        {"control.component": (("component-1", CURRENT_ID),)},
     )
-    workspace = SimpleNamespace(
-        _application=SimpleNamespace(
-            read_control=lambda: SimpleNamespace(components=(component,)),
-        ),
-        _canvas=SimpleNamespace(
-            clear_graphical_selection=lambda: None,
-            find_item_by_object_id=lambda _identity: None,
-        ),
-        _interaction=interaction,
-        _on_component_selected=lambda _identity: None,
-        _on_rung_selected=lambda _identity: None,
+
+    assert workspace._interaction._selected_component_id == "component-1"
+    assert workspace._interaction._selected_component_instance_id == CURRENT_ID
+    assert workspace._interaction._selected_connection is None
+    assert workspace._interaction._selected_connection_instance_ids is None
+    assert workspace._interaction._selected_rung_id == "rung-1"
+    assert workspace.component_events == ["component-1"]
+
+
+def test_canonical_selection_rejects_stale_composite_component_identity():
+    component = SimpleNamespace(
+        component_id="component-1",
+        component_instance_id=CURRENT_ID,
+        rung_id="rung-1",
     )
+    workspace = _canonical_selection_workspace(component)
+
+    ControlWorkspace._on_canonical_selection(
+        workspace,
+        {"control.component": (("component-1", "22222222-2222-4222-8222-222222222222"),)},
+    )
+
+    assert workspace._interaction._selected_component_id is None
+    assert workspace._interaction._selected_component_instance_id is None
+    assert workspace._interaction._selected_connection is None
+    assert workspace._interaction._selected_connection_instance_ids is None
+    assert workspace._interaction._selected_rung_id is None
+    assert workspace.component_events == [None]
+    assert workspace.rung_events == [None]
+
+
+def test_canonical_selection_rejects_legacy_string_without_incarnation():
+    component = SimpleNamespace(
+        component_id="component-1",
+        component_instance_id=CURRENT_ID,
+        rung_id="rung-1",
+    )
+    workspace = _canonical_selection_workspace(component)
 
     ControlWorkspace._on_canonical_selection(
         workspace,
         {"control.component": ("component-1",)},
     )
 
-    assert interaction._selected_component_id == "component-1"
-    assert interaction._selected_component_instance_id == CURRENT_ID
-    assert interaction._selected_connection is None
-    assert interaction._selected_connection_instance_ids is None
+    assert workspace._interaction._selected_component_id is None
+    assert workspace._interaction._selected_component_instance_id is None
 
 
-def test_canonical_connection_and_empty_selection_clear_component_incarnation():
+def test_canonical_connection_or_empty_selection_clears_component_incarnation():
     component = SimpleNamespace(
         component_id="component-1",
         component_instance_id=CURRENT_ID,
         rung_id="rung-1",
     )
-    interaction = SimpleNamespace(
-        _selected_component_id="component-1",
-        _selected_component_instance_id=CURRENT_ID,
-        _selected_connection=None,
-        _selected_connection_instance_ids=None,
-        _selected_rung_id="rung-1",
-    )
-    workspace = SimpleNamespace(
-        _application=SimpleNamespace(
-            read_control=lambda: SimpleNamespace(components=(component,)),
-        ),
-        _canvas=SimpleNamespace(
-            clear_graphical_selection=lambda: None,
-            find_item_by_object_id=lambda _identity: None,
-        ),
-        _interaction=interaction,
-        _on_component_selected=lambda _identity: None,
-        _on_rung_selected=lambda _identity: None,
-        _on_connection_selected=lambda _identity: None,
-    )
+    workspace = _canonical_selection_workspace(component)
+    connection = ("component-1", "OUT", "component-2", "IN")
 
     ControlWorkspace._on_canonical_selection(
         workspace,
-        {"control.connection": (("component-1", "OUT", "component-2", "IN"),)},
+        {"control.connection": (connection,)},
     )
-    assert interaction._selected_component_instance_id is None
 
-    interaction._selected_component_id = "component-1"
-    interaction._selected_component_instance_id = CURRENT_ID
+    assert workspace._interaction._selected_component_id is None
+    assert workspace._interaction._selected_component_instance_id is None
+    assert workspace._interaction._selected_connection == connection
+    assert workspace._interaction._selected_connection_instance_ids is None
+
     ControlWorkspace._on_canonical_selection(workspace, {})
-    assert interaction._selected_component_id is None
-    assert interaction._selected_component_instance_id is None
+
+    assert workspace._interaction._selected_component_id is None
+    assert workspace._interaction._selected_component_instance_id is None
+    assert workspace._interaction._selected_connection is None
+    assert workspace._interaction._selected_connection_instance_ids is None
+    assert workspace._interaction._selected_rung_id is None
