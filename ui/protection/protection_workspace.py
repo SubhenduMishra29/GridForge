@@ -645,6 +645,12 @@ class ProtectionExplorer(QListWidget):
             self.addItem(label)
             row = self.count() - 1
             self.item(row).setData(self._OBJECT_ID_ROLE, relay_id)
+            self.item(row).setData( Qt.ItemDataRole.AccessibleTextRole, f"Relay {relay.name}, {relay.function_type}, {state}")
+            self.item(row).setData(
+                Qt.ItemDataRole.AccessibleDescriptionRole,
+                f"Relay identity {relay_id}; {len(relay_configurations)} configured Protection function(s). "
+                "Select to synchronize the Protection Inspector.",
+            )
             if relay_id in selected_ids:
                 row_to_restore = row
 
@@ -691,6 +697,8 @@ class ProtectionFunctionAuthoringDialog(QDialog):
     def __init__(self, *, application: Any, relay_id: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Add Protection Function")
+        self.setAccessibleName("Add Protection function dialog")
+        self.setAccessibleDescription("Configure one supported ANSI Protection function for the selected physical relay.")
         self._application = application
         self._relay_id = str(relay_id)
         self.created_element_id: str | None = None
@@ -704,6 +712,8 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         layout.addWidget(QLabel(f"Physical relay: {self._relay_id}", self))
         self._function = QComboBox(self)
         self._function.setObjectName("ProtectionFunctionAuthoringCode")
+        self._function.setAccessibleName("ANSI Protection function")
+        self._function.setAccessibleDescription("Choose a supported Protection function to configure.")
         for code in list_protection_functions():
             specification = get_protection_function(code)
             if (
@@ -722,11 +732,14 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         layout.addLayout(self._form)
         self._status = QLabel("", self)
         self._status.setWordWrap(True)
+        self._status.setAccessibleName("Protection function authoring status")
         layout.addWidget(self._status)
         self._buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
             self,
         )
+        self._buttons.button(QDialogButtonBox.StandardButton.Ok).setAccessibleName("Create Protection function")
+        self._buttons.button(QDialogButtonBox.StandardButton.Cancel).setAccessibleName("Cancel Protection function creation")
         self._buttons.accepted.connect(self._commit)
         self._buttons.rejected.connect(self.reject)
         layout.addWidget(self._buttons)
@@ -768,6 +781,8 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         for input_name, contract in specification.input_contract.inputs.items():
             combo = QComboBox(self)
             combo.setObjectName(f"ProtectionInput_{input_name}")
+            combo.setAccessibleName(f"Measurement channel for {input_name}")
+            combo.setAccessibleDescription(f"Select a compatible measurement channel for the {input_name} input of ANSI {code}.")
             combo.addItem("Select compatible MeasurementChannel…", None)
             compatible = self._compatible_channels(contract)
             for channel in compatible:
@@ -787,6 +802,11 @@ class ProtectionFunctionAuthoringDialog(QDialog):
             if definition.choices or definition.choices_by_value is not None:
                 control = QComboBox(self)
                 control.setObjectName(f"ProtectionSetting_{definition.key}")
+                control.setAccessibleName(definition.label)
+                control.setAccessibleDescription(
+                    f"ANSI {code} setting {definition.label}. "
+                    f"{'Required.' if definition.required else 'Optional.'}"
+                )
                 control.addItem("Select explicitly…", None)
                 options = definition.choices
                 if definition.choices_by_value is not None:
@@ -802,6 +822,11 @@ class ProtectionFunctionAuthoringDialog(QDialog):
             else:
                 control = QLineEdit(self)
                 control.setObjectName(f"ProtectionSetting_{definition.key}")
+                control.setAccessibleName(definition.label)
+                control.setAccessibleDescription(
+                    f"ANSI {code} setting {definition.label}. "
+                    f"{'Required.' if definition.required else 'Optional.'}"
+                )
                 if default is not None:
                     control.setText(str(default))
                 if definition.datatype == "number":
