@@ -1218,9 +1218,7 @@ def _build_application_impl(
 
     def _copy_selection() -> None:
         sld_clipboard.clear()
-        selected_ids = tuple(
-            str(value) for value in canvas_composition.selection_manager.get_selected_ids()
-        )
+        selected_ids = tuple(str(value) for value in _selected_sld_ids())
         selected = set(selected_ids)
         copied_ids: set[str] = set()
         for selected_id in selected_ids:
