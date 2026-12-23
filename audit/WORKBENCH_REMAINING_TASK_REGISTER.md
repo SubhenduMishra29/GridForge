@@ -1388,3 +1388,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - `ui/panels/study_cases_panel.py`: added an explicit Study Cases focus sequence spanning case selection, engineering authoring fields (including Short-Circuit phase-domain and Protection coordination), create/edit/run/cancel, result detail, contingency and archive workflows. Hidden discipline-specific controls remain skipped by Qt visibility behavior.
 - Shortcut source review: workspace navigation uses MainWindow WindowShortcut Alt+1..Alt+7; SLD canvas controls use SLD-editor WidgetWithChildrenShortcut (G/Ctrl+G/O); canonical editor actions use canvas WidgetWithChildrenShortcut; menu copies of SLD shortcuts use WidgetShortcut on their menus. No cross-context duplicate was identified in the reviewed definitions, but dynamic toolbar action specs and live Qt conflict behavior still require interactive confirmation.
 - SH-10 remains PARTIAL — SOURCE; cross-workspace transitions, remaining dialogs and diagnostics, complete shortcut collision inventory and keyboard-only/screen-reader acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### SH-10 source reconciliation correction (2026-12-23)
+- Control focus is correctly assigned to the QGraphicsView, not the canonical ControlCanvas QGraphicsScene. The explicit local sequence now targets QWidget surfaces only.
+- Removed an obsolete no-op placeholder from SLD focus construction and kept workspace QAction accessibility metadata on the owning toolbar rather than calling QWidget-only accessibility APIs on QAction.
+- Re-fetched all affected source and register files after these corrections. These are source inspections only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
