@@ -159,10 +159,13 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                 if str(relay.object_id) not in configured_relay_ids
             ]
             relay_by_element_id: dict[str, list[str]] = {}
+            configurations_by_element_id: dict[str, list[Any]] = {}
             for configuration in configurations:
-                relay_by_element_id.setdefault(str(configuration.element_id), []).append(
+                element_key = str(configuration.element_id)
+                relay_by_element_id.setdefault(element_key, []).append(
                     str(configuration.relay_id)
                 )
+                configurations_by_element_id.setdefault(element_key, []).append(configuration)
             diagnostic_targets: list[tuple[str, str, str]] = [
                 (
                     f"Relay {getattr(relay, 'name', relay.object_id)} has no configured Protection function.",
@@ -172,11 +175,82 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                 for relay in protection.relays
                 if str(relay.object_id) not in configured_relay_ids
             ]
+            dependency_reader = getattr(
+                self._application, "read_protection_dependency_registry", None
+            )
+            if callable(dependency_reader):
+                try:
+                    dependency_registry = dependency_reader()
+                except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+                    dependency_registry = None
+                    dependency_status = (
+                        f"Dependency integrity unavailable: {type(exc).__name__}: {exc}"
+                    )
+                else:
+                    dependency_status = (
+                        "Dependency integrity: "
+                        + ("COMPLETE" if dependency_registry.complete else "INCOMPLETE")
+                    )
+                    if (
+                        str(getattr(dependency_registry, "project_id", "")) != scope[0]
+                        or getattr(dependency_registry, "activation_generation", None) != scope[1]
+                    ):
+                        dependency_status = (
+                            "Dependency integrity withheld: registry belongs to another "
+                            "project activation."
+                        )
+                        dependency_registry = None
+            else:
+                dependency_registry = None
+                dependency_status = (
+                    "Dependency integrity unavailable: Application read contract is not exposed."
+                )
+
             lines = [
                 f"Project: {scope[0]}",
                 f"Registered relays: {len(protection.relays)}",
                 f"Configured relays: {len(configured_relay_ids)}",
+                dependency_status,
             ]
+            if dependency_registry is not None:
+                for element_id, descriptor in sorted(dependency_registry.descriptors.items()):
+                    descriptor_diagnostics = tuple(
+                        str(item).strip()
+                        for item in getattr(descriptor, "diagnostics", ())
+                        if str(item).strip()
+                    )
+                    if getattr(descriptor, "complete", False) and not descriptor_diagnostics:
+                        continue
+                    function_code = str(getattr(descriptor, "function_code", "unknown"))
+                    lines.append(
+                        f"Dependency {element_id} / ANSI {function_code}: "
+                        + ("COMPLETE" if descriptor.complete else "INCOMPLETE")
+                    )
+                    for detail in descriptor_diagnostics:
+                        message = f"Dependency diagnostic · {element_id} / ANSI {function_code}: {detail}"
+                        lines.append(message)
+                        mapped_configurations = configurations_by_element_id.get(
+                            str(element_id), ()
+                        )
+                        mapped_relays = relay_by_element_id.get(str(element_id), ())
+                        if (
+                            len(mapped_configurations) == 1
+                            and len(mapped_relays) == 1
+                            and str(mapped_configurations[0].function_code) == function_code
+                            and mapped_relays[0] in relay_ids
+                        ):
+                            diagnostic_targets.append((
+                                message,
+                                mapped_relays[0],
+                                f"{mapped_relays[0]}:element:{element_id}:function",
+                            ))
+                registry_diagnostics = tuple(
+                    str(item).strip()
+                    for item in getattr(dependency_registry, "diagnostics", ())
+                    if str(item).strip()
+                )
+                for detail in registry_diagnostics:
+                    lines.append(f"Registry diagnostic (not directly navigable): {detail}")
             if unconfigured:
                 lines.append(
                     "Relays without a function configuration: " + ", ".join(unconfigured)
