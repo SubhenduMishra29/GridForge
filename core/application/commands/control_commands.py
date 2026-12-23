@@ -62,11 +62,13 @@ class AddControlComponent(Command):
 
 
 class RemoveControlComponent(Command):
-    def __init__(self, *, component_id: str, component_instance_id: str | None = None, command_id: UUID | None = None,
+    def __init__(self, *, component_id: str, component_instance_id: str,
+                 command_id: UUID | None = None,
                  correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
-        payload = {"component_id": component_id}
-        if component_instance_id is not None:
-            payload["component_instance_id"] = str(UUID(str(component_instance_id)))
+        payload = {
+            "component_id": str(component_id),
+            "component_instance_id": str(UUID(str(component_instance_id))),
+        }
         super().__init__(**_envelope(REMOVE_CONTROL_COMPONENT, payload,
                                      command_id=command_id, correlation_id=correlation_id,
                                      causation_id=causation_id))
