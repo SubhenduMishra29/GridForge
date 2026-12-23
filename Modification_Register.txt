@@ -23553,3 +23553,17 @@ Base: #1696 head 8281e9eba244abaad6b5eba2e9b7f6064a84b841
 
 [2026-12-23 — LIB-05B catalog accessibility]
 - Added accessible names/descriptions for catalog search, source/evidence/integrity filters, export action and table; keyboard focus is explicit. Table item activation uses a single signal for Enter and pointer activation, avoiding duplicate activation paths; Reports navigation focuses the catalog search control.
+
+
+======================================================================
+
+GridForge V2 — LIB-05B unified live/archive Reports Execution Catalog merged into #1696
+Date: 2026-12-23
+Integration PR: #1956
+Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
+
+- Selectively integrated Madhuri PR #1945 into the latest #1696 head, preserving current alias-routing, region-visibility and workspace-preference changes from the integration branch. The stale fork branch was not merged.
+- Added one project-scoped Execution Catalog to the existing ReportsWorkspaceView; live and archive source identities remain distinct, status/freshness/archive integrity/engineering evidence eligibility are separate, and provenance/refusal reasons are visible.
+- Reports navigation and view.reports action focus the catalog inside the canonical Study editor. Catalog selection revalidates active project identity; live records require current activation generation, archived records retain historical generation but must belong to the active project. Double-click/Enter clears destination filters and opens the exact source record; export routes through existing Application-backed JSON/CSV handler.
+- Catalog controls expose accessible names/descriptions and keyboard activation. REP-01/03/04 remain PARTIAL — SOURCE pending full report generation, discipline coverage, export reproducibility and GUI acceptance.
+- Original Madhuri PR #1945 remains open/Draft and non-mergeable on its stale base. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Open/Draft; no merge to main.
