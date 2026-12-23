@@ -266,7 +266,12 @@ class LadderInteraction:
                 self._status("No ladder rung at the cursor.")
                 return
             position = LadderGeometryPolicy.snap_position(x)
-            self._canvas.create_semantic_preview(descriptor.component_type)
+            if not self._canvas.create_semantic_preview(descriptor.component_type):
+                self._canvas.clear_transient_preview()
+                self._status(
+                    f"Cannot preview unsupported Control component: {descriptor.component_type}."
+                )
+                return
             self._canvas.update_semantic_preview(order=rung.order, position=position)
             self._status(f"Place {descriptor.display_name} on {rung.rung_id}, position {position}.")
             return
