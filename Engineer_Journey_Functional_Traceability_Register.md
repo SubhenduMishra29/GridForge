@@ -3648,3 +3648,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Dynamic Inspector numeric, Boolean and enum engineering controls now carry parameter-specific accessible names/descriptions and strong focus, alongside read-only/derived parameter presentation.
 - Protection Diagnostics description duplication was reconciled; runtime restore status is named and described. Messages panel, severity/stream/source filters and search have explicit descriptions and keyboard focus.
 - Diagnostic routing and Application command ownership unchanged. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. Interactive accessibility acceptance remains open.
+
+
+### SH-10 — Control/Protection deterministic local focus chains (2026-12-23)
+- Control workspace now identifies cycle step/period, scheduler start/pause/resume/stop, physical readback, zoom/fit, execution report and canvas; source defines an explicit local tab sequence through execution diagnostics and Explorer/Inspector.
+- Protection explorer/inspector tab bars and workspace surfaces are focusable; source defines a local traversal sequence across explorer, canvas, inspector, diagnostics and status.
+- Main workspace navigation retains window-scoped Alt+1..Alt+7 and project state is explicitly read-only. This does not prove complete Qt shell traversal or eliminate all shortcut collisions. Source-only; interactive acceptance remains open.
