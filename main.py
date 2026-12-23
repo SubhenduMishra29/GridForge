@@ -2233,6 +2233,13 @@ def _build_application_impl(
                 ),
                 selected_ids=tuple(str(value) for value in canvas_composition.selection_manager.get_selected_ids()),
             )
+            # Re-project aggregate validation after document activation. Only
+            # diagnostics carrying this exact document identity are navigable.
+            for projection_key in ("validation_projection", "library_validation_projection"):
+                projection = resources.get(projection_key)
+                refresh = getattr(projection, "refresh_from_application", None)
+                if callable(refresh):
+                    refresh()
 
         def update_properties_panel() -> None:
             properties_panel = panels_plugin.get_panel("properties")
@@ -2788,7 +2795,10 @@ def _build_application_impl(
         panel=library_messages_panel,
         project_id_provider=lambda: getattr(getattr(gridforge_application.project_lifecycle, "context", None), "project_id", None),
         activation_generation_provider=lambda: getattr(gridforge_application.project_lifecycle, "activation_generation", None),
-    ); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); library_validation_projection = ValidationProjection(application=gridforge_application, panel=library_messages_panel); study_projection = StudyProjection(
+    ); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); library_validation_projection = ValidationProjection(application=gridforge_application, panel=library_messages_panel)
+    resources["validation_projection"] = validation_projection
+    resources["library_validation_projection"] = library_validation_projection
+    study_projection = StudyProjection(
         application=gridforge_application,
         panel=study_cases_panel,
         result_changed=_update_study_result_overlay,
