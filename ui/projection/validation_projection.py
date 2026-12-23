@@ -221,7 +221,7 @@ class ValidationProjection:
                     issue,
                     ambiguous_node_ids=ambiguous_node_ids,
                 )
-                if target is not None:
+                if target is not None and expected_scope is not None:
                     targets.append((
                         len(rows) - 1,
                         target[0],
