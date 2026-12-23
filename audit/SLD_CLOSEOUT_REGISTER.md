@@ -293,3 +293,10 @@ The implementation is sufficiently mature to stop broad feature development and 
 - `VoltageTransformerSecondaryCircuitPanel` is mounted in `PropertiesPanelWidget`, bound to Application and driven from the canonical Inspector target. The new phase-domain PT/CVT primary terminal projection remains separate from this secondary wiring authority.
 - **SLD-17: SOURCE IMPLEMENTED — UNACCEPTED.** Cross-domain lifecycle, commissioning, persistence, report and GUI engineer-journey acceptance remain open; no numerical shunt equivalent is inferred.
 - **SLD-16: PARTIAL — SOURCE.** Explicit N/PE conductor roles and grounding/bond/earth-return facilities are available when declared, but direct earth terminal attachment, multi-role Bus attachment authoring and the complete PT/CVT phase-neutral-earth arrangement matrix remain open.
+
+
+### SLD-20 — fail-closed instrument solver boundary (2026-12-23; partial)
+- `SequenceNetworkPreparation` continues to reject active CT/PT/CVT primary paths until explicit sequence equivalents exist.
+- `assemble_phase_domain_admittance()` now independently rejects topology-only `CT-PRIMARY`, `PT-SHUNT` and `CVT-SHUNT` graph nodes. The phase-domain topology graph therefore cannot silently treat CT primary as ideal zero impedance or PT/CVT primary as open circuit.
+- Added regression source for all three instrument families; not executed.
+- **Disposition: PARTIAL — SAFETY GATE IMPLEMENTED.** Commissioned phase-domain/sequence impedance records, CT series and PT/CVT shunt stamping, persistence, sequence-network integration and numerical acceptance remain open.
