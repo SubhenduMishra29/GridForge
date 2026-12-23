@@ -312,6 +312,12 @@ class ControlWorkspace(QWidget):
         if not callable(sink):
             raise TypeError("diagnostic sink must be callable.")
         self._diagnostic_sink = sink
+        cycle = self._last_cycle_result
+        if cycle is not None:
+            self._diagnostic_sink("control", tuple(
+                {"workspace_id": "control", "message": str(getattr(record, "message", "Control diagnostic")), "domain": "control.component", "project_id": str(cycle.project_id), "activation_generation": cycle.activation_generation, "control_runtime_generation": cycle.control_runtime_generation, "payload": record}
+                for record in self._diagnostic_records
+            ))
 
     def navigate_diagnostic_target(self, target: dict[str, Any]) -> bool:
         """Resolve one Messages mirror against the current Control cycle and runtime."""
