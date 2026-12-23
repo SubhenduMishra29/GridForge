@@ -112,23 +112,23 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             self._summary.setText(
                 "Diagnostic target is stale or belongs to another project activation; no selection was applied."
             )
-            return
+            return False
         try:
             protection = self._application.read_protection()
             configurations = self._application.read_protection_function_configurations()
         except (AttributeError, RuntimeError, TypeError, ValueError):
             self._summary.setText("Diagnostic target is no longer available in the Protection read model.")
-            return
+            return False
         if _active_project_scope(self._application) != scope:
             self._summary.setText("Project activation changed during diagnostic navigation; no selection was applied.")
-            return
+            return False
         relay = next(
             (entry for entry in protection.relays if str(entry.object_id) == relay_id),
             None,
         )
         if relay is None:
             self._summary.setText("Diagnostic relay no longer exists in the active project.")
-            return
+            return False
         if target_kind in {"dependency", "outcome"}:
             element_id = target.get("element_id")
             function_code = target.get("function_code")
