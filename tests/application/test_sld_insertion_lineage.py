@@ -17,7 +17,7 @@ def test_insertion_lineage_advances_deterministically_across_three_devices():
         root, lineage, depth = SLDService._resolve_insertion_lineage(
             properties, selected_connection
         )
-        assert (root, lineage, depth) == ("wire-root", *expected_value[1:])
+        assert (root, lineage, depth) == ("wire-root", expected_value[0], expected_value[1])
         properties = {
             "insertion_root_connection_id": root,
             "insertion_lineage": list(lineage),
