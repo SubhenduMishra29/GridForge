@@ -3360,3 +3360,5 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - Catalog navigation correction: live identity is the Application's Study Case/result key and archive identity is the archive record ID; the UI labels this as Source Record ID. Double-click clears destination-page filters and prior selection before opening the exact record, avoiding false misses for stale/ineligible results hidden by page-local filters.
 
 - Source contribution: Madhuri PR #1945, selectively ported to the current #1696 head. The original fork PR remains open/Draft and non-mergeable; no stale branch merge was performed. Integration and acceptance are tracked separately.
+
+- Catalog open/export re-resolves the source record against the current active project. Live records must match active project ID and activation generation; archived records must match project ID while retaining their original historical activation generation. Stale catalog rows trigger refresh rather than cross-project navigation.
