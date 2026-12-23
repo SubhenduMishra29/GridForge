@@ -2185,3 +2185,11 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Correction:** both direct and queued paths now accept `ProjectClosed` only when the lifecycle is exactly `NO_PROJECT`, has no active context, and its activation generation is exactly one greater than the event's outgoing activation generation. The event must also carry a non-empty outgoing project ID and a valid positive generation. Other Application events retain exact project/generation matching.
 
 **Regression source:** delayed close after a newer project activation is ignored; the immediate preceding activation's queued close is accepted and clears Protection state. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending lifecycle acceptance.
+
+## 2026-12-23 — GF-MASTER-0145: concurrent UI event posting order
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** `UIUpdateBoundary` assigned monotonically increasing envelope IDs under `_lifecycle_lock` but posted each Qt queued signal after releasing the lock. Since `ApplicationEventBus.publish()` can execute concurrently on publisher threads, a later envelope could be posted before an earlier one, reordering queued lifecycle or paired semantic notifications.
+
+**Correction:** queued-signal posting now occurs in the same lifecycle-lock critical section as envelope allocation and registration. The bridge's explicit Qt queued connection remains unchanged, so projection delivery still runs on the owner thread. A signal-posting failure removes its envelope and balances pending/dropped metrics.
+
+**Regression source:** blocks the first signal post while a second publisher attempts to post and asserts the emitted envelope IDs remain `[1, 2]`. Separately reviewed `PropertiesPanelWidget`'s async commit scope `(project_id, activation_generation, document_id)` and `Application.complete_async_commit()`; stale project/document completions are rejected before semantic event publication and release the single-flight guard in `finally`. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending acceptance.
