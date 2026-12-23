@@ -49,6 +49,7 @@ class MotorTelemetryDashboardWidget(QWidget):
             self._charts[key] = (series, xaxis, yaxis)
 
         self._subscribed = False
+        self._disposed = False
         self._subscribe(event_bus)
 
     def _subscribe(self, bus: Any) -> None:
@@ -64,6 +65,7 @@ class MotorTelemetryDashboardWidget(QWidget):
                 try:
                     unsubscribe(StudyCompleted, self._handle_study_completed_event)
                 except Exception as cleanup_error:
+                    self._disposed = True
                     raise ExceptionGroup(
                         "Motor telemetry subscription failed and rollback remains pending.",
                         [subscribe_error, cleanup_error],
@@ -77,6 +79,8 @@ class MotorTelemetryDashboardWidget(QWidget):
         self._bridge.completed.emit(event)
 
     def _on_study_completed(self, event: StudyCompleted) -> None:
+        if self._disposed:
+            return
         payload = event.payload
         motor_id = payload.get("motor_id")
         if not isinstance(motor_id, str) or not motor_id:
@@ -127,12 +131,14 @@ class MotorTelemetryDashboardWidget(QWidget):
 
     def dispose(self) -> None:
         """Release the dashboard's exact Application event subscription."""
-        if not self._subscribed:
+        if self._disposed and not self._subscribed:
             return
-        if self.event_bus is None:
-            raise RuntimeError("Motor telemetry subscription has no owning event bus.")
-        self.event_bus.unsubscribe(StudyCompleted, self._handle_study_completed_event)
-        self._subscribed = False
+        if self._subscribed:
+            if self.event_bus is None:
+                raise RuntimeError("Motor telemetry subscription has no owning event bus.")
+            self.event_bus.unsubscribe(StudyCompleted, self._handle_study_completed_event)
+            self._subscribed = False
+        self._disposed = True
 
     def closeEvent(self, event: Any) -> None:
         try:
