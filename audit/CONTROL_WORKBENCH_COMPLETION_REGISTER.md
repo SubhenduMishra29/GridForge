@@ -435,3 +435,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Integrated the final DraftNetwork clone/fork provenance correction from Madhuri PR #1922: collection and child activation generations reset to the new project's initial epoch; source Core Network-derived validation cache is cleared; authored pending draft content and identities are retained.
 - Added clone/fork raw package assertions and source-byte immutability regression coverage. Not executed.
 - PR #1922 was stale against the current canonical head; only the isolated source/test delta was ported. It is superseded, not merged wholesale.
+
+
+### 2026-12-23 — CTL-10 follow-up: drain Application-owned execution Futures during Control workspace disposal
+- Reconciled the outstanding disposal gap from Panda PR #1977 onto canonical #1696 head `3a12a1428a6393ca2a366db97bf2c9cce777b4d2`. The prior helper requested Stop but returned without collecting completed manual/scheduled Future handles; if cancellation was still pending after the workspace timer stopped, the cleanup step could be incorrectly treated as complete.
+- Application now exposes lock-protected `control_manual_cycle_future_pending` beside the scheduled pending state. ControlWorkspace disposal remains retryable while either Future is still running; once both reach their completion boundary, disposal collects both handles and consumes outcomes without presenting stale feedback to a disposed workspace.
+- Added source regressions for pending-cycle retryability and collection of both completed Future outcomes, including cancellation/error outcomes.
+- Re-audited manual/scheduled arbitration: the existing Application execution RLock, single-worker executor, and explicit outstanding-Future guards already serialize accepted cycles and reject conflicting starts/resumes. No additional arbitration change was justified in this batch.
+- CTL-10 remains IMPLEMENTED — UNACCEPTED. Static fetch-back and commit comparison only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were run.
