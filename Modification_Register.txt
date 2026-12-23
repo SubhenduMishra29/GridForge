@@ -23371,3 +23371,16 @@ Base: #1696 head d16747f0d34f06b9be9c6b06bbe233d5f959d361
 - `core/application/read_service.py`: transient `compare_study_results()` now applies the canonical `evidence_eligible` decision to both live and archived result read models. A verified archive checksum is not sufficient to compare a discarded/stale/incomplete archived transient result; eligibility reasons are surfaced as comparison diagnostics.
 - Corrected stale facility-register statements: generic comparison already checked completion, discard/stale metadata, eligibility and archive integrity; JSON/CSV export already preserves eligibility and reasons from canonical read models plus archived integrity metadata.
 - Static source review and GitHub fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — Reconcile main-side plugin lifecycle fixes into #1696
+Date: 2026-12-23
+Branch: fix/plugin-lifecycle-main-reconciliation
+Base: #1696 head b82616546107bd7a7a4fe036b20d1c7d1fcb7d44
+
+- `ui/plugins/plugin_manager.py`: selectively port main-side PR #1938 observer isolation diagnostics and PR #1946 dependency/cleanup semantics.
+- Keep `PluginStateStore.cleanup_pending` as the sole pending-cleanup authority already established on the #1696 branch; do not add main's parallel manager-owned pending set. Add whole-dependency-order cleanup preflight before load/initialize; definition-disabled and dependency-enabled/pending-cleanup checks before enable; active-dependant preflight before disable; retry pending compensation before disable/unload; and sanitized event-sink error reporting while retaining the branch's observer-failure compatibility surface.
+- Updated Workbench Remaining Task Register, Engineer Journey Functional Traceability Register and Modification_Register.txt.
+- No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft; no issue closed.
