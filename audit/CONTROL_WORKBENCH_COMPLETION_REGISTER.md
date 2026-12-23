@@ -509,3 +509,10 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - `select_at()` no longer clears an existing connection selection before component identity validation; valid component selection retires the connection only after the component passes validation.
 - Added regression source for stale projected incarnation and absent active project, asserting previous selection and callbacks remain unchanged.
 - Static source only; CTL-03 remains IMPLEMENTED — UNACCEPTED pending authorized verification and interactive stale-projection acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### CTL-10 — drain Application-owned execution Futures during workspace disposal (2026-12-23)
+- Application now exposes lock-protected `control_manual_cycle_future_pending` alongside the scheduled Future pending state.
+- Control workspace disposal requests Stop, remains retryable while either manual or scheduled execution is still in flight, and collects both completed Future handles before releasing the workspace. Completed cancellation/error outcomes are consumed without updating disposed UI.
+- Added regression source for in-flight retryability and collection of completed manual/scheduled outcomes.
+- Existing Application execution lock, single-worker executor and outstanding-Future guards continue to serialize manual/scheduled cycles; no additional arbitration change was justified.
+- Static source only. CTL-10 remains IMPLEMENTED — UNACCEPTED pending authorized verification and lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
