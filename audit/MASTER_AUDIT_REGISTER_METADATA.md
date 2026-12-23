@@ -261,3 +261,8 @@ The canonical CSV was counted by its Master ID column: **123 unique IDs before t
 
 
 | GF-MASTER-0133 | main.py; ui/lifecycle/owned_timer_registry.py | 2026-12-23 | 2026-12-23 | SH-12; composition lifecycle | Cancellable composition-owned timers with retryable stop semantics | Commit polling timer was not registered for teardown and QTimer.singleShot retries had no cancellable owner | OwnedTimerRegistry tracks timers; workspace retries use parented single-shot QTimers and are cancelled on newer workspace transitions; cleanup queue retains unattempted operations after failure | GF-MASTER-0126..0131 reserved by pending Panda #1972/#1973; GF-MASTER-0132 is ordered lifecycle shutdown | CORRECTED — VERIFICATION DEFERRED | Source fetch-back only; tests/runtime/GUI not run. Verify timer cancellation, stop failure/retry, shell replacement and shutdown under Qt runtime |
+
+
+## 2026-12-23 — Canonical CSV count semantics
+
+Current #1696 snapshot: **127 primary Master ID records, 127 unique IDs, zero duplicate IDs in the Master ID column**. Whole-file scan: 140 GF-MASTER token occurrences and 129 distinct token values because legacy-ID and historical relationship fields repeat identifiers. These are not duplicate primary records. GF-MASTER-0122 remains present and unchanged. Current additions: GF-MASTER-0132 and GF-MASTER-0133; Panda #1972/#1973 still need rebase and register reconciliation for the reserved 0126..0131 range.
