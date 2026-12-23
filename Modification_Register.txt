@@ -23640,3 +23640,5 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - Updated `main.py` to invoke the fence from the canonical presentation-activation bridge after `workspace_surface_host.set_sld_document(document)`. Control and Protection domains remain independent.
 - Source commits: `192feb3af6615a853cf4ba2651c02d690d47ea95` (coordinator), `f9f1abedb27e6f6976af209fa21fc983763b450b` (composition bridge). Register updates follow in the same PR branch.
 - Fetch-back/source review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL pending shared navigation, diagnostics deep links and interactive acceptance.
+
+[2026-12-23 SH-07 fail-closed refinement] `on_document_activated()` now requires exact equality between the requested workspace document ID and the active Application presentation document ID, including the no-document case. A missing Application presentation can no longer be treated as a successful activation for a non-empty workspace document. Source-only; no execution checks were run.
