@@ -3419,3 +3419,8 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 ### SH-06 lifecycle follow-up — direct instrument consumers (2026-12-23)
 
 The residual direct PT/CVT and CT secondary-channel editor subscriptions now retain exact callback and event-bus ownership across partial acquisition and retryable teardown. The shared UIUpdateBoundary and Motor telemetry subscription rollback paths also preserve BaseException-class acquisition/compensation failures. These are source-level lifecycle corrections only; injected register-then-raise and unsubscribe-retry acceptance remains unexecuted. SH-06 remains SOURCE-RECONCILED — VERIFICATION REQUIRED.
+
+
+### SH-06 — canonical Application producer provenance (2026-12-23)
+
+`Application._publish_semantic_events()` now fails closed when the active project ID or activation generation is absent/malformed, and rejects an ApplicationResult carrying foreign/stale project-generation provenance. CT transient-model and instrumentation-wiring publishers validate the canonical merged Application metadata envelope. StudyService lifecycle events already derive scope from the validated immutable StudyRequest, while project lifecycle events carry the project/generation of the activation they describe. Static source fetch-back only; no execution or runtime acceptance.
