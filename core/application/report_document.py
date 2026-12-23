@@ -16,6 +16,7 @@ import math
 from .control_cycle import ControlCycleResult
 from .protection_execution import ProtectionExecutionResult
 from .revision import ProjectRevision
+from .validation import ValidationResult
 
 
 _REPORT_SCHEMA = "gridforge.engineering-report"
@@ -506,9 +507,212 @@ def build_protection_cycle_report(
     )
 
 
+def build_sld_document_report(
+    *,
+    project_id: str,
+    activation_generation: int,
+    source_revision: ProjectRevision,
+    document: Any,
+    network_elements: Mapping[str, Any],
+    validation: ValidationResult | None,
+    diagnostics: tuple[str, ...] = (),
+) -> EngineeringReportDocument:
+    """Build one SLD document report without treating presentation as Core authority."""
+    if not isinstance(source_revision, ProjectRevision):
+        raise TypeError("source_revision must be a ProjectRevision.")
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise ValueError("project_id must be non-empty.")
+    if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+        raise ValueError("activation_generation must be a positive integer.")
+    document_id = getattr(document, "document_id", None)
+    if not isinstance(document_id, str) or not document_id.strip():
+        raise ValueError("SLD report requires a stable document_id.")
+    if getattr(document, "project_id", None) != project_id:
+        raise ValueError("SLD document project identity does not match the active project.")
+    if not isinstance(network_elements, Mapping):
+        raise TypeError("network_elements must be a mapping keyed by Core equipment identity.")
+
+    model = getattr(document, "model", None)
+    if model is None:
+        raise TypeError("SLD document does not expose its structural model.")
+    nodes = tuple(getattr(model, "nodes", ()))
+    connections = tuple(getattr(model, "connections", ()))
+    layers = tuple(getattr(document, "layers", ()))
+    annotations = tuple(getattr(document, "annotation_blocks", ()))
+
+    node_records = []
+    for node in nodes:
+        equipment_id = getattr(node, "equipment_id", None)
+        core_element = network_elements.get(str(equipment_id)) if equipment_id is not None else None
+        labels = getattr(core_element, "labels", {}) if core_element is not None else {}
+        node_records.append({
+            "node_id": str(node.node_id),
+            "equipment_id": None if equipment_id is None else str(equipment_id),
+            "core_equipment_present": core_element is not None if equipment_id is not None else None,
+            "core_equipment_type": getattr(core_element, "element_type", None),
+            "core_equipment_label": labels.get("name") or labels.get("tag") if isinstance(labels, Mapping) else None,
+            "x": _report_float(node.x),
+            "y": _report_float(node.y),
+            "layer_id": node.layer_id,
+            "has_symbol_presentation": getattr(node, "presentation", None) is not None,
+        })
+
+    connection_records = tuple({
+        "connection_id": str(item.connection_id),
+        "source_node_id": str(item.source_node_id),
+        "target_node_id": str(item.target_node_id),
+        "source_endpoint": (
+            item.source_endpoint.to_dict()
+            if callable(getattr(getattr(item, "source_endpoint", None), "to_dict", None))
+            else None
+        ),
+        "target_endpoint": (
+            item.target_endpoint.to_dict()
+            if callable(getattr(getattr(item, "target_endpoint", None), "to_dict", None))
+            else None
+        ),
+        "layer_id": item.layer_id,
+    } for item in connections)
+
+    layer_records = tuple({
+        "layer_id": item.layer_id,
+        "name": item.name,
+        "visible": item.visible,
+        "locked": item.locked,
+        "opacity": _report_float(item.opacity),
+        "order": item.order,
+    } for item in layers)
+
+    annotation_records = tuple({
+        "block_id": item.block_id,
+        "node_id": item.node_id,
+        "fields": item.fields,
+        "visible": item.visible,
+        "offset_x": _report_float(item.offset_x),
+        "offset_y": _report_float(item.offset_y),
+        "quadrant": item.quadrant,
+        "layer_id": item.layer_id,
+    } for item in annotations)
+
+    validation_diagnostics = tuple(diagnostics)
+    validation_records: tuple[Mapping[str, Any], ...] = ()
+    validation_status = "unavailable"
+    if validation is not None:
+        if (
+            validation.project_id == project_id
+            and validation.activation_generation == activation_generation
+            and validation.model_revision == source_revision.model_revision
+            and validation.topology_revision == source_revision.topology_revision
+        ):
+            scoped_issues = tuple(
+                issue for issue in validation.issues
+                if issue.document_id in (None, document_id)
+            )
+            validation_records = tuple({
+                "code": issue.code,
+                "severity": issue.severity.value,
+                "message": issue.message,
+                "element_id": issue.element_id,
+                "element_type": issue.element_type,
+                "document_id": issue.document_id,
+            } for issue in scoped_issues)
+            validation_status = "available"
+        else:
+            validation_diagnostics += (
+                "Validation snapshot project, activation or model/topology revision does not match the report source.",
+            )
+    else:
+        validation_diagnostics += ("No Application validation snapshot is available.",)
+
+    document_record = {
+        "document_id": document_id,
+        "project_id": project_id,
+        "document_type": getattr(document, "document_type", "sld"),
+        "name": str(getattr(document, "name", "Untitled SLD")),
+        "schema_version": getattr(document, "SLD_SCHEMA", None),
+        "modified": bool(getattr(document, "modified", False)),
+        "node_count": len(nodes),
+        "connection_count": len(connections),
+        "layer_count": len(layers),
+        "annotation_block_count": len(annotations),
+        "model_revision": source_revision.model_revision,
+        "topology_revision": source_revision.topology_revision,
+        "presentation_revision": source_revision.presentation_revision,
+    }
+
+    sections = (
+        ReportSection(
+            section_id="document_summary",
+            title="SLD document identity and summary",
+            status="available",
+            records=(document_record,),
+        ),
+        ReportSection(
+            section_id="equipment_nodes",
+            title="SLD equipment-node inventory",
+            status="available" if node_records and network_elements else (
+                "partial" if node_records else "empty"
+            ),
+            diagnostics=tuple(diagnostics) if not network_elements else (),
+            records=tuple(node_records),
+        ),
+        ReportSection(
+            section_id="connections",
+            title="SLD connection and endpoint inventory",
+            status="available" if connection_records else "empty",
+            records=connection_records,
+        ),
+        ReportSection(
+            section_id="layers",
+            title="SLD presentation layers",
+            status="available" if layer_records else "unavailable",
+            records=layer_records,
+        ),
+        ReportSection(
+            section_id="annotations",
+            title="SLD data annotation blocks",
+            status="available" if annotation_records else "empty",
+            records=annotation_records,
+        ),
+        ReportSection(
+            section_id="validation",
+            title="Project and SLD validation diagnostics",
+            status=validation_status,
+            diagnostics=validation_diagnostics,
+            records=(
+                ({
+                    "valid": validation.valid,
+                    "errors": validation.summary.errors,
+                    "warnings": validation.summary.warnings,
+                    "infos": validation.summary.infos,
+                    "model_revision": validation.model_revision,
+                    "topology_revision": validation.topology_revision,
+                }, *validation_records)
+                if validation_status == "available"
+                else ()
+            ),
+        ),
+    )
+    source_identity = (
+        f"sld-document:{project_id}:{activation_generation}:{document_id}:"
+        f"{source_revision.model_revision}:{source_revision.topology_revision}:"
+        f"{source_revision.presentation_revision}"
+    )
+    return EngineeringReportDocument(
+        discipline="sld",
+        title=f"{document_record['name']} — SLD report",
+        project_id=project_id,
+        activation_generation=activation_generation,
+        source_identity=source_identity,
+        source_revision=source_revision,
+        sections=sections,
+    )
+
+
 __all__ = [
     "ReportSection",
     "EngineeringReportDocument",
     "build_control_cycle_report",
     "build_protection_cycle_report",
+    "build_sld_document_report",
 ]
