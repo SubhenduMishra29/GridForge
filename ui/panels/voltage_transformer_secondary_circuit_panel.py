@@ -567,6 +567,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._target_kind: str | None = None
         self._event_callback: Any | None = None
         self._project_event_callback: Any | None = None
+        self._event_bus: Any | None = None
+        self._event_subscriptions: list[tuple[type, Any]] = []
+        self._disposing = False
+        self._disposed = False
         self._records: dict[str, dict[str, Any]] = {}
         self._inventory: Any | None = None
         self._editing_id: str | None = None
@@ -702,25 +706,61 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         ):
             raise TypeError("Application must expose canonical instrumentation-wiring add/update operations.")
         self.dispose()
+        event_bus = getattr(application, "event_bus", None)
+        subscribe = getattr(event_bus, "subscribe", None)
+        unsubscribe = getattr(event_bus, "unsubscribe", None)
+        if not callable(subscribe) or not callable(unsubscribe):
+            raise TypeError("Application event bus must expose subscribe() and unsubscribe().")
         self._application = application
+        self._event_bus = event_bus
         self._event_callback = self._handle_wiring_changed
         self._project_event_callback = self._handle_project_lifecycle_changed
-        application.event_bus.subscribe(InstrumentationWiringChanged, self._event_callback)
-        application.event_bus.subscribe(ProjectLoaded, self._project_event_callback)
-        application.event_bus.subscribe(ProjectClosed, self._project_event_callback)
-        application.event_bus.subscribe(ProjectTransitionFailed, self._project_event_callback)
+        self._disposed = False
+        self._disposing = False
+        subscriptions = (
+            (InstrumentationWiringChanged, self._event_callback),
+            (ProjectLoaded, self._project_event_callback),
+            (ProjectClosed, self._project_event_callback),
+            (ProjectTransitionFailed, self._project_event_callback),
+        )
+        try:
+            for event_type, callback in subscriptions:
+                # Retain attempted ownership before acquisition: a bus may
+                # register the callback and then raise from subscribe().
+                self._event_subscriptions.append((event_type, callback))
+                subscribe(event_type, callback)
+        except BaseException as subscribe_error:
+            try:
+                self.dispose()
+            except BaseException as cleanup_error:
+                raise BaseExceptionGroup(
+                    "PT/CVT event subscription failed and rollback remains pending.",
+                    [subscribe_error, cleanup_error],
+                ) from subscribe_error
+            raise
         self._refresh()
 
     def dispose(self) -> None:
-        """Release all Application event subscriptions owned by this panel."""
-        event_bus = getattr(self._application, "event_bus", None)
-        if event_bus is not None:
-            if self._event_callback is not None:
-                event_bus.unsubscribe(InstrumentationWiringChanged, self._event_callback)
-            if self._project_event_callback is not None:
-                event_bus.unsubscribe(ProjectLoaded, self._project_event_callback)
-                event_bus.unsubscribe(ProjectClosed, self._project_event_callback)
-                event_bus.unsubscribe(ProjectTransitionFailed, self._project_event_callback)
+        """Stop event ingress and retry only failed Application unsubscriptions."""
+        self._disposing = True
+        event_bus = self._event_bus
+        if self._event_subscriptions and event_bus is None:
+            raise RuntimeError("PT/CVT event subscriptions have no retained owning event bus.")
+        failures: list[BaseException] = []
+        remaining: list[tuple[type, Any]] = []
+        for event_type, callback in reversed(self._event_subscriptions):
+            try:
+                event_bus.unsubscribe(event_type, callback)
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((event_type, callback))
+        self._event_subscriptions = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "PT/CVT event subscription teardown failed; cleanup remains retryable.",
+                failures,
+            )
+        self._event_bus = None
         self._event_callback = None
         self._project_event_callback = None
         self._application = None
@@ -729,6 +769,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._editing_id = None
         self._pending_record_identity = None
         self._schematic.set_circuit({}, None, self._target_kind or "PT")
+        self._disposed = True
+        self._disposing = False
 
     def _active_wiring_scope(self) -> tuple[str, int] | None:
         """Read the currently committed Application project/generation identity."""
@@ -764,6 +806,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
 
     def _handle_wiring_changed(self, event: InstrumentationWiringChanged) -> None:
         """Queue worker notifications and refresh only the active project projection."""
+        if self._disposed or self._disposing:
+            return
         if get_ident() != self._owner_thread_id:
             self._queued_application_event.emit(event)
             return
@@ -781,6 +825,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._refresh()
 
     def _apply_queued_application_event(self, event: object) -> None:
+        if self._disposed or self._disposing:
+            return
         if isinstance(event, InstrumentationWiringChanged):
             self._handle_wiring_changed(event)
         elif isinstance(event, (ProjectLoaded, ProjectClosed, ProjectTransitionFailed)):
@@ -788,6 +834,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
 
     def _handle_project_lifecycle_changed(self, event: Any) -> None:
         """Queue lifecycle notifications and reject superseded project transitions."""
+        if self._disposed or self._disposing:
+            return
         if get_ident() != self._owner_thread_id:
             self._queued_application_event.emit(event)
             return
@@ -866,17 +914,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._refresh()
 
     def unbind_application(self) -> None:
-        """Release the exact Application event subscription owned by this editor."""
-        application = self._application
-        callback = self._event_callback
-        if application is not None and callback is not None:
-            event_bus = getattr(application, "event_bus", None)
-            unsubscribe = getattr(event_bus, "unsubscribe", None)
-            if not callable(unsubscribe):
-                raise RuntimeError("Application event bus does not expose unsubscribe().")
-            unsubscribe(InstrumentationWiringChanged, callback)
-        self._event_callback = None
-        self._application = None
+        """Release every exact Application event subscription owned by this editor."""
+        self.dispose()
 
     def set_target(self, projection: Any | None) -> None:
         target_id = None
