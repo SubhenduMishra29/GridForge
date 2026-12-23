@@ -16,7 +16,9 @@ class MessagesPanelWidget(QWidget):
         super().__init__(parent)
         self.setObjectName("GridForgePanel_messages")
         self._validation: tuple[str, ...] = ()
-        self._validation_targets: dict[int, tuple[Any, str, str | None]] = {}
+        self._validation_targets: dict[
+            int, tuple[Any, str, str | None, str | None, int | None]
+        ] = {}
         self._events: tuple[str, ...] = ()
         self._targeted_diagnostics: tuple[tuple[str, Any, str], ...] = ()
         self._selection_manager: Any | None = None
@@ -50,19 +52,40 @@ class MessagesPanelWidget(QWidget):
     ) -> None:
         """Replace validation rows and attach canonical navigation targets by row index."""
         self._validation = tuple(str(message) for message in messages)
-        resolved: dict[int, tuple[Any, str, str | None]] = {}
+        resolved: dict[
+            int, tuple[Any, str, str | None, str | None, int | None]
+        ] = {}
         for target in targets:
-            if not isinstance(target, tuple) or len(target) not in {3, 4}:
-                raise ValueError("validation targets must contain index, identity, domain and optional document ID.")
+            if not isinstance(target, tuple) or len(target) not in {3, 4, 6}:
+                raise ValueError(
+                    "validation targets must contain index, identity, domain, and "
+                    "optional document ID plus project ID and activation generation."
+                )
             index, identity, domain = target[:3]
-            document_id = target[3] if len(target) == 4 else None
+            document_id = target[3] if len(target) >= 4 else None
+            project_id = target[4] if len(target) == 6 else None
+            activation_generation = target[5] if len(target) == 6 else None
             if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(self._validation):
                 raise ValueError("validation target index must identify an existing message row.")
             if identity is None or not isinstance(domain, str) or not domain.strip():
                 raise ValueError("validation target identity and domain are required.")
             if document_id is not None and (not isinstance(document_id, str) or not document_id.strip()):
                 raise ValueError("validation target document ID must be non-empty when supplied.")
-            resolved[index] = (identity, domain.strip(), document_id.strip() if isinstance(document_id, str) else None)
+            if len(target) == 6 and (
+                not isinstance(project_id, str)
+                or not project_id.strip()
+                or isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
+                raise ValueError("document navigation provenance must include project ID and positive activation generation.")
+            resolved[index] = (
+                identity,
+                domain.strip(),
+                document_id.strip() if isinstance(document_id, str) else None,
+                project_id.strip() if isinstance(project_id, str) else None,
+                activation_generation if isinstance(activation_generation, int) else None,
+            )
         self._validation_targets = resolved
         self._render()
 
@@ -111,22 +134,30 @@ class MessagesPanelWidget(QWidget):
 
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
         target = item.data(Qt.ItemDataRole.UserRole)
-        if not isinstance(target, tuple) or len(target) not in {2, 3}:
+        if not isinstance(target, tuple) or len(target) not in {2, 3, 5}:
             return
         identity, domain = target[:2]
-        document_id = target[2] if len(target) == 3 else None
+        document_id = target[2] if len(target) >= 3 else None
+        project_id = target[3] if len(target) == 5 else None
+        activation_generation = target[4] if len(target) == 5 else None
         manager = self._selection_manager
         locator = self._diagnostic_locator
         if manager is None or locator is None:
             return
         # Activate the originating document through the canonical workspace
-        # adapter before resolving its SLD identity. Never resolve a background
-        # document's identity against the currently visible scene.
+        # adapter before resolving its SLD identity. The originating project
+        # activation is part of the target identity; a stale row cannot resolve
+        # against a replacement project that happens to reuse the same document ID.
         if document_id is not None:
             activate_document = self._diagnostic_document_activator
-            if activate_document is None or activate_document(document_id) is not True:
+            if (
+                activate_document is None
+                or project_id is None
+                or activation_generation is None
+                or activate_document(document_id, project_id, activation_generation) is not True
+            ):
                 self.append_message(
-                    "Diagnostic document is no longer available or could not be activated."
+                    "Diagnostic document is stale, unavailable, or belongs to another project activation."
                 )
                 return
         resolved = locator(identity, domain)
@@ -166,11 +197,18 @@ class MessagesPanelWidget(QWidget):
             item.setData(Qt.ItemDataRole.UserRole + 2, "validation")
             target = self._validation_targets.get(index)
             if target is not None:
-                identity, domain, document_id = target
-                item.setData(
-                    Qt.ItemDataRole.UserRole,
-                    (identity, domain, document_id) if document_id is not None else (identity, domain),
-                )
+                identity, domain, document_id, project_id, activation_generation = target
+                if document_id is not None:
+                    item_target = (
+                        identity,
+                        domain,
+                        document_id,
+                        project_id,
+                        activation_generation,
+                    )
+                else:
+                    item_target = (identity, domain)
+                item.setData(Qt.ItemDataRole.UserRole, item_target)
                 item.setToolTip("Open the originating SLD document and focus the affected object.")
             self._list.addItem(item)
         for message in self._events:
