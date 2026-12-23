@@ -71,6 +71,8 @@ class LibraryWorkspaceView(QWidget):
         self._event_callback = self._on_application_event
         self._refresh_requested.connect(self._refresh_from_event)
         self._subscriptions: list[tuple[type, Any]] = []
+        self._disposed = False
+        self._disposing = False
         self._definitions: tuple[Any, ...] = ()
         self._selected_definition_type: str | None = None
         self._selected_model_type: str | None = None
@@ -217,11 +219,28 @@ class LibraryWorkspaceView(QWidget):
         self._project_show_all.clicked.connect(self.clear_project_type_filter)
         if self._event_bus is not None:
             subscribe = getattr(self._event_bus, "subscribe", None)
+            unsubscribe = getattr(self._event_bus, "unsubscribe", None)
             if callable(subscribe):
-                for event_type in self._event_types:
-                    subscribe(event_type, self._event_callback)
-                    self._subscriptions.append((event_type, self._event_callback))
-        self.destroyed.connect(self._dispose_event_subscriptions)
+                if not callable(unsubscribe):
+                    raise TypeError("Library Application event bus must provide unsubscribe().")
+                try:
+                    for event_type in self._event_types:
+                        # Track the attempted acquisition before calling out:
+                        # a custom bus may register and then raise.
+                        self._subscriptions.append((event_type, self._event_callback))
+                        subscribe(event_type, self._event_callback)
+                except Exception as subscribe_error:
+                    try:
+                        self._dispose_event_subscriptions()
+                    except Exception as cleanup_error:
+                        raise ExceptionGroup(
+                            "Library event subscription failed and rollback remains pending.",
+                            [subscribe_error, cleanup_error],
+                        ) from subscribe_error
+                    raise
+        # Explicit owner teardown is authoritative. This non-throwing Qt
+        # fallback is only a final safety net during QObject destruction.
+        self.destroyed.connect(self._dispose_event_subscriptions_on_destroyed)
         self.refresh()
 
     @staticmethod
@@ -813,17 +832,47 @@ class LibraryWorkspaceView(QWidget):
 
     def _on_application_event(self, event: object) -> None:
         """Marshal project/network lifecycle refreshes onto this widget thread."""
+        if self._disposed or self._disposing:
+            return
         self._refresh_requested.emit(event)
 
     def _refresh_from_event(self, _event: object) -> None:
         self.refresh()
 
-    def _dispose_event_subscriptions(self, _object: object | None = None) -> None:
+    def dispose(self) -> None:
+        """Release Application subscriptions; failed removals remain retryable."""
+        if self._disposed:
+            return
+        self._disposing = True
+        self._dispose_event_subscriptions()
+        self._disposed = True
+        self._disposing = False
+
+    def _dispose_event_subscriptions(self) -> None:
         unsubscribe = getattr(self._event_bus, "unsubscribe", None)
-        if callable(unsubscribe):
-            for event_type, callback in self._subscriptions:
+        if self._subscriptions and not callable(unsubscribe):
+            raise RuntimeError("Library Application event subscriptions cannot be released.")
+        failures: list[Exception] = []
+        for event_type, callback in tuple(reversed(self._subscriptions)):
+            try:
                 unsubscribe(event_type, callback)
-        self._subscriptions.clear()
+            except Exception as exc:
+                failures.append(exc)
+            else:
+                self._subscriptions.remove((event_type, callback))
+        if failures:
+            raise ExceptionGroup(
+                "Library Application event subscriptions remain pending disposal.",
+                failures,
+            )
+
+    def _dispose_event_subscriptions_on_destroyed(self, _object: object | None = None) -> None:
+        # Qt destruction callbacks must never propagate an exception. A normal
+        # owner calls dispose() first and retains the widget if retry is needed.
+        try:
+            self.dispose()
+        except Exception:
+            return
 
     def activate_tab(self, tab_id: str) -> None:
         """Select one stable library navigation destination."""
