@@ -920,7 +920,7 @@ class StudyResultArchive:
                     # provenance was added to the writer. Accept either exact
                     # shape so existing records remain readable, but never
                     # accept a partial case_revision/case_fingerprint pair.
-                    valid_manifest_fields = supplied_manifest_fields in {
+                    valid_manifest_fields = frozenset(supplied_manifest_fields) in {
                         frozenset(legacy_manifest_fields),
                         frozenset(current_manifest_fields),
                     }
