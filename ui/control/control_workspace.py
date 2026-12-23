@@ -172,6 +172,12 @@ class ControlWorkspace(QWidget):
         self._diagnostic_list.setToolTip(
             "Select a structured execution diagnostic to locate its exact Control component."
         )
+        self._diagnostic_list.setAccessibleName("Control execution diagnostics")
+        self._diagnostic_list.setAccessibleDescription(
+            "Execution, interlock and signal diagnostics. Activate a navigable row "
+            "to select its exact Control component and focus the matching Inspector mapping."
+        )
+        self._diagnostic_list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._diagnostic_records: tuple[Any, ...] = ()
         self._locate_diagnostic_button = QPushButton("Locate selected diagnostic", self)
         self._locate_diagnostic_button.setObjectName("LocateControlDiagnostic")
@@ -179,6 +185,9 @@ class ControlWorkspace(QWidget):
         self._locate_diagnostic_button.clicked.connect(self._locate_selected_diagnostic)
         self._diagnostic_list.currentItemChanged.connect(
             lambda *_: self._update_diagnostic_navigation_state()
+        )
+        self._diagnostic_list.itemActivated.connect(
+            lambda *_: self._locate_selected_diagnostic()
         )
         self._interaction = LadderInteraction(
             application=application,
@@ -845,18 +854,39 @@ class ControlWorkspace(QWidget):
             self._diagnostic_list.addItem(f"{prefix} — {record.message}")
         self._update_diagnostic_navigation_state()
 
+    def _diagnostic_cycle_is_current(self, cycle: Any | None) -> bool:
+        """Require both project activation and Control runtime generation to match."""
+        if (
+            cycle is None
+            or not getattr(cycle, "project_id", None)
+            or not getattr(cycle, "activation_generation", None)
+            or not getattr(cycle, "control_runtime_generation", None)
+        ):
+            return False
+        try:
+            return (
+                self._activation_is_current((
+                    str(cycle.project_id), int(cycle.activation_generation)
+                ))
+                and cycle.control_runtime_generation
+                == self._application.control_runtime_generation
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return False
+
     def _update_diagnostic_navigation_state(self) -> None:
         item = self._diagnostic_list.currentItem()
         index = self._diagnostic_list.row(item) if item is not None else -1
         record = self._diagnostic_records[index] if 0 <= index < len(self._diagnostic_records) else None
+        has_identity = record is not None and any((
+            getattr(record, "control_id", None),
+            getattr(record, "component_id", None),
+            getattr(record, "interlock_id", None),
+            tuple(getattr(record, "input_names", ()) or ()),
+            tuple(getattr(record, "source_identities", ()) or ()),
+        ))
         self._locate_diagnostic_button.setEnabled(
-            record is not None and any((
-                getattr(record, "control_id", None),
-                getattr(record, "component_id", None),
-                getattr(record, "interlock_id", None),
-                tuple(getattr(record, "input_names", ()) or ()),
-                tuple(getattr(record, "source_identities", ()) or ()),
-            ))
+            bool(has_identity and self._diagnostic_cycle_is_current(self._last_cycle_result))
         )
 
     def _locate_selected_diagnostic(self) -> None:
@@ -877,10 +907,12 @@ class ControlWorkspace(QWidget):
             )
             return
         cycle = self._last_cycle_result
-        if cycle is None or not getattr(cycle, "project_id", None) or not getattr(cycle, "activation_generation", None):
+        if not self._diagnostic_cycle_is_current(cycle):
             self._status.set_status(
-                "Diagnostic navigation is unavailable because the cycle has no project activation identity."
+                "Diagnostic belongs to a stale project activation or Control runtime generation; "
+                "refresh the Control execution report."
             )
+            self._update_diagnostic_navigation_state()
             return
         try:
             resolution = self._application.resolve_control_diagnostic_navigation(
@@ -936,6 +968,7 @@ class ControlWorkspace(QWidget):
             active_project_id != resolution.project_id
             or active_generation != resolution.activation_generation
             or active_state != "ACTIVE"
+            or not self._diagnostic_cycle_is_current(cycle)
         ):
             self._status.set_status(
                 "Project activation changed during diagnostic navigation; no selection was applied."
