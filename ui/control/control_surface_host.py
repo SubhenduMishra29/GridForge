@@ -455,15 +455,39 @@ class ControlSurfaceHost(QWidget):
     def set_editor_context(self, context: object | None) -> None:
         self._host.set_editor_context(context)
 
-    def set_region_visible(self, editor_type: str, region_id: str, visible: bool) -> None:
+    def set_region_visible(
+        self,
+        editor_type: str,
+        region_id: str,
+        visible: bool,
+        *,
+        user: bool = True,
+    ) -> None:
         editor_id = self._canonical_editor_id(editor_type)
         editor = self._host.widget(editor_id)
         if editor is None:
             raise KeyError(f"Unknown editor type: {editor_type!r}")
+        visible = bool(visible)
         setter = getattr(editor, "set_region_visible", None)
-        if not callable(setter):
-            raise AttributeError(f"Editor {editor_id!r} does not expose contextual region visibility.")
-        setter(region_id, bool(visible), user=True)
+        if callable(setter):
+            setter(region_id, visible, user=user)
+        else:
+            # Control, Protection and Study editors expose canonical Region
+            # widgets and preference-change signals but intentionally do not
+            # duplicate the SLD-specific visibility controller. Apply the
+            # shared structural-region contract here instead.
+            frame = getattr(editor, "region_widget", lambda _id: None)(region_id)
+            if frame is None:
+                raise KeyError(f"Editor {editor_id!r} does not realize Region {region_id!r}.")
+            if region_id in {"header", "canvas", "status"} and not visible:
+                raise ValueError(f"Structural region {region_id!r} cannot be hidden.")
+            was_visible = not frame.isHidden()
+            frame.setVisible(visible)
+            if user and was_visible != visible:
+                preference_signal = getattr(editor, "workspace_preferences_changed", None)
+                emit = getattr(preference_signal, "emit", None)
+                if callable(emit):
+                    emit()
         editor_signal = getattr(editor, "region_visibility_changed", None)
         if not callable(getattr(editor_signal, "connect", None)):
             effective = self.region_visibility(editor_type, region_id)
