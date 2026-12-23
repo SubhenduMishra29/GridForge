@@ -1551,19 +1551,26 @@ def _build_application_impl(
     def _activate_select_for_editing() -> None:
         controller.set_tool("select", cancel_active_creation=True)
 
-    def _activate_workspace(workspace_id: str, surface_id: str) -> None:
+    def _activate_workspace(
+        workspace_id: str,
+        surface_id: str,
+        *,
+        preserve_sld_selection: bool = False,
+    ) -> None:
         # Publish context only after the canonical workspace transition succeeds.
         # The visible editor and action router must share one active discipline.
         workspace_controller.activate(workspace_id)
 
-        # Clear only SLD-owned selection domains. Other discipline domains
-        # remain owned by their active editor and must not be disturbed.
-        for selection_domain in (
-            canvas_composition.selection_manager.NODE,
-            canvas_composition.selection_manager.CONNECTION,
-            canvas_composition.selection_manager.TERMINAL,
-        ):
-            canvas_composition.selection_manager.clear(domain=selection_domain)
+        # Ordinary workspace changes clear outgoing SLD selection. A navigation
+        # request originating from the Element List is the exception: its exact
+        # SLD node identity must survive activation of the SLD editor.
+        if not preserve_sld_selection:
+            for selection_domain in (
+                canvas_composition.selection_manager.NODE,
+                canvas_composition.selection_manager.CONNECTION,
+                canvas_composition.selection_manager.TERMINAL,
+            ):
+                canvas_composition.selection_manager.clear(domain=selection_domain)
         active_tool = workspace_surface_host.active_tool_id_for(surface_id)
         engineering_context.update(
             discipline=surface_id,
@@ -2690,18 +2697,43 @@ def _build_application_impl(
     bind_project_selection = getattr(project_panel, "bind_selection_manager", None)
     if callable(bind_project_selection):
         bind_project_selection(canvas_composition.selection_manager)
-    def _on_selection_changed(ids: object) -> None:
-        # The shared SelectionManager may retain other discipline domains.
-        # Only SLD-owned identities may enter SLD action/toolbar context.
-        del ids
-        if engineering_context.current.discipline != "sld":
-            return
+    def _on_selection_changed(_selection_state: object) -> None:
+        # Resolve the owning discipline from canonical selection domains. A
+        # non-additive selection belongs to one domain group; mixed-domain
+        # additive selections are deliberately not allowed to switch editors.
         manager = canvas_composition.selection_manager
         selected_sld_ids = tuple(dict.fromkeys(
             identity
             for domain in (manager.NODE, manager.CONNECTION, manager.TERMINAL)
             for identity in manager.get_selected_ids(domain=domain)
         ))
+        selected_control_ids = tuple(dict.fromkeys(
+            identity
+            for domain in ("control.component", "control.connection")
+            for identity in manager.get_selected_ids(domain=domain)
+        ))
+        selected_protection_ids = manager.get_selected_ids(domain=manager.PROTECTION)
+        active_groups = sum(bool(items) for items in (
+            selected_sld_ids,
+            selected_control_ids,
+            selected_protection_ids,
+        ))
+        if active_groups != 1:
+            return
+        if selected_sld_ids and engineering_context.current.discipline != "sld":
+            _activate_workspace(
+                SLD_WORKSPACE_ID,
+                "sld",
+                preserve_sld_selection=True,
+            )
+        elif selected_control_ids and engineering_context.current.discipline != "control":
+            _activate_workspace(CONTROL_WORKSPACE_ID, "control")
+        elif selected_protection_ids and engineering_context.current.discipline != "protection":
+            _activate_workspace(PROTECTION_WORKSPACE_ID, "protection")
+
+        # Only SLD-owned identities may enter SLD action/toolbar context.
+        if engineering_context.current.discipline != "sld":
+            return
         engineering_context.update(selected_ids=selected_sld_ids)
         workspace_surface_host.refresh_selection_context(selected_sld_ids)
 
