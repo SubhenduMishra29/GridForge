@@ -485,3 +485,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - `ControlConfiguration.validate()` now rejects partial source ownership metadata, missing source components and stale source incarnation UUIDs. Unowned interlocks remain valid.
 - Extended the Control component-incarnation clone/fork regression fixture to include a source-owned interlock and an action binding that references it. Clone preserves the source metadata; fork asserts the interlock source UUID is remapped to the forked component while preserving the interlock/action relationship and source aggregate immutability. Added stale interlock metadata rejection coverage.
 - Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); full package duplicate/fork, save/reopen, undo/redo and engineer-journey acceptance remain outstanding.
+
+
+### CTL-06 — interlock-mode Inspector selection incarnation capture (2026-12-23)
+- `ControlInspector.enter_control_interlock_mode()` now captures both the semantic component ID and `component_instance_id` from the same current Control read-model snapshot. Missing selections clear both identities rather than retaining the previous component's incarnation.
+- This closes a mode-transition gap where interlock creation/removal called the authoritative selected-component resolver without the interlock-mode entry path refreshing its incarnation identity. Switching from one component to another could therefore block valid operations or carry stale selection state.
+- Added source regressions for first-entry identity capture, switching between component families, and clearing identity for a missing component. Static source only; tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks were not run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
