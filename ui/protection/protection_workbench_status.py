@@ -94,6 +94,11 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             raise TypeError("diagnostic router must provide navigate().")
         self._diagnostic_navigation_router = router
 
+    def dispose(self) -> None:
+        """Release cross-workspace diagnostic services retained by this panel."""
+        self._diagnostic_sink = None
+        self._diagnostic_navigation_router = None
+
     def _navigate_diagnostic(self, item: Any) -> None:
         target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if not isinstance(target, dict):
