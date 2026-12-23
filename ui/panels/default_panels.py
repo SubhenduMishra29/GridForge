@@ -56,6 +56,7 @@ class ProjectPanelWidget(QWidget):
         self.setObjectName("GridForgePanel_project")
         self._hierarchy: Any | None = None
         self._selection_manager: Any | None = None
+        self._document_navigator: Callable[[str, str, int], bool] | None = None
         self._updating_selection = False
         self._tree = QTreeWidget(self)
         self._tree.setHeaderHidden(True)
@@ -82,6 +83,18 @@ class ProjectPanelWidget(QWidget):
         connect(self._on_canonical_selection)
         self._selection_manager = selection_manager
         self._on_canonical_selection(None)
+
+    def bind_document_navigation(
+        self,
+        navigator: Callable[[str, str, int], bool],
+    ) -> None:
+        """Bind Project Explorer document rows to the canonical workspace adapter."""
+        if not callable(navigator):
+            raise TypeError("document navigator must be callable.")
+        self._document_navigator = navigator
+
+    def unbind_document_navigation(self) -> None:
+        self._document_navigator = None
 
     def unbind_selection_manager(self) -> None:
         """Detach the Project Explorer from a replaced/disposed selection authority."""
@@ -117,6 +130,23 @@ class ProjectPanelWidget(QWidget):
             return
         items = self._tree.selectedItems()
         if not items:
+            return
+        document_target = items[0].data(0, 33)
+        if isinstance(document_target, tuple) and len(document_target) == 3:
+            document_id, project_id, activation_generation = document_target
+            navigator = self._document_navigator
+            if (
+                navigator is not None
+                and isinstance(document_id, str) and document_id.strip()
+                and isinstance(project_id, str) and project_id.strip()
+                and isinstance(activation_generation, int)
+                and not isinstance(activation_generation, bool)
+                and activation_generation >= 1
+            ):
+                if navigator(document_id, project_id, activation_generation) is not True:
+                    self._on_canonical_selection(None)
+            else:
+                self._on_canonical_selection(None)
             return
         object_id = items[0].data(0, 32)
         if isinstance(object_id, str) and object_id.strip():
@@ -186,8 +216,21 @@ class ProjectPanelWidget(QWidget):
             if isinstance(document, dict):
                 document_item = QTreeWidgetItem([
                     str(document.get("name") or document.get("type") or "Document")
+                    + (" (Active)" if document.get("active") is True else "")
                 ])
-                document_item.setFlags(document_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+                document_id = document.get("id")
+                project_id = document.get("project_id")
+                generation = document.get("activation_generation")
+                if (
+                    isinstance(document_id, str) and document_id.strip()
+                    and isinstance(project_id, str) and project_id.strip()
+                    and isinstance(generation, int) and not isinstance(generation, bool)
+                    and generation >= 1
+                ):
+                    document_item.setData(0, 33, (document_id, project_id, generation))
+                    document_item.setToolTip(0, "Activate this document in the current project.")
+                else:
+                    document_item.setFlags(document_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                 documents_node.addChild(document_item)
 
         studies = QTreeWidgetItem(["Study Cases"])
