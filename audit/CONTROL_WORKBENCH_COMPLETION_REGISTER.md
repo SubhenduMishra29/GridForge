@@ -516,3 +516,10 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Added regression source for in-flight retryability and collection of completed manual/scheduled outcomes.
 - Existing Application execution lock, single-worker executor and outstanding-Future guards continue to serialize manual/scheduled cycles; no additional arbitration change was justified.
 - Static source only. CTL-10 remains IMPLEMENTED — UNACCEPTED pending authorized verification and lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### CTL-06 — canonical SelectionManager incarnation projection (2026-12-23)
+- `ControlWorkspace._on_canonical_selection()` now understands the actual SelectionManager identity shapes: component identities carry `(component_id, component_instance_id)` and connection identities carry semantic endpoints plus both endpoint incarnation UUIDs.
+- Component selections are checked against the current Control read model before projection; a stale incarnation is cleared rather than rebound to a replacement with the same semantic ID. Connection selections are similarly revalidated against the exact current connection and both endpoint incarnations.
+- Legacy semantic-only component/connection identities remain accepted as compatibility input and are upgraded from the current read model; new LadderInteraction selections retain exact incarnation provenance.
+- The Panda PR's string-only component fixture did not model the actual tuple identity emitted by LadderInteraction; this canonical correction covers the real shared-selection payload shape and the endpoint-incarnation form.
+- Source fetch-back only. Regression test source is deferred to the later test tranche. CTL-06 remains IMPLEMENTED — UNACCEPTED; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
