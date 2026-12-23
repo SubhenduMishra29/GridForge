@@ -1547,7 +1547,7 @@ class ControlWorkspace(QWidget):
         """Project only Control-owned identities into the Control presentation."""
         if not isinstance(selection_by_domain, dict):
             return
-        component_ids = tuple(selection_by_domain.get("control.component", ()))
+        component_selections = tuple(selection_by_domain.get("control.component", ()))
         connection_ids = tuple(selection_by_domain.get("control.connection", ()))
         try:
             model = self._application.read_control()
@@ -1556,20 +1556,31 @@ class ControlWorkspace(QWidget):
             return
 
         self._canvas.clear_graphical_selection()
-        if component_ids:
-            component_id = str(component_ids[-1])
+        if component_selections:
+            identity = component_selections[-1]
+            if not isinstance(identity, tuple) or len(identity) != 2:
+                self._clear_canonical_control_selection()
+                return
+            raw_component_id, raw_instance_id = identity
+            if raw_component_id is None or raw_instance_id is None:
+                self._clear_canonical_control_selection()
+                return
+            component_id = str(raw_component_id)
+            component_instance_id = str(raw_instance_id)
             component = next(
                 (item for item in model.components if str(item.component_id) == component_id),
                 None,
             )
-            if component is None:
-                self._interaction._selected_component_id = None
-                self._interaction._selected_connection = None
-                self._interaction._selected_rung_id = None
-                self._on_component_selected(None)
+            if (
+                component is None
+                or str(component.component_instance_id) != component_instance_id
+            ):
+                self._clear_canonical_control_selection()
                 return
             self._interaction._selected_component_id = component_id
+            self._interaction._selected_component_instance_id = component_instance_id
             self._interaction._selected_connection = None
+            self._interaction._selected_connection_instance_ids = None
             self._interaction._selected_rung_id = (
                 str(component.rung_id) if component.rung_id is not None else None
             )
@@ -1584,13 +1595,22 @@ class ControlWorkspace(QWidget):
             identity = connection_ids[-1]
             if isinstance(identity, tuple) and len(identity) == 4:
                 self._interaction._selected_component_id = None
+                self._interaction._selected_component_instance_id = None
                 self._interaction._selected_rung_id = None
                 self._interaction._selected_connection = identity
+                self._interaction._selected_connection_instance_ids = None
                 self._on_connection_selected(identity)
                 return
 
+        self._clear_canonical_control_selection()
+
+
+    def _clear_canonical_control_selection(self) -> None:
+        """Clear every Control selection identity when shared selection is invalid or empty."""
         self._interaction._selected_component_id = None
+        self._interaction._selected_component_instance_id = None
         self._interaction._selected_connection = None
+        self._interaction._selected_connection_instance_ids = None
         self._interaction._selected_rung_id = None
         self._on_component_selected(None)
         self._on_rung_selected(None)
