@@ -23593,3 +23593,7 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - Stale successful DraftNetwork completions are still handed to the original Application's `complete_async_commit()` so its captured command is rejected by the canonical Application scope guard and its single-flight commit guard is released in `finally`; worker failures retain the existing worker-side abort path. The original Application owner is retained even if the panel is rebound before callback delivery.
 - Application already validates captured project ID, activation generation, source revision, DraftNetwork identity/payload and SLD document before worker execution, and validates project activation/document again before semantic publication. UI correction complements rather than duplicates that transaction authority.
 - Source-only correction. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains verification-pending.
+
+### SH-06 additional completion surface — composition-root commit polling (2026-12-23)
+
+- Legacy composition-root `main.py` DraftNetwork commit polling now captures `(project_id, activation_generation, document_id)` at submission, suppresses worker errors and successful UI status updates after the activation/document changes, and still calls the canonical Application completion path so stale success is rejected and the Application commit guard is released.
