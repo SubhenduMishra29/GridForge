@@ -59,6 +59,8 @@ class SelectionProjectionCoordinator:
         selection_manager: Any,
         application: Any = None,
         properties_panel: Any = None,
+        *,
+        auto_bind_selection: bool = True,
     ) -> None:
         if selection_manager is None:
             raise ValueError("selection_manager must not be None.")
@@ -76,10 +78,22 @@ class SelectionProjectionCoordinator:
         signal = getattr(selection_manager, "selection_state_changed", None)
         if signal is None or not callable(getattr(signal, "connect", None)):
             raise TypeError("selection_manager must expose a selection_state_changed signal.")
-        signal.connect(self._on_selection_changed)
-
+        self._selection_signal = signal
+        self._selection_bound = False
+        if not isinstance(auto_bind_selection, bool):
+            raise TypeError("auto_bind_selection must be bool.")
+        if auto_bind_selection:
+            self.bind_selection_manager()
         if application is not None:
             self.attach_application(application)
+
+    def bind_selection_manager(self) -> None:
+        """Acquire the shared selection callback after the composition owner records this projection."""
+        self._ensure_active()
+        if self._selection_bound:
+            return
+        self._selection_signal.connect(self._on_selection_changed)
+        self._selection_bound = True
 
     def attach_application(self, application: Any) -> None:
         self._ensure_active()
