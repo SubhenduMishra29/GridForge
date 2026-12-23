@@ -40,7 +40,12 @@ _SLD_CONNECTION_IDENTITY_CODES = frozenset({
 })
 
 
-def _diagnostic_navigation_target(issue: Any, *, ambiguous_node_ids: frozenset[str] = frozenset()) -> tuple[str, str] | None:
+def _diagnostic_navigation_target(
+    issue: Any,
+    *,
+    active_document_id: str | None,
+    ambiguous_node_ids: frozenset[str] = frozenset(),
+) -> tuple[str, str] | None:
     """Return a target only for explicitly supported SLD identity contracts.
 
     ValidationIssue.element_id is not a single namespace: some SLD_NODE
@@ -48,6 +53,14 @@ def _diagnostic_navigation_target(issue: Any, *, ambiguous_node_ids: frozenset[s
     connection IDs. Unknown or ambiguous diagnostics remain visible without
     a clickable target.
     """
+    issue_document_id = getattr(issue, "document_id", None)
+    if (
+        not isinstance(active_document_id, str)
+        or not active_document_id.strip()
+        or not isinstance(issue_document_id, str)
+        or issue_document_id.strip() != active_document_id.strip()
+    ):
+        return None
     code = str(getattr(issue, "code", "") or "").strip()
     element_type = str(getattr(issue, "element_type", "") or "").strip().upper()
     identity = getattr(issue, "element_id", None)
@@ -98,7 +111,17 @@ class ValidationProjection:
                 or generation < 1
             ):
                 return None
-            return project_id.strip(), generation
+            presentation = lifecycle.presentation
+            document_id = getattr(presentation, "document_id", None)
+            if document_id is not None and (
+                not isinstance(document_id, str) or not document_id.strip()
+            ):
+                return None
+            return (
+                project_id.strip(),
+                generation,
+                document_id.strip() if isinstance(document_id, str) else None,
+            )
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return None
 
@@ -147,6 +170,9 @@ class ValidationProjection:
             self._messages = ()
             self._panel.set_validation_messages(())
             return
+        if scope != self._observed_project_scope:
+            self._observed_project_scope = scope
+            self._clear_messages()
         if expected_scope is not None and scope != expected_scope:
             return
         if expected_scope is None and scope is not None:
@@ -197,7 +223,11 @@ class ValidationProjection:
                     f" [{issue.element_type or 'element'}:{issue.element_id}]"
                     f": {issue.message}"
                 )
-                target = _diagnostic_navigation_target(issue, ambiguous_node_ids=ambiguous_node_ids)
+                target = _diagnostic_navigation_target(
+                    issue,
+                    active_document_id=expected_scope[2] if expected_scope is not None else None,
+                    ambiguous_node_ids=ambiguous_node_ids,
+                )
                 if target is not None:
                     targets.append((len(rows) - 1, target[0], target[1]))
             self._messages = tuple(rows)
