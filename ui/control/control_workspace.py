@@ -1544,7 +1544,7 @@ class ControlWorkspace(QWidget):
         self._feedback_button.setEnabled(False)
 
     def _on_canonical_selection(self, selection_by_domain: object) -> None:
-        """Project only Control-owned identities into the Control presentation."""
+        """Project exact Control incarnation identities from shared selection."""
         if not isinstance(selection_by_domain, dict):
             return
         component_ids = tuple(selection_by_domain.get("control.component", ()))
@@ -1557,42 +1557,109 @@ class ControlWorkspace(QWidget):
 
         self._canvas.clear_graphical_selection()
         if component_ids:
-            component_id = str(component_ids[-1])
+            selected_identity = component_ids[-1]
+            selected_instance_id: str | None = None
+            if isinstance(selected_identity, tuple) and len(selected_identity) == 2:
+                component_id = str(selected_identity[0])
+                selected_instance_id = str(selected_identity[1])
+            elif isinstance(selected_identity, str):
+                # Compatibility for older callers that still publish a semantic
+                # ID. New Control interaction selections always carry both values.
+                component_id = selected_identity
+            else:
+                component_id = ""
+
             component = next(
                 (item for item in model.components if str(item.component_id) == component_id),
                 None,
             )
-            if component is None:
+            if (
+                component is None
+                or not component_id
+                or (
+                    selected_instance_id is not None
+                    and str(component.component_instance_id) != selected_instance_id
+                )
+            ):
                 self._interaction._selected_component_id = None
+                self._interaction._selected_component_instance_id = None
                 self._interaction._selected_connection = None
+                self._interaction._selected_connection_instance_ids = None
                 self._interaction._selected_rung_id = None
                 self._on_component_selected(None)
+                self._on_connection_selected(None)
+                self._on_rung_selected(None)
                 return
+
             self._interaction._selected_component_id = component_id
+            self._interaction._selected_component_instance_id = str(
+                component.component_instance_id
+            )
             self._interaction._selected_connection = None
+            self._interaction._selected_connection_instance_ids = None
             self._interaction._selected_rung_id = (
                 str(component.rung_id) if component.rung_id is not None else None
             )
             item = self._canvas.find_item_by_object_id(component_id)
             if item is not None:
                 item.setSelected(True)
+            self._on_connection_selected(None)
             self._on_component_selected(component_id)
             self._on_rung_selected(self._interaction._selected_rung_id)
             return
 
         if connection_ids:
-            identity = connection_ids[-1]
-            if isinstance(identity, tuple) and len(identity) == 4:
+            selected_identity = connection_ids[-1]
+            semantic_identity: tuple[str, str, str, str] | None = None
+            expected_instances: tuple[str, str] | None = None
+            if isinstance(selected_identity, tuple) and len(selected_identity) in {4, 6}:
+                semantic_identity = tuple(str(value) for value in selected_identity[:4])
+                if len(selected_identity) == 6:
+                    expected_instances = (
+                        str(selected_identity[4]),
+                        str(selected_identity[5]),
+                    )
+            connection = next(
+                (
+                    item for item in getattr(model, "connections", ())
+                    if (
+                        str(item.source_component),
+                        str(item.source_output),
+                        str(item.target_component),
+                        str(item.target_input),
+                    ) == semantic_identity
+                ),
+                None,
+            ) if semantic_identity is not None else None
+            actual_instances = (
+                (
+                    str(connection.source_component_instance_id),
+                    str(connection.target_component_instance_id),
+                )
+                if connection is not None else None
+            )
+            if (
+                connection is not None
+                and actual_instances is not None
+                and (expected_instances is None or expected_instances == actual_instances)
+            ):
                 self._interaction._selected_component_id = None
+                self._interaction._selected_component_instance_id = None
                 self._interaction._selected_rung_id = None
-                self._interaction._selected_connection = identity
-                self._on_connection_selected(identity)
+                self._interaction._selected_connection = semantic_identity
+                self._interaction._selected_connection_instance_ids = actual_instances
+                self._on_component_selected(None)
+                self._on_rung_selected(None)
+                self._on_connection_selected(semantic_identity)
                 return
 
         self._interaction._selected_component_id = None
+        self._interaction._selected_component_instance_id = None
         self._interaction._selected_connection = None
+        self._interaction._selected_connection_instance_ids = None
         self._interaction._selected_rung_id = None
         self._on_component_selected(None)
+        self._on_connection_selected(None)
         self._on_rung_selected(None)
 
     def _on_explorer_selection_requested(self, kind: str, identity: str) -> None:
