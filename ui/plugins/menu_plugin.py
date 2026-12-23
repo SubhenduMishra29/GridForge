@@ -89,6 +89,8 @@ class MenuPlugin(QObject):
 
         menu_bar = QMenuBar(main_window)
         menu_bar.setObjectName("GridForgeMenuBar")
+        menu_bar.setAccessibleName("GridForge application menu")
+        menu_bar.setAccessibleDescription("Application commands grouped by project, editing, view, tools and help.")
         main_window.setMenuBar(menu_bar)
         self._context = context
         self._menu_bar = menu_bar
@@ -96,6 +98,8 @@ class MenuPlugin(QObject):
             for spec in default_menus():
                 menu = menu_bar.addMenu(spec.title)
                 menu.setObjectName(f"menu.{spec.menu_id}")
+                menu.setAccessibleName(spec.title)
+                menu.setAccessibleDescription(f"{spec.title} commands")
                 self._menus[spec.menu_id] = menu
                 if spec.menu_id == "tools":
                     self._populate_tool_menu(menu, router)
@@ -123,6 +127,8 @@ class MenuPlugin(QObject):
                     raise ValueError(f"Duplicate menu ID: {item.menu_id!r}")
                 submenu = menu.addMenu(item.title)
                 submenu.setObjectName(f"menu.{item.menu_id}")
+                submenu.setAccessibleName(item.title)
+                submenu.setAccessibleDescription(f"{item.title} commands")
                 self._menus[item.menu_id] = submenu
                 if item.menu_id == "view.panels":
                     submenu.aboutToShow.connect(self.refresh_enabled_states)
