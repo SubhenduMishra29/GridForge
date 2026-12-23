@@ -2068,7 +2068,7 @@ The four source corrections from Panda #1970 were independently confirmed alread
 - **GF-MASTER-0128 — CORRECTED — VERIFICATION DEFERRED:** WorkspaceRealizer clears layout/workspace/focus identity in a finally block when editor-host teardown fails. Regression source exists; tests not run.
 - **GF-MASTER-0129 — CORRECTED — VERIFICATION DEFERRED:** EngineeringEditorHost prepares the candidate editor before releasing the outgoing editor; teardown failure invalidates host identity. Regression source exists; tests not run.
 
-**Register integrity:** 129 unique Master IDs, zero duplicates, highest GF-MASTER-0129. GF-MASTER-0122 remains absent and is not backfilled. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
+**Register integrity (2026-12-23, after SH-12 additions):** the CSV contains **143 textual GF-MASTER identifier occurrences and 132 unique identifiers**. Seven inherited identifiers have repeated occurrences: GF-MASTER-0016 (3), GF-MASTER-0040 (3), GF-MASTER-0042 (2), GF-MASTER-0073 (2), GF-MASTER-0091 (2), GF-MASTER-0099 (2), and GF-MASTER-0094 (2). Two additional repeated textual occurrences are intentional cross-references to earlier findings GF-MASTER-0129 and GF-MASTER-0130; these are not duplicate master-record rows. The Master ID column contains 132 unique records. **GF-MASTER-0122 is present and unchanged.** Highest allocated ID: GF-MASTER-0132. Original Panda #1970 identifiers are recorded as superseded aliases; canonical historical IDs are not reassigned.
 
 **Verification boundary:** current #1696 source presence was confirmed by static fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 acceptance remains deferred.
 
@@ -2093,3 +2093,10 @@ Correction: added `OwnedTimerRegistry`, which attempts every owned timer stop an
 Regression source: `tests/ui/lifecycle/test_owned_timer_registry.py` covers stop failure/retry, attempting all timers, retaining only failures, identity de-duplication and safe discard.
 
 **Verification:** source, test and register fetch-back only. Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed. SH-12 remains PARTIAL: subscription teardown, stale selection and project-scoped service disposal still require broader audit and runtime acceptance.
+
+
+## 2026-12-23 — GF-MASTER-0132: ordered, single-owner shutdown
+
+Document close is a prerequisite for workspace teardown. If document close fails, UILifecycle retains the pending document-close stage and returns the error without tearing down the workspace or presentation. The composition root no longer schedules WorkspaceController.close separately: UILifecycle is the sole owner through its workspace_teardown callback. A cleanup-failure regression confirms that completed document/workspace stages are not repeated while failed presentation cleanup remains retryable.
+
+**Verification:** source and regression fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime or GUI checks were executed. SH-12 remains PARTIAL.
