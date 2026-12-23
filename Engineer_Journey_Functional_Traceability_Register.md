@@ -3607,3 +3607,12 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - ControlToolbar now has an accessible name/description; each rung/tool/selection/study action and project Undo/Redo button has an accessible name, action description and strong keyboard focus. Project History group is also named.
 - No new keyboard shortcuts were introduced; this avoids inventing shortcut assignments before a complete collision/context audit. The existing Alt+1…Alt+7 navigation mapping remains the only asserted global shortcut behavior in this batch.
 - **Status: PARTIAL — SOURCE.** SLD/Protection/Studies tree and tab coverage, Inspector and dialog focus order, diagnostics keyboard activation, shortcut collision/context audit, screen-reader checks and complete keyboard-only journeys remain open. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### SH-10 follow-up — Protection and Studies Inspector accessibility (2026-12-23)
+- `ProtectionExplorer` now exposes a named/described strong-focus relay list. Relay rows publish accessible text and descriptions with relay identity, function type, configuration count and selection purpose.
+- `ProtectionInspector` now identifies its selected-object details, relay-element navigator, Add Function, Apply, Discard, dependency-baseline and Locate Wiring controls to assistive technology; action buttons explicitly participate in keyboard focus.
+- Protection explorer/Inspector tab groups expose names and descriptions for Relay/ANSI Catalogue and Relay Details/Measurement Bindings/TCC/Analysis Coverage/Coordination Study.
+- `ProtectionFunctionAuthoringDialog` and its ANSI function selector, dynamic measurement-channel selectors, setting controls, status and Create/Cancel actions now expose accessible names/descriptions derived from the canonical function and setting contracts.
+- `StudyInspectorWidget` and its New Case/Case Details tabs now expose names/descriptions. Lifecycle, freshness, validation, convergence, result availability, configuration, provenance and diagnostic labels each expose explicit accessible names.
+- **Status: PARTIAL — SOURCE.** Remaining Protection measurement-binding/TCC/coordination controls, Study Case authoring widget controls, SLD editor trees/Inspector forms, other dialogs, full tab/focus order, shortcut collision/context review, screen-reader checks and keyboard-only GUI journeys remain open. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
