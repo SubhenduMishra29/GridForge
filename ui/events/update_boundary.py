@@ -21,6 +21,7 @@ from ui.projection.ui_projection_coordinator import UIProjectionCoordinator
 
 @dataclass(frozen=True, slots=True)
 class _QueuedEventEnvelope:
+    envelope_id: int
     event: ApplicationEvent
     enqueued_at: float
     publisher_thread_id: int
@@ -72,6 +73,8 @@ class UIUpdateBoundary:
         self._last_publisher_thread_id: int | None = None
         self._last_delivery_thread_id: int | None = None
         self._last_delivery_succeeded: bool | None = None
+        self._next_envelope_id = 1
+        self._queued_envelopes: dict[int, _QueuedEventEnvelope] = {}
         self._queued_bridge = (
             _QueuedApplicationEventBridge(self._deliver_queued) if queued else None
         )
@@ -158,6 +161,11 @@ class UIUpdateBoundary:
     def _deliver_queued(self, value: object) -> None:
         if not isinstance(value, _QueuedEventEnvelope):
             raise TypeError("Queued UI event payload must be a _QueuedEventEnvelope.")
+        with self._lifecycle_lock:
+            if self._queued_envelopes.pop(value.envelope_id, None) is None:
+                # dispose() already drained this envelope and its pending
+                # metric; a late Qt delivery must not account it twice.
+                return
         self._dispatch(
             value.event,
             enqueued_at=value.enqueued_at,
@@ -253,7 +261,16 @@ class UIUpdateBoundary:
             if self._disposing or self._disposed:
                 return
             self._record_received(event)
-        bridge = self._queued_bridge
+            bridge = self._queued_bridge
+            if bridge is not None:
+                envelope = _QueuedEventEnvelope(
+                    envelope_id=self._next_envelope_id,
+                    event=event,
+                    enqueued_at=perf_counter(),
+                    publisher_thread_id=get_ident(),
+                )
+                self._next_envelope_id += 1
+                self._queued_envelopes[envelope.envelope_id] = envelope
         if bridge is None:
             self._dispatch(
                 event,
@@ -261,13 +278,7 @@ class UIUpdateBoundary:
                 publisher_thread_id=get_ident(),
             )
         else:
-            bridge.event_received.emit(
-                _QueuedEventEnvelope(
-                    event=event,
-                    enqueued_at=perf_counter(),
-                    publisher_thread_id=get_ident(),
-                )
-            )
+            bridge.event_received.emit(envelope)
 
     def dispose(self) -> None:
         """Stop ingress, suppress queued delivery, and dispose projections retryably."""
@@ -275,6 +286,12 @@ class UIUpdateBoundary:
             if self._disposed:
                 return
             self._disposing = True
+            drained_envelopes = len(self._queued_envelopes)
+            self._queued_envelopes.clear()
+            if drained_envelopes:
+                with self._metrics_lock:
+                    self._pending_count = max(0, self._pending_count - drained_envelopes)
+                    self._dropped_count += drained_envelopes
         # Unsubscription and coordinator disposal are intentionally separate:
         # if either fails, _disposing remains true and a later call retries
         # the unfinished owner without admitting more events.
