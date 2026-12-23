@@ -62,3 +62,18 @@ def test_timer_and_latch_semantic_previews_preserve_variant_identity(qapp):
         canvas.create_semantic_preview(component_type)
         assert canvas._preview_item is not None
         assert canvas._preview_item.component_type == component_type
+
+
+def test_semantic_preview_fails_closed_without_a_palette_capability_or_presentation(qapp):
+    canvas = ControlCanvas()
+
+    assert not canvas.create_semantic_preview("unknown_control_component")
+    assert canvas._preview_item is None
+
+    # The generic timer capability is intentionally not palette-available;
+    # only its concrete TON/TOF/TP variants may be previewed.
+    assert not canvas.create_semantic_preview("timer")
+    assert canvas._preview_item is None
+
+    assert canvas.create_semantic_preview("ton_timer")
+    assert canvas._preview_item is not None
