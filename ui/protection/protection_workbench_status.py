@@ -204,6 +204,9 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         elif target_kind != "relay" or selection_identity != relay_id:
             self._summary.setText("Protection diagnostic target has an unsupported identity shape.")
             return False
+        if _active_project_scope(self._application) != scope:
+            self._summary.setText("Project activation changed during final Protection diagnostic preflight; no selection was applied.")
+            return False
         self._selection_manager.select_single(
             selection_identity,
             domain=getattr(self._selection_manager, "PROTECTION", "protection.object"),
