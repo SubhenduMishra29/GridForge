@@ -2068,6 +2068,6 @@ The four source corrections from Panda #1970 were independently confirmed alread
 - **GF-MASTER-0128 — CORRECTED — VERIFICATION DEFERRED:** WorkspaceRealizer clears layout/workspace/focus identity in a finally block when editor-host teardown fails. Regression source exists; tests not run.
 - **GF-MASTER-0129 — CORRECTED — VERIFICATION DEFERRED:** EngineeringEditorHost prepares the candidate editor before releasing the outgoing editor; teardown failure invalidates host identity. Regression source exists; tests not run.
 
-**Register integrity:** 128 unique Master IDs, zero duplicates, highest GF-MASTER-0129. GF-MASTER-0122 remains absent and is not backfilled. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
+**Register integrity:** 129 unique Master IDs, zero duplicates, highest GF-MASTER-0129. GF-MASTER-0122 remains absent and is not backfilled. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
 
 **Verification boundary:** current #1696 source presence was confirmed by static fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 acceptance remains deferred.
