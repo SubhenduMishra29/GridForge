@@ -700,6 +700,9 @@ def _build_application_impl(
         viewport_preference_store.sync()
         workspace_surface_host.set_sld_document(document)
         document_id = getattr(document, "document_id", None)
+        canvas_composition.selection_projection.on_document_activated(
+            document_id if isinstance(document_id, str) and document_id else None
+        )
         pending_viewport_restore["document_id"] = (
             document_id if isinstance(document_id, str) and document_id else None
         )
