@@ -39,8 +39,10 @@ class SLDLayerManagerWidget(QWidget):
                 (ProjectLoaded, self._on_project_lifecycle_changed),
                 (ProjectClosed, self._on_project_lifecycle_changed),
             ):
-                self._event_bus.subscribe(event_type, callback)
+                # Retain attempted ownership before acquisition so rollback
+                # also compensates a subscribe implementation that raises late.
                 self._event_subscriptions.append((event_type, callback))
+                self._event_bus.subscribe(event_type, callback)
         except BaseException as exc:
             try:
                 self.dispose()
