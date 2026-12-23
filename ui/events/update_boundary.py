@@ -239,11 +239,12 @@ class UIUpdateBoundary:
             self._subscribed = False
 
     def handle(self, event: ApplicationEvent) -> None:
-        if self._disposed or self._disposing:
-            return
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent.")
-        self._projection_coordinator.handle(event)
+        with self._lifecycle_lock:
+            if self._disposed or self._disposing:
+                return
+            self._projection_coordinator.handle(event)
 
     def _on_event(self, event: ApplicationEvent) -> None:
         if not isinstance(event, ApplicationEvent):
