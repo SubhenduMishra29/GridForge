@@ -7063,6 +7063,13 @@ class Application:
             return future
 
     @property
+    def control_manual_cycle_future_pending(self) -> bool:
+        """Return whether a manual Control cycle Future is still running."""
+        with self._control_scheduler_future_lock:
+            future = self._control_manual_future
+            return future is not None and not future.done()
+
+    @property
     def control_scheduler_future_pending(self) -> bool:
         """Return whether a scheduler Future is still running without taking the execution lock."""
         with self._control_scheduler_future_lock:
