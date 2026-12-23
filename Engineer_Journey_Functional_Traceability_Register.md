@@ -3473,3 +3473,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-06 — StatusPlugin partial-acquisition rollback (2026-12-23)
 - `StatusPlugin` now marks the project-workspace callback as an attempted subscription before adapter acquisition. Constructor/binding rollback therefore compensates a register-then-raise adapter and retains failed release state for retry. The canonical ApplicationEventBus handler already followed this acquire-after-ownership pattern.
 - Static source correction only; injected adapter register-then-raise and unsubscribe-retry acceptance remains unexecuted.
+
+
+### SH-07 — active-document-qualified SLD selection (2026-12-23)
+- The selection projection scope now carries the exact active Application presentation document ID alongside project ID and activation generation. The scope is not inferred from selection callbacks alone.
+- `main.py` wires the canonical Application presentation-activation bridge to `SelectionProjectionCoordinator.on_document_activated`. After the workspace host receives the document, the coordinator validates that the Application presentation and committed workspace document agree, then clears only SLD-owned transient selection and the Inspector projection when the document scope changes.
+- Control and Protection selection domains are not cleared by this document transition. A mismatched document/presentation activation fails closed instead of accepting selection against a stale presentation.
+- **Evidence boundary:** source integration only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Shared navigation, diagnostic deep links, keyboard navigation and full interactive Explorer/Element List/Inspector/canvas acceptance remain open; SH-07 is PARTIAL.
