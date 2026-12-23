@@ -23438,3 +23438,6 @@ Parents: feature head fca94de04a2db0aad5f2010ac6849c7df1717219; main head a700b8
 
 [2026-12-23 — LIB-05B source contribution disposition]
 - Selectively ported Madhuri PR #1945 (`madhuri/lib-05b-reports-20261223`) onto the current #1696 head rather than merging its stale fork branch. The fork PR targets an older base SHA and is currently non-mergeable. The unified Execution Catalog, canonical Reports navigation focus, active-project fencing, filters and Application-backed single-record export are being integrated on the canonical branch with source-identity and filter-reveal corrections. The contributor PR remains open; no issue/PR closure is claimed.
+
+[2026-12-23 — LIB-05B active-project resolution fence]
+- `ReportsWorkspaceView.result_for_execution()` now validates live source records against the active project ID and activation generation, and validates archived records against active project ID while preserving historical activation generation. Catalog double-click re-resolves before navigation and refreshes on stale/foreign identities; the same resolver is used by single-record export.
