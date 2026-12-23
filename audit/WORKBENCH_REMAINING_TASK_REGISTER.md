@@ -1184,3 +1184,21 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Re-audited ui/workspace/workspace_preference_store.py, workspace_controller.py, workspace_realizer.py and main.py. Per-workspace QSettings persistence for region visibility and splitter sizes is already wired into the composition root; the prior Workbench Facility Register label WB-009 NOT IMPLEMENTED was stale.
 - WB-009 is now recorded as PARTIALLY IMPLEMENTED; interactive persistence/restore, cross-window sizing and reset acceptance remain outstanding. No new preference authority or project-package data was introduced.
 - SH-10 accessibility remains partial. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### 2026-12-23 — shared editor identity and alias routing reconciliation
+- Corrected `ui/control/control_surface_host.py` so one canonical editor-alias table resolves SLD, Control, Protection, Study/Reports and Library/Libraries identifiers for activation, region visibility reads/writes/toggles, region-widget injection and required-region validation.
+- Before this correction, activation accepted the `reports` alias but the region APIs did not, while each operation maintained its own duplicated mapping. Reports remains a presentation/navigation alias of the Study editor; no second Study/Reports editor, Study Case store or result identity authority is introduced.
+- This is a source-level integration correction. It does not close SH-10 or establish complete workbench acceptance. Cross-workspace region operations, persisted layout behavior and GUI focus/keyboard acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-23 — workspace preference persistence inventory correction
+- Re-audited ui/workspace/workspace_preference_store.py, workspace_controller.py, workspace_realizer.py and main.py. Per-workspace QSettings persistence for region visibility and splitter sizes is already wired into the composition root; the prior Workbench Facility Register label WB-009 NOT IMPLEMENTED was stale.
+- WB-009 is now recorded as PARTIALLY IMPLEMENTED; interactive persistence/restore, cross-window sizing and reset acceptance remain outstanding. No new preference authority or project-package data was introduced.
+- SH-10 accessibility remains partial. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### 2026-12-23 — cross-editor region visibility and live preference persistence
+- Corrected the shared ControlSurfaceHost region visibility route. SLD and Libraries use their editor-owned visibility methods; Control, Protection and Study now use the same host-level fallback over their canonical Region widgets, with structural-region guards and workspace_preferences_changed emission so WorkspaceController persists user changes immediately.
+- LibraryEditor now emits region_visibility_changed for actual user visibility changes and workspace_preferences_changed when its body splitter moves. This brings Libraries into the same live preference-persistence contract as the other editors.
+- Source-only integration correction. Independent splitter behavior, panel visibility, maximize/restore and application-restart restoration still require interactive acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
