@@ -24,6 +24,7 @@ class MessagesPanelWidget(QWidget):
         self._selection_manager: Any | None = None
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
         self._diagnostic_document_activator: Callable[[str, str, int], bool] | None = None
+        self._diagnostic_router: Any | None = None
 
         self._list = QListWidget(self)
         self._list.setObjectName("MessagesEventsList")
@@ -110,6 +111,11 @@ class MessagesPanelWidget(QWidget):
         self._diagnostic_locator = locator
         self._diagnostic_document_activator = document_activator
 
+    def bind_diagnostic_navigation_router(self, router: Any) -> None:
+        if router is None or not callable(getattr(router, "navigate", None)):
+            raise TypeError("diagnostic router must provide navigate().")
+        self._diagnostic_router = router
+
     def append_message(self, message: str) -> None:
         self._events = (*self._events, str(message))
         self._render()
@@ -135,15 +141,34 @@ class MessagesPanelWidget(QWidget):
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
         target = item.data(Qt.ItemDataRole.UserRole)
         if not isinstance(target, tuple) or len(target) != 5:
+            self._navigate_sld_diagnostic(item)
+            return
+        _identity, _domain, _document_id, project_id, generation = target
+        router = self._diagnostic_router
+        if router is None:
+            self._navigate_sld_diagnostic(item)
+            return
+        success, message = router.navigate(
+            "sld",
+            project_id,
+            generation,
+            lambda: self._navigate_sld_diagnostic(item),
+        )
+        if not success:
+            self.append_message(message)
+
+    def _navigate_sld_diagnostic(self, item: QListWidgetItem) -> bool:
+        target = item.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(target, tuple) or len(target) != 5:
             self.append_message(
                 "Diagnostic target has no complete document/project provenance; navigation was rejected."
             )
-            return
+            return False
         identity, domain, document_id, project_id, activation_generation = target
         manager = self._selection_manager
         locator = self._diagnostic_locator
         if manager is None or locator is None:
-            return
+            return False
         # Messages diagnostics must identify one exact originating document
         # and project activation. Never resolve a legacy/unqualified identity
         # against whichever SLD document happens to be active now.
@@ -162,17 +187,17 @@ class MessagesPanelWidget(QWidget):
             self.append_message(
                 "Diagnostic document is stale, unavailable, or belongs to another project activation."
             )
-            return
+            return False
         resolved = locator(identity, domain)
         if resolved is False or resolved is None:
             self.append_message(
                 "Diagnostic target is no longer visible in the active SLD document."
             )
-            return
+            return False
         if isinstance(resolved, tuple):
             if len(resolved) != 2 or resolved[0] is None or not isinstance(resolved[1], str) or not resolved[1].strip():
                 self.append_message("Diagnostic target could not be resolved to a selectable SLD object.")
-                return
+                return False
             selection_identity, selection_domain = resolved
         else:
             selection_identity, selection_domain = identity, domain
@@ -189,8 +214,9 @@ class MessagesPanelWidget(QWidget):
             self.append_message(
                 "Diagnostic target resolved outside the SLD selection domains; navigation was rejected."
             )
-            return
+            return False
         manager.select_single(selection_identity, domain=selection_domain)
+        return True
 
     @staticmethod
     def _severity_for_message(message: str) -> str:
