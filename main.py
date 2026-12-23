@@ -157,7 +157,6 @@ def _run_cleanup_queue(
             errors.append((context, exc))
             remaining.append((context, cleanup))
             if stop_on_error:
-                # Preserve dependent work untouched; retry from this boundary.
                 remaining.extend(pending[index + 1 :])
                 break
 
@@ -177,15 +176,13 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         stop_all = getattr(registry, "stop_all", None)
         if callable(stop_all):
             operations.append((f"{registry_key}.stop_all", stop_all))
-    ui_update_boundary = resources.get("ui_update_boundary")
-    if isinstance(ui_update_boundary, UIUpdateBoundary):
-        operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
-    _append_owned_subscription_cleanup(operations, resources)
+
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
         # UILifecycle is the sole owner of WorkspaceController.close through
-        # its workspace_teardown callback. Do not enqueue a second teardown.
+        # its workspace_teardown callback; stop here on failure and retain the
+        # remaining cleanup operations for a later retry.
         operations.append(("UILifecycle.close", ui_lifecycle.close))
     else:
         adapter = resources.get("project_workspace_adapter")
@@ -194,6 +191,10 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         if isinstance(workspace_controller, WorkspaceController):
             operations.append(("WorkspaceController.close", workspace_controller.close))
 
+    ui_update_boundary = resources.get("ui_update_boundary")
+    if isinstance(ui_update_boundary, UIUpdateBoundary):
+        operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
+    _append_owned_subscription_cleanup(operations, resources)
     for key, workspace_type in (
         ("control_workspace", ControlWorkspace),
         ("protection_workspace", ProtectionWorkspace),
@@ -269,11 +270,14 @@ def _shutdown_components(
         stop_all = getattr(registry, "stop_all", None)
         if callable(stop_all):
             operations.append((f"{registry_key}.stop_all", stop_all))
+
+    # UILifecycle owns document close, workspace teardown and editor cleanup.
+    # It must succeed before dependent workspace services are disposed.
+    # WorkspaceController.close is not queued separately because it is already
+    # the UILifecycle workspace_teardown callback.
+    operations.append(("UILifecycle.close", ui_lifecycle.close))
     operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
     _append_owned_subscription_cleanup(operations, owner)
-    # UILifecycle owns document close, workspace teardown and presentation
-    # cleanup. Keep dependent workspace disposal after that ordered sequence.
-    operations.append(("UILifecycle.close", ui_lifecycle.close))
     if control_workspace is not None:
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
@@ -2380,10 +2384,44 @@ def _build_application_impl(
         retry_timer.timeout.connect(_run_scheduled_retry)
         retry_timer.start()
 
+    initial_workspace_state = project_workspace_adapter.state
+    _selection_scope = {
+        "project_id": (
+            initial_workspace_state.project.project_id
+            if initial_workspace_state.project is not None
+            else None
+        ),
+        "document_id": (
+            initial_workspace_state.document.document_id
+            if initial_workspace_state.document is not None
+            else None
+        ),
+    }
+
     def handle_project_workspace_changed(change: ProjectWorkspaceChanged) -> None:
         nonlocal workspace_sync_generation
         workspace_sync_generation += 1
         generation = workspace_sync_generation
+        next_project_id = (
+            change.state.project.project_id
+            if change.state.project is not None
+            else None
+        )
+        next_document_id = (
+            change.state.document.document_id
+            if change.state.document is not None
+            else None
+        )
+        # Selection identities are scoped to the active project/document.
+        # Clear them only after a committed scope change; rollback events that
+        # restore the same scope retain the user's prior selection.
+        if (
+            next_project_id != _selection_scope["project_id"]
+            or next_document_id != _selection_scope["document_id"]
+        ):
+            canvas_composition.selection_manager.clear()
+            _selection_scope["project_id"] = next_project_id
+            _selection_scope["document_id"] = next_document_id
         # A newer committed workspace transition invalidates and cancels
         # every delayed projection retry from the previous transition.
         for retry_timer in tuple(workspace_sync_retry_timers):

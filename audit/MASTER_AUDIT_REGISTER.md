@@ -2057,6 +2057,48 @@ The current #1696 integration head after these contributions is tracked by the P
 
 
 
+## 2026-12-23 — GF-MASTER-0132: dependency-ordered shell shutdown
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static source review found that the composition cleanup queue disposed UI update delivery, subscriptions and Control/Protection workspace services before calling `UILifecycle.close()`. The queue also scheduled `WorkspaceController.close()` separately even though the lifecycle already owns it as its workspace-teardown callback. A failed document-close or workspace-teardown stage could therefore be followed by disposal of dependencies needed for a later retry, and the workspace close could be invoked twice.
+
+**Correction:** `UILifecycle.close()` now executes before the remaining normal-shutdown cleanup queue. Startup-failure cleanup likewise attempts the lifecycle first and returns immediately on failure, retaining all later resources for retry. The lifecycle performs document close, workspace teardown and presentation cleanup in strict dependency order; a failed stage raises immediately and remains retryable. Duplicate `WorkspaceController.close()` queue entries were removed from both lifecycle-owned paths. Only after lifecycle completion does the shell dispose event delivery, observers, remaining workspace resources, plugins and Application services.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending subscription-owner audit, stale-selection invalidation, project-scoped service disposal and lifecycle acceptance.
+
+**Identifier allocation:** GF-MASTER-0126 through GF-MASTER-0129 are assigned to the SH-06 Panda #1970 reconciliation. Panda proposals GF-MASTER-0130 and GF-MASTER-0131 are superseded by canonical GF-MASTER-0132 and GF-MASTER-0133 respectively; no duplicate primary IDs are created.
+
+
+## 2026-12-23 — GF-MASTER-0133: composition-owned timer lifecycle
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static source review found that the DraftNetwork commit polling timer was parented to the window but not registered with composition cleanup, while delayed workspace projection retries used `QTimer.singleShot` and therefore had no cancellable owner during project transitions or shell replacement.
+
+**Correction:** added `OwnedTimerRegistry`, which attempts every owned timer stop and retains failed stops for cleanup-queue retry. The DraftNetwork commit polling timer is registered. Workspace projection retries now use window-parented single-shot `QTimer` instances registered with shell-wide and transition-scoped timer owners; a newer committed workspace transition cancels obsolete retry timers, and shell cleanup stops remaining timers. Generation fencing remains as a second stale-callback guard. Cleanup queues now support stop-on-first-failure and retain all unattempted dependent operations for retry.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending complete subscription ownership, stale-selection invalidation, project-scoped service disposal and lifecycle acceptance.
+
+
+## 2026-12-23 — Current canonical register count after SH-12 corrections
+
+The reconciled CSV contains **131 unique primary Master ID rows** and no duplicate primary rows. A whole-file scan finds **146 GF-MASTER token occurrences representing 134 distinct token values**. Repeated textual references are not duplicate primary records. Repeated identifiers are: GF-MASTER-0016 (3), GF-MASTER-0040 (3), GF-MASTER-0042 (2), GF-MASTER-0073 (2), GF-MASTER-0091 (2), GF-MASTER-0099 (2), GF-MASTER-0094 (2), GF-MASTER-0126 (3), GF-MASTER-0132 (2). GF-MASTER-0122 remains present and unchanged. Panda #1972 adds primary records GF-MASTER-0126 through GF-MASTER-0129; canonical GF-MASTER-0132 through GF-MASTER-0135 remain unchanged. Panda proposals GF-MASTER-0130/0131 are superseded by canonical GF-MASTER-0132/0133.
+
+
+## 2026-12-23 — GF-MASTER-0134: transient selection scope invalidation
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** The canonical `SelectionManager` is shared by SLD, Control and Protection and owns transient UI identities. Static review found that committed project/document identity transitions refreshed the workspace projections but did not centrally invalidate selection identities belonging to the previous active scope. An identity reused in a newly opened project/document could therefore appear selected even though it referred to a different engineering object.
+
+**Correction:** `main.py` now tracks the active project/document identity tuple at the workspace event boundary. On a committed event whose project or active document identity changes, it clears the canonical SelectionManager before projection synchronization. Events that preserve the same scope—including rollback publication restoring the original project/document—retain the existing selection. This remains UI-only and does not alter Core or persisted engineering data.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending complete observer/subscription ownership, project-scoped service disposal and lifecycle acceptance.
+
+
+## 2026-12-23 — GF-MASTER-0135: retryable project-scoped solver disposal
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static review found that `Application._run_project_transition_locked()` invalidated the outgoing `SimulationSessionService` and called `MultiPluginSolverOrchestrator.close()` after a project activation committed, but did not retain a distinct pending-disposal obligation when one or more plugin solver `close()` callbacks failed. The orchestrator already retains failed solver instances and removes successfully closed instances, but Application did not gate the next project activation on discharging the remaining instances.
+
+**Correction:** Application now marks outgoing project-scope cleanup pending before closing the orchestrator. If any close or session re-arm step fails, the pending flag remains set. Before any subsequent project activation, Application retries orchestrator disposal and only then calls `SimulationSessionService.prepare_for_new_project()`. A failed retry blocks the next activation rather than allowing another project to proceed with an unresolved outgoing solver owner. This uses the orchestrator's existing per-instance retry behavior and does not alter solver physics or project data.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending other project-scoped service/observer audits and lifecycle acceptance.
+
 ## 2026-12-23 — Panda #1970 lifecycle register reconciliation
 
 Panda #1970 was prepared from root `main`, where its proposed GF-MASTER-0123 through GF-MASTER-0126 identifiers were available. The current #1696 integration branch has different established ownership for GF-MASTER-0123 (Control diagnostic navigation), GF-MASTER-0124 (CTL-11 cancellation architecture), and GF-MASTER-0125 (inactive SLD presentation replacement). Those identifiers are retained unchanged.
@@ -2068,29 +2110,12 @@ The four source corrections from Panda #1970 were independently confirmed alread
 - **GF-MASTER-0128 — CORRECTED — VERIFICATION DEFERRED:** WorkspaceRealizer clears layout/workspace/focus identity in a finally block when editor-host teardown fails. Regression source exists; tests not run.
 - **GF-MASTER-0129 — CORRECTED — VERIFICATION DEFERRED:** EngineeringEditorHost prepares the candidate editor before releasing the outgoing editor; teardown failure invalidates host identity. Regression source exists; tests not run.
 
-**Register integrity (2026-12-23 Panda contribution snapshot):** the CSV contains **142 textual GF-MASTER identifier occurrences and 131 unique identifiers**. Seven inherited identifiers have repeated occurrences: GF-MASTER-0016 (3), GF-MASTER-0040 (3), GF-MASTER-0042 (2), GF-MASTER-0073 (2), GF-MASTER-0091 (2), GF-MASTER-0099 (2), and GF-MASTER-0094 (2). Two further repeated textual occurrences are intentional cross-references to GF-MASTER-0129 and GF-MASTER-0130; these are not duplicate master-record rows. The Master ID column contains 131 unique records. **GF-MASTER-0122 is present and unchanged.** Highest allocated Panda ID in this contribution: GF-MASTER-0131. Canonical #1696 separately allocates GF-MASTER-0132.
+**Register integrity (2026-12-23):** the CSV contains **146 textual GF-MASTER identifier occurrences and 134 unique identifiers**. Seven inherited identifiers have repeated occurrences: GF-MASTER-0016 (3), GF-MASTER-0040 (3), GF-MASTER-0042 (2), GF-MASTER-0073 (2), GF-MASTER-0091 (2), GF-MASTER-0099 (2), GF-MASTER-0094 (2), GF-MASTER-0126 (3), and GF-MASTER-0132 (2). These are repeated references, not newly allocated IDs. The Master ID column contains 131 unique primary rows; **GF-MASTER-0122 is present and unchanged**. Highest allocated ID: GF-MASTER-0135. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
 
 **Verification boundary:** current #1696 source presence was confirmed by static fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 acceptance remains deferred.
 
+## Panda SH-12 proposal alias reconciliation — canonical #1696 baseline
 
-## 2026-12-23 — GF-MASTER-0130: retryable UI lifecycle shutdown
-
-**Status: CORRECTED — VERIFICATION DEFERRED.** Static review found that `UILifecycle.close()` marked the lifecycle `CLOSED` even when document close, workspace teardown or presentation cleanup callbacks failed. This made subsequent cleanup-queue retries ineffective because later calls returned immediately.
-
-Correction: track completion independently for document close, workspace teardown and presentation cleanup. Successful stages are not repeated; failed stages remain pending and are retried on a later `close()`. The lifecycle reaches `CLOSED` only when every required stage succeeds.
-
-Regression source: `tests/ui/lifecycle/test_ui_lifecycle_retryable_close.py` covers document-close retry without repeating successful later stages, workspace-teardown retry, cleanup continuation after workspace failure, and idempotent close before startup.
-
-**Verification:** source and test fetch-back only. Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed. SH-12 remains PARTIAL: timer ownership, subscription teardown, stale selection and project-scoped service disposal still require broader lifecycle audit and acceptance.
-
-
-## 2026-12-23 — GF-MASTER-0131: composition-owned timer lifecycle
-
-**Status: CORRECTED — VERIFICATION DEFERRED.** Static review found that the DraftNetwork commit polling timer was parented to the window but not registered with composition cleanup, while delayed workspace projection retries used `QTimer.singleShot` and therefore had no cancellable owner. Generation fencing made stale callbacks no-ops after a newer workspace transition, but did not provide deterministic cancellation or teardown ownership.
-
-Correction: added `OwnedTimerRegistry`, which attempts every owned timer stop and retains failures for cleanup-queue retry. The DraftNetwork commit polling timer is registered. Workspace projection retries now use window-parented single-shot `QTimer` instances registered with both the shell timer owner and a transition-scoped retry registry; a newer committed workspace transition cancels prior retry timers, and shell cleanup stops remaining timers. The existing generation check remains in place as a second stale-callback guard.
-
-Regression source: `tests/ui/lifecycle/test_owned_timer_registry.py` covers stop failure/retry, attempting all timers, retaining only failures, identity de-duplication and safe discard.
-
-**Verification:** source, test and register fetch-back only. Tests, imports, compilation, CI/workflows, startup, Qt runtime and GUI checks were not executed. SH-12 remains PARTIAL: subscription teardown, stale selection and project-scoped service disposal still require broader audit and runtime acceptance.
-
+- Panda proposal GF-MASTER-0130 (retryable UI lifecycle close) is superseded by canonical GF-MASTER-0132 (dependency-ordered retryable shell shutdown). Its implementation is already present in the refreshed canonical #1696 branch; this alias is retained only for historical traceability.
+- Panda proposal GF-MASTER-0131 (composition-owned timer lifecycle) is superseded by canonical GF-MASTER-0133 (composition-owned timer lifecycle). The timer registry and cancellable workspace retry implementation are already present in the refreshed canonical #1696 branch.
+- Neither Panda proposal is retained as a separate primary Master ID row. The canonical identifiers and meanings are unchanged.

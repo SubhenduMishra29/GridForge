@@ -1,7 +1,7 @@
 """Retryable ownership for Qt timer-like resources.
 
 The registry deliberately depends only on the small stop() protocol so its
-failure and retry behavior can be tested without creating a Qt application.
+failure and retry behavior can be inspected without creating a Qt application.
 """
 
 from __future__ import annotations

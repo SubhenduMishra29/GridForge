@@ -39,7 +39,7 @@ class UILifecyclePhase(str, Enum):
 
 
 class UILifecycle:
-    """Coordinate deterministic startup and retryable shutdown callbacks."""
+    """Coordinate deterministic startup and dependency-ordered retryable shutdown."""
 
     def __init__(
         self,
@@ -100,24 +100,21 @@ class UILifecycle:
         return self._phase
 
     def close(self) -> UILifecyclePhase:
-        """Run teardown in dependency order and retry only the failed stage."""
+        """Retry teardown in dependency order without disposing later owners early."""
         if self._phase is UILifecyclePhase.CLOSED:
             return self._phase
-
-        # Closing a partially bootstrapped shell still has to release any
+        # Closing a partially bootstrapped shell still releases any
         # workspace/presentation owners whose callbacks were already composed.
         self._phase = UILifecyclePhase.CLOSING
 
+        # A document-close failure must leave its workspace dependencies alive.
         if self._document_close_pending and self._document_close is not None:
-            # Document close is a prerequisite for workspace teardown. If it
-            # fails, retain every later stage for a subsequent close() retry.
             self._document_close()
             self._document_close_pending = False
 
+        # Do not run presentation cleanup until workspace teardown succeeds;
+        # the workspace may still need those presentation services on retry.
         if not self._workspace_teardown_complete and self._workspace_teardown is not None:
-            # Presentation cleanup may unregister editors whose deactivation is
-            # owned by WorkspaceController.close(); never run it after a failed
-            # workspace teardown.
             self._workspace_teardown()
             self._workspace_teardown_complete = True
 
@@ -125,7 +122,12 @@ class UILifecycle:
             self._cleanup()
             self._cleanup_complete = True
 
-        self._phase = UILifecyclePhase.CLOSED
+        if (
+            not self._document_close_pending
+            and self._workspace_teardown_complete
+            and self._cleanup_complete
+        ):
+            self._phase = UILifecyclePhase.CLOSED
         return self._phase
 
     def _advance(self, phase: UILifecyclePhase) -> None:
