@@ -58,6 +58,8 @@ class CTSecondaryChannelEditor(QGroupBox):
         self._channels_by_id: dict[str, Any] = {}
         self._samples_by_id: dict[str, Any] = {}
         self._event_callback: Any | None = None
+        self._event_bus: Any | None = None
+        self._subscription_active = False
 
         self._channel_selector = QComboBox(self)
         self._channel_selector.setObjectName("CTSecondaryChannelSelector")
@@ -177,10 +179,12 @@ class CTSecondaryChannelEditor(QGroupBox):
             raise TypeError("CT channel editor requires the canonical Application.execute() boundary.")
         if not callable(getattr(application, "read_measurement_channel_configurations", None)) or not callable(getattr(application, "read_measurement_channels", None)):
             raise TypeError("Application must expose detached channel configuration and telemetry read APIs.")
-        previous_bus = getattr(self._application, "event_bus", None)
-        if previous_bus is not None and self._event_callback is not None:
-            previous_bus.unsubscribe(MeasurementChannelChanged, self._event_callback)
-        self._application = application
+        self.unbind_application()
+        event_bus = getattr(application, "event_bus", None)
+        subscribe = getattr(event_bus, "subscribe", None)
+        unsubscribe = getattr(event_bus, "unsubscribe", None)
+        if not callable(subscribe) or not callable(unsubscribe):
+            raise TypeError("Application event bus must expose subscribe() and unsubscribe().")
         owner_ref = ref(self)
 
         def refresh_owner(event: MeasurementChannelChanged) -> None:
@@ -188,21 +192,35 @@ class CTSecondaryChannelEditor(QGroupBox):
             if owner is not None:
                 owner._on_measurement_channel_changed(event)
 
+        self._application = application
+        self._event_bus = event_bus
         self._event_callback = refresh_owner
-        application.event_bus.subscribe(MeasurementChannelChanged, refresh_owner)
+        # Retain attempted ownership before acquisition because a custom bus
+        # may register the callback and then raise.
+        self._subscription_active = True
+        try:
+            subscribe(MeasurementChannelChanged, refresh_owner)
+        except BaseException as subscribe_error:
+            try:
+                self.unbind_application()
+            except BaseException as cleanup_error:
+                raise BaseExceptionGroup(
+                    "CT measurement-channel subscription failed and rollback remains pending.",
+                    [subscribe_error, cleanup_error],
+                ) from subscribe_error
+            raise
         self._refresh_channels()
 
     def unbind_application(self) -> None:
-        """Release the exact Application event subscription owned by this editor."""
-        application = self._application
-        callback = self._event_callback
-        if application is not None and callback is not None:
-            event_bus = getattr(application, "event_bus", None)
-            unsubscribe = getattr(event_bus, "unsubscribe", None)
-            if not callable(unsubscribe):
-                raise RuntimeError("Application event bus does not expose unsubscribe().")
-            unsubscribe(MeasurementChannelChanged, callback)
+        """Release the exact Application event subscription; retain failed ownership for retry."""
+        if self._subscription_active:
+            event_bus = self._event_bus
+            if event_bus is None:
+                raise RuntimeError("CT measurement-channel subscription has no retained event bus.")
+            event_bus.unsubscribe(MeasurementChannelChanged, self._event_callback)
+            self._subscription_active = False
         self._event_callback = None
+        self._event_bus = None
         self._application = None
 
     def _on_measurement_channel_changed(self, event: MeasurementChannelChanged) -> None:
