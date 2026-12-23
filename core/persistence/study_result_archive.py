@@ -55,7 +55,7 @@ from core.solver.short_circuit.result import (
 
 
 ARCHIVE_FORMAT = "GridForgeStudyResult"
-ARCHIVE_SCHEMA_VERSION = 10
+ARCHIVE_SCHEMA_VERSION = 11
 
 
 class StudyResultArchiveError(RuntimeError):
@@ -901,13 +901,30 @@ class StudyResultArchive:
             manifest = None
             if schema_version >= 10 and payload.get("execution_manifest") is not None:
                 manifest_data = payload["execution_manifest"]
-                manifest_fields = {
+                manifest_base_fields = {
                     "manifest_version", "study_id", "project_id", "activation_generation",
                     "study_type", "source_revision", "topology_revision",
                     "solver_provenance_status", "solver_resolutions",
                     "draft_document_id", "draft_snapshot_id", "draft_revision",
                 }
-                if not isinstance(manifest_data, Mapping) or set(manifest_data) != manifest_fields:
+                manifest_case_fields = {"case_revision", "case_fingerprint"}
+                if not isinstance(manifest_data, Mapping):
+                    raise StudyResultArchiveError("Persisted StudyExecutionManifest must be an object.")
+                supplied_manifest_fields = set(manifest_data)
+                legacy_manifest_fields = manifest_base_fields
+                current_manifest_fields = manifest_base_fields | manifest_case_fields
+                if schema_version >= 11:
+                    valid_manifest_fields = supplied_manifest_fields == current_manifest_fields
+                else:
+                    # Schema 10 was emitted both before and after Study Case
+                    # provenance was added to the writer. Accept either exact
+                    # shape so existing records remain readable, but never
+                    # accept a partial case_revision/case_fingerprint pair.
+                    valid_manifest_fields = frozenset(supplied_manifest_fields) in {
+                        frozenset(legacy_manifest_fields),
+                        frozenset(current_manifest_fields),
+                    }
+                if not valid_manifest_fields:
                     raise StudyResultArchiveError("Persisted StudyExecutionManifest has missing or unknown fields.")
                 manifest_revision_data = manifest_data["source_revision"]
                 manifest_revision_fields = {

@@ -3311,3 +3311,10 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 ### SH-10 — Shared-shell keyboard and accessibility foundation (2026-12-23)
 - MainWindow workspace navigation now exposes an accessible toolbar name/description, strong keyboard focus and Alt+1…Alt+7 WindowShortcuts for the configured navigation entries. Tool Shelf search and tool buttons explicitly participate in keyboard focus; each tool button exposes its canonical display name and a description containing category, purpose and advertised shortcut metadata.
 - This is a shared-shell source correction, not SLD engineer-journey acceptance. Full focus-order review across workspace trees/tabs/Inspector/Diagnostics/dialogs, shortcut collision/context review, screen-reader checks and keyboard-only GUI acceptance remain open. No tests, imports, compilation, CI, startup, runtime or GUI checks were run.
+
+
+### Integration-wide reconciliation — Study archive manifest schema correction (2026-12-23)
+- Source contract traced: Study Case revision/fingerprint → StudyRequest → StudyExecutionManifest → StudyResult → versioned Study Result archive. The archive writer emitted the two case provenance fields but the strict reader schema-10 allowlist rejected them.
+- Corrected archive contract: schema 11 requires the complete manifest including both `case_revision` and `case_fingerprint`; schema 10 remains backward-compatible with either the original manifest shape or the later exact shape containing both fields. Partial/unknown field sets are rejected. Historical schema 9 and earlier decoding remain on their existing paths.
+- Provider resolution remains per-execution and per-instance when a handler actually creates provider-backed solver instances; built-in handlers may explicitly report `not_reported`. Full study-family integration and acceptance remain open.
+- Static source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
