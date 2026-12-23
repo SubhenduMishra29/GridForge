@@ -22,6 +22,7 @@ class PhaseDomainNodeKind(str, Enum):
     BRANCH_TERMINAL = "BRANCH_TERMINAL"
     EQUIPMENT_TERMINAL = "EQUIPMENT_TERMINAL"
     INTERMEDIATE_CONDUCTOR = "INTERMEDIATE_CONDUCTOR"
+    JUNCTION_CONDUCTOR = "JUNCTION_CONDUCTOR"
     FAULT_NODE = "FAULT_NODE"
     EARTH_NODE = "EARTH_NODE"
     EARTH_REFERENCE = "EARTH_REFERENCE"
@@ -154,13 +155,13 @@ class PhaseDomainConductorNode:
                 raise ValueError("Busbar-conductor nodes cannot claim equipment terminal identity.")
             if self.topology_reference is not None:
                 raise ValueError("Busbar-conductor nodes are aggregates and cannot claim an SLD endpoint reference.")
-        if kind is PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR:
+        if kind in {PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR, PhaseDomainNodeKind.JUNCTION_CONDUCTOR}:
             if self.bus_id is not None:
-                raise ValueError("Intermediate conductor nodes cannot claim a Bus identity.")
+                raise ValueError("Conductor split/junction nodes cannot claim a Bus identity.")
             if self.equipment_id is not None or self.terminal_role is not None:
-                raise ValueError("Intermediate conductor nodes cannot masquerade as equipment terminals.")
+                raise ValueError("Conductor split/junction nodes cannot masquerade as equipment terminals.")
             if self.topology_reference is not None:
-                raise ValueError("Intermediate conductor nodes cannot claim a Bus or SLD terminal endpoint reference.")
+                raise ValueError("Conductor split/junction nodes cannot claim a Bus or SLD terminal endpoint reference.")
         if self.topology_reference is not None:
             if not isinstance(self.topology_reference, TopologyEndpointReference):
                 raise TypeError("topology_reference must be a canonical TopologyEndpointReference.")
@@ -325,13 +326,31 @@ class PhaseDomainConductorNetwork:
             for node in nodes
             if node.kind is PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR
         }
+        junction_incidence: dict[str, list[PhaseDomainConnection]] = {
+            node.node_id: []
+            for node in nodes
+            if node.kind is PhaseDomainNodeKind.JUNCTION_CONDUCTOR
+        }
         for edge in connections:
             if not edge.in_service:
                 continue
             for endpoint_id in (edge.from_node_id, edge.to_node_id):
                 if endpoint_id in intermediate_incidence:
                     intermediate_incidence[endpoint_id].append(edge)
-        for node_id, incident in intermediate_incidence.items():
+                if endpoint_id in junction_incidence:
+                    junction_incidence[endpoint_id].append(edge)
+        for node_id, incident in junction_incidence.items():
+            if not incident:
+                raise ValueError(f"Junction conductor node {node_id!r} requires at least one in-service conductor incidence.")
+            if any(edge.kind is not PhaseDomainConnectionKind.CONTINUITY for edge in incident):
+                raise ValueError(f"Junction conductor node {node_id!r} may only join physical conductor segments by CONTINUITY.")
+            node = by_id[node_id]
+            if any(
+                by_id[edge.to_node_id if edge.from_node_id == node_id else edge.from_node_id].conductor_role != node.conductor_role
+                for edge in incident
+            ):
+                raise ValueError(f"Junction conductor node {node_id!r} cannot join different physical conductor roles.")
+        for node_id, incident in intermediate_incidence.items()
             if len(incident) != 2:
                 raise ValueError(
                     f"Intermediate conductor node {node_id!r} requires exactly "
@@ -616,27 +635,15 @@ def build_phase_domain_conductor_network_from_sld(
                 "implemented; refusing to bypass instrument topology."
             )
 
-    # Simple Wire/Junction connectivity is currently collapsed to Bus
-    # relationships by the topology snapshot. This builder does not yet map
-    # each Simple Wire endpoint to a conductor role and explicit conductor
-    # segment, so accepting such a Network would publish a graph that silently
-    # omits physical continuity. Fail closed until that projection exists.
+    # Simple Wire endpoint roles are resolved only from explicit physical
+    # conductor nodes later in this builder. The wire itself contributes a
+    # stable intermediate segment identity; Junction fan-out is represented
+    # by a separate role-specific conductor node. No phase or conductor role
+    # is inferred from a Bus/equipment label or from SLD geometry.
     connectivity = getattr(network, "connectivity", None)
     simple_wire_connections = tuple(
         getattr(connectivity, "connections", ()) if connectivity is not None else ()
     )
-    if simple_wire_connections:
-        connection_ids = tuple(
-            str(getattr(item, "connection_id", "<unknown>"))
-            for item in simple_wire_connections
-        )
-        raise ValueError(
-            "Phase-domain conductor graph cannot be built while Simple Wire "
-            "relationships are present: "
-            f"{', '.join(connection_ids)}. Explicit endpoint-to-conductor "
-            "projection, including Junction continuity, is not implemented; "
-            "refusing to omit physical conductor connectivity."
-        )
 
     physical = build_physical_conductor_topology_snapshot(network, topology_snapshot)
     additional_nodes = tuple(additional_nodes)
@@ -1212,6 +1219,153 @@ def build_phase_domain_conductor_network_from_sld(
         add_node(node)
     for edge in additional_connections:
         add_connection(edge)
+
+    # Project committed Simple Wire/Junction topology only after all explicit
+    # branch, switching, transformer, single-terminal and caller-supplied
+    # conductor nodes have been assembled. Every non-Junction endpoint must
+    # resolve to exactly one existing physical conductor role; ambiguous or
+    # absent role inventories fail closed instead of manufacturing continuity.
+    if simple_wire_connections:
+        from .topology_endpoint_reference import TopologyEndpointReferenceKind
+
+        def endpoint_key(reference: TopologyEndpointReference) -> tuple[str, ...]:
+            if reference.kind is TopologyEndpointReferenceKind.JUNCTION:
+                return ("junction", str(reference.junction_id))
+            if reference.is_bus:
+                bus = reference.bus_reference
+                return ("bus", str(bus.object_id), str(bus.attachment_id))
+            terminal = reference.terminal_reference
+            return (
+                "terminal",
+                str(terminal.equipment_type.value),
+                str(terminal.object_id),
+                str(terminal.terminal_role),
+            )
+
+        def endpoint_nodes(reference: TopologyEndpointReference) -> tuple[PhaseDomainConductorNode, ...]:
+            if reference.is_bus:
+                bus = reference.bus_reference
+                prefix = (str(bus.object_id), str(bus.attachment_id))
+                ids = tuple(
+                    node_id for (bus_id, attachment_id, _role), node_id in bus_attachment_nodes.items()
+                    if (bus_id, attachment_id) == prefix
+                )
+                return tuple(nodes[node_id] for node_id in ids)
+            if reference.is_terminal:
+                return tuple(
+                    node for node in nodes.values()
+                    if node.topology_reference == reference
+                    and node.kind in {PhaseDomainNodeKind.BRANCH_TERMINAL, PhaseDomainNodeKind.EQUIPMENT_TERMINAL}
+                )
+            return ()
+
+        parent: dict[tuple[str, ...], tuple[str, ...]] = {}
+
+        def find(key: tuple[str, ...]) -> tuple[str, ...]:
+            parent.setdefault(key, key)
+            while parent[key] != key:
+                parent[key] = parent[parent[key]]
+                key = parent[key]
+            return key
+
+        def union(left: tuple[str, ...], right: tuple[str, ...]) -> None:
+            a, b = find(left), find(right)
+            if a != b:
+                parent[max(a, b)] = min(a, b)
+
+        references_by_key: dict[tuple[str, ...], TopologyEndpointReference] = {}
+        for wire in simple_wire_connections:
+            left, right = wire.endpoint_a, wire.endpoint_b
+            left_key, right_key = endpoint_key(left), endpoint_key(right)
+            references_by_key[left_key] = left
+            references_by_key[right_key] = right
+            union(left_key, right_key)
+
+        component_keys: dict[tuple[str, ...], list[tuple[str, ...]]] = {}
+        for key in parent:
+            component_keys.setdefault(find(key), []).append(key)
+
+        component_role: dict[tuple[str, ...], str] = {}
+        junction_node_by_key: dict[tuple[str, ...], str] = {}
+        for root_key, keys in component_keys.items():
+            declared_roles: set[str] = set()
+            for key in keys:
+                reference = references_by_key[key]
+                if reference.is_junction:
+                    continue
+                candidates = endpoint_nodes(reference)
+                roles = {node.conductor_role for node in candidates}
+                if len(roles) != 1 or len(candidates) != 1:
+                    raise ValueError(
+                        "Simple Wire endpoint must resolve to exactly one explicit physical conductor node; "
+                        f"endpoint={reference.to_mapping()!r}, candidates={len(candidates)}, roles={sorted(roles)!r}."
+                    )
+                declared_roles.update(roles)
+            if len(declared_roles) != 1:
+                raise ValueError(
+                    "A connected Simple Wire/Junction component requires one consistent, explicitly declared "
+                    f"physical conductor role; component={keys!r}, roles={sorted(declared_roles)!r}."
+                )
+            role = next(iter(declared_roles))
+            component_role[root_key] = role
+            for key in keys:
+                reference = references_by_key[key]
+                if not reference.is_junction:
+                    continue
+                junction_id = str(reference.junction_id)
+                node_id = stable_id("junction-conductor", junction_id, role)
+                junction_node_by_key[key] = node_id
+                add_node(PhaseDomainConductorNode(
+                    node_id=node_id,
+                    kind=PhaseDomainNodeKind.JUNCTION_CONDUCTOR,
+                    conductor_role=role,
+                    conductor_id=stable_id("junction-conductor-id", junction_id, role),
+                    source_reference=f"JUNCTION:{junction_id}",
+                ))
+
+        for wire in simple_wire_connections:
+            left, right = wire.endpoint_a, wire.endpoint_b
+            left_key, right_key = endpoint_key(left), endpoint_key(right)
+            root_key = find(left_key)
+            role = component_role[root_key]
+
+            def resolved_endpoint(key: tuple[str, ...], reference: TopologyEndpointReference) -> str:
+                if reference.is_junction:
+                    return junction_node_by_key[key]
+                candidates = tuple(node for node in endpoint_nodes(reference) if node.conductor_role == role)
+                if len(candidates) != 1:
+                    raise ValueError(
+                        "Simple Wire endpoint conductor identity is missing or ambiguous after role resolution; "
+                        f"endpoint={reference.to_mapping()!r}, role={role!r}, candidates={len(candidates)}."
+                    )
+                return candidates[0].node_id
+
+            left_node = resolved_endpoint(left_key, left)
+            right_node = resolved_endpoint(right_key, right)
+            segment_id = stable_id("simple-wire-segment", wire.connection_id, role)
+            add_node(PhaseDomainConductorNode(
+                node_id=segment_id,
+                kind=PhaseDomainNodeKind.INTERMEDIATE_CONDUCTOR,
+                conductor_role=role,
+                conductor_id=stable_id("simple-wire-conductor", wire.connection_id, role),
+                source_reference=f"SIMPLE-WIRE:{wire.connection_id}",
+            ))
+            add_connection(PhaseDomainConnection(
+                connection_id=stable_id("simple-wire-endpoint", wire.connection_id, "A", role),
+                kind=PhaseDomainConnectionKind.CONTINUITY,
+                from_node_id=left_node,
+                to_node_id=segment_id,
+                impedance_ohm=0j,
+                source_reference=f"SIMPLE-WIRE:{wire.connection_id}:A:{role}",
+            ))
+            add_connection(PhaseDomainConnection(
+                connection_id=stable_id("simple-wire-endpoint", wire.connection_id, "B", role),
+                kind=PhaseDomainConnectionKind.CONTINUITY,
+                from_node_id=segment_id,
+                to_node_id=right_node,
+                impedance_ohm=0j,
+                source_reference=f"SIMPLE-WIRE:{wire.connection_id}:B:{role}",
+            ))
 
     return build_phase_domain_conductor_network(
         project_id=topology_snapshot.project_id,
