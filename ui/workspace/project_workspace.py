@@ -37,6 +37,8 @@ class _WorkspaceTransitionSnapshot:
     workspace_id: str | None
     workspace_state: object | None
     realized_layout: WorkspaceLayout | None
+    focused_area_id: str | None
+    maximized_area_id: str | None
 
 
 class ProjectWorkspaceLifecycle:
@@ -437,6 +439,12 @@ class ProjectWorkspaceLifecycle:
             workspace_id=self._workspace_controller.active_workspace_id,
             workspace_state=self._workspace_controller.state,
             realized_layout=self._workspace_controller.realized_layout,
+            focused_area_id=self._workspace_controller.realizer.focused_area_id,
+            maximized_area_id=getattr(
+                self._workspace_controller.realizer.editor_host,
+                "maximized_area_id",
+                None,
+            ),
         )
 
     def _restore_transition_snapshot(self, snapshot: _WorkspaceTransitionSnapshot) -> None:
@@ -461,9 +469,17 @@ class ProjectWorkspaceLifecycle:
                 f"document registration {document.document_id!r}",
                 lambda document=document: self._documents.register(document),
             )
+        # Reconstruct the exact manager-owned dirty projection. Document.modified
+        # covers object edits, but not every workspace-owned reason (for example
+        # document ordering); registration can also reintroduce object dirty flags.
+        for document in tuple(self._documents.documents()):
+            attempt(
+                f"document dirty-state reset {document.document_id!r}",
+                lambda document=document: self._documents.mark_clean(document.document_id),
+            )
         for document_id in snapshot.dirty_document_ids:
             attempt(
-                f"dirty document restoration {document_id!r}",
+                f"document dirty-state restoration {document_id!r}",
                 lambda document_id=document_id: self._documents.mark_dirty(document_id),
             )
 
@@ -501,6 +517,25 @@ class ProjectWorkspaceLifecycle:
                     "previous workspace layout restoration",
                     lambda: self._workspace_controller.apply_layout(snapshot.workspace_state.layout),
                 )
+            if snapshot.focused_area_id is not None:
+                attempt(
+                    "previous focused Area restoration",
+                    lambda: self._workspace_controller.realizer.focus_area(snapshot.focused_area_id),
+                )
+            if snapshot.maximized_area_id is not None:
+                def restore_maximized_area() -> None:
+                    maximize = getattr(
+                        self._workspace_controller.realizer.editor_host,
+                        "set_area_maximized",
+                        None,
+                    )
+                    if not callable(maximize):
+                        raise RuntimeError(
+                            "Editor host does not support Area maximization restoration."
+                        )
+                    maximize(snapshot.maximized_area_id, True)
+
+                attempt("previous maximized Area restoration", restore_maximized_area)
         elif snapshot.realized_layout is not None:
             failures.append((
                 "snapshot consistency",
