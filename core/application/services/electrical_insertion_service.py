@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 import math
 from typing import Any
 
-from core.model import EndpointReference
+from core.model import Bus, EndpointReference
 from core.model.endpoint_reference import EquipmentType
 from core.network import EndpointCompatibility, EndpointCompatibilityError
 from core.network.topology_endpoint_reference import TopologyEndpointReference
@@ -19,7 +19,7 @@ from ..creation_schema import creation_definition_for
 
 from ..command import Command
 from ..commands.breaker_commands import CreateBreakerCommand
-from ..commands.connection_commands import ConnectTerminalCommand
+from ..commands.connection_commands import ConnectTerminalCommand, DisconnectTerminalCommand
 from ..commands.measurement_commands import (
     CreateCapacitiveVoltageTransformerCommand,
     CreateCurrentTransformerCommand,
@@ -490,42 +490,78 @@ class ElectricalInsertionService:
                 )
             terminal_targets.append(target_reference)
 
-        # A second series instrument cannot yet be inserted into a lead whose
-        # endpoint is another CT/PT/CVT primary terminal. The current Core
-        # attachment contract resolves a terminal reference to its attached
-        # Bus; blindly reusing that Bus would collapse both sides of the new
-        # instrument onto one electrical node and silently bypass the series
-        # device. Until the Core topology has an explicit internal series-node
-        # contract, reject this topology before changing any terminal state.
-        instrument_primary_roles = {
-            "ct": {"P1", "P2"},
-            "current_transformer": {"P1", "P2"},
-            "pt": {"primary_a", "primary_b"},
-            "potential_transformer": {"primary_a", "primary_b"},
-            "cvt": {"H1", "H2"},
-        }
+        # A CT primary terminal may be one endpoint of an existing series
+        # Simple Wire. In that case the wire, not Terminal.endpoint, owns the
+        # connection to the adjacent CT. Clear any former direct Bus endpoint
+        # before replacing the wire; the new CT terminal on that side remains
+        # unbound and is connected by the canonical Simple Wire relationship.
+        # This preserves distinct primary-side conductor components instead of
+        # resolving both sides through the old terminal's former Bus.
+        series_ct_targets: dict[EndpointReference, Any] = {}
         for target_reference in terminal_targets:
+            if not target_reference.is_terminal:
+                continue
             target_type = (
                 target_reference.equipment_type.value
                 if target_reference.equipment_type is not None
                 else ""
             )
-            if target_reference.is_terminal and target_reference.terminal_role in instrument_primary_roles.get(target_type, set()):
-                raise ValidationError(
-                    code="MULTI_INSTRUMENT_SERIES_NODE_UNSUPPORTED",
-                    message=(
-                        "Series insertion into an existing CT/PT/CVT primary lead is "
-                        "blocked because the Core topology does not yet represent an "
-                        "independent internal series node. This prevents the new "
-                        "instrument from being silently attached in parallel."
+            if target_type == "ct" and target_reference.terminal_role in {"P1", "P2"}:
+                try:
+                    target_equipment = network.get_by_identity(target_reference.object_id)
+                except KeyError as exc:
+                    raise ValidationError(
+                        code="INSERTION_CT_PRIMARY_TARGET_MISSING",
+                        message="The selected CT primary terminal owner is no longer registered.",
+                        details={"equipment_id": target_reference.object_id},
+                    ) from exc
+                target_terminal = next(
+                    (
+                        item for item in getattr(target_equipment, "terminals", ())
+                        if str(getattr(item, "role", "")) == target_reference.terminal_role
                     ),
-                    details={
-                        "connection_id": connection_id,
-                        "endpoint_equipment_id": target_reference.object_id,
-                        "endpoint_terminal_role": target_reference.terminal_role,
-                        "endpoint_equipment_type": target_type,
-                    },
+                    None,
                 )
+                if target_terminal is None:
+                    raise ValidationError(
+                        code="INSERTION_CT_PRIMARY_TARGET_INVALID",
+                        message="The selected CT primary terminal identity cannot be resolved.",
+                        details={
+                            "equipment_id": target_reference.object_id,
+                            "terminal_role": target_reference.terminal_role,
+                        },
+                    )
+                current_endpoint = getattr(target_terminal, "endpoint", None)
+                if current_endpoint is not None and not isinstance(current_endpoint, Bus):
+                    raise ValidationError(
+                        code="INSERTION_CT_PRIMARY_TARGET_ENDPOINT_UNSUPPORTED",
+                        message=(
+                            "Stacked CT insertion requires the selected CT primary terminal "
+                            "to be unbound or attached to one canonical Bus; another endpoint "
+                            "kind cannot be safely replaced."
+                        ),
+                        details={
+                            "equipment_id": target_reference.object_id,
+                            "terminal_role": target_reference.terminal_role,
+                            "endpoint_type": type(current_endpoint).__name__,
+                        },
+                    )
+                series_ct_targets[target_reference] = target_terminal
+                continue
+            raise ValidationError(
+                code="INSERTION_TERMINAL_ENDPOINT_UNSUPPORTED",
+                message=(
+                    "Series insertion into a terminal endpoint is supported only for "
+                    "explicit CT primary terminals P1/P2. PT/CVT primary terminals are "
+                    "shunt measurement boundaries and cannot be treated as series CT leads."
+                ),
+                details={
+                    "connection_id": connection_id,
+                    "endpoint_equipment_id": target_reference.object_id,
+                    "endpoint_terminal_role": target_reference.terminal_role,
+                    "endpoint_equipment_type": target_type,
+                },
+            )
 
         # All endpoint-kind and stacked-instrument preflight checks above must
         # complete before a new Core object is created. Rejected insertion
@@ -533,6 +569,12 @@ class ElectricalInsertionService:
         # New-equipment insertion still uses the canonical creation command.
         # Existing-equipment insertion deliberately skips creation and reuses
         # the already registered Core object.
+        if series_ct_targets and existing_equipment:
+            raise ValidationError(
+                code="EXISTING_EQUIPMENT_STACKED_INSERTION_UNSUPPORTED",
+                message="Stacked CT insertion requires a new, unconnected CT instance.",
+                details={"equipment_id": equipment_id},
+            )
         if not existing_equipment:
             create_command = self._creation_command(
                 equipment_type=equipment_type,
@@ -549,12 +591,40 @@ class ElectricalInsertionService:
                 )
 
 
-        # Synchronize the inserted Core terminals through the canonical
-        # Application connection path. Simple Wire relationships intentionally
-        # remain separate topology records; the terminal endpoint is owned by
-        # Terminal and is therefore established by CONNECT_TERMINAL rather than
-        # by mutating Terminal directly here.
+        # Disconnect the old CT terminal-to-Bus attachment first. The
+        # replacement Simple Wire becomes the sole connection between that CT
+        # terminal and the newly inserted CT terminal. The newly inserted
+        # terminal on this side intentionally remains endpoint-unbound; its
+        # connectivity is represented by the canonical Simple Wire endpoint.
+        for target_ref, target_terminal in series_ct_targets.items():
+            if getattr(target_terminal, "endpoint", None) is None:
+                continue
+            disconnect_result = self._command_executor(
+                DisconnectTerminalCommand(
+                    terminal=target_ref,
+                    correlation_id=command.correlation_id,
+                    causation_id=command.command_id,
+                ),
+                transaction,
+            )
+            if not disconnect_result.success:
+                raise ValidationError(
+                    code="INSERTION_CT_PRIMARY_DISCONNECT_FAILED",
+                    message=disconnect_result.message or "The previous CT primary Bus attachment could not be released.",
+                    details={
+                        "equipment_id": target_ref.object_id,
+                        "terminal_role": target_ref.terminal_role,
+                        "metadata": dict(disconnect_result.metadata),
+                    },
+                )
+
+        # Synchronize Bus-side inserted terminals through the canonical
+        # Application connection path. A CT-to-CT series lead is represented
+        # by the Simple Wire relationship below; it must not be collapsed by
+        # attaching the new Terminal directly to the old Terminal's former Bus.
         for role, target_ref in ((input_role, terminal_targets[0]), (output_role, terminal_targets[1])):
+            if target_ref in series_ct_targets:
+                continue
             connect_result = self._command_executor(
                 ConnectTerminalCommand(
                     terminal=(input_ref if role == input_role else output_ref),
@@ -587,16 +657,32 @@ class ElectricalInsertionService:
         }
         for role, target_ref in ((input_role, terminal_targets[0]), (output_role, terminal_targets[1])):
             terminal = terminals_by_role.get(role)
-            if terminal is None or getattr(terminal, "endpoint", None) is None:
+            if terminal is None:
+                raise ValidationError(
+                    code="INSERTION_TERMINAL_STATE_INVALID",
+                    message=f"Required insertion terminal {role!r} is missing.",
+                    details={"equipment_id": equipment_id, "terminal_role": role},
+                )
+            if target_ref in series_ct_targets:
+                if getattr(terminal, "endpoint", None) is not None:
+                    raise ValidationError(
+                        code="INSERTION_CT_PRIMARY_TERMINAL_NOT_ISOLATED",
+                        message=(
+                            f"Inserted CT primary terminal {role!r} must remain endpoint-unbound "
+                            "when its lead is connected to another CT primary terminal."
+                        ),
+                        details={"equipment_id": equipment_id, "terminal_role": role},
+                    )
+                continue
+            if getattr(terminal, "endpoint", None) is None:
                 raise ValidationError(
                     code="INSERTION_TERMINAL_STATE_INVALID",
                     message=f"Required insertion terminal {role!r} is not connected.",
                     details={"equipment_id": equipment_id, "terminal_role": role},
                 )
-            # CONNECT_TERMINAL resolves the target through the canonical
-            # Application endpoint resolver. Re-resolve it here and compare
-            # object identity so Terminal.endpoint and the topology endpoint
-            # cannot silently diverge before the Simple Wires are committed.
+            # CONNECT_TERMINAL resolves the Bus-side target through the
+            # canonical Application endpoint resolver and compares object
+            # identity so Terminal.endpoint and topology cannot diverge.
             expected_endpoint = EndpointResolver.resolve(context, target_ref)
             if terminal.endpoint is not expected_endpoint:
                 raise ValidationError(
@@ -606,6 +692,16 @@ class ElectricalInsertionService:
                         "equipment_id": equipment_id,
                         "terminal_role": role,
                         "target": dict(target_ref.to_mapping()),
+                    },
+                )
+        for target_ref, target_terminal in series_ct_targets.items():
+            if getattr(target_terminal, "endpoint", None) is not None:
+                raise ValidationError(
+                    code="INSERTION_CT_PRIMARY_TERMINAL_NOT_ISOLATED",
+                    message="The previous CT primary terminal still retains its former Bus endpoint.",
+                    details={
+                        "equipment_id": target_ref.object_id,
+                        "terminal_role": target_ref.terminal_role,
                     },
                 )
 
