@@ -75,6 +75,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         if not callable(sink):
             raise TypeError("diagnostic sink must be callable.")
         self._diagnostic_sink = sink
+        self.refresh()
 
     def navigate_target(self, target: dict[str, Any]) -> bool:
         """Resolve a Messages mirror through the same Protection target preflight."""
