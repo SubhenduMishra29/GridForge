@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from core.application.commands.control_commands import UpdateControlComponent
+from core.application.commands.control_commands import RemoveControlComponent, UpdateControlComponent
 from core.application.services.control_service import ControlApplicationService
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
@@ -57,6 +57,41 @@ def test_application_rejects_configuration_update_without_expected_incarnation()
             component_id="C-1",
             component_type="coil",
             configuration={},
+        )
+
+
+def test_remove_control_component_command_requires_expected_incarnation():
+    with pytest.raises(TypeError, match="component_instance_id"):
+        RemoveControlComponent(component_id="C-1")
+
+
+def test_remove_control_component_command_carries_expected_incarnation():
+    command = RemoveControlComponent(
+        component_id="C-1",
+        component_instance_id=CURRENT_ID,
+    )
+
+    assert command.payload["component_instance_id"] == CURRENT_ID
+
+
+def test_application_rejects_component_removal_without_expected_incarnation():
+    service = _service()
+
+    with pytest.raises(ValueError, match="requires the expected incarnation identity"):
+        service.remove_component(
+            Mock(),
+            component_id="C-1",
+        )
+
+
+def test_application_rejects_component_removal_for_replaced_incarnation():
+    service = _service()
+
+    with pytest.raises(ValueError, match="Stale Control component reference"):
+        service.remove_component(
+            Mock(),
+            component_id="C-1",
+            component_instance_id=STALE_ID,
         )
 
 
