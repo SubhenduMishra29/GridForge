@@ -126,10 +126,17 @@ class UILifecycleRetryableCloseTests(unittest.TestCase):
         self.assertEqual(lifecycle.close(), UILifecyclePhase.CLOSED)
         self.assertEqual(calls, {"document": 1, "workspace": 1, "cleanup": 2})
 
-    def test_close_without_start_is_idempotent(self):
-        lifecycle = UILifecycle()
+    def test_close_without_start_still_releases_composed_owners(self):
+        calls = []
+        lifecycle = UILifecycle(
+            workspace_teardown=lambda: calls.append("workspace"),
+            cleanup=lambda: calls.append("cleanup"),
+        )
+
         self.assertEqual(lifecycle.close(), UILifecyclePhase.CLOSED)
+        self.assertEqual(calls, ["workspace", "cleanup"])
         self.assertEqual(lifecycle.close(), UILifecyclePhase.CLOSED)
+        self.assertEqual(calls, ["workspace", "cleanup"])
 
 
 if __name__ == "__main__":
