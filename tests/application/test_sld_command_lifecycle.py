@@ -27,6 +27,7 @@ from core.application.commands.phase_domain_conductor_commands import CreatePhas
 from core.model.endpoint_reference import EndpointReference
 from core.model.line import Line
 from core.model.cable import Cable
+from core.persistence.project_persistence import ProjectPersistenceService
 from core.application.events import SLDPresentationChanged
 from core.application.errors import ExecutionError, ValidationError
 from core.application.services.sld_service import SLDService
@@ -465,6 +466,21 @@ def test_atomic_selection_batch_rejects_duplicate_and_unsupported_children():
 
 def test_atomic_selection_batch_rolls_back_sld_removal_when_later_core_wire_child_fails():
     application, document = _application()
+    persistence = ProjectPersistenceService()
+
+    def save_project(context, network, presentation, path, presentation_collection=None, **_snapshots):
+        return persistence.save(
+            context,
+            network,
+            presentation,
+            path,
+            presentation_collection=presentation_collection,
+        )
+
+    application.project_lifecycle.configure_persistence(
+        loader=persistence.load,
+        saver=save_project,
+    )
     network = application.project_lifecycle.network
     network.add_junction(Junction("batch-junction-a"))
     network.add_junction(Junction("batch-junction-b"))
@@ -2165,7 +2181,7 @@ def test_connected_bus_selection_delete_is_dependency_closed_and_one_project_und
     assert not document.model.has_node("bus-1")
 
 
-def test_three_ct_stacked_insertion_preserves_series_identity_and_project_undo_redo():
+def test_three_ct_stacked_insertion_preserves_series_identity_and_project_undo_redo(tmp_path):
     from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
     from core.application.commands.model_commands import CreateBusCommand
     from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
@@ -2325,3 +2341,46 @@ def test_three_ct_stacked_insertion_preserves_series_identity_and_project_undo_r
         assert document.model.has_connection(f"sld-wire-{connection_id}")
     assert application.undo_count() == 3
     network.validate()
+
+    package_path = tmp_path / "three-ct-series.gridforge"
+    application.save_project(str(package_path))
+    saved_project_id = application.project_lifecycle.context.project_id
+    application.open_project(str(package_path))
+
+    restored_network = application.project_lifecycle.network
+    restored_document = application.presentation
+    assert application.project_lifecycle.context.project_id == saved_project_id
+    assert {restored_network.get_by_identity(equipment_id).id for equipment_id in ("CT-1", "CT-2", "CT-3")} == {
+        "CT-1", "CT-2", "CT-3",
+    }
+    assert restored_network.connectivity.contains("wire-three-ct-A-A")
+    assert restored_network.connectivity.contains("wire-three-ct-A-B-A")
+    assert restored_network.connectivity.contains("wire-three-ct-A-B-B")
+    assert restored_network.connectivity.contains("wire-three-ct-B")
+    assert not restored_network.connectivity.contains("wire-three-ct")
+    assert not restored_network.connectivity.contains("wire-three-ct-A")
+    assert not restored_network.connectivity.contains("wire-three-ct-A-B")
+    assert all(
+        restored_document.model.has_node(f"sld-core-{equipment_id}")
+        for equipment_id in ("CT-1", "CT-2", "CT-3")
+    )
+    for equipment_id, expected in expected_lineage.items():
+        node = restored_document.model.get_node(f"sld-core-{equipment_id}")
+        assert (
+            node.properties["insertion_root_connection_id"],
+            tuple(node.properties["insertion_lineage"]),
+            node.properties["insertion_depth"],
+            node.properties["insertion_parent_connection_id"],
+        ) == expected
+    for connection_id, expected in expected_wire_lineage.items():
+        connection = restored_document.model.get_connection(f"sld-wire-{connection_id}")
+        assert (
+            connection.properties["insertion_root_connection_id"],
+            tuple(connection.properties["insertion_lineage"]),
+            connection.properties["insertion_depth"],
+            connection.properties["insertion_parent_connection_id"],
+        ) == expected
+    for equipment_id in ("CT-1", "CT-2", "CT-3"):
+        ct = restored_network.get_by_identity(equipment_id)
+        assert {terminal.role for terminal in ct.terminals} >= {"P1", "P2"}
+    restored_network.validate()
