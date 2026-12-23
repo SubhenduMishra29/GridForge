@@ -245,3 +245,10 @@ The implementation is sufficiently mature to stop broad feature development and 
 - CT/PT/CVT deletion through the SLD selection batch now advances instrumentation freshness and transactionally recomposes Protection runtime from the active MeasurementChannel collection. Relay deletion advances protection-equipment freshness and follows the same runtime recomposition boundary.
 - If runtime composition fails against the post-delete network, the outer deletion transaction rolls back rather than leaving stale protection state. Undo/redo recognizes child equipment deletions and rebuilds runtime against the restored/reapplied network.
 - Core model revision, topology revision, instrumentation revision and protection-equipment revision remain distinct. Source regressions authored, not executed.
+
+
+### Point C SLD electrical engineering — reconciled source tranche (2026-12-23)
+- Contribution branch starts from the latest authoritative #1696 head 70bcdbaa7b549d6c3011e4a5a897e57ac2a0a0e5; all five upstream commits after the previous 1628bba baseline were preserved.
+- Added phase-domain conductor projection, CT P1/P2 series insertion and fail-closed CT/PT/CVT solver-equivalent gating; added five focused regression modules for conductor projection, CT stacking, PT/CVT primary separation and rejection of uncommissioned equivalents.
+- Status remains PARTIAL — SOURCE ONLY: SLD-14/15 stacked-device lineage and all endpoint permutations; SLD-16 direct phase/neutral/earth attachment authoring; SLD-17 secondary cross-domain commissioning; SLD-18 multi-electrode journeys; SLD-19 out-of-service and all-family conductor projection; SLD-20 versioned commissioned series/shunt equivalents and consumers; SLD-21 deletion/history/undo/redo/save-reopen; SLD-22 multiphase/reverse endpoints; SLD-23 commissioning Inspector and diagnostics; SLD-24–28 engineer journeys remain open unless separately evidenced.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. This is not acceptance and does not authorize merging #1696 to main.
