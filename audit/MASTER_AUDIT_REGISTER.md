@@ -2161,3 +2161,11 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Correction:** `ControlWorkspace` now supports `auto_bind_selection=False` and an idempotent `bind_selection_manager()` method. Canonical `main.py` constructs the workspace without the external signal binding, stores it in resources, and then binds. The existing startup-failure and normal shutdown queues own `ControlWorkspace.dispose()`, which disconnects the callback as a retryable cleanup step.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject a late signal-binding failure, verify callback release/repeated disposal, and verify startup/normal shutdown ordering. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
+
+## 2026-12-23 — GF-MASTER-0142: SelectionProjectionCoordinator partial composition ownership
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** `SelectionProjectionCoordinator` connected the shared SelectionManager callback and attached Application read models inside its constructor. `CanvasComposer` appended the projection's disposal callback to its rollback stack only after construction returned. If Application attachment failed after the signal connection, the shared SelectionManager could retain the bound callback without the composition rollback owner.
+
+**Correction:** the coordinator now supports `auto_bind_selection=False` and an explicit `bind_selection_manager()`. `CanvasComposer` creates it without external acquisition, immediately registers `dispose()` on the existing reverse-order cleanup stack, and only then binds the SelectionManager and attaches Application read models. The default constructor remains automatic for standalone callers.
+
+**Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Acceptance must inject selection-bind and Application-attach/read failures and verify rollback leaves no retained callback. SH-12 remains PARTIAL pending the remaining lifecycle audit and acceptance.
