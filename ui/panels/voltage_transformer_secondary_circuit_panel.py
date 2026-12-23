@@ -1464,6 +1464,20 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             self._selector.addItem("New circuit", None)
             self._selector.blockSignals(False)
             return
+        if not self._target_scope_is_current():
+            self._status.setText("Physical wiring view blocked: selected PT/CVT belongs to a stale project activation or SLD document.")
+            self._inventory = None
+            self._schematic.set_circuit({}, None, self._target_kind or "PT")
+            self._clear_inventory_selectors()
+            self._records = {}
+            self._editing_id = None
+            self._delete_button.setEnabled(False)
+            self._save_button.setEnabled(False)
+            self._selector.blockSignals(True)
+            self._selector.clear()
+            self._selector.addItem("Stale equipment target", None)
+            self._selector.blockSignals(False)
+            return
         try:
             inventory = self._application.read_instrumentation_wiring()
             self._inventory = inventory
