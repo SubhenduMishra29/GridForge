@@ -3722,3 +3722,27 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 
 [2026-12-23] SH-10 diagnostic focus restoration and stale-target feedback — `ui/panels/messages_panel.py`: added a named, keyboard-focusable diagnostic navigation feedback surface; failed shared-router and SLD target resolution now announce the precise rejection reason, append it to the bounded event stream, and return focus to the explanation. Successful navigation leaves focus with the destination workspace. `ui/control/control_inspector.py`: after exact structured mapping resolution, focus moves to the uniquely matched source list or, when no unique source row is available, the exact mapping list. `ui/protection/protection_workspace.py`: successful shared Messages navigation restores keyboard focus to the Protection canvas after canonical relay/function selection. Existing `DiagnosticNavigationRouter`, project/activation fencing, read-model preflight and selection authorities remain unchanged. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks run. SH-10 remains PARTIAL pending focus/selection verification in running SLD, Control and Protection workspaces, shortcut/focus restoration acceptance, and keyboard-only/screen-reader engineer journeys.
+
+### SLD-14/15 — stacked CT series conductor journey (2026-12-23)
+- Added source implementation for explicit CT P1/P2 phase-domain terminal identities, per-instrument intermediate conductor segments, Simple Wire/Junction continuity projection, and CT-only transactional stacked insertion onto an existing CT primary endpoint.
+- Three-CT graph-chain source regression added. PT/CVT shunt primary terminals remain non-galvanic; uncommissioned instrument equivalents remain blocked from solver assembly.
+- This extends the existing SLD-42 persistent insertion-lineage source contract but does not claim full lineage/order acceptance for repeated multi-instrument insertion.
+- Outstanding engineer journey: first/middle/last insertion; both endpoint orientations; deterministic 3+ device lineage and adjacency; failed-operation rollback; undo/redo; delete dependencies; save/reopen identity/route preservation; Inspector/diagnostic refresh. Tests not executed and GUI journey unverified.
+
+
+### SLD-15 — persistent insertion lineage regression (2026-12-23)
+- Extracted the existing SLD-42 lineage calculation/validation into a directly testable SLDService helper while preserving the root, ordered lineage, depth and immediate-parent properties.
+- Added a three-successive-insertion source regression plus malformed lineage/root/depth/parent rejection cases. Not executed.
+- Still required: full first/middle/last and reversed-endpoint CT insertion journeys with lineage verified on both replacement wires and inserted equipment nodes, followed by rollback, undo/redo, deletion and save/reopen.
+
+
+### SLD-14/15 — three-CT Application journey coverage (2026-12-23)
+- Added an Application-level three-CT insertion journey covering a CT primary endpoint in the second connection position and a subsequent CT-to-CT lead with both CT primary endpoints selected.
+- Captures final Core terminal bindings, active Core/SLD replacement-wire identities, and insertion root/ordered lineage/depth/immediate-parent provenance on each inserted CT node and replacement wire.
+- Adds three-step project undo/redo assertions. Save/reopen identity acceptance remains outstanding. Source-only review; no tests or runtime checks executed.
+
+
+### SLD-14/15 — persisted three-CT series identity (2026-12-23)
+- Extended the three-CT Application journey to save the complete project package and reopen it through Application project lifecycle APIs.
+- Source assertions preserve project identity, CT equipment identities, active/inactive replacement-wire identities, SLD equipment nodes, and root/ordered lineage/depth/immediate-parent provenance on CT nodes and replacement wires after reload.
+- This is source-level acceptance coverage only; no tests or runtime checks were executed. Full endpoint-orientation matrix and child-command failure injection remain open.
