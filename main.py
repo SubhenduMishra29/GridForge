@@ -2379,13 +2379,18 @@ def _build_application_impl(
         generation = workspace_sync_generation
         # A newer committed workspace transition invalidates and cancels
         # every delayed projection retry from the previous transition.
-        try:
-            workspace_sync_retry_registry.stop_all()
-        except Exception:
-            logging.getLogger(__name__).exception(
-                "Failed to stop obsolete workspace projection retry timers."
-            )
-        workspace_sync_retry_timers.clear()
+        for retry_timer in tuple(workspace_sync_retry_timers):
+            try:
+                retry_timer.stop()
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "Failed to stop an obsolete workspace projection retry timer."
+                )
+                continue
+            workspace_sync_retry_registry.discard(retry_timer)
+            ui_timer_registry.discard(retry_timer)
+            retry_timer.deleteLater()
+            workspace_sync_retry_timers.remove(retry_timer)
         workspace_sync_failures.clear()
         _publish_workspace_sync_health()
         _run_workspace_sync(change, generation, 0)
