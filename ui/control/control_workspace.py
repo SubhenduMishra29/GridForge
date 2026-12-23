@@ -128,6 +128,7 @@ class ControlWorkspace(QWidget):
         self._dispose_pending_steps: list[tuple[str, Any]] | None = None
         self._application = application
         self._controller = controller
+        self._diagnostic_navigation_router: Any | None = None
         if selection_manager is None:
             raise ValueError("ControlWorkspace requires the canonical SelectionManager.")
         self._selection_manager = selection_manager
@@ -305,6 +306,11 @@ class ControlWorkspace(QWidget):
     @property
     def active_tool_id(self) -> str | None:
         return getattr(self._interaction.active_tool, "tool_id", None)
+
+    def bind_diagnostic_navigation_router(self, router: Any) -> None:
+        if router is None or not callable(getattr(router, "navigate", None)):
+            raise TypeError("diagnostic router must provide navigate().")
+        self._diagnostic_navigation_router = router
 
     @property
     def editor_canvas(self) -> QWidget:
@@ -908,6 +914,21 @@ class ControlWorkspace(QWidget):
         self._locate_diagnostic_button.setEnabled(navigable)
 
     def _locate_selected_diagnostic(self) -> None:
+        cycle = self._last_cycle_result
+        router = self._diagnostic_navigation_router
+        if router is None or cycle is None:
+            self._locate_selected_diagnostic_local()
+            return
+        success, message = router.navigate(
+            "control",
+            str(getattr(cycle, "project_id", "")),
+            getattr(cycle, "activation_generation", None),
+            self._locate_selected_diagnostic_local,
+        )
+        if not success:
+            self._status.set_status(message)
+
+    def _locate_selected_diagnostic_local(self) -> bool:
         item = self._diagnostic_list.currentItem()
         index = self._diagnostic_list.row(item) if item is not None else -1
         if index < 0 or index >= len(self._diagnostic_records):
@@ -1014,6 +1035,7 @@ class ControlWorkspace(QWidget):
         self._status.set_status(
             f"Located Control component {component_id} from diagnostic {identity_label}{detail_text}."
         )
+        return True
 
     def _execute_cycle(self) -> None:
         """Submit one manual cycle to the Application-owned worker."""
