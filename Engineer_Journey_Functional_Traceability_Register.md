@@ -3342,3 +3342,8 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 ### Main ancestry reconciliation into #1696 (2026-12-23)
 - The #1696 feature branch now includes the current main head `a700b8eb8cafc039aa4f492c383262d1cf0e6f9d` as a second parent in merge commit `1b8d8499ab2ec4bbf1c7ab3f93b24dca34d5b993`, after selective source reconciliation of the only main-side changed product file (`ui/plugins/plugin_manager.py`) and the corresponding register entry.
 - GitHub compare now reports zero commits behind main; #1696 remains Open/Draft and has not been merged to main. Source acceptance and all deferred verification remain outstanding.
+
+
+### Shared workbench — canonical editor identity routing (2026-12-23)
+- `ControlSurfaceHost` now resolves all compatibility aliases through one canonical editor-ID map for activation, region visibility, region-widget injection and required-region validation. The `reports` alias now has the same `study-editor` resolution in every region API as it already had in activation. Reports and Studies continue to share the existing Study editor and Application-owned Study result projection; no duplicate editor/result authority was created.
+- Source-only correction. Cross-workspace UI interaction, panel persistence, focus order and runtime/GUI acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
