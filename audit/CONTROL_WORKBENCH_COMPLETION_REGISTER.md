@@ -477,3 +477,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Existing Control Inspector callers already supply the selected binding/interlock source identity; no production UI call-site change was needed.
 - Added regressions for command construction, missing/stale/current action-binding removal and missing source identity on source-owned interlock removal.
 - Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+
+### CTL-06 — independent fork remaps source-owned interlock provenance (2026-12-23)
+- Static re-audit of the canonical Control clone/fork boundary found that `ControlConfiguration.fork_for_project()` remapped component, Ladder, connection, dependency and action-binding incarnation UUIDs, but left `InterlockConfiguration.metadata.source_component_instance_id` bound to the source project's incarnation.
+- The fork now validates each source-owned interlock's component ID and source incarnation against the original component map, then remaps that UUID through the same atomic incarnation map used by the rest of the Control aggregate. Interlock ID and semantic source component ID remain stable.
+- `ControlConfiguration.validate()` now rejects partial source ownership metadata, missing source components and stale source incarnation UUIDs. Unowned interlocks remain valid.
+- Extended the Control component-incarnation clone/fork regression fixture to include a source-owned interlock and an action binding that references it. Clone preserves the source metadata; fork asserts the interlock source UUID is remapped to the forked component while preserving the interlock/action relationship and source aggregate immutability. Added stale interlock metadata rejection coverage.
+- Static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE); full package duplicate/fork, save/reopen, undo/redo and engineer-journey acceptance remain outstanding.
