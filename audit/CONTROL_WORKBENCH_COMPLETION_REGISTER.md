@@ -516,3 +516,10 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Added regression source for in-flight retryability and collection of completed manual/scheduled outcomes.
 - Existing Application execution lock, single-worker executor and outstanding-Future guards continue to serialize manual/scheduled cycles; no additional arbitration change was justified.
 - Static source only. CTL-10 remains IMPLEMENTED — UNACCEPTED pending authorized verification and lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CTL-06 — canonical SelectionManager composite incarnation projection (2026-12-23)
+- The authoritative SelectionManager stores Control component selection as a composite `(component_id, component_instance_id)` identity. ControlWorkspace previously treated that pair as a string, so cross-workspace/diagnostic selection could not be projected correctly.
+- ControlWorkspace now requires the exact two-part identity and validates both fields against the same current Control read-model snapshot before updating LadderInteraction. Legacy string-only, malformed, missing and stale identities fail closed.
+- Invalid, connection and empty selection paths clear both component and connection incarnation state. Added source regressions for valid composite projection, stale pair rejection, legacy string rejection, connection selection and empty selection.
+- Static source contribution only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
