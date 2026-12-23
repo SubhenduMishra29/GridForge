@@ -2587,6 +2587,26 @@ def _build_application_impl(
 
     canvas_composer.bind_selection_projection(composition=canvas_composition, properties_panel=properties_panel); selection_projection = canvas_composition.selection_projection
     if selection_projection is None: raise RuntimeError("CanvasComposer did not create the canonical SelectionProjectionCoordinator.")
+    def _activate_diagnostic_document(document_id: str) -> bool:
+        """Activate an exact same-project SLD document through the workspace transaction."""
+        if not isinstance(document_id, str) or not document_id.strip():
+            return False
+        document = project_workspace_adapter.documents.get(document_id.strip())
+        active_context = project_workspace_adapter.project_lifecycle.context
+        if (
+            not isinstance(document, SLDDocument)
+            or active_context is None
+            or document.project_id != active_context.project_id
+        ):
+            return False
+        try:
+            _activate_workspace(SLD_WORKSPACE_ID, "sld")
+            if project_workspace_adapter.active_document_id != document.document_id:
+                project_workspace_adapter.activate_document(document.document_id)
+        except Exception:
+            return False
+        return project_workspace_adapter.active_document_id == document.document_id
+
     def _focus_draft_diagnostic_target(identity: object, domain: str) -> bool | tuple[str, str]:
         """Focus a canonical SLD object or its exact electrical endpoint anchor."""
         return focus_sld_diagnostic_target(
@@ -2601,6 +2621,7 @@ def _build_application_impl(
     messages_panel.bind_diagnostic_navigation(
         canvas_composition.selection_manager,
         _focus_draft_diagnostic_target,
+        document_activator=_activate_diagnostic_document,
     )
 
     def _focus_library_diagnostic_target(identity: object, domain: str) -> bool | tuple[str, str]:
@@ -2611,6 +2632,7 @@ def _build_application_impl(
     library_messages_panel.bind_diagnostic_navigation(
         canvas_composition.selection_manager,
         _focus_library_diagnostic_target,
+        document_activator=_activate_diagnostic_document,
     )
     controller.targeted_diagnostic_reported.connect(messages_panel.append_targeted_diagnostic)
     controller.targeted_diagnostic_reported.connect(library_messages_panel.append_targeted_diagnostic)
