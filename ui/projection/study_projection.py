@@ -1712,25 +1712,20 @@ class StudyProjection:
                 ("Study projection state", self._clear_projection_state),
             ]
         failures: list[Exception] = []
+        failure_details: list[str] = []
         remaining: list[tuple[str, Callable[[], None]]] = []
         for context, cleanup in tuple(self._dispose_pending_steps):
             try:
                 cleanup()
             except Exception as exc:
                 failures.append(exc)
+                failure_details.append(f"{context}: {exc!r}")
                 remaining.append((context, cleanup))
         self._dispose_pending_steps = remaining
         if failures:
-            details = "; ".join(
-                f"{context}: {error!r}"
-                for context, error in zip(
-                    (context for context, _cleanup in self._dispose_pending_steps),
-                    failures,
-                )
-            )
             raise ExceptionGroup(
                 "StudyProjection disposal remains incomplete: "
-                + (details or "one or more cleanup operations failed."),
+                + "; ".join(failure_details),
                 failures,
             )
         self._dispose_pending_steps = []
