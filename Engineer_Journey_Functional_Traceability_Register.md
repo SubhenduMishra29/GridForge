@@ -3347,3 +3347,9 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 ### Shared workbench — canonical editor identity routing (2026-12-23)
 - `ControlSurfaceHost` now resolves all compatibility aliases through one canonical editor-ID map for activation, region visibility, region-widget injection and required-region validation. The `reports` alias now has the same `study-editor` resolution in every region API as it already had in activation. Reports and Studies continue to share the existing Study editor and Application-owned Study result projection; no duplicate editor/result authority was created.
 - Source-only correction. Cross-workspace UI interaction, panel persistence, focus order and runtime/GUI acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Shared workbench — workspace preference persistence inventory reconciliation (2026-12-23)
+- Confirmed the existing QSettings-backed WorkspacePreferenceStore is instantiated and injected into WorkspaceController from main.py. The controller captures/saves workspace region visibility and splitter sizes, loads them on activation, and resets incompatible preferences. WorkspaceRealizer captures/applies editor preferences.
+- Corrected WB-009 from NOT IMPLEMENTED to PARTIALLY IMPLEMENTED; application-restart, cross-window sizing, full-region coverage and reset GUI acceptance remain open. Preferences remain UI presentation state, outside project packages and Core engineering data.
+- Source-only re-audit; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
