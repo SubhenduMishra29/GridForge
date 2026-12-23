@@ -198,8 +198,21 @@ class UIUpdateBoundary:
             raise RuntimeError("UIUpdateBoundary has been disposed.")
         if self._subscribed:
             return
-        self._event_bus.subscribe(ApplicationEvent, self._on_event)
+        # Record ownership before acquisition so partial success can be compensated.
         self._subscribed = True
+        try:
+            self._event_bus.subscribe(ApplicationEvent, self._on_event)
+        except Exception as subscribe_error:
+            try:
+                self._event_bus.unsubscribe(ApplicationEvent, self._on_event)
+            except Exception as cleanup_error:
+                # Retain the possibly-live subscription for dispose() retry.
+                raise ExceptionGroup(
+                    "UIUpdateBoundary subscription failed and rollback remains pending.",
+                    [subscribe_error, cleanup_error],
+                ) from subscribe_error
+            self._subscribed = False
+            raise
 
     def unsubscribe(self) -> None:
         if not self._subscribed:
