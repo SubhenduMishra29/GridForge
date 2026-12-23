@@ -149,7 +149,7 @@ class MessagesPanelWidget(QWidget):
         for message, identity, domain in self._targeted_diagnostics:
             item = QListWidgetItem(message)
             item.setData(Qt.ItemDataRole.UserRole, (identity, domain))
-            item.setData(Qt.ItemDataRole.UserRole + 1, "WARNING")
+            item.setData(Qt.ItemDataRole.UserRole + 1, "UNSPECIFIED")
             item.setData(Qt.ItemDataRole.UserRole + 2, "targeted_diagnostic")
             item.setToolTip("Select and focus the affected SLD object.")
             self._list.addItem(item)
