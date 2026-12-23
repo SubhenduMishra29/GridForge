@@ -2055,3 +2055,14 @@ The current #1696 integration head after these contributions is tracked by the P
 
 **Acceptance boundary:** source integration and fetch-back are not runtime acceptance. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks remain unexecuted.
 
+
+
+## 2026-12-23 — GF-MASTER-0132: dependency-ordered shell shutdown
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static source review found that the composition cleanup queue disposed UI update delivery, subscriptions and Control/Protection workspace services before calling `UILifecycle.close()`. The queue also scheduled `WorkspaceController.close()` separately even though the lifecycle already owns it as its workspace-teardown callback. A failed document-close or workspace-teardown stage could therefore be followed by disposal of dependencies needed for a later retry, and the workspace close could be invoked twice.
+
+**Correction:** `UILifecycle.close()` now executes before the remaining composition cleanup queue. The lifecycle performs document close, workspace teardown and presentation cleanup in strict dependency order; a failed stage raises immediately and remains retryable. The duplicate `WorkspaceController.close()` queue entry was removed. Only after lifecycle completion does the shell dispose event delivery, observers, remaining workspace resources, plugins and Application services.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending subscription-owner audit, stale-selection invalidation, project-scoped service disposal and lifecycle acceptance.
+
+**Identifier allocation:** GF-MASTER-0126 through GF-MASTER-0131 remain reserved for the pending Panda #1972/#1973 reconciliation; this canonical correction is recorded as GF-MASTER-0132 to avoid identifier collision.
