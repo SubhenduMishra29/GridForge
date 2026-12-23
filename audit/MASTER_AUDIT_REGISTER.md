@@ -2080,3 +2080,12 @@ The current #1696 integration head after these contributions is tracked by the P
 ## 2026-12-23 — Current canonical register count after SH-12 corrections
 
 The current canonical CSV contains **127 records in the Master ID column, all 127 unique**; there are no duplicate master-record IDs. A separate whole-file text scan finds 140 GF-MASTER token occurrences across primary IDs, legacy-ID fields and historical relationship references, representing 129 distinct token values. Repeated text references must not be misreported as duplicate Master ID records, and a zero-duplicate claim must always specify that it refers to the primary Master ID column. GF-MASTER-0122 remains present and unchanged. The new SH-12 records are GF-MASTER-0132 (ordered lifecycle shutdown) and GF-MASTER-0133 (owned timer lifecycle); GF-MASTER-0126..0131 remain pending reconciliation in Panda PRs #1972/#1973.
+
+
+## 2026-12-23 — GF-MASTER-0134: transient selection scope invalidation
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** The canonical `SelectionManager` is shared by SLD, Control and Protection and owns transient UI identities. Static review found that committed project/document identity transitions refreshed the workspace projections but did not centrally invalidate selection identities belonging to the previous active scope. An identity reused in a newly opened project/document could therefore appear selected even though it referred to a different engineering object.
+
+**Correction:** `main.py` now tracks the active project/document identity tuple at the workspace event boundary. On a committed event whose project or active document identity changes, it clears the canonical SelectionManager before projection synchronization. Events that preserve the same scope—including rollback publication restoring the original project/document—retain the existing selection. This remains UI-only and does not alter Core or persisted engineering data.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending complete observer/subscription ownership, project-scoped service disposal and lifecycle acceptance.
