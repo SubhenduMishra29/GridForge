@@ -543,7 +543,14 @@ class ControlApplicationService:
         if binding is None:
             raise ValueError(f"Unknown Control action binding '{binding_id}'.")
         expected_instance_id = payload.get("source_component_instance_id")
-        if expected_instance_id is not None and expected_instance_id != binding.source_component_instance_id:
+        if expected_instance_id is None:
+            raise ValueError(
+                "Control action binding removal requires the expected source component incarnation identity."
+            )
+        if expected_instance_id != binding.source_component_instance_id:
+            raise ValueError("Stale Control action binding: source component incarnation identity has changed.")
+        current_instance_id = self.program.engine.component_instance_id(binding.source_component)
+        if current_instance_id != expected_instance_id:
             raise ValueError("Stale Control action binding: source component incarnation identity has changed.")
         self._configuration.action_bindings = tuple(item for item in previous if item.control_id != binding_id)
         transaction.record_undo(lambda: setattr(self._configuration, "action_bindings", previous))
@@ -587,13 +594,19 @@ class ControlApplicationService:
         configuration = next((item for item in previous if item.interlock_id == interlock_id), None)
         if configuration is None:
             raise ValueError(f"Unknown Control interlock '{interlock_id}'.")
+        metadata = dict(configuration.metadata or {})
+        stored_component_id = metadata.get("source_component_id")
+        stored_instance_id = metadata.get("source_component_instance_id")
         expected_component_id = payload.get("source_component_id")
         expected_instance_id = payload.get("source_component_instance_id")
-        if expected_component_id is not None or expected_instance_id is not None:
-            metadata = dict(configuration.metadata or {})
+        if stored_component_id is not None or stored_instance_id is not None:
+            if not expected_component_id or not expected_instance_id:
+                raise ValueError(
+                    "Control interlock removal requires the expected source component ID and incarnation UUID."
+                )
             if (
-                str(metadata.get("source_component_id", "")) != str(expected_component_id or "")
-                or str(metadata.get("source_component_instance_id", "")) != str(expected_instance_id or "")
+                str(stored_component_id or "") != str(expected_component_id)
+                or str(stored_instance_id or "") != str(expected_instance_id)
             ):
                 raise ValueError("Stale Control interlock selection: source component incarnation identity has changed.")
             if self.program.engine.component_instance_id(str(expected_component_id)) != str(expected_instance_id):
