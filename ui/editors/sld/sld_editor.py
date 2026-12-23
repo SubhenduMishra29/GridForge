@@ -191,9 +191,6 @@ class SLDEditor(QWidget):
         document_tabs_widget = document_tabs or SLDDocumentTabs(parent=self)
         document_tabs_region = EditorRegionFrame("SLD Documents", parent=self)
         document_tabs_region.set_widget(document_tabs_widget)
-        for widget in (header_content if False else None,):
-            pass
-
         header_content = QWidget(header)
         header_content.setLayout(header_layout)
         header.set_widget(header_content)
