@@ -2107,3 +2107,12 @@ The current canonical CSV contains **127 records in the Master ID column, all 12
 **Correction:** `Application.attach_project_lifecycle()` now accepts the explicit keyword `measurement_activation_managed_by_project_state`. Its default remains `False`, preserving the generic fallback for other compositions. Canonical bootstrap passes `True` because its project-state activator owns the full dependency order. Sample-publication callback binding and lifecycle ownership tracking remain in `attach_project_lifecycle()`; only the duplicate early activation is skipped. The canonical order is now instrumentation wiring → temperature instruments → MeasurementChannelService → Protection configuration/runtime composition.
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Runtime acceptance must cover project switch/open with PT/CVT secondary circuits, rollback after a later activation-stage failure, and project close.
+
+
+## 2026-12-23 — GF-MASTER-0137: Protection diagnostics observer reference teardown
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** The Protection workspace already tracks its Application event-bus subscriptions and disposes the canvas, Explorer, Inspector, status panel, TCC panel and interaction controller. A focused ownership trace found that `ProtectionDiagnosticsPanel` retained two externally supplied collaborators—the shared Messages diagnostic sink and the cross-workspace `DiagnosticNavigationRouter`—but the workspace disposal queue did not release them.
+
+**Correction:** `ProtectionDiagnosticsPanel.dispose()` now clears both retained references. `ProtectionWorkspace.dispose()` invokes that method as an owned cleanup operation, after queued/Application event delivery is disconnected and before disposal completes. The operation participates in the existing retryable cleanup-step queue. No Application event-bus, Core, or ProtectionRuntime ownership was added or changed.
+
+**Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending the remaining project-scoped observer/service audit and lifecycle acceptance.
