@@ -23642,3 +23642,11 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - Fetch-back/source review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL pending shared navigation, diagnostics deep links and interactive acceptance.
 
 [2026-12-23 SH-07 fail-closed refinement] `on_document_activated()` now requires exact equality between the requested workspace document ID and the active Application presentation document ID, including the no-document case. A missing Application presentation can no longer be treated as a successful activation for a non-empty workspace document. Source-only; no execution checks were run.
+
+
+### SH-07 follow-up — document-qualified validation deep links (2026-12-23)
+- Added optional `document_id` to the immutable Application `ValidationIssue` contract. The field is appended to preserve existing positional construction compatibility and rejects blank supplied values.
+- `ValidationService` now copies the exact source document ID onto SLD association issues and carries the document ID from SLD connection-audit records into their `ValidationIssue` values.
+- `ValidationProjection` now observes project ID, activation generation and active presentation document ID. It refuses to create a clickable SLD target unless the diagnostic carries the exact active document ID; legacy/unqualified, inactive-document and ambiguous node diagnostics remain visible without navigation.
+- `main.py` refreshes both engineering and Library validation projections after the workspace adapter commits a document transition, ensuring old target sets are discarded and current-document targets are rebuilt from Application validation.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Cross-document jump-to-document and interactive/keyboard acceptance remain open; SH-07 remains PARTIAL.
