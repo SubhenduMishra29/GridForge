@@ -95,7 +95,7 @@ def test_ladder_selection_projects_component_connection_rung_and_empty_canvas():
     interaction.select_at(1, 1)
     assert interaction.selected_component_id == "component-1"
     assert interaction.selected_rung_id == "rung-1"
-    assert selection.selected["control.component"] == "component-1"
+    assert selection.selected["control.component"] == ("component-1", CURRENT_ID)
 
     # Selecting the rung itself must retire the previously selected component.
     interaction.select_at(0, 3)
@@ -211,3 +211,32 @@ def test_workspace_rung_removal_clears_stale_selection_without_dispatch():
     assert workspace.messages == [
         "The selected rung is no longer in the active project."
     ]
+
+def test_stale_component_projection_preserves_existing_selection_and_callbacks():
+    interaction, _application, canvas, selection, events = _interaction()
+    interaction.select_at(1, 1)
+    previous_events = list(events)
+    previous_selection = dict(selection.selected)
+    canvas.component_incarnation_identity = lambda _component_id: "replaced-instance"
+
+    interaction.select_at(1, 1)
+
+    assert interaction.selected_component_id == "component-1"
+    assert interaction.selected_component_instance_id == CURRENT_ID
+    assert selection.selected == previous_selection
+    assert events == previous_events
+
+
+def test_component_selection_without_active_project_preserves_existing_selection():
+    interaction, application, _canvas, selection, events = _interaction()
+    interaction.select_at(1, 1)
+    previous_events = list(events)
+    previous_selection = dict(selection.selected)
+    application.read_control = lambda: (_ for _ in ()).throw(RuntimeError("closed"))
+
+    interaction.select_at(1, 1)
+
+    assert interaction.selected_component_id == "component-1"
+    assert interaction.selected_component_instance_id == CURRENT_ID
+    assert selection.selected == previous_selection
+    assert events == previous_events
