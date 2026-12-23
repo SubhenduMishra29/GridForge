@@ -493,6 +493,15 @@ def _build_application_impl(
     def _tool_icon(definition):
         return _tool_icon_adapter.icon_for(definition)
 
+    def _selected_sld_ids() -> tuple[object, ...]:
+        """Return only identities owned by the shared SLD selection domains."""
+        manager = canvas_composition.selection_manager
+        return tuple(dict.fromkeys(
+            identity
+            for domain in (manager.NODE, manager.CONNECTION, manager.TERMINAL)
+            for identity in manager.get_selected_ids(domain=domain)
+        ))
+
     def _select_library_project_object(object_id: str) -> None:
         """Resolve Library project identity into the canonical SLD Properties selection."""
         _activate_workspace(SLD_WORKSPACE_ID, "sld")
@@ -591,7 +600,7 @@ def _build_application_impl(
         # The shared SelectionManager is the SLD selection authority only.
         # Other editor disciplines must not inherit hidden/late SLD selection.
         selected_ids = (
-            tuple(str(value) for value in canvas_composition.selection_manager.get_selected_ids())
+            tuple(str(value) for value in _selected_sld_ids())
             if editor_type == "sld"
             else ()
         )
@@ -1107,15 +1116,16 @@ def _build_application_impl(
         manager = canvas_composition.selection_manager
         if scene is None:
             return
-        manager.clear()
+        for domain in (manager.NODE, manager.CONNECTION, manager.TERMINAL):
+            manager.clear(domain=domain)
         for item in tuple(scene.items()):
             object_id = getattr(item, "object_id", None)
             if object_id is not None:
-                manager.add_to_selection(object_id)
+                manager.add_to_selection(object_id, domain=manager.NODE)
 
     def _selection_supports(operation: str) -> bool:
         """Return whether the complete SLD selection has a safe semantic operation."""
-        selected_ids = tuple(canvas_composition.selection_manager.get_selected_ids())
+        selected_ids = _selected_sld_ids()
         if not selected_ids or operation not in {"copy", "delete"}:
             return False
         try:
@@ -1465,7 +1475,7 @@ def _build_application_impl(
         )
 
     def _delete_selection() -> bool:
-        selected_ids = tuple(canvas_composition.selection_manager.get_selected_ids())
+        selected_ids = _selected_sld_ids()
         if not selected_ids:
             return False
         if not _selection_supports("delete"):
@@ -1485,7 +1495,7 @@ def _build_application_impl(
         return deleted
 
     def _cut_selection() -> None:
-        selected_ids = tuple(canvas_composition.selection_manager.get_selected_ids())
+        selected_ids = _selected_sld_ids()
         if not selected_ids:
             return
         if not _selection_supports("copy") or not _selection_supports("delete"):
@@ -1512,7 +1522,7 @@ def _build_application_impl(
         *, rotation_delta: float = 0.0, mirror: str | None = None
     ) -> tuple[dict[str, object], ...] | None:
         return prepare_selected_symbol_transforms(
-            tuple(canvas_composition.selection_manager.get_selected_ids()),
+            _selected_sld_ids(),
             _find_sld_node,
             rotation_delta=rotation_delta,
             mirror=mirror,
@@ -2241,7 +2251,7 @@ def _build_application_impl(
                     if change.operation in {"new", "open"}
                     else current_context.discipline
                 ),
-                selected_ids=tuple(str(value) for value in canvas_composition.selection_manager.get_selected_ids()),
+                selected_ids=tuple(str(value) for value in _selected_sld_ids()),
             )
             # Re-project aggregate validation after document activation. Only
             # diagnostics carrying this exact document identity are navigable.
