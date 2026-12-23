@@ -3572,3 +3572,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-07 Control diagnostic navigation — resolver-backed affordance
 - The Control diagnostic Locate affordance now performs a read-only Application resolver preflight for the selected row and is enabled only for one exact resolved component in the originating project activation. Partial/missing/ambiguous results and resolver errors remain visible without a misleading active navigation control. The activation click repeats all checks before selection.
 - Source-only correction; no execution checks run. Cross-workspace and accessibility/interactive acceptance remain open.
+
+
+### SH-07 Messages diagnostic provenance gate
+- Messages diagnostics now require complete document/project/activation provenance before document activation and object resolution. Legacy unqualified targets are retained for visibility but cannot navigate against the currently active document by accident. The SLD-only selection-domain allowlist remains authoritative; no cross-discipline selection writes were introduced.
+- Cross-workspace navigation and acceptance remain open. Source-only correction; no execution checks run.
