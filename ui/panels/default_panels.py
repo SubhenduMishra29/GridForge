@@ -437,6 +437,7 @@ class PropertiesPanelWidget(QWidget):
         self._batch_targets: tuple[ProjectionState, ...] = ()
         self._batch_parameters: tuple[EngineeringParameterState, ...] = ()
         self._batch_apply_button: QPushButton | None = None
+        self._commit_scopes: dict[int, tuple[str, int, str]] = {}
         self._commit_future_completed.connect(self._on_commit_future_completed)
         self._build_controls()
 
@@ -2733,12 +2734,45 @@ class PropertiesPanelWidget(QWidget):
             )
             self._validation_label.setProperty("role", "validationError")
 
+    def _active_async_commit_scope(self) -> tuple[str, int, str] | None:
+        """Return the active project activation and SLD document for UI completion fencing."""
+        application = self._application
+        if application is None:
+            return None
+        try:
+            lifecycle = application.project_lifecycle
+            context = lifecycle.context
+            generation = lifecycle.activation_generation
+            document_id = getattr(application.presentation, "document_id", None)
+            project_id = getattr(context, "project_id", None)
+            if (
+                lifecycle.state != "ACTIVE"
+                or not lifecycle.has_project
+                or not isinstance(project_id, str)
+                or not project_id.strip()
+                or isinstance(generation, bool)
+                or not isinstance(generation, int)
+                or generation < 1
+                or not isinstance(document_id, str)
+                or not document_id.strip()
+            ):
+                return None
+            return project_id.strip(), generation, document_id.strip()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return None
+
     def _commit_network(self) -> None:
         controller = self._creation_controller
         commit = getattr(controller, "commit_network_async", None) if controller is not None else None
         if not callable(commit):
             if self._validation_label is not None:
                 self._validation_label.setText("Non-blocking Commit Network action is not bound.")
+                self._validation_label.setProperty("role", "validationError")
+            return
+        scope = self._active_async_commit_scope()
+        if scope is None:
+            if self._validation_label is not None:
+                self._validation_label.setText("Cannot commit DraftNetwork without an active project and SLD document.")
                 self._validation_label.setProperty("role", "validationError")
             return
         try:
@@ -2759,10 +2793,33 @@ class PropertiesPanelWidget(QWidget):
         if self._validation_label is not None:
             self._validation_label.setText("Validating and committing network in the background…")
             self._validation_label.setProperty("role", "validationInfo")
+        self._commit_scopes[id(future)] = scope
         future.add_done_callback(self._commit_future_completed.emit)
 
     def _on_commit_future_completed(self, future: Any) -> None:
-        """Present worker completion on the Qt object's owning thread."""
+        """Present only completions belonging to the still-active project/document."""
+        submitted_scope = self._commit_scopes.pop(id(future), None)
+        if submitted_scope is None or self._active_async_commit_scope() != submitted_scope:
+            # The worker may have committed its captured transaction before a
+            # project/document switch, but its completion must not repaint the
+            # newly active Inspector. Ask Application to finalize/reject the
+            # captured completion so its single-flight guard is always released.
+            try:
+                result = future.result()
+            except BaseException:
+                pass
+            else:
+                controller = self._creation_controller
+                complete = getattr(controller, "complete_network_commit", None) if controller is not None else None
+                if callable(complete):
+                    try:
+                        complete(result)
+                    except BaseException:
+                        pass
+            if self._commit_network_button is not None:
+                self._commit_network_button.setText("Commit Network")
+            self._refresh_commit_network_action()
+            return
         try:
             result = future.result()
         except ExecutionError as exc:
