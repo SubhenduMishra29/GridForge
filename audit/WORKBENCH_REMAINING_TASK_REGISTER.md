@@ -1166,3 +1166,7 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 ### LIB-05B catalog navigation correction (2026-12-23)
 - The catalog's final column is named **Source Record ID**, not Execution ID. The live source key is the Study Case/result key currently exposed by the Application read model; the archive source key is the unique archive record ID. The catalog does not invent a separate live run ID that the current StudyResult contract does not expose.
 - Double-click navigation now clears only the destination page's presentation filters before locating the exact source record, and clears prior multi-selection before opening a live result. This ensures stale/ineligible results visible in the catalog remain reachable even if the separate Results/Archive page had filters hiding them.
+
+
+### LIB-05B contribution disposition — 2026-12-23
+- Madhuri PR #1945 (`madhuri/lib-05b-reports-20261223`) contains a useful Reports Execution Catalog implementation but is based on an older #1696 head and GitHub reports it non-mergeable. Its six changed files overlap current Reports navigation and result projections. The catalog source was selectively ported and corrected onto the latest #1696 head; do not merge the stale fork branch wholesale. Keep the contributor PR open pending source reconciliation/closure decision; interactive acceptance remains open.
