@@ -3534,6 +3534,17 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Source-only correction. No execution or interactive acceptance checks were run.
 
 
+### SH-07 — Project Explorer document navigation (2026-12-23)
+- Project Explorer now lists all registered project documents, not only the active document, and retains each row's project ID and activation generation.
+- Selecting a document row invokes the shared composition-root document activation callback. The callback checks the originating project activation and commits through ProjectWorkspaceApplicationAdapter; missing or stale provenance fails closed.
+- Equipment selection remains in the SLD NODE domain. Source-only; visual document switching and keyboard/screen-reader acceptance remain pending.
+
+
+### SH-07 — Element List document-qualified navigation (2026-12-23)
+- Element List equipment rows are qualified by active document ID, project ID and activation generation. Row activation calls the shared canonical document activator before selecting the unique equipment identity in the SLD NODE domain.
+- Incomplete/stale provenance or failed document activation fails closed and leaves selection unchanged. Runtime and keyboard acceptance remain pending.
+
+
 ### REP-02A — Application-owned Control report generation (2026-12-23)
 - Added core/application/report_document.py with a versioned immutable EngineeringReportDocument / ReportSection contract, explicit section availability and diagnostics, detached records, canonical JSON serialization and a Control-cycle report builder.
 - ControlCycleResult retains the input ProjectRevision captured by Application under the execution lock before evaluation/dispatch, plus an optional cycle UUID. The Application assigns the UUID when a cycle completes and exposes build_control_cycle_report() / export_control_cycle_report(); report generation rejects cycles from a different or stale project activation.
@@ -3548,7 +3559,6 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Exact audit rows are re-read through the Application audit boundary and filtered again by project ID, activation generation and cycle ID. Duplicate cycle attempts do not claim the earlier cycle's records as their own. Missing audit storage or verification failures remain explicit diagnostics.
 - Report generation is fenced to the active project activation. No Protection evaluation, action dispatch, UI-side engineering calculation or second audit store was introduced.
 - Status: IMPLEMENTED — SOURCE ONLY, UNACCEPTED. SLD/Studies report generation, Reports catalog integration, archive/reproducibility and engineer-journey acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
-
 
 ### REP-02C — Application-owned SLD document reporting (2026-12-23)
 - Added a per-document SLD report builder to the shared immutable EngineeringReportDocument contract and Application build/export methods. The default target is the active SLD document; callers may identify another document in the active project's presentation collection by exact document_id.
