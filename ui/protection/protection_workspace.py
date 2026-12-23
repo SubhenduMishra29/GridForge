@@ -2398,6 +2398,7 @@ class ProtectionWorkspace(QWidget):
                 ("Protection canvas", self._canvas.dispose),
                 ("Protection inspector", self._inspector.dispose),
                 ("Protection status", self._status.dispose),
+                ("Protection diagnostics", self._diagnostics.dispose),
                 ("Protection TCC panel", self._tcc_panel.dispose),
                 ("Protection interaction", self._interaction.dispose),
                 ("Protection state machine", self._state_machine.cancel),
