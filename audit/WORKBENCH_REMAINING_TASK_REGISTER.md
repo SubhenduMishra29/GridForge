@@ -1290,3 +1290,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - **Status: PARTIAL — SOURCE.** This closes stale cross-project diagnostic activation. Remaining: generalize the same document/project-qualified navigation contract to Explorer, Element List, Inspector, Control and Protection object targets; complete diagnostic-to-Inspector synchronization and interactive engineer-journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 - Corrected the `SelectionProjectionCoordinator` stored-scope type to match its actual project ID + activation generation + document ID tuple, keeping document identity explicit in the source contract.
+
+
+### SH-07 follow-up — diagnostic selection domain isolation (2026-12-23)
+- Hardened `MessagesPanelWidget` so validation/diagnostic locator results may write only to the SLD NODE, CONNECTION or TERMINAL selection domains.
+- A malformed or stale locator result that resolves to Control, Protection or an unknown domain remains visible as a diagnostic but cannot mutate another discipline's selection state.
+- This preserves the existing document/project activation provenance checks and the SelectionProjectionCoordinator → Properties Inspector projection path. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
