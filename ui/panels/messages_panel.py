@@ -25,6 +25,8 @@ class MessagesPanelWidget(QWidget):
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
         self._diagnostic_document_activator: Callable[[str, str, int], bool] | None = None
         self._diagnostic_router: Any | None = None
+        self._routed_diagnostic_handlers: dict[str, Callable[[dict[str, Any]], Any]] = {}
+        self._routed_diagnostics: dict[str, tuple[dict[str, Any], ...]] = {}
 
         self._list = QListWidget(self)
         self._list.setObjectName("MessagesEventsList")
@@ -116,6 +118,31 @@ class MessagesPanelWidget(QWidget):
             raise TypeError("diagnostic router must provide navigate().")
         self._diagnostic_router = router
 
+    def bind_routed_diagnostic_handler(self, workspace_id: str, handler: Callable[[dict[str, Any]], Any]) -> None:
+        if workspace_id not in {"control", "protection"} or not callable(handler):
+            raise ValueError("routed diagnostic handler must target Control or Protection.")
+        self._routed_diagnostic_handlers[workspace_id] = handler
+
+    def set_routed_diagnostics(self, source: str, entries: Iterable[dict[str, Any]]) -> None:
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("diagnostic source must be non-empty.")
+        normalized = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise TypeError("routed diagnostic entries must be dictionaries.")
+            workspace_id = entry.get("workspace_id")
+            project_id = entry.get("project_id")
+            generation = entry.get("activation_generation")
+            if (
+                workspace_id not in {"control", "protection"}
+                or not isinstance(project_id, str) or not project_id.strip()
+                or isinstance(generation, bool) or not isinstance(generation, int) or generation < 1
+            ):
+                continue
+            normalized.append(dict(entry))
+        self._routed_diagnostics[source.strip()] = tuple(normalized)
+        self._render()
+
     def append_message(self, message: str) -> None:
         self._events = (*self._events, str(message))
         self._render()
@@ -140,6 +167,22 @@ class MessagesPanelWidget(QWidget):
 
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
         target = item.data(Qt.ItemDataRole.UserRole)
+        if isinstance(target, dict):
+            workspace_id = target.get("workspace_id")
+            handler = self._routed_diagnostic_handlers.get(workspace_id)
+            router = self._diagnostic_router
+            if router is None or handler is None:
+                self.append_message("No shared diagnostic handler is registered for this workspace.")
+                return
+            success, message = router.navigate(
+                workspace_id,
+                target.get("project_id"),
+                target.get("activation_generation"),
+                lambda: handler(target),
+            )
+            if not success:
+                self.append_message(message)
+            return
         if not isinstance(target, tuple) or len(target) != 5:
             self._navigate_sld_diagnostic(item)
             return
@@ -263,6 +306,14 @@ class MessagesPanelWidget(QWidget):
             item.setData(Qt.ItemDataRole.UserRole + 1, self._severity_for_message(message))
             item.setData(Qt.ItemDataRole.UserRole + 2, "event")
             self._list.addItem(item)
+        for source, entries in self._routed_diagnostics.items():
+            for target in entries:
+                item = QListWidgetItem(str(target.get("message", "Engineering diagnostic")))
+                item.setData(Qt.ItemDataRole.UserRole, target)
+                item.setData(Qt.ItemDataRole.UserRole + 1, self._severity_for_message(item.text()))
+                item.setData(Qt.ItemDataRole.UserRole + 2, str(source) + ":" + str(target.get("workspace_id")))
+                item.setToolTip("Activate to navigate to the exact workspace diagnostic target in its originating project activation.")
+                self._list.addItem(item)
         for message, identity, domain in self._targeted_diagnostics:
             item = QListWidgetItem(message)
             item.setData(Qt.ItemDataRole.UserRole, (identity, domain))
