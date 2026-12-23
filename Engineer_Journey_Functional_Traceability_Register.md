@@ -3466,3 +3466,6 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `main.py` now retains the exact callback identities for both `EngineeringContextStore` subscriptions and the `ProjectWorkspaceApplicationAdapter` workspace-change subscription.
 - A shared cleanup-registration helper adds their matching `unsubscribe()` operations to both startup-failure and regular/recovery shell cleanup queues. Cleanup order fences `UIUpdateBoundary` first, then detaches composition-root observers before workspace/projection owners are closed. The existing retry queue retains failed detach operations without repeating successful ones.
 - This corrects stale-shell callback retention across recovery and prevents context/workspace notifications from continuing to target a retired window. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. SH-06 remains partial pending the remaining consumer audit and runtime acceptance.
+
+
+- Follow-up closure audit: each deferred cleanup callable captures its own exact `unsubscribe` method and observer through default arguments. This prevents late-bound local-variable capture from routing the two EngineeringContextStore releases through the ProjectWorkspaceAdapter. Static fetch-back only; runtime retry behavior remains unverified.
