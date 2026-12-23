@@ -327,6 +327,17 @@ class CTSecondaryChannelEditor(QGroupBox):
             finally:
                 self._refreshing = False
             return
+        if self._target_scope is None or active_project_document_scope(self._application) != self._target_scope:
+            self._channels_by_id = {}
+            self._samples_by_id = {}
+            self._set_enabled(False)
+            self._refreshing = True
+            try:
+                self._channel_selector.clear()
+            finally:
+                self._refreshing = False
+            self._status.setText("Measurement-channel view blocked: selected equipment belongs to a stale project activation or SLD document.")
+            return
         try:
             channels = tuple(
                 item for item in self._application.read_measurement_channel_configurations()
