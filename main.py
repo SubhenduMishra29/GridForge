@@ -1691,7 +1691,18 @@ def _build_application_impl(
         surface=canvas_composition.surface,
         activate_editor=_activate_instrumentation_consumer,
         refresh_editor=_refresh_instrumentation_consumer,
-        select_object=canvas_composition.selection_manager.select_single,
+        select_object=lambda editor_type, object_id: (
+            canvas_composition.selection_manager.select_single(
+                object_id,
+                domain=(
+                    "control.component"
+                    if editor_type == "control"
+                    else canvas_composition.selection_manager.PROTECTION
+                ),
+            )
+            if editor_type in {"control", "protection"}
+            else False
+        ),
     )
     canvas_composition.sld_canvas_render_system.set_signal_provenance_provider(
         instrumentation_wiring_navigator.provenance_targets
