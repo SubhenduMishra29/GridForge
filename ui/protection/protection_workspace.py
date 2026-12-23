@@ -521,6 +521,13 @@ class ProtectionExplorer(QListWidget):
 
     def __init__(self, application: Any, selection_manager: SelectionManager, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setObjectName("ProtectionExplorer")
+        self.setAccessibleName("Protection relay explorer")
+        self.setAccessibleDescription(
+            "Project-scoped list of Protection relays. Use Up and Down arrows to review relays; "
+            "select a relay to synchronize the Protection Inspector."
+        )
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._application = application
         self._selection_manager = selection_manager
         self.currentRowChanged.connect(self._selection_changed)
@@ -923,9 +930,18 @@ class ProtectionInspector(QGroupBox):
         super().__init__("Protection Inspector", parent)
         self._application = application
         self._selection_manager = selection_manager
+        self.setObjectName("ProtectionInspector")
+        self.setAccessibleName("Protection relay and function inspector")
+        self.setAccessibleDescription(
+            "Inspect the selected relay, navigate its elements, edit supported ANSI function settings, "
+            "review dependency baselines and locate physical wiring in the SLD."
+        )
         self._label = QLabel("Select a protection object.", self)
         self._label.setWordWrap(True)
+        self._label.setAccessibleName("Selected Protection object details")
         self._element_navigator = QComboBox(self)
+        self._element_navigator.setAccessibleName("Navigate Protection relay element")
+        self._element_navigator.setAccessibleDescription("Choose a relay element to inspect its associated Protection function.")
         self._element_navigator.setObjectName("ProtectionInspectorElementNavigator")
         self._element_navigator.addItem("Relay overview", None)
         self._navigator_relay_id: str | None = None
@@ -933,14 +949,23 @@ class ProtectionInspector(QGroupBox):
         self._element_navigator.currentIndexChanged.connect(self._navigate_to_element)
         self._add_function_button = QPushButton("Add Protection Function to Selected Relay", self)
         self._add_function_button.setObjectName("AddProtectionFunctionConfiguration")
+        self._add_function_button.setAccessibleName("Add Protection function to selected relay")
+        self._add_function_button.setAccessibleDescription("Open the supported ANSI function authoring dialog for the selected relay.")
+        self._add_function_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._add_function_button.setEnabled(False)
         self._add_function_button.clicked.connect(lambda _checked=False: self._create_function_configuration())
         self._editor_host = QWidget(self)
         self._editor_form = QFormLayout(self._editor_host)
         self._apply_button = QPushButton("Apply Function Settings", self)
         self._apply_button.setEnabled(False)
+        self._apply_button.setAccessibleName("Apply Protection function settings")
+        self._apply_button.setAccessibleDescription("Submit the edited settings through the canonical Application command.")
+        self._apply_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._discard_button = QPushButton("Discard Changes", self)
         self._discard_button.setEnabled(False)
+        self._discard_button.setAccessibleName("Discard Protection setting changes")
+        self._discard_button.setAccessibleDescription("Discard the uncommitted settings in this Inspector form.")
+        self._discard_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._editor_status = QLabel("", self)
         self._setting_controls: dict[str, Any] = {}
         self._active_element_id: str | None = None
@@ -951,8 +976,14 @@ class ProtectionInspector(QGroupBox):
         self._visible_element_ids: tuple[str, ...] = ()
         self._dependency_baseline_registry: Any | None = None
         self._dependency_baseline_button = QPushButton("Rebase Dependency Baseline", self)
+        self._dependency_baseline_button.setAccessibleName("Rebase Protection dependency baseline")
+        self._dependency_baseline_button.setAccessibleDescription("Capture the current dependency configuration as the new comparison baseline.")
+        self._dependency_baseline_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._dependency_baseline_status = QLabel("Dependency baseline is captured on first Inspector read.", self)
         self._locate_wiring_button = QPushButton("Locate physical wiring in SLD", self)
+        self._locate_wiring_button.setAccessibleName("Locate Protection physical wiring in SLD")
+        self._locate_wiring_button.setAccessibleDescription("Navigate to the selected relay's exact physical wiring in the SLD workspace.")
+        self._locate_wiring_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._locate_wiring_button.setEnabled(False)
         self._locate_wiring_status = QLabel("", self)
         layout = QVBoxLayout(self)
@@ -1962,11 +1993,15 @@ class ProtectionWorkspace(QWidget):
         # Engineer-facing navigation exposes the canonical function catalogue
         # alongside live relay objects; analysis remains a read-only projection.
         self._explorer_tabs = QTabWidget(self)
+        self._explorer_tabs.setAccessibleName("Protection explorer views")
+        self._explorer_tabs.setAccessibleDescription("Switch between the relay inventory and the canonical ANSI function catalogue.")
         self._explorer_tabs.addTab(self._explorer, "Relays")
         self._function_catalog = ProtectionFunctionCatalogPanel(self)
         self._explorer_tabs.addTab(self._function_catalog, "ANSI Catalogue")
 
         self._inspector_tabs = QTabWidget(self)
+        self._inspector_tabs.setAccessibleName("Protection inspector views")
+        self._inspector_tabs.setAccessibleDescription("Switch between relay details, measurement bindings, TCC, analysis coverage and coordination study.")
         self._inspector_tabs.addTab(self._inspector, "Relay Details")
         self._binding_editor = ProtectionMeasurementBindingEditor(
             application=application, parent=self
