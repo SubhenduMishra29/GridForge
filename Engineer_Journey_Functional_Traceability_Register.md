@@ -3450,3 +3450,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Public direct `handle()` calls now use the same re-entrant lifecycle gate as queued delivery, closing the direct-call race with coordinator disposal.
 
 - Queued Qt event envelopes now carry unique IDs and are tracked until delivery. Disposal drains envelopes that have not reached the UI thread, decrements their pending count, records them as dropped, and makes any late Qt callback a no-op so it cannot double-decrement metrics or enter a disposed projection.
+
+### SH-06 — projection fan-out and shell cleanup retry ownership (2026-12-23)
+
+- `UIProjectionCoordinator` now serializes event fan-out, registration and disposal under a re-entrant lifecycle lock. Disposal attempts each projection independently, removes successful owners immediately, and retains only failed owners for a retry; event fan-out is fenced throughout teardown.
+- Composition-root `_run_cleanup_queue()` now persists a per-owner completion marker after all operations succeed. Repeated shell shutdown/startup-cleanup calls therefore return without reseeding and re-running already-completed disposals; failed operations alone remain queued for retry.
