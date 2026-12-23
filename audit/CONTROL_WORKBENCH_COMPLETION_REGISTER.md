@@ -497,3 +497,9 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Refined the interlock-mode correction: the Inspector no longer adopts the current incarnation from a semantic component ID alone. The mode now requires the exact incarnation captured by the canvas interaction and clears selection if the component is missing or the identity is absent/stale.
 - `ControlWorkspace` forwards `LadderInteraction.selected_component_instance_id` alongside the semantic ID. This prevents a delayed mode-entry action from silently rebinding a stale canvas selection to a replacement component that reused the same semantic ID.
 - Added source regression for stale canvas incarnation rejection. Static source only; no tests/imports/compilation/CI/workflows/startup/Qt runtime/GUI/numerical checks run. CTL-06 remains IMPLEMENTED — UNACCEPTED (SOURCE).
+
+### CTL-04 — fail-closed semantic preview capability gate (2026-12-23)
+- `ControlCanvas.create_semantic_preview()` now requires a canonical Control capability that is palette-available, executable and persistable, then resolves only its declared `presentation_key`. Unknown types, non-palette generic timer capabilities and missing canvas presentations fail closed.
+- Ladder placement and move preview report an explicit status and do not create a generic fallback symbol when preview creation is rejected.
+- Added regression source for unknown/non-palette capabilities and concrete TON/TOF/TP/SR/RS variant identity. Source only; not executed.
+- CTL-04 remains IMPLEMENTED — UNACCEPTED pending authorized verification and end-to-end placement/move acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
