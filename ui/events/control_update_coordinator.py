@@ -105,6 +105,7 @@ class ControlUpdateCoordinator:
 
         self._application = application
         self._canvas = canvas
+        self._disposed = False
         self._canvas_refresh = canvas_refresh
         self._history_refresh = history_refresh or (lambda: None)
         self._state_refresh = state_refresh or (lambda: None)
@@ -171,6 +172,8 @@ class ControlUpdateCoordinator:
         return True
 
     def _reset_canvas(self) -> None:
+        if self._disposed or self._canvas is None:
+            return
         reset = getattr(self._canvas, "reset_scene", None)
         if callable(reset):
             reset()
@@ -182,6 +185,8 @@ class ControlUpdateCoordinator:
         """Refresh project history and publish only activation-current Control state."""
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent")
+        if self._disposed:
+            return
         activation = self._capture_project_activation()
         if isinstance(event, ProjectTransitionFailed):
             payload = getattr(event, "payload", {})
@@ -241,6 +246,8 @@ class ControlUpdateCoordinator:
 
     def refresh_current(self) -> None:
         """Project the active Control read model and synchronize history affordances."""
+        if self._disposed:
+            return
         activation = self._capture_project_activation()
         self._history_refresh()
         self._state_refresh()
@@ -260,7 +267,10 @@ class ControlUpdateCoordinator:
         self._canvas_refresh()
 
     def dispose(self) -> None:
-        """Release coordinator-owned presentation references."""
+        """Release coordinator-owned presentation references exactly once."""
+        if self._disposed:
+            return
+        self._disposed = True
         self._canvas_refresh = lambda: None
         self._history_refresh = lambda: None
         self._state_refresh = lambda: None
@@ -268,6 +278,7 @@ class ControlUpdateCoordinator:
         self._runtime_reset = lambda: None
         self._execution_state_refresh = lambda: None
         self._canvas = None
+        self._application = None
 
 
 __all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh", "ProjectReset", "RuntimeReset", "ExecutionStateRefresh"]
