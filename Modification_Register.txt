@@ -15977,3 +15977,34 @@ Verification boundary:
   branch. Tests, imports, compilation, CI, startup, Qt runtime and GUI checks
   were not executed. Runtime verification remains deferred.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — preserve manager-owned dirty state on document replacement
+Date: 2026-12-23
+Finding: GF-MASTER-0123
+Branch: panda/reconcile-workspace-teardown-20261223
+
+Correction:
+- DocumentManager.replace() now preserves the existing manager-owned dirty
+  marker for a stable document identity while replacing the Document object.
+- The replacement object's Document.modified flag remains independent;
+  manager-owned reasons such as document-order changes are not represented
+  by that object-level flag.
+- Added a regression that marks a document dirty through DocumentManager,
+  replaces the object with the same identity, and verifies the manager dirty
+  projection remains set while the replacement object remains unmodified.
+
+Files:
+- ui/workspace/document_manager.py
+- tests/ui/workspace/test_project_workspace_lifecycle_canonical_document.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.csv
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/MASTER_AUDIT_REGISTER_METADATA.md
+
+Verification boundary:
+- Source, regression and register changes fetched back from the contribution
+  branch. Tests, imports, compilation, CI, startup, Qt runtime and GUI checks
+  were not executed. Runtime verification remains deferred.
+======================================================================
