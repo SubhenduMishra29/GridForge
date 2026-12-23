@@ -54,8 +54,22 @@ class MotorTelemetryDashboardWidget(QWidget):
     def _subscribe(self, bus: Any) -> None:
         subscribe = getattr(bus, "subscribe", None) if bus is not None else None
         if callable(subscribe):
-            subscribe(StudyCompleted, self._handle_study_completed_event)
+            unsubscribe = getattr(bus, "unsubscribe", None)
+            if not callable(unsubscribe):
+                raise TypeError("Motor telemetry event bus must provide unsubscribe().")
             self._subscribed = True
+            try:
+                subscribe(StudyCompleted, self._handle_study_completed_event)
+            except Exception as subscribe_error:
+                try:
+                    unsubscribe(StudyCompleted, self._handle_study_completed_event)
+                except Exception as cleanup_error:
+                    raise ExceptionGroup(
+                        "Motor telemetry subscription failed and rollback remains pending.",
+                        [subscribe_error, cleanup_error],
+                    ) from subscribe_error
+                self._subscribed = False
+                raise
 
     def _handle_study_completed_event(self, event: StudyCompleted) -> None:
         # ApplicationEventBus publishes synchronously; emitting a Qt signal
@@ -111,8 +125,20 @@ class MotorTelemetryDashboardWidget(QWidget):
             pad = max((hi - lo) * 0.05, 1e-3)
             yaxis.setRange(lo - pad, hi + pad)
 
+    def dispose(self) -> None:
+        """Release the dashboard's exact Application event subscription."""
+        if not self._subscribed:
+            return
+        if self.event_bus is None:
+            raise RuntimeError("Motor telemetry subscription has no owning event bus.")
+        self.event_bus.unsubscribe(StudyCompleted, self._handle_study_completed_event)
+        self._subscribed = False
+
     def closeEvent(self, event: Any) -> None:
-        if self._subscribed and self.event_bus is not None:
-            self.event_bus.unsubscribe(StudyCompleted, self._handle_study_completed_event)
-            self._subscribed = False
+        try:
+            self.dispose()
+        except Exception:
+            # Keep the widget alive so the composition-root owner can retry.
+            event.ignore()
+            return
         super().closeEvent(event)
