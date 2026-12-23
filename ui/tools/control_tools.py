@@ -91,11 +91,27 @@ class ControlMoveTool(ControlToolBase):
 class ControlDependencyTool(ControlToolBase):
     TOOL_ID = "control_dependency"
 
-    def add(self, source_component: str, target_component: str) -> Any:
-        return self.execute(AddLogicDependency(source_component=source_component, target_component=target_component))
+    def add(
+        self, source_component: str, target_component: str, *,
+        source_component_instance_id: str, target_component_instance_id: str,
+    ) -> Any:
+        return self.execute(AddLogicDependency(
+            source_component=source_component,
+            target_component=target_component,
+            source_component_instance_id=source_component_instance_id,
+            target_component_instance_id=target_component_instance_id,
+        ))
 
-    def remove(self, source_component: str, target_component: str) -> Any:
-        return self.execute(RemoveLogicDependency(source_component=source_component, target_component=target_component))
+    def remove(
+        self, source_component: str, target_component: str, *,
+        source_component_instance_id: str, target_component_instance_id: str,
+    ) -> Any:
+        return self.execute(RemoveLogicDependency(
+            source_component=source_component,
+            target_component=target_component,
+            source_component_instance_id=source_component_instance_id,
+            target_component_instance_id=target_component_instance_id,
+        ))
 
 
 class LadderRungTool(ControlToolBase):
