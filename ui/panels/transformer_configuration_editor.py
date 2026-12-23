@@ -22,7 +22,7 @@ from ui.core.qt import (
     QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
-from ui.projection.projection_state import ProjectionState, active_project_document_scope, projection_target_scope
+from ui.projection.projection_state import ProjectionState, is_projection_target_current, projection_target_scope
 from .engineering_parameter_editor import (
     EngineeringConfigurationIntent,
     EngineeringParameterEditor,
@@ -504,7 +504,7 @@ class TransformerConfigurationEditor(QWidget):
         if self._target.identity_kind != "element":
             raise ValueError("Transformer engineering configuration is available only for committed elements.")
         target = self._target
-        if self._target_scope is None or active_project_document_scope(self._editor._application) != self._target_scope:
+        if self._target_scope is None or not is_projection_target_current(self._editor._application, target):
             raise RuntimeError("Transformer edit blocked: the selected target belongs to a stale project activation or SLD document.")
         intent = EngineeringConfigurationIntent(
             element_type="transformer",
@@ -512,7 +512,7 @@ class TransformerConfigurationEditor(QWidget):
             values=values,
             identity_kind="element",
         )
-        if self._target is not target or active_project_document_scope(self._editor._application) != self._target_scope:
+        if self._target is not target or not is_projection_target_current(self._editor._application, target):
             raise RuntimeError("Transformer target changed before the engineering command could be submitted.")
         result = self._editor.submit(intent)
         if not getattr(result, "success", False):
