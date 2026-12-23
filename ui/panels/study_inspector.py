@@ -28,17 +28,31 @@ class StudyInspectorWidget(QWidget):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("GridForgeStudyInspector")
+        self.setAccessibleName("Studies and Results inspector")
+        self.setAccessibleDescription(
+            "Author a Study Case or review the selected case lifecycle, freshness, validation, "
+            "solver convergence, result availability, configuration, provenance and diagnostics."
+        )
         self._identity = QLabel("Select a Study Case in Explorer.", self)
+        self._identity.setAccessibleName("Selected Study Case identity")
         self._identity.setWordWrap(True)
         self._status = QLabel("Lifecycle: —", self)
+        self._status.setAccessibleName("Study lifecycle status")
         self._freshness = QLabel("Revision freshness: —", self)
+        self._freshness.setAccessibleName("Study revision freshness")
         self._input_validation = QLabel("Input validation: —", self)
+        self._input_validation.setAccessibleName("Study input validation")
         self._solver_convergence = QLabel("Solver convergence: —", self)
+        self._solver_convergence.setAccessibleName("Study solver convergence")
         self._numerical_result = QLabel("Numerical result availability: —", self)
+        self._numerical_result.setAccessibleName("Study numerical result availability")
         self._configuration = QLabel("Configuration: —", self)
+        self._configuration.setAccessibleName("Study configuration")
         self._configuration.setWordWrap(True)
         self._provenance = QLabel("Source revision: —", self)
+        self._provenance.setAccessibleName("Study source revision provenance")
         self._diagnostics = QLabel("Execution / solver diagnostics: —", self)
+        self._diagnostics.setAccessibleName("Study execution and solver diagnostics")
         self._diagnostics.setWordWrap(True)
         self._dashboard = dashboard
 
@@ -57,6 +71,9 @@ class StudyInspectorWidget(QWidget):
         details_layout.addStretch(1)
 
         self._tabs = QTabWidget(self)
+        self._tabs.setObjectName("StudyInspectorTabs")
+        self._tabs.setAccessibleName("Study Inspector pages")
+        self._tabs.setAccessibleDescription("Switch between New Case authoring and Case Details.")
         self._programmatic_tab_change = False
         self._user_changed_tab = False
         self._new_case_tab_index: int | None = None
