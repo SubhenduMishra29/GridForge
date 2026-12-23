@@ -1414,3 +1414,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** `main.py` now tracks the active project/document identity tuple at the canonical workspace event boundary. A committed project or active SLD document identity change clears the shared SelectionManager before workspace projection synchronization. Same-scope rollback publication retains selection.
 - Recorded as GF-MASTER-0134. Selection remains transient UI state; no Core or persisted engineering model data is changed.
 - **Still open:** project-scoped service disposal, complete observer/signal/subscription ownership audit, async completion fencing beyond workspace retry timers, and runtime lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-12 — retryable outgoing project solver disposal (2026-12-23)
+- **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** Application now retains an explicit pending project-scope cleanup flag when an outgoing solver instance fails shutdown after a committed project transition. Before another project activation, it retries `MultiPluginSolverOrchestrator.close()` and re-arms `SimulationSessionService` only after all outgoing solver instances are released. A failed retry blocks the next project activation.
+- Recorded as GF-MASTER-0135. Existing orchestrator behavior retains failed instances while removing successfully closed instances; no new solver ownership layer was introduced.
+- **Still open:** audit other project-scoped runtime/measurement/protection services and subscriptions, complete observer teardown ownership, and runtime lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
