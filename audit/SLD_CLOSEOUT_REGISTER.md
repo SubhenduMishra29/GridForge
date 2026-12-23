@@ -272,3 +272,11 @@ The implementation is sufficiently mature to stop broad feature development and 
 - This is topological continuity only. CT ratio, polarity, burden, measurement transform, primary impedance and solver equivalents are not inferred. Active PT/CVT paths remain guarded pending separate shunt projection.
 - Added source regressions for a single CT and two stacked CTs. No tests or numerical checks were run.
 - **Disposition: PARTIAL — SOURCE ONLY.** Phase-specific attachment contracts, out-of-service paths, PT/CVT shunt graph, solver integration and GUI acceptance remain open.
+
+
+### SLD-16/17/19 — PT/CVT shunt primary projection (2026-12-23; partial source implementation)
+- Added active PT/CVT inventory reconciliation against canonical `InstrumentPrimaryPath` records.
+- Added independent primary terminal conductor nodes resolved from exact Bus attachment and Simple Wire/Junction components. PT/CVT primary sides are never unioned and no galvanic continuity is invented between them.
+- The existing PT/CVT secondary-circuit model and Application-backed editor remain in the separate instrumentation-wiring domain, with explicit A/B carrier routes, fuse accessory and protective-earth accessory records. No duplicate secondary graph was added to the power-conductor model.
+- Added source regression for PT and CVT primary-side separation. No tests or runtime checks were run.
+- **Disposition: PARTIAL — SOURCE ONLY.** Phase-neutral-earth variants, earth electrode/return topology, multi-role attachment authoring, commissioned PT/CVT equivalents, secondary end-to-end acceptance and solver integration remain open.
