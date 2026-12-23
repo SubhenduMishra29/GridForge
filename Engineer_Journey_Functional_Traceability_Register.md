@@ -3526,3 +3526,19 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - **Status: PARTIAL — SOURCE.** Remaining work is shared project/document-qualified navigation for Explorer, Element List, Inspector, Control and Protection, diagnostic-to-Inspector synchronization, and interactive engineer-journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 - Corrected `SelectionProjectionCoordinator._observed_project_scope` to the exact three-part project/generation/document tuple returned by the active-scope resolver.
+
+
+### REP-02A — Application-owned Control report generation (2026-12-23)
+- Added core/application/report_document.py with a versioned immutable EngineeringReportDocument / ReportSection contract, explicit section availability and diagnostics, detached records, canonical JSON serialization and a Control-cycle report builder.
+- ControlCycleResult retains the input ProjectRevision captured by Application under the execution lock before evaluation/dispatch, plus an optional cycle UUID. The Application assigns the UUID when a cycle completes and exposes build_control_cycle_report() / export_control_cycle_report(); report generation rejects cycles from a different or stale project activation.
+- Control report sections preserve evaluation/blocked decisions, per-decision execution outcomes, execution/feedback IDs, simulation time, runtime generation and structured interlock/source diagnostics. Feedback disposition is kept distinct from physical acknowledgement.
+- No UI report calculations, duplicate result store or Core mutation were introduced. The existing Reports catalog is not yet wired to these report documents.
+- Status: IMPLEMENTED — SOURCE ONLY, UNACCEPTED. SLD/Protection/Studies report generation, Reports catalog integration, export/archive reproducibility and engineer-journey acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### REP-02B — Application-owned Protection report generation (2026-12-23)
+- Extended the immutable EngineeringReportDocument contract with an Application-owned Protection cycle report builder and JSON export path.
+- ProtectionExecutionResult retains project ID, activation generation, input ProjectRevision, cycle ID, evaluation time/domain and Protection configuration revision/content identity. Application captures the revision before evaluation/dispatch and attaches exact cycle scope to completed and duplicate-suppressed results.
+- Protection report sections preserve decision pickup/operate/trip/block/valid states, per-element lifecycle outcome and failure category, correlated Control/command/Application outcomes, Core postcondition observation, explicit physical-acknowledgement status, durable audit rows and audit-store hash-chain integrity status.
+- Exact audit rows are re-read through the Application audit boundary and filtered again by project ID, activation generation and cycle ID. Duplicate cycle attempts do not claim the earlier cycle's records as their own. Missing audit storage or verification failures remain explicit diagnostics.
+- Report generation is fenced to the active project activation. No Protection evaluation, action dispatch, UI-side engineering calculation or second audit store was introduced.
+- Status: IMPLEMENTED — SOURCE ONLY, UNACCEPTED. SLD/Studies report generation, Reports catalog integration, archive/reproducibility and engineer-journey acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
