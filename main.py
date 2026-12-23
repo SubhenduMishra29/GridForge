@@ -2887,6 +2887,9 @@ def _build_application_impl(
         synchronize_canvas()
         canvas_composition.view.setFocus()
 
+    bind_element_document_activator = getattr(element_list_panel, "bind_document_activator", None)
+    if callable(bind_element_document_activator):
+        bind_element_document_activator(_activate_diagnostic_document)
     element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(
         panel=messages_panel,
         project_id_provider=lambda: getattr(
