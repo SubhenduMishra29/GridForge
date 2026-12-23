@@ -2089,3 +2089,12 @@ The current canonical CSV contains **127 records in the Master ID column, all 12
 **Correction:** `main.py` now tracks the active project/document identity tuple at the workspace event boundary. On a committed event whose project or active document identity changes, it clears the canonical SelectionManager before projection synchronization. Events that preserve the same scope—including rollback publication restoring the original project/document—retain the existing selection. This remains UI-only and does not alter Core or persisted engineering data.
 
 **Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending complete observer/subscription ownership, project-scoped service disposal and lifecycle acceptance.
+
+
+## 2026-12-23 — GF-MASTER-0135: retryable project-scoped solver disposal
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static review found that `Application._run_project_transition_locked()` invalidated the outgoing `SimulationSessionService` and called `MultiPluginSolverOrchestrator.close()` after a project activation committed, but did not retain a distinct pending-disposal obligation when one or more plugin solver `close()` callbacks failed. The orchestrator already retains failed solver instances and removes successfully closed instances, but Application did not gate the next project activation on discharging the remaining instances.
+
+**Correction:** Application now marks outgoing project-scope cleanup pending before closing the orchestrator. If any close or session re-arm step fails, the pending flag remains set. Before any subsequent project activation, Application retries orchestrator disposal and only then calls `SimulationSessionService.prepare_for_new_project()`. A failed retry blocks the next activation rather than allowing another project to proceed with an unresolved outgoing solver owner. This uses the orchestrator's existing per-instance retry behavior and does not alter solver physics or project data.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending other project-scoped service/observer audits and lifecycle acceptance.
