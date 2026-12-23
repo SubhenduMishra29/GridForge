@@ -1372,3 +1372,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added a three-CT Application journey covering stacked insertion on a CT primary endpoint at either side of a selected connection and a CT-to-CT primary lead.
 - Acceptance assertions cover Core terminal binding, replacement connection identity in Core and SLD, insertion lineage/provenance on inserted CT nodes and both replacement wires, and three-command undo/redo.
 - Still open: save/reopen identity preservation; transactional failure injection at each Core child-command boundary; full orientation matrix for P1/P2 at both connection ends. Test source has not been executed per source-only instruction.
+
+
+### SLD-14/15 — persistence acceptance update (2026-12-23)
+- Added a ProjectPersistenceService-backed save/reopen leg to the three-CT Application journey.
+- Source assertions cover project identity, all three CT identities, active/inactive Core wire identities, SLD equipment/wire identities, and insertion provenance on equipment nodes and replacement wires after reload.
+- Still open: complete P1/P2 × connection endpoint orientation matrix; injected failure at every Core/SLD child-command boundary; verify actual execution when authorized. No test execution performed.
