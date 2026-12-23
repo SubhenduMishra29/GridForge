@@ -482,8 +482,13 @@ class ProtectionGraphicsSurface(QGraphicsView):
         if selected and self._interaction.active_tool == "select":
             self._selection_manager.select_single(selected[0].object_id, domain=self._selection_manager.PROTECTION)
 
-    def _on_canonical_selection(self, ids: object) -> None:
-        selected = {str(value) for value in (ids or ())}
+    def _on_canonical_selection(self, _selection_state: object) -> None:
+        selected = {
+            str(value)
+            for value in self._selection_manager.get_selected_ids(
+                domain=self._selection_manager.PROTECTION
+            )
+        }
         for object_id, node in self._nodes.items():
             node.setSelected(object_id in selected)
 
@@ -650,8 +655,13 @@ class ProtectionExplorer(QListWidget):
         if object_id:
             self._selection_manager.select_single(str(object_id), domain=self._selection_manager.PROTECTION)
 
-    def _selection_changed_from_manager(self, ids: object) -> None:
-        selected = {str(value) for value in (ids or ())}
+    def _selection_changed_from_manager(self, _selection_state: object) -> None:
+        selected = {
+            str(value)
+            for value in self._selection_manager.get_selected_ids(
+                domain=self._selection_manager.PROTECTION
+            )
+        }
         if not selected:
             self.blockSignals(True)
             self.setCurrentRow(-1)
