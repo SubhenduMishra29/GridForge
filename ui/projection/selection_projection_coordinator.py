@@ -148,6 +148,30 @@ class SelectionProjectionCoordinator:
             for domain, selected_values in selection_before_transition.items():
                 translated: list[Any] = []
                 for selected_id in selected_values:
+                    # Equipment-terminal selection identities are pairs
+                    # (equipment_id, terminal_role). Translate only the owner
+                    # identity and preserve the explicit semantic role.
+                    if isinstance(selected_id, tuple) and len(selected_id) == 2:
+                        owner_id, terminal_role = selected_id
+                        owner_key = str(owner_id)
+                        if transition_operation in {"commit", "redo"}:
+                            mapped_owner = core_ids_by_draft_id.get(owner_key)
+                            translated.append(
+                                (mapped_owner, terminal_role)
+                                if mapped_owner is not None
+                                else selected_id
+                            )
+                        elif transition_operation == "undo":
+                            draft_id = draft_ids_by_core_id.get(owner_key)
+                            if draft_id is not None:
+                                if draft_id in existing_draft_ids:
+                                    translated.append((draft_id, terminal_role))
+                                # A mapped Core identity whose draft object was
+                                # not restored is stale and is deliberately dropped.
+                            else:
+                                translated.append(selected_id)
+                        continue
+
                     selected_key = str(selected_id)
                     if transition_operation in {"commit", "redo"}:
                         translated.append(core_ids_by_draft_id.get(selected_key, selected_id))
