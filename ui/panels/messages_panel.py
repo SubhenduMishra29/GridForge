@@ -4,13 +4,33 @@
 # ============================================================
 from __future__ import annotations
 
+import re
 from typing import Any, Callable, Iterable
 
-from ui.core.qt import QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget, Qt
+from ui.core.qt import (
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QVBoxLayout,
+    QWidget,
+    Qt,
+)
 
 
 class MessagesPanelWidget(QWidget):
-    """Presentation surface combining Application events and actionable diagnostics."""
+    """Project-scoped event and diagnostic surface with searchable, bounded history."""
+
+    _MAX_EVENT_ROWS = 500
+    _MAX_ROUTED_ROWS_PER_SOURCE = 250
+    _MAX_TARGETED_ROWS = 250
+    _ROLE_SEVERITY = Qt.ItemDataRole.UserRole + 1
+    _ROLE_STREAM = Qt.ItemDataRole.UserRole + 2
+    _ROLE_SOURCE = Qt.ItemDataRole.UserRole + 3
+    _ROLE_OBJECT = Qt.ItemDataRole.UserRole + 4
+    _ROLE_CODE = Qt.ItemDataRole.UserRole + 5
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -28,22 +48,69 @@ class MessagesPanelWidget(QWidget):
         self._routed_diagnostic_handlers: dict[str, Callable[[dict[str, Any]], Any]] = {}
         self._routed_diagnostics: dict[str, tuple[dict[str, Any], ...]] = {}
 
+        self._search = QLineEdit(self)
+        self._search.setObjectName("MessagesSearch")
+        self._search.setPlaceholderText("Search message, source, object or diagnostic code")
+        self._search.setAccessibleName("Search messages and diagnostics")
+        self._search.setAccessibleDescription(
+            "Search visible message text and diagnostic source, object identity or code."
+        )
+        self._search.textChanged.connect(self._apply_filters)
+
+        self._severity_filter = QComboBox(self)
+        self._severity_filter.setObjectName("MessagesSeverityFilter")
+        self._severity_filter.setAccessibleName("Filter messages by severity")
+        self._severity_filter.addItems(
+            ["All severities", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL", "UNSPECIFIED"]
+        )
+        self._severity_filter.currentTextChanged.connect(self._apply_filters)
+
+        self._stream_filter = QComboBox(self)
+        self._stream_filter.setObjectName("MessagesStreamFilter")
+        self._stream_filter.setAccessibleName("Filter messages by stream")
+        self._stream_filter.addItem("All streams", "all")
+        self._stream_filter.addItem("Validation", "validation")
+        self._stream_filter.addItem("Application events", "event")
+        self._stream_filter.addItem("Control", "control")
+        self._stream_filter.addItem("Protection", "protection")
+        self._stream_filter.addItem("Legacy targeted", "targeted_diagnostic")
+        self._stream_filter.currentIndexChanged.connect(self._apply_filters)
+
+        self._source_filter = QComboBox(self)
+        self._source_filter.setObjectName("MessagesSourceFilter")
+        self._source_filter.setAccessibleName("Filter messages by source")
+        self._source_filter.addItem("All sources", "all")
+        self._source_filter.currentIndexChanged.connect(self._apply_filters)
+
         self._list = QListWidget(self)
         self._list.setObjectName("MessagesEventsList")
         self._list.setAccessibleName("Messages and diagnostics")
         self._list.setAccessibleDescription(
-            "Application events and engineering diagnostics. Activate an SLD, Control or Protection diagnostic "
-            "to open its owning workspace and focus the exact current object in the originating project activation."
+            "Project-scoped Application events and engineering diagnostics. Filter by severity, "
+            "stream or source; search also matches subsystem, object identity and diagnostic code. "
+            "Activate an SLD, Control or Protection diagnostic to navigate to its exact current target."
         )
         self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._list.itemClicked.connect(self._navigate_diagnostic)
         self._list.itemActivated.connect(self._navigate_diagnostic)
+
+        self._count = QLabel("0 messages", self)
+        self._count.setObjectName("MessagesResultCount")
+        self._count.setAccessibleName("Visible message count")
+
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
         title = QLabel("Messages / Events", self)
         title.setProperty("role", "panelTitle")
         root.addWidget(title)
+        root.addWidget(self._search)
+        filters = QHBoxLayout()
+        filters.addWidget(self._severity_filter)
+        filters.addWidget(self._stream_filter)
+        filters.addWidget(self._source_filter)
+        root.addLayout(filters)
         root.addWidget(self._list)
+        root.addWidget(self._count)
 
     def set_messages(self, messages: Iterable[str]) -> None:
         self.set_validation_messages(messages)
@@ -53,7 +120,7 @@ class MessagesPanelWidget(QWidget):
         messages: Iterable[str],
         targets: Iterable[tuple[Any, ...]] = (),
     ) -> None:
-        """Replace validation rows and attach canonical navigation targets by row index."""
+        """Replace current validation rows and attach canonical navigation targets by row index."""
         self._validation = tuple(str(message) for message in messages)
         resolved: dict[
             int, tuple[Any, str, str | None, str | None, int | None]
@@ -93,7 +160,8 @@ class MessagesPanelWidget(QWidget):
         self._render()
 
     def set_event_messages(self, messages: Iterable[str]) -> None:
-        self._events = tuple(str(message) for message in messages)
+        """Retain the newest bounded event history for the active project activation."""
+        self._events = tuple(str(message) for message in messages)[-self._MAX_EVENT_ROWS:]
         self._render()
 
     def bind_diagnostic_navigation(
@@ -140,11 +208,11 @@ class MessagesPanelWidget(QWidget):
             ):
                 continue
             normalized.append(dict(entry))
-        self._routed_diagnostics[source.strip()] = tuple(normalized)
+        self._routed_diagnostics[source.strip()] = tuple(normalized[-self._MAX_ROUTED_ROWS_PER_SOURCE:])
         self._render()
 
     def append_message(self, message: str) -> None:
-        self._events = (*self._events, str(message))
+        self._events = (*self._events, str(message))[-self._MAX_EVENT_ROWS:]
         self._render()
 
     def clear_targeted_diagnostics(self) -> None:
@@ -162,7 +230,7 @@ class MessagesPanelWidget(QWidget):
         self._targeted_diagnostics = (
             *self._targeted_diagnostics,
             (message.strip(), identity, domain.strip()),
-        )
+        )[-self._MAX_TARGETED_ROWS:]
         self._render()
 
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
@@ -212,9 +280,6 @@ class MessagesPanelWidget(QWidget):
         locator = self._diagnostic_locator
         if manager is None or locator is None:
             return False
-        # Messages diagnostics must identify one exact originating document
-        # and project activation. Never resolve a legacy/unqualified identity
-        # against whichever SLD document happens to be active now.
         activate_document = self._diagnostic_document_activator
         if (
             not isinstance(document_id, str)
@@ -244,10 +309,6 @@ class MessagesPanelWidget(QWidget):
             selection_identity, selection_domain = resolved
         else:
             selection_identity, selection_domain = identity, domain
-
-        # Messages/validation diagnostics are SLD navigation surfaces. Never
-        # allow a stale or malformed locator result to write into Control,
-        # Protection, or an arbitrary SelectionManager domain.
         allowed_domains = {
             str(getattr(manager, "NODE", "node")),
             str(getattr(manager, "CONNECTION", "connection")),
@@ -263,7 +324,7 @@ class MessagesPanelWidget(QWidget):
 
     @staticmethod
     def _severity_for_message(message: str) -> str:
-        """Expose normalized severity as item data for filtering/accessibility clients."""
+        """Normalize severity from authored structured display formats."""
         text = str(message).lstrip()
         candidate = text.split(None, 1)[0].upper() if text else ""
         if candidate in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
@@ -275,16 +336,129 @@ class MessagesPanelWidget(QWidget):
             return parts[1].strip().upper()
         return "INFO"
 
+    @staticmethod
+    def _message_metadata(
+        message: str,
+        *,
+        stream: str,
+        source_hint: str | None = None,
+        target: dict[str, Any] | None = None,
+    ) -> tuple[str, str, str]:
+        source = source_hint or ""
+        object_id = ""
+        diagnostic_code = ""
+        if target is not None:
+            for key in ("subsystem", "source", "producer", "service", "workspace_id"):
+                value = target.get(key)
+                if isinstance(value, str) and value.strip():
+                    source = value.strip()
+                    break
+            for key in ("object_id", "element_id", "relay_id", "connection_id", "equipment_id"):
+                value = target.get(key)
+                if isinstance(value, str) and value.strip():
+                    object_id = value.strip()
+                    break
+            for key in ("diagnostic_code", "code", "function_code"):
+                value = target.get(key)
+                if isinstance(value, str) and value.strip():
+                    diagnostic_code = value.strip()
+                    break
+        validation_match = re.search(r"\[([A-Za-z_][A-Za-z0-9_]*):([^\]]+)\]", message)
+        if validation_match:
+            object_id = object_id or validation_match.group(2).strip()
+        code_match = re.search(r"\] ([A-Z][A-Z0-9_]+)(?:\s|$)", message)
+        if code_match:
+            diagnostic_code = diagnostic_code or code_match.group(1)
+        for key, pattern in (
+            ("source", r"(?:^|[;\[])(?:source|producer|subsystem|service)=([^;\]]+)"),
+            ("object", r"(?:^|[;\[])(?:identity|object_id|element_id)=([^;\]]+)"),
+        ):
+            match = re.search(pattern, message, flags=re.IGNORECASE)
+            if match:
+                value = match.group(1).strip()
+                if key == "source":
+                    source = source or value
+                else:
+                    object_id = object_id or value
+        return source or "Unattributed", object_id, diagnostic_code
+
+    def _add_item(
+        self,
+        message: str,
+        *,
+        stream: str,
+        source_hint: str | None = None,
+        target: Any = None,
+        tooltip: str | None = None,
+    ) -> None:
+        item = QListWidgetItem(message)
+        item.setData(Qt.ItemDataRole.UserRole, target)
+        item.setData(self._ROLE_SEVERITY, self._severity_for_message(message))
+        item.setData(self._ROLE_STREAM, stream)
+        source, object_id, code = self._message_metadata(
+            message,
+            stream=stream,
+            source_hint=source_hint,
+            target=target if isinstance(target, dict) else None,
+        )
+        item.setData(self._ROLE_SOURCE, source)
+        item.setData(self._ROLE_OBJECT, object_id)
+        item.setData(self._ROLE_CODE, code)
+        if tooltip:
+            item.setToolTip(tooltip)
+        self._list.addItem(item)
+
+    def _refresh_source_filter(self) -> None:
+        selected = self._source_filter.currentData()
+        sources = sorted({
+            str(self._list.item(index).data(self._ROLE_SOURCE))
+            for index in range(self._list.count())
+            if self._list.item(index).data(self._ROLE_SOURCE)
+        }, key=str.casefold)
+        self._source_filter.blockSignals(True)
+        self._source_filter.clear()
+        self._source_filter.addItem("All sources", "all")
+        for source in sources:
+            self._source_filter.addItem(source, source)
+        selected_index = self._source_filter.findData(selected)
+        self._source_filter.setCurrentIndex(selected_index if selected_index >= 0 else 0)
+        self._source_filter.blockSignals(False)
+
+    def _apply_filters(self, *_args: Any) -> None:
+        query = self._search.text().strip().casefold()
+        severity = self._severity_filter.currentText()
+        stream = self._stream_filter.currentData()
+        source = self._source_filter.currentData()
+        visible = 0
+        total = self._list.count()
+        for index in range(total):
+            item = self._list.item(index)
+            haystack = " ".join((
+                item.text(),
+                str(item.data(self._ROLE_SOURCE) or ""),
+                str(item.data(self._ROLE_OBJECT) or ""),
+                str(item.data(self._ROLE_CODE) or ""),
+            )).casefold()
+            matches = (
+                (not query or query in haystack)
+                and (severity == "All severities" or item.data(self._ROLE_SEVERITY) == severity)
+                and (stream == "all" or item.data(self._ROLE_STREAM) == stream)
+                and (source == "all" or item.data(self._ROLE_SOURCE) == source)
+            )
+            item.setHidden(not matches)
+            if matches:
+                visible += 1
+        self._count.setText(f"Showing {visible} of {total} messages")
+
     def _render(self) -> None:
         self._list.clear()
         for index, message in enumerate(self._validation):
-            item = QListWidgetItem(message)
-            item.setData(Qt.ItemDataRole.UserRole + 1, self._severity_for_message(message))
-            item.setData(Qt.ItemDataRole.UserRole + 2, "validation")
             target = self._validation_targets.get(index)
+            item_target = None
+            tooltip = "Validation diagnostic; no navigation target is available."
             if target is not None:
                 identity, domain, document_id, project_id, activation_generation = target
-                if document_id is not None:
+                if document_id is not None and project_id is not None and activation_generation is not None:
                     item_target = (
                         identity,
                         domain,
@@ -292,37 +466,32 @@ class MessagesPanelWidget(QWidget):
                         project_id,
                         activation_generation,
                     )
+                    tooltip = "Open the originating SLD document and focus the affected object."
                 else:
-                    item_target = (identity, domain)
-                item.setData(Qt.ItemDataRole.UserRole, item_target)
-                item.setToolTip(
-                    "Open the originating SLD document and focus the affected object."
-                    if len(item_target) == 5
-                    else "Visible diagnostic only: complete document/project provenance is unavailable."
-                )
-            self._list.addItem(item)
+                    tooltip = "Visible diagnostic only: complete document/project provenance is unavailable."
+            self._add_item(message, stream="validation", source_hint="Application Validation", target=item_target, tooltip=tooltip)
         for message in self._events:
-            item = QListWidgetItem(message)
-            item.setData(Qt.ItemDataRole.UserRole + 1, self._severity_for_message(message))
-            item.setData(Qt.ItemDataRole.UserRole + 2, "event")
-            self._list.addItem(item)
+            self._add_item(message, stream="event", source_hint="Application Event")
         for source, entries in self._routed_diagnostics.items():
             for target in entries:
-                item = QListWidgetItem(str(target.get("message", "Engineering diagnostic")))
-                item.setData(Qt.ItemDataRole.UserRole, target)
-                item.setData(Qt.ItemDataRole.UserRole + 1, self._severity_for_message(item.text()))
-                item.setData(Qt.ItemDataRole.UserRole + 2, str(source) + ":" + str(target.get("workspace_id")))
-                item.setToolTip("Activate to navigate to the exact workspace diagnostic target in its originating project activation.")
-                self._list.addItem(item)
+                workspace_id = str(target.get("workspace_id"))
+                self._add_item(
+                    str(target.get("message", "Engineering diagnostic")),
+                    stream=workspace_id,
+                    source_hint=source,
+                    target=target,
+                    tooltip="Activate to navigate to the exact workspace diagnostic target in its originating project activation.",
+                )
         for message, identity, domain in self._targeted_diagnostics:
-            item = QListWidgetItem(message)
-            item.setData(Qt.ItemDataRole.UserRole, (identity, domain))
-            item.setData(Qt.ItemDataRole.UserRole + 1, "UNSPECIFIED")
-            item.setData(Qt.ItemDataRole.UserRole + 2, "targeted_diagnostic")
-            item.setToolTip(
-                "Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance."
+            self._add_item(
+                message,
+                stream="targeted_diagnostic",
+                source_hint="Legacy targeted diagnostic",
+                target=(identity, domain),
+                tooltip="Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance.",
             )
-            self._list.addItem(item)
+        self._refresh_source_filter()
+        self._apply_filters()
 
 
 __all__ = ["MessagesPanelWidget"]
