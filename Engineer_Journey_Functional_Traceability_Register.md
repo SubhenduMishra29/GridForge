@@ -3636,3 +3636,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Protection ANSI catalogue, TCC status/chart/sample table, and coordination status/plot/grading table now expose accessible names and descriptions with keyboard focus on interactive read surfaces.
 - Study Case authoring controls now identify their engineering purpose and unit/domain, including Power Flow, Short-Circuit sequence/phase-domain fault legs, Transient Stability, Contingency and Protection fault scenarios/coordination pairs. Study execution, cancellation, archive, comparison, export and result-detail controls are named and keyboard-focusable.
 - Existing Application/StudyService ownership and command handlers are unchanged. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains partial pending deterministic focus order, shortcut audit and interactive accessibility acceptance.
+
+
+### SH-10 — SLD Inspector and contextual dialog accessibility (2026-12-23)
+- Properties Inspector surfaces now name the canonical selection/engineering context, validation/commit diagnostics, Apply/Commit, DraftNetwork commit, batch editor and discipline-specific transformer/CT/PT-CVT/phase-domain sub-editors. Dynamic parameter controls expose canonical parameter identity, datatype, units and required/optional status, with keyboard focus. Application mutation authority is unchanged.
+- SLD Line/Cable replacement and PT/CVT primary conductor dialogs identify their purpose, engineering choices and accept/cancel controls. Layer management and command/Getting Started dialogs expose accessible labels/descriptions and focusable actions.
+- Source-only implementation; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. Deterministic focus order, shortcut collision/context review and interactive keyboard/screen-reader acceptance remain open.
