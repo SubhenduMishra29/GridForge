@@ -1367,3 +1367,10 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - `ui/sld/sld_layer_manager_widget.py`: layer list, name, visibility, lock, opacity, reorder/create/rename/delete actions and status expose explicit accessible contracts and keyboard focus.
 - `ui/dialogs/command_palette.py`: command palette search/results/instructions and Getting Started guide/actions expose accessible names/descriptions and focus.
 - SH-10 remains PARTIAL — SOURCE. Complete end-to-end deterministic focus order, shortcut collision/context audit, remaining unreviewed dialogs/diagnostics and keyboard-only/screen-reader acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks run.
+
+
+### SH-10 follow-up — Inspector dynamic controls and diagnostics accessibility reconciliation (2026-12-23)
+- Corrected the dynamic Properties Inspector control contract so numeric, Boolean and enum engineering parameters, as well as read-only/derived values, all receive parameter-specific accessible names/descriptions and keyboard focus where interactive.
+- Reconciled Protection Diagnostics' duplicate accessible-description assignment into one complete contract and named the runtime-restore status.
+- Messages/Diagnostics search, severity/stream/source filters and panel heading now expose descriptions and keyboard focus; existing project-scoped diagnostic routing is unchanged.
+- SH-10 remains PARTIAL — SOURCE; end-to-end focus order, shortcut collision/context audit, remaining dialogs/diagnostics and interactive keyboard-only/screen-reader acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
