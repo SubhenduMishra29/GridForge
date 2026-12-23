@@ -62,7 +62,7 @@ from ui.projection.project_hierarchy_projection import ProjectHierarchyProjectio
 from ui.projection.study_projection import StudyProjection
 from ui.projection.ui_projection_coordinator import UIProjectionCoordinator
 from ui.projection.validation_projection import ValidationProjection
-from ui.projection.diagnostic_navigation import focus_sld_diagnostic_target
+from ui.projection.diagnostic_navigation import DiagnosticNavigationRouter, focus_sld_diagnostic_target
 from ui.sld.sld_controller import SLDController
 from ui.sld.sld_layer_manager_widget import SLDLayerManagerWidget
 from ui.sld.sld_document import SLDDocument
@@ -2674,6 +2674,16 @@ def _build_application_impl(
             scene=canvas_composition.view.graphics_scene(),
             view=canvas_composition.view,
         )
+
+    diagnostic_navigation_router = DiagnosticNavigationRouter(
+        application=gridforge_application,
+        activate_workspace=_activate_workspace,
+    )
+    resources["diagnostic_navigation_router"] = diagnostic_navigation_router
+    control_workspace.bind_diagnostic_navigation_router(diagnostic_navigation_router)
+    protection_workspace.bind_diagnostic_navigation_router(diagnostic_navigation_router)
+    messages_panel.bind_diagnostic_navigation_router(diagnostic_navigation_router)
+    library_messages_panel.bind_diagnostic_navigation_router(diagnostic_navigation_router)
 
     properties_panel.bind_diagnostic_locator(_focus_draft_diagnostic_target)
     messages_panel.bind_diagnostic_navigation(
