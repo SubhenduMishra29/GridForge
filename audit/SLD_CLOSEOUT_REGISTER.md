@@ -253,3 +253,14 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Junction fan-out is represented by a stable Junction/role node. Ambiguous, mixed-role, missing and incomplete conductor inventories fail closed. No conductor role, phase, neutral, earth path or continuity is inferred from SLD geometry or display labels.
 - Added regression source for Bus-to-terminal continuity, three-way Junction fan-out, mixed-role rejection and ambiguous terminal identity rejection.
 - **Disposition: PARTIAL — SOURCE ONLY.** Tests and all runtime/GUI/numerical checks remain unexecuted. In-service CT/PT/CVT primary projection is still explicitly guarded and SLD-19 cannot be closed until that graph contract and its consumer integration are complete.
+
+
+### SLD-14 — stacked CT primary insertion (2026-12-23; partial source implementation)
+- Stacked insertion now accepts only exact registered CT P1/P2 terminal endpoints. PT/CVT remain shunt-primary instruments; secondary or unrelated terminal targets are rejected.
+- The prior CT primary terminal's direct Bus attachment is disconnected transactionally before the original Simple Wire is replaced. The inserted CT terminal on that side remains unbound and is connected through the replacement Simple Wire to the existing CT terminal, preserving distinct topology components.
+- Focused contract regression source covers accepted CT primary roles, Bus/unbound state, and invalid family/role/endpoint cases.
+- **Disposition: PARTIAL — SOURCE ONLY.** Complete insertion journey, three-or-more CT lineage, PT/CVT shunt stacking, rollback, undo/redo, save/reopen and phase-domain solver integration remain open. No tests or runtime checks were run.
+
+### SLD-15 — multi-instrument feeder insertion (2026-12-23; partial source implementation)
+- The SLD-14 change establishes the initial CT-to-CT primary-lead insertion path. It is not yet sufficient to claim deterministic multi-instrument ordering, lineage, full feeder permutations or CT/PT/CVT mixed arrangements.
+- **Disposition: PARTIAL — SOURCE ONLY.** End-to-end insertion and persistence acceptance remain open.
