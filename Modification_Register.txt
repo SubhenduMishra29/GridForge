@@ -23633,3 +23633,10 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 ### SH-06 follow-up — StatusPlugin partial-acquisition compensation (2026-12-23)
 - Corrected `StatusPlugin.bind_authoritative_state()` so project-workspace subscription ownership is recorded before calling `ProjectWorkspaceApplicationAdapter.subscribe()`. If the adapter registers the callback and then raises, the existing rollback now attempts the exact matching unsubscribe rather than leaking a live status callback.
 - Source-only correction. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains PARTIAL pending completion of the remaining consumer audit and runtime acceptance.
+
+
+### SH-07 — document-scoped SLD selection correction (2026-12-23)
+- Updated `ui/projection/selection_projection_coordinator.py` so the selection projection scope is `(project_id, activation_generation, active_presentation.document_id)`. Added `on_document_activated()` as the explicit post-activation fence; it validates the requested document against the Application-authoritative presentation and clears only SLD selection domains plus the Inspector projection when the scope changes.
+- Updated `main.py` to invoke the fence from the canonical presentation-activation bridge after `workspace_surface_host.set_sld_document(document)`. Control and Protection domains remain independent.
+- Source commits: `192feb3af6615a853cf4ba2651c02d690d47ea95` (coordinator), `f9f1abedb27e6f6976af209fa21fc983763b450b` (composition bridge). Register updates follow in the same PR branch.
+- Fetch-back/source review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL pending shared navigation, diagnostics deep links and interactive acceptance.
