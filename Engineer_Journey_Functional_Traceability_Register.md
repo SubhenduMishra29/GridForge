@@ -3567,3 +3567,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 
 [2026-12-23] SH-07 Control diagnostic navigation hardening — Control diagnostic rows now support keyboard activation through the same navigation handler as pointer/button activation. Navigation requires the originating ControlCycleResult project activation and runtime generation to remain current, with a second freshness check immediately before canonical Control-domain selection. Unstructured evaluation diagnostics remain readable and non-navigable; no prose-derived target inference is permitted. Source-only; keyboard/screen-reader and interactive acceptance remain pending.
+
+
+### SH-07 Control diagnostic navigation — resolver-backed affordance
+- The Control diagnostic Locate affordance now performs a read-only Application resolver preflight for the selected row and is enabled only for one exact resolved component in the originating project activation. Partial/missing/ambiguous results and resolver errors remain visible without a misleading active navigation control. The activation click repeats all checks before selection.
+- Source-only correction; no execution checks run. Cross-workspace and accessibility/interactive acceptance remain open.
