@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable, Mapping
 
-from ui.core.qt import QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from ui.core.qt import QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Qt
 
 
 class ElementListPanelWidget(QWidget):
@@ -15,6 +15,8 @@ class ElementListPanelWidget(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("GridForgePanel_element_list")
+        self.setAccessibleName("SLD Element List panel")
+        self.setAccessibleDescription("Searchable read-only list of active-project electrical equipment. Selecting a row synchronizes the canonical SLD selection and Inspector after exact document activation.")
         self._rows: tuple[Mapping[str, Any], ...] = ()
         self._visible_rows: tuple[Mapping[str, Any], ...] = ()
         self._selection_manager: Any | None = None
@@ -22,6 +24,9 @@ class ElementListPanelWidget(QWidget):
 
         self._search = QLineEdit(self)
         self._search.setObjectName("ElementListSearch")
+        self._search.setAccessibleName("Search SLD equipment")
+        self._search.setAccessibleDescription("Filter equipment by identity, name, type or status. Results remain read-only.")
+        self._search.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._search.setPlaceholderText("Search equipment by ID, name, type or status…")
         self._search.setClearButtonEnabled(True)
         self._search.textChanged.connect(self._apply_filter)
@@ -30,13 +35,28 @@ class ElementListPanelWidget(QWidget):
         self._empty_state.setObjectName("ElementListEmptyState")
         self._empty_state.setProperty("role", "emptyState")
         self._empty_state.setWordWrap(True)
+        self._empty_state.setAccessibleName("Element List empty state")
+        self._empty_state.setAccessibleDescription("Explains when the current equipment list is empty or no rows match the search.")
 
         self._table = QTableWidget(self)
         self._table.setObjectName("ElementListTable")
+        self._table.setAccessibleName("SLD electrical equipment table")
+        self._table.setAccessibleDescription("Read-only equipment rows with identity, name, type, nominal voltage and operating status. Use arrow keys to select a row.")
+        self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._table.setColumnCount(5)
         self._table.setHorizontalHeaderLabels(
             ("ID", "Name", "Type", "Nominal Voltage", "Status")
         )
+        for column, description in enumerate((
+            "Stable Core equipment identity.",
+            "Engineering equipment name.",
+            "Canonical equipment type.",
+            "Nominal operating voltage with the read-model unit.",
+            "Current operating status from the read model.",
+        )):
+            header = self._table.horizontalHeaderItem(column)
+            if header is not None:
+                header.setData(Qt.ItemDataRole.AccessibleDescriptionRole, description)
         self._table.setAlternatingRowColors(True)
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -47,6 +67,7 @@ class ElementListPanelWidget(QWidget):
         layout.setContentsMargins(6, 6, 6, 6)
         title = QLabel("Element List", self)
         title.setProperty("role", "panelTitle")
+        title.setAccessibleName("Element List heading")
         layout.addWidget(title)
         layout.addWidget(self._search)
         layout.addWidget(self._empty_state)
@@ -117,8 +138,21 @@ class ElementListPanelWidget(QWidget):
         try:
             self._table.setRowCount(len(filtered))
             for index, row in enumerate(filtered):
-                for column, value in enumerate(self._row_values(row)):
-                    self._table.setItem(index, column, QTableWidgetItem(value))
+                values = self._row_values(row)
+                object_id = str(row.get("id", row.get("element_id", "")))
+                document_id = str(row.get("document_id", ""))
+                project_id = str(row.get("project_id", ""))
+                generation = row.get("activation_generation")
+                for column, value in enumerate(values):
+                    item = QTableWidgetItem(value)
+                    item.setData(Qt.ItemDataRole.AccessibleTextRole, value)
+                    item.setData(
+                        Qt.ItemDataRole.AccessibleDescriptionRole,
+                        f"Equipment {object_id}; column {self._table.horizontalHeaderItem(column).text()}; "
+                        f"document {document_id}; project {project_id}; activation generation {generation}. "
+                        "Select the row to navigate to this exact equipment identity.",
+                    )
+                    self._table.setItem(index, column, item)
         finally:
             self._updating_selection = False
         self._update_empty_state()
