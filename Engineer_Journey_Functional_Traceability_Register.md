@@ -3526,3 +3526,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - **Status: PARTIAL — SOURCE.** Remaining work is shared project/document-qualified navigation for Explorer, Element List, Inspector, Control and Protection, diagnostic-to-Inspector synchronization, and interactive engineer-journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 - Corrected `SelectionProjectionCoordinator._observed_project_scope` to the exact three-part project/generation/document tuple returned by the active-scope resolver.
+
+
+### SH-07 — diagnostic domain isolation (2026-12-23)
+- The Messages/Diagnostics navigation handler now accepts resolved selections only in the SLD NODE, CONNECTION or TERMINAL domains. Control/Protection/unknown domain results fail closed and leave the existing selection unchanged.
+- Successful diagnostic navigation continues through the shared SelectionManager signal and SelectionProjectionCoordinator phase-domain record projection into the Properties Inspector; no parallel Inspector authority is introduced.
+- Source-only correction. No execution or interactive acceptance checks were run.
