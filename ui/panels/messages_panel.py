@@ -134,32 +134,35 @@ class MessagesPanelWidget(QWidget):
 
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
         target = item.data(Qt.ItemDataRole.UserRole)
-        if not isinstance(target, tuple) or len(target) not in {2, 3, 5}:
+        if not isinstance(target, tuple) or len(target) != 5:
+            self.append_message(
+                "Diagnostic target has no complete document/project provenance; navigation was rejected."
+            )
             return
-        identity, domain = target[:2]
-        document_id = target[2] if len(target) >= 3 else None
-        project_id = target[3] if len(target) == 5 else None
-        activation_generation = target[4] if len(target) == 5 else None
+        identity, domain, document_id, project_id, activation_generation = target
         manager = self._selection_manager
         locator = self._diagnostic_locator
         if manager is None or locator is None:
             return
-        # Activate the originating document through the canonical workspace
-        # adapter before resolving its SLD identity. The originating project
-        # activation is part of the target identity; a stale row cannot resolve
-        # against a replacement project that happens to reuse the same document ID.
-        if document_id is not None:
-            activate_document = self._diagnostic_document_activator
-            if (
-                activate_document is None
-                or project_id is None
-                or activation_generation is None
-                or activate_document(document_id, project_id, activation_generation) is not True
-            ):
-                self.append_message(
-                    "Diagnostic document is stale, unavailable, or belongs to another project activation."
-                )
-                return
+        # Messages diagnostics must identify one exact originating document
+        # and project activation. Never resolve a legacy/unqualified identity
+        # against whichever SLD document happens to be active now.
+        activate_document = self._diagnostic_document_activator
+        if (
+            not isinstance(document_id, str)
+            or not document_id.strip()
+            or not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+            or activate_document is None
+            or activate_document(document_id, project_id, activation_generation) is not True
+        ):
+            self.append_message(
+                "Diagnostic document is stale, unavailable, or belongs to another project activation."
+            )
+            return
         resolved = locator(identity, domain)
         if resolved is False or resolved is None:
             self.append_message(
