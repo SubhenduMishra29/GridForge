@@ -3494,3 +3494,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `MessagesPanelWidget` preserves backward-compatible two-field targets while supporting document-qualified targets and a separate canonical document-activation callback.
 - `main.py` checks the target document against the active project's registered SLD documents, activates the SLD workspace and invokes `ProjectWorkspaceApplicationAdapter.activate_document()` before the existing focus resolver and SelectionManager are called.
 - Missing, foreign-project, removed or transition-blocked documents fail closed. This is source integration only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL for shared navigation, keyboard activation, Inspector integration and acceptance.
+
+
+### SH-07 — keyboard activation of document-qualified diagnostics (2026-12-23)
+- `MessagesPanelWidget` connects the QListWidget item-activation signal to the same handler used by pointer selection. The diagnostic list has an accessible name, descriptive activation guidance and explicit strong keyboard focus.
+- Keyboard activation uses the existing document activator, SLD locator and SelectionManager flow. No separate keyboard selection path is created.
+- Source-only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run; keyboard-only and screen-reader acceptance remain pending.
