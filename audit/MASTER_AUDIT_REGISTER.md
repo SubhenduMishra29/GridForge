@@ -2066,3 +2066,12 @@ The current #1696 integration head after these contributions is tracked by the P
 **Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending subscription-owner audit, stale-selection invalidation, project-scoped service disposal and lifecycle acceptance.
 
 **Identifier allocation:** GF-MASTER-0126 through GF-MASTER-0131 remain reserved for the pending Panda #1972/#1973 reconciliation; this canonical correction is recorded as GF-MASTER-0132 to avoid identifier collision.
+
+
+## 2026-12-23 — GF-MASTER-0133: composition-owned timer lifecycle
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static source review found that the DraftNetwork commit polling timer was parented to the window but not registered with composition cleanup, while delayed workspace projection retries used `QTimer.singleShot` and therefore had no cancellable owner during project transitions or shell replacement.
+
+**Correction:** added `OwnedTimerRegistry`, which attempts every owned timer stop and retains failed stops for cleanup-queue retry. The DraftNetwork commit polling timer is registered. Workspace projection retries now use window-parented single-shot `QTimer` instances registered with shell-wide and transition-scoped timer owners; a newer committed workspace transition cancels obsolete retry timers, and shell cleanup stops remaining timers. Generation fencing remains as a second stale-callback guard. Cleanup queues now support stop-on-first-failure and retain all unattempted dependent operations for retry.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending complete subscription ownership, stale-selection invalidation, project-scoped service disposal and lifecycle acceptance.
