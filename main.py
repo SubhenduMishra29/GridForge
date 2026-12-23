@@ -496,7 +496,10 @@ def _build_application_impl(
     def _select_library_project_object(object_id: str) -> None:
         """Resolve Library project identity into the canonical SLD Properties selection."""
         _activate_workspace(SLD_WORKSPACE_ID, "sld")
-        canvas_composition.selection_manager.select_single(object_id)
+        canvas_composition.selection_manager.select_single(
+            object_id,
+            domain=canvas_composition.selection_manager.NODE,
+        )
         engineering_context.update(selected_ids=(object_id,))
 
     def _activate_library_tool(tool_id: str, cancel_active_creation: bool) -> object:
@@ -2702,7 +2705,7 @@ def _build_application_impl(
         engineering_context.update(selected_ids=selected_sld_ids)
         workspace_surface_host.refresh_selection_context(selected_sld_ids)
 
-    canvas_composition.selection_manager.selection_changed.connect(_on_selection_changed)
+    canvas_composition.selection_manager.selection_state_changed.connect(_on_selection_changed)
 
     def _on_controller_tool_changed(current: object, previous: object) -> None:
         # This Controller owns SLD tool state. Do not let a hidden SLD tool
