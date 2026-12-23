@@ -2018,6 +2018,10 @@ class ProtectionWorkspace(QWidget):
                 ) from exc
             raise
 
+    def bind_diagnostic_navigation_router(self, router: Any) -> None:
+        """Route Protection diagnostic activation through the shared shell boundary."""
+        self._diagnostics.bind_diagnostic_navigation_router(router)
+
     @property
     def selection_manager(self) -> SelectionManager:
         return self._selection_manager
