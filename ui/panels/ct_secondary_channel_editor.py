@@ -65,15 +65,24 @@ class CTSecondaryChannelEditor(QGroupBox):
 
         self._channel_selector = QComboBox(self)
         self._channel_selector.setObjectName("CTSecondaryChannelSelector")
+        self._channel_selector.setAccessibleName("Existing measurement channel")
+        self._channel_selector.setAccessibleDescription("Select an existing CT/PT/CVT secondary measurement channel to inspect or update.")
+        self._channel_selector.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._channel_selector.currentIndexChanged.connect(self._load_selected_channel)
 
         self._channel_id = QLineEdit(self)
         self._channel_id.setObjectName("CTSecondaryChannelId")
         self._channel_id.setPlaceholderText("Unique channel identity")
+        self._channel_id.setAccessibleName("Measurement channel ID")
+        self._channel_id.setAccessibleDescription("Unique persistent identity for the measurement channel.")
+        self._channel_id.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self._name = QLineEdit(self)
         self._name.setObjectName("CTSecondaryChannelName")
         self._name.setPlaceholderText("Optional engineer-facing name")
+        self._name.setAccessibleName("Measurement channel name")
+        self._name.setAccessibleDescription("Optional engineer-facing display name for this channel.")
+        self._name.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self._terminal = QComboBox(self)
         self._terminal.setObjectName("CTSecondaryTerminal")
@@ -86,6 +95,9 @@ class CTSecondaryChannelEditor(QGroupBox):
             self._terminal.addItem(label, role)
 
         self._phase = QComboBox(self)
+        self._terminal.setAccessibleName("Physical instrument secondary terminal")
+        self._terminal.setAccessibleDescription("Select the exact CT, PT or CVT physical secondary terminal represented by this channel.")
+        self._terminal.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._phase.setObjectName("CTSecondaryChannelPhase")
         for phase in ("A", "B", "C", "N", "AB", "BC", "CA", "THREE_PHASE", "POSITIVE_SEQUENCE", "NEGATIVE_SEQUENCE", "ZERO_SEQUENCE"):
             self._phase.addItem(phase, phase)
@@ -94,16 +106,28 @@ class CTSecondaryChannelEditor(QGroupBox):
         self._scale = self._number("CTSecondaryScale", 1.0, 0.000001, 100000000.0, 9)
         self._polarity = QComboBox(self)
         self._polarity.setObjectName("CTSecondaryPolarity")
+        self._phase.setAccessibleName("Measurement phase or sequence")
+        self._phase.setAccessibleDescription("Select the phase, phase pair, neutral or sequence represented by this measurement channel.")
+        self._phase.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._polarity.setAccessibleName("Secondary channel polarity")
+        self._polarity.setAccessibleDescription("Choose normal or reversed instrument secondary polarity.")
+        self._polarity.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._polarity.addItem("+1.0 — normal", 1.0)
         self._polarity.addItem("-1.0 — reversed", -1.0)
 
         self._producer = QLineEdit(self)
         self._producer.setObjectName("CTSecondaryProducerId")
         self._producer.setPlaceholderText("Exact trusted producer identity")
+        self._producer.setAccessibleName("Trusted measurement producer identity")
+        self._producer.setAccessibleDescription("Exact producer identity accepted by the Application measurement trust boundary.")
+        self._producer.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self._timestamp_domain = QLineEdit(self)
         self._timestamp_domain.setObjectName("CTSecondaryTimestampDomain")
         self._timestamp_domain.setPlaceholderText("Must match trusted Application clock domain")
+        self._timestamp_domain.setAccessibleName("Measurement timestamp domain")
+        self._timestamp_domain.setAccessibleDescription("Timestamp clock domain; it must match the trusted Application clock domain.")
+        self._timestamp_domain.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self._stale_after = self._number("CTSecondaryStaleAfter", 2.0, 0.001, 86400.0, 3)
 
@@ -120,6 +144,9 @@ class CTSecondaryChannelEditor(QGroupBox):
         self._unit.addItem("A", "A")
         self._unit.addItem("V", "V")
         self._unit.addItem("kV", "kV")
+        self._unit.setAccessibleName("Measurement engineering unit")
+        self._unit.setAccessibleDescription("Engineering unit used for the secondary measurement values.")
+        self._unit.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         form.addRow("Engineering unit", self._unit)
         form.addRow("Nominal secondary value", self._nominal)
         form.addRow("Channel scale", self._scale)
@@ -134,6 +161,12 @@ class CTSecondaryChannelEditor(QGroupBox):
         )
         self._status.setObjectName("CTSecondaryChannelStatus")
         self._status.setWordWrap(True)
+        self.setAccessibleName("Instrument secondary measurement channel editor")
+        self.setAccessibleDescription("Create, inspect, update and delete project-scoped CT/PT/CVT secondary measurement channels.")
+        self._signal_unit.setAccessibleName("Measurement signal type and unit")
+        self._signal_unit.setAccessibleDescription("Displays the measurement quantity and current engineering unit.")
+        self._status.setAccessibleName("Measurement channel editor status")
+        self._status.setAccessibleDescription("Reports channel validation, lifecycle and Application command outcomes.")
 
         self._new_button = QPushButton("New Channel", self)
         self._new_button.setObjectName("NewCTSecondaryChannel")
@@ -143,6 +176,15 @@ class CTSecondaryChannelEditor(QGroupBox):
         self._update_button.setObjectName("UpdateCTSecondaryChannel")
         self._delete_button = QPushButton("Delete Selected", self)
         self._delete_button.setObjectName("DeleteCTSecondaryChannel")
+        for button, name, description in (
+            (self._new_button, "New measurement channel", "Clear the staged fields to author a new secondary channel."),
+            (self._create_button, "Create measurement channel", "Create the staged channel through the Application command boundary."),
+            (self._update_button, "Update selected measurement channel", "Update the selected channel through the Application command boundary."),
+            (self._delete_button, "Delete selected measurement channel", "Delete the selected channel through the Application command boundary."),
+        ):
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(description)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         actions = QHBoxLayout()
         actions.addWidget(self._new_button)
         actions.addWidget(self._create_button)
@@ -174,6 +216,11 @@ class CTSecondaryChannelEditor(QGroupBox):
         control.setRange(minimum, maximum)
         control.setDecimals(decimals)
         control.setValue(default)
+        control.setAccessibleName(object_name.replace("CTSecondary", "").replace("_", " ").title())
+        control.setAccessibleDescription(
+            f"Engineering numeric setting {object_name}; permitted range {minimum} to {maximum}."
+        )
+        control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         return control
 
     def bind_application(self, application: Any) -> None:
