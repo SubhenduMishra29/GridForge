@@ -23435,3 +23435,6 @@ Parents: feature head fca94de04a2db0aad5f2010ac6849c7df1717219; main head a700b8
 [2026-12-23 — LIB-05B catalog identity/navigation correction]
 - Renamed the final catalog column to Source Record ID because live StudyResult exposes the Study Case/result key, not a distinct run ID; archived results use the unique archive record ID. No synthetic live execution identifier is created.
 - Double-click navigation now resets destination-page presentation filters and clears previous live multi-selection before opening the exact catalog identity. This keeps ineligible/stale results reachable from the unified catalog even when separate Results/Archive filters previously hid them.
+
+[2026-12-23 — LIB-05B source contribution disposition]
+- Selectively ported Madhuri PR #1945 (`madhuri/lib-05b-reports-20261223`) onto the current #1696 head rather than merging its stale fork branch. The fork PR targets an older base SHA and is currently non-mergeable. The unified Execution Catalog, canonical Reports navigation focus, active-project fencing, filters and Application-backed single-record export are being integrated on the canonical branch with source-identity and filter-reveal corrections. The contributor PR remains open; no issue/PR closure is claimed.
