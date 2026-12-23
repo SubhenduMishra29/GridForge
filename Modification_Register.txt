@@ -23567,3 +23567,12 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - Reports navigation and view.reports action focus the catalog inside the canonical Study editor. Catalog selection revalidates active project identity; live records require current activation generation, archived records retain historical generation but must belong to the active project. Double-click/Enter clears destination filters and opens the exact source record; export routes through existing Application-backed JSON/CSV handler.
 - Catalog controls expose accessible names/descriptions and keyboard activation. REP-01/03/04 remain PARTIAL — SOURCE pending full report generation, discipline coverage, export reproducibility and GUI acceptance.
 - Original Madhuri PR #1945 remains open/Draft and non-mergeable on its stale base. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. PR #1696 remains Open/Draft; no merge to main.
+
+
+### SH-06 follow-up — residual direct-consumer acquisition/teardown hardening (2026-12-23)
+- Completed a second direct-subscriber pass after the shared ingress and Library closeout.
+- PT/CVT secondary circuit panel now retains the exact event bus and attempted (event_type, callback) ownership before each subscription; partial acquisition is compensated, failed unsubscriptions are retained and retried independently, and queued/direct deliveries are ignored once disposal begins. unbind_application() now releases the complete subscription set.
+- CT secondary-channel editor now retains the exact event bus/callback before acquisition and compensates a subscribe operation that registers and then raises; failed release retains ownership for a later unbind_application() retry.
+- Shared UIUpdateBoundary now compensates BaseException-class subscription failures and preserves acquisition plus cleanup causes in a BaseExceptionGroup.
+- Motor telemetry dashboard subscription rollback now preserves BaseException-class failures without prematurely marking the dashboard disposed, leaving its exact subscription available to the existing owner disposal path.
+- Updated source only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 remains SOURCE-RECONCILED — VERIFICATION REQUIRED.
