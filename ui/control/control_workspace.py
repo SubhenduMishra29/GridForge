@@ -878,16 +878,34 @@ class ControlWorkspace(QWidget):
         item = self._diagnostic_list.currentItem()
         index = self._diagnostic_list.row(item) if item is not None else -1
         record = self._diagnostic_records[index] if 0 <= index < len(self._diagnostic_records) else None
-        has_identity = record is not None and any((
-            getattr(record, "control_id", None),
-            getattr(record, "component_id", None),
-            getattr(record, "interlock_id", None),
+        cycle = self._last_cycle_result
+        identity = (
+            str(getattr(record, "control_id", None) or "").strip() or None,
+            str(getattr(record, "component_id", None) or "").strip() or None,
+            str(getattr(record, "interlock_id", None) or "").strip() or None,
             tuple(getattr(record, "input_names", ()) or ()),
             tuple(getattr(record, "source_identities", ()) or ()),
-        ))
-        self._locate_diagnostic_button.setEnabled(
-            bool(has_identity and self._diagnostic_cycle_is_current(self._last_cycle_result))
-        )
+        ) if record is not None else (None, None, None, (), ())
+        has_identity = any(identity)
+        navigable = False
+        if has_identity and self._diagnostic_cycle_is_current(cycle):
+            try:
+                resolution = self._application.resolve_control_diagnostic_navigation(
+                    control_id=identity[0],
+                    component_id=identity[1],
+                    interlock_id=identity[2],
+                    input_names=identity[3],
+                    source_identities=identity[4],
+                )
+                navigable = bool(
+                    resolution.status == "resolved"
+                    and len(resolution.component_ids) == 1
+                    and resolution.project_id == cycle.project_id
+                    and resolution.activation_generation == cycle.activation_generation
+                )
+            except (ApplicationError, RuntimeError, TypeError, ValueError, AttributeError):
+                navigable = False
+        self._locate_diagnostic_button.setEnabled(navigable)
 
     def _locate_selected_diagnostic(self) -> None:
         item = self._diagnostic_list.currentItem()
