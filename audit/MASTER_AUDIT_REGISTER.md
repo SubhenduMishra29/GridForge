@@ -2057,6 +2057,16 @@ The current #1696 integration head after these contributions is tracked by the P
 
 
 
+## 2026-12-23 — GF-MASTER-0132: dependency-ordered shell shutdown
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Static source review found that the composition cleanup queue disposed UI update delivery, subscriptions and Control/Protection workspace services before calling `UILifecycle.close()`. The queue also scheduled `WorkspaceController.close()` separately even though the lifecycle already owns it as its workspace-teardown callback. A failed document-close or workspace-teardown stage could therefore be followed by disposal of dependencies needed for a later retry, and the workspace close could be invoked twice.
+
+**Correction:** `UILifecycle.close()` now executes before the remaining normal-shutdown cleanup queue. Startup-failure cleanup likewise attempts the lifecycle first and returns immediately on failure, retaining all later resources for retry. The lifecycle performs document close, workspace teardown and presentation cleanup in strict dependency order; a failed stage raises immediately and remains retryable. Duplicate `WorkspaceController.close()` queue entries were removed from both lifecycle-owned paths. Only after lifecycle completion does the shell dispose event delivery, observers, remaining workspace resources, plugins and Application services.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. SH-12 remains PARTIAL pending subscription-owner audit, stale-selection invalidation, project-scoped service disposal and lifecycle acceptance.
+
+**Identifier allocation:** GF-MASTER-0126 through GF-MASTER-0129 are assigned to the SH-06 reconciliation in PR #1972; GF-MASTER-0130 and GF-MASTER-0131 remain reserved for distinct SH-12 timer/lifecycle work. GF-MASTER-0132 remains the canonical dependency-ordered shell-shutdown finding.
+
 ## 2026-12-23 — Panda #1970 lifecycle register reconciliation
 
 Panda #1970 was prepared from root `main`, where its proposed GF-MASTER-0123 through GF-MASTER-0126 identifiers were available. The current #1696 integration branch has different established ownership for GF-MASTER-0123 (Control diagnostic navigation), GF-MASTER-0124 (CTL-11 cancellation architecture), and GF-MASTER-0125 (inactive SLD presentation replacement). Those identifiers are retained unchanged.
@@ -2068,6 +2078,6 @@ The four source corrections from Panda #1970 were independently confirmed alread
 - **GF-MASTER-0128 — CORRECTED — VERIFICATION DEFERRED:** WorkspaceRealizer clears layout/workspace/focus identity in a finally block when editor-host teardown fails. Regression source exists; tests not run.
 - **GF-MASTER-0129 — CORRECTED — VERIFICATION DEFERRED:** EngineeringEditorHost prepares the candidate editor before releasing the outgoing editor; teardown failure invalidates host identity. Regression source exists; tests not run.
 
-**Register integrity (2026-12-23):** the CSV contains **138 textual GF-MASTER identifier occurrences and 129 unique identifiers**. Seven inherited identifiers have repeated occurrences: GF-MASTER-0016 (3), GF-MASTER-0040 (3), GF-MASTER-0042 (2), GF-MASTER-0073 (2), GF-MASTER-0091 (2), GF-MASTER-0099 (2), and GF-MASTER-0094 (2). These are pre-existing repetitions, not newly allocated IDs. The Master ID column retains its unique record identities; **GF-MASTER-0122 is present and unchanged**. Highest allocated ID: GF-MASTER-0129. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
+**Register integrity (2026-12-23):** the CSV contains **141 textual GF-MASTER identifier occurrences and 131 unique identifiers**. Seven inherited identifiers have repeated occurrences: GF-MASTER-0016 (3), GF-MASTER-0040 (3), GF-MASTER-0042 (2), GF-MASTER-0073 (2), GF-MASTER-0091 (2), GF-MASTER-0099 (2), and GF-MASTER-0094 (2), and GF-MASTER-0126 (2). These are repeated references, not newly allocated IDs. The Master ID column contains 130 unique row IDs; **GF-MASTER-0122 is present and unchanged**. Highest allocated ID: GF-MASTER-0132. Original Panda #1970 identifiers are recorded as superseded aliases in the new rows; canonical historical IDs are not reassigned.
 
 **Verification boundary:** current #1696 source presence was confirmed by static fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-06 acceptance remains deferred.

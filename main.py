@@ -165,6 +165,16 @@ def _run_cleanup_queue(
 
 
 def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, BaseException]]:
+    ui_lifecycle = resources.get("ui_lifecycle")
+    workspace_controller = resources.get("workspace_controller")
+    if isinstance(ui_lifecycle, UILifecycle):
+        # Preserve document/workspace dependencies when an ordered lifecycle
+        # stage fails. The caller retains resources and retries this function.
+        try:
+            ui_lifecycle.close()
+        except BaseException as exc:
+            return [("UILifecycle.close", exc)]
+
     operations: list[tuple[str, Cleanup]] = []
     ui_update_boundary = resources.get("ui_update_boundary")
     if isinstance(ui_update_boundary, UIUpdateBoundary):
@@ -178,13 +188,7 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         if isinstance(workspace, workspace_type):
             operations.append((f"{key}.dispose", workspace.dispose))
 
-    ui_lifecycle = resources.get("ui_lifecycle")
-    workspace_controller = resources.get("workspace_controller")
-    if isinstance(ui_lifecycle, UILifecycle):
-        operations.append(("UILifecycle.close", ui_lifecycle.close))
-        if not ui_lifecycle.closed and isinstance(workspace_controller, WorkspaceController):
-            operations.append(("WorkspaceController.close", workspace_controller.close))
-    else:
+    if not isinstance(ui_lifecycle, UILifecycle):
         adapter = resources.get("project_workspace_adapter")
         if isinstance(adapter, ProjectWorkspaceApplicationAdapter):
             operations.append(("ProjectWorkspaceApplicationAdapter.close_project", adapter.close_project))
@@ -251,6 +255,14 @@ def _shutdown_components(
     cleanup_state: dict[str, object] | None = None,
 ) -> None:
     owner = cleanup_state if cleanup_state is not None else {}
+
+    # UILifecycle owns document close, workspace teardown and editor cleanup.
+    # Complete that dependency-ordered sequence before disposing observers or
+    # workspace services that a failed lifecycle stage may need on retry.
+    # Do not enqueue WorkspaceController.close separately: it is already the
+    # UILifecycle workspace_teardown callback.
+    ui_lifecycle.close()
+
     operations: list[tuple[str, Cleanup]] = [
         ("UIUpdateBoundary.dispose", ui_update_boundary.dispose),
     ]
@@ -259,9 +271,6 @@ def _shutdown_components(
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
         operations.append(("ProtectionWorkspace.dispose", protection_workspace.dispose))
-    operations.append(("UILifecycle.close", ui_lifecycle.close))
-    if not ui_lifecycle.closed:
-        operations.append(("WorkspaceController.close", workspace_controller.close))
     if sld_controller is not None:
         operations.append(("SLDController.dispose", sld_controller.dispose))
     if motor_dynamics_dashboard is not None:

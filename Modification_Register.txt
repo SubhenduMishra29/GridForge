@@ -23850,3 +23850,5 @@ Canonical ID ownership:
 
 Source and regression files were already present on the #1696 integration head and are not duplicated here. Registers were reconciled on a branch based on the exact #1696 head. Tests, imports, compilation, CI, startup, Qt runtime and GUI checks were not executed. SH-06 acceptance remains deferred.
 ======================================================================
+
+[2026-12-23] Canonical SH-12 shell shutdown correction — GF-MASTER-0132: latest #1696 source now performs dependency-ordered UILifecycle.close() before remaining shell cleanup and removes duplicate WorkspaceController.close queue entries. Panda #1972 assigns GF-MASTER-0126 through GF-MASTER-0129 to distinct SH-06 lifecycle findings; GF-MASTER-0130/0131 remain reserved for timer/lifecycle work. Source fetch-back only; tests and runtime acceptance deferred.
