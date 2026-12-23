@@ -116,20 +116,41 @@ class MessagesPanelWidget(QWidget):
             selection_identity, selection_domain = identity, domain
         manager.select_single(selection_identity, domain=selection_domain)
 
+    @staticmethod
+    def _severity_for_message(message: str) -> str:
+        """Expose normalized severity as item data for filtering/accessibility clients."""
+        text = str(message).lstrip()
+        candidate = text.split(None, 1)[0].upper() if text else ""
+        if candidate in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+            return candidate
+        parts = text.split(" | ", 2)
+        if len(parts) == 3 and parts[1].strip().upper() in {
+            "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
+        }:
+            return parts[1].strip().upper()
+        return "INFO"
+
     def _render(self) -> None:
         self._list.clear()
         for index, message in enumerate(self._validation):
             item = QListWidgetItem(message)
+            item.setData(Qt.ItemDataRole.UserRole + 1, self._severity_for_message(message))
+            item.setData(Qt.ItemDataRole.UserRole + 2, "validation")
             target = self._validation_targets.get(index)
             if target is not None:
                 item.setData(Qt.ItemDataRole.UserRole, target)
                 item.setToolTip("Select and focus the affected SLD object.")
             self._list.addItem(item)
-        if self._events:
-            self._list.addItems(self._events)
+        for message in self._events:
+            item = QListWidgetItem(message)
+            item.setData(Qt.ItemDataRole.UserRole + 1, self._severity_for_message(message))
+            item.setData(Qt.ItemDataRole.UserRole + 2, "event")
+            self._list.addItem(item)
         for message, identity, domain in self._targeted_diagnostics:
             item = QListWidgetItem(message)
             item.setData(Qt.ItemDataRole.UserRole, (identity, domain))
+            item.setData(Qt.ItemDataRole.UserRole + 1, "WARNING")
+            item.setData(Qt.ItemDataRole.UserRole + 2, "targeted_diagnostic")
             item.setToolTip("Select and focus the affected SLD object.")
             self._list.addItem(item)
 
