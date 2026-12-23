@@ -722,10 +722,122 @@ def build_sld_document_report(
     )
 
 
+def build_study_result_report(
+    *,
+    record: Any,
+    source: str,
+    export_payload: Mapping[str, Any],
+) -> EngineeringReportDocument:
+    """Wrap an existing lossless Study export without rerunning or recalculating it."""
+    if source not in {"live", "archive"}:
+        raise ValueError("source must be 'live' or 'archive'.")
+    if not isinstance(export_payload, Mapping):
+        raise TypeError("export_payload must be a mapping.")
+    source_revision = getattr(record, "source_revision", None)
+    if not isinstance(source_revision, ProjectRevision):
+        raise ValueError("Study report requires the exact result source ProjectRevision.")
+    project_id = getattr(record, "project_id", None)
+    activation_generation = getattr(record, "activation_generation", None)
+    study_id = getattr(record, "study_id", None)
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise ValueError("Study report requires a project identity.")
+    if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+        raise ValueError("Study report requires a positive activation generation.")
+    if study_id is None:
+        raise ValueError("Study report requires a Study Case identity.")
+    record_id = getattr(record, "record_id", None) if source == "archive" else None
+    if source == "archive" and record_id is None:
+        raise ValueError("Archived Study report requires an archive record identity.")
+
+    current = bool(getattr(record, "current", False)) if source == "live" else None
+    evidence_eligible = bool(getattr(record, "evidence_eligible", False))
+    eligibility_reasons = tuple(getattr(record, "eligibility_reasons", ()) or ())
+    archive_integrity_status = (
+        str(getattr(record, "integrity_status", "unverified"))
+        if source == "archive"
+        else "not_applicable"
+    )
+    archive_integrity_message = (
+        str(getattr(record, "integrity_message", ""))
+        if source == "archive"
+        else "Live Study result; archive integrity is not applicable."
+    )
+
+    summary = {
+        "source": source,
+        "record_id": None if record_id is None else str(record_id),
+        "study_id": str(study_id),
+        "project_id": project_id,
+        "activation_generation": activation_generation,
+        "study_type": str(getattr(record, "study_type", "")),
+        "status": str(getattr(record, "status", "")),
+        "message": str(getattr(record, "message", "")),
+        "freshness": ("CURRENT" if current else "STALE") if source == "live" else "ARCHIVED",
+        "evidence_eligible": evidence_eligible,
+        "eligibility_reasons": eligibility_reasons,
+        "draft_document_id": getattr(record, "draft_document_id", None),
+        "draft_snapshot_id": getattr(record, "draft_snapshot_id", None),
+        "draft_revision": getattr(record, "draft_revision", None),
+        "case_revision": getattr(record, "case_revision", None),
+        "case_fingerprint": getattr(record, "case_fingerprint", None),
+        "saved_at": getattr(record, "saved_at", None),
+        "archive_integrity_status": archive_integrity_status,
+        "archive_integrity_message": archive_integrity_message,
+    }
+    source_identity = (
+        f"study-{source}:{project_id}:{activation_generation}:"
+        f"{record_id if record_id is not None else study_id}:"
+        f"{source_revision.model_revision}:{source_revision.topology_revision}:"
+        f"{source_revision.presentation_revision}"
+    )
+    return EngineeringReportDocument(
+        discipline="studies",
+        title=f"{summary['study_type'] or 'Study'} result report",
+        project_id=project_id,
+        activation_generation=activation_generation,
+        source_identity=source_identity,
+        source_revision=source_revision,
+        sections=(
+            ReportSection(
+                section_id="execution_summary",
+                title="Study execution identity and provenance",
+                status="available",
+                records=(summary,),
+            ),
+            ReportSection(
+                section_id="eligibility",
+                title="Engineering evidence eligibility",
+                status="available",
+                records=({
+                    "eligible": evidence_eligible,
+                    "reasons": eligibility_reasons,
+                    "freshness": summary["freshness"],
+                },),
+            ),
+            ReportSection(
+                section_id="result_payload",
+                title="Canonical lossless Study result payload",
+                status="available",
+                records=({"export_schema": export_payload.get("schema"), "payload": export_payload},),
+            ),
+            ReportSection(
+                section_id="archive_integrity",
+                title="Study archive integrity",
+                status="available",
+                records=({
+                    "status": archive_integrity_status,
+                    "message": archive_integrity_message,
+                },),
+            ),
+        ),
+    )
+
+
 __all__ = [
     "ReportSection",
     "EngineeringReportDocument",
     "build_control_cycle_report",
     "build_protection_cycle_report",
     "build_sld_document_report",
+    "build_study_result_report",
 ]
