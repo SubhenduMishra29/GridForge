@@ -3577,3 +3577,15 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-07 Messages diagnostic provenance gate
 - Messages diagnostics now require complete document/project/activation provenance before document activation and object resolution. Legacy unqualified targets are retained for visibility but cannot navigate against the currently active document by accident. The SLD-only selection-domain allowlist remains authoritative; no cross-discipline selection writes were introduced.
 - Cross-workspace navigation and acceptance remain open. Source-only correction; no execution checks run.
+
+## SH-07 — shared diagnostic routing and cross-workspace journeys (2026-12-23)
+
+| Journey / capability | Source implementation | Current disposition | Acceptance evidence still required |
+|---|---|---|---|
+| Messages → SLD diagnostic | Exact document/project/activation target; shared router activates SLD; canonical document activator and SLD-only locator/selection allowlist | SOURCE WIRED | Navigate from a non-active SLD document; confirm exact object/Inspector focus; reject stale, foreign and removed document targets |
+| Messages → Control diagnostic | Control diagnostic mirrors retain exact cycle record, project activation and Control runtime generation; owning resolver revalidates unique component and Inspector mapping | SOURCE WIRED | Navigate from Messages and Control list; verify stale cycle/runtime and ambiguous component targets remain non-navigable |
+| Messages → Protection diagnostic | Structured relay, dependency and durable-outcome targets; current registry/configuration/audit-cycle evidence is re-read before canonical Protection selection | SOURCE WIRED | Navigate dependency changes and cycle outcomes; verify changed diagnostic text, configuration mapping, relay removal and stale activation fail closed |
+| Shared route boundary | `DiagnosticNavigationRouter` owns workspace activation plus before/after project ID and activation-generation checks; discipline-specific resolvers remain authoritative | SOURCE COMPLETE | Exercise SLD ↔ Control ↔ Protection ↔ Messages without selection-domain leakage or workspace/document confusion |
+| Keyboard and assistive technology | Strong focus, accessible names/descriptions, and shared item-activation handlers for Messages, Control and Protection diagnostics | SOURCE WIRED | Complete keyboard-only traversal, focus restoration, Enter activation and screen-reader announcement checks on supported Qt platforms |
+
+**SH-07 status: SOURCE COMPLETE — ACCEPTANCE DEFERRED.** The shared route boundary and diagnostic mirrors are implemented and fetched back. The interactive engineer journeys, keyboard-only acceptance and screen-reader acceptance have not been executed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
