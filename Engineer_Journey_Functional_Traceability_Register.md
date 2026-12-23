@@ -3458,3 +3458,5 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 ### SH-06 — Control projection disposal fencing (2026-12-23)
 - `ControlUpdateCoordinator` now has an explicit disposed state: late `refresh()` and `refresh_current()` calls are ignored, disposal is idempotent, and the coordinator releases both its canvas and Application references. This prevents post-disposal workspace callbacks from reaching a released Control canvas.
+
+- Projection teardown now isolates `BaseException` failures as well as ordinary exceptions, continues attempting sibling projection owners, and raises a `BaseExceptionGroup` containing the failed owners; successfully disposed projections are removed immediately, leaving only failed owners for retry.
