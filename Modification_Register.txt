@@ -23650,3 +23650,10 @@ Merge commit / current #1696 head: 0f3fa8a189cda81e84e4361bda380c8fa074eef1
 - `ValidationProjection` now observes project ID, activation generation and active presentation document ID. It refuses to create a clickable SLD target unless the diagnostic carries the exact active document ID; legacy/unqualified, inactive-document and ambiguous node diagnostics remain visible without navigation.
 - `main.py` refreshes both engineering and Library validation projections after the workspace adapter commits a document transition, ensuring old target sets are discarded and current-document targets are rebuilt from Application validation.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Cross-document jump-to-document and interactive/keyboard acceptance remain open; SH-07 remains PARTIAL.
+
+
+### SH-07 — cross-document diagnostic activation (2026-12-23)
+- `ui/projection/validation_projection.py` retains the originating `document_id` on navigable SLD diagnostic targets from inactive documents in the active project's validation result. Missing document provenance remains non-navigable.
+- `ui/panels/messages_panel.py` supports document-qualified validation targets and invokes a separately bound document activator before resolving the SLD target; existing two-field target behavior remains compatible.
+- `main.py` validates same-project registered SLD document identity, activates the SLD workspace, and uses `ProjectWorkspaceApplicationAdapter.activate_document()` before the canonical SLD focus resolver and SelectionManager.
+- Removed/foreign documents and blocked transitions fail closed. Fetch-back/source review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-07 remains PARTIAL pending shared cross-workspace navigation, keyboard activation and diagnostic-to-Inspector acceptance.
