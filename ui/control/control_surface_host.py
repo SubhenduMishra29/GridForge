@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import tempfile
 from typing import Any
+from uuid import UUID
 
 from ui.core.qt import QFileDialog, QMessageBox, QWidget, QVBoxLayout, Signal
 from ui.core.action_router import UIActionRouter
@@ -186,6 +187,8 @@ class ControlSurfaceHost(QWidget):
         study_surface.set_engineering_report_handlers(
             self._export_engineering_report_document,
             self._export_engineering_report_package,
+            self._generate_current_sld_report,
+            self._generate_selected_study_report,
         )
         if study_runtime is not None:
             study_runtime.bind_reports_view(study_surface)
@@ -293,6 +296,58 @@ class ControlSurfaceHost(QWidget):
             self, "Study Result Export",
             f"Study export saved to {destination}",
         )
+
+    def publish_engineering_report_document(self, document: object) -> object:
+        """Publish a Control/Protection/other discipline report into the Reports catalog."""
+        publisher = getattr(self._application, "publish_engineering_report_document", None)
+        if not callable(publisher):
+            raise RuntimeError("Application engineering report catalog is not configured.")
+        published = publisher(document)
+        if self._study_reports_view is not None:
+            self._study_reports_view.refresh()
+        return published
+
+    def _generate_current_sld_report(self) -> None:
+        builder = getattr(self._application, "build_sld_report", None)
+        if not callable(builder):
+            QMessageBox.information(
+                self, "SLD Report", "Application SLD report generation is not configured."
+            )
+            return
+        try:
+            builder()
+        except Exception as exc:
+            QMessageBox.critical(self, "SLD Report Generation Failed", str(exc))
+            return
+        if self._study_reports_view is not None:
+            self._study_reports_view.refresh()
+
+    def _generate_selected_study_report(
+        self, execution_ref: tuple[str, str]
+    ) -> None:
+        if (
+            not isinstance(execution_ref, tuple)
+            or len(execution_ref) != 2
+            or execution_ref[0] not in {"live", "archive"}
+            or not isinstance(execution_ref[1], str)
+        ):
+            QMessageBox.information(
+                self, "Study Report", "Select one valid live or archived Study execution."
+            )
+            return
+        builder = getattr(self._application, "build_study_report", None)
+        if not callable(builder):
+            QMessageBox.information(
+                self, "Study Report", "Application Study report generation is not configured."
+            )
+            return
+        try:
+            builder(UUID(execution_ref[1]), source=execution_ref[0])
+        except Exception as exc:
+            QMessageBox.critical(self, "Study Report Generation Failed", str(exc))
+            return
+        if self._study_reports_view is not None:
+            self._study_reports_view.refresh()
 
     def _save_engineering_report_payload(
         self, payload: str, *, title: str, default_filename: str
