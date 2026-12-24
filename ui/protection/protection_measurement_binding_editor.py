@@ -156,13 +156,21 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         )
         self._commission_polarity = QComboBox(self)
         self._commission_polarity.setAccessibleName("Commissioning polarity convention")
+        self._commission_polarity.setAccessibleDescription(
+            "Select the documented CT/PT/CVT polarity convention used by the commissioned channel."
+        )
         self._commission_polarity.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._commission_polarity.setObjectName("ProtectionCommissioningPolarity")
         self._commission_revision = QLineEdit(self)
         self._commission_revision.setAccessibleName("Commissioning revision reference")
         self._commission_revision.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._commission_revision.setObjectName("ProtectionCommissioningRevision")
         self._commission_revision.setPlaceholderText("Approved commissioning revision / record reference")
         self._commission_ratio = QLabel("Select a persisted binding.", self)
+        self._commission_ratio.setAccessibleName("Selected binding commissioning ratio")
+        self._commission_ratio.setAccessibleDescription(
+            "Read-only ratio evidence associated with the selected persisted measurement binding."
+        )
         self._commission_status = QLabel("Select a terminal or Bus attachment binding to commission.", self)
         self._commission_status.setWordWrap(True)
         self._commission_status.setAccessibleName("Instrument commissioning status")
