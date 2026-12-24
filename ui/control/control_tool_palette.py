@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ui.styling import resolve_style_tokens
 from ui.core.qt import QVBoxLayout, QPushButton, QLabel, QWidget
 from ui.tools.tool_definition import ToolDefinition
 from core.control.component_capabilities import CONTROL_COMPONENT_CAPABILITIES
@@ -125,6 +126,7 @@ class ControlToolPalette(QWidget):
         )
         self._registry = ControlToolRegistry.create_default(application=application)
         self._descriptors = self._registry.descriptors()
+        tokens = resolve_style_tokens()
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Control Tools", self))
         categories: dict[str, list[ControlToolDescriptor]] = {}
@@ -139,7 +141,7 @@ class ControlToolPalette(QWidget):
             for descriptor in descriptors:
                 button = QPushButton(descriptor.display_name, self)
                 button.setObjectName("ControlToolButton")
-                button.setMinimumHeight(30)
+                button.setMinimumHeight(tokens.control_height_px)
                 button.setToolTip(f"{descriptor.display_name} ({descriptor.icon})")
                 button.setAccessibleName(f"{descriptor.display_name} Control tool")
                 button.setAccessibleDescription(
