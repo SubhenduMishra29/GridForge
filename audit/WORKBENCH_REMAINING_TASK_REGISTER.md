@@ -1512,3 +1512,8 @@ Added exact SLD document dirty-state restoration to the partial projection failu
 - Added a regression for an SLD inverse failing after a partial insertion mutation. It verifies fail-closed DEGRADED state, read-only/recovery-required status, zero undo history, and rejection of subsequent commands without Core mutation.
 - Existing recovery contract replaces the degraded Application from the last canonical saved package; this branch does not configure durable unsaved recovery artifacts, and the in-memory diagnostic record must not be represented as a recoverable snapshot.
 - Still open: validate the replacement-Application recovery composition/UI path; decide whether durable unsaved recovery artifacts are required; verify all compensation failure permutations; complete end-to-end CT orientation journeys and execution when authorized.
+
+
+### SH-10 follow-up — dynamic Protection editor controls (2026-12-24)
+- Source correction applied: dynamically generated Protection function setting controls and ANSI 67 directional-polarization controls now expose accessible names/descriptions and StrongFocus; their local Tab sequence includes Apply/Discard. Physical Relay name and lifecycle flags now expose accessible names/descriptions and a local deterministic Tab sequence.
+- Existing Application command/validation ownership is unchanged. Source-only fetch-back; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-10 remains PARTIAL — SOURCE; full remaining control/dialog and shortcut audit plus interactive acceptance are open.
