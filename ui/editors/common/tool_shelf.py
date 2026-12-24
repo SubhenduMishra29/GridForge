@@ -35,6 +35,7 @@ class ToolShelf(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self._activate = activate
         self._action_router = action_router
         self._editor_type = editor_type
@@ -68,7 +69,6 @@ class ToolShelf(QWidget):
         self._scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._content_widget = QWidget(self._scroll_area)
         self._content_widget.setObjectName("GridForgeToolShelfContent")
-        tokens = resolve_style_tokens()
         self._layout = QVBoxLayout(self._content_widget)
         self._layout.setContentsMargins(
             tokens.space_xs_px,
