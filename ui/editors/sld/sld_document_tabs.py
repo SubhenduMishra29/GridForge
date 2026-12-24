@@ -54,6 +54,7 @@ class SLDDocumentTabs(QWidget):
         layout.setSpacing(2)
         layout.addWidget(self._tabs, 1)
         layout.addWidget(self._new_button, 0)
+        QWidget.setTabOrder(self._tabs, self._new_button)
 
         self.setObjectName("SLDDocumentTabs")
         self.setAccessibleName("SLD document navigation")
@@ -108,7 +109,13 @@ class SLDDocumentTabs(QWidget):
                     label += " *"
                 index = self._tabs.addTab(label)
                 self._tabs.setTabData(index, document_id)
-                self._tabs.setTabToolTip(index, document_id)
+                self._tabs.setTabToolTip(index, f"{label} — document ID: {document_id}")
+                self._tabs.setTabWhatsThis(
+                    index,
+                    f"SLD document {label}; document ID {document_id}; "
+                    f"{'unsaved changes' if label.endswith(' *') else 'no dirty marker reported'}. "
+                    "Select this tab to activate the document through the workspace lifecycle."
+                )
                 if document.document_id == active_id:
                     active_index = index
 
