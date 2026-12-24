@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 from .application import Application
-from .study_result_report import StudyResultReportService
 
 from .protection_audit_checkpoint import (
     ProtectionAuditCheckpointSigner,
@@ -182,7 +181,6 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
-    "StudyResultReportService",
     "CTTransientModelApplicationService",
     "SimulationSessionError",
     "SimulationSessionState",

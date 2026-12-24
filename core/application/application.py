@@ -80,7 +80,6 @@ from .recovery import ApplicationRecoveryStatus
 from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .study_result_export import StudyResultExportService
-from .study_result_report import StudyResultReportService
 from .results import ApplicationResult
 from core.persistence.network_serializer import deserialize_network, serialize_network
 from core.persistence.study_result_archive import _encode_value, StudyResultArchiveError
@@ -4917,32 +4916,6 @@ class Application:
         return self._study_read_service.archived_result(
             record_id, project_id=context.project_id,
             activation_generation=activation_generation,
-        )
-
-    def export_archived_study_result_report(self, record_id: UUID) -> str:
-        """Build a report for one selected archived execution without changing the archive."""
-        if not isinstance(record_id, UUID):
-            raise TypeError("Archived Study Result record identity must be a UUID.")
-        record = self.read_archived_study_result(record_id)
-        execution_document = json.loads(self.export_archived_study_result(record_id))
-        return StudyResultReportService.build_json(
-            record,
-            source="ARCHIVE",
-            execution_document=execution_document,
-        )
-
-    def export_study_result_report(self, study_id: UUID) -> str:
-        """Build a report for one published live execution without rerunning the Study."""
-        if not isinstance(study_id, UUID):
-            raise TypeError("Study Case identity must be a UUID.")
-        record = self.read_study_result(study_id)
-        if record is None:
-            raise KeyError(f"Study Result '{study_id}' is unavailable in the active project generation.")
-        execution_document = json.loads(self.export_study_result(study_id))
-        return StudyResultReportService.build_json(
-            record,
-            source="LIVE",
-            execution_document=execution_document,
         )
 
     def export_archived_study_result(self, record_id: UUID) -> str:

@@ -843,12 +843,15 @@ def _build_application_impl(
         window.setWindowTitle(title)
         canvas_composition.surface.set_document_title(document_name or project_name)
         workspace_surface_host.refresh_sld_document_tabs()
-        revision = getattr(project_context, "revision", None)
-        if revision is None:
-            revision = getattr(project_context, "revision_id", None)
+        project_revision = gridforge_application.revision
+        revision = (
+            f"M{project_revision.model_revision}/T{project_revision.topology_revision}/"
+            f"P{project_revision.presentation_revision} · saved#{project_revision.persisted_revision}"
+        )
         window.refresh_engineering_chrome(
             project_name=project_name,
-            revision=revision,
+            project_id=getattr(project_context, "project_id", None),
+            revision=revision if project_context is not None else None,
             dirty=project_workspace_adapter.is_dirty,
             active_workspace_id=workspace_controller.active_workspace_id,
         )

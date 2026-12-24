@@ -411,16 +411,26 @@ class MainWindow(QMainWindow):
         project_name: str | None,
         revision: str | int | None,
         dirty: bool,
+        project_id: str | None = None,
         active_workspace_id: str | None,
     ) -> None:
         """Refresh the project/revision/save indicator from authoritative state."""
         if self._project_state_label is not None:
             name = project_name.strip() if isinstance(project_name, str) and project_name.strip() else "No project"
+            identity = project_id.strip() if isinstance(project_id, str) and project_id.strip() else None
+            identity_text = f"ID: {identity[:8]}" if identity else "ID: —"
             revision_text = f"Revision: {revision}" if revision is not None else "Revision: —"
             save_text = "Unsaved changes" if dirty else "Saved"
-            self._project_state_label.setText(f"{name}  |  {revision_text}  |  {save_text}")
+            self._project_state_label.setText(
+                f"{name}  |  {identity_text}  |  {revision_text}  |  {save_text}"
+            )
             self._project_state_label.setToolTip(
-                f"Project: {name}; {revision_text}; {save_text}"
+                f"Project: {name}; Project ID: {identity or 'unavailable'}; "
+                f"{revision_text}; {save_text}"
+            )
+            self._project_state_label.setAccessibleDescription(
+                f"Active project {name}; project ID {identity or 'unavailable'}; "
+                f"{revision_text}; {save_text}. This is read-only Application lifecycle state."
             )
         self.set_active_workspace(active_workspace_id)
 
