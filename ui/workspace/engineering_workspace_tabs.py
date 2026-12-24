@@ -414,6 +414,9 @@ class ReportsWorkspaceView(QWidget):
         self._catalog_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self._catalog_table.itemActivated.connect(self._open_catalog_item)
         self._catalog_table.itemSelectionChanged.connect(self._update_catalog_export_enabled)
+        self._catalog_table.itemSelectionChanged.connect(
+            self._update_engineering_report_actions
+        )
         self._catalog_search.textChanged.connect(self._apply_catalog_filters)
         self._catalog_source_filter.currentIndexChanged.connect(self._apply_catalog_filters)
         self._catalog_evidence_filter.currentIndexChanged.connect(self._apply_catalog_filters)
