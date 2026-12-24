@@ -1,3 +1,11 @@
+## SH-11 Explorer / Inspector source reconciliation — 2026-12-24
+- [x] Review ProjectPanelWidget hierarchy, canonical equipment selection synchronization and exact document navigation.
+- [x] Review EquipmentPanelWidget canonical catalogue search, category filtering, tool activation and stable-type drag payload.
+- [x] Review PropertiesPanelWidget scrollable engineering form, specialist transformer/CT/PT-CVT/phase-domain editors, validation/commit diagnostics, Apply/Commit and batch actions.
+- [x] Review MessagesPanelWidget filters, search, navigation and feedback.
+- [x] Review SLDEditor four-column composition, nested Tool Settings/Overlay splitters, Messages/Status regions and geometry-aware preference restoration.
+- **Disposition:** no additional source defect established; no speculative UI change made. Compare actual rendered density, panel visibility and splitter proportions when GUI acceptance is authorized. SH-11 remains PARTIAL.
+
 # GridForge V2 — Workbench Balance and Remaining-Work Register
 
 **Baseline date:** 2026-12-18  
@@ -69,7 +77,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [x] Corrected SH11-SLD-SRC-01: ToolShelf.__init__ now resolves canonical StyleTokens before its first width-token access; later duplicate assignment removed. Source fetch-back confirms ordering; runtime verification remains deferred.
 - [ ] Compare Explorer tree search versus Equipment Library search against the actual reference screen; no unified-search requirement is accepted yet.
 - [ ] Capture and compare actual GridForge SLD/Inspector/Messages screens when GUI verification is authorized; source inventory is not GUI acceptance.
-- **Status:** reference mapping/source inventory advanced; SH-11 remains PARTIAL. No code changes were made in this pass.
+- **Status:** reference mapping/source inventory advanced; SH-11 remains PARTIAL. Tool Shelf source defect SH11-SLD-SRC-01 was corrected in the subsequent source pass. The current Explorer/Inspector reconciliation found no additional source defect warranting a speculative code change.
 
 ## Tranche 1 — Shared commercial application shell
 - [ ] SH-01 Complete persistent application chrome showing project identity, revision, dirty/save state and active workspace. **PARTIAL — SOURCE CORRECTION (2026-12-24):** `main.py::_refresh_status` now reads the authoritative `Application.revision` (`ProjectRevision`) and formats model/topology/presentation counters plus persisted-save generation; it no longer looks for revision fields on `ProjectContext` (which intentionally contains identity/name/path only). `MainWindow.refresh_engineering_chrome` now displays an abbreviated project ID alongside the project name and exposes the full ID in tooltip and accessible description. Dirty state remains sourced from `ProjectWorkspaceApplicationAdapter.is_dirty`; active workspace remains sourced from `WorkspaceController`. Remaining: confirm whether revision display needs separate instrumentation/protection freshness counters; exercise project creation/open/save/save-as/dirty transitions and active workspace updates interactively. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
