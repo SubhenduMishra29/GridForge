@@ -191,7 +191,7 @@ def contextual_tool_definitions(tool_ids: tuple[str, ...] | list[str], *, editor
             continue
         seen.add(tool_id)
         shortcut_map = {
-            "select": "S", "move": "M", "pan": "H", "wire": "W", "bus": "B", "orthogonal-routing": "O",
+            "select": "S", "move": "M", "pan": "H", "wire": "W", "bus": "B", "orthogonal-routing": "Shift+O",
             "snap": "N", "delete": "Delete", "zoom_in": "Ctrl+=", "zoom_out": "Ctrl+-", "fit": "F",
         }
         generic_tool_ids = GENERIC_TOOL_GLYPHS.keys()
