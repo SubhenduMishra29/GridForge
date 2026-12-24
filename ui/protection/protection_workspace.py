@@ -709,11 +709,15 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         self._channels = tuple(application.read_measurement_channel_configurations())
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"Physical relay: {self._relay_id}", self))
+        relay_identity = QLabel(f"Physical relay: {self._relay_id}", self)
+        relay_identity.setAccessibleName("Selected physical relay identity")
+        relay_identity.setAccessibleDescription(f"Protection function will be created for relay {self._relay_id}.")
+        layout.addWidget(relay_identity)
         self._function = QComboBox(self)
         self._function.setObjectName("ProtectionFunctionAuthoringCode")
         self._function.setAccessibleName("ANSI Protection function")
         self._function.setAccessibleDescription("Choose a supported Protection function to configure.")
+        self._function.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         for code in list_protection_functions():
             specification = get_protection_function(code)
             if (
@@ -739,12 +743,21 @@ class ProtectionFunctionAuthoringDialog(QDialog):
             self,
         )
         self._buttons.button(QDialogButtonBox.StandardButton.Ok).setAccessibleName("Create Protection function")
+        self._buttons.button(QDialogButtonBox.StandardButton.Ok).setAccessibleDescription("Create the configured ANSI Protection function using the selected compatible measurement channels and settings.")
         self._buttons.button(QDialogButtonBox.StandardButton.Cancel).setAccessibleName("Cancel Protection function creation")
+        self._buttons.button(QDialogButtonBox.StandardButton.Cancel).setAccessibleDescription("Close without creating or changing a Protection function.")
+        self._buttons.button(QDialogButtonBox.StandardButton.Ok).setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._buttons.button(QDialogButtonBox.StandardButton.Cancel).setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._buttons.accepted.connect(self._commit)
         self._buttons.rejected.connect(self.reject)
         layout.addWidget(self._buttons)
         self._function.currentIndexChanged.connect(self._rebuild_contract_fields)
         self._rebuild_contract_fields()
+        QWidget.setTabOrder(self._function, self._buttons.button(QDialogButtonBox.StandardButton.Ok))
+        QWidget.setTabOrder(
+            self._buttons.button(QDialogButtonBox.StandardButton.Ok),
+            self._buttons.button(QDialogButtonBox.StandardButton.Cancel),
+        )
 
     @staticmethod
     def _enum_value(value: Any) -> str:
@@ -772,6 +785,7 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         self._input_controls.clear()
         self._setting_controls.clear()
         self._setting_definitions.clear()
+        dialog_focus_widgets: list[QWidget] = [self._function]
         code = self._function.currentData()
         specification = self._specifications.get(str(code)) if code else None
         if specification is None:
@@ -783,6 +797,8 @@ class ProtectionFunctionAuthoringDialog(QDialog):
             combo.setObjectName(f"ProtectionInput_{input_name}")
             combo.setAccessibleName(f"Measurement channel for {input_name}")
             combo.setAccessibleDescription(f"Select a compatible measurement channel for the {input_name} input of ANSI {code}.")
+            combo.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            dialog_focus_widgets.append(combo)
             combo.addItem("Select compatible MeasurementChannel…", None)
             compatible = self._compatible_channels(contract)
             for channel in compatible:
@@ -807,6 +823,8 @@ class ProtectionFunctionAuthoringDialog(QDialog):
                     f"ANSI {code} setting {definition.label}. "
                     f"{'Required.' if definition.required else 'Optional.'}"
                 )
+                control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                dialog_focus_widgets.append(control)
                 control.addItem("Select explicitly…", None)
                 options = definition.choices
                 if definition.choices_by_value is not None:
@@ -827,6 +845,8 @@ class ProtectionFunctionAuthoringDialog(QDialog):
                     f"ANSI {code} setting {definition.label}. "
                     f"{'Required.' if definition.required else 'Optional.'}"
                 )
+                control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                dialog_focus_widgets.append(control)
                 if default is not None:
                     control.setText(str(default))
                 if definition.datatype == "number":
@@ -860,6 +880,12 @@ class ProtectionFunctionAuthoringDialog(QDialog):
             + " ANSI 50N/51N/64 remain unavailable in this authoring dialog until their dedicated residual-current source configuration is completed."
         )
         self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not missing_inputs)
+        dialog_focus_widgets.extend((
+            self._buttons.button(QDialogButtonBox.StandardButton.Ok),
+            self._buttons.button(QDialogButtonBox.StandardButton.Cancel),
+        ))
+        for previous, current in zip(dialog_focus_widgets, dialog_focus_widgets[1:]):
+            QWidget.setTabOrder(previous, current)
 
     def _refresh_conditional_choices(self, *_: Any) -> None:
         for key, definition in self._setting_definitions.items():
