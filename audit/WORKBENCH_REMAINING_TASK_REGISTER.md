@@ -1492,3 +1492,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added a ProjectPersistenceService-backed save/reopen leg to the three-CT Application journey.
 - Source assertions cover project identity, all three CT identities, active/inactive Core wire identities, SLD equipment/wire identities, and insertion provenance on equipment nodes and replacement wires after reload.
 - Still open: complete P1/P2 × connection endpoint orientation matrix; injected failure at every Core/SLD child-command boundary; verify actual execution when authorized. No test execution performed.
+
+
+### SLD-14/15 — Core child-command rollback source matrix (2026-12-24)
+- Added six parametrized Application rollback regressions for failures at each insertion child-command boundary: CT creation, P1/P2 terminal connection, original-wire removal, and first/second replacement-wire creation.
+- Assertions cover original Core/SLD wire restoration, removal of inserted CT/replacement wires, empty command history, and Core topology validity.
+- Still open: execution when authorized; partial-mutation failures inside individual child handlers; exhaustive SLD projection failure injection; end-to-end P1/P2 × endpoint-orientation insertion matrix.
