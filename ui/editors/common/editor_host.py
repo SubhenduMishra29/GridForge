@@ -287,8 +287,9 @@ class EditorRegionFrame(QFrame):
     def __init__(self, title: str = "", *, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName(f"GridForgeRegion_{title.lower().replace(' ', '_') or 'region'}")
+        tokens = resolve_style_tokens()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setContentsMargins(tokens.space_xs_px, tokens.space_xs_px, tokens.space_xs_px, tokens.space_xs_px)
         self._title_label = None
         if title:
             label = QLabel(title, self)
