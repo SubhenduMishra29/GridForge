@@ -288,3 +288,5 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Parameterized the Application-level insertion rollback regression to fail after the SLD inserted-node creation, first replacement-wire creation, and second replacement-wire creation have already mutated the model.
 - Assertions verify the original SLD connection snapshot is restored and no inserted node or replacement presentation wires remain, alongside Core rollback and empty command history.
 - Source-authored only; no tests executed. Remaining: exact document dirty-marker restoration, compensation-failure behavior, exhaustive Core/SLD failure boundary coverage, and end-to-end orientation journeys.
+
+Added an assertion that each injected partial SLD creation failure restores the document's original dirty/clean marker.
