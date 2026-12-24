@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from ui.core.action_router import UIActionRouter
+from ui.styling import resolve_style_tokens
 from ui.core.qt import (
     QDialog,
     QHBoxLayout,
@@ -69,7 +70,7 @@ class CommandPaletteDialog(QDialog):
         self._on_equipment_selected = on_equipment_selected
         self.setObjectName("GridForgeCommandPalette")
         self.setWindowTitle("Command Palette")
-        self.setMinimumWidth(620)
+        self.setMinimumWidth(resolve_style_tokens().command_palette_min_width_px)
         self.resize(760, 500)
         self.setModal(True)
         self.setAccessibleName("GridForge command palette")
@@ -255,7 +256,7 @@ class GettingStartedDialog(QDialog):
         self._router = action_router
         self.setObjectName("GridForgeGettingStarted")
         self.setWindowTitle("Getting Started with GridForge")
-        self.setMinimumWidth(680)
+        self.setMinimumWidth(resolve_style_tokens().getting_started_min_width_px)
         self.resize(760, 520)
         self.setModal(True)
         self.setAccessibleName("GridForge getting started guide")
