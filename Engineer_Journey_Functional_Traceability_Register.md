@@ -3796,3 +3796,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `ui/editors/library/library_workspace_view.py`: accessible names/descriptions and StrongFocus added to search, section tabs, equipment/model/provider/project tables and detail lists, project filter/status and catalogue action buttons.
 - Defined per-section keyboard sequences for Equipment, Model, Provider and Project Equipment pages. Dynamic Line/Cable fields now expose field/object-specific accessible descriptions and a deterministic field → explicit inventory-clear checkbox → Apply sequence.
 - No Application mutation authority or library/project data ownership changed. Source commit `bce03635893ad5b40e7b416129fbdf0051581726`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
+
+### SH-10 — Control Inspector and tool palette accessibility (2026-12-24)
+- `ui/control/control_inspector.py`: dynamic component configuration fields now announce component identity, parameter type/allowed values, required/optional status and Application command application semantics; Tab order follows generated fields and ends at Apply.
+- `ui/control/control_tool_palette.py`: named/described palette and category headings; every descriptor button has an accessible name/description with stable tool ID, StrongFocus and deterministic Tab order.
+- Existing Control action dispatch and Application mutation authority unchanged. Source commits `976f43c78b1b7a7899b07cab0035636c97fcea5c` and `379e135fe135f7baac96533058918d9f1169df8a`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
