@@ -456,9 +456,10 @@ class ControlInspector(QWidget):
                 editor = QComboBox(self)
                 editor.setAccessibleName(field_name.replace("_", " ").title())
                 editor.setAccessibleDescription(
-                    f"Control component configuration parameter {field_name}. "
+                    f"Control component {self._selected_id or 'unknown'} configuration parameter {field_name}. "
                     f"Allowed values: {', '.join(value_type.removeprefix('enum:').split('|'))}."
                     + (" Required parameter." if required else " Optional parameter.")
+                    + " Changes are applied through the Control Application command boundary."
                 )
                 editor.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                 choices = tuple(value_type.removeprefix("enum:").split("|"))
@@ -470,8 +471,9 @@ class ControlInspector(QWidget):
                 editor.setObjectName(f"ControlConfiguration_{field_name}")
                 editor.setAccessibleName(field_name.replace("_", " ").title())
                 editor.setAccessibleDescription(
-                    f"Control component configuration parameter {field_name}; "
+                    f"Control component {self._selected_id or 'unknown'} configuration parameter {field_name}; "
                     f"data type {value_type}." + (" Required parameter." if required else " Optional parameter.")
+                    + " Changes are applied through the Control Application command boundary."
                 )
                 editor.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                 editor.setPlaceholderText(field_name.replace("_", " ").title())
@@ -488,6 +490,11 @@ class ControlInspector(QWidget):
             self._configuration_form.addRow(
                 QLabel("No editable parameters; behavior is fixed by component type.", self)
             )
+        else:
+            focus_widgets = [editor for _value_type, editor in self._configuration_fields.values()]
+            focus_widgets.append(self._apply)
+            for previous, current in zip(focus_widgets, focus_widgets[1:]):
+                QWidget.setTabOrder(previous, current)
 
     def _configuration_values(self) -> dict[str, Any]:
         values: dict[str, Any] = {}
