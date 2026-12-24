@@ -290,3 +290,10 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Source-authored only; no tests executed. Remaining: exact document dirty-marker restoration, compensation-failure behavior, exhaustive Core/SLD failure boundary coverage, and end-to-end orientation journeys.
 
 Added an assertion that each injected partial SLD creation failure restores the document's original dirty/clean marker.
+
+
+### SLD-14/15 — compensation failure and fail-closed application state (2026-12-24)
+- Added an Application-level regression that injects a projection-construction failure and then a second failure while removing a partially created SLD replacement wire during compensation.
+- Asserts transaction rollback failure is surfaced, CommandManager becomes DEGRADED, Application reports read-only and recovery-required, no history entry is created, and later commands are blocked before mutation.
+- Recovery limitation is explicit: no unsaved recovery-artifact writer is configured on this composition. The in-memory failure record is diagnostic only; recovery must use the last canonical saved project package through the existing replacement-Application recovery flow. Unsaved edits are not replayed.
+- Source-only; tests and recovery UI workflow have not been executed/accepted.
