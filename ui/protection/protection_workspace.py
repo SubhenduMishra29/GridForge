@@ -105,7 +105,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
         self._scene.selectionChanged.connect(self._on_scene_selection)
         self._selection_bound = False
         self._disposed = False
-        self.setMinimumHeight(360)
+        self.setMinimumHeight(resolve_style_tokens().protection_canvas_min_height_px)
 
     def bind_selection_manager(self) -> None:
         if self._disposed or self._selection_bound:
