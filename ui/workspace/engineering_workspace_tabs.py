@@ -51,6 +51,11 @@ class TopologyWorkspaceView(QWidget):
         self._table.setHorizontalHeaderLabels(("ID", "Type", "Connections", "Status"))
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.setAccessibleName("Project topology equipment table")
+        self.setAccessibleDescription("Read-only Application topology projection. Rows identify electrical equipment, connectivity references and service state.")
+        self._table.setAccessibleName("Project topology equipment inventory")
+        self._table.setAccessibleDescription("Read-only table of canonical equipment identity, type, connectivity and operating status.")
+        self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layout = QVBoxLayout(self)
         layout.addWidget(self._table)
         self.refresh()
@@ -77,6 +82,11 @@ class MapWorkspaceView(QWidget):
         super().__init__(parent)
         self._document: Any | None = None
         self._list = QListWidget(self)
+        self.setAccessibleName("SLD geometry map inventory")
+        self.setAccessibleDescription("Read-only listing of persisted SLD node identities and their saved geometry.")
+        self._list.setAccessibleName("Persisted SLD geometry records")
+        self._list.setAccessibleDescription("Select a listed SLD node to inspect its persisted identity and position.")
+        self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("SLD Geometry Map", self))
         layout.addWidget(self._list)
@@ -412,7 +422,96 @@ class ReportsWorkspaceView(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
+        self._apply_accessibility()
         self.refresh()
+
+    def _apply_accessibility(self) -> None:
+        """Name and order all live/archive result controls, including late-bound projections."""
+        self.setAccessibleName("Studies and Results workbench")
+        self.setAccessibleDescription(
+            "Inspect published Power Flow, Short-Circuit and Transient results; compare live and archived "
+            "executions; review provenance, freshness, archive integrity and engineering evidence."
+        )
+        named = (
+            (self._tabs, "Study Results workbench pages", "Switch between Study Results, Transient Runs, Execution Archive, Detailed Results, Comparison and Execution Catalog."),
+            (self._results_list, "Published Study result executions", "Select one or more live Study executions to inspect result details or compare compatible executions."),
+            (self._result_case_filter, "Published result Study Case filter", "Filter live Study results by their originating Study Case."),
+            (self._result_type_filter, "Published result Study type filter", "Filter live Study results by analysis type."),
+            (self._result_freshness_filter, "Published result freshness and evidence filter", "Filter live results by current/stale revision and engineering evidence eligibility."),
+            (self._export_result_button, "Export selected published Study result", "Export the selected Application-published result through the configured export service."),
+            (self._compare_live_button, "Compare selected live Study results", "Compare the selected live Study executions when their result contracts permit comparison."),
+            (self._result_details, "Published Study result summary and provenance", "Read-only summary, source revision, execution provenance and engineering result details."),
+            (self._bus_results, "Power Flow bus voltage results", "Read-only bus voltage magnitude, engineering-unit voltage and phase-angle results."),
+            (self._short_circuit_contributions, "Short-Circuit contribution results", "Read-only fault contribution records and current magnitudes with reference angles."),
+            (self._short_circuit_inspector, "Short-Circuit equipment and terminal inspector", "Read-only equipment, transformer terminal, conductor-loop, phase/sequence, current and provenance details."),
+            (self._power_flow_chart, "Power Flow result chart", "Read-only graphical projection of the selected Power Flow result."),
+            (self._transient_runs_list, "Transient execution list", "Select live or archived transient executions for inspection and comparison."),
+            (self._transient_result_view, "Transient result signal and event viewer", "Inspect transient time-series signals, event markers, quality and discontinuity evidence for the selected execution."),
+            (self._export_transient_button, "Export selected transient execution or comparison", "Export the selected transient run or the selected two-run comparison."),
+            (self._compare_transient_button, "Compare selected transient runs", "Compare exactly the selected transient executions."),
+            (self._archive_case_filter, "Archived execution Study Case filter", "Filter archived Study executions by originating Study Case."),
+            (self._archive_type_filter, "Archived execution Study type filter", "Filter archived Study executions by analysis type."),
+            (self._archive_list, "Archived Study executions", "Select one or two archived executions to inspect provenance or compare results."),
+            (self._archive_details, "Archived execution provenance details", "Read-only original execution identity, source project revision and archive provenance."),
+            (self._archive_comparison, "Archived execution engineering comparison", "Read-only engineering quantity comparison between selected archived executions."),
+            (self._compare_archives, "Compare selected archived executions", "Compare exactly two selected archive records."),
+            (self._inspect_archive_button, "Inspect selected archived result", "Open the selected immutable archived result in the detailed result projection."),
+            (self._export_archive_button, "Export selected archived result or comparison", "Export the selected archived execution or comparison through the Application export service."),
+            (self._refresh_archive_button, "Refresh Study execution archive", "Refresh the archive projection from the authoritative archive read model."),
+            (self._verify_archive_button, "Verify Study archive integrity", "Request integrity verification for the displayed archive records."),
+            (self._archive_verification_details, "Study archive integrity verification report", "Read-only integrity verification status and evidence details."),
+            (self._comparison_details, "Study execution comparison details", "Read-only compatibility, provenance and comparison outcome details."),
+            (self._transient_signal_comparison, "Transient signal comparison table", "Read-only aligned signal units, source samples, values and deltas for the selected runs."),
+            (self._catalog_search, "Search Study execution catalog", "Search live and archived Study records by case, project, source revision, execution identity or provenance."),
+            (self._catalog_source_filter, "Execution source filter", "Filter the catalog to live executions, archived executions or both."),
+            (self._catalog_evidence_filter, "Engineering evidence eligibility filter", "Filter records by engineering evidence eligibility."),
+            (self._catalog_integrity_filter, "Archive integrity filter", "Filter archived records by verification and integrity status."),
+            (self._catalog_export_button, "Export selected Study source record", "Export exactly the selected live result or archived record through the Application export service."),
+            (self._catalog_table, "Live and archived Study execution catalog", "Each row identifies one live result or archived record. Status, freshness, archive integrity and engineering evidence eligibility are separate."),
+        )
+        for widget, name, description in named:
+            widget.setAccessibleName(name)
+            widget.setAccessibleDescription(description)
+            if isinstance(widget, (QLineEdit, QComboBox, QListWidget, QPushButton, QTableWidget, QTabWidget, QChartView)) or widget is self._transient_result_view:
+                widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        for widget in self.findChildren(QWidget):
+            if isinstance(widget, (QLineEdit, QComboBox, QListWidget, QPushButton, QTableWidget, QTabWidget, QChartView)):
+                widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                if not widget.accessibleName():
+                    widget.setAccessibleName(widget.objectName() or f"{type(widget).__name__} in Study Results")
+                if not widget.accessibleDescription():
+                    widget.setAccessibleDescription(
+                        "Study Results workbench control or read-only result projection. "
+                        "Use the visible label and current selection to identify its engineering context."
+                    )
+        focus_sequences = (
+            (
+                self._result_case_filter, self._result_type_filter, self._result_freshness_filter,
+                self._export_result_button, self._compare_live_button, self._results_list,
+                self._result_details, self._bus_results, self._short_circuit_contributions,
+                self._short_circuit_inspector, self._power_flow_chart,
+            ),
+            (
+                self._transient_runs_list, self._transient_result_view,
+                self._export_transient_button, self._compare_transient_button,
+            ),
+            (
+                self._archive_case_filter, self._archive_type_filter, self._archive_list,
+                self._archive_details, self._compare_archives,
+                self._inspect_archive_button, self._export_archive_button,
+                self._refresh_archive_button, self._verify_archive_button,
+                self._archive_verification_details,
+            ),
+            (self._comparison_details, self._transient_signal_comparison, self._archive_comparison),
+            (
+                self._catalog_search, self._catalog_source_filter, self._catalog_evidence_filter,
+                self._catalog_integrity_filter, self._catalog_export_button, self._catalog_table,
+            ),
+        )
+        for sequence in focus_sequences:
+            focusable = [widget for widget in sequence if widget.focusPolicy() != Qt.FocusPolicy.NoFocus]
+            for previous, current in zip(focusable, focusable[1:]):
+                QWidget.setTabOrder(previous, current)
 
     @staticmethod
     def _evidence_presentation(record: Any) -> tuple[str, str]:
@@ -899,6 +998,7 @@ class ReportsWorkspaceView(QWidget):
         widget.setParent(self._specialized_results_page)
         self._specialized_results_layout.addWidget(widget)
         self._specialized_results_widget = widget
+        self._apply_accessibility()
 
     def select_result_by_study_id(self, study_id: object | None) -> None:
         """Synchronize Explorer selection to the canonical live Results list."""
