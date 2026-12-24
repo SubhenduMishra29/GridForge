@@ -90,6 +90,10 @@ class StyleTokens:
     space_compact_px: int = 2
     space_dense_px: int = 5
     space_header_px: int = 10
+    toolbar_min_height_px: int = 34
+    toolbar_max_height_px: int = 42
+    command_palette_min_width_px: int = 620
+    getting_started_min_width_px: int = 680
     space_xs_px: int = 4
     space_sm_px: int = 6
     space_md_px: int = 8
