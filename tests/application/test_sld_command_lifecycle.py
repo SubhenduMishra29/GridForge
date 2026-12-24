@@ -2636,6 +2636,12 @@ def test_application_marks_integrity_degraded_when_sld_insertion_compensation_fa
     assert manager.integrity_error is not None
     assert manager.recovery_record is not None
     assert manager.recovery_record["integrity_state"] == "DEGRADED"
+    assert application.is_read_only_degraded
+    assert application.recovery_status.recovery_required
+    # This branch has no configured unsaved recovery-artifact writer. Recovery
+    # must therefore use the last canonical saved package, not replay a partial
+    # or unverified in-memory snapshot.
+    assert not application.recovery_status.recovery_artifact_available
     assert manager.history.undo_count() == 0
     assert document.model.get_connection(
         "sld-wire-wire-compensation-failure"
