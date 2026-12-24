@@ -81,6 +81,7 @@ class StyleTokens:
 
     # Shared UI hierarchy and density scale. Values are presentation-only;
     # workspace geometry and user-resized splitter state remain workspace-owned.
+    font_size_micro_pt: int = 8
     font_size_caption_pt: int = 9
     font_size_body_pt: int = 10
     font_size_section_pt: int = 11
