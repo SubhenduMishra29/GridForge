@@ -518,6 +518,8 @@ class ProjectPersistenceService:
             presentation = None
         if path is None:
             raise TypeError("path is required.")
+        if not isinstance(context, ProjectContext):
+            raise TypeError("context must be a ProjectContext.")
         if not isinstance(engineering_report_documents, Sequence) or isinstance(engineering_report_documents, (str, bytes)):
             raise TypeError("engineering_report_documents must be a sequence of EngineeringReportDocument values.")
         if any(not isinstance(item, EngineeringReportDocument) for item in engineering_report_documents):
@@ -527,8 +529,6 @@ class ProjectPersistenceService:
         report_identities = [item.to_json() for item in engineering_report_documents]
         if len(report_identities) != len(set(report_identities)):
             raise ProjectPersistenceError("engineering_report_documents contains duplicate report identities.")
-        if not isinstance(context, ProjectContext):
-            raise TypeError("context must be a ProjectContext.")
         if not isinstance(network, Network):
             raise TypeError("network must be a Network.")
         if draft_network is not None and draft_network_collection is not None:
