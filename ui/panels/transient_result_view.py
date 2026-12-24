@@ -70,6 +70,7 @@ class TransientResultViewWidget(QWidget):
         self._cursor.setEnabled(False)
         self._playback_time = QLabel("Playback unavailable", self)
         self._playback_controls = QHBoxLayout()
+        self._playback_controls.setSpacing(tokens.space_sm_px)
         for control in (self._play, self._pause, self._stop, self._previous, self._next):
             self._playback_controls.addWidget(control)
         self._playback_controls.addWidget(QLabel("Rate", self))
@@ -104,6 +105,7 @@ class TransientResultViewWidget(QWidget):
         self._message.setWordWrap(True)
 
         signal_row = QHBoxLayout()
+        signal_row.setSpacing(tokens.space_sm_px)
         signal_row.addWidget(QLabel("Signal", self))
         signal_row.addWidget(self._signal_combo, 1)
         self._signal_details = QLabel(
@@ -113,6 +115,11 @@ class TransientResultViewWidget(QWidget):
         self._signal_details.setWordWrap(True)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px, tokens.space_md_px,
+            tokens.space_md_px, tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._provenance)
         layout.addWidget(self._solver_provenance)
         layout.addLayout(signal_row)
@@ -120,6 +127,7 @@ class TransientResultViewWidget(QWidget):
         layout.addWidget(self._chart_view)
         layout.addLayout(self._playback_controls)
         event_header = QHBoxLayout()
+        event_header.setSpacing(tokens.space_sm_px)
         event_header.addWidget(QLabel("Event timeline (solver dispatch order)", self), 1)
         event_header.addWidget(self._fit_trace)
         layout.addLayout(event_header)
