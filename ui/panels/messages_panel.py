@@ -14,6 +14,7 @@ from ui.core.qt import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QVBoxLayout,
     QWidget,
     Qt,
@@ -103,6 +104,20 @@ class MessagesPanelWidget(QWidget):
         self._list.itemClicked.connect(self._navigate_diagnostic)
         self._list.itemActivated.connect(self._navigate_diagnostic)
 
+        self._navigate_button = QPushButton("Navigate to selected diagnostic", self)
+        self._navigate_button.setObjectName("NavigateSelectedDiagnostic")
+        self._navigate_button.setAccessibleName("Navigate to selected diagnostic")
+        self._navigate_button.setAccessibleDescription(
+            "Activate the selected diagnostic's exact current SLD, Control or Protection target. "
+            "Unavailable or stale targets remain non-navigable."
+        )
+        self._navigate_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._navigate_button.setEnabled(False)
+        self._navigate_button.clicked.connect(self._navigate_selected_diagnostic)
+        self._list.currentItemChanged.connect(
+            lambda *_: self._update_navigation_action_state()
+        )
+
         self._navigation_feedback = QLabel("No diagnostic navigation feedback.", self)
         self._navigation_feedback.setObjectName("MessagesNavigationFeedback")
         self._navigation_feedback.setAccessibleName("Diagnostic navigation feedback")
@@ -130,6 +145,7 @@ class MessagesPanelWidget(QWidget):
         filters.addWidget(self._source_filter)
         root.addLayout(filters)
         root.addWidget(self._list)
+        root.addWidget(self._navigate_button)
         root.addWidget(self._navigation_feedback)
         root.addWidget(self._count)
         self._count.setAccessibleDescription(
@@ -140,7 +156,8 @@ class MessagesPanelWidget(QWidget):
             (self._severity_filter, self._stream_filter, self._source_filter, self._list),
         ):
             QWidget.setTabOrder(previous, current)
-        QWidget.setTabOrder(self._list, self._navigation_feedback)
+        QWidget.setTabOrder(self._list, self._navigate_button)
+        QWidget.setTabOrder(self._navigate_button, self._navigation_feedback)
         QWidget.setTabOrder(self._navigation_feedback, self._count)
 
     def set_messages(self, messages: Iterable[str]) -> None:
@@ -263,6 +280,39 @@ class MessagesPanelWidget(QWidget):
             (message.strip(), identity, domain.strip()),
         )[-self._MAX_TARGETED_ROWS:]
         self._render()
+
+    @staticmethod
+    def _has_actionable_navigation_target(item: QListWidgetItem | None) -> bool:
+        if item is None:
+            return False
+        target = item.data(Qt.ItemDataRole.UserRole)
+        if isinstance(target, dict):
+            return (
+                target.get("workspace_id") in {"control", "protection"}
+                and isinstance(target.get("project_id"), str)
+                and bool(target.get("project_id", "").strip())
+                and isinstance(target.get("activation_generation"), int)
+                and not isinstance(target.get("activation_generation"), bool)
+                and target.get("activation_generation", 0) >= 1
+            )
+        return isinstance(target, tuple) and len(target) == 5
+
+    def _update_navigation_action_state(self) -> None:
+        self._navigate_button.setEnabled(
+            self._has_actionable_navigation_target(self._list.currentItem())
+        )
+
+    def _navigate_selected_diagnostic(self) -> None:
+        item = self._list.currentItem()
+        if item is None:
+            self._report_navigation_failure("Select a diagnostic before requesting navigation.")
+            return
+        if not self._has_actionable_navigation_target(item):
+            self._report_navigation_failure(
+                "The selected diagnostic has no complete current navigation target."
+            )
+            return
+        self._navigate_diagnostic(item)
 
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
         target = item.data(Qt.ItemDataRole.UserRole)
