@@ -2250,3 +2250,8 @@ Project chrome now exposes explicit saved/dirty/inactive presentation state, and
 ### GF-MASTER-0148 — SH-11 additional shell/editor layout token reconciliation (2026-12-24)
 
 The Element List, SLD document tabs, reusable EditorRegionFrame and SLD canvas header now consume the canonical StyleTokens spacing resolver. Added compact (2 px) and dense (5 px) semantic tokens to preserve existing tab/header dimensions exactly. Intentional zero-margin composition roots and user-owned splitter geometry remain unchanged. This closes the identified source-level spacing-token gaps in these surfaces; it does not establish visual equivalence to the 57-image pack. SH-11 remains PARTIAL pending individual rendered-screen comparison and authorized GUI acceptance. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### GF-MASTER-0148 — SH-11 command chrome and control-density token reconciliation (2026-12-24)
+
+ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool-palette button height, toolbar min/max height and Command Palette/Getting Started minimum widths now resolve through the existing StyleTokens contract. Added semantic toolbar 34/42 px and dialog 620/680 px tokens; effective dimensions are preserved. This is source consistency only, not responsive or rendered visual acceptance. SH-11 remains PARTIAL pending GridForge screenshot capture, individual reference-to-screen comparison and authorized GUI acceptance. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
