@@ -23931,3 +23931,10 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Added deterministic local Tab traversal through the dynamically generated Protection function editor, then Apply and Discard actions.
 - Added accessible names/descriptions and local Tab traversal for physical Relay name, In-service, Enabled and Blocked settings, followed by Apply and Discard.
 - Existing Application command ownership, validation and settings payloads are unchanged. Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-10 remains PARTIAL — SOURCE pending remaining dialog/control inventory and full cross-workspace keyboard/shortcut source reconciliation; interactive keyboard-only and screen-reader acceptance remains deferred.
+
+
+### SH-10 — Protection dynamic editor and authoring dialog completion tranche (2026-12-24)
+- Protection Inspector dynamically generated typed settings now expose accessible names/descriptions, datatype and engineering-unit context, and StrongFocus. ANSI 67 phase, polarizing voltage pair, characteristic, reference angle and tolerance controls have explicit accessible semantics.
+- Physical Relay name and In-service/Enabled/Blocked controls have explicit accessible names/descriptions and a deterministic local Tab sequence through Apply/Discard.
+- Protection function authoring dialog now exposes the selected relay identity, explicit Create/Cancel descriptions, focusable function/channel/settings controls, and a rebuilt deterministic local Tab sequence as the selected ANSI function changes.
+- Existing Protection Application command and validation paths are unchanged. Fetch-back confirms source content. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. SH-10 remains PARTIAL — SOURCE until the remaining cross-workspace focus transitions, unreviewed dialogs/diagnostic controls and complete shortcut-context inventory are reconciled. Interactive keyboard-only and screen-reader acceptance remains deferred.
