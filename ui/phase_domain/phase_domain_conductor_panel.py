@@ -11,6 +11,7 @@ from core.network.phase_domain_conductor_network import (
     PhaseDomainConductorNode,
     PhaseDomainNodeKind,
 )
+from ui.styling import resolve_style_tokens
 from ui.core.qt import (
     QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QLineEdit, QPushButton, QTabWidget,
@@ -100,8 +101,9 @@ class PhaseDomainConductorPanel(QWidget):
         for order in (overview_order, node_order, segment_order):
             for previous, current in zip(order, order[1:]):
                 QWidget.setTabOrder(previous, current)
+        tokens = resolve_style_tokens()
         root = QVBoxLayout(self)
-        root.setContentsMargins(0, 4, 0, 4)
+        root.setContentsMargins(0, tokens.space_xs_px, 0, tokens.space_xs_px)
         root.addWidget(self._tabs)
 
     @staticmethod
