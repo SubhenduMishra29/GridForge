@@ -306,12 +306,13 @@ class GraphicsView(QGraphicsView):
             raise TypeError("action_router must provide is_enabled().")
         if not hasattr(action_router, "definitions"):
             raise TypeError("action_router must expose canonical definitions.")
-        self._action_router = action_router
-        for action in tuple(self._routed_shortcut_actions):
-            self.removeAction(action)
-            action.deleteLater()
-        self._routed_shortcut_actions.clear()
-
+        candidates: list[tuple[Any, str, str]] = []
+        shortcut_owners: dict[str, str] = {}
+        reserved_canvas_shortcuts = {
+            "g": "Toggle grid visibility",
+            "ctrl+g": "Toggle grid snapping",
+            "o": "Toggle object/terminal snapping",
+        }
         for definition in action_router.definitions.values():
             action_id = str(getattr(definition, "action_id", ""))
             shortcut = getattr(definition, "shortcut", None)
@@ -320,6 +321,29 @@ class GraphicsView(QGraphicsView):
             is_sld_action = getattr(definition, "scope", None) == "sld"
             if not shortcut or not (is_sld_tool or is_sld_action):
                 continue
+            identity = self._normalize_shortcut(str(shortcut))
+            reserved_owner = reserved_canvas_shortcuts.get(identity)
+            if reserved_owner is not None:
+                raise ValueError(
+                    f"SLD shortcut {shortcut!r} for {action_id!r} conflicts with "
+                    f"the SLD canvas control {reserved_owner!r}."
+                )
+            previous_owner = shortcut_owners.get(identity)
+            if previous_owner is not None and previous_owner != action_id:
+                raise ValueError(
+                    f"SLD shortcut conflict for {shortcut!r}: "
+                    f"{previous_owner!r} and {action_id!r}."
+                )
+            shortcut_owners[identity] = action_id
+            candidates.append((definition, action_id, str(shortcut)))
+
+        self._action_router = action_router
+        for action in tuple(self._routed_shortcut_actions):
+            self.removeAction(action)
+            action.deleteLater()
+        self._routed_shortcut_actions.clear()
+
+        for definition, action_id, shortcut in candidates:
             action = QAction(str(getattr(definition, "title", action_id)), self)
             action.setObjectName(f"canvas.shortcut.{action_id}")
             action.setShortcut(shortcut)
@@ -330,6 +354,18 @@ class GraphicsView(QGraphicsView):
             )
             self.addAction(action)
             self._routed_shortcut_actions.append(action)
+
+    @staticmethod
+    def _normalize_shortcut(shortcut: str) -> str:
+        """Normalize modifier order and aliases for editor shortcut validation."""
+        aliases = {"control": "ctrl", "cmd": "meta"}
+        parts = [aliases.get(part.strip().casefold(), part.strip().casefold())
+                 for part in shortcut.split("+") if part.strip()]
+        if not parts:
+            raise ValueError("SLD shortcuts must contain a key.")
+        modifier_order = ("ctrl", "alt", "shift", "meta")
+        modifiers = set(parts[:-1])
+        return "+".join((*[name for name in modifier_order if name in modifiers], parts[-1]))
 
     def bind_sld_controller(self, sld_controller: Any) -> None:
         """Bind the canonical SLD document/command capability for contextual edits."""
