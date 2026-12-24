@@ -3791,3 +3791,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-10 — command palette and Getting Started traversal (2026-12-24)
 - `ui/dialogs/command_palette.py`: added explicit keyboard Tab traversal from search to result list without changing Up/Down/Enter/Escape behavior. Getting Started actions now follow New Project → Equipment Browser → Study Cases → Close in deterministic Tab order. Canonical action-router ownership remains unchanged.
 - Source commit `c097cadfcb27c6560d1cf077a3f39a8bdd8aa657`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
+
+### SH-10 — Library workbench accessibility and focus traversal (2026-12-24)
+- `ui/editors/library/library_workspace_view.py`: accessible names/descriptions and StrongFocus added to search, section tabs, equipment/model/provider/project tables and detail lists, project filter/status and catalogue action buttons.
+- Defined per-section keyboard sequences for Equipment, Model, Provider and Project Equipment pages. Dynamic Line/Cable fields now expose field/object-specific accessible descriptions and a deterministic field → explicit inventory-clear checkbox → Apply sequence.
+- No Application mutation authority or library/project data ownership changed. Source commit `bce03635893ad5b40e7b416129fbdf0051581726`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
