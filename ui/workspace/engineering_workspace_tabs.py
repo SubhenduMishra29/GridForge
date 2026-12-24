@@ -18,6 +18,7 @@ from uuid import UUID
 
 from ui.panels.transient_result_view import TransientResultViewWidget
 from core.application.read_models import TransientResultPresentationReadModel
+from core.application.report_document import EngineeringReportDocument
 
 from ui.core.qt import (
     QLabel,
@@ -420,6 +421,79 @@ class ReportsWorkspaceView(QWidget):
         catalog_layout.addWidget(self._catalog_table)
         self._catalog_tab_index = self._tabs.addTab(self._catalog_page, "Execution Catalog")
 
+        # Application-owned engineering report snapshots are projected here;
+        # this catalog does not calculate or mutate discipline results.
+        self._engineering_report_page = QWidget(self)
+        engineering_report_layout = QVBoxLayout(self._engineering_report_page)
+        engineering_report_layout.addWidget(QLabel(
+            "Generated SLD, Control, Protection and Studies reports. Each entry is an immutable "
+            "Application snapshot tied to its project activation and source revision.",
+            self._engineering_report_page,
+        ))
+        engineering_report_actions = QHBoxLayout()
+        self._engineering_report_generate_sld_button = QPushButton(
+            "Generate Current SLD Report", self._engineering_report_page
+        )
+        self._engineering_report_generate_sld_button.clicked.connect(
+            self._request_generate_sld_report
+        )
+        self._engineering_report_generate_study_button = QPushButton(
+            "Generate Selected Study Report", self._engineering_report_page
+        )
+        self._engineering_report_generate_study_button.clicked.connect(
+            self._request_generate_study_report
+        )
+        engineering_report_actions.addWidget(self._engineering_report_generate_sld_button)
+        engineering_report_actions.addWidget(self._engineering_report_generate_study_button)
+        self._engineering_report_export_button = QPushButton(
+            "Export Selected Report", self._engineering_report_page
+        )
+        self._engineering_report_export_button.setEnabled(False)
+        self._engineering_report_export_button.clicked.connect(
+            self._request_engineering_report_export
+        )
+        self._engineering_report_package_button = QPushButton(
+            "Build Complete Four-Discipline Package", self._engineering_report_page
+        )
+        self._engineering_report_package_button.setEnabled(False)
+        self._engineering_report_package_button.clicked.connect(
+            self._request_engineering_report_package
+        )
+        engineering_report_actions.addWidget(self._engineering_report_export_button)
+        engineering_report_actions.addWidget(self._engineering_report_package_button)
+        engineering_report_layout.addLayout(engineering_report_actions)
+        self._engineering_report_table = QTableWidget(
+            0, 7, self._engineering_report_page
+        )
+        self._engineering_report_table.setHorizontalHeaderLabels((
+            "Discipline", "Report", "Source Identity", "Project", "Activation",
+            "Source Revision", "Section Status",
+        ))
+        self._engineering_report_table.setAccessibleName(
+            "Engineering report catalog"
+        )
+        self._engineering_report_table.setAccessibleDescription(
+            "Immutable report snapshots for SLD, Control, Protection and Studies. "
+            "Select one report to export or two or more compatible reports to build a package."
+        )
+        self._engineering_report_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._engineering_report_table.setEditTriggers(
+            QTableWidget.EditTrigger.NoEditTriggers
+        )
+        self._engineering_report_table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows
+        )
+        self._engineering_report_table.setSelectionMode(
+            QTableWidget.SelectionMode.ExtendedSelection
+        )
+        self._engineering_report_table.itemSelectionChanged.connect(
+            self._update_engineering_report_actions
+        )
+        engineering_report_layout.addWidget(self._engineering_report_table)
+        self._engineering_report_tab_index = self._tabs.addTab(
+            self._engineering_report_page, "Engineering Reports"
+        )
+
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
         self._apply_accessibility()
@@ -750,6 +824,7 @@ class ReportsWorkspaceView(QWidget):
             return None
 
     def refresh(self) -> None:
+        self._refresh_engineering_report_catalog()
         project_scope = self._active_project_scope()
         if project_scope is None:
             self._results_by_id.clear()
@@ -1014,6 +1089,146 @@ class ReportsWorkspaceView(QWidget):
         if self._results_list.currentRow() != selected_row:
             self._results_list.clearSelection()
             self._results_list.setCurrentRow(selected_row)
+
+    def set_engineering_report_handlers(
+        self,
+        export_handler: Any | None,
+        package_handler: Any | None,
+        sld_builder: Any | None = None,
+        study_builder: Any | None = None,
+    ) -> None:
+        """Bind host-owned JSON export actions for immutable report snapshots."""
+        if export_handler is not None and not callable(export_handler):
+            raise TypeError("Engineering report export handler must be callable or None.")
+        if package_handler is not None and not callable(package_handler):
+            raise TypeError("Engineering report package handler must be callable or None.")
+        if sld_builder is not None and not callable(sld_builder):
+            raise TypeError("SLD report builder must be callable or None.")
+        if study_builder is not None and not callable(study_builder):
+            raise TypeError("Study report builder must be callable or None.")
+        self._engineering_report_export_handler = export_handler
+        self._engineering_report_package_handler = package_handler
+        self._engineering_report_sld_builder = sld_builder
+        self._engineering_report_study_builder = study_builder
+        self._update_engineering_report_actions()
+
+    def focus_engineering_report_catalog(self) -> None:
+        """Focus the immutable engineering report catalog page."""
+        self._tabs.setCurrentIndex(self._engineering_report_tab_index)
+
+    def _refresh_engineering_report_catalog(self) -> None:
+        reader = getattr(self._application, "read_engineering_report_catalog", None)
+        table = self._engineering_report_table
+        table.setRowCount(0)
+        self._engineering_report_documents_by_row: dict[int, EngineeringReportDocument] = {}
+        if not callable(reader):
+            table.setRowCount(1)
+            table.setItem(0, 0, QTableWidgetItem("Unavailable"))
+            table.setItem(0, 1, QTableWidgetItem(
+                "Application engineering report catalog is not configured."
+            ))
+            self._update_engineering_report_actions()
+            return
+        try:
+            documents = tuple(reader())
+        except Exception as exc:
+            table.setRowCount(1)
+            table.setItem(0, 0, QTableWidgetItem("Unavailable"))
+            table.setItem(0, 1, QTableWidgetItem(
+                f"Report catalog read failed: {type(exc).__name__}: {exc}"
+            ))
+            self._update_engineering_report_actions()
+            return
+        table.setRowCount(len(documents))
+        for row, document in enumerate(documents):
+            if not isinstance(document, EngineeringReportDocument):
+                continue
+            revision = document.source_revision
+            revision_text = (
+                "unavailable" if revision is None else
+                "/".join(str(getattr(revision, name)) for name in (
+                    "model_revision", "topology_revision",
+                    "instrumentation_revision", "protection_equipment_revision",
+                    "protection_configuration_revision",
+                ))
+            )
+            section_status = "; ".join(
+                f"{section.section_id}: {section.status}"
+                for section in document.sections
+            )
+            values = (
+                document.discipline.upper(),
+                document.title,
+                document.source_identity,
+                document.project_id,
+                str(document.activation_generation),
+                revision_text,
+                section_status,
+            )
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(str(value))
+                cell.setData(Qt.ItemDataRole.UserRole, row)
+                table.setItem(row, column, cell)
+            self._engineering_report_documents_by_row[row] = document
+        table.resizeColumnsToContents()
+        self._update_engineering_report_actions()
+
+    def _selected_engineering_report_documents(
+        self,
+    ) -> tuple[EngineeringReportDocument, ...]:
+        rows = sorted({
+            item.row() for item in self._engineering_report_table.selectedItems()
+        })
+        return tuple(
+            self._engineering_report_documents_by_row[row]
+            for row in rows
+            if row in self._engineering_report_documents_by_row
+        )
+
+    def _update_engineering_report_actions(self) -> None:
+        selected = self._selected_engineering_report_documents()
+        self._engineering_report_export_button.setEnabled(
+            callable(getattr(self, "_engineering_report_export_handler", None))
+            and len(selected) == 1
+        )
+        selected_disciplines = {item.discipline.strip().lower() for item in selected}
+        required_disciplines = {"sld", "control", "protection", "studies"}
+        self._engineering_report_package_button.setEnabled(
+            callable(getattr(self, "_engineering_report_package_handler", None))
+            and required_disciplines.issubset(selected_disciplines)
+        )
+        self._engineering_report_generate_sld_button.setEnabled(
+            callable(getattr(self, "_engineering_report_sld_builder", None))
+        )
+        self._engineering_report_generate_study_button.setEnabled(
+            callable(getattr(self, "_engineering_report_study_builder", None))
+            and self._selected_catalog_execution_ref() is not None
+        )
+
+    def _request_generate_sld_report(self) -> None:
+        handler = getattr(self, "_engineering_report_sld_builder", None)
+        if callable(handler):
+            handler()
+            self._refresh_engineering_report_catalog()
+
+    def _request_generate_study_report(self) -> None:
+        handler = getattr(self, "_engineering_report_study_builder", None)
+        execution_ref = self._selected_catalog_execution_ref()
+        if callable(handler) and execution_ref is not None:
+            handler(execution_ref)
+            self._refresh_engineering_report_catalog()
+
+    def _request_engineering_report_export(self) -> None:
+        selected = self._selected_engineering_report_documents()
+        handler = getattr(self, "_engineering_report_export_handler", None)
+        if len(selected) == 1 and callable(handler):
+            handler(selected[0])
+
+    def _request_engineering_report_package(self) -> None:
+        selected = self._selected_engineering_report_documents()
+        handler = getattr(self, "_engineering_report_package_handler", None)
+        if len(selected) >= 2 and callable(handler):
+            handler(selected)
 
     def set_export_handler(self, handler: Any | None) -> None:
         """Bind the host's export workflow; Reports never serializes results itself."""
@@ -2389,6 +2604,21 @@ class EngineeringWorkspaceTabs(QWidget):
         self._tab_by_id: dict[str, int] = {}
         for surface_id, widget in self._surfaces.items():
             self._tab_by_id[surface_id] = self._tabs.addTab(widget, self._title_for(surface_id))
+
+    def set_engineering_report_handlers(
+        self,
+        export_handler: Any | None,
+        package_handler: Any | None,
+        sld_builder: Any | None = None,
+        study_builder: Any | None = None,
+    ) -> None:
+        """Bind immutable report generation and export through the Application host."""
+        self._reports.set_engineering_report_handlers(
+            export_handler, package_handler, sld_builder, study_builder
+        )
+
+    def focus_engineering_report_catalog(self) -> None:
+        self._reports.focus_engineering_report_catalog()
 
     def set_study_export_handler(self, handler: Any | None) -> None:
         """Bind the Application-owned export workflow to the Reports surface.
