@@ -1672,11 +1672,18 @@ def _build_application_impl(
             )
             if callable(refresh_results):
                 refresh_results()
-            focus_reports = getattr(
-                workspace_surface_host, "focus_reports_catalog", None
+            focus_engineering_reports = getattr(
+                workspace_surface_host, "focus_engineering_report_catalog", None
             )
-            if callable(focus_reports):
-                focus_reports()
+            if callable(focus_engineering_reports):
+                focus_engineering_reports()
+            else:
+                # Older host compositions retain the execution-catalog route.
+                focus_reports = getattr(
+                    workspace_surface_host, "focus_reports_catalog", None
+                )
+                if callable(focus_reports):
+                    focus_reports()
             return
         target = workspace_navigation_targets.get(workspace_id)
         if target is None:
