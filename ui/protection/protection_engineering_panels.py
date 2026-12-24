@@ -51,6 +51,7 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("ANSI Protection Function Catalogue", parent)
+        tokens = resolve_style_tokens()
         self._table = QTableWidget(0, 5, self)
         self._table.setHorizontalHeaderLabels(
             ("ANSI", "Function", "Implementation", "Input contract", "Creation policy")
@@ -59,6 +60,11 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         _accessible(self._table, "ANSI protection function catalogue, "Read-only catalogue of ANSI function codes, implementation status, input contracts and creation policy.")
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px, tokens.space_md_px,
+            tokens.space_md_px, tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._table)
         self.refresh()
 
@@ -135,6 +141,11 @@ class ProtectionTCCPanel(QGroupBox):
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         _accessible(self._table, "Protection TCC sample table, "Read-only IEC or IEEE curve samples by function element, current multiple, current and operating time.")
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px, tokens.space_md_px,
+            tokens.space_md_px, tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._summary)
         layout.addWidget(self._chart_view, 2)
         layout.addWidget(self._table, 1)
@@ -311,6 +322,11 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         self._plot_view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         _accessible(self._plot_view, "Protection coordination operating-point plot, "Read-only logarithmic plot of study-derived downstream and upstream function operating points and supplied timing bounds.")
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px, tokens.space_md_px,
+            tokens.space_md_px, tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._summary)
         layout.addWidget(self._plot_view, 1)
         layout.addWidget(self._table, 1)
