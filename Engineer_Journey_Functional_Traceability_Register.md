@@ -3746,3 +3746,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Extended the three-CT Application journey to save the complete project package and reopen it through Application project lifecycle APIs.
 - Source assertions preserve project identity, CT equipment identities, active/inactive replacement-wire identities, SLD equipment nodes, and root/ordered lineage/depth/immediate-parent provenance on CT nodes and replacement wires after reload.
 - This is source-level acceptance coverage only; no tests or runtime checks were executed. Full endpoint-orientation matrix and child-command failure injection remain open.
+
+
+### SH-10 — dynamic Protection editor accessibility correction (2026-12-24)
+- Added accessible names and descriptions to dynamically generated Protection function settings using the engineering setting label, key, datatype and unit. Controls now explicitly participate in keyboard focus.
+- Added explicit accessible semantics to ANSI 67 current phase, 90-degree polarizing voltage pair, directional characteristic, forward reference angle and operating tolerance controls.
+- Added deterministic local Tab traversal through the dynamically generated Protection function editor, then Apply and Discard actions.
+- Added accessible names/descriptions and local Tab traversal for physical Relay name, In-service, Enabled and Blocked settings, followed by Apply and Discard.
+- Existing Application command ownership, validation and settings payloads are unchanged. Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-10 remains PARTIAL — SOURCE pending remaining dialog/control inventory and full cross-workspace keyboard/shortcut source reconciliation; interactive keyboard-only and screen-reader acceptance remains deferred.
