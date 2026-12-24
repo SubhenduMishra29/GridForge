@@ -87,6 +87,9 @@ class StyleTokens:
     font_size_section_pt: int = 11
     font_size_title_pt: int = 13
 
+    space_compact_px: int = 2
+    space_dense_px: int = 5
+    space_header_px: int = 10
     space_xs_px: int = 4
     space_sm_px: int = 6
     space_md_px: int = 8
