@@ -2201,15 +2201,19 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 
 **Verification boundary:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, Qt runtime, GUI or numerical checks were run. Keyboard-only engineer journeys, screen-reader announcement and reading order, native file-dialog focus, and dynamic third-party plugin runtime collision/context behavior remain acceptance gates. SH-10 is SOURCE COMPLETE — ACCEPTANCE DEFERRED.
 
-## 2026-12-24 — GF-MASTER-0147: REP-02 Application-owned engineering reports
+## 2026-12-24 — GF-MASTER-0147: REP-02 discipline reports, catalog and package export
 
-**Status: CORRECTED — VERIFICATION DEFERRED.** The report evidence contract now has immutable, versioned Application-owned documents for SLD, Control, Protection and live/archive Studies, plus deterministic cross-discipline package assembly.
+**Status: PARTIAL — SESSION CATALOG/EXPORT INTEGRATED; PERSISTENCE/ACCEPTANCE DEFERRED.**
 
-**Correction evidence:** Control reports retain the source `ProjectRevision` and Application-assigned cycle UUID. Protection reports retain project/activation identity, source revision, evaluation time/domain, configuration revision/content identity, exact-cycle audit records and audit-chain integrity disposition. SLD reports retain document/presentation identity separately from Core electrical authority and include fresh Application validation evidence. Study reports wrap existing live/archive exports without recalculation. Packages validate project/activation identity, unique source identities and a shared engineering revision basis; complete four-discipline coverage is required by default, with explicit partial mode, SHA-256 identity and canonical JSON.
+The report evidence contract provides immutable, versioned Application-owned documents for SLD, Control, Protection and live/archive Studies, plus deterministic cross-discipline package assembly. Control reports retain source `ProjectRevision` and cycle UUID; Protection reports retain project/activation identity, source revision, evaluation time/domain, configuration identity, exact-cycle audit records and audit-chain integrity disposition. SLD reports retain document/presentation identity separately from Core electrical authority and include fresh Application validation evidence. Study reports wrap existing live/archive exports without recalculation.
 
-**Integration:** PR #1997 was merged into `ui-rebuild/engineering-workbench-foundation` at `27b6aa3f671ff8b8a2b1f1655cc51c8daebcbc7d`. The older overlapping report contributions were not merged wholesale.
+**REP-02 integration:** PR #1997 merged at `27b6aa3f671ff8b8a2b1f1655cc51c8daebcbc7d`.
 
-**Verification boundary:** source review and exact fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run. Reports catalog selection/navigation, archive linkage, export UX and functional acceptance remain open.
+**REP-01/03/04 integration:** The substantive source from PR #1998 was selectively integrated onto the current #1696 branch. Application report builders publish into a session-scoped, active-project/activation catalog. The Reports workspace now exposes report identity/provenance/section status, current SLD and selected live/archive Study report generation, individual JSON export and complete four-discipline package JSON export. Reports navigation opens the Engineering Reports catalog; the existing live/archive Execution Catalog remains available as a separate tab. The UI host performs the file dialog and same-directory atomic replacement; Application retains report and package authority.
+
+**Remaining:** durable report retention/archive lineage, automatic UI refresh from every Control/Protection execution path, advanced catalog filtering/grouping, complete cross-discipline comparisons and functional acceptance.
+
+**Verification boundary:** static source review and exact fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 ## 2026-12-24 — GF-MASTER-0148: SH-11 visual hierarchy and status presentation
 
