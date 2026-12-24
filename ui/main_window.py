@@ -65,6 +65,7 @@ from ui.core.qt import (
 
 from ui.core.controller import Controller
 from ui.plugins.plugin_registry import PluginRegistry
+from ui.styling.presentation_style import resolve_style_tokens
 
 from collections.abc import Callable
 
@@ -209,7 +210,7 @@ class MainWindow(QMainWindow):
         state_label = QLabel("No project", toolbar)
         state_label.setObjectName("GridForgeProjectState")
         state_label.setProperty("saveState", "inactive")
-        state_label.setMinimumWidth(280)
+        state_label.setMinimumWidth(resolve_style_tokens().project_state_min_width_px)
         state_label.setAccessibleName("Project, revision and save state")
         state_label.setAccessibleDescription("Read-only active project identity, revision and persistence status.")
         toolbar.addWidget(state_label)
