@@ -1441,14 +1441,14 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 ### SH-12 — dependency-ordered retryable shell shutdown (2026-12-23)
 - **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** `ui/lifecycle/ui_lifecycle.py` now retains failed document-close, workspace-teardown and presentation-cleanup stages for retry, and stops at the failed dependency boundary instead of disposing later owners prematurely.
 - `main.py::_shutdown_components()` now completes `UILifecycle.close()` before disposing UI event delivery, subscriptions, workspace services, plugins and Application services. `_cleanup_startup_failure()` also attempts lifecycle shutdown first and retains all later resources when a lifecycle stage fails. Duplicate `WorkspaceController.close()` operations were removed from both lifecycle-owned paths.
-- Recorded as GF-MASTER-0132. IDs GF-MASTER-0126 through GF-MASTER-0131 remain reserved for the pending Panda #1972/#1973 contributions.
+- Recorded as GF-MASTER-0132. GF-MASTER-0126..0129 are assigned to the four Panda #1970 findings; Panda proposals GF-MASTER-0130/0131 are superseded aliases for canonical GF-MASTER-0132/0133. No reservation remains for Panda #1972/#1973.
 - **Still open:** timer registry integration/review, complete observer and subscription ownership audit, stale-selection invalidation, project-scoped service disposal, startup-failure/recovery-shell ordering, cleanup failure injection and interactive lifecycle acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 
 ### SH-12 — composition-owned timers and ordered cleanup retry (2026-12-23)
 - **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** Added `ui/lifecycle/owned_timer_registry.py`. The DraftNetwork commit polling timer is registered for shutdown. Workspace projection retries now use parented single-shot QTimers registered with shell-wide and transition-scoped registries; newer workspace transitions cancel obsolete retries while activation-generation fencing remains.
 - `_run_cleanup_queue()` supports stop-on-first-failure and retains unattempted operations for retry. Startup-failure and normal shutdown queues stop at dependency boundaries. UILifecycle runs before dependent workspace/service disposal; duplicate workspace teardown is removed.
-- Recorded as GF-MASTER-0132 (ordered shutdown) and GF-MASTER-0133 (timer ownership). IDs GF-MASTER-0126..0131 remain reserved for pending Panda #1972/#1973 contributions.
+- Recorded as GF-MASTER-0132 (ordered shutdown) and GF-MASTER-0133 (timer ownership). GF-MASTER-0126..0129 are assigned to Panda #1970; proposals GF-MASTER-0130/0131 are superseded aliases. No pending #1972/#1973 ID reservation remains.
 - **Still open:** complete observer/subscription ownership audit, stale-selection invalidation, project-scoped service disposal, shutdown timer failure acceptance, startup/recovery-shell acceptance and interactive lifecycle journeys. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 
@@ -1644,3 +1644,11 @@ Added exact SLD document dirty-state restoration to the partial projection failu
 - Corrected Reports navigation to open the Engineering Reports catalog, retaining Execution Catalog as a separate tab. Corrected Study report-generation action refresh when the selected Execution Catalog record changes.
 - ControlSurfaceHost owns the file dialog and atomic JSON write; Application owns report creation, catalog identity/provenance and package validation. No second catalog, report authority or Core/UI calculation was introduced.
 - **Remaining:** automatic UI refresh when Control/Protection reports are generated outside the host callback, durable report retention/archive lineage, advanced catalog filtering/grouping, complete cross-discipline comparisons and functional engineer acceptance. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### Panda SH-12 PR #1973 contribution reconciliation — 2026-12-24
+- Reviewed the complete changed-file inventory: Modification_Register.txt; Master CSV/Markdown/metadata; Workbench Remaining Task Register; and two new lifecycle regression-test files.
+- No production implementation is contributed by this PR. The canonical #1696 branch already contains the retryable UILifecycle and OwnedTimerRegistry implementations; Panda proposals GF-MASTER-0130/0131 are superseded by canonical GF-MASTER-0132/0133.
+- The two test files cover retryable lifecycle close stages and timer stop/retry/identity de-duplication. They are held for the later test tranche under the current source-only instruction; no tests were copied or run.
+- Panda register snapshots are not transplanted: they are based on an older canonical base and conflict with later root IDs/findings GF-MASTER-0136..0145. Canonical register counts and obsolete ID-reservation notes have been reconciled selectively. PR #1973 remains open/Draft; no merge or issue closure.
+- SH-12 remains partial pending remaining ownership audit and authorized lifecycle acceptance.
