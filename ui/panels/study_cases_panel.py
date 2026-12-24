@@ -177,7 +177,7 @@ class StudyCasesPanelWidget(QWidget):
             (self._thermal_limit, 0.0, 100000.0, 4, "Maximum line thermal loading percentage."),
         ):
             control.setValidator(QDoubleValidator(minimum, maximum, decimals, control))
-            control.setMinimumWidth(150)
+            control.setMinimumWidth(tokens.study_input_min_width_px)
             control.setToolTip(hint)
 
         # Keep numeric study inputs editable as text while rejecting non-numeric
@@ -192,8 +192,8 @@ class StudyCasesPanelWidget(QWidget):
             control.setValidator(QDoubleValidator(minimum, maximum, decimals, control))
             control.setMinimumWidth(150)
             control.setToolTip(hint)
-        self._case_name.setMinimumWidth(150)
-        self._pv_buses.setMinimumWidth(150)
+        self._case_name.setMinimumWidth(tokens.study_input_min_width_px)
+        self._pv_buses.setMinimumWidth(tokens.study_input_min_width_px)
         self._case_name.setToolTip("Optional descriptive name for this study case.")
         self._pv_buses.setToolTip(
             "Optional comma-separated Bus IDs for PV bus definitions; use IDs from the current network."
