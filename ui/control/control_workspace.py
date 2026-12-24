@@ -321,9 +321,9 @@ class ControlWorkspace(QWidget):
             runtime_reset=self._reset_execution_presentation,
             execution_state_refresh=self._refresh_execution_lifecycle,
         )
-        self._inspector.setMinimumWidth(280)
-        self._inspector.setMaximumWidth(420)
-        self._view.setMinimumWidth(500)
+        self._inspector.setMinimumWidth(tokens.control_inspector_min_width_px)
+        self._inspector.setMaximumWidth(tokens.control_inspector_max_width_px)
+        self._view.setMinimumWidth(tokens.control_canvas_min_width_px)
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
