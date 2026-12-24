@@ -189,8 +189,22 @@ class MainWindow(QMainWindow):
             )
             group.addAction(action)
             toolbar.addAction(action)
+            navigation_button = toolbar.widgetForAction(action)
+            if navigation_button is not None:
+                navigation_button.setAccessibleName(f"{label} workspace")
+                navigation_button.setAccessibleDescription(
+                    f"Activate the {label} workspace. Keyboard shortcut: Alt+{navigation_index}."
+                )
+                navigation_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             actions[workspace_id] = action
 
+        navigation_buttons = [
+            toolbar.widgetForAction(action)
+            for action in actions.values()
+            if toolbar.widgetForAction(action) is not None
+        ]
+        for previous, current in zip(navigation_buttons, navigation_buttons[1:]):
+            QWidget.setTabOrder(previous, current)
         toolbar.addSeparator()
         state_label = QLabel("No project", toolbar)
         state_label.setObjectName("GridForgeProjectState")
@@ -269,7 +283,19 @@ class MainWindow(QMainWindow):
                 lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id)
             )
             toolbar.addAction(action)
+            action_button = toolbar.widgetForAction(action)
+            if action_button is not None:
+                action_button.setAccessibleName(definition.title)
+                action_button.setAccessibleDescription(definition.description or definition.title)
+                action_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             actions[action_id] = action
+        contextual_buttons = [
+            toolbar.widgetForAction(actions[action_id])
+            for action_id in all_ids
+            if toolbar.widgetForAction(actions[action_id]) is not None
+        ]
+        for previous, current in zip(contextual_buttons, contextual_buttons[1:]):
+            QWidget.setTabOrder(previous, current)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
         self._contextual_toolbar = toolbar
         self._contextual_action_router = action_router
@@ -313,6 +339,23 @@ class MainWindow(QMainWindow):
         self._active_navigation_id = workspace_id
         self._sync_workspace_navigation()
         self._refresh_contextual_toolbar()
+        self._focus_active_workspace_entry()
+
+    def _focus_active_workspace_entry(self) -> None:
+        """Move keyboard focus to the active workspace's first available action."""
+        toolbar = self._contextual_toolbar
+        if toolbar is not None and toolbar.isVisible():
+            for action_id in self._contextual_action_ids.get(self._active_workspace_id or "", ()):
+                action = self._contextual_actions.get(action_id)
+                if action is None or not action.isVisible() or not action.isEnabled():
+                    continue
+                button = toolbar.widgetForAction(action)
+                if button is not None and button.isVisible() and button.isEnabled():
+                    button.setFocus(Qt.FocusReason.ShortcutFocusReason)
+                    return
+        central = self._central_widget
+        if central is not None and central.isVisible():
+            central.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     def _sync_workspace_navigation(self) -> None:
         for candidate_id, action in self._workspace_actions.items():
