@@ -62,6 +62,7 @@ class MenuPlugin(QObject):
         self._menu_bar: QMenuBar | None = None
         self._menus: dict[str, QMenu] = {}
         self._actions: dict[str, QAction] = {}
+        self._shortcut_owners: dict[tuple[str, str], str] = {}
         self._initialized = False
 
     @property
@@ -151,12 +152,26 @@ class MenuPlugin(QObject):
                 action.setChecked(router.is_checked(item.action_id))
             shortcut = item.shortcut or definition.shortcut
             if shortcut:
+                editor_type = definition.metadata.get("editor_type")
+                shortcut_context = (
+                    "sld-widget"
+                    if definition.scope == "sld" or editor_type == "sld"
+                    else "window"
+                )
+                shortcut_identity = self._normalize_shortcut(shortcut)
+                shortcut_key = (shortcut_context, shortcut_identity)
+                previous_owner = self._shortcut_owners.get(shortcut_key)
+                if previous_owner is not None and previous_owner != item.action_id:
+                    raise ValueError(
+                        f"Shortcut conflict for {shortcut!r} in {shortcut_context}: "
+                        f"{previous_owner!r} and {item.action_id!r}."
+                    )
+                self._shortcut_owners[shortcut_key] = item.action_id
                 action.setShortcut(shortcut)
                 # SLD shortcuts are installed on the focused SLD canvas. Keep
-                # their menu QAction visible for discoverability without
-                # competing for the same keystroke at MainWindow scope.
-                editor_type = definition.metadata.get("editor_type")
-                if definition.scope == "sld" or editor_type == "sld":
+                # their menu QAction in the SLD widget context rather than
+                # competing with application-window shortcuts.
+                if shortcut_context == "sld-widget":
                     action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
             action.triggered.connect(
                 lambda _checked=False, action_id=item.action_id: self._dispatch_action(action_id)
@@ -223,6 +238,18 @@ class MenuPlugin(QObject):
         self._populate_menu(menu, tuple(editor_items), router)
 
     @staticmethod
+    def _normalize_shortcut(shortcut: str) -> str:
+        """Normalize modifier order and case for deterministic collision checks."""
+        parts = [part.strip().casefold() for part in shortcut.split("+") if part.strip()]
+        if not parts:
+            raise ValueError("Menu shortcuts must contain a key.")
+        modifiers = {"ctrl", "control", "alt", "shift", "meta", "cmd"}
+        modifier_order = ("ctrl", "control", "alt", "shift", "meta", "cmd")
+        supplied = set(parts[:-1])
+        normalized_modifiers = [name for name in modifier_order if name in supplied]
+        return "+".join((*normalized_modifiers, parts[-1]))
+
+    @staticmethod
     def _menu_slug(value: str) -> str:
         """Create a stable menu ID fragment from a human-readable category."""
         normalized = "".join(character.lower() if character.isalnum() else "_" for character in value)
@@ -234,6 +261,7 @@ class MenuPlugin(QObject):
             self._menu_bar.deleteLater()
         self._actions.clear()
         self._menus.clear()
+        self._shortcut_owners.clear()
         self._menu_bar = None
         self._context = None
         self._initialized = False
