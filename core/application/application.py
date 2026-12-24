@@ -866,16 +866,16 @@ class Application:
 
             return self.publish_engineering_report_document(
                 _build_sld_document_report(
-                project_id=context.project_id,
-                activation_generation=activation_generation,
-                source_revision=source_revision,
-                document=target_document,
-                network_elements=network_elements,
-                validation=validation,
-                diagnostics=tuple(diagnostics),
-                network_available=network_available,
-                network_diagnostics=tuple(network_diagnostics),
-                collection_member=collection_member,
+                    project_id=context.project_id,
+                    activation_generation=activation_generation,
+                    source_revision=source_revision,
+                    document=target_document,
+                    network_elements=network_elements,
+                    validation=validation,
+                    diagnostics=tuple(diagnostics),
+                    network_available=network_available,
+                    network_diagnostics=tuple(network_diagnostics),
+                    collection_member=collection_member,
                 )
             )
 
@@ -929,9 +929,9 @@ class Application:
                 raise RuntimeError("Project activation changed while the Study report snapshot was being captured.")
             return self.publish_engineering_report_document(
                 _build_study_result_report(
-                record=record,
-                source=normalized_source,
-                export_payload=payload,
+                    record=record,
+                    source=normalized_source,
+                    export_payload=payload,
                 )
             )
 
@@ -1000,10 +1000,10 @@ class Application:
                     )
             return self.publish_engineering_report_document(
                 _build_protection_cycle_report(
-                execution_result,
-                audit_records=audit_records,
-                audit_integrity_status=audit_integrity_status,
-                audit_integrity_diagnostics=audit_integrity_diagnostics,
+                    execution_result,
+                    audit_records=audit_records,
+                    audit_integrity_status=audit_integrity_status,
+                    audit_integrity_diagnostics=audit_integrity_diagnostics,
                 )
             )
 
