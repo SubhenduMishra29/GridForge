@@ -1498,3 +1498,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Added six parametrized Application rollback regressions for failures at each insertion child-command boundary: CT creation, P1/P2 terminal connection, original-wire removal, and first/second replacement-wire creation.
 - Assertions cover original Core/SLD wire restoration, removal of inserted CT/replacement wires, empty command history, and Core topology validity.
 - Still open: execution when authorized; partial-mutation failures inside individual child handlers; exhaustive SLD projection failure injection; end-to-end P1/P2 × endpoint-orientation insertion matrix.
+
+
+### SLD-14/15 — partial SLD projection mutation injection (2026-12-24)
+- Expanded the Application transaction regression with injected exceptions after partial SLD node creation and after each replacement presentation-wire creation.
+- Each injected failure checks exact original connection restoration, absence of the inserted node/replacement wires, and the existing Core/history rollback invariants.
+- Still open: document dirty-state restoration assertions, failures within compensation routines, exhaustive failure points, complete P1/P2 × endpoint-orientation insertion journeys, and execution when authorized. No tests were run.
