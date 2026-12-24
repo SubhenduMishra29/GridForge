@@ -3843,3 +3843,7 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 [2026-12-24 — REP-02A/B/C/D/E rebased onto #1696 c9c9534]
 - REP-02 source implementation includes SLD, Control, Protection and live/archive Studies report builders, plus the Application package build/export facade. Report snapshots retain project/activation/source revision and discipline-specific cycle/audit evidence; package creation validates active project identity and deterministic revision compatibility. Reports catalog navigation, source selection, archive linkage and interactive export acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+[2026-12-24 — REP-03 Application report catalog and Reports workspace integration]
+- Reports workspace now projects the Application session report catalog for SLD, Control, Protection and Studies. Engineers can generate current SLD and selected live/archive Study reports, export one immutable report, or package multiple selected compatible reports. Control/Protection editors can publish cycle reports through the host API. Catalog entries remain session-scoped; persistent storage and interactive engineer acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
