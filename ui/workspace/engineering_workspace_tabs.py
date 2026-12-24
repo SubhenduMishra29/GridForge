@@ -453,7 +453,7 @@ class ReportsWorkspaceView(QWidget):
             self._request_engineering_report_export
         )
         self._engineering_report_package_button = QPushButton(
-            "Build Package from Selected Reports", self._engineering_report_page
+            "Build Complete Four-Discipline Package", self._engineering_report_page
         )
         self._engineering_report_package_button.setEnabled(False)
         self._engineering_report_package_button.clicked.connect(
@@ -1191,9 +1191,11 @@ class ReportsWorkspaceView(QWidget):
             callable(getattr(self, "_engineering_report_export_handler", None))
             and len(selected) == 1
         )
+        selected_disciplines = {item.discipline.strip().lower() for item in selected}
+        required_disciplines = {"sld", "control", "protection", "studies"}
         self._engineering_report_package_button.setEnabled(
             callable(getattr(self, "_engineering_report_package_handler", None))
-            and len(selected) >= 2
+            and required_disciplines.issubset(selected_disciplines)
         )
         self._engineering_report_generate_sld_button.setEnabled(
             callable(getattr(self, "_engineering_report_sld_builder", None))
