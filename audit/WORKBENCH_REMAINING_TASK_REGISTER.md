@@ -66,7 +66,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [x] Reopen the original archive and correct the preliminary SLD family membership; direct SLD/network references now identified as ordinals 4, 6, 8, 13, 24, 26, 38, 44, 46 and 49.
 - [x] Map reference families to SLDEditor, ToolShelf, Project/Equipment Explorer, Properties Inspector and Messages/diagnostics source surfaces.
 - [x] Record discrepancy candidates before code changes in audit/SH11_REFERENCE_SCREEN_MATRIX.md.
-- [ ] Correct confirmed source defect SH11-SLD-SRC-01: ToolShelf.__init__ reads local tokens before resolve_style_tokens() assigns it. Source correction is pending; do not confuse with runtime verification.
+- [x] Corrected SH11-SLD-SRC-01: ToolShelf.__init__ now resolves canonical StyleTokens before its first width-token access; later duplicate assignment removed. Source fetch-back confirms ordering; runtime verification remains deferred.
 - [ ] Compare Explorer tree search versus Equipment Library search against the actual reference screen; no unified-search requirement is accepted yet.
 - [ ] Capture and compare actual GridForge SLD/Inspector/Messages screens when GUI verification is authorized; source inventory is not GUI acceptance.
 - **Status:** reference mapping/source inventory advanced; SH-11 remains PARTIAL. No code changes were made in this pass.
