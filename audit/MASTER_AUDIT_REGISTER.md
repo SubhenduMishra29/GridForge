@@ -1,3 +1,5 @@
+**2026-12-24 — SH-11 SLD header consistency:** `ui/editors/sld/sld_editor.py` now consumes the shared StyleTokens spacing scale for header margins. The editor's zero-margin root and four-region splitter geometry are intentionally preserved. Source-only; no runtime or visual acceptance is claimed.
+
 | GF-MASTER-0037 | Batch 1A semantic-event provenance; historical Application mutation findings | Application | Command/transaction/history | Application mutation, transaction, SLD reconciliation, undo/redo and semantic-event ordering | CRITICAL | **STATICALLY VERIFIED — CLOSED** | Creation and update pre-commit reconciliation consume authoritative transaction-visible Core objects from ApplicationResult.value; CommandManager remains the sole command/transaction/history boundary; semantic publication remains post-commit | Prevents active-transaction SLD reconciliation from treating ReadModels as authoritative mutation state | One Command → one Transaction → Core + SLD pre-commit reconciliation → commit → history → semantic event → read projection | Yes |
 
 **Purpose:** lossless audit-register consolidation; no production remediation.
