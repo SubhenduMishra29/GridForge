@@ -697,6 +697,7 @@ class ProtectionFunctionAuthoringDialog(QDialog):
 
     def __init__(self, *, application: Any, relay_id: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self.setWindowTitle("Add Protection Function")
         self.setAccessibleName("Add Protection function dialog")
         self.setAccessibleDescription("Configure one supported ANSI Protection function for the selected physical relay.")
@@ -710,6 +711,11 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         self._channels = tuple(application.read_measurement_channel_configurations())
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px, tokens.space_md_px,
+            tokens.space_md_px, tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         relay_identity = QLabel(f"Physical relay: {self._relay_id}", self)
         relay_identity.setAccessibleName("Selected physical relay identity")
         relay_identity.setAccessibleDescription(f"Protection function will be created for relay {self._relay_id}.")
@@ -734,6 +740,8 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         layout.addWidget(QLabel("Protection function", self))
         layout.addWidget(self._function)
         self._form = QFormLayout()
+        self._form.setHorizontalSpacing(tokens.space_md_px)
+        self._form.setVerticalSpacing(tokens.space_xs_px)
         layout.addLayout(self._form)
         self._status = QLabel("", self)
         self._status.setWordWrap(True)
