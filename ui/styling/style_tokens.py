@@ -96,6 +96,16 @@ class StyleTokens:
     toolbar_control_height_px: int = 28
     panel_header_height_px: int = 32
 
+    # Minimum working dimensions for dense engineering controls and regions.
+    tool_shelf_min_width_px: int = 112
+    tool_shelf_compact_min_width_px: int = 132
+    tool_shelf_search_min_width_px: int = 100
+    project_state_min_width_px: int = 280
+    study_input_min_width_px: int = 150
+    control_inspector_min_width_px: int = 280
+    control_inspector_max_width_px: int = 420
+    control_canvas_min_width_px: int = 500
+
 
 DEFAULT_STYLE_TOKENS = StyleTokens()
 
