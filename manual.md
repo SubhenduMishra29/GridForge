@@ -2,7 +2,7 @@
 
 **Document status:** Working manual, first edition  
 **Audience:** First-time users, electrical engineers, technicians and project operators  
-**Repository baseline:** `SubhenduMishra29/GridForge`, branch `main` as inspected on 6 November 2026  
+**Documentation refresh:** 24 December 2026; Reports guidance reconciled against `ui-rebuild/engineering-workbench-foundation` (#1696). This is not a claim that open work is merged to `main`.  
 **Purpose:** Explain how to operate GridForge without requiring programming knowledge.
 
 > **Important:** This is an operational guide, not a declaration that every engineering feature is complete or commissioned. The manual distinguishes functions visible in the current source from functions that still require end-to-end UI verification. Do not use an unsupported or unverified study result for equipment procurement, protection setting approval, switching instructions or plant operation.
@@ -1360,3 +1360,99 @@ Each screenshot must:
 A tool or menu is not documented merely because its name appears in a table. A complete entry must explain purpose, prerequisites, activation, click/keyboard sequence, expected screen response, engineering effect, validation, cancellation/recovery and common mistakes.
 
 **This manual remains a working operator handbook until the verification register is completed against the actual running UI.**
+
+
+---
+
+# 28. Reports workspace — execution catalog, evidence and exports
+
+**Documentation addendum:** 24 December 2026  
+**Source baseline:** #1696 — `ui-rebuild/engineering-workbench-foundation`  
+**Related contract:** [Reports workspace and evidence contract](docs/architecture/REPORTS_WORKSPACE_AND_EVIDENCE_CONTRACT_2026-12-24.md)
+
+This chapter describes the source-reconciled Reports workspace. It is not a claim that every discipline report template, export format or user journey has passed runtime or GUI acceptance.
+
+## 28.1 Reports pages
+
+The workspace presents six execution pages and a separate Engineering Reports catalog:
+
+1. **Study Results** — published study executions, Study Case/type/state filters, execution summary and provenance, Power Flow bus results, and supported Short-Circuit contribution/equipment-terminal detail.
+2. **Transient Runs** — selectable live/archive transient runs and transient result presentation.
+3. **Execution Archive** — persisted Study records, record detail, archive verification and archive comparison selection.
+4. **Detailed Results** — specialized result inspection for supported result types.
+5. **Comparison** — Application-produced compatibility and supported numerical/transient comparison evidence.
+6. **Execution Catalog** — one project-scoped inventory of live and archived executions.
+7. **Engineering Reports** — immutable SLD, Control, Protection and Studies report documents, individual JSON export and deterministic package export. This catalog is session-scoped, not durable archive storage.
+
+Study execution, result publication, archive persistence, integrity verification, comparison and export serialization belong to Application services. The Reports widget is a presentation projection.
+
+## 28.2 Execution Catalog
+
+The catalog indexes records without merging live and archived identity. Each row retains its source discriminator and exact execution/record identity.
+
+- **Source:** LIVE or ARCHIVE.
+- **Study Case / Study Type:** originating case and discipline.
+- **Status:** status published by the execution record.
+- **Freshness:** CURRENT or STALE for live results; archived records are historical.
+- **Archive Integrity:** verifier outcome for archive records; not applicable to live records.
+- **Engineering Evidence:** ELIGIBLE or INELIGIBLE, with refusal reasons supplied by Application.
+- **Project / Source Revision / Execution ID:** provenance and exact navigation/export identity.
+
+Search locates cases and provenance. Source, evidence and integrity filters narrow the inventory. Activating a row opens the exact live result or archive detail. Destination filters are cleared as needed so an old filter cannot hide the selected record. If the record no longer resolves in the active project, the view reports that condition; it must not substitute another execution.
+
+## 28.3 Do not confuse status, freshness, integrity and eligibility
+
+These are separate properties:
+
+- Execution status describes the published execution outcome.
+- Freshness describes whether a live result matches the applicable current project/source state.
+- Archive integrity describes whether the archived record passed the archive verifier's checks.
+- Engineering-evidence eligibility describes the evidence decision and its refusal reasons.
+
+A successful execution can be stale or evidence-ineligible. An intact archive can be evidence-ineligible. Checksum/schema integrity does not prove engineering assumptions or numerical correctness.
+
+## 28.4 Verify an archive
+
+Archive verification is a read-only Application operation scoped to the active project. The workspace reports archive state, project identity, records scanned, valid and invalid counts, and per-record diagnostics.
+
+Missing, empty, partial and verified archives are distinct outcomes. Partial means some records require inspection. Verification does not repair, rewrite or delete archive records. It does not establish engineering validity. If the active project changes during verification, or the response belongs to another project, the view withholds the result.
+
+## 28.5 Compare executions
+
+Pairwise comparison requires exactly two explicit execution references, each carrying source and exact identity. Application determines compatibility and whether numerical/transient comparison is supported.
+
+Review project, Study Case, activation generation, source revision, archive integrity, evidence eligibility and the compatibility message. Numeric deltas appear only when Application reports a compatible numerical comparison. Transient signal/event deltas appear only when Application reports a compatible transient comparison. Incompatible comparisons suppress deltas; do not calculate a fallback difference manually from displayed values.
+
+## 28.6 Export selected executions
+
+Export uses the selection on the active Reports page. A selection left on an inactive page must not override the active page's selection. The view passes explicit live/archive identities to the Application export handler. Document construction, serialization and destination handling remain outside the UI widget.
+
+An enabled export action does not prove that every discipline-specific report template or format is complete.
+
+## 28.7 Discipline report-generation status
+
+The report-generation foundation and catalog are separate delivery slices:
+
+- **PR #1997 / REP-02** merged immutable Application report builders for SLD, Control, Protection and live/archive Studies, plus deterministic four-discipline package build/export, into #1696.
+- **PR #1999 / REP-03** is the refreshed open contribution for the session-scoped Engineering Reports catalog, individual report export, package export, SLD/Study generation actions and Control/Protection host publication hook.
+- Automatic binding of every Control/Protection cycle producer, durable report retention/archive lineage and interactive engineer acceptance remain open.
+
+Protection reports must preserve per-function outcomes, measurement provenance, diagnostics, dispatch and postcondition evidence, and physical acknowledgement as a distinct state. A decision or in-memory Core observation is not physical acknowledgement. Study reports must preserve Study Case, execution identity, project/activation/source revision, numerical results, diagnostics, unit/base and eligibility limitations where supplied.
+
+## 28.8 Engineering Reports catalog and package export
+
+The Engineering Reports page lists immutable report documents published through Application report builders or the Application publishing API. Each report is tied to project identity, activation generation, source identity and source revision. The default catalog view is scoped to the active project activation; stale-inclusive access is an explicit Application query and must not be confused with current reports.
+
+- Generate a current SLD report from the active document.
+- Generate a report for a selected live or archived Study execution.
+- Export one selected report as canonical JSON.
+- Build a deterministic package from selected report documents. Complete four-discipline coverage is required by default; partial coverage must be explicit.
+- Control and Protection cycle reports appear when their Application report builder is invoked or the discipline host publishes the immutable report. The host publishing hook does not prove every cycle path is automatically wired.
+
+The catalog currently lives for the Application session. Do not promise that report documents survive project close, application restart or a new session unless durable report retention is implemented and verified. Package export does not replace the source Study archive or project persistence.
+
+## 28.9 Operator caution
+
+Do not treat unsupported, stale, incompatible or evidence-ineligible results as approved engineering conclusions. Reports preserve traceability; they do not replace engineering review, commissioning or formal approval. If a value, unit basis, provenance or verification state is unavailable or unqualified, the report must say so rather than infer it.
+
+**Verification note:** this documentation refresh used source inspection and repository reconciliation only. It does not claim tests, imports, compilation, CI, startup, runtime, GUI, numerical or commissioning verification.
