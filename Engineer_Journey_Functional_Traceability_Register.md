@@ -3839,3 +3839,7 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Dynamic tool contributor inventory: composition currently builds one immutable action/tool set from SLD runtime ToolManager IDs via `contextual_tool_definitions`, `ControlWorkspace.tool_definitions`, `ProtectionInteractionController.TOOL_DEFINITIONS`, and `StudyToolRuntime.definitions`. PluginRegistry and PluginManager own plugin lifecycle/composition but expose no separate plugin tool-definition registration contract in the inspected source. A future plugin-contributed tool API would need an explicit composition/rebuild contract; it is not silently inferred from PluginRegistry membership.
 - Source commits: `6f879482ee47334a31f827a259f15b94ecb3e1d8`, `7695af31bc7b9c67d4b6f0a7ceedd8fd6e41ffa1`.
 - SH-04 remains PARTIAL pending interactive action enabled/checked/focus/dispatch acceptance across workspace, selection, tool and project transitions. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+[2026-12-24 — REP-02A/B/C/D report builders rebased onto #1696 0165ceb]
+- Four Application-owned report builders and immutable versioned report documents rebased onto the current #1696 head. Source-only implementation; Reports catalog/package facade and interactive acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
