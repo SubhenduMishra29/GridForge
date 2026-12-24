@@ -1517,3 +1517,8 @@ Added exact SLD document dirty-state restoration to the partial projection failu
 ### SH-10 follow-up — dynamic Protection editor controls (2026-12-24)
 - Source correction applied: dynamically generated Protection function setting controls and ANSI 67 directional-polarization controls now expose accessible names/descriptions and StrongFocus; their local Tab sequence includes Apply/Discard. Physical Relay name and lifecycle flags now expose accessible names/descriptions and a local deterministic Tab sequence.
 - Existing Application command/validation ownership is unchanged. Source-only fetch-back; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-10 remains PARTIAL — SOURCE; full remaining control/dialog and shortcut audit plus interactive acceptance are open.
+
+
+### SH-10 follow-up — Protection dynamic editor and authoring dialog (2026-12-24)
+- Source correction applied to `ui/protection/protection_workspace.py`: dynamic relay function settings, ANSI 67 directional fields, physical Relay lifecycle editor and the ANSI function authoring dialog now have accessible names/descriptions, explicit focus policies and deterministic local Tab sequences. The authoring sequence is rebuilt when the selected function changes.
+- No Application command/validation ownership changed. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-10 remains PARTIAL — SOURCE pending cross-workspace focus/shortcut and remaining-dialog inventory plus interactive acceptance.
