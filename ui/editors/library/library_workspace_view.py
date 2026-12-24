@@ -82,15 +82,30 @@ class LibraryWorkspaceView(QWidget):
         self._search = QLineEdit(self)
         self._search.setObjectName("LibrarySearch")
         self._search.setPlaceholderText("Search equipment, model, parameter or type…")
+        self._search.setAccessibleName("Search engineering libraries")
+        self._search.setAccessibleDescription("Filter equipment definitions, engineering models, simulation providers and project equipment.")
+        self._search.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._tabs = QTabWidget(self)
+        self._tabs.setAccessibleName("Engineering library sections")
+        self._tabs.setAccessibleDescription("Switch between Equipment Library, Model Library, Simulation Providers and Project Equipment.")
+        self._tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._equipment_table = QTableWidget(0, 5, self)
+        self._equipment_table.setAccessibleName("Equipment library definitions")
+        self._equipment_table.setAccessibleDescription("Read-only equipment catalogue with equipment type, name, category, terminal roles and placement tool.")
+        self._equipment_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._equipment_table.setHorizontalHeaderLabels(
             ("Equipment Type", "Name", "Category", "Terminals", "Placement Tool")
         )
         self._equipment_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._equipment_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._equipment_details = QListWidget(self)
+        self._equipment_details.setAccessibleName("Selected equipment definition details")
+        self._equipment_details.setAccessibleDescription("Engineering parameters, terminal requirements and creation metadata for the selected equipment definition.")
+        self._equipment_details.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._equipment_activate = QPushButton("Use Selected Equipment in SLD", self)
+        self._equipment_activate.setAccessibleName("Use selected equipment in SLD")
+        self._equipment_activate.setAccessibleDescription("Dispatch the selected catalogue equipment through the existing SLD placement workflow.")
+        self._equipment_activate.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         equipment_split = QSplitter(Qt.Orientation.Horizontal, self)
         equipment_split.addWidget(self._equipment_table)
         equipment_split.addWidget(self._equipment_details)
@@ -103,14 +118,26 @@ class LibraryWorkspaceView(QWidget):
         self._tabs.addTab(equipment_page, "Equipment Library")
 
         self._model_table = QTableWidget(0, 4, self)
+        self._model_table.setAccessibleName("Engineering model definitions")
+        self._model_table.setAccessibleDescription("Read-only model catalogue with equipment type, category, parameters and terminal roles.")
+        self._model_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._model_table.setHorizontalHeaderLabels(
             ("Model / Equipment Type", "Category", "Parameters", "Terminal Roles")
         )
         self._model_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._model_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._model_details = QListWidget(self)
+        self._model_details.setAccessibleName("Selected model definition details")
+        self._model_details.setAccessibleDescription("Engineering model parameters, validation and terminal metadata for the selected model.")
+        self._model_details.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._model_activate = QPushButton("Create from Selected Model", self)
+        self._model_activate.setAccessibleName("Create from selected engineering model")
+        self._model_activate.setAccessibleDescription("Dispatch creation of the selected project model through the existing Application workflow.")
+        self._model_activate.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._model_inspect_instances = QPushButton("Inspect Existing Project Instances", self)
+        self._model_inspect_instances.setAccessibleName("Inspect existing project instances")
+        self._model_inspect_instances.setAccessibleDescription("Show existing project equipment instances for the selected model type.")
+        self._model_inspect_instances.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         model_split = QSplitter(Qt.Orientation.Horizontal, self)
         model_split.addWidget(self._model_table)
         model_split.addWidget(self._model_details)
@@ -127,12 +154,18 @@ class LibraryWorkspaceView(QWidget):
         # equipment-model schemas. Discover them through the Application-owned
         # registry and keep them in a separate read-only catalogue.
         self._provider_table = QTableWidget(0, 5, self)
+        self._provider_table.setAccessibleName("Simulation provider catalogue")
+        self._provider_table.setAccessibleDescription("Read-only registered solver provider identities, plugin versions, backends and supported workloads.")
+        self._provider_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._provider_table.setHorizontalHeaderLabels(
             ("Provider ID", "Plugin", "Version", "Backends", "Workloads")
         )
         self._provider_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._provider_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._provider_details = QListWidget(self)
+        self._provider_details.setAccessibleName("Selected simulation provider details")
+        self._provider_details.setAccessibleDescription("Details of the selected registered simulation provider.")
+        self._provider_details.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         provider_split = QSplitter(Qt.Orientation.Horizontal, self)
         provider_split.addWidget(self._provider_table)
         provider_split.addWidget(self._provider_details)
@@ -151,14 +184,26 @@ class LibraryWorkspaceView(QWidget):
 
         self._project_type_filter: str | None = None
         self._project_filter_label = QLabel("Showing all project equipment.", self)
+        self._project_filter_label.setAccessibleName("Project equipment filter status")
+        self._project_filter_label.setAccessibleDescription("Indicates whether all project equipment or a filtered equipment type is displayed.")
+        self._project_filter_label.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._project_show_all = QPushButton("Show All Project Equipment", self)
+        self._project_show_all.setAccessibleName("Show all project equipment")
+        self._project_show_all.setAccessibleDescription("Clear the current equipment type filter and show all project equipment.")
+        self._project_show_all.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._project_table = QTableWidget(0, 4, self)
+        self._project_table.setAccessibleName("Project equipment inventory")
+        self._project_table.setAccessibleDescription("Application read-model projection of project equipment. Select a row to inspect its stable object identity and attributes.")
+        self._project_table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._project_table.setHorizontalHeaderLabels(
             ("Project Object ID", "Equipment Type", "Status", "Attribute Count")
         )
         self._project_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._project_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._project_details = QListWidget(self)
+        self._project_details.setAccessibleName("Selected project equipment details")
+        self._project_details.setAccessibleDescription("Read-only details for the selected project equipment object.")
+        self._project_details.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         project_split = QSplitter(Qt.Orientation.Horizontal, self)
         project_split.addWidget(self._project_table)
         project_split.addWidget(self._project_details)
@@ -184,6 +229,9 @@ class LibraryWorkspaceView(QWidget):
             self._branch_editor,
         )
         self._branch_clear_conductor_system = QCheckBox(
+        self._branch_clear_conductor_system.setAccessibleName("Clear optional physical conductor inventory")
+        self._branch_clear_conductor_system.setAccessibleDescription("Explicitly remove attached conductor material and section inventory only; does not change electrical R/X/B parameters or conductor count.")
+        self._branch_clear_conductor_system.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             "Clear optional physical conductor inventory",
             self._branch_editor,
         )
@@ -192,6 +240,9 @@ class LibraryWorkspaceView(QWidget):
             "This does not change the electrical R/X/B parameters or conductor count."
         )
         self._branch_editor_save = QPushButton("Apply Line/Cable Engineering Data", self._branch_editor)
+        self._branch_editor_save.setAccessibleName("Apply Line/Cable engineering data")
+        self._branch_editor_save.setAccessibleDescription("Submit the displayed Line or Cable engineering fields through the existing Application update command.")
+        self._branch_editor_save.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._branch_editor_save.clicked.connect(self._save_branch_engineering_data)
         branch_editor_layout = QVBoxLayout(self._branch_editor)
         branch_editor_layout.addLayout(self._branch_editor_form)
@@ -204,10 +255,24 @@ class LibraryWorkspaceView(QWidget):
 
         self._status = QLabel("Library definitions are project-independent; project models are project-scoped.", self)
         self._status.setWordWrap(True)
+        self._status.setAccessibleName("Engineering library status")
+        self._status.setAccessibleDescription("Reports library refresh, project scope and engineering edit outcomes.")
         root = QVBoxLayout(self)
         root.addWidget(self._search)
         root.addWidget(self._tabs, 1)
         root.addWidget(self._status)
+        QWidget.setTabOrder(self._search, self._tabs)
+        for previous, current in (
+            (self._equipment_table, self._equipment_details),
+            (self._equipment_details, self._equipment_activate),
+            (self._model_table, self._model_details),
+            (self._model_details, self._model_activate),
+            (self._model_activate, self._model_inspect_instances),
+            (self._provider_table, self._provider_details),
+            (self._project_show_all, self._project_table),
+            (self._project_table, self._project_details),
+        ):
+            QWidget.setTabOrder(previous, current)
         self._search.textChanged.connect(self.refresh)
         self._equipment_table.itemSelectionChanged.connect(self._show_equipment_details)
         self._model_table.itemSelectionChanged.connect(self._show_model_details)
@@ -690,9 +755,22 @@ class LibraryWorkspaceView(QWidget):
                 current = attributes.get(aliases[field_name])
             editor.setText("" if current is None else str(current))
             editor.setObjectName(f"BranchEngineering_{field_name}")
+            editor.setAccessibleName(label)
+            editor.setAccessibleDescription(
+                f"Edit {label} for project {element_type.upper()} object {object_id}. "
+                "Blank optional values are left unchanged; changes are applied through the Application."
+            )
+            editor.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             self._branch_editor_form.addRow(label, editor)
             self._branch_editor_fields[field_name] = editor
         self._branch_editor_target = (scope, object_id, element_type)
+        branch_focus_widgets = [
+            *self._branch_editor_fields.values(),
+            self._branch_clear_conductor_system,
+            self._branch_editor_save,
+        ]
+        for previous, current in zip(branch_focus_widgets, branch_focus_widgets[1:]):
+            QWidget.setTabOrder(previous, current)
         self._branch_editor_status.setText(
             "Blank optional fields are left unchanged. Use the explicit checkbox to clear the optional "
             "physical conductor inventory; zero-sequence R/X must be supplied as a pair."
