@@ -1870,9 +1870,12 @@ def _build_application_impl(
     def _activate_workspace_tool(activation, tool_id: str) -> object:
         result = activation(tool_id)
         if result is not False:
-            # Each runtime remains the activation owner; the shared host only
-            # projects the resulting active-tool state into its owning shelf
-            # and current editor context.
+            # Runtime activation remains authoritative. Mirror only the active
+            # editor's selected tool into the shared presentation context so
+            # checkable contextual actions and menus show the same state.
+            current_context = engineering_context.current
+            if current_context.discipline in {"control", "protection", "study"}:
+                engineering_context.update(active_tool=tool_id)
             workspace_surface_host.refresh_tool_shelves()
         return result
 
@@ -2101,6 +2104,18 @@ def _build_application_impl(
         return True
 
     def _action_checked(action_id: str) -> bool:
+        context = engineering_context.current
+        if action_id.startswith("tool."):
+            try:
+                definition = action_router.definition(action_id)
+            except (KeyError, RuntimeError, ValueError):
+                return False
+            editor_type = definition.metadata.get("editor_type")
+            return (
+                definition.tool_id is not None
+                and editor_type == context.discipline
+                and context.active_tool == definition.tool_id
+            )
         region_by_action = {
             "view.toggle_explorer": "explorer",
             "view.toggle_inspector": "sidebar",
@@ -2108,7 +2123,6 @@ def _build_application_impl(
             "view.toggle_tool_settings": "tool_settings",
         }
         region_id = region_by_action.get(action_id)
-        context = engineering_context.current
         project_active = (
             context.project_id is not None
             and gridforge_application.project_lifecycle.context is not None
