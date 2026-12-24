@@ -3783,3 +3783,7 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-10 — SLD shortcut collision correction (2026-12-24)
 - Static source reconciliation found SLD Object Snap and the live Orthogonal Routing tool both assigned `O` inside the same SLD editor/canvas focus hierarchy. Changed Orthogonal Routing to `Shift+O`; retained `O` for Object Snap. Reviewed static SLD tool keys S/M/H/W/B/N, grid controls G/Ctrl+G/O, rotation R/Shift+R/E/Q, and shell navigation Alt+1…Alt+7; no other direct collision was identified in those inspected definitions.
 - Source commit `96d59fde1eebfafa71448d9b1b8a88010a37a3fb`. Fetch-back pending. Dynamic plugin shortcuts and live Qt conflict behavior remain unverified. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
+
+### SH-10 — PT/CVT deletion confirmation accessibility (2026-12-24)
+- `ui/panels/voltage_transformer_secondary_circuit_panel.py`: named/described the destructive confirmation dialog and exposed the exact record-only deletion scope plus retained carrier/terminal/accessory records. Yes/No actions have distinct accessible names/descriptions, StrongFocus and explicit Tab order; No remains the default. Existing stale-target checks and Application validation are unchanged.
+- Source commit `dabfcd21d8f571c92144a36beb6bd1ca395ad154`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
