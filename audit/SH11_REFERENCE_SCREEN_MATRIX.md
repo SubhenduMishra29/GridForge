@@ -49,7 +49,7 @@ The earlier family assignment was too broad. The following 10 archive ordinals a
 
 ### Source-level surface findings (not yet GUI discrepancies)
 
-1. **Tool Shelf initialization defect — confirmed from source:** ui/editors/common/tool_shelf.py::ToolShelf.__init__ reads tokens.tool_shelf_min_width_px and tokens.tool_shelf_search_min_width_px before the local tokens = resolve_style_tokens() assignment later in the constructor. Because tokens is local to the function, the first read is an unbound-local access. Record as a source correction candidate; do not claim runtime reproduction. No code change made in this mapping pass.
+1. **Tool Shelf initialization defect — corrected from source review:** ui/editors/common/tool_shelf.py::ToolShelf.__init__ now resolves canonical StyleTokens immediately after QWidget initialization, before reading either minimum-width token. The later duplicate assignment in that constructor was removed. Source fetch-back confirms ordering; runtime verification remains deferred.
 2. **Explorer search is split across two surfaces:** ProjectPanelWidget builds the project/equipment/document hierarchy tree without a search control; EquipmentPanelWidget separately provides equipment catalogue search and category filtering. Compare whether the intended Explorer experience needs a unified search affordance; do not introduce duplicate search/registry authority without a demonstrated requirement.
 3. **Inspector is materially implemented in source:** PropertiesPanelWidget realizes the logical PropertiesPanel, uses a scrollable parameter form, specialized transformer/CT/PT-CVT/phase-domain editors, validation feedback and command-backed Apply/Commit actions. Its visual density, section hierarchy and visible field completeness require actual GUI comparison.
 4. **Diagnostics is materially implemented in source:** MessagesPanelWidget has message search, severity/stream/source filters, bounded results, navigation action and feedback. No SLD reference in this family clearly depicts a directly equivalent diagnostic/message panel; visual acceptance therefore needs a separate product screenshot and explicit design criteria.
@@ -65,7 +65,7 @@ The earlier family assignment was too broad. The following 10 archive ordinals a
 | SH11-SLD-VIS-03 | Diagnostics | Messages panel is searchable/filterable/navigable, but no clearly equivalent SLD reference panel is present | ui/panels/messages_panel.py; SLD family originals | Cannot infer placement/visibility/readability from references alone | Capture actual SLD+Messages screen when GUI acceptance is authorized | GUI COMPARISON REQUIRED |
 | SH11-SLD-VIS-04 | Four-region layout | Source defines splitter minima and defaults, but no screenshot proves actual width allocation, clipping or restoration | ui/editors/sld/sld_editor.py | Potential compact-width/working-canvas trade-off remains unknown | Compare real window at target sizes; preserve user splitter geometry | GUI COMPARISON REQUIRED |
 
-No presentation code was changed in this pass. The Tool Shelf defect is recorded for the next source-correction pass. The SLD visual comparison remains incomplete until current GridForge screenshots can be compared with the original images.
+Tool Shelf source defect SH11-SLD-SRC-01 has since been corrected and fetch-back verified. This Explorer/Inspector/diagnostics pass found no additional source defect that justifies a speculative UI change. The SLD visual comparison remains incomplete until current GridForge screenshots can be compared with the original images.
 
 ## Comparison protocol and boundaries
 
@@ -83,3 +83,18 @@ No presentation code was changed in this pass. The Tool Shelf defect is recorded
 - Contact-sheet inspection does not support pixel-level assessment or reading small labels. Open individual originals for detailed comparison as each screen is reviewed.
 - No GUI was launched and no screenshots of the current GridForge application were captured.
 - No tests, imports, compilation, lint, CI/workflows, startup/runtime or numerical checks were performed.
+
+
+## Explorer / Equipment Library / Inspector source reconciliation (2026-12-24)
+
+Reviewed current source in `ui/panels/default_panels.py`, `ui/panels/messages_panel.py` and `ui/editors/sld/sld_editor.py` against the mapped reference candidates.
+
+| Surface | Source-level observation | Concrete discrepancy established? | Decision |
+|---|---|---|---|
+| Project Explorer | Read-only project hierarchy groups network equipment by type, includes project-owned documents and study cases, synchronizes equipment selection with canonical SLD selection, and activates exact document identities through the navigator. It intentionally has no independent text-search control. | No. The absence of a tree filter is a source fact, not evidence that the reference requires one. | Keep separate from catalogue search until the target interaction is confirmed. |
+| Equipment Library | Canonical catalogue search filters name, category, equipment type and tool identity; category selector narrows the same catalogue; list activation selects the registered creation tool; drag payload carries only stable equipment type. | No. Search and category filtering already exist on the catalogue surface. | Preserve catalogue ownership and avoid duplicating search/index logic in Project Explorer. |
+| Properties Inspector | Scrollable engineering form; specialist transformer, CT secondary/transient, PT/CVT secondary and phase-domain editors; annotation and symbol review sections; validation/commit diagnostics; Apply/Commit, Commit Network and batch edit actions. | No GUI-visible defect can be established from source alone. | Do not restructure fields, invent tabs or hide specialist editors without screenshot evidence and engineer acceptance. |
+| Messages / diagnostics | Search, severity/stream/source filters, message list, navigation action, feedback and visible count; separately exposed SLD region. | No directly equivalent reference in the direct SLD image set. | Require an actual GridForge SLD+Messages capture and acceptance criteria before repositioning or restyling. |
+| SLD region composition | Four-column body uses Tool Shelf, Explorer, dominant Canvas and Inspector; nested vertical splitters host Tool Settings and Overlay; Messages and Status are separate lower regions. Initial/default sizes are applied through deferred geometry-aware preference logic and user-resized sizes are retained. | No further source defect established in this pass. | Preserve splitter geometry and user preference behavior. Compare actual rendered dimensions only during authorized GUI acceptance. |
+
+**Disposition:** source inventory complete for these five surfaces at the class/composition level. The separate Explorer and Equipment Library search surfaces are intentional architectural boundaries unless the product interaction specification says otherwise. No further code changes made in this pass. SH-11 remains PARTIAL; visual discrepancies and GUI acceptance remain open.
