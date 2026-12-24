@@ -276,3 +276,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added a four-case source regression for existing CT P1/P2 targets at either selected Simple Wire endpoint position.
 - Scope is deliberately limited to exact CT target resolution. It is not end-to-end proof that all four combinations complete insertion, preserve terminal binding, and round-trip through SLD/Core.
 - Exhaustive child-command failure injection and full transaction rollback verification remain open. No tests executed.
+
+
+### SLD-14/15 — Core child-command rollback matrix (2026-12-24)
+- Added six Application-level failure-injection cases spanning CT creation, both primary-terminal attachments, original connection removal, and both replacement-wire creations.
+- Each case asserts transaction rollback restores the original Core and SLD connection identities, removes the inserted CT and replacement connections, leaves no undo/redo entry, and retains valid Core topology.
+- Source-authored only; no tests executed. This does not yet cover failures thrown after partial mutation inside an individual child handler or every SLD projection mutation boundary.
