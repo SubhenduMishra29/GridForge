@@ -11,7 +11,7 @@ QWidget {
     background: {{window_background}};
     color: {{text_primary}};
     font-family: "{{font_family}}";
-    font-size: {{font_size_pt}}pt;
+    font-size: {{font_size_body_pt}}pt;
 }
 
 QMainWindow {
@@ -652,7 +652,7 @@ QWidget#GridForgePanel_element_list QTableWidget { background: {{table_backgroun
 #GridForgeToolShelfCategory {
     background: transparent;
     color: {{text_secondary}};
-    font-size: 8pt;
+    font-size: {{font_size_caption_pt}}pt;
     font-weight: 600;
     padding: 4px 5px 2px;
 }
@@ -760,7 +760,7 @@ QLineEdit, QComboBox,
 QSpinBox, QDoubleSpinBox, QDateEdit, QTimeEdit {
     min-height: 30px;
     padding: 5px 9px;
-    font-size: 11pt;
+    font-size: {{font_size_body_pt}}pt;
 }
 QLineEdit#EquipmentSearch,
 QLineEdit#GridForgeProjectSearch {
@@ -885,5 +885,21 @@ QLabel[statusRole="validation"][statusState="info"] {
 }
 QLabel[statusRole="project"][statusState="neutral"] {
     color: {{text_secondary}};
+}
+/* Tool Shelf uses the same shared density and type scale as the rest of the UI. */
+#GridForgeToolShelfCategory {
+    font-size: {{font_size_caption_pt}}pt;
+    padding: {{space_sm_px}}px {{space_xs_px}}px {{space_xs_px}}px;
+}
+#GridForgeToolShelfSeparator {
+    margin: {{space_xs_px}}px {{space_sm_px}}px;
+}
+#GridForgeToolShelf QToolButton {
+    min-height: {{control_height_px}}px;
+    padding: {{space_xs_px}}px;
+}
+#GridForgeToolShelfSearch {
+    min-height: {{control_height_px}}px;
+    margin: {{space_xs_px}}px;
 }
 
