@@ -47,6 +47,7 @@ class TopologyWorkspaceView(QWidget):
 
     def __init__(self, application: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self._application = application
         self._table = QTableWidget(self)
         self._table.setColumnCount(4)
@@ -255,7 +256,7 @@ class ReportsWorkspaceView(QWidget):
         results_layout.addLayout(result_filter_row)
         results_layout.addWidget(results_splitter)
         self._power_flow_chart = QChartView(results_page)
-        self._power_flow_chart.setMinimumHeight(240)
+        self._power_flow_chart.setMinimumHeight(tokens.study_chart_min_height_px)
         results_layout.addWidget(self._power_flow_chart)
         self._power_flow_chart.setVisible(False)
 
