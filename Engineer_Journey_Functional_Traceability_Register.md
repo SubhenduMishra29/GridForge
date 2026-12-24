@@ -3843,3 +3843,7 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 [2026-12-24 — REP-02A/B/C/D report builders rebased onto #1696 0165ceb]
 - Four Application-owned report builders and immutable versioned report documents rebased onto the current #1696 head. Source-only implementation; Reports catalog/package facade and interactive acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+[2026-12-24 — REP-02E package facade and Application export integration]
+- REP-02 now includes Application-owned package build/export entry points. The facade verifies active project and activation generation for every immutable report snapshot before deterministic package assembly. Full four-discipline coverage is default; explicit partial mode remains marked. Catalog navigation, report selection workflow and interactive export acceptance remain open. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
