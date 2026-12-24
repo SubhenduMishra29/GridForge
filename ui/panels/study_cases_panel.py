@@ -190,7 +190,7 @@ class StudyCasesPanelWidget(QWidget):
             (self._dt, 1e-9, 1e9, 10, "Positive transient integration time step in seconds."),
         ):
             control.setValidator(QDoubleValidator(minimum, maximum, decimals, control))
-            control.setMinimumWidth(150)
+            control.setMinimumWidth(tokens.study_input_min_width_px)
             control.setToolTip(hint)
         self._case_name.setMinimumWidth(tokens.study_input_min_width_px)
         self._pv_buses.setMinimumWidth(tokens.study_input_min_width_px)
