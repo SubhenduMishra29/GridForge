@@ -809,6 +809,16 @@ class GraphicsView(QGraphicsView):
         kind_buttons.setAccessibleDescription("Accept the selected replacement equipment type or cancel the replacement.")
         kind_buttons.setFocusPolicy(Qt.StrongFocus)
         kind_form.addRow(kind_buttons)
+        kind_ok = kind_buttons.button(QDialogButtonBox.StandardButton.Ok)
+        kind_cancel = kind_buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        kind_ok.setAccessibleName("Continue to replacement engineering parameters")
+        kind_ok.setAccessibleDescription("Confirm the selected Line or Cable replacement type and continue to its engineering parameters.")
+        kind_cancel.setAccessibleName("Cancel Simple Wire replacement")
+        kind_cancel.setAccessibleDescription("Close without replacing the selected DraftNetwork Simple Wire.")
+        kind_ok.setFocusPolicy(Qt.StrongFocus)
+        kind_cancel.setFocusPolicy(Qt.StrongFocus)
+        QWidget.setTabOrder(kind_combo, kind_ok)
+        QWidget.setTabOrder(kind_ok, kind_cancel)
         if kind_dialog.exec() != QDialog.DialogCode.Accepted:
             return
         equipment_type = str(kind_combo.currentData())
@@ -861,6 +871,18 @@ class GraphicsView(QGraphicsView):
         parameter_buttons.setAccessibleDescription("Accept the replacement engineering parameters or cancel without changing the selected draft wire.")
         parameter_buttons.setFocusPolicy(Qt.StrongFocus)
         parameter_form.addRow(parameter_buttons)
+        parameter_ok = parameter_buttons.button(QDialogButtonBox.StandardButton.Ok)
+        parameter_cancel = parameter_buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        parameter_ok.setAccessibleName("Accept replacement engineering parameters")
+        parameter_ok.setAccessibleDescription("Accept the configured Line or Cable creation parameters and continue the draft replacement interaction.")
+        parameter_cancel.setAccessibleName("Cancel replacement engineering parameters")
+        parameter_cancel.setAccessibleDescription("Close without changing the selected DraftNetwork Simple Wire.")
+        parameter_ok.setFocusPolicy(Qt.StrongFocus)
+        parameter_cancel.setFocusPolicy(Qt.StrongFocus)
+        parameter_focus_controls = [editor for editor, _kind in editors.values()]
+        parameter_focus_controls.extend((parameter_ok, parameter_cancel))
+        for previous, current in zip(parameter_focus_controls, parameter_focus_controls[1:]):
+            QWidget.setTabOrder(previous, current)
         if parameter_dialog.exec() != QDialog.DialogCode.Accepted:
             return
 
@@ -1157,6 +1179,19 @@ class GraphicsView(QGraphicsView):
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
+        primary_ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        primary_cancel = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        primary_ok.setAccessibleName("Accept PT/CVT primary conductor configuration")
+        primary_ok.setAccessibleDescription("Confirm the selected primary arrangement and exact conductor roles.")
+        primary_cancel.setAccessibleName("Cancel PT/CVT primary connection configuration")
+        primary_cancel.setAccessibleDescription("Close without starting PT/CVT insertion.")
+        primary_ok.setFocusPolicy(Qt.StrongFocus)
+        primary_cancel.setFocusPolicy(Qt.StrongFocus)
+        for previous, current in zip(
+            (arrangement, role_a, role_b, primary_ok),
+            (role_a, role_b, primary_ok, primary_cancel),
+        ):
+            QWidget.setTabOrder(previous, current)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return None
         return {
