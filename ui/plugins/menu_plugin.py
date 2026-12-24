@@ -240,11 +240,15 @@ class MenuPlugin(QObject):
     @staticmethod
     def _normalize_shortcut(shortcut: str) -> str:
         """Normalize modifier order and case for deterministic collision checks."""
-        parts = [part.strip().casefold() for part in shortcut.split("+") if part.strip()]
+        aliases = {"control": "ctrl", "cmd": "meta"}
+        parts = [
+            aliases.get(part.strip().casefold(), part.strip().casefold())
+            for part in shortcut.split("+")
+            if part.strip()
+        ]
         if not parts:
             raise ValueError("Menu shortcuts must contain a key.")
-        modifiers = {"ctrl", "control", "alt", "shift", "meta", "cmd"}
-        modifier_order = ("ctrl", "control", "alt", "shift", "meta", "cmd")
+        modifier_order = ("ctrl", "alt", "shift", "meta")
         supplied = set(parts[:-1])
         normalized_modifiers = [name for name in modifier_order if name in supplied]
         return "+".join((*normalized_modifiers, parts[-1]))
