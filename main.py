@@ -2130,27 +2130,38 @@ def _build_application_impl(
     # The contextual toolbar is a projection of canonical ActionDefinitions.
     # Every visible command dispatches through UIActionRouter, and each editor
     # receives only actions declared for its own discipline.
+    shared_contextual_actions = (
+        "undo_project", "redo_project",
+        "view.maximize_editor",
+        "view.toggle_explorer", "view.toggle_inspector",
+        "view.toggle_messages", "view.toggle_tool_settings",
+    )
     contextual_actions_by_workspace: dict[str, tuple[str, ...]] = {
         "sld": (
             "select", "move", "sld_wire", "zoom_in", "zoom_out", "fit_view",
             "copy", "paste", "delete", "undo", "redo",
             "edit.rotate", "edit.rotate_ccw",
             "sld.rotate_symbol_cw", "sld.rotate_symbol_ccw",
+            *shared_contextual_actions,
         ),
-        "control": (),
-        "protection": (),
-        "studies": (),
+        "control": shared_contextual_actions,
+        "protection": shared_contextual_actions,
+        "studies": shared_contextual_actions,
     }
     for workspace_id, editor_type in (
         ("control", "control"),
         ("protection", "protection"),
         ("studies", "study"),
     ):
-        contextual_actions_by_workspace[workspace_id] = tuple(
+        workspace_tool_actions = tuple(
             action_id
             for action_id, definition in action_router.definitions.items()
             if definition.metadata.get("editor_type") == editor_type
             and definition.tool_id is not None
+        )
+        contextual_actions_by_workspace[workspace_id] = (
+            *workspace_tool_actions,
+            *shared_contextual_actions,
         )
     window.configure_contextual_toolbar(
         action_router,
@@ -2531,6 +2542,10 @@ def _build_application_impl(
     # router. Refresh them whenever selection, workspace, project, or tool
     # context changes outside an action-trigger callback.
     def _refresh_action_presentations(_context: object) -> None:
+        # All action surfaces are projections of the same canonical router.
+        # Selection/tool/project changes must refresh the contextual toolbar
+        # as well as menu and primary-toolbar enabled/checked state.
+        window.refresh_contextual_toolbar()
         for plugin_id in ("menu", "toolbar"):
             entry = plugin_registry.get_entry(plugin_id)
             plugin = entry.plugin if entry is not None else None
