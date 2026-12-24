@@ -1652,3 +1652,18 @@ Added exact SLD document dirty-state restoration to the partial projection failu
 - The two test files cover retryable lifecycle close stages and timer stop/retry/identity de-duplication. They are held for the later test tranche under the current source-only instruction; no tests were copied or run.
 - Panda register snapshots are not transplanted: they are based on an older canonical base and conflict with later root IDs/findings GF-MASTER-0136..0145. Canonical register counts and obsolete ID-reservation notes have been reconciled selectively. PR #1973 remains open/Draft; no merge or issue closure.
 - SH-12 remains partial pending remaining ownership audit and authorized lifecycle acceptance.
+
+
+## SH-11 remaining shell/editor layout token reconciliation — 2026-12-24
+
+A further static source pass identified remaining non-zero layout constants on active engineering surfaces and aligned them with the existing StyleTokens resolver without changing their effective dimensions:
+
+- `ui/panels/element_list_panel.py`: Element List panel margins now use the shared small-spacing token.
+- `ui/editors/sld/sld_document_tabs.py`: document-tab margins and inter-control spacing now use compact/extra-small spacing tokens.
+- `ui/editors/common/editor_host.py`: reusable EditorRegionFrame inset now uses the shared extra-small spacing token; the host's intentional zero-margin stack remains unchanged.
+- `ui/canvas/canvas_composition.py`: SLD canvas header inset and spacing now use shared medium/dense spacing tokens; zero-margin canvas root and splitter geometry remain unchanged.
+- `ui/styling/style_tokens.py`: added compact (2 px) and dense (5 px) semantic spacing values so existing tab/header dimensions are preserved exactly.
+
+These are source-consistency corrections, not claims of visual match. Shell header spacing and other remaining numeric values were not changed where the composition contract or evidence did not justify a change. The 57-image matrix remains a reference inventory, not a pixel-level screen match. SH-11 remains PARTIAL pending individual reference-to-rendered-screen comparison and authorized GUI acceptance.
+
+Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI or numerical checks were run.
