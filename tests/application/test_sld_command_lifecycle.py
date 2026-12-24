@@ -2384,3 +2384,119 @@ def test_three_ct_stacked_insertion_preserves_series_identity_and_project_undo_r
         ct = restored_network.get_by_identity(equipment_id)
         assert {terminal.role for terminal in ct.terminals} >= {"P1", "P2"}
     restored_network.validate()
+
+
+@pytest.mark.parametrize("failure_child_index", (1, 2, 3, 4, 5, 6))
+def test_application_ct_insertion_rolls_back_at_each_core_child_command_boundary(
+    monkeypatch, failure_child_index
+):
+    """Every failed Core child boundary must roll back all earlier insertion mutations."""
+    from core.application.command_manager import CommandManager
+    from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
+    from core.application.commands.model_commands import CreateBusCommand
+    from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
+    from core.model import EndpointReference
+    from ui.equipment.symbol.symbol_base import SymbolBase
+
+    original_execute_in_transaction = CommandManager.execute_in_transaction
+    child_command_names = []
+
+    def fail_at_selected_child(manager, child_command, transaction):
+        child_command_names.append(type(child_command).__name__)
+        if len(child_command_names) == failure_child_index:
+            raise RuntimeError(
+                f"injected Core child-command failure at boundary {failure_child_index}"
+            )
+        return original_execute_in_transaction(manager, child_command, transaction)
+
+    # ElectricalInsertionService captures this bound method during composition.
+    # Patch the class before creating the Application so its executor uses the injector.
+    monkeypatch.setattr(CommandManager, "execute_in_transaction", fail_at_selected_child)
+    application, document = _application()
+    network = application.project_lifecycle.network
+    service = application._sld_service
+    assert service is not None
+    service._endpoint_anchor_resolver = lambda node, _endpoint: node.position
+    service._symbol_presentation_factory = lambda _kind: SymbolBase(
+        "ct-primary", "ct"
+    ).to_dict()
+
+    application.execute(
+        CreateBusCommand(
+            bus_id="bus-2",
+            name="Bus 2",
+            nominal_voltage_kv=132.0,
+            voltage_pu=1.0,
+            angle_deg=0.0,
+            frequency_hz=50.0,
+            in_service=True,
+        )
+    )
+    endpoint_a = EndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("bus-2", "attachment-0")
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
+    application.execute(
+        CreateSimpleWireConnectionCommand(
+            connection_id="wire-core-child-rollback",
+            endpoint_a=endpoint_a,
+            endpoint_b=endpoint_b,
+            presentation_route={"routing_mode": "direct", "ownership": "auto", "points": []},
+        )
+    )
+    original_sld_connection = document.model.get_connection(
+        "sld-wire-wire-core-child-rollback"
+    )
+    original_sld_snapshot = original_sld_connection.to_dict()
+    source_endpoint = original_sld_connection.source_endpoint
+    target_endpoint = original_sld_connection.target_endpoint
+    application.clear_history()
+
+    command = InsertEquipmentIntoConnectionCommand(
+        connection_id="wire-core-child-rollback",
+        equipment_type="current_transformer",
+        equipment_id="CT-CORE-CHILD-ROLLBACK",
+        insertion_position=(50.0, 0.0),
+        segment_index=0,
+        terminal_anchors={"P1": (-5.0, 0.0), "P2": (5.0, 0.0)},
+        route_geometry={
+            "presentation_id": "sld-wire-wire-core-child-rollback",
+            "core_connection_id": "wire-core-child-rollback",
+            "source_endpoint": source_endpoint.to_dict(),
+            "target_endpoint": target_endpoint.to_dict(),
+            "source": (0.0, 0.0),
+            "target": (100.0, 0.0),
+            "points": (),
+            "route_ownership": "auto",
+            "routing_mode": "direct",
+        },
+    )
+
+    with pytest.raises(ExecutionError):
+        application.execute(command)
+
+    assert len(child_command_names) == failure_child_index
+    assert network.connectivity.contains("wire-core-child-rollback")
+    assert not network.connectivity.contains("wire-core-child-rollback-A")
+    assert not network.connectivity.contains("wire-core-child-rollback-B")
+    with pytest.raises(KeyError):
+        network.get_by_identity("CT-CORE-CHILD-ROLLBACK")
+    assert document.model.get_connection(
+        "sld-wire-wire-core-child-rollback"
+    ).to_dict() == original_sld_snapshot
+    assert document.model.get_node_by_equipment_id_optional(
+        "CT-CORE-CHILD-ROLLBACK"
+    ) is None
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-core-child-rollback-A"
+    ) is None
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-core-child-rollback-B"
+    ) is None
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
+    network.validate()
