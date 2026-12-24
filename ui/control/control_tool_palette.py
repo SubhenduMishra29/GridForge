@@ -118,6 +118,11 @@ class ControlToolPalette(QWidget):
         self._application = application
         self._on_selected = on_selected
         self._buttons: dict[str, QPushButton] = {}
+        self.setAccessibleName("Control engineering tool palette")
+        self.setAccessibleDescription(
+            "Select a Control engineering tool to place or edit the corresponding Ladder component. "
+            "Tools are grouped by engineering category."
+        )
         self._registry = ControlToolRegistry.create_default(application=application)
         self._descriptors = self._registry.descriptors()
         layout = QVBoxLayout(self)
@@ -125,16 +130,29 @@ class ControlToolPalette(QWidget):
         categories: dict[str, list[ControlToolDescriptor]] = {}
         for descriptor in self._descriptors:
             categories.setdefault(descriptor.category, []).append(descriptor)
+        focus_buttons: list[QPushButton] = []
         for category, descriptors in categories.items():
-            layout.addWidget(QLabel(category, self))
+            heading = QLabel(category, self)
+            heading.setAccessibleName(f"{category} Control tool category")
+            heading.setAccessibleDescription(f"Control engineering tools in the {category} category.")
+            layout.addWidget(heading)
             for descriptor in descriptors:
                 button = QPushButton(descriptor.display_name, self)
                 button.setObjectName("ControlToolButton")
                 button.setMinimumHeight(30)
                 button.setToolTip(f"{descriptor.display_name} ({descriptor.icon})")
+                button.setAccessibleName(f"{descriptor.display_name} Control tool")
+                button.setAccessibleDescription(
+                    f"Select the {descriptor.display_name} tool in the {category} category. "
+                    f"Tool identity: {descriptor.tool_id}. Activates the existing Control tool selection workflow."
+                )
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                 button.clicked.connect(lambda _checked=False, d=descriptor: self._on_selected(d))
                 layout.addWidget(button)
                 self._buttons[descriptor.tool_id] = button
+                focus_buttons.append(button)
+        for previous, current in zip(focus_buttons, focus_buttons[1:]):
+            QWidget.setTabOrder(previous, current)
         layout.addStretch(1)
 
     @property
