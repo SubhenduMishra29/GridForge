@@ -43,7 +43,7 @@ from time import perf_counter
 from typing import Any, Optional
 
 from ui.core.qt import QAction, QBrush, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QLineEdit, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
-from ui.styling.presentation_style import token_color
+from ui.styling.presentation_style import resolve_style_tokens, token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
 from ui.canvas.mouse_event_adapter import CanvasMouseEvent
@@ -76,6 +76,7 @@ class GraphicsView(QGraphicsView):
             raise ValueError("scene must not be None.")
 
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self.controller = controller
         self.sld_controller: Any | None = None
         self.tool_manager = tool_manager
@@ -126,15 +127,14 @@ class GraphicsView(QGraphicsView):
         # viewport child and never becomes part of the persistent SLD scene.
         self._contextual_strip = QWidget(self.viewport())
         self._contextual_strip.setObjectName("SLDContextualToolStrip")
-        self._contextual_strip.setStyleSheet(
-            "QWidget#SLDContextualToolStrip { background: #263442; "
-            "border: 1px solid #526579; border-radius: 5px; } "
-            "QToolButton { color: #f2f5f8; padding: 4px 7px; border: 0; } "
-            "QToolButton:hover { background: #40566b; }"
-        )
         strip_layout = QHBoxLayout(self._contextual_strip)
-        strip_layout.setContentsMargins(4, 3, 4, 3)
-        strip_layout.setSpacing(2)
+        strip_layout.setContentsMargins(
+            tokens.space_xs_px,
+            tokens.space_xs_px,
+            tokens.space_xs_px,
+            tokens.space_xs_px,
+        )
+        strip_layout.setSpacing(tokens.space_xs_px)
         self._single_symbol_buttons = []
         for label, tooltip, operation in (
             ("↶", "Rotate selected symbol 90° counter-clockwise (Q)", "rotate_ccw"),
