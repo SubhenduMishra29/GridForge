@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable, Mapping
 
+from ui.styling import resolve_style_tokens
 from ui.core.qt import QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Qt
 
 
@@ -63,8 +64,9 @@ class ElementListPanelWidget(QWidget):
         self._table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self._table.itemSelectionChanged.connect(self._on_row_selected)
 
+        tokens = resolve_style_tokens()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(tokens.space_sm_px, tokens.space_sm_px, tokens.space_sm_px, tokens.space_sm_px)
         title = QLabel("Element List", self)
         title.setProperty("role", "panelTitle")
         title.setAccessibleName("Element List heading")
