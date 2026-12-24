@@ -282,3 +282,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added six Application-level failure-injection cases spanning CT creation, both primary-terminal attachments, original connection removal, and both replacement-wire creations.
 - Each case asserts transaction rollback restores the original Core and SLD connection identities, removes the inserted CT and replacement connections, leaves no undo/redo entry, and retains valid Core topology.
 - Source-authored only; no tests executed. This does not yet cover failures thrown after partial mutation inside an individual child handler or every SLD projection mutation boundary.
+
+
+### SLD-14/15 — partial SLD projection-construction rollback (2026-12-24)
+- Parameterized the Application-level insertion rollback regression to fail after the SLD inserted-node creation, first replacement-wire creation, and second replacement-wire creation have already mutated the model.
+- Assertions verify the original SLD connection snapshot is restored and no inserted node or replacement presentation wires remain, alongside Core rollback and empty command history.
+- Source-authored only; no tests executed. Remaining: exact document dirty-marker restoration, compensation-failure behavior, exhaustive Core/SLD failure boundary coverage, and end-to-end orientation journeys.
