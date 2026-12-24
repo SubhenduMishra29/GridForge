@@ -24,6 +24,7 @@ from ui.canvas.preview_layer import PreviewLayer
 from ui.core.controller import Controller
 from ui.core.qt import QComboBox, QGraphicsView, QHBoxLayout, QLabel, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget, Qt, QTransform
 from ui.core.selection_manager import SelectionManager
+from ui.styling import resolve_style_tokens
 from ui.core.snap_system import SnapSystem
 from ui.core.tool_manager import ToolManager
 from ui.projection.selection_projection_coordinator import SelectionProjectionCoordinator
@@ -409,11 +410,12 @@ class SLDCanvasSurface(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
+        tokens = resolve_style_tokens()
         header = QWidget(self)
         header.setObjectName("SLDCanvasHeader")
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(8, 5, 8, 5)
-        header_layout.setSpacing(5)
+        header_layout.setContentsMargins(tokens.space_md_px, tokens.space_dense_px, tokens.space_md_px, tokens.space_dense_px)
+        header_layout.setSpacing(tokens.space_dense_px)
 
         title = QLabel("SLD (Main)", header)
         title.setObjectName("SLDDocumentTitle")
