@@ -14,6 +14,7 @@ from uuid import UUID
 
 from ui.panels.transient_result_view import TransientResultViewWidget
 from core.application.read_models import TransientResultPresentationReadModel
+from ui.styling.presentation_style import resolve_style_tokens
 
 from ui.core.qt import (
     QComboBox, QDoubleValidator, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -36,6 +37,7 @@ class StudyCasesPanelWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self.setObjectName("GridForgePanel_study_cases")
         self._list = QListWidget(self)
         self._run_handler: Callable[[UUID], object] | None = None
@@ -384,7 +386,11 @@ class StudyCasesPanelWidget(QWidget):
 
         self._authoring_widget = QWidget(self)
         authoring_layout = QVBoxLayout(self._authoring_widget)
-        authoring_layout.setContentsMargins(4, 4, 4, 4)
+        authoring_layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_sm_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        authoring_layout.setSpacing(tokens.space_sm_px)
         authoring_layout.addWidget(QLabel("Create a New Study Case", self._authoring_widget))
         authoring_layout.addLayout(form)
         self._authoring_feedback = QLabel(
