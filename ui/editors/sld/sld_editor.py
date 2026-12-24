@@ -15,6 +15,7 @@ from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import ToolDefinition, contextual_tool_definitions
 from ui.editors.sld.sld_document_tabs import SLDDocumentTabs
+from ui.styling.presentation_style import resolve_style_tokens
 
 _LOG = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ class SLDEditor(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self.setAccessibleName("Single-line diagram engineering editor")
         self.setAccessibleDescription(
             "Electrical single-line diagram authoring surface. Use the canvas tools to select, place, "
@@ -55,7 +57,12 @@ class SLDEditor(QWidget):
         # Compact editor header: identity plus contextual presentation controls.
         header = EditorRegionFrame("SLD", parent=self)
         header_layout = QHBoxLayout()
-        header_layout.setContentsMargins(6, 2, 6, 2)
+        header_layout.setContentsMargins(
+            tokens.space_sm_px,
+            tokens.space_xs_px,
+            tokens.space_sm_px,
+            tokens.space_xs_px,
+        )
         title = QLabel("SLD", header)
         title.setObjectName("GridForgeSLDTitle")
         header_layout.addWidget(title)
