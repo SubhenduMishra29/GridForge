@@ -431,6 +431,20 @@ class ReportsWorkspaceView(QWidget):
             self._engineering_report_page,
         ))
         engineering_report_actions = QHBoxLayout()
+        self._engineering_report_generate_sld_button = QPushButton(
+            "Generate Current SLD Report", self._engineering_report_page
+        )
+        self._engineering_report_generate_sld_button.clicked.connect(
+            self._request_generate_sld_report
+        )
+        self._engineering_report_generate_study_button = QPushButton(
+            "Generate Selected Study Report", self._engineering_report_page
+        )
+        self._engineering_report_generate_study_button.clicked.connect(
+            self._request_generate_study_report
+        )
+        engineering_report_actions.addWidget(self._engineering_report_generate_sld_button)
+        engineering_report_actions.addWidget(self._engineering_report_generate_study_button)
         self._engineering_report_export_button = QPushButton(
             "Export Selected Report", self._engineering_report_page
         )
@@ -1080,14 +1094,22 @@ class ReportsWorkspaceView(QWidget):
         self,
         export_handler: Any | None,
         package_handler: Any | None,
+        sld_builder: Any | None = None,
+        study_builder: Any | None = None,
     ) -> None:
         """Bind host-owned JSON export actions for immutable report snapshots."""
         if export_handler is not None and not callable(export_handler):
             raise TypeError("Engineering report export handler must be callable or None.")
         if package_handler is not None and not callable(package_handler):
             raise TypeError("Engineering report package handler must be callable or None.")
+        if sld_builder is not None and not callable(sld_builder):
+            raise TypeError("SLD report builder must be callable or None.")
+        if study_builder is not None and not callable(study_builder):
+            raise TypeError("Study report builder must be callable or None.")
         self._engineering_report_export_handler = export_handler
         self._engineering_report_package_handler = package_handler
+        self._engineering_report_sld_builder = sld_builder
+        self._engineering_report_study_builder = study_builder
         self._update_engineering_report_actions()
 
     def focus_engineering_report_catalog(self) -> None:
@@ -1173,6 +1195,26 @@ class ReportsWorkspaceView(QWidget):
             callable(getattr(self, "_engineering_report_package_handler", None))
             and len(selected) >= 2
         )
+        self._engineering_report_generate_sld_button.setEnabled(
+            callable(getattr(self, "_engineering_report_sld_builder", None))
+        )
+        self._engineering_report_generate_study_button.setEnabled(
+            callable(getattr(self, "_engineering_report_study_builder", None))
+            and self._selected_catalog_execution_ref() is not None
+        )
+
+    def _request_generate_sld_report(self) -> None:
+        handler = getattr(self, "_engineering_report_sld_builder", None)
+        if callable(handler):
+            handler()
+            self._refresh_engineering_report_catalog()
+
+    def _request_generate_study_report(self) -> None:
+        handler = getattr(self, "_engineering_report_study_builder", None)
+        execution_ref = self._selected_catalog_execution_ref()
+        if callable(handler) and execution_ref is not None:
+            handler(execution_ref)
+            self._refresh_engineering_report_catalog()
 
     def _request_engineering_report_export(self) -> None:
         selected = self._selected_engineering_report_documents()
@@ -2560,6 +2602,21 @@ class EngineeringWorkspaceTabs(QWidget):
         self._tab_by_id: dict[str, int] = {}
         for surface_id, widget in self._surfaces.items():
             self._tab_by_id[surface_id] = self._tabs.addTab(widget, self._title_for(surface_id))
+
+    def set_engineering_report_handlers(
+        self,
+        export_handler: Any | None,
+        package_handler: Any | None,
+        sld_builder: Any | None = None,
+        study_builder: Any | None = None,
+    ) -> None:
+        """Bind immutable report generation and export through the Application host."""
+        self._reports.set_engineering_report_handlers(
+            export_handler, package_handler, sld_builder, study_builder
+        )
+
+    def focus_engineering_report_catalog(self) -> None:
+        self._reports.focus_engineering_report_catalog()
 
     def set_study_export_handler(self, handler: Any | None) -> None:
         """Bind the Application-owned export workflow to the Reports surface.
