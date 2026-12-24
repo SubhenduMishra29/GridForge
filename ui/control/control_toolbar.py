@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from ui.core.qt import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from ui.styling.presentation_style import resolve_style_tokens
 
 
 class ControlToolbar(QWidget):
@@ -32,6 +33,7 @@ class ControlToolbar(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         if application is None:
             raise ValueError("application is required.")
         self.setObjectName("ControlToolbar")
@@ -44,8 +46,8 @@ class ControlToolbar(QWidget):
         self._editing_widgets: list[QPushButton] = []
         self._history_widgets: dict[str, QPushButton] = {}
         root = QHBoxLayout(self)
-        root.setContentsMargins(4, 2, 4, 2)
-        root.setSpacing(8)
+        root.setContentsMargins(tokens.space_xs_px, tokens.space_xs_px, tokens.space_xs_px, tokens.space_xs_px)
+        root.setSpacing(tokens.space_md_px)
 
         groups = [
             ("Rung", (
