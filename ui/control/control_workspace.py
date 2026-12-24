@@ -13,6 +13,8 @@ import math
 from typing import Any
 from uuid import uuid4
 
+from ui.styling.presentation_style import resolve_style_tokens
+
 from ui.core.qt import (
     QDoubleValidator, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QListWidget, QPushButton, QTimer, QVBoxLayout, QWidget, Qt,
@@ -122,6 +124,7 @@ class ControlWorkspace(QWidget):
 
     def __init__(self, *, application: Any, controller: Any = None, selection_manager: SelectionManager | None = None, parent: QWidget | None = None, auto_bind_selection: bool = True) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         if application is None:
             raise ValueError("application is required.")
         self._disposed = False
@@ -238,7 +241,7 @@ class ControlWorkspace(QWidget):
         surface_layout.setContentsMargins(0, 0, 0, 0)
         surface_layout.setSpacing(0)
         cycle_time_layout = QHBoxLayout()
-        cycle_time_layout.setContentsMargins(6, 3, 6, 3)
+        cycle_time_layout.setContentsMargins(tokens.space_sm_px, tokens.space_xs_px, tokens.space_sm_px, tokens.space_xs_px)
         cycle_time_layout.addWidget(QLabel("Cycle step (s)", self._editor_surface))
         cycle_time_layout.addWidget(self._cycle_time_input)
         cycle_time_layout.addWidget(QLabel("Period (s)", self._editor_surface))
@@ -276,7 +279,7 @@ class ControlWorkspace(QWidget):
         self._refresh_scheduler_controls("stopped")
         surface_layout.addLayout(cycle_time_layout)
         navigation_layout = QHBoxLayout()
-        navigation_layout.setContentsMargins(6, 2, 6, 2)
+        navigation_layout.setContentsMargins(tokens.space_sm_px, tokens.space_xs_px, tokens.space_sm_px, tokens.space_xs_px)
         navigation_layout.addWidget(QLabel("Canvas navigation", self._editor_surface))
         zoom_in_button = QPushButton("Zoom In", self._editor_surface)
         zoom_in_button.setAccessibleName("Zoom in Control diagram")
