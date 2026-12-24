@@ -668,8 +668,26 @@ class PropertiesPanelWidget(QWidget):
                 accessible_name = label_text or placeholder or object_name or widget.toolTip().strip()
                 if accessible_name:
                     widget.setAccessibleName(accessible_name)
-                if widget.toolTip():
-                    widget.setAccessibleDescription(widget.toolTip())
+                if not widget.accessibleDescription():
+                    tooltip = widget.toolTip().strip()
+                    if tooltip:
+                        description = tooltip
+                    elif isinstance(widget, (QLineEdit, QComboBox, QCheckBox, QDoubleSpinBox)):
+                        description = (
+                            f"{accessible_name}. Edit or select the engineering value for the current SLD selection; "
+                            "validation and persistence remain under the existing Application command workflow."
+                        )
+                    elif isinstance(widget, QPushButton):
+                        description = (
+                            f"{accessible_name}. Activate this Inspector action to submit the described operation "
+                            "through the existing Application command boundary."
+                        )
+                    else:
+                        description = (
+                            f"{accessible_name}. Inspect or select the current SLD engineering record; "
+                            "the Inspector remains a presentation projection of canonical project state."
+                        )
+                    widget.setAccessibleDescription(description)
 
     def _refresh_inspector_tab_order(self) -> None:
         """Keep focus traversal aligned with scroll content and persistent footer."""
