@@ -58,6 +58,10 @@ from .report_document import (
     build_sld_document_report as _build_sld_document_report,
     build_study_result_report as _build_study_result_report,
 )
+from .report_package import (
+    EngineeringReportPackage,
+    build_engineering_report_package as _build_engineering_report_package,
+)
 from .control_signal_mapping import ControlSignalMapping, ControlSignalResolutionError
 from .control_diagnostic_navigation import (
     ControlDiagnosticNavigationResolution,
@@ -996,6 +1000,57 @@ class Application:
     def export_protection_cycle_report(self, execution_result: ProtectionExecutionResult) -> str:
         """Return canonical JSON for one active-generation Protection report."""
         return self.build_protection_cycle_report(execution_result).to_json()
+
+    def build_engineering_report_package(
+        self,
+        documents: tuple[EngineeringReportDocument, ...] | list[EngineeringReportDocument],
+        *,
+        title: str = "Engineering Evidence Package",
+        allow_partial: bool = False,
+    ) -> EngineeringReportPackage:
+        """Build a project-scoped package from already captured discipline reports.
+
+        The Application boundary rejects stale or cross-project snapshots before
+        the package builder checks discipline coverage and engineering revision
+        compatibility. No discipline is recalculated here.
+        """
+        if not isinstance(documents, (tuple, list)) or len(documents) < 2:
+            raise ValueError("A cross-discipline package requires at least two report documents.")
+        if any(not isinstance(item, EngineeringReportDocument) for item in documents):
+            raise TypeError("documents must contain only EngineeringReportDocument values.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("An active project is required to build a report package.")
+            generation = lifecycle.activation_generation
+            for document in documents:
+                if (
+                    document.project_id != context.project_id
+                    or document.activation_generation != generation
+                ):
+                    raise RuntimeError(
+                        "Report package contains a stale or different project activation."
+                    )
+            return _build_engineering_report_package(
+                tuple(documents),
+                title=title,
+                allow_partial=allow_partial,
+            )
+
+    def export_engineering_report_package(
+        self,
+        documents: tuple[EngineeringReportDocument, ...] | list[EngineeringReportDocument],
+        *,
+        title: str = "Engineering Evidence Package",
+        allow_partial: bool = False,
+    ) -> str:
+        """Return canonical JSON for a validated cross-discipline report package."""
+        return self.build_engineering_report_package(
+            documents,
+            title=title,
+            allow_partial=allow_partial,
+        ).to_json()
 
     @property
     def control_runtime_generation(self) -> int:
