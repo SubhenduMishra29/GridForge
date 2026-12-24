@@ -7,6 +7,7 @@ from collections.abc import Mapping
 
 from core.application.read_models import TransientResultPresentationReadModel
 from core.application.transient_playback import TransientPlaybackFrame, TransientPlaybackSession
+from ui.styling.presentation_style import resolve_style_tokens
 from ui.core.qt import (
     QChart,
     QChartView,
@@ -36,6 +37,7 @@ class TransientResultViewWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self.setObjectName("GridForgeTransientResultView")
         self._model: TransientResultPresentationReadModel | None = None
         self._signal_combo = QComboBox(self)
@@ -44,7 +46,7 @@ class TransientResultViewWidget(QWidget):
         self._solver_provenance = QLabel(self)
         self._solver_provenance.setWordWrap(True)
         self._chart_view = QChartView(self)
-        self._chart_view.setMinimumHeight(260)
+        self._chart_view.setMinimumHeight(tokens.transient_chart_min_height_px)
         self._playback_session: TransientPlaybackSession | None = None
         self._playback_frame_handler = None
         self._suppress_playback_navigation = False
@@ -90,7 +92,7 @@ class TransientResultViewWidget(QWidget):
         self._boundary_comparison.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._boundary_comparison.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._boundary_comparison.setAlternatingRowColors(True)
-        self._boundary_comparison.setMinimumHeight(180)
+        self._boundary_comparison.setMinimumHeight(tokens.result_boundary_table_min_height_px)
         self._boundary_equipment_details = QLabel(
             "Select an equipment identity in the boundary comparison to inspect its recorded evidence.", self
         )
