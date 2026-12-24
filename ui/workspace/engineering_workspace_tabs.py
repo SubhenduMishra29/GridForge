@@ -19,6 +19,7 @@ from uuid import UUID
 from ui.panels.transient_result_view import TransientResultViewWidget
 from core.application.read_models import TransientResultPresentationReadModel
 from core.application.report_document import EngineeringReportDocument
+from ui.styling.presentation_style import resolve_style_tokens
 
 from ui.core.qt import (
     QLabel,
@@ -58,6 +59,13 @@ class TopologyWorkspaceView(QWidget):
         self._table.setAccessibleDescription("Read-only table of canonical equipment identity, type, connectivity and operating status.")
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._table)
         self.refresh()
 
@@ -89,6 +97,13 @@ class MapWorkspaceView(QWidget):
         self._list.setAccessibleDescription("Select a listed SLD node to inspect its persisted identity and position.")
         self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(QLabel("SLD Geometry Map", self))
         layout.addWidget(self._list)
         self.set_document(None)
@@ -119,6 +134,7 @@ class ReportsWorkspaceView(QWidget):
 
     def __init__(self, application: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         from ui.projection.study_projection import study_result_detail_lines
 
         self._application = application
@@ -182,6 +198,13 @@ class ReportsWorkspaceView(QWidget):
         self._short_circuit_inspector.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         result_detail_panel = QWidget(self)
         result_detail_layout = QVBoxLayout(result_detail_panel)
+        result_detail_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        result_detail_layout.setSpacing(tokens.space_sm_px)
         result_detail_layout.addWidget(QLabel("Execution Summary and Provenance", result_detail_panel))
         result_detail_layout.addWidget(self._result_details)
         result_detail_layout.addWidget(QLabel("Power Flow Bus Voltages", result_detail_panel))
@@ -199,11 +222,25 @@ class ReportsWorkspaceView(QWidget):
         results_splitter.setStretchFactor(1, 3)
         results_page = QWidget(self)
         results_layout = QVBoxLayout(results_page)
+        results_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        results_layout.setSpacing(tokens.space_sm_px)
         results_layout.addWidget(QLabel(
             "Published Study Results — select an execution to inspect its numerical summary and provenance.",
             results_page,
         ))
         result_filter_row = QHBoxLayout()
+        result_filter_row.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        result_filter_row.setSpacing(tokens.space_sm_px)
         result_filter_row.addWidget(QLabel("Study Case", results_page))
         result_filter_row.addWidget(self._result_case_filter)
         result_filter_row.addWidget(QLabel("Study Type", results_page))
@@ -226,6 +263,13 @@ class ReportsWorkspaceView(QWidget):
         self._transient_runs_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         transient_page = QWidget(self)
         transient_layout = QVBoxLayout(transient_page)
+        transient_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        transient_layout.setSpacing(tokens.space_sm_px)
         transient_layout.addWidget(QLabel(
             "Transient executions — select any two live/archive runs to export a comparison.",
             transient_page,
@@ -288,6 +332,13 @@ class ReportsWorkspaceView(QWidget):
         self._archive_list.itemSelectionChanged.connect(self._show_selected_archive)
         archive_detail_panel = QWidget(self)
         archive_detail_layout = QVBoxLayout(archive_detail_panel)
+        archive_detail_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        archive_detail_layout.setSpacing(tokens.space_sm_px)
         archive_detail_layout.addWidget(QLabel("Archived Execution Provenance", archive_detail_panel))
         archive_detail_layout.addWidget(self._archive_details)
         archive_splitter = QSplitter(Qt.Orientation.Horizontal, self)
@@ -297,11 +348,25 @@ class ReportsWorkspaceView(QWidget):
         archive_splitter.setStretchFactor(1, 2)
         archive_page = QWidget(self)
         archive_layout = QVBoxLayout(archive_page)
+        archive_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        archive_layout.setSpacing(tokens.space_sm_px)
         archive_layout.addWidget(QLabel(
             "Historical Study executions — select one to inspect provenance, or exactly two to compare.",
             archive_page,
         ))
         archive_filter_row = QHBoxLayout()
+        archive_filter_row.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        archive_filter_row.setSpacing(tokens.space_sm_px)
         archive_filter_row.addWidget(QLabel("Study Case", archive_page))
         archive_filter_row.addWidget(self._archive_case_filter)
         archive_filter_row.addWidget(QLabel("Study Type", archive_page))
@@ -318,6 +383,13 @@ class ReportsWorkspaceView(QWidget):
 
         self._specialized_results_page = QWidget(self)
         self._specialized_results_layout = QVBoxLayout(self._specialized_results_page)
+        self._specialized_results_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        self._specialized_results_layout.setSpacing(tokens.space_sm_px)
         self._specialized_results_placeholder = QLabel(
             "Detailed Power Flow, Short-Circuit, Contingency and Protection result projections.",
             self._specialized_results_page,
@@ -327,6 +399,13 @@ class ReportsWorkspaceView(QWidget):
 
         self._comparison_page = QWidget(self)
         comparison_layout = QVBoxLayout(self._comparison_page)
+        comparison_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        comparison_layout.setSpacing(tokens.space_sm_px)
         self._comparison_details = QListWidget(self._comparison_page)
         comparison_layout.addWidget(QLabel(
             "Application-owned compatibility and execution comparison.",
@@ -354,12 +433,26 @@ class ReportsWorkspaceView(QWidget):
         # together without merging their identities or lifecycle semantics.
         self._catalog_page = QWidget(self)
         catalog_layout = QVBoxLayout(self._catalog_page)
+        catalog_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        catalog_layout.setSpacing(tokens.space_sm_px)
         catalog_layout.addWidget(QLabel(
             "All published executions — live and archived records remain distinct; "
             "integrity and engineering-evidence eligibility are reported separately.",
             self._catalog_page,
         ))
         catalog_filters = QHBoxLayout()
+        catalog_filters.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        catalog_filters.setSpacing(tokens.space_sm_px)
         self._catalog_search = QLineEdit(self._catalog_page)
         self._catalog_search.setAccessibleName("Search Study execution catalog")
         self._catalog_search.setAccessibleDescription(
@@ -428,12 +521,26 @@ class ReportsWorkspaceView(QWidget):
         # this catalog does not calculate or mutate discipline results.
         self._engineering_report_page = QWidget(self)
         engineering_report_layout = QVBoxLayout(self._engineering_report_page)
+        engineering_report_layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        engineering_report_layout.setSpacing(tokens.space_sm_px)
         engineering_report_layout.addWidget(QLabel(
             "Generated SLD, Control, Protection and Studies reports. Each entry is an immutable "
             "Application snapshot tied to its project activation and source revision.",
             self._engineering_report_page,
         ))
         engineering_report_actions = QHBoxLayout()
+        engineering_report_actions.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        engineering_report_actions.setSpacing(tokens.space_sm_px)
         self._engineering_report_generate_sld_button = QPushButton(
             "Generate Current SLD Report", self._engineering_report_page
         )
@@ -498,6 +605,13 @@ class ReportsWorkspaceView(QWidget):
         )
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+            tokens.space_md_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._tabs)
         self._apply_accessibility()
         self.refresh()
