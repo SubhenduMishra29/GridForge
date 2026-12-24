@@ -600,7 +600,13 @@ def test_insertion_accepts_two_distinct_replacement_connection_ids():
     ) == ("wire-source-a", "wire-source-b")
 
 
-def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wire_fails(monkeypatch):
+@pytest.mark.parametrize(
+    ("failure_stage", "expected_replacement_creations"),
+    (("node", 0), ("first_connection", 1), ("second_connection", 2)),
+)
+def test_application_insertion_rolls_back_core_and_sld_after_partial_sld_projection_creation(
+    monkeypatch, failure_stage, expected_replacement_creations
+):
     from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
     from core.application.commands.model_commands import CreateBusCommand
     from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
@@ -652,25 +658,40 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     target_endpoint = original_sld_connection.target_endpoint
     original_sld_snapshot = original_sld_connection.to_dict()
     application.clear_history()
+    original_create_node = service.document.model.create_node
     original_create_connection = service.document.model.create_connection
     replacement_creations = 0
     observed_connection_ids = []
 
-    def create_then_fail_on_second_replacement(*args, **kwargs):
+    def create_node_then_maybe_fail(*args, **kwargs):
+        created = original_create_node(*args, **kwargs)
+        node_id = kwargs.get("node_id", args[0] if args else None)
+        if failure_stage == "node" and node_id == "sld-core-CT-ROLLBACK":
+            raise RuntimeError("simulated failure after partial SLD node creation")
+        return created
+
+    def create_connection_then_maybe_fail(*args, **kwargs):
         nonlocal replacement_creations
         connection_id = kwargs.get("connection_id", args[0] if args else None)
         observed_connection_ids.append(connection_id)
         if connection_id != original_sld_connection.connection_id:
             replacement_creations += 1
         created = original_create_connection(*args, **kwargs)
-        if replacement_creations == 2:
-            raise RuntimeError("simulated second SLD replacement creation failure")
+        if (
+            failure_stage == "first_connection" and replacement_creations == 1
+        ) or (
+            failure_stage == "second_connection" and replacement_creations == 2
+        ):
+            raise RuntimeError(
+                f"simulated failure after partial SLD {failure_stage} creation"
+            )
         return created
 
     monkeypatch.setattr(
-        service.document.model,
-        "create_connection",
-        create_then_fail_on_second_replacement,
+        service.document.model, "create_node", create_node_then_maybe_fail
+    )
+    monkeypatch.setattr(
+        service.document.model, "create_connection", create_connection_then_maybe_fail
     )
 
     command = InsertEquipmentIntoConnectionCommand(
@@ -696,8 +717,8 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     with pytest.raises(ExecutionError) as execution_error:
         application.execute(command)
 
-    assert replacement_creations == 2, (
-        f"Expected the second SLD replacement creation to fail; "
+    assert replacement_creations == expected_replacement_creations, (
+        f"Expected failure at {failure_stage}; "
         f"observed IDs={observed_connection_ids!r}; "
         f"underlying cause={execution_error.value.cause!r}"
     )
