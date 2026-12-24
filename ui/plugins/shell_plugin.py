@@ -78,6 +78,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from ui.styling import resolve_style_tokens
 from ui.core.qt import (
     QComboBox,
     QHBoxLayout,
@@ -657,9 +658,10 @@ class ShellPlugin:
 
         header = QWidget(self._root_widget)
         header.setObjectName("GridForgeApplicationHeader")
+        tokens = resolve_style_tokens()
         layout = QHBoxLayout(header)
-        layout.setContentsMargins(10, 4, 10, 4)
-        layout.setSpacing(10)
+        layout.setContentsMargins(tokens.space_header_px, tokens.space_xs_px, tokens.space_header_px, tokens.space_xs_px)
+        layout.setSpacing(tokens.space_header_px)
 
         brand = QLabel("GridForge", header)
         brand.setObjectName("GridForgeBrand")
