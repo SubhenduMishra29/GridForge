@@ -37,6 +37,7 @@ from ui.core.qt import (
 )
 from ui.core.selection_manager import SelectionManager
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
+from ui.styling.presentation_style import resolve_style_tokens
 from .protection_presentation import ProtectionPresentationDocument
 from .protection_tools import ProtectionInteractionController
 from .protection_engineering_panels import (
@@ -979,6 +980,7 @@ class ProtectionInspector(QGroupBox):
 
     def __init__(self, *, application: Any, selection_manager: SelectionManager, parent: QWidget | None = None) -> None:
         super().__init__("Protection Inspector", parent)
+        tokens = resolve_style_tokens()
         self._application = application
         self._selection_manager = selection_manager
         self.setObjectName("ProtectionInspector")
@@ -1007,6 +1009,8 @@ class ProtectionInspector(QGroupBox):
         self._add_function_button.clicked.connect(lambda _checked=False: self._create_function_configuration())
         self._editor_host = QWidget(self)
         self._editor_form = QFormLayout(self._editor_host)
+        self._editor_form.setHorizontalSpacing(tokens.space_md_px)
+        self._editor_form.setVerticalSpacing(tokens.space_xs_px)
         self._apply_button = QPushButton("Apply Function Settings", self)
         self._apply_button.setEnabled(False)
         self._apply_button.setAccessibleName("Apply Protection function settings")
@@ -1038,6 +1042,7 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_button.setEnabled(False)
         self._locate_wiring_status = QLabel("", self)
         layout = QVBoxLayout(self)
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._element_navigator)
         layout.addWidget(self._add_function_button)
         layout.addWidget(self._label)
