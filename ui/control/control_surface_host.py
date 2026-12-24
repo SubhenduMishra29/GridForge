@@ -183,6 +183,10 @@ class ControlSurfaceHost(QWidget):
         study_surface = ReportsWorkspaceView(application, parent=self._host)
         self._study_reports_view = study_surface
         study_surface.set_export_handler(self.export_selected_study_comparison)
+        study_surface.set_engineering_report_handlers(
+            self._export_engineering_report_document,
+            self._export_engineering_report_package,
+        )
         if study_runtime is not None:
             study_runtime.bind_reports_view(study_surface)
         self._host.register_editor(
@@ -288,6 +292,86 @@ class ControlSurfaceHost(QWidget):
         QMessageBox.information(
             self, "Study Result Export",
             f"Study export saved to {destination}",
+        )
+
+    def _save_engineering_report_payload(
+        self, payload: str, *, title: str, default_filename: str
+    ) -> None:
+        if not isinstance(payload, str) or not payload:
+            QMessageBox.information(self, title, "Application returned an empty report export.")
+            return
+        filename, _selected_filter = QFileDialog.getSaveFileName(
+            self, title, default_filename, "JSON files (*.json)"
+        )
+        if not filename:
+            return
+        destination = Path(filename)
+        if destination.suffix.lower() != ".json":
+            destination = destination.with_suffix(".json")
+        temporary_path: Path | None = None
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=destination.parent,
+                prefix=f".{destination.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+                temporary_file.write(payload)
+                temporary_file.flush()
+                os.fsync(temporary_file.fileno())
+            os.replace(temporary_path, destination)
+            temporary_path = None
+        except Exception as exc:
+            QMessageBox.critical(self, f"{title} Failed", str(exc))
+            return
+        finally:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink()
+                except OSError:
+                    pass
+        QMessageBox.information(self, title, f"Report saved to {destination}")
+
+    def _export_engineering_report_document(self, document: object) -> None:
+        exporter = getattr(self._application, "export_engineering_report_document", None)
+        if not callable(exporter):
+            QMessageBox.information(
+                self, "Engineering Report Export",
+                "Application engineering report export is not configured.",
+            )
+            return
+        try:
+            payload = exporter(document)
+        except Exception as exc:
+            QMessageBox.critical(self, "Engineering Report Export Failed", str(exc))
+            return
+        self._save_engineering_report_payload(
+            payload,
+            title="Engineering Report Export",
+            default_filename="engineering-report.json",
+        )
+
+    def _export_engineering_report_package(self, documents: tuple[object, ...]) -> None:
+        exporter = getattr(self._application, "export_engineering_report_package", None)
+        if not callable(exporter):
+            QMessageBox.information(
+                self, "Engineering Report Package",
+                "Application engineering report package export is not configured.",
+            )
+            return
+        try:
+            payload = exporter(tuple(documents))
+        except Exception as exc:
+            QMessageBox.critical(self, "Engineering Report Package Failed", str(exc))
+            return
+        self._save_engineering_report_payload(
+            payload,
+            title="Engineering Report Package",
+            default_filename="engineering-report-package.json",
         )
 
     def export_selected_study_comparison(
@@ -451,6 +535,16 @@ class ControlSurfaceHost(QWidget):
         reports = self._study_reports_view
         if reports is not None:
             reports.refresh()
+
+    def focus_engineering_report_catalog(self) -> None:
+        """Open the unified immutable engineering report catalog."""
+        reports = self._study_reports_view
+        if reports is None:
+            raise RuntimeError("Study Reports view is not configured.")
+        focus = getattr(reports, "focus_engineering_report_catalog", None)
+        if not callable(focus):
+            raise RuntimeError("Study Reports view does not expose its engineering report catalog.")
+        focus()
 
     def focus_reports_catalog(self) -> None:
         """Open the unified Reports catalog in the canonical Study editor."""
