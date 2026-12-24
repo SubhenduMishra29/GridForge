@@ -284,6 +284,8 @@ class EngineeringReportPackageBuilder:
                     if source not in {"live", "archive"}:
                         continue
                     execution_id = record.get("execution_record_id")
+                    if source == "archive" and not execution_id:
+                        execution_id = record.get("record_id")
                     if not isinstance(execution_id, str) or not execution_id.strip():
                         raise ValueError("Study report lineage requires an exact execution_record_id.")
                     execution = {

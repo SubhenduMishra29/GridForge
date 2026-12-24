@@ -1342,6 +1342,8 @@ class ReportsWorkspaceView(QWidget):
             record = section.records[0]
             source = str(record.get("source", "")).strip().lower()
             identity = record.get("execution_record_id")
+            if source == "archive" and not identity:
+                identity = record.get("record_id")
             if source not in {"live", "archive"} or not isinstance(identity, str):
                 return None
             try:
