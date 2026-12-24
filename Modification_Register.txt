@@ -23979,3 +23979,9 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Rebased the immutable four-discipline report document and Application build/export integration onto the newly advanced #1696 head `0165ceb29d7db35ed7d0688ce06b0daf34450b8d` using a fresh Madhuri branch. Earlier draft PR #1993 is behind and is not the current contribution.
 - Report builders cover SLD, Control, Protection and live/archive Studies; Control/Protection retain input revision and cycle provenance; Protection includes exact-cycle audit and integrity evidence; SLD remains presentation-only with Application validation; Studies wraps existing lossless export payloads without recalculation.
 - Static source/fetch-back only; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. No merge or issue closure.
+
+
+[2026-12-24 — REP-02E package facade and Application export integration]
+- Added `core/application/report_package.py` to the report-builder contribution and integrated it into the Application boundary. `Application.build_engineering_report_package` rejects non-report inputs, inactive project context and stale/cross-project activation snapshots before delegating discipline coverage and engineering revision compatibility to the deterministic package builder. `Application.export_engineering_report_package` returns canonical JSON. The package API is exported from `core.application`.
+- This composes already captured SLD, Control, Protection and Studies report documents; it does not recalculate or rerun discipline workflows. Default complete-package coverage requires all four disciplines; partial packages must be explicitly requested and disclose missing disciplines.
+- Static source/fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Reports catalog selection/navigation and interactive export acceptance remain open.
