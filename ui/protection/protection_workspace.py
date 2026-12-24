@@ -1144,6 +1144,7 @@ class ProtectionInspector(QGroupBox):
         self._active_relay_id = str(configuration.relay_id)
         self._add_function_button.setEnabled(True)
         self._active_setting_snapshot = tuple(configuration.settings)
+        editor_focus_widgets: list[QWidget] = []
         for setting in configuration.settings:
             label = f"{setting.label} ({setting.unit})" if setting.unit else setting.label
             if setting.choices or setting.choices_by_value:
@@ -1166,6 +1167,15 @@ class ProtectionInspector(QGroupBox):
                 else:
                     control.setPlaceholderText("Enter text")
                 self._setting_controls[setting.key] = control
+            control.setAccessibleName(label)
+            control.setAccessibleDescription(
+                f"Protection setting {setting.key}. "
+                f"Data type: {setting.datatype}. "
+                f"Engineering unit: {setting.unit or 'not specified'}. "
+                "Edit this value, then use Apply Function Settings to submit it."
+            )
+            control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            editor_focus_widgets.append(control)
             self._editor_form.addRow(label, control)
 
         if is_ansi67:
@@ -1202,6 +1212,18 @@ class ProtectionInspector(QGroupBox):
             tolerance = QLineEdit(str(polarization.get("operating_tolerance_deg", "")), self._editor_host)
             tolerance.setValidator(QDoubleValidator(0.000001, 89.999999, 6, self._editor_host))
             tolerance.setPlaceholderText("Required angular operating tolerance (0 to <90)")
+            directional_controls = (
+                (current_phase, "ANSI 67 current phase", "Select the phase of the relay current input."),
+                (voltage_pair, "ANSI 67 polarizing voltage pair", "Select the 90-degree polarizing voltage pair associated with the selected current phase."),
+                (characteristic, "ANSI 67 directional characteristic", "Select the directional phase-angle comparator characteristic."),
+                (forward_angle, "ANSI 67 forward reference angle in degrees", "Enter the signed forward reference angle, greater than or equal to -180 and less than 180 degrees."),
+                (tolerance, "ANSI 67 operating tolerance in degrees", "Enter the positive angular operating tolerance, greater than zero and less than 90 degrees."),
+            )
+            for control, accessible_name, accessible_description in directional_controls:
+                control.setAccessibleName(accessible_name)
+                control.setAccessibleDescription(accessible_description)
+                control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                editor_focus_widgets.append(control)
             self._setting_controls["__directional_current_phase"] = current_phase
             self._setting_controls["__directional_voltage_phase_pair"] = voltage_pair
             self._setting_controls["__directional_characteristic"] = characteristic
@@ -1246,6 +1268,9 @@ class ProtectionInspector(QGroupBox):
         self._apply_button.setText("Apply Function Settings")
         self._apply_button.setEnabled(bool(self._setting_controls))
         self._discard_button.setEnabled(bool(self._setting_controls))
+        editor_focus_widgets.extend((self._apply_button, self._discard_button))
+        for previous, current in zip(editor_focus_widgets, editor_focus_widgets[1:]):
+            QWidget.setTabOrder(previous, current)
 
     def _build_physical_relay_editor(self, configuration: Any) -> None:
         self._clear_editor()
@@ -1258,16 +1283,29 @@ class ProtectionInspector(QGroupBox):
             "in_service": bool(configuration.in_service),
         }
         name_control = QLineEdit(self._relay_setting_snapshot["name"], self._editor_host)
+        name_control.setAccessibleName("Physical relay name")
+        name_control.setAccessibleDescription("Edit the display name of the selected physical Protection relay.")
+        name_control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._setting_controls["name"] = name_control
+        relay_focus_widgets: list[QWidget] = [name_control]
         self._editor_form.addRow("Relay name", name_control)
         for key, label in (("in_service", "In service"), ("enabled", "Enabled"), ("blocked", "Blocked")):
             control = QCheckBox(self._editor_host)
             control.setChecked(self._relay_setting_snapshot[key])
+            control.setAccessibleName(f"Physical relay {label.lower()}")
+            control.setAccessibleDescription(
+                f"Set whether the selected physical Protection relay is {label.lower()}."
+            )
+            control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             self._setting_controls[key] = control
+            relay_focus_widgets.append(control)
             self._editor_form.addRow(label, control)
         self._apply_button.setText("Apply Physical Relay Configuration")
         self._apply_button.setEnabled(True)
         self._discard_button.setEnabled(True)
+        relay_focus_widgets.extend((self._apply_button, self._discard_button))
+        for previous, current in zip(relay_focus_widgets, relay_focus_widgets[1:]):
+            QWidget.setTabOrder(previous, current)
         self._editor_status.setText(
             "Only Relay identity and lifecycle flags are editable here. "
             "Plugin-specific settings remain read-only without a typed plugin schema."
