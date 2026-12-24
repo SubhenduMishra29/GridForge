@@ -103,6 +103,7 @@ class CommandPaletteDialog(QDialog):
         layout.addWidget(self._results, 1)
         layout.addWidget(self._empty)
         layout.addWidget(hint)
+        QWidget.setTabOrder(self._search, self._results)
 
         self._search.textChanged.connect(self._refresh_results)
         self._search.returnPressed.connect(self._dispatch_current)
@@ -287,6 +288,7 @@ class GettingStartedDialog(QDialog):
         guide.setAccessibleDescription("Six-step guide to project creation, SLD equipment and wiring, instrumentation, Protection, Control, Study Cases, diagnostics and saving.")
 
         actions = QHBoxLayout()
+        action_buttons: list[QPushButton] = []
         for label, action_id in (
             ("New Project", "project.new"),
             ("Equipment Browser", "view.equipment_browser"),
@@ -301,6 +303,7 @@ class GettingStartedDialog(QDialog):
                 lambda _checked=False, selected=action_id: self._dispatch_and_close(selected)
             )
             actions.addWidget(button)
+            action_buttons.append(button)
         actions.addStretch(1)
         close_button = QPushButton("Close", self)
         close_button.setAccessibleName("Close getting started guide")
@@ -308,6 +311,9 @@ class GettingStartedDialog(QDialog):
         close_button.setFocusPolicy(Qt.StrongFocus)
         close_button.clicked.connect(self.reject)
         actions.addWidget(close_button)
+        focus_sequence = (*action_buttons, close_button)
+        for previous, current in zip(focus_sequence, focus_sequence[1:]):
+            QWidget.setTabOrder(previous, current)
 
         layout = QVBoxLayout(self)
         layout.addWidget(heading)
