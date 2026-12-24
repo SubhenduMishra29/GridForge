@@ -1590,7 +1590,7 @@ Added exact SLD document dirty-state restoration to the partial projection failu
 - SH-10 status: **SOURCE COMPLETE — ACCEPTANCE DEFERRED (2026-12-24)**. Keyboard-only journey execution, screen-reader announcement/reading-order verification, focus behavior with native file dialogs, and dynamic third-party plugin acceptance require interactive acceptance and remain unclaimed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
 
 ### SH-11 — visual hierarchy, spacing, typography and status indicators (2026-12-24)
-- Added semantic presentation tokens for caption/body/section/title typography, six spacing increments, standard control height, toolbar control height and panel-header height. Existing StyleManager field-driven token substitution remains the single resolver.
+- Added semantic presentation tokens for caption/body/section/title typography, four spacing increments, standard control height, toolbar control height and panel-header height. Existing StyleManager field-driven token substitution remains the single resolver.
 - Updated the shared stylesheet to consume the token scale for global typography, section/page roles, command bars, buttons, inputs, group boxes, dock headers, tabs, table headers and Tool Shelf controls.
 - Bound ToolShelf's content/root layout margins and spacing to the active resolved StyleTokens rather than hard-coded spacing.
 - Added explicit saved/dirty/inactive presentation states to the persistent project/revision chrome; saved and dirty states use semantic valid/warning colors.
