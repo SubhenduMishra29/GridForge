@@ -228,16 +228,19 @@ class MessagesPanelWidget(QWidget):
         self._selection_manager = selection_manager
         self._diagnostic_locator = locator
         self._diagnostic_document_activator = document_activator
+        self._update_navigation_action_state()
 
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
         if router is None or not callable(getattr(router, "navigate", None)):
             raise TypeError("diagnostic router must provide navigate().")
         self._diagnostic_router = router
+        self._update_navigation_action_state()
 
     def bind_routed_diagnostic_handler(self, workspace_id: str, handler: Callable[[dict[str, Any]], Any]) -> None:
         if workspace_id not in {"control", "protection"} or not callable(handler):
             raise ValueError("routed diagnostic handler must target Control or Protection.")
         self._routed_diagnostic_handlers[workspace_id] = handler
+        self._update_navigation_action_state()
 
     def set_routed_diagnostics(self, source: str, entries: Iterable[dict[str, Any]]) -> None:
         if not isinstance(source, str) or not source.strip():
@@ -281,21 +284,37 @@ class MessagesPanelWidget(QWidget):
         )[-self._MAX_TARGETED_ROWS:]
         self._render()
 
-    @staticmethod
-    def _has_actionable_navigation_target(item: QListWidgetItem | None) -> bool:
+    def _has_actionable_navigation_target(self, item: QListWidgetItem | None) -> bool:
         if item is None:
             return False
         target = item.data(Qt.ItemDataRole.UserRole)
         if isinstance(target, dict):
+            workspace_id = target.get("workspace_id")
+            generation = target.get("activation_generation")
             return (
-                target.get("workspace_id") in {"control", "protection"}
+                workspace_id in {"control", "protection"}
+                and self._diagnostic_router is not None
+                and workspace_id in self._routed_diagnostic_handlers
                 and isinstance(target.get("project_id"), str)
                 and bool(target.get("project_id", "").strip())
-                and isinstance(target.get("activation_generation"), int)
-                and not isinstance(target.get("activation_generation"), bool)
-                and target.get("activation_generation", 0) >= 1
+                and isinstance(generation, int)
+                and not isinstance(generation, bool)
+                and generation >= 1
             )
-        return isinstance(target, tuple) and len(target) == 5
+        if not isinstance(target, tuple) or len(target) != 5:
+            return False
+        identity, domain, document_id, project_id, generation = target
+        return (
+            identity is not None
+            and isinstance(domain, str) and bool(domain.strip())
+            and isinstance(document_id, str) and bool(document_id.strip())
+            and isinstance(project_id, str) and bool(project_id.strip())
+            and isinstance(generation, int) and not isinstance(generation, bool)
+            and generation >= 1
+            and self._selection_manager is not None
+            and self._diagnostic_locator is not None
+            and self._diagnostic_document_activator is not None
+        )
 
     def _update_navigation_action_state(self) -> None:
         self._navigate_button.setEnabled(
