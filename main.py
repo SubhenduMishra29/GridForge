@@ -45,7 +45,7 @@ from ui.core.action_catalog import build_action_definitions, surface_action_defi
 from ui.dialogs.command_palette import CommandPaletteDialog, GettingStartedDialog
 from ui.core.tool_manager import ToolManager
 from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
-from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer
+from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer, Qt
 from ui.events.sld_update_coordinator import SLDUpdateCoordinator
 from ui.events.update_boundary import UIUpdateBoundary
 from ui.lifecycle import UILifecycle
@@ -2480,10 +2480,26 @@ def _build_application_impl(
         if project_workspace_adapter.is_document_dirty(document_id):
             box = QMessageBox(window)
             box.setWindowTitle("Close SLD Document")
+            box.setAccessibleName("Confirm closing an SLD document with unsaved changes")
+            box.setAccessibleDescription(
+                f"Document {document.name} contains unsaved changes. Choose Save to persist them, "
+                "Don't Save to discard them, or Cancel to keep the document open."
+            )
             box.setText("Save changes to " + str(document.name) + "?")
             save_button = box.addButton("Save", QMessageBox.ButtonRole.AcceptRole)
             discard_button = box.addButton("Don't Save", QMessageBox.ButtonRole.DestructiveRole)
             cancel_button = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+            for button, name, description in (
+                (save_button, "Save SLD document changes", "Save the current document before closing it."),
+                (discard_button, "Discard SLD document changes", "Discard unsaved changes and close the document."),
+                (cancel_button, "Cancel SLD document closure", "Keep the document open without changing its saved state."),
+            ):
+                button.setAccessibleName(name)
+                button.setAccessibleDescription(description)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            QWidget.setTabOrder(save_button, discard_button)
+            QWidget.setTabOrder(discard_button, cancel_button)
+            box.setDefaultButton(cancel_button)
             box.exec()
             clicked = box.clickedButton()
             if clicked is cancel_button:
@@ -3119,15 +3135,48 @@ def _build_application_impl(
 
     def project_transition_decision(context: object) -> object:
         project_name = getattr(context, "name", "the active project")
-        result = QMessageBox.warning(
-            window,
-            "Unsaved Project Changes",
-            f"{project_name} has unsaved changes. Do you want to save before closing?",
+        box = QMessageBox(window)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Unsaved Project Changes")
+        box.setAccessibleName("Confirm project transition with unsaved changes")
+        box.setAccessibleDescription(
+            f"{project_name} has unsaved changes. Save before closing, discard the changes, "
+            "or cancel the project transition."
+        )
+        box.setText(f"{project_name} has unsaved changes. Do you want to save before closing?")
+        box.setStandardButtons(
             QMessageBox.StandardButton.Save
             | QMessageBox.StandardButton.Discard
-            | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Save,
+            | QMessageBox.StandardButton.Cancel
         )
+        box.setDefaultButton(QMessageBox.StandardButton.Save)
+        transition_buttons = (
+            (
+                QMessageBox.StandardButton.Save,
+                "Save project changes",
+                "Save the active project before continuing the transition.",
+            ),
+            (
+                QMessageBox.StandardButton.Discard,
+                "Discard project changes",
+                "Discard unsaved project changes and continue the transition.",
+            ),
+            (
+                QMessageBox.StandardButton.Cancel,
+                "Cancel project transition",
+                "Keep the active project open and retain its unsaved changes.",
+            ),
+        )
+        button_widgets = []
+        for standard_button, name, description in transition_buttons:
+            button = box.button(standard_button)
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(description)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button_widgets.append(button)
+        for previous, current in zip(button_widgets, button_widgets[1:]):
+            QWidget.setTabOrder(previous, current)
+        result = box.exec()
         if result == QMessageBox.StandardButton.Save:
             from core.application.project_transition import ProjectTransitionDecision
             return ProjectTransitionDecision.SAVE
