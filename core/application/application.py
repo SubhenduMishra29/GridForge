@@ -2010,7 +2010,7 @@ class Application:
                             activation_generation=generation,
                             source_revision=cycle_source_revision,
                             evaluation_time=audit_time,
-                            timestamp_domain=evaluation_time_domain,
+                            timestamp_domain=(evaluation_time_domain if audit_time is not None else None),
                             configuration_revision=getattr(configuration_snapshot, "revision", None),
                             configuration_content_identity=getattr(configuration_snapshot, "content_identity", None),
                         )
