@@ -2499,7 +2499,7 @@ def _build_application_impl(
                 button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             QWidget.setTabOrder(save_button, discard_button)
             QWidget.setTabOrder(discard_button, cancel_button)
-            box.setDefaultButton(cancel_button)
+            box.setDefaultButton(save_button)
             box.exec()
             clicked = box.clickedButton()
             if clicked is cancel_button:
