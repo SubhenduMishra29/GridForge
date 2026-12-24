@@ -65,6 +65,19 @@ from .configuration_review import ConfigurationReviewRecord
 from .bootstrap import create_application, recover_application
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
 from .control_cycle import ControlCycleResult, ControlCycleService, ControlDiagnostic
+from .report_document import (
+    EngineeringReportDocument,
+    ReportSection,
+    build_control_cycle_report,
+    build_protection_cycle_report,
+    build_sld_document_report,
+    build_study_result_report,
+)
+from .report_package import (
+    EngineeringReportPackage,
+    EngineeringReportPackageBuilder,
+    build_engineering_report_package,
+)
 from .control_diagnostic_navigation import (
     ControlDiagnosticNavigationResolution,
     resolve_control_diagnostic_navigation,
@@ -228,6 +241,15 @@ __all__ = [
     "ControlDiagnosticNavigationResolution",
     "resolve_control_diagnostic_navigation",
     "ControlCycleResult",
+    "EngineeringReportDocument",
+    "ReportSection",
+    "build_control_cycle_report",
+    "build_protection_cycle_report",
+    "build_sld_document_report",
+    "build_study_result_report",
+    "EngineeringReportPackage",
+    "EngineeringReportPackageBuilder",
+    "build_engineering_report_package",
     "ControlCycleService",
     "DynamicControlCycleResult",
     "DynamicControlCycleService",
