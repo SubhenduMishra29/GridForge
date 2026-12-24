@@ -2534,3 +2534,127 @@ def test_application_ct_insertion_rolls_back_at_each_core_child_command_boundary
     assert application.undo_count() == 0
     assert application.redo_count() == 0
     network.validate()
+
+
+def test_application_marks_integrity_degraded_when_sld_insertion_compensation_fails(
+    monkeypatch,
+):
+    """A failed SLD inverse must block further commands instead of claiming rollback."""
+    from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
+    from core.application.commands.model_commands import CreateBusCommand
+    from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
+    from core.model import EndpointReference
+    from ui.equipment.symbol.symbol_base import SymbolBase
+
+    application, document = _application()
+    network = application.project_lifecycle.network
+    service = application._sld_service
+    manager = application._command_manager
+    assert service is not None
+    assert service.document is document
+
+    service._endpoint_anchor_resolver = lambda node, _endpoint: node.position
+    service._symbol_presentation_factory = lambda _kind: SymbolBase(
+        "ct-primary", "ct"
+    ).to_dict()
+
+    application.execute(
+        CreateBusCommand(
+            bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+            voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+        )
+    )
+    endpoint_a = EndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("bus-2", "attachment-0")
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
+    application.execute(
+        CreateSimpleWireConnectionCommand(
+            connection_id="wire-compensation-failure",
+            endpoint_a=endpoint_a,
+            endpoint_b=endpoint_b,
+            presentation_route={"routing_mode": "direct", "ownership": "auto", "points": []},
+        )
+    )
+    original = document.model.get_connection("sld-wire-wire-compensation-failure")
+    source_endpoint = original.source_endpoint
+    target_endpoint = original.target_endpoint
+    original_snapshot = original.to_dict()
+    application.clear_history()
+
+    original_create_connection = document.model.create_connection
+    original_remove_connection = document.model.remove_connection
+    replacement_count = 0
+
+    def create_then_fail_after_second(*args, **kwargs):
+        nonlocal replacement_count
+        connection_id = kwargs.get("connection_id", args[0] if args else None)
+        if connection_id != original.connection_id:
+            replacement_count += 1
+        created = original_create_connection(*args, **kwargs)
+        if replacement_count == 2:
+            raise RuntimeError("injected failure after second replacement projection")
+        return created
+
+    def fail_first_replacement_compensation(connection_id):
+        if connection_id == "sld-wire-wire-compensation-failure-A":
+            raise RuntimeError("injected SLD compensation failure for first replacement")
+        return original_remove_connection(connection_id)
+
+    monkeypatch.setattr(document.model, "create_connection", create_then_fail_after_second)
+    monkeypatch.setattr(document.model, "remove_connection", fail_first_replacement_compensation)
+
+    command = InsertEquipmentIntoConnectionCommand(
+        connection_id="wire-compensation-failure",
+        equipment_type="current_transformer",
+        equipment_id="CT-COMPENSATION-FAILURE",
+        insertion_position=(50.0, 0.0),
+        segment_index=0,
+        terminal_anchors={"P1": (-5.0, 0.0), "P2": (5.0, 0.0)},
+        route_geometry={
+            "presentation_id": "sld-wire-wire-compensation-failure",
+            "core_connection_id": "wire-compensation-failure",
+            "source_endpoint": source_endpoint.to_dict(),
+            "target_endpoint": target_endpoint.to_dict(),
+            "source": (0.0, 0.0),
+            "target": (100.0, 0.0),
+            "points": (),
+            "route_ownership": "auto",
+            "routing_mode": "direct",
+        },
+    )
+
+    with pytest.raises(ExecutionError) as rollback_error:
+        application.execute(command)
+
+    assert rollback_error.value.code == "TRANSACTION_ROLLBACK_FAILED"
+    assert manager.integrity_state == "DEGRADED"
+    assert manager.integrity_error is not None
+    assert manager.recovery_record is not None
+    assert manager.recovery_record["integrity_state"] == "DEGRADED"
+    assert manager.history.undo_count() == 0
+    assert document.model.get_connection(
+        "sld-wire-wire-compensation-failure"
+    ).to_dict() == original_snapshot
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-compensation-failure-A"
+    ) is not None
+
+    with pytest.raises(ExecutionError) as blocked:
+        application.execute(
+            CreateBusCommand(
+                bus_id="bus-after-degraded",
+                name="Must remain blocked",
+                nominal_voltage_kv=132.0,
+                voltage_pu=1.0,
+                angle_deg=0.0,
+                frequency_hz=50.0,
+                in_service=True,
+            )
+        )
+    assert blocked.value.code == "COMMAND_MANAGER_DEGRADED"
+    assert not network.connectivity.contains("bus-after-degraded")
