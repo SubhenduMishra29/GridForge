@@ -105,6 +105,11 @@ class StyleTokens:
     control_inspector_min_width_px: int = 280
     control_inspector_max_width_px: int = 420
     control_canvas_min_width_px: int = 500
+    protection_canvas_min_height_px: int = 360
+    study_chart_min_height_px: int = 240
+    transient_chart_min_height_px: int = 260
+    result_boundary_table_min_height_px: int = 180
+    commit_diagnostics_max_height_px: int = 190
 
 
 DEFAULT_STYLE_TOKENS = StyleTokens()
