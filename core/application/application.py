@@ -212,6 +212,8 @@ class Application:
         self._draft_network: Any | None = None
         self._draft_network_collection: DraftNetworkCollection | None = None
         self._execution_lock = RLock()
+        # Session-scoped immutable report catalog; source snapshots remain detached.
+        self._engineering_report_documents: dict[str, EngineeringReportDocument] = {}
         self._commit_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gridforge-network-commit")
         self._control_scheduler_executor = ThreadPoolExecutor(
             max_workers=1,
@@ -752,7 +754,9 @@ class Application:
                 or cycle_result.activation_generation != lifecycle.activation_generation
             ):
                 raise RuntimeError("Control cycle belongs to a stale or different project activation.")
-            return _build_control_cycle_report(cycle_result)
+            return self.publish_engineering_report_document(
+                _build_control_cycle_report(cycle_result)
+            )
 
     def export_control_cycle_report(self, cycle_result: ControlCycleResult) -> str:
         """Return the canonical JSON representation of one active-generation Control report."""
@@ -860,7 +864,8 @@ class Application:
             ):
                 raise RuntimeError("Project or source revision changed while the SLD report snapshot was being captured.")
 
-            return _build_sld_document_report(
+            return self.publish_engineering_report_document(
+                _build_sld_document_report(
                 project_id=context.project_id,
                 activation_generation=activation_generation,
                 source_revision=source_revision,
@@ -871,6 +876,7 @@ class Application:
                 network_available=network_available,
                 network_diagnostics=tuple(network_diagnostics),
                 collection_member=collection_member,
+                )
             )
 
     def export_sld_report(self, document_id: str | None = None) -> str:
@@ -921,10 +927,12 @@ class Application:
                 or lifecycle.activation_generation != activation_generation
             ):
                 raise RuntimeError("Project activation changed while the Study report snapshot was being captured.")
-            return _build_study_result_report(
+            return self.publish_engineering_report_document(
+                _build_study_result_report(
                 record=record,
                 source=normalized_source,
                 export_payload=payload,
+                )
             )
 
     def export_study_report(self, record_id: UUID, *, source: str = "live") -> str:
@@ -990,16 +998,85 @@ class Application:
                     audit_integrity_diagnostics += (
                         f"Audit hash-chain verification unavailable: {type(exc).__name__}: {exc}",
                     )
-            return _build_protection_cycle_report(
+            return self.publish_engineering_report_document(
+                _build_protection_cycle_report(
                 execution_result,
                 audit_records=audit_records,
                 audit_integrity_status=audit_integrity_status,
                 audit_integrity_diagnostics=audit_integrity_diagnostics,
+                )
             )
 
     def export_protection_cycle_report(self, execution_result: ProtectionExecutionResult) -> str:
         """Return canonical JSON for one active-generation Protection report."""
         return self.build_protection_cycle_report(execution_result).to_json()
+
+    def publish_engineering_report_document(
+        self, document: EngineeringReportDocument
+    ) -> EngineeringReportDocument:
+        """Publish one immutable report snapshot into this Application session catalog."""
+        if not isinstance(document, EngineeringReportDocument):
+            raise TypeError("document must be an EngineeringReportDocument.")
+        with self._execution_lock:
+            lifecycle = self._project_lifecycle
+            context = lifecycle.context if lifecycle is not None else None
+            if (
+                lifecycle is None
+                or context is None
+                or not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+            ):
+                raise RuntimeError("An active project is required to publish an engineering report.")
+            if (
+                document.project_id != context.project_id
+                or document.activation_generation != lifecycle.activation_generation
+            ):
+                raise RuntimeError("Engineering report belongs to a stale or different project activation.")
+            identity = document.to_json()
+            self._engineering_report_documents[identity] = document
+            return document
+
+    def read_engineering_report_catalog(
+        self, *, include_stale: bool = False
+    ) -> tuple[EngineeringReportDocument, ...]:
+        """Return immutable session report snapshots, optionally including prior activations."""
+        if not isinstance(include_stale, bool):
+            raise TypeError("include_stale must be a boolean.")
+        with self._execution_lock:
+            documents = tuple(self._engineering_report_documents.values())
+            if include_stale:
+                selected = documents
+            else:
+                lifecycle = self._project_lifecycle
+                context = lifecycle.context if lifecycle is not None else None
+                if (
+                    lifecycle is None
+                    or context is None
+                    or not lifecycle.has_project
+                    or lifecycle.state != "ACTIVE"
+                ):
+                    return ()
+                selected = tuple(
+                    item for item in documents
+                    if item.project_id == context.project_id
+                    and item.activation_generation == lifecycle.activation_generation
+                )
+            return tuple(sorted(
+                selected,
+                key=lambda item: (
+                    item.discipline,
+                    item.title,
+                    item.source_identity,
+                    item.to_json(),
+                ),
+            ))
+
+    def export_engineering_report_document(
+        self, document: EngineeringReportDocument
+    ) -> str:
+        """Export one catalog report after rechecking its active project generation."""
+        self.publish_engineering_report_document(document)
+        return document.to_json()
 
     def build_engineering_report_package(
         self,
