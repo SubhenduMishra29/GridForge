@@ -16,11 +16,56 @@
 
 | Family | Unique image ordinals | Visual evidence represented | GridForge source surface to compare | Current source inventory | Status |
 |---|---|---|---|---|---|
-| Electrical SLD / network modelling | 2, 4, 6, 8, 13, 18, 19, 22, 24, 26, 29, 31, 32, 35, 38, 39, 40, 44, 46, 49, 50, 52 | Single-line diagrams, network canvas, equipment/property sidebars, project tree, topology views, contextual tool areas | `ui/editors/sld/`, `ui/canvas/`, `ui/panels/default_panels.py`, `ui/main_window.py` | Source surfaces exist; prior SH-11 token work covers shared hierarchy and SLD contextual strip | NOT COMPARED SCREEN-BY-SCREEN |
+| Electrical SLD / network modelling | 4, 6, 8, 13, 24, 26, 38, 44, 46, 49 | Single-line/network diagrams, electrical topology canvases, equipment/property sidebars, project tree and symbol/library areas | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
 | Protection settings / TCC / coordination | 3, 5, 9, 12, 16, 17, 27, 28, 34, 41, 45, 51 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
 | Control / ladder / function-block logic | 1, 11, 14, 15, 20, 42, 47, 54 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
 | Studies / transient / analytical plots | 7, 23, 43 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
 | Project, library, result tables and reports | 10, 21, 25, 30, 33, 36, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
+
+
+## SLD family — individual reference-to-surface mapping (source inventory, 2026-12-24)
+
+The earlier family assignment was too broad. The following 10 archive ordinals are the current SLD/network reference set after reopening the originals. Ordinals are the stable sorted extraction order documented above, not chart-N filenames.
+
+| Ordinal | Observed reference content | GridForge surface to compare | Source evidence / current observation | Disposition |
+|---:|---|---|---|---|
+| 4 | Electrical one-line drawing with a project/navigation pane and analytical inset | Explorer + SLD canvas + contextual results | SLDEditor composes Explorer, Canvas and Inspector; Studies/Results is a separate workspace surface | HYBRID REFERENCE; exact screen correspondence unverified |
+| 6 | Dense multi-section network topology with buses, sources and equipment labels | SLD canvas + Explorer + Inspector | SLDEditor; ProjectPanelWidget; PropertiesPanelWidget | SLD MATCH CANDIDATE |
+| 8 | Network one-line diagram with dense toolbars and symbol rails | Tool Shelf + SLD canvas + contextual toolbar | ToolShelf; GraphicsView contextual strip; SLDEditor header | SLD MATCH CANDIDATE |
+| 13 | Grid-based network schematic with measurement callouts and a top command ribbon | SLD canvas + engineering annotations + Inspector | GraphicsView/SLD projection and PropertiesPanelWidget | SLD MATCH CANDIDATE; ribbon is not assumed equivalent to GridForge shell navigation |
+| 24 | Compact/mobile one-line network view with an adjacent property table | SLD canvas + Properties Inspector | SLDEditor; PropertiesPanelWidget | SLD MATCH CANDIDATE; responsive/mobile behavior not evidenced by source |
+| 26 | Dense substation/network editor with symbol palette and floating data windows | Tool Shelf + canvas + Inspector/diagnostics overlays | ToolShelf; GraphicsView; PropertiesPanelWidget; MessagesPanelWidget | HYBRID REFERENCE; floating windows need exact screen identification |
+| 38 | Multi-window engineering application showing SLD, secondary schematic and analytical plot | SLD canvas + Overlay + Studies/Protection result surfaces | SLDEditor overlay region; Study/Protection workspaces | CROSS-WORKSPACE REFERENCE; not a single SLD screen |
+| 44 | Dark-background electrical schematic with adjacent result/measurement table | SLD canvas + result/table surface | GraphicsView; Studies/Results and engineering table panels | HYBRID REFERENCE; dark theme and table ownership need GUI comparison |
+| 46 | Single equipment/feeder diagram with a right-side engineering property grid | SLD canvas + Properties Inspector | PropertiesPanelWidget provides scrollable engineering parameters and specialized editors | STRONG INSPECTOR MATCH CANDIDATE |
+| 49 | Full electrical drawing with project tree on the left and component/library pane on the right | Explorer + SLD canvas + Equipment Library | ProjectPanelWidget; EquipmentPanelWidget; SLDEditor | STRONG EXPLORER/LIBRARY MATCH CANDIDATE |
+
+### Explicit exclusions and reassignment from the former SLD family row
+
+- 2 and 18 are ladder/logic authoring screens; 32 and 52 are function-block/logic screens; 35 is a control/logic canvas. These belong to Control, not SLD.
+- 22 is user/role administration; 31 is a merge-elements/catalogue administration dialog; 29 is a short-circuit report; 40 is an analytical dashboard; 50 is a protection coordination/TCC comparison. These are not SLD editor references.
+- 39 is a 3D electrical cabinet/panel-wiring environment. It is related electrical design, but is not treated as a direct SLD editor reference.
+- 19 is a mixed 3D/electrical drawing and protection-plot workspace; retain as a hybrid electrical/protection reference, not a direct SLD screen.
+
+### Source-level surface findings (not yet GUI discrepancies)
+
+1. **Tool Shelf initialization defect — confirmed from source:** ui/editors/common/tool_shelf.py::ToolShelf.__init__ reads tokens.tool_shelf_min_width_px and tokens.tool_shelf_search_min_width_px before the local tokens = resolve_style_tokens() assignment later in the constructor. Because tokens is local to the function, the first read is an unbound-local access. Record as a source correction candidate; do not claim runtime reproduction. No code change made in this mapping pass.
+2. **Explorer search is split across two surfaces:** ProjectPanelWidget builds the project/equipment/document hierarchy tree without a search control; EquipmentPanelWidget separately provides equipment catalogue search and category filtering. Compare whether the intended Explorer experience needs a unified search affordance; do not introduce duplicate search/registry authority without a demonstrated requirement.
+3. **Inspector is materially implemented in source:** PropertiesPanelWidget realizes the logical PropertiesPanel, uses a scrollable parameter form, specialized transformer/CT/PT-CVT/phase-domain editors, validation feedback and command-backed Apply/Commit actions. Its visual density, section hierarchy and visible field completeness require actual GUI comparison.
+4. **Diagnostics is materially implemented in source:** MessagesPanelWidget has message search, severity/stream/source filters, bounded results, navigation action and feedback. No SLD reference in this family clearly depicts a directly equivalent diagnostic/message panel; visual acceptance therefore needs a separate product screenshot and explicit design criteria.
+5. **Four-region composition is present in source:** SLDEditor composes Tool Shelf, Explorer, Canvas and Inspector in a horizontal splitter; Tool Settings and Overlay are nested regions; Messages/Diagnostics is a separate lower region. Source defaults include minimum widths/heights and initial splitter sizes. Their real proportions, clipping and independent resizing cannot be judged from source alone.
+
+### Concrete discrepancy / correction log
+
+| ID | Surface | Finding | Evidence | Impact | Required action | Status |
+|---|---|---|---|---|---|---|
+| SH11-SLD-SRC-01 | Tool Shelf | StyleTokens local is read before assignment in ToolShelf.__init__ | ui/editors/common/tool_shelf.py, constructor: width-token reads precede tokens = resolve_style_tokens() | ToolShelf construction can fail before the SLD editor is realized | Move token resolution before first use; then source fetch-back. Runtime verification remains deferred | CONFIRMED SOURCE DEFECT; NOT YET CORRECTED |
+| SH11-SLD-VIS-01 | Explorer | Project hierarchy tree has no search control; equipment catalogue search is a separate tab/surface | ProjectPanelWidget vs EquipmentPanelWidget in ui/panels/default_panels.py | Search affordance may be fragmented compared with reference 49 | Compare actual Explorer tab composition and intended search scope before any UI change | SOURCE FACT; GUI DISCREPANCY UNCONFIRMED |
+| SH11-SLD-VIS-02 | Inspector | Source provides broad, scrollable engineering forms and specialist sub-editors | PropertiesPanelWidget in ui/panels/default_panels.py | Risk of long-form density/section navigation; no verified visual defect yet | Compare actual selected Bus/Transformer/CT/PT-CVT views against refs 24/46 | GUI COMPARISON REQUIRED |
+| SH11-SLD-VIS-03 | Diagnostics | Messages panel is searchable/filterable/navigable, but no clearly equivalent SLD reference panel is present | ui/panels/messages_panel.py; SLD family originals | Cannot infer placement/visibility/readability from references alone | Capture actual SLD+Messages screen when GUI acceptance is authorized | GUI COMPARISON REQUIRED |
+| SH11-SLD-VIS-04 | Four-region layout | Source defines splitter minima and defaults, but no screenshot proves actual width allocation, clipping or restoration | ui/editors/sld/sld_editor.py | Potential compact-width/working-canvas trade-off remains unknown | Compare real window at target sizes; preserve user splitter geometry | GUI COMPARISON REQUIRED |
+
+No presentation code was changed in this pass. The Tool Shelf defect is recorded for the next source-correction pass. The SLD visual comparison remains incomplete until current GridForge screenshots can be compared with the original images.
 
 ## Comparison protocol and boundaries
 
