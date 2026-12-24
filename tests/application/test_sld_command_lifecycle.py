@@ -2482,7 +2482,15 @@ def test_application_ct_insertion_rolls_back_at_each_core_child_command_boundary
     with pytest.raises(ExecutionError):
         application.execute(command)
 
-    assert len(child_command_names) == failure_child_index
+    expected_child_commands = (
+        "CreateCurrentTransformerCommand",
+        "ConnectTerminalCommand",
+        "ConnectTerminalCommand",
+        "RemoveSimpleWireConnectionCommand",
+        "CreateSimpleWireConnectionCommand",
+        "CreateSimpleWireConnectionCommand",
+    )
+    assert tuple(child_command_names) == expected_child_commands[:failure_child_index]
     assert network.connectivity.contains("wire-core-child-rollback")
     assert not network.connectivity.contains("wire-core-child-rollback-A")
     assert not network.connectivity.contains("wire-core-child-rollback-B")
