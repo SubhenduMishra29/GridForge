@@ -793,6 +793,9 @@ class StatusPlugin(QObject):
             f"gridforge_status_{spec.status_id}"
         )
 
+        label.setProperty("statusRole", spec.status_id)
+        self._apply_status_visual_state(label, spec.status_id, spec.text)
+
         if spec.tooltip is not None:
             label.setToolTip(
                 spec.tooltip
@@ -923,6 +926,42 @@ class StatusPlugin(QObject):
     # STATUS PRESENTATION
     # ========================================================
 
+    @staticmethod
+    def _apply_status_visual_state(
+        label: QLabel,
+        status_id: str,
+        text: str,
+    ) -> None:
+        """Project known status semantics into presentation-only QSS states.
+
+        The status text remains the visible/accessibility value. These
+        properties are styling hints only; Application/UI projections remain
+        authoritative for the underlying state.
+        """
+        normalized = text.casefold()
+        state = "neutral"
+        if status_id == "project":
+            if "unsaved" in normalized or "modified" in normalized or normalized.rstrip().endswith("*"):
+                state = "warning"
+            elif "no project" in normalized:
+                state = "neutral"
+            elif "saved" in normalized or "ready" in normalized:
+                state = "saved"
+        elif status_id == "validation":
+            if any(token in normalized for token in ("error", "invalid", "failed", "failure")):
+                state = "invalid"
+            elif any(token in normalized for token in ("warning", "changed", "stale", "incomplete")):
+                state = "warning"
+            elif any(token in normalized for token in ("current", "ready", "valid", "passed")):
+                state = "valid"
+            else:
+                state = "info"
+        label.setProperty("statusState", state)
+        style = label.style()
+        style.unpolish(label)
+        style.polish(label)
+        label.update()
+
     def set_status(
         self,
         status_id: str,
@@ -959,6 +998,7 @@ class StatusPlugin(QObject):
         label.setText(
             text
         )
+        self._apply_status_visual_state(label, status_id, text)
 
         self.status_changed.emit(
             status_id,
