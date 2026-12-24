@@ -41,6 +41,7 @@ from .ct_transient_model_editor import CTTransientModelEditor
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
 from .study_cases_panel import StudyCasesPanelWidget
 from ui.phase_domain.phase_domain_conductor_panel import PhaseDomainConductorPanel
+from ui.styling.presentation_style import resolve_style_tokens
 
 
 class ProjectPanelWidget(QWidget):
@@ -68,8 +69,13 @@ class ProjectPanelWidget(QWidget):
             "to select the exact object or open the exact project-scoped document."
         )
         self._tree.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        tokens = resolve_style_tokens()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_sm_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._tree)
         self._tree.itemSelectionChanged.connect(self._on_tree_selection)
 
@@ -334,8 +340,13 @@ class EquipmentPanelWidget(QWidget):
         self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._list.setGridSize(QSize(112, 88))
         self._list.setWordWrap(True)
+        tokens = resolve_style_tokens()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_sm_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        layout.setSpacing(tokens.space_sm_px)
         heading = QLabel("Equipment Library", self)
         heading.setAccessibleName("Equipment Library heading")
         layout.addWidget(heading)
@@ -533,9 +544,10 @@ class PropertiesPanelWidget(QWidget):
         self._build_controls()
 
     def _build_controls(self) -> None:
+        tokens = resolve_style_tokens()
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(6)
+        root.setSpacing(tokens.space_sm_px)
         self._scroll_area = QScrollArea(self)
         self._scroll_area.setObjectName("PropertiesInspectorScrollArea")
         self._scroll_area.setWidgetResizable(True)
@@ -545,8 +557,11 @@ class PropertiesPanelWidget(QWidget):
         self._single_target_container = QWidget()
         self._single_target_container.setObjectName("PropertiesInspectorScrollContent")
         single_layout = QVBoxLayout(self._single_target_container)
-        single_layout.setContentsMargins(6, 6, 6, 6)
-        single_layout.setSpacing(8)
+        single_layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_sm_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        single_layout.setSpacing(tokens.space_md_px)
         self._scroll_area.setWidget(self._single_target_container)
         root.addWidget(self._scroll_area, 1)
         self._form_layout = QFormLayout()
@@ -577,8 +592,11 @@ class PropertiesPanelWidget(QWidget):
         footer = QWidget(self)
         footer.setObjectName("PropertiesInspectorActionFooter")
         footer_layout = QVBoxLayout(footer)
-        footer_layout.setContentsMargins(6, 4, 6, 6)
-        footer_layout.setSpacing(4)
+        footer_layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_xs_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        footer_layout.setSpacing(tokens.space_xs_px)
         self._validation_label = QLabel("Select an element to inspect.", footer)
         self._validation_label.setObjectName("PropertiesInspectorStatus")
         self._validation_label.setProperty("role", "validationInfo")
