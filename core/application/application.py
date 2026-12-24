@@ -1082,7 +1082,11 @@ class Application:
     def read_engineering_report_catalog(
         self, *, include_stale: bool = False
     ) -> tuple[EngineeringReportDocument, ...]:
-        """Return immutable session report snapshots, optionally including prior activations."""
+        """Return active-project reports, including historical activation snapshots.
+
+        ``include_stale`` additionally exposes reports retained for other projects
+        in this Application session.
+        """
         if not isinstance(include_stale, bool):
             raise TypeError("include_stale must be a boolean.")
         with self._execution_lock:
