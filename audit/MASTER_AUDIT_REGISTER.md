@@ -2210,3 +2210,13 @@ Panda's original identifiers are retained as aliases in the metadata rows; canon
 **Integration:** PR #1997 was merged into `ui-rebuild/engineering-workbench-foundation` at `27b6aa3f671ff8b8a2b1f1655cc51c8daebcbc7d`. The older overlapping report contributions were not merged wholesale.
 
 **Verification boundary:** source review and exact fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run. Reports catalog selection/navigation, archive linkage, export UX and functional acceptance remain open.
+
+## 2026-12-24 — GF-MASTER-0148: SH-11 visual hierarchy and status presentation
+
+**Status: PARTIAL — SOURCE CORRECTIONS INTEGRATED; ACCEPTANCE DEFERRED.**
+
+Added a shared semantic typography scale (caption/body/section/title), spacing scale, control and toolbar heights, and panel-header sizing to the immutable presentation tokens. StyleManager already resolves all StyleTokens fields, so no second token resolver or styling registry was introduced. The shared stylesheet now consumes these tokens for global hierarchy, command controls, inputs, tabs, group boxes, panel headers and Tool Shelf presentation. ToolShelf layout margins and spacing now consume the active resolved tokens.
+
+Project chrome now exposes explicit saved/dirty/inactive presentation state, and StatusPlugin's existing project/validation fields expose presentation-only semantic states for saved/modified/current/warning/invalid/information. Application and UI projections remain authoritative; no new status model or engineering state was added.
+
+**Verification boundary:** exact source fetch-back only; QSS placeholder names were checked against StyleTokens. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-11 remains open pending accepted 57-image reference-pack comparison, broader panel-by-panel consistency review and interactive GUI acceptance. No third-party branding was copied.
