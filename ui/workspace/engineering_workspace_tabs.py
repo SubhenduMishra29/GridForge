@@ -446,6 +446,7 @@ class ReportsWorkspaceView(QWidget):
             (self._short_circuit_inspector, "Short-Circuit equipment and terminal inspector", "Read-only equipment, transformer terminal, conductor-loop, phase/sequence, current and provenance details."),
             (self._power_flow_chart, "Power Flow result chart", "Read-only graphical projection of the selected Power Flow result."),
             (self._transient_runs_list, "Transient execution list", "Select live or archived transient executions for inspection and comparison."),
+            (self._transient_result_view, "Transient result signal and event viewer", "Inspect transient time-series signals, event markers, quality and discontinuity evidence for the selected execution."),
             (self._export_transient_button, "Export selected transient execution or comparison", "Export the selected transient run or the selected two-run comparison."),
             (self._compare_transient_button, "Compare selected transient runs", "Compare exactly the selected transient executions."),
             (self._archive_case_filter, "Archived execution Study Case filter", "Filter archived Study executions by originating Study Case."),
@@ -496,7 +497,7 @@ class ReportsWorkspaceView(QWidget):
             ),
             (
                 self._archive_case_filter, self._archive_type_filter, self._archive_list,
-                self._archive_details, self._archive_comparison, self._compare_archives,
+                self._archive_details, self._compare_archives,
                 self._inspect_archive_button, self._export_archive_button,
                 self._refresh_archive_button, self._verify_archive_button,
                 self._archive_verification_details,
