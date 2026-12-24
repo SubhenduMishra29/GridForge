@@ -472,7 +472,7 @@ class ReportsWorkspaceView(QWidget):
         for widget, name, description in named:
             widget.setAccessibleName(name)
             widget.setAccessibleDescription(description)
-            if isinstance(widget, (QLineEdit, QComboBox, QListWidget, QPushButton, QTableWidget, QTabWidget, QChartView)):
+            if isinstance(widget, (QLineEdit, QComboBox, QListWidget, QPushButton, QTableWidget, QTabWidget, QChartView)) or widget is self._transient_result_view:
                 widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         for widget in self.findChildren(QWidget):
             if isinstance(widget, (QLineEdit, QComboBox, QListWidget, QPushButton, QTableWidget, QTabWidget, QChartView)):
