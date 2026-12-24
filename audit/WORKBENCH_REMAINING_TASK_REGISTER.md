@@ -1522,3 +1522,9 @@ Added exact SLD document dirty-state restoration to the partial projection failu
 ### SH-10 follow-up — Protection dynamic editor and authoring dialog (2026-12-24)
 - Source correction applied to `ui/protection/protection_workspace.py`: dynamic relay function settings, ANSI 67 directional fields, physical Relay lifecycle editor and the ANSI function authoring dialog now have accessible names/descriptions, explicit focus policies and deterministic local Tab sequences. The authoring sequence is rebuilt when the selected function changes.
 - No Application command/validation ownership changed. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-10 remains PARTIAL — SOURCE pending cross-workspace focus/shortcut and remaining-dialog inventory plus interactive acceptance.
+
+
+### SH-10 follow-up — workspace navigation focus handoff (2026-12-24)
+- `ui/main_window.py`: workspace navigation toolbar buttons now expose accessible names/descriptions including Alt+1…Alt+7, use StrongFocus and have an explicit local Tab sequence. Contextual toolbar action buttons expose canonical action title/description, use StrongFocus and have an explicit local Tab sequence.
+- After a successful workspace navigation transition, focus moves to the first visible/enabled contextual action for the active workspace; if none exists, focus falls back to the central presentation surface. The handoff occurs only after the composition-owned activation handler succeeds.
+- MainWindow remains a Qt presentation host; workspace activation and contextual action dispatch remain composition/router-owned. Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-10 remains PARTIAL — SOURCE pending remaining dialog/diagnostic and shortcut-context reconciliation plus interactive keyboard-only/screen-reader acceptance.
