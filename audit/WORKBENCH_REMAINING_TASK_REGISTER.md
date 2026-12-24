@@ -1506,3 +1506,9 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Still open: document dirty-state restoration assertions, failures within compensation routines, exhaustive failure points, complete P1/P2 × endpoint-orientation insertion journeys, and execution when authorized. No tests were run.
 
 Added exact SLD document dirty-state restoration to the partial projection failure regression; compensation-routine failures remain open.
+
+
+### SLD-14/15 — rollback-compensation failure handling (2026-12-24)
+- Added a regression for an SLD inverse failing after a partial insertion mutation. It verifies fail-closed DEGRADED state, read-only/recovery-required status, zero undo history, and rejection of subsequent commands without Core mutation.
+- Existing recovery contract replaces the degraded Application from the last canonical saved package; this branch does not configure durable unsaved recovery artifacts, and the in-memory diagnostic record must not be represented as a recoverable snapshot.
+- Still open: validate the replacement-Application recovery composition/UI path; decide whether durable unsaved recovery artifacts are required; verify all compensation failure permutations; complete end-to-end CT orientation journeys and execution when authorized.
