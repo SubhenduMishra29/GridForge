@@ -3787,3 +3787,7 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SH-10 — PT/CVT deletion confirmation accessibility (2026-12-24)
 - `ui/panels/voltage_transformer_secondary_circuit_panel.py`: named/described the destructive confirmation dialog and exposed the exact record-only deletion scope plus retained carrier/terminal/accessory records. Yes/No actions have distinct accessible names/descriptions, StrongFocus and explicit Tab order; No remains the default. Existing stale-target checks and Application validation are unchanged.
 - Source commit `dabfcd21d8f571c92144a36beb6bd1ca395ad154`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
+
+### SH-10 — command palette and Getting Started traversal (2026-12-24)
+- `ui/dialogs/command_palette.py`: added explicit keyboard Tab traversal from search to result list without changing Up/Down/Enter/Escape behavior. Getting Started actions now follow New Project → Equipment Browser → Study Cases → Close in deterministic Tab order. Canonical action-router ownership remains unchanged.
+- Source commit `c097cadfcb27c6560d1cf077a3f39a8bdd8aa657`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
