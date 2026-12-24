@@ -604,7 +604,7 @@ class PropertiesPanelWidget(QWidget):
         footer_layout.addWidget(self._validation_label)
         self._commit_diagnostics = QListWidget(footer)
         self._commit_diagnostics.setObjectName("CommitNetworkDiagnostics")
-        self._commit_diagnostics.setMaximumHeight(190)
+        self._commit_diagnostics.setMaximumHeight(tokens.commit_diagnostics_max_height_px)
         self._commit_diagnostics.setWordWrap(True)
         self._commit_diagnostics.setToolTip(
             "Select a validation diagnostic to focus its affected equipment, terminal or connection."
