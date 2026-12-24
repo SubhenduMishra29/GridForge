@@ -797,6 +797,8 @@ def build_study_result_report(
     if study_id is None:
         raise ValueError("Study report requires a Study Case identity.")
     record_id = getattr(record, "record_id", None) if source == "archive" else None
+    if execution_record_id is None and source == "archive":
+        execution_record_id = record_id
     if not isinstance(execution_record_id, UUID):
         raise ValueError("Study report requires the exact execution record identity.")
     if source == "archive" and execution_record_id != record_id:
