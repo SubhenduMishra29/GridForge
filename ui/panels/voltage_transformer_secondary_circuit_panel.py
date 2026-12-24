@@ -1092,6 +1092,12 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         dialog = QMessageBox(self)
         dialog.setIcon(QMessageBox.Icon.Warning)
         dialog.setWindowTitle("Delete PT/CVT secondary circuit")
+        dialog.setAccessibleName("Confirm PT/CVT secondary circuit deletion")
+        dialog.setAccessibleDescription(
+            f"Confirm removal of circuit {record_id}. The circuit record is removed only; "
+            "its carrier, terminal and accessory records are retained. Application validation "
+            "must accept the remaining wiring inventory."
+        )
         dialog.setText(
             f"Delete circuit {record_id}? The circuit record will be removed. "
             "Its carrier, terminal and accessory records will not be deleted."
@@ -1101,6 +1107,15 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         )
         dialog.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         dialog.setDefaultButton(QMessageBox.StandardButton.No)
+        delete_button = dialog.button(QMessageBox.StandardButton.Yes)
+        keep_button = dialog.button(QMessageBox.StandardButton.No)
+        delete_button.setAccessibleName("Delete selected PT/CVT secondary circuit")
+        delete_button.setAccessibleDescription("Confirm removal of this circuit record only; retain carrier, terminal and accessory records.")
+        keep_button.setAccessibleName("Keep selected PT/CVT secondary circuit")
+        keep_button.setAccessibleDescription("Cancel deletion and retain the selected PT/CVT secondary circuit unchanged.")
+        delete_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        keep_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        QWidget.setTabOrder(delete_button, keep_button)
         if dialog.exec() != QMessageBox.StandardButton.Yes:
             return
         try:
