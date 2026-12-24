@@ -14,6 +14,7 @@ from ui.core.qt import QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame
 from ui.core.action_router import UIActionRouter
 from ui.tools.tool_definition import ToolDefinition
 from ui.tools.tool_settings import ToolSettings
+from ui.styling.presentation_style import resolve_style_tokens
 
 _LOG = logging.getLogger(__name__)
 
@@ -67,13 +68,19 @@ class ToolShelf(QWidget):
         self._scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._content_widget = QWidget(self._scroll_area)
         self._content_widget.setObjectName("GridForgeToolShelfContent")
+        tokens = resolve_style_tokens()
         self._layout = QVBoxLayout(self._content_widget)
-        self._layout.setContentsMargins(2, 2, 2, 2)
-        self._layout.setSpacing(2)
+        self._layout.setContentsMargins(
+            tokens.space_xs_px,
+            tokens.space_xs_px,
+            tokens.space_xs_px,
+            tokens.space_xs_px,
+        )
+        self._layout.setSpacing(tokens.space_xs_px)
         self._scroll_area.setWidget(self._content_widget)
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(2)
+        root_layout.setSpacing(tokens.space_xs_px)
         root_layout.addWidget(self._search_edit)
         root_layout.addWidget(self._scroll_area, 1)
         self.set_action_router(action_router)
