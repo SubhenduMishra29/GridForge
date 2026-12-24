@@ -14,6 +14,8 @@ from core.protection import (
     get_protection_function,
     list_protection_functions,
 )
+from ui.styling.presentation_style import resolve_style_tokens
+
 from ui.core.qt import (
     QChart,
     QChartView,
@@ -106,6 +108,7 @@ class ProtectionTCCPanel(QGroupBox):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__("Time-Current Characteristic (TCC)", parent)
+        tokens = resolve_style_tokens()
         self._application = application
         self._selection_manager = selection_manager
         self._summary = QLabel("Select an ANSI 51 or 51N relay with complete settings.", self)
@@ -123,7 +126,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._chart.addAxis(self._chart_x_axis, Qt.AlignmentFlag.AlignBottom)
         self._chart.addAxis(self._chart_y_axis, Qt.AlignmentFlag.AlignLeft)
         self._chart_view = QChartView(self._chart, self)
-        self._chart_view.setMinimumHeight(260)
+        self._chart_view.setMinimumHeight(tokens.protection_tcc_chart_min_height_px)
         self._chart_view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         _accessible(self._chart_view, "Protection time-current characteristic plot, "Read-only logarithmic plot of current in amperes against operating time in seconds for the selected relay elements.")
         self._table = QTableWidget(0, 5, self)
@@ -281,6 +284,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
 
     def __init__(self, *, application: Any, parent: QWidget | None = None) -> None:
         super().__init__("Protection Coordination Study Results", parent)
+        tokens = resolve_style_tokens()
         self._application = application
         self._in_progress_study_ids: set[str] = set()
         self._summary = QLabel("No Protection Study coordination results are available.", self)
@@ -303,7 +307,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         self._plot.addAxis(self._plot_x_axis, Qt.AlignmentFlag.AlignBottom)
         self._plot.addAxis(self._plot_y_axis, Qt.AlignmentFlag.AlignLeft)
         self._plot_view = QChartView(self._plot, self)
-        self._plot_view.setMinimumHeight(280)
+        self._plot_view.setMinimumHeight(tokens.protection_coordination_plot_min_height_px)
         self._plot_view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         _accessible(self._plot_view, "Protection coordination operating-point plot, "Read-only logarithmic plot of study-derived downstream and upstream function operating points and supplied timing bounds.")
         layout = QVBoxLayout(self)
