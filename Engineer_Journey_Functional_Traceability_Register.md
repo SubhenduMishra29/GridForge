@@ -3801,3 +3801,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `ui/control/control_inspector.py`: dynamic component configuration fields now announce component identity, parameter type/allowed values, required/optional status and Application command application semantics; Tab order follows generated fields and ends at Apply.
 - `ui/control/control_tool_palette.py`: named/described palette and category headings; every descriptor button has an accessible name/description with stable tool ID, StrongFocus and deterministic Tab order.
 - Existing Control action dispatch and Application mutation authority unchanged. Source commits `976f43c78b1b7a7899b07cab0035636c97fcea5c` and `379e135fe135f7baac96533058918d9f1169df8a`. Fetch-back pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
+
+### SH-10 — Protection measurement commissioning and engineering result views (2026-12-24)
+- `ui/protection/protection_measurement_binding_editor.py`: commissioning polarity selector now has a precise accessible description, object identity and StrongFocus; selected binding ratio evidence has an explicit accessible name/description. Existing visible-order Tab traversal and Application mutation path retained.
+- `ui/protection/protection_engineering_panels.py`: keyboard focus enabled for ANSI catalogue, TCC sample and coordination grading tables and both Protection chart views. Read-only projection behavior retained.
+- Source commits `f2d946b9e1549359501376de3767d7bb1c0a012f` and `6104642ec0de7efc6a31bfd089677e3a55e302c1`. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. SH-10 remains PARTIAL — SOURCE.
