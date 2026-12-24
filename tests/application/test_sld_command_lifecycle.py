@@ -2400,13 +2400,15 @@ def test_application_ct_insertion_rolls_back_at_each_core_child_command_boundary
 
     original_execute_in_transaction = CommandManager.execute_in_transaction
     child_command_names = []
+    injection_enabled = [False]
 
     def fail_at_selected_child(manager, child_command, transaction):
-        child_command_names.append(type(child_command).__name__)
-        if len(child_command_names) == failure_child_index:
-            raise RuntimeError(
-                f"injected Core child-command failure at boundary {failure_child_index}"
-            )
+        if injection_enabled[0]:
+            child_command_names.append(type(child_command).__name__)
+            if len(child_command_names) == failure_child_index:
+                raise RuntimeError(
+                    f"injected Core child-command failure at boundary {failure_child_index}"
+                )
         return original_execute_in_transaction(manager, child_command, transaction)
 
     # ElectricalInsertionService captures this bound method during composition.
@@ -2476,6 +2478,7 @@ def test_application_ct_insertion_rolls_back_at_each_core_child_command_boundary
         },
     )
 
+    injection_enabled[0] = True
     with pytest.raises(ExecutionError):
         application.execute(command)
 
