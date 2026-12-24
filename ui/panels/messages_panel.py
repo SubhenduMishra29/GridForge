@@ -7,6 +7,8 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Iterable
 
+from ui.styling.presentation_style import resolve_style_tokens
+
 from ui.core.qt import (
     QComboBox,
     QHBoxLayout,
@@ -131,8 +133,15 @@ class MessagesPanelWidget(QWidget):
         self._count.setObjectName("MessagesResultCount")
         self._count.setAccessibleName("Visible message count")
 
+        tokens = resolve_style_tokens()
         root = QVBoxLayout(self)
-        root.setContentsMargins(6, 6, 6, 6)
+        root.setContentsMargins(
+            tokens.space_sm_px,
+            tokens.space_sm_px,
+            tokens.space_sm_px,
+            tokens.space_sm_px,
+        )
+        root.setSpacing(tokens.space_sm_px)
         title = QLabel("Messages / Events", self)
         title.setProperty("role", "panelTitle")
         title.setAccessibleName("Messages and Events")
@@ -140,6 +149,7 @@ class MessagesPanelWidget(QWidget):
         root.addWidget(title)
         root.addWidget(self._search)
         filters = QHBoxLayout()
+        filters.setSpacing(tokens.space_xs_px)
         filters.addWidget(self._severity_filter)
         filters.addWidget(self._stream_filter)
         filters.addWidget(self._source_filter)
