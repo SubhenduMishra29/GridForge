@@ -903,3 +903,19 @@ QLabel[statusRole="project"][statusState="neutral"] {
     margin: {{space_xs_px}}px;
 }
 
+/* Selection-aware SLD contextual controls use the same active theme and
+   density tokens as the surrounding engineering workbench. */
+QWidget#SLDContextualToolStrip {
+    background: {{panel_surface}};
+    border: 1px solid {{editor_border}};
+    border-radius: 5px;
+}
+QWidget#SLDContextualToolStrip QToolButton {
+    color: {{text_primary}};
+    padding: {{space_xs_px}}px {{space_sm_px}}px;
+    border: 0;
+    min-height: {{toolbar_control_height_px}}px;
+}
+QWidget#SLDContextualToolStrip QToolButton:hover {
+    background: {{hover_background}};
+}
