@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ui.styling import resolve_style_tokens
 from ui.core.qt import QFrame, QGraphicsView, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 
