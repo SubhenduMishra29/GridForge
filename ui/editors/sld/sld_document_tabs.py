@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from ui.styling import resolve_style_tokens
 from ui.core.qt import QHBoxLayout, QTabBar, QToolButton, QWidget, Qt
 
 
@@ -49,9 +50,10 @@ class SLDDocumentTabs(QWidget):
         self._new_button.setAutoRaise(True)
         self._new_button.clicked.connect(self._on_new_clicked)
 
+        tokens = resolve_style_tokens()
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(4, 2, 4, 2)
-        layout.setSpacing(2)
+        layout.setContentsMargins(tokens.space_xs_px, tokens.space_compact_px, tokens.space_xs_px, tokens.space_compact_px)
+        layout.setSpacing(tokens.space_compact_px)
         layout.addWidget(self._tabs, 1)
         layout.addWidget(self._new_button, 0)
         QWidget.setTabOrder(self._tabs, self._new_button)
