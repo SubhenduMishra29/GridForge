@@ -79,6 +79,24 @@ class StyleTokens:
     font_family: str = "Segoe UI"
     font_size_pt: int = 10
 
+    # Shared UI hierarchy and density scale. Values are presentation-only;
+    # workspace geometry and user-resized splitter state remain workspace-owned.
+    font_size_caption_pt: int = 9
+    font_size_body_pt: int = 10
+    font_size_section_pt: int = 11
+    font_size_title_pt: int = 13
+
+    space_xs_px: int = 4
+    space_sm_px: int = 6
+    space_md_px: int = 8
+    space_lg_px: int = 12
+    space_xl_px: int = 16
+    space_xxl_px: int = 20
+
+    control_height_px: int = 30
+    toolbar_control_height_px: int = 28
+    panel_header_height_px: int = 32
+
 
 DEFAULT_STYLE_TOKENS = StyleTokens()
 
