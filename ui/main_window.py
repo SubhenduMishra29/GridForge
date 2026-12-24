@@ -208,6 +208,7 @@ class MainWindow(QMainWindow):
         toolbar.addSeparator()
         state_label = QLabel("No project", toolbar)
         state_label.setObjectName("GridForgeProjectState")
+        state_label.setProperty("saveState", "inactive")
         state_label.setMinimumWidth(280)
         state_label.setAccessibleName("Project, revision and save state")
         state_label.setAccessibleDescription("Read-only active project identity, revision and persistence status.")
@@ -424,6 +425,16 @@ class MainWindow(QMainWindow):
             self._project_state_label.setText(
                 f"{name}  |  {identity_text}  |  {revision_text}  |  {save_text}"
             )
+            state = (
+                "inactive"
+                if name.casefold() == "no project" and identity is None
+                else "dirty" if dirty else "saved"
+            )
+            self._project_state_label.setProperty("saveState", state)
+            style = self._project_state_label.style()
+            style.unpolish(self._project_state_label)
+            style.polish(self._project_state_label)
+            self._project_state_label.update()
             self._project_state_label.setToolTip(
                 f"Project: {name}; Project ID: {identity or 'unavailable'}; "
                 f"{revision_text}; {save_text}"
