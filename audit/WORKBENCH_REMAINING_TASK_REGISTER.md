@@ -1504,3 +1504,5 @@ Static review found `_refresh_signal_mapping_lists()` cleared the selected actio
 - Expanded the Application transaction regression with injected exceptions after partial SLD node creation and after each replacement presentation-wire creation.
 - Each injected failure checks exact original connection restoration, absence of the inserted node/replacement wires, and the existing Core/history rollback invariants.
 - Still open: document dirty-state restoration assertions, failures within compensation routines, exhaustive failure points, complete P1/P2 × endpoint-orientation insertion journeys, and execution when authorized. No tests were run.
+
+Added exact SLD document dirty-state restoration to the partial projection failure regression; compensation-routine failures remain open.
