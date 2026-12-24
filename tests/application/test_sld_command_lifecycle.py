@@ -2663,4 +2663,5 @@ def test_application_marks_integrity_degraded_when_sld_insertion_compensation_fa
             )
         )
     assert blocked.value.code == "COMMAND_MANAGER_DEGRADED"
-    assert not network.connectivity.contains("bus-after-degraded")
+    with pytest.raises(KeyError):
+        network.get_by_identity("bus-after-degraded")
