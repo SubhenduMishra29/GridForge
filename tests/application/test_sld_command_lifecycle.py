@@ -657,6 +657,7 @@ def test_application_insertion_rolls_back_core_and_sld_after_partial_sld_project
     source_endpoint = original_sld_connection.source_endpoint
     target_endpoint = original_sld_connection.target_endpoint
     original_sld_snapshot = original_sld_connection.to_dict()
+    original_document_modified = bool(document.modified)
     application.clear_history()
     original_create_node = service.document.model.create_node
     original_create_connection = service.document.model.create_connection
@@ -730,6 +731,7 @@ def test_application_insertion_rolls_back_core_and_sld_after_partial_sld_project
     assert document.model.get_connection(
         "sld-wire-wire-insertion-rollback"
     ).to_dict() == original_sld_snapshot
+    assert bool(document.modified) == original_document_modified
     assert document.model.get_node_by_equipment_id_optional("CT-ROLLBACK") is None
     assert document.model.get_connection_optional(
         "sld-wire-wire-insertion-rollback-A"
