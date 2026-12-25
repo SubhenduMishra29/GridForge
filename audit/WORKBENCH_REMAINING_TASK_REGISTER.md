@@ -8,9 +8,10 @@
 
 # GridForge V2 — Workbench Balance and Remaining-Work Register
 
-**Baseline date:** 2026-12-18  
-**Authoritative implementation branch:** ui-rebuild/engineering-workbench-foundation  
-**Pull request:** https://github.com/SubhenduMishra29/GridForge/pull/1696  
+**Baseline date:** 2026-12-25  
+**Authoritative implementation branch:** balance/engineering-workbench-continuation-2026-12-25  
+**Integrated foundation:** https://github.com/SubhenduMishra29/GridForge/pull/2021 (merged)  
+**Balance continuation:** balance/engineering-workbench-continuation-2026-12-25 (follow-up PR being prepared)  
 **Target:** main
 
 Purpose: master backlog for tranche-based completion of the agreed commercial engineering workbench. This register is the control list. Tasks may be marked complete only with source evidence and required acceptance evidence. Do not silently drop, merge away, or infer completion of an item.
@@ -27,20 +28,24 @@ Purpose: master backlog for tranche-based completion of the agreed commercial en
 ## Current balance
 The branch contains a substantial SLD four-region foundation, canonical Tool Shelf/action routing, Explorer/Inspector composition and Application-backed projections; substantial Control Core/Application/UI capabilities including scheduler, feedback fencing, component capability metadata, typed signal contracts and structured interlock provenance; and selected Protection/Studies/Core/persistence work. It also contains source-only regression additions and historical CI evidence for older code heads.
 
-**The agreed workbench is not complete, not accepted as a whole, and not merged to main.
+**The reconciled PR #1696 foundation is merged to main, but the agreed workbench is not complete or accepted as a whole. All remaining tasks stay open unless their own evidence supports closure.**
 
 **2026-12-19 shell tranche update:**
 
 **2026-12-19 contextual-toolbar tranche update:** canonical action definitions now drive a second persistent contextual toolbar. Toolbar actions dispatch through UIActionRouter, use router-provided enabled/checked state, and are filtered by active workspace. The current mapping includes core SLD editing/navigation/history actions and editor-scoped Control/Protection/Studies tools. SH-04 remains PARTIAL; no GUI acceptance is claimed. Latest PR head after this tranche: `6900782fd59038cf9f9309b1f77967fa33acc629`. persistent top-level navigation and project/revision/save-state chrome have been added to `MainWindow` and wired to the composition-owned `WorkspaceController` / `ProjectWorkspaceApplicationAdapter`. SLD, Control, Protection and Studies navigation have activation routes. Project, Libraries and Reports remain visible but disabled because independent canonical workspace definitions/activation routes are not yet implemented. This is source implementation only; no execution or GUI acceptance is claimed.** PR #1696 was re-fetched at the start of the 2026-12-19 Subhendu shell tranche as Open, Draft, mergeable, base main at 46c5917915b0abf9a179cbfcffca4ee8cb922022 and head 6aa848dd058cba3f0779512cb3c13949e9e8ee21. The shell implementation below has since advanced the PR head; the latest head is recorded in the tranche entry. The source/register commits remain on the Draft branch; no merge or issue closure is authorized.
 
+## 2026-12-25 baseline migration
+
+The 339-file PR #1696 foundation is now on main through reconciled PR #2021. The original branch head remains recoverable from `archive/pr-1696-pre-split-2026-12-25`. The active balance branch is `balance/engineering-workbench-continuation-2026-12-25`. This is an integration baseline only; it does not close the open engineering, visual, persistence or acceptance tasks below.
+
 ## Tranche 0 — Baseline, inventory and integration control
-- [ ] T0-01 Re-fetch authoritative PR #1696, current branch head, base/main head, open PRs and issue links before each integration tranche.
-- [ ] T0-02 Maintain contribution disposition: already present / selectively integrated / rejected as duplicate or stale / still needed / blocked. Never describe already-present work as newly merged.
+- [x] T0-01 Re-fetched PR #1696, current branch/main heads and integration PR #2021 for the 2026-12-25 migration; continue re-fetching before each later tranche.
+- [x] T0-02 Recorded this tranche's disposition: PR #1696 work selectively carried into #2021; seven newer main commits retained; original #1696 closed as superseded; archive branch preserves its exact head. Continue this disposition discipline for later contributor PRs.
 - [ ] T0-03 Reconcile relevant contributor branches and PRs selectively; avoid wholesale merges of divergent branches.
-- [ ] T0-04 Keep this register, Modification_Register.txt and Engineer_Journey_Functional_Traceability_Register.md synchronized for every material tranche.
+- [x] T0-04 Synchronized this register, Modification_Register.txt and Engineer_Journey_Functional_Traceability_Register.md for the 2026-12-25 baseline migration; continue for every material tranche.
 - [ ] T0-05 Preserve Core → Application → UI boundaries; no Qt/scene objects in Core and no direct UI mutation of Core state.
 - [ ] T0-06 Keep current instruction: source correction only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks until authorized.
-- [ ] T0-07 Keep PR #1696 Draft and main unchanged until merge gate is reviewed and authorized.
+- [x] T0-07 Merge gate was explicitly authorized; reconciled successor PR #2021 was merged to main. Original PR #1696 was closed as superseded after its complete changed-file set was preserved.
 
 
 
@@ -1722,3 +1727,13 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+## 2026-12-25 — PR #1696 baseline migration and balance continuation
+
+- Reconciled successor PR #2021 was merged into `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.
+- All 339 changed paths from PR #1696 were carried forward: 115 added and 224 modified; no file deletions. The newer seven-commit `main` history was retained, including SH-11/SH-12 audit records and both register histories.
+- Original PR #1696 is closed as superseded, not represented as a GitHub merge. Its exact head `1f9f1f922e08bb10728c3a147a92701a2138a0d3` is preserved at `archive/pr-1696-pre-split-2026-12-25`.
+- Balance work continues from `balance/engineering-workbench-continuation-2026-12-25`, based on the merged mainline. The remaining backlog is not declared complete; source-only work continues and runtime/GUI/test acceptance remains deferred.
+- Integration evidence: PR #2021; merge commit `e0c8456168ec28600606a7d069251be73bd42b10`; staging snapshot `d954632e31ece704f3d04cbd71d5579caef31f3b`.
+- Verification boundary: Git tree reconciliation and source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
