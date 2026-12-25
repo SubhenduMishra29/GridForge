@@ -24275,3 +24275,44 @@ Audit and implementation:
 Verification: static source inspection/fetch-back only. No tests, imports,
 compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
 Save/open runtime round-trip acceptance remains unexecuted.
+
+
+======================================================================
+GridForge V2 — SH-11 57-image archive audit and ordinal correction
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Canonical reference inventory:
+- Retrieved the original Library artifact 57-images.zip and inspected the
+  archive image payloads. The archive contains 57 image files and 54 unique
+  SHA-256 payloads.
+- Confirmed exact duplicate pairs in ZIP image-file order (folder entry
+  excluded): 29/30, 35/36 and 51/52. Duplicate entries remain traceable but
+  do not inflate distinct-reference coverage.
+- Reconciled the complete 57-entry ordinal ledger in
+  audit/SH11_REFERENCE_SCREEN_MATRIX.md. The ordinal basis is explicitly
+  the ZIP central-directory image-file order, not a sorted filename list.
+- Corrected stale ordinal assignments: 10 = ETAP Merge & Sync Wizard;
+  27 = multi-panel study-analysis dashboard; 39 = User Manager;
+  56 = IEC 909 Short Circuit Report; 29/30 = duplicate ETAP TCC + SLD;
+  19 = breaker properties / ANSI settings over SLD; 50 = electrical
+  control/wiring schematic. 24/32/40 are 3D cabinet/panel references.
+- Classified the 57 entries into SLD/network, Protection, Control/automation,
+  Studies/short-circuit, Project administration, Reports, specialist wiring/
+  installation CAD and 3D panel-design families. Hybrid references retain
+  separate discipline ownership.
+- Explicitly retained unresolved parity gaps: dedicated function-block editor,
+  variables/code panes, grouped automation/HMI navigation, full 3D panel
+  design, exact IEC 909 page layout, and detailed responsive/compact layouts.
+- Source paths are comparison targets only; no rendered GridForge equivalence
+  or feature completion is claimed from vendor screenshots.
+
+Verification boundary:
+- Archive integrity, image count and exact duplicates were checked from the
+  original ZIP bytes. All 54 unique images received broad visual review;
+  selected full-resolution images were opened to resolve ambiguous content.
+- No GridForge GUI was launched and no rendered screenshot comparison was
+  performed. No tests, imports, compilation, lint, CI/workflows, startup,
+  runtime or numerical checks were run.
+- SH-11 remains PARTIAL. Full-resolution semantic review and authorized GUI
+  comparison/acceptance remain open.
