@@ -25,6 +25,8 @@ Branch: `sh11/fbd-core-contracts`
 - Each fine-grained operation builds and validates an immutable candidate aggregate before assignment, then records one prior-document snapshot in the existing Transaction. Node deletion removes incident connections and its local variables atomically; page deletion removes its page-scoped and owned local variables. Variable deletion rejects live references.
 - Added Application function-block definition read models via `ControlApplicationService.describe_function_block` and `Application.describe_control_function_block`. Port contracts are projected from existing Core Control component `input_definition()` and `output_definition()`; no parallel component registry or execution engine was introduced.
 - Added detached Application read models for FBD document, page, node, connection and variable state. The ControlProgramReadModel now exposes this projection alongside the Core document.
+- Application read models compare persisted node definition version and port snapshots with the canonical current definition and classify each node CURRENT, UPDATE_AVAILABLE or UNAVAILABLE. The canvas marks stale snapshots; explicit node update refreshes them through Application commands, with Core rejecting invalidated connections/bindings.
+- FBD document schema version is pinned to 1; unsupported versions fail closed.
 - Exposed the canonical Control component capability list through Application for FBD authoring.
 - Corrected TON/TOF/TP timer alias handling while resolving definition contracts.
 
@@ -52,7 +54,7 @@ Branch: `sh11/fbd-core-contracts`
 ## Still open
 
 1. Add expression-level variable visibility/resolution rules.
-2. Add definition-version migration for persisted function-block port snapshots.
+2. Add explicit schema/definition migration for future persisted FBD document and function-block definition versions; current stale snapshots are detected and require explicit refresh.
 3. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents.
 4. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority; do not introduce a second runtime.
 5. Add revision/conflict semantics for concurrent editor sessions.
