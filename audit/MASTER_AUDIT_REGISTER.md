@@ -2291,3 +2291,13 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+## 2026-12-25 — GF-MASTER-0148 / SH-11: numbered 57-entry source reconciliation
+
+- Updated `audit/SH11_REFERENCE_SCREEN_MATRIX.md` with 57 individual reference rows. Every row records workspace ownership, component/layout, visible controls/interaction, current GridForge source mapping and explicit source disposition.
+- Archive identity remains 57 image entries / 54 unique payloads; duplicate pairs 29/30, 35/36 and 51/52 are retained as numbered rows.
+- Corrected stale classifications including #22 (hybrid network/study/control), #31 (transient analysis), #10 (Merge & Sync), #39 (User Manager), #37/#40/#41/#50 (electrical CAD/control schematics) and #56 (Short-Circuit report).
+- Static comparison covers the existing SLD, Ladder/Control, Protection, Studies/Results, Reports, Library and project/panel surfaces. Existing StyleTokens/layout corrections remain integrated; no new non-zero geometry literal defect was established in the reviewed active composition sources.
+- Explicit source-parity gaps are recorded: FBD authoring, general multi-page electrical CAD, 3D cabinet design, user/role administration, merge/synchronization UI, IED logical-node mapping, polar transient analysis and some integrated multi-workspace compositions.
+- **Status remains PARTIAL — source mapping/static comparison complete for this pass; visual and interactive acceptance deferred.** PR #1696 remains unmerged/Draft. No app launch, tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI or numerical checks were performed. No third-party branding or duplicate domain authority was introduced.
