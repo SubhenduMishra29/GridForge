@@ -1041,6 +1041,8 @@ def create_application(
             extension_id: dict(handlers)
             for extension_id, handlers in application._extension_handler_handlers.items()
         }
+        previous_bootstrap_handler_bindings = dict(application._bootstrap_handler_bindings)
+        previous_sld_handler_bindings = dict(application._sld_handler_bindings)
 
         def restore_previous_manager_ownership() -> None:
             previous_command_manager.restore_handler_registry(previous_handler_registry)
@@ -1153,6 +1155,8 @@ def create_application(
                     extension_id: dict(handlers)
                     for extension_id, handlers in previous_extension_handler_handlers.items()
                 }
+                application._bootstrap_handler_bindings = dict(previous_bootstrap_handler_bindings)
+                application._sld_handler_bindings = dict(previous_sld_handler_bindings)
             if rollback_errors:
                 details = "; ".join(f"{label}: {error!r}" for label, error in rollback_errors)
                 raise RuntimeError(
@@ -1183,6 +1187,8 @@ def create_application(
                     extension_id: dict(handlers)
                     for extension_id, handlers in previous_extension_handler_handlers.items()
                 }
+                application._bootstrap_handler_bindings = dict(previous_bootstrap_handler_bindings)
+                application._sld_handler_bindings = dict(previous_sld_handler_bindings)
             if rollback_errors:
                 details = "; ".join(f"{label}: {error!r}" for label, error in rollback_errors)
                 raise RuntimeError(
