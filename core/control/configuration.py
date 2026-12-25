@@ -343,6 +343,33 @@ class ControlConfiguration:
             dependency["target_component_instance_id"] = incarnation_map[str(dependency["target_component_instance_id"])]
         for binding in payload["action_bindings"]:
             binding["source_component_instance_id"] = incarnation_map[str(binding["source_component_instance_id"])]
+        for graph_data in payload.get("graph_programs", ()):
+            graph_components = tuple(graph_data.get("components", ()))
+            graph_incarnation_map = {
+                str(item["component_instance_id"]): str(uuid4())
+                for item in graph_components
+            }
+            for component in graph_data.get("components", ()):
+                old_instance_id = str(component["component_instance_id"])
+                new_instance_id = graph_incarnation_map[old_instance_id]
+                component["component_instance_id"] = new_instance_id
+                placement = dict(component.get("placement") or {})
+                placement["component_instance_id"] = new_instance_id
+                component["placement"] = placement
+            for connection in graph_data.get("connections", ()):
+                connection["source_component_instance_id"] = graph_incarnation_map[
+                    str(connection["source_component_instance_id"])
+                ]
+                connection["target_component_instance_id"] = graph_incarnation_map[
+                    str(connection["target_component_instance_id"])
+                ]
+            for dependency in graph_data.get("dependencies", ()):
+                dependency["source_component_instance_id"] = graph_incarnation_map[
+                    str(dependency["source_component_instance_id"])
+                ]
+                dependency["target_component_instance_id"] = graph_incarnation_map[
+                    str(dependency["target_component_instance_id"])
+                ]
         for interlock in payload["interlocks"]:
             metadata = dict(interlock.get("metadata") or {})
             source_component_id = metadata.get("source_component_id")
