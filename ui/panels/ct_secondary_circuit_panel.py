@@ -126,6 +126,18 @@ class CTSecondaryCircuitPanel(QGroupBox):
         application.event_bus.subscribe(InstrumentationWiringChanged, self._event_callback)
         self._refresh()
 
+    def unbind_application(self) -> None:
+        """Detach the project-scoped inventory event subscription."""
+        previous = getattr(self._application, "event_bus", None)
+        if previous is not None and self._event_callback is not None:
+            previous.unsubscribe(InstrumentationWiringChanged, self._event_callback)
+        self._application = None
+        self._event_callback = None
+        self._inventory = None
+        self._records = {}
+        self._target_id = None
+        self.setVisible(False)
+
     def set_target(self, projection: Any | None) -> None:
         target_id = None
         if projection is not None and getattr(projection, "identity_kind", None) == "element":
