@@ -257,13 +257,31 @@ class RemoveFBDPage(_FBDCommand):
 
 class UpsertFBDNode(_FBDCommand):
     def __init__(self, *, page_id: str, node: Mapping[str, Any],
+                 layout_position: tuple[float, float] | None = None,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
                  causation_id: UUID | None = None) -> None:
         if not isinstance(node, Mapping):
             raise TypeError("node must be a serialized FBDNode mapping.")
-        super().__init__(UPSERT_FBD_NODE, {"page_id": str(page_id), "node": dict(node)},
-                         command_id=command_id, correlation_id=correlation_id,
-                         causation_id=causation_id)
+        payload: dict[str, Any] = {"page_id": str(page_id), "node": dict(node)}
+        if layout_position is not None:
+            from math import isfinite
+
+            if not isinstance(layout_position, (tuple, list)) or len(layout_position) != 2:
+                raise ValueError("layout_position must contain exactly two coordinates.")
+            coordinates = []
+            for name, value in zip(("x", "y"), layout_position):
+                if isinstance(value, bool):
+                    raise ValueError(f"layout_position {name} must be a finite number.")
+                try:
+                    number = float(value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"layout_position {name} must be a finite number.") from exc
+                if not isfinite(number):
+                    raise ValueError(f"layout_position {name} must be a finite number.")
+                coordinates.append(number)
+            payload["layout_position"] = {"x": coordinates[0], "y": coordinates[1]}
+        super().__init__(UPSERT_FBD_NODE, payload, command_id=command_id,
+                         correlation_id=correlation_id, causation_id=causation_id)
 
 
 class RemoveFBDNode(_FBDCommand):
