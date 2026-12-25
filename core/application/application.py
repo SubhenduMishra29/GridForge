@@ -5606,26 +5606,29 @@ class Application:
             # the callbacks still owned by this Application; a replacement
             # composition installed later must remain untouched.
             command_manager = self._command_manager
-            # SLDService may be externally retained. Detach its Application
-            # back-reference and active presentation only when this Application
-            # is still the exact attached owner.
             sld_service = self._sld_service
-            if sld_service is not None and sld_service.application is self:
-                sld_service.detach_application(self)
-            owned_handlers = dict(self._bootstrap_handler_bindings)
-            owned_handlers.update(self._sld_handler_bindings)
-            for extension_handlers in self._extension_handler_handlers.values():
-                owned_handlers.update(extension_handlers)
-            current_handlers = command_manager.handler_registry_snapshot()
-            retained_handlers = dict(current_handlers)
-            for command_type, handler in owned_handlers.items():
-                if current_handlers.get(command_type) is handler:
-                    retained_handlers.pop(command_type, None)
-            if retained_handlers.keys() != current_handlers.keys() or any(
-                current_handlers[key] is not retained_handlers[key]
-                for key in current_handlers.keys() & retained_handlers.keys()
-            ):
-                command_manager.restore_handler_registry(retained_handlers)
+            try:
+                owned_handlers = dict(self._bootstrap_handler_bindings)
+                owned_handlers.update(self._sld_handler_bindings)
+                for extension_handlers in self._extension_handler_handlers.values():
+                    owned_handlers.update(extension_handlers)
+                current_handlers = command_manager.handler_registry_snapshot()
+                retained_handlers = dict(current_handlers)
+                for command_type, handler in owned_handlers.items():
+                    if current_handlers.get(command_type) is handler:
+                        retained_handlers.pop(command_type, None)
+                if retained_handlers.keys() != current_handlers.keys() or any(
+                    current_handlers[key] is not retained_handlers[key]
+                    for key in current_handlers.keys() & retained_handlers.keys()
+                ):
+                    command_manager.restore_handler_registry(retained_handlers)
+            finally:
+                # SLDService may be externally retained. Detach its Application
+                # back-reference and active presentation even if handler
+                # registry teardown reports an error, but only while this
+                # Application remains the exact attached owner.
+                if sld_service is not None and sld_service.application is self:
+                    sld_service.detach_application(self)
             if command_manager.pre_commit_hook == self._coordinate_pre_commit:
                 command_manager.set_pre_commit_hook(None)
             if command_manager.history_scope_provider == self._command_history_scope:
