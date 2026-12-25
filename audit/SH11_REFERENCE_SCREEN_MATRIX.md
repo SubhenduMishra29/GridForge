@@ -269,3 +269,16 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## Protection Inspector long-form settings — source correction (2026-12-25)
+
+The Protection Inspector already separates Relay Details, Measurement Bindings, TCC, Analysis Coverage and Coordination Study into the canonical outer Inspector tabs. Its selected ANSI function settings, however, are dynamically assembled into one potentially long `QFormLayout` hosted directly in the Inspector. The form had no independent scroll viewport, so settings could extend beyond the visible region at constrained workbench heights.
+
+### SH11-PROTECTION-SRC-01 — scrollable function settings
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+Wrapped only the existing `_editor_host` settings form in an accessible, widget-resizing `QScrollArea`. The relay navigator, function creation, dependency baseline, SLD wiring navigation, Apply/Discard actions and status feedback remain fixed in the Inspector. Existing controls, staged setting snapshot, validation and immutable Application command path are unchanged. No new state authority or persistence path was introduced.
+
+The Protection references (3, 5, 12, 16, 17, 28 and 54; excluding duplicate 35/36) still require individual control-level comparison. This correction addresses long-form settings access only; it does not establish TCC, coordination, measurement-binding or complete Protection workspace visual parity.
