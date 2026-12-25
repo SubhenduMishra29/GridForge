@@ -259,9 +259,14 @@ class ProtectionMeasurementBinding:
         metadata = dict(self.metadata)
         previous = metadata.get("instrument_commissioning")
         if previous is not None:
-            history = list(metadata.get("instrument_commissioning_history", ()))
             if not isinstance(previous, Mapping):
                 raise TypeError("Persisted commissioning evidence must be a mapping.")
+            retained_history = metadata.get("instrument_commissioning_history", ())
+            if not isinstance(retained_history, (list, tuple)):
+                raise TypeError("Persisted commissioning history must be a list or tuple of mappings.")
+            if any(not isinstance(item, Mapping) for item in retained_history):
+                raise TypeError("Every persisted commissioning history entry must be a mapping.")
+            history = [dict(item) for item in retained_history]
             history.append(dict(previous))
             metadata["instrument_commissioning_history"] = history
         metadata["instrument_commissioning"] = record.to_dict()
