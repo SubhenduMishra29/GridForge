@@ -16,6 +16,7 @@ from ui.core.qt import QSettings
 
 from .workspace_defaults import (
     CONTROL_WORKSPACE_ID,
+    LIBRARY_WORKSPACE_ID,
     PROTECTION_WORKSPACE_ID,
     SLD_WORKSPACE_ID,
     STUDY_WORKSPACE_ID,
@@ -30,6 +31,8 @@ SUPPORTED_SPLITTERS: dict[str, frozenset[str]] = {
     CONTROL_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
     PROTECTION_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
     STUDY_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
+    # LibraryEditor exposes one horizontal Explorer/Canvas splitter.
+    LIBRARY_WORKSPACE_ID: frozenset({"body"}),
 }
 
 MAX_SPLITTER_EXTENT = 20000
@@ -171,6 +174,7 @@ def _validate_workspace_id(workspace_id: str) -> None:
         CONTROL_WORKSPACE_ID,
         PROTECTION_WORKSPACE_ID,
         STUDY_WORKSPACE_ID,
+        LIBRARY_WORKSPACE_ID,
     }:
         raise ValueError(f"Unsupported workspace identity: {workspace_id!r}")
 
