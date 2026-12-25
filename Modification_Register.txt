@@ -15959,3 +15959,40 @@ Verification boundary:
   SH-12 is not declared closed.
 ======================================================================
 
+
+
+======================================================================
+GridForge V2 — SH-11 FBD core contract foundation
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added headless FBD document/page/node/connection and typed-variable
+  contracts, separate from the existing Ladder representation.
+- Added identity, scope, uniqueness, finite-layout-coordinate, page-local
+  connection and variable-reference validation.
+- Added dictionary serialization/deserialization at the Core contract level.
+- Exported the contracts through core.control.
+
+Files:
+- core/control/fbd.py
+- core/control/__init__.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- audit/MASTER_AUDIT_REGISTER.md
+- Modification_Register.txt
+
+Implementation commits:
+- 875a74ff1082b262ce010dd603f8734cc4da95bf
+- 06d0c9934e83fdfba436992c07153cd04ba7cec6
+- 8630c214997f1afcd0386414fcffb067e36b504a
+- 23a1fb4b362cd142f97cd2fc01bb38cade6a62e7
+- ea2dd7e8f2d716811ce1168ac25e7764fd6c7308
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+- ControlConfiguration persistence, Application commands/read models,
+  function-block port type validation and runtime integration remain open.
+- SH-11 remains PARTIAL; no closeout is claimed.
+======================================================================
