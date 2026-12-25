@@ -1872,3 +1872,17 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [ ] Complete save/reopen, old-package migration, full FBD engineer journeys and 57-image rendered reference comparison when runtime/GUI checks are authorized.
 
 Current state is deliberately PARTIAL: the project-owned layout is now the edit/read-projection authority for FBD workspace add/update/remove and has an undoable Application command. Core `FBDNode.x/y` remains only as a legacy package/consumer compatibility field; coordinate removal is deferred until all persistence, clone, recovery and external consumers are reconciled. Direct canvas drag editing, RETAIN/expression semantics, migration/conflict/save-reopen acceptance and 57-image visual acceptance remain open. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-25 — Sampling/filter and relay RMS conditioning (Issue #843)
+
+- [x] Add typed sampling profile configuration (input sample rate, cutoff, odd FIR tap count, decimation and profile revision).
+- [x] Add Blackman-windowed sinc FIR filtering before decimation, uniform-grid validation, warm-up suppression and explicit group-delay timestamps.
+- [x] Add sliding RMS windows with integer sample-window validation and overflow-stable accumulation.
+- [x] Add project-scoped Application conditioning lifecycle, activation rollback, producer adapters and SLD Inspector profile authoring.
+- [x] Persist channel/profile bindings in project.json. The inventory is optional/default-empty for existing schema-12 projects; no schema migration was added because 11-to-12 is already used by engineering-report inventory.
+- [ ] Wire conditioned RMS windows into the normal authenticated MeasurementChannel publication and Protection relay snapshot path. The conditioning service intentionally does not mutate channels or manufacture trust.
+- [ ] Complete real solver waveform extraction/resampling and deployment DAQ adapters; confirm source clocks, CT/PT scaling and engineering units from explicit producer contracts.
+- [ ] Model analog anti-alias front-end/ADC response separately; digital FIR cannot reverse aliasing already introduced before the supplied sample grid.
+- [ ] Add undo/redo for engineer-authored sampling-profile changes and complete numerical reference, save/reopen, GUI, hardware and engineer-journey acceptance.
+
+Source corrections before integration: FIR and RMS processors validate whole batches before advancing state; RMS uses scaled sum-of-squares; shared profile revision updates rebuild every affected pipeline; schema type is strict integer. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
