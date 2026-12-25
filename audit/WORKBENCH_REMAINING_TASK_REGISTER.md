@@ -1900,3 +1900,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete save/reopen, concurrent scan/save consistency, full IEC RETAIN behavior, expression-level variable resolution, and all FBD engineer journeys.
 
 **Boundary:** retained state is in-memory only. It is committed after the full scan/interlock decision path; this tranche does not claim durable persistence or SH-11 acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-25 — Transient heterogeneous dynamic-component contract (Issue #1433; partial source integration)
+
+- [x] Add versioned immutable dynamic-component identity, state descriptors, stage context, typed terminal outputs and initialization/equilibrium evidence.
+- [x] Add deterministic mixed state layout and classical-machine compatibility adapter.
+- [x] Resolve dynamic component terminal outputs only through exact (equipment_id, terminal_role) identity; detached bindings retain project, activation-generation, Bus and topology-revision provenance.
+- [x] Extend DAE stage contexts with exact time and algebraic-voltage consistency checks.
+- [x] Keep heterogeneous production injection fail-closed: TransientNetworkSolver still supports classical Norton sources only and rejects registered heterogeneous components.
+- [ ] Implement typed current/base conversion, coupled algebraic/differential stage iteration, residual/convergence and rollback contracts before enabling heterogeneous network injection.
+- [ ] Add production generator, motor and load dispatch, mixed reference cases, archive/provenance and end-to-end transient engineer acceptance.
+
+**Boundary:** this contribution establishes contracts and mixed state/derivative assembly only. It does not implement production heterogeneous electrical network coupling or close Issue #1433. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
