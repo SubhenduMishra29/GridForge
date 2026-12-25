@@ -146,7 +146,7 @@ The 339-file PR #1696 foundation is now on main through reconciled PR #2021. The
 
 ### Instrumentation and conductor topology
 - [ ] SLD-13 Complete CT primary series insertion at first, middle and last feeder segments, including preview, commit, topology and route continuity.
-- [ ] SLD-14 Implement explicit intermediate conductor/series-node identity and terminal incidence required for stacked CT/PT/CVT insertion; current guard remains until implemented.
+- [ ] SLD-14 Complete explicit intermediate conductor/series-node identity and terminal incidence for stacked CT/PT/CVT insertion. **SOURCE PROJECTION PRESENT — INTEGRATION ACCEPTANCE OPEN (2026-12-25):** the phase-domain builder materializes CT P1/P2 terminal nodes, one deterministic intermediate primary segment per CT and explicit continuity incidences; PT/CVT primary terminals remain independent shunt nodes. Complete insertion lifecycle, rollback, deletion, undo/redo, save/reopen and acceptance remain open. See `audit/SLD_CT_PRIMARY_ORIENTATION_MATRIX.md`.
 - [ ] SLD-15 Complete multiple instruments on one feeder, including deterministic lineage, adjacency and insertion order.
 - [ ] SLD-16 Complete PT/CVT phase-neutral-earth attachment and explicit primary/secondary conductor arrangements; do not infer grounding, neutral or impedance.
 - [ ] SLD-17 Complete PT/CVT shunt primary electrical projection and secondary instrumentation circuits.
