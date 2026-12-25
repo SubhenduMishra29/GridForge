@@ -1074,19 +1074,22 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         if metadata is not None:
             lines.extend(self._commissioning_history_timeline(metadata))
         if metadata is None:
-            lines.append(
-                "Commissioning evidence: INVALID — binding metadata is not a mapping; "
-                "the original persisted value is retained and has not been interpreted."
-            )
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — INVALID; binding metadata is not a mapping.")
+            lines.append("Historical commissioning evidence: unavailable because binding metadata cannot be interpreted.")
+            lines.append("Current live configuration consistency: NOT ASSESSED.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
             return "\n".join(lines)
         if not record_present:
-            lines.append("Commissioning evidence: NOT COMMISSIONED — no persisted instrument_commissioning record.")
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — NOT COMMISSIONED; no record is present.")
+            lines.append("Historical commissioning evidence, if any, is shown separately above and does not qualify the current installation.")
+            lines.append("Current live configuration consistency: NOT ASSESSED — no current persisted commissioning record is available.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
             return "\n".join(lines)
         if not isinstance(record, Mapping):
-            lines.append(
-                "Commissioning evidence: INVALID — instrument_commissioning metadata is not a mapping; "
-                "the original persisted value is retained."
-            )
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — INVALID; record is not a mapping.")
+            lines.append("Historical commissioning evidence, if any, is shown separately above.")
+            lines.append("Current live configuration consistency: NOT ASSESSED — current record is malformed.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
             return "\n".join(lines)
 
         schema_version = _commissioning_schema_version(record)
@@ -1095,16 +1098,22 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         # Full read-only historical timeline was added before current-record validation.
         lines.append(f"Schema version: {schema_version if schema_version is not None else 'INVALID / unrecognized'}")
         if schema_version == 1:
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — historical records are listed separately above.")
             lines.append(
-                "Qualification: LEGACY-UNQUALIFIED — original evidence retained; primary/secondary "
+                "Persisted evidence status: LEGACY-UNQUALIFIED — original evidence retained; primary/secondary "
                 "unit basis is not inferred and these values are not presented as validated ratings."
             )
+            lines.append("Current live configuration consistency: NOT ASSESSED — legacy evidence is not used to claim live qualification.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED — legacy evidence lacks a confirmed canonical rating/unit basis.")
             lines.append("Stored legacy keys: " + ", ".join(sorted(str(key) for key in record.keys())))
             return "\n".join(lines)
         if schema_version != 2:
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — historical records are listed separately above.")
             lines.append(
-                "Qualification: INVALID — schema version is malformed or unsupported; original metadata is retained."
+                "Persisted evidence status: INVALID — schema version is malformed or unsupported; original metadata is retained."
             )
+            lines.append("Current live configuration consistency: NOT ASSESSED — persisted record is not structurally interpretable.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
             return "\n".join(lines)
 
         validation_issues: list[str] = []
@@ -1163,12 +1172,17 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             if not isinstance(raw_entry_units, Mapping):
                 validation_issues.append("metadata.entry_display_units must be a mapping when present.")
 
+        lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — historical records are listed separately above.")
         if validation_issues:
-            lines.append("Qualification: INVALID — schema-v2 field validation failed; record is not presented as commissioned.")
+            lines.append("Persisted evidence status: INVALID — schema-v2 field validation failed; this is not proof of live installation status.")
             lines.extend(f"Validation issue: {issue}" for issue in validation_issues)
+            lines.append("Current live configuration consistency: NOT ASSESSED — persisted evidence failed structural validation.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
         else:
-            lines.append("Qualification: schema-v2 fields structurally valid; persisted evidence is shown read-only.")
+            lines.append("Persisted evidence status: STRUCTURALLY VALID schema-v2 record — this validates stored fields only, not the live installation.")
+            lines.append("Current live configuration consistency:")
             lines.extend(self._commissioning_live_diagnostics(binding, record))
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED — exposed configuration checks do not establish the complete authoritative MeasurementChannel contract, including polarity.")
         for field, label in (
             ("instrument_type", "Instrument family"),
             ("instrument_id", "Instrument identity"),
