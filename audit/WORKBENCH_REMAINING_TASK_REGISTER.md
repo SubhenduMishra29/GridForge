@@ -1818,3 +1818,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - No engineering calculation, measurement units, commissioning eligibility, persistence, command semantics or report authority changed. No new registry/state authority introduced.
 - Contribution PRs remain open/Draft; these commits are on the dedicated reconciliation feature branch, not #1696 or main.
 - Still open: Control FBD graph runtime composition, canvas/Inspector integration with graph-program read models, durable splitter preference acceptance, source-to-reference visual comparison, keyboard/screen-reader and GUI acceptance. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — Madhuri SH-11 PR #2015: commissioning provenance visibility integrated
+- Added read-only schema-aware commissioning provenance to persisted CT/PT/CVT measurement-binding inventory rows and tooltips.
+- Reconciled the incoming patch to validate the complete record with canonical ProtectionInstrumentCommissioning.from_dict() before presenting it as commissioned. Invalid schema/fields show INVALID; schema-v1 remains LEGACY-UNQUALIFIED with no unit basis; schema-v2 exposes validated ratings, canonical units, polarity, phase/sequence, revision and record identity; absent record remains NOT COMMISSIONED.
+- No evidence status is upgraded, no units are inferred, and no record or Application command is mutated by this projection.
+- PR #2015 remains open/Draft. Visual comparison, keyboard accessibility and authorized GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
