@@ -2623,3 +2623,5 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 
 
 - **GF-MASTER-0157 — Recovery artifact store composition — CORRECTED, verification deferred:** Application now owns a `RecoveryArtifactStore` constructed from the same recovery directory configured on CommandManager and exposes it through a read-only property used by the Help-menu operator dialog. Static source fetch-back only; tests and runtime checks were not run. Filesystem and operator acceptance remain open.
+
+2026-12-25 GF-MASTER-0159 — CAD/DWG export foundation is source-integrated as an optional plugin using detached SLD/Control snapshots, explicit coordinate and symbol provenance, and guarded ODA-based DWG publication. Scope is export-only: multi-page CAD editing/import, production symbol governance, operator recovery and Panel Design integration remain open. Source-only verification; no tests/runtime/GUI checks.
