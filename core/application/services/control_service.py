@@ -1116,6 +1116,113 @@ class ControlApplicationService:
             metadata={"program_id": graph.program_id, "connection": existing},
         )
 
+
+    def set_graph_component_enabled(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        component_id = str(payload["component_id"]).strip()
+        expected = str(payload["component_instance_id"])
+        if graph.engine.component_instance_id(component_id) != expected:
+            raise ValueError("Stale FBD component reference: incarnation identity has changed.")
+        previous = graph.engine.component_enabled(component_id)
+        updated = bool(payload["enabled"])
+        if previous == updated:
+            return ApplicationResult.success_result(
+                value=previous,
+                message="FBD component enabled state is unchanged.",
+                metadata={"program_id": graph.program_id, "component_id": component_id, "enabled": previous, "already_exists": True},
+            )
+        graph.engine.set_component_enabled(component_id, updated)
+        transaction.record_undo(lambda: graph.engine.set_component_enabled(component_id, previous))
+        return ApplicationResult.success_result(
+            value=updated,
+            message=f"FBD component '{component_id}' {'enabled' if updated else 'disabled'}.",
+            metadata={"program_id": graph.program_id, "component_id": component_id, "enabled": updated},
+        )
+
+    def add_graph_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        engine = graph.engine
+        for component_id, expected in (
+            (payload["source_component"], payload["source_component_instance_id"]),
+            (payload["target_component"], payload["target_component_instance_id"]),
+        ):
+            if engine.component_instance_id(component_id) != str(expected):
+                raise ValueError("Stale FBD dependency: component incarnation identity has changed.")
+        existing = next(
+            (
+                item for item in engine.explicit_dependencies()
+                if item.source_component == payload["source_component"]
+                and item.target_component == payload["target_component"]
+            ),
+            None,
+        )
+        if existing is not None:
+            if (
+                existing.source_component_instance_id != str(payload["source_component_instance_id"])
+                or existing.target_component_instance_id != str(payload["target_component_instance_id"])
+            ):
+                raise ValueError("Stale FBD dependency: component incarnation identity has changed.")
+            return ApplicationResult.success_result(
+                value=existing,
+                message="FBD execution dependency already exists; no change made.",
+                metadata={"program_id": graph.program_id, "dependency": existing, "already_exists": True},
+            )
+        dependency = engine.add_dependency(
+            payload["source_component"], payload["target_component"],
+            source_component_instance_id=payload["source_component_instance_id"],
+            target_component_instance_id=payload["target_component_instance_id"],
+        )
+        transaction.record_undo(lambda: engine.remove_dependency(
+            dependency.source_component, dependency.target_component,
+            source_component_instance_id=dependency.source_component_instance_id,
+            target_component_instance_id=dependency.target_component_instance_id,
+        ))
+        return ApplicationResult.success_result(
+            value=dependency,
+            message="FBD execution dependency created.",
+            metadata={"program_id": graph.program_id, "dependency": dependency},
+        )
+
+    def remove_graph_dependency(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        engine = graph.engine
+        for component_id, expected in (
+            (payload["source_component"], payload["source_component_instance_id"]),
+            (payload["target_component"], payload["target_component_instance_id"]),
+        ):
+            if engine.component_instance_id(component_id) != str(expected):
+                raise ValueError("Stale FBD dependency: component incarnation identity has changed.")
+        dependency = next(
+            (
+                item for item in engine.explicit_dependencies()
+                if item.source_component == payload["source_component"]
+                and item.target_component == payload["target_component"]
+            ),
+            None,
+        )
+        if dependency is None:
+            raise ValueError("FBD execution dependency does not exist.")
+        if (
+            dependency.source_component_instance_id != str(payload["source_component_instance_id"])
+            or dependency.target_component_instance_id != str(payload["target_component_instance_id"])
+        ):
+            raise ValueError("Stale FBD dependency: component incarnation identity has changed.")
+        engine.remove_dependency(
+            dependency.source_component, dependency.target_component,
+            source_component_instance_id=dependency.source_component_instance_id,
+            target_component_instance_id=dependency.target_component_instance_id,
+        )
+        transaction.record_undo(lambda: engine.add_dependency(
+            dependency.source_component, dependency.target_component,
+            source_component_instance_id=dependency.source_component_instance_id,
+            target_component_instance_id=dependency.target_component_instance_id,
+        ))
+        return ApplicationResult.success_result(
+            value=dependency,
+            message="FBD execution dependency removed.",
+            metadata={"program_id": graph.program_id, "dependency": dependency},
+        )
+
     def read(self) -> ControlProgramReadModel:
         locations = {
             element.component_id: (rung.rung_id, element.position)
