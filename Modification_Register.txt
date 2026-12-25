@@ -16303,3 +16303,26 @@ Verification boundary:
 - No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
   numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 IEC typed initial-value bounds
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Enforced IEC signed/unsigned integer bounds for BYTE/WORD/DWORD/LWORD,
+  SINT/INT/DINT/LINT and USINT/UINT/UDINT/ULINT variable initial values.
+- Enforced finite numeric conversion for REAL/LREAL and the IEC single-
+  precision upper bound for REAL.
+- FBD Variables pane accepts TIME/DATE/TOD/DT initial values as strings.
+- Validation remains in Core; UI parsing is only an input adapter.
+
+Files:
+- core/control/fbd.py
+- ui/control/fbd/fbd_workspace_view.py
+
+Verification boundary:
+- Source fetch-back and inspection only; no tests/imports/compilation/CI/
+  workflows/startup/runtime/GUI/numerical checks were run.
+======================================================================
