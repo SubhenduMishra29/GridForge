@@ -533,3 +533,97 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 - Validate the retained-history container and every entry as a mapping during binding construction/deserialization. Malformed persisted history now fails closed at the Protection binding boundary instead of surviving until a later Inspector read.
 - Historical entry order and exact persisted fields are preserved; no sorting, schema normalization, identity reassignment, unit conversion, inferred commissioning or deletion. Schema-v1 records remain retained as LEGACY-UNQUALIFIED evidence.
 - No project package schema/version change and no alternate persistence path introduced. Static source/fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Save/open runtime round-trip acceptance remains unexecuted.
+
+
+## SH11-VIS-02 — reference-by-reference source parity assessment (2026-12-25)
+
+**Assessment boundary:** this is a static source inventory against the authoritative #1696 workbench branch. It does not claim rendered visual similarity, exact interaction parity, or acceptance of vendor-specific workflows. A source capability is marked PRESENT only when a concrete GridForge implementation was located. PARTIAL means a related surface exists but the reference's full workflow or presentation is not established. MISSING means no equivalent implementation was located in the inspected source set. N/A means the reference is specialist content outside the intended GridForge product scope or cannot be treated as a GridForge UI target.
+
+| Ordinal | Reference feature | GridForge source-parity status | Evidence / remaining difference |
+|---:|---|---|---|
+| 1 | PLC ladder editor | PRESENT — ladder scope | ControlWorkspace, LadderInteraction, ControlCanvas, rung projection, palette, Explorer and Inspector cover ladder authoring; compare rendered layout and symbol detail separately. |
+| 2 | Electrical wiring/terminal CAD | N/A — specialist CAD | Not direct evidence of GridForge Control Ladder or SLD parity. |
+| 3 | Protection evaluation matrix over SLD | PARTIAL — hybrid | Protection catalogue/TCC/coordination and SLD surfaces exist; reference-specific transmission evaluation matrix is not established. |
+| 4 | SLD with navigation and analytical inset | PARTIAL — hybrid | SLD Explorer/canvas and Studies result views exist; same-screen analytical inset composition is not established. |
+| 5 | Feeder relay curves and callouts | PARTIAL — hybrid | TCC and coordination panels exist; exact feeder overlay, callouts and one-line composition require GUI comparison. |
+| 6 | Network topology SLD | PRESENT — core workflow | SLDEditor, canvas, ToolShelf, Explorer and Properties Inspector provide the corresponding authoring surfaces. |
+| 7 | Transient stability setup and phasor analysis | PARTIAL | Study Case transient authoring and transient result view exist; equivalent phasor-analysis panel is not established. |
+| 8 | SLD with toolbars and symbol rails | PRESENT — core workflow | SLDEditor header, ToolShelf and canvas are present; detailed icon/ribbon parity remains open. |
+| 9 | Electrical installation schedules/design graph | N/A — specialist design | No direct GridForge scope equivalence inferred. |
+| 10 | Project Merge & Sync Wizard | MISSING — dedicated workflow | Project lifecycle and import-related surfaces do not establish element-by-element Add/Modify/Delete merge reconciliation UI. |
+| 11 | Function-block Logic Designer | PARTIAL — major gap | Control source implements Ladder; no dedicated graphical FBD editor with connected function-block canvas was located. |
+| 12 | Motor protection evaluation and curve | PARTIAL | Protection settings and TCC exist; motor-specific evaluation matrix and full reference plot composition are not established. |
+| 13 | SLD with measurements and command ribbon | PARTIAL | SLD annotations and editor header exist; vendor-style ribbon and exact measurement-callout behavior require comparison. |
+| 14 | PLC variables, code and block editor | PARTIAL — major gap | Control Inspector/palette and Ladder are present; PLC variables table and textual code/function-block editor are not established. |
+| 15 | Protection Logic statement editor | PARTIAL — major gap | Protection workspace has relay/function configuration and a protection graphics surface; equivalent statement/expression editor and element lookup are not established. |
+| 16 | Transformer protection evaluation | PARTIAL | Protection TCC supports eligible ANSI 51/51N curves and coordination evidence; transformer-specific evaluation matrix is not established. |
+| 17 | Relay coordination with device manager and SLD | PARTIAL | Relay Explorer, Inspector, TCC and coordination Study results exist; exact integrated device-manager/one-line layout remains unverified. |
+| 18 | Dark SLD editor and symbol rail | PRESENT — core workflow | SLD editor, ToolShelf and canvas exist; theme and pixel-level match need rendered comparison. |
+| 19 | Breaker properties and ANSI settings over SLD | PARTIAL | SLD Inspector and Protection function settings exist; exact breaker-dialog context and cross-workspace composition need comparison. |
+| 20 | Short-circuit fault diagram and annotations | PARTIAL | Short-Circuit Study authoring/results and SLD projections exist; vendor-specific fault-bus annotation diagram is not established. |
+| 21 | Project administration and lifecycle actions | PARTIAL | Project identity/lifecycle is integrated in the workbench; a dedicated projects table with archive/activate/deactivate administration is not established. |
+| 22 | Transient stability network/control-block workspace | PARTIAL | Transient Study and result evidence exist; dedicated control-block authoring and vendor-specific network/control windows are not established. |
+| 23 | Transient stability network with generator plots | PARTIAL | Transient signal plotting and playback exist; the exact network-plus-generator-power/impedance composition is not established. |
+| 24 | 3D electrical cabinet/panel design | MISSING — specialist surface | No direct 3D cabinet/panel authoring workbench was located in the inspected SLD/workspace sources. |
+| 25 | SLD, breaker properties and coordination curves | PARTIAL | SLD and Protection Inspector/TCC exist; same-view composition and full curve families require comparison. |
+| 26 | Annotated electrical network diagram without application shell | PRESENT — semantic content only | SLD semantic canvas can represent network content; no UI-shell or annotation parity can be inferred from this content-only reference. |
+| 27 | Multi-panel analytical dashboard and PV/transient plots | PARTIAL | Study result dashboards, power-flow chart and transient viewer exist; PV/voltage-stability analytical panels are not established as a complete equivalent. |
+| 28 | SLD with relay settings table | PARTIAL | SLD and Protection Inspector exist; integrated settings-table layout remains unverified. |
+| 29 | TCC and one-line comparison | PARTIAL | TCC and SLD views exist; exact combined viewport and curve styling require GUI comparison. |
+| 30 | Duplicate of ordinal 29 | DUPLICATE | Same image payload as 29; no additional unique feature coverage. |
+| 31 | Transient signal/event and polar analysis | PARTIAL | Transient viewer provides time-series, events, playback and quality evidence; polar-plot equivalent not established. |
+| 32 | SLD combined with 3D cabinet | PARTIAL / MISSING 3D | SLD drawing exists; specialist 3D cabinet/panel view is missing. |
+| 33 | Ladder editor with project navigation | PRESENT — ladder scope | Control Explorer, Ladder canvas and Inspector provide the core workflow; visual comparison remains open. |
+| 34 | Feeder/equipment SLD and property grid | PRESENT — core workflow | SLD canvas and scrollable PropertiesPanel source provide the matching functional surfaces. |
+| 35 | Protection relay settings and TCC | PARTIAL | Protection Inspector and TCC exist; curve-family, relay manager and exact layout parity remain open. |
+| 36 | Duplicate of ordinal 35 | DUPLICATE | Same image payload as 35; no additional unique feature coverage. |
+| 37 | AutoCAD Electrical schematic editor | N/A — specialist CAD | Not direct evidence of GridForge SLD or Ladder parity. |
+| 38 | SEL Protection Logic editor | PARTIAL — major gap | Protection relay/function authoring exists; dedicated text/expression logic editor and element lookup are not established. |
+| 39 | User/role administration | MISSING — dedicated workflow | No corresponding user manager/role-permission matrix UI was located in the inspected workbench surfaces. |
+| 40 | 3D electrical cabinet/panel environment | MISSING — specialist surface | No direct 3D cabinet/panel authoring workbench was located. |
+| 41 | Network SLD with Protection evaluation | PARTIAL | SLD and Protection result panels exist; same-screen evaluation table is not established. |
+| 42 | Feeder relay coordination assistant | PARTIAL | Coordination grading, CTI/timing evidence and TCC exist; vendor-specific assistant workflow remains unverified. |
+| 43 | Multi-device TCC coordination plot | PARTIAL | TCC panel renders eligible 51/51N curves; generic multi-device curve comparison is not established as equivalent. |
+| 44 | PLC function-block diagram | PARTIAL — major gap | Ladder workspace exists; dedicated FBD authoring canvas and block wiring are not established. |
+| 45 | Transient time-step variable selector and speed trace | PARTIAL | Transient signal selector, time-series chart and playback exist; reference-specific variable table/trace composition remains unverified. |
+| 46 | Equipment SLD with property grid | PRESENT — core workflow | SLD canvas and PropertiesPanel are present; exact visual hierarchy and field coverage need GUI comparison. |
+| 47 | TCC with feeder one-line and relay curves | PARTIAL | TCC and SLD capabilities exist; exact integrated curve/one-line view remains unverified. |
+| 48 | Feeder SLD, TCC and sequence-of-operation report | PARTIAL | SLD, Protection coordination and report documents exist; a combined sequence-of-operation page matching the reference is not established. |
+| 49 | PLC FBD canvas with block catalogue and I/O | PARTIAL — major gap | Control palette/Ladder exist; dedicated FBD block catalogue, connected block canvas and I/O endpoint authoring are not established. |
+| 50 | Electrical control/wiring schematic CAD | N/A — specialist CAD | Not direct evidence of GridForge Ladder or Protection TCC parity. |
+| 51 | Short-circuit device-duty network diagram | PARTIAL | Short-Circuit Study and contribution/equipment result tables exist; exact device-duty diagram and annotations are not established. |
+| 52 | Duplicate of ordinal 51 | DUPLICATE | Same image payload as 51; no additional unique feature coverage. |
+| 53 | Compact SLD and equipment properties | PRESENT — functional surface | SLD and Properties Inspector exist; compact/responsive behavior and exact density remain unverified. |
+| 54 | PLC/automation FBD logic | PARTIAL — major gap | Control Ladder authoring exists; full function-block/automation diagram editor is not established. |
+| 55 | Compact SLD and equipment properties | PRESENT — functional surface | SLD and Properties Inspector exist; responsive/compact visual acceptance remains open. |
+| 56 | IEC 909 Short Circuit Report | PARTIAL — report content | Study result export and immutable Studies report documents exist; an IEC 909 formatted report template/page layout is not established. |
+| 57 | Automation FBD with grouped fault logic and HMI navigation | PARTIAL — major gap | Control Ladder, project Explorer and diagnostics exist; grouped automation/FBD authoring and HMI/project navigation equivalent is not established. |
+
+### Cross-family source findings
+
+| Area | Confirmed source capability | Explicit gap / acceptance boundary |
+|---|---|---|
+| SLD | `SLDEditor` has Tool Shelf, Explorer, Canvas, Inspector, Messages, Tool Settings, Overlay, document tabs, splitters, region visibility and user presentation preferences. | Exact visual proportions, toolbar density, ribbon equivalence, compact layouts and full reference-field comparison require rendered GUI evidence. |
+| Control | `ControlWorkspace` is a first-class Ladder workspace with canvas, palette, Explorer, Inspector, execution feedback and project-scoped Application commands. Inspector includes capability-driven editors, action bindings, interlocks and engineering signal bindings. | Dedicated PLC/FBD canvas, variables table, textual code editor, grouped automation and HMI workflows remain unproven/partial. Do not call FBD parity complete. |
+| Protection | Relay Explorer, function authoring, settings Inspector, ANSI catalogue, TCC panel and Study-derived coordination grading/plot are present. #2018 adds selected-binding commissioning evidence/history and scope diagnostics on the Madhuri contribution branch. | TCC renderer is specifically described for eligible ANSI 51/51N curves; do not imply every ANSI function has a TCC. Exact vendor layouts and broader relay evaluation matrix remain open. |
+| Studies | Study Case authoring supports Power Flow, Short-Circuit, Transient Stability, Contingency and Protection Study; phase-domain fault legs and Protection coordination pairs are authored explicitly. Study Inspector exposes lifecycle, freshness, validation, convergence, result, provenance and diagnostics. | Phasor/polar/PV and vendor-specific multi-panel study layouts are not established by the inspected source. |
+| Transient results | Signal selector, time-series chart, bounded playback, event timeline, discontinuity and pre/post boundary evidence, solver quality and provenance are present. | Vendor-specific network/control-block composition and exact plot styling remain open. |
+| Reports | Application builders exist for SLD, Control, Protection and Studies immutable report documents. Reports workspace has Engineering Reports catalogue, SLD/Study generation actions, report export and four-discipline package action. | Exact IEC 909 report layout and any vendor-specific PDF/page styling are not established by this source review. |
+| Libraries | Library workspace has search, Equipment Library, Model Library, Simulation Providers and Project Equipment tabs, tables/details, model/equipment activation and project-scoped engineering data editor. | Exact vendor catalogue hierarchy, editing coverage and visual density require comparison. |
+| Project / diagnostics | MainWindow provides engineering navigation and project/revision/save-state chrome; Messages panel supports search, severity/stream/source filters and diagnostic navigation. | Dedicated Project Merge & Sync Wizard and User/Role Manager are not established in the inspected sources. |
+| 3D / wiring CAD | SLD supports 2D electrical network modelling. | Dedicated 3D cabinet/panel design and specialist electrical wiring CAD are not established; treat as explicit out-of-scope or future product decision, not hidden parity. |
+
+### Priority gaps derived from the reference set
+
+1. **VIS-GAP-01 — Control function-block authoring:** dedicated FBD canvas, block palette, typed ports/wiring, grouped automation logic and project/HMI navigation. Existing Ladder implementation is not a substitute.
+2. **VIS-GAP-02 — Control PLC engineering panes:** variables/symbol table and textual/code-oriented editor where product scope requires them.
+3. **VIS-GAP-03 — Protection logic authoring:** statement/expression editor and element lookup, distinct from relay settings Inspector.
+4. **VIS-GAP-04 — Protection combined views:** feeder/SLD + relay settings + TCC composition and sequence-of-operation evidence presentation.
+5. **VIS-GAP-05 — Study analytical result families:** phasor/polar/PV/voltage-stability and short-circuit device-duty diagram projections where supported by canonical result read models.
+6. **VIS-GAP-06 — Project administration:** explicit merge/reconciliation workflow and role administration require product-scope decisions before implementation.
+7. **VIS-GAP-07 — Report presentation:** IEC 909-style short-circuit report layout and report-page formatting; retain Application report-document authority.
+8. **VIS-GAP-08 — Rendered acceptance:** all 54 unique images still need per-screen detail comparison against actual GridForge screenshots. Source presence alone is not visual acceptance.
+
+**Implementation guard:** do not begin new feature work solely because a vendor screenshot depicts it. First establish product scope, canonical Core/Application contracts and ownership in #1696. Specialist CAD/3D references are not authorization to create duplicate or UI-owned engineering authority.
+
+**Verification:** static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. #1696 remains authoritative; the Madhuri branch remains 78 ahead / 0 behind the recorded #1696 baseline. PR #2018 remains Draft/open.
