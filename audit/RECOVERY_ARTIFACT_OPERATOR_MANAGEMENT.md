@@ -29,3 +29,9 @@ Focused source regression tests are authored but not executed. No imports, compi
 The store is lazy: constructing an Application does not create the recovery directory. Filesystem access occurs only when catalog/maintenance operations are invoked. No Qt/UI imports were added to Core/Application.
 
 Still open: connect this Application-owned property to the existing recovery-required presentation/workbench flow, then implement the operator surface and acceptance. Do not create a parallel recovery shell or auto-replay artifacts.
+
+## Presentation/workbench operator surface — 2026-12-25
+
+Added `ui/dialogs/recovery_artifact_manager.py` and routed it through the canonical action catalog as Help → Recovery Artifact Evidence. The dialog is created lazily on demand and receives the Application-owned `recovery_artifact_store` through the composition root and `PluginContext.services`. It provides catalog refresh, canonical inspection, explicit export, confirmation-gated discard, retention preview and separately confirmed cleanup. Before destructive retention cleanup it recomputes the preview; if the catalog changed, it requires the operator to review the refreshed list and confirm again.
+
+No artifact can be applied/replayed. The dialog does not replace `recover_application_shell()` or the canonical project-package recovery flow. The remaining boundary is the degraded-session/recovery-required trigger and end-to-end operator acceptance; the evidence manager is currently an explicit Help action.
