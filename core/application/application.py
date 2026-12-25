@@ -6480,6 +6480,15 @@ class Application:
             raise RuntimeError("Application Control service is not configured.")
         return service.read()
 
+    def describe_control_function_block(
+        self, component_type: str, configuration: Mapping[str, Any] | None = None
+    ):
+        """Read the canonical Core Control port contract for FBD authoring."""
+        service = getattr(self, "control_service", None)
+        if service is None:
+            raise RuntimeError("Application Control service is not configured.")
+        return service.describe_function_block(component_type, configuration)
+
     def _with_configuration_review(self, element: ElementReadModel) -> ElementReadModel:
         """Enrich a Core-derived element snapshot with its Application review state."""
         record = self._configuration_reviews.get(element.object_id)
