@@ -1825,3 +1825,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Reconciled the incoming patch to validate the complete record with canonical ProtectionInstrumentCommissioning.from_dict() before presenting it as commissioned. Invalid schema/fields show INVALID; schema-v1 remains LEGACY-UNQUALIFIED with no unit basis; schema-v2 exposes validated ratings, canonical units, polarity, phase/sequence, revision and record identity; absent record remains NOT COMMISSIONED.
 - No evidence status is upgraded, no units are inferred, and no record or Application command is mutated by this projection.
 - PR #2015 remains open/Draft. Visual comparison, keyboard accessibility and authorized GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — Madhuri SH-11 PR #2016: RelayInput channel identity diagnostics integrated
+- Added read-only selected-RelayInput identity summary: exact RelayInput key, configured MeasurementChannel ID/name, source instrument ID and CT/PT/CVT family, signal type, unit and phase/sequence. Visible choices include channel/instrument identities.
+- Configured inputs with missing channels, unresolved/non-CT/PT/CVT source equipment or channel signal-family mismatch now remain visible as explicitly marked invalid choices instead of silently disappearing. Selecting them displays the specific diagnostic; the Create action remains disabled unless source/channel/family/signal/phase agree.
+- Reconciled into the previously integrated scrollable binding/commissioning editor and retained #2015's full commissioning-record validation/provenance summary and tooltip.
+- PR #2016 remains open/Draft. No engineering configuration, validation authority, persistence or command semantics changed. Visual/reference/keyboard acceptance open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
