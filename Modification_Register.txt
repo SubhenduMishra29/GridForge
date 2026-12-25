@@ -16069,3 +16069,44 @@ Verification boundary:
   command ergonomics, field-level conflict handling and runtime/editor
   integration remain open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD typed ports and canonical definition projection
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added IEC 61131-3 data-type normalization/validation to FBD variables,
+  function-block port snapshots and connections.
+- FBD nodes now retain direction-separated input/output port contracts and
+  a definition version sourced from the existing Core Control component.
+- FBD pages reject unknown source/output or target/input ports, mismatched
+  declared/source/target data types, multiple drivers on one input, and
+  simultaneous variable-binding plus wire-driving of an input.
+- FBD document validation checks input/output variable bindings against the
+  corresponding port direction and IEC data type.
+- Added ControlApplicationService.describe_function_block and
+  Application.describe_control_function_block. These project port definitions
+  directly from existing Core Control component input_definition() and
+  output_definition() contracts; no parallel component registry or execution
+  engine is introduced.
+- Corrected timer alias resolution so TOF/TP definition requests retain their
+  intended timer mode.
+- Updated source audit and registers.
+
+Files:
+- core/control/fbd.py
+- core/application/services/control_service.py
+- core/application/application.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+- UI construction of FBDNode port snapshots, definition-version migration,
+  variable scope ownership, and execution binding remain open.
+======================================================================
