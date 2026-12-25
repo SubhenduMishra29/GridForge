@@ -38,6 +38,9 @@ REMOVE_CONTROL_GRAPH_COMPONENT = "control.remove_graph_component"
 MOVE_CONTROL_GRAPH_COMPONENT = "control.move_graph_component"
 CONNECT_CONTROL_GRAPH_SIGNALS = "control.connect_graph_signals"
 DISCONNECT_CONTROL_GRAPH_SIGNALS = "control.disconnect_graph_signals"
+SET_CONTROL_GRAPH_COMPONENT_ENABLED = "control.set_graph_component_enabled"
+ADD_CONTROL_GRAPH_DEPENDENCY = "control.add_graph_dependency"
+REMOVE_CONTROL_GRAPH_DEPENDENCY = "control.remove_graph_dependency"
 
 
 def _envelope(command_type: str, payload: Mapping[str, Any], *, command_id: UUID | None,
@@ -183,6 +186,67 @@ class DisconnectControlGraphSignals(Command):
             raise ValueError("Graph disconnection requires program, endpoint and port identities.")
         super().__init__(**_envelope(
             DISCONNECT_CONTROL_GRAPH_SIGNALS, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class SetControlGraphComponentEnabled(Command):
+    def __init__(self, *, program_id: str, component_id: str,
+                 component_instance_id: str, enabled: bool,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        if not isinstance(enabled, bool):
+            raise TypeError("enabled must be a boolean.")
+        payload = {
+            "program_id": str(program_id).strip(),
+            "component_id": str(component_id).strip(),
+            "component_instance_id": str(UUID(str(component_instance_id))),
+            "enabled": enabled,
+        }
+        if not payload["program_id"] or not payload["component_id"]:
+            raise ValueError("program_id and component_id are required.")
+        super().__init__(**_envelope(
+            SET_CONTROL_GRAPH_COMPONENT_ENABLED, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class AddControlGraphDependency(Command):
+    def __init__(self, *, program_id: str, source_component: str, target_component: str,
+                 source_component_instance_id: str, target_component_instance_id: str,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        payload = {
+            "program_id": str(program_id).strip(),
+            "source_component": str(source_component).strip(),
+            "target_component": str(target_component).strip(),
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
+        if any(not payload[key] for key in ("program_id", "source_component", "target_component")):
+            raise ValueError("Graph dependency requires program and endpoint identities.")
+        super().__init__(**_envelope(
+            ADD_CONTROL_GRAPH_DEPENDENCY, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class RemoveControlGraphDependency(Command):
+    def __init__(self, *, program_id: str, source_component: str, target_component: str,
+                 source_component_instance_id: str, target_component_instance_id: str,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        payload = {
+            "program_id": str(program_id).strip(),
+            "source_component": str(source_component).strip(),
+            "target_component": str(target_component).strip(),
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
+        if any(not payload[key] for key in ("program_id", "source_component", "target_component")):
+            raise ValueError("Graph dependency requires program and endpoint identities.")
+        super().__init__(**_envelope(
+            REMOVE_CONTROL_GRAPH_DEPENDENCY, payload,
             command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
         ))
 
@@ -474,5 +538,7 @@ __all__ = [name for name in globals() if name.isupper() or name in {
     "CreateControlGraphProgram", "RemoveControlGraphProgram", "AddControlGraphComponent",
     "RemoveControlGraphComponent", "MoveControlGraphComponent",
     "ConnectControlGraphSignals", "DisconnectControlGraphSignals",
+    "SetControlGraphComponentEnabled", "AddControlGraphDependency",
+    "RemoveControlGraphDependency",
     "UpdateControlActionBinding", "SetControlSignalMapping",
 }]
