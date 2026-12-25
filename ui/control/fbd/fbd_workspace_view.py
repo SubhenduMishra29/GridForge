@@ -1,30 +1,64 @@
-"""FBD canvas and variable inventory projection inside the Control workspace."""
+"""FBD authoring surface backed exclusively by Application commands and read models."""
 
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
+from core.application.commands.control_commands import (
+    AddFBDPage, ConnectFBDPorts, DisconnectFBDPorts, RemoveFBDNode,
+    RemoveFBDPage, RemoveFBDVariable, SetFBDDocument, UpsertFBDNode,
+    UpsertFBDVariable,
+)
+from core.control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
 from ui.core.qt import (
-    QComboBox, QGraphicsView, QHBoxLayout, QLabel, QSplitter,
-    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Qt,
+    QComboBox, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Qt,
 )
 from .fbd_canvas import FBDCanvas
 
 
 class FBDWorkspaceView(QWidget):
-    """Page selector, FBD drawing projection and typed Variables pane."""
+    """Page/node/connection authoring canvas and typed project Variables pane."""
 
-    def __init__(self, *, parent: QWidget | None = None) -> None:
+    def __init__(self, *, application: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        if application is None:
+            raise ValueError("application is required.")
         self.setObjectName("FBDWorkspaceView")
+        self._application = application
+        self._control_read_model = None
         self._read_model = None
         self._pages: tuple[Any, ...] = ()
+
         self._page_selector = QComboBox(self)
         self._page_selector.setObjectName("FBDPageSelector")
+        self._page_name = QLineEdit(self)
+        self._page_name.setPlaceholderText("New FBD page name")
+        self._add_page = QPushButton("Create FBD / Add Page", self)
+        self._remove_page = QPushButton("Remove Page", self)
+
+        self._block_type = QComboBox(self)
+        self._block_type.setObjectName("FBDFunctionBlockType")
+        self._instance_name = QLineEdit(self)
+        self._instance_name.setPlaceholderText("Function-block instance name")
+        self._add_node = QPushButton("Add Function Block", self)
+        self._node_selector = QComboBox(self)
+        self._remove_node = QPushButton("Remove Selected Block", self)
+
+        self._source_node = QComboBox(self)
+        self._source_port = QComboBox(self)
+        self._target_node = QComboBox(self)
+        self._target_port = QComboBox(self)
+        self._connect = QPushButton("Connect Ports", self)
+        self._connection_selector = QComboBox(self)
+        self._disconnect = QPushButton("Disconnect Selected", self)
+
         self._canvas = FBDCanvas()
         self._view = QGraphicsView(self._canvas, self)
         self._view.setObjectName("FBDCanvasView")
         self._view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+
         self._variables = QTableWidget(0, 6, self)
         self._variables.setObjectName("FBDVariablesTable")
         self._variables.setHorizontalHeaderLabels(
@@ -32,28 +66,85 @@ class FBDWorkspaceView(QWidget):
         )
         self._variables.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._variables.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self._variables_label = QLabel("Variables", self)
-        self._status = QLabel("No FBD document is attached to this Control program.", self)
+        self._variable_name = QLineEdit(self)
+        self._variable_name.setPlaceholderText("Variable name")
+        self._variable_type = QLineEdit(self)
+        self._variable_type.setPlaceholderText("IEC type, e.g. BOOL / REAL / DINT")
+        self._variable_initial = QLineEdit(self)
+        self._variable_initial.setPlaceholderText("Initial value (optional)")
+        self._add_variable = QPushButton("Add Program Variable", self)
+        self._remove_variable = QPushButton("Remove Selected Variable", self)
+        self._status = QLabel("No active Control project.", self)
 
-        header = QHBoxLayout()
-        header.addWidget(QLabel("FBD page", self))
-        header.addWidget(self._page_selector, 1)
         root = QVBoxLayout(self)
-        root.addLayout(header)
+        page_row = QHBoxLayout()
+        page_row.addWidget(QLabel("FBD page", self))
+        page_row.addWidget(self._page_selector, 1)
+        page_row.addWidget(self._page_name)
+        page_row.addWidget(self._add_page)
+        page_row.addWidget(self._remove_page)
+        root.addLayout(page_row)
+
+        block_row = QHBoxLayout()
+        block_row.addWidget(QLabel("Function block", self))
+        block_row.addWidget(self._block_type, 1)
+        block_row.addWidget(self._instance_name, 1)
+        block_row.addWidget(self._add_node)
+        block_row.addWidget(self._node_selector, 1)
+        block_row.addWidget(self._remove_node)
+        root.addLayout(block_row)
+
+        connection_row = QHBoxLayout()
+        connection_row.addWidget(QLabel("From", self))
+        connection_row.addWidget(self._source_node, 1)
+        connection_row.addWidget(self._source_port, 1)
+        connection_row.addWidget(QLabel("To", self))
+        connection_row.addWidget(self._target_node, 1)
+        connection_row.addWidget(self._target_port, 1)
+        connection_row.addWidget(self._connect)
+        root.addLayout(connection_row)
+
+        disconnect_row = QHBoxLayout()
+        disconnect_row.addWidget(QLabel("Existing connection", self))
+        disconnect_row.addWidget(self._connection_selector, 1)
+        disconnect_row.addWidget(self._disconnect)
+        root.addLayout(disconnect_row)
 
         side = QWidget(self)
         side_layout = QVBoxLayout(side)
-        side_layout.addWidget(self._variables_label)
+        side_layout.addWidget(QLabel("Variables", side))
         side_layout.addWidget(self._variables, 1)
+        variable_row = QHBoxLayout()
+        variable_row.addWidget(self._variable_name)
+        variable_row.addWidget(self._variable_type)
+        variable_row.addWidget(self._variable_initial)
+        side_layout.addLayout(variable_row)
+        variable_actions = QHBoxLayout()
+        variable_actions.addWidget(self._add_variable)
+        variable_actions.addWidget(self._remove_variable)
+        side_layout.addLayout(variable_actions)
+
         split = QSplitter(Qt.Orientation.Horizontal, self)
         split.addWidget(self._view)
         split.addWidget(side)
         split.setStretchFactor(0, 4)
-        split.setStretchFactor(1, 1)
+        split.setStretchFactor(1, 2)
         root.addWidget(split, 1)
         root.addWidget(self._status)
 
         self._page_selector.currentIndexChanged.connect(self._page_changed)
+        self._add_page.clicked.connect(self._add_page_clicked)
+        self._remove_page.clicked.connect(self._remove_page_clicked)
+        self._add_node.clicked.connect(self._add_node_clicked)
+        self._remove_node.clicked.connect(self._remove_node_clicked)
+        self._source_node.currentIndexChanged.connect(self._refresh_source_ports)
+        self._target_node.currentIndexChanged.connect(self._refresh_target_ports)
+        self._connect.clicked.connect(self._connect_clicked)
+        self._disconnect.clicked.connect(self._disconnect_clicked)
+        self._add_variable.clicked.connect(self._add_variable_clicked)
+        self._remove_variable.clicked.connect(self._remove_variable_clicked)
+
+        self._set_authoring_enabled(False)
 
     @property
     def canvas(self) -> FBDCanvas:
@@ -63,33 +154,269 @@ class FBDWorkspaceView(QWidget):
     def variables_table(self) -> QTableWidget:
         return self._variables
 
-    def project(self, read_model: Any | None) -> None:
-        """Project an immutable FBD read model; never mutate Application state."""
-        self._read_model = read_model
+    def project(self, control_read_model: Any | None) -> None:
+        """Project a Control snapshot and its FBD read model."""
+        self._control_read_model = control_read_model
+        self._read_model = (
+            getattr(control_read_model, "fbd_read_model", None)
+            if control_read_model is not None else None
+        )
+        self._pages = tuple(self._read_model.pages) if self._read_model is not None else ()
         self._page_selector.blockSignals(True)
         self._page_selector.clear()
-        self._pages = tuple(read_model.pages) if read_model is not None else ()
         for page in self._pages:
             self._page_selector.addItem(page.name, page.page_id)
         self._page_selector.setEnabled(bool(self._pages))
         self._page_selector.blockSignals(False)
-        self._project_variables(read_model)
-        if not self._pages:
-            self._canvas.project(read_model, None)
-            self._status.setText(
-                "No FBD document is attached to this Control program."
-                if read_model is None else "FBD document has no pages. Add a page to begin authoring."
-            )
-            return
-        self._project_page(0)
-        self._status.setText(
-            f"FBD: {len(self._pages)} page(s), "
-            f"{sum(len(page.nodes) for page in self._pages)} function block(s), "
-            f"{sum(len(page.connections) for page in self._pages)} connection(s)."
-        )
 
-    def _project_variables(self, read_model: Any | None) -> None:
-        variables = tuple(read_model.variables) if read_model is not None else ()
+        self._block_type.clear()
+        if control_read_model is not None:
+            for component_type in self._application.list_control_function_block_types():
+                self._block_type.addItem(component_type, component_type)
+
+        self._project_variables()
+        self._refresh_node_choices()
+        self._refresh_connection_choices()
+        self._set_authoring_enabled(control_read_model is not None)
+        if self._pages:
+            self._project_page(0)
+            self._status.setText(
+                f"FBD: {len(self._pages)} page(s), "
+                f"{sum(len(page.nodes) for page in self._pages)} function block(s), "
+                f"{sum(len(page.connections) for page in self._pages)} connection(s), "
+                f"{len(self._read_model.variables)} variable(s)."
+            )
+        else:
+            self._canvas.project(self._read_model, None)
+            self._status.setText(
+                "No FBD document. Create the first page to begin authoring."
+                if control_read_model is not None else "No active Control project."
+            )
+
+    def _set_authoring_enabled(self, enabled: bool) -> None:
+        has_document = self._read_model is not None
+        has_page = bool(self._pages)
+        for widget in (self._page_name, self._add_page, self._block_type,
+                       self._instance_name, self._add_variable):
+            widget.setEnabled(enabled)
+        self._remove_page.setEnabled(enabled and has_page)
+        for widget in (self._add_node, self._node_selector, self._remove_node,
+                       self._source_node, self._source_port, self._target_node,
+                       self._target_port, self._connect, self._connection_selector,
+                       self._disconnect, self._remove_variable):
+            widget.setEnabled(enabled and has_page)
+        self._add_node.setEnabled(enabled and has_document and has_page)
+        self._add_variable.setEnabled(enabled and has_document)
+
+    def _current_page(self):
+        page_id = self._page_selector.currentData()
+        return next((page for page in self._pages if page.page_id == page_id), None)
+
+    def _execute(self, command: Any) -> None:
+        try:
+            result = self._application.execute(command)
+            if not getattr(result, "success", True):
+                self._status.setText(str(getattr(result, "message", "FBD command failed.")))
+                return
+            self.project(self._application.read_control())
+            self._status.setText(str(getattr(result, "message", "FBD change committed.")))
+        except Exception as exc:
+            self._status.setText(f"FBD change rejected: {exc}")
+
+    def _add_page_clicked(self) -> None:
+        if self._control_read_model is None:
+            return
+        name = self._page_name.text().strip()
+        if not name:
+            self._status.setText("Enter a page name before creating an FBD page.")
+            return
+        page = FBDPage(
+            page_id=f"fbd-page-{uuid4().hex[:12]}",
+            name=name,
+            order=max((item.order for item in self._pages), default=-1) + 1,
+        )
+        if self._read_model is None:
+            document = FBDDocument(
+                document_id=f"fbd-document-{uuid4().hex[:12]}",
+                program_id=self._control_read_model.program_id,
+                pages=(page,),
+            )
+            self._execute(SetFBDDocument(document=document.to_dict()))
+        else:
+            self._execute(AddFBDPage(page=page.to_dict()))
+        self._page_name.clear()
+
+    def _remove_page_clicked(self) -> None:
+        page = self._current_page()
+        if page is not None:
+            self._execute(RemoveFBDPage(page_id=page.page_id))
+
+    def _add_node_clicked(self) -> None:
+        page = self._current_page()
+        component_type = self._block_type.currentData()
+        instance_name = self._instance_name.text().strip()
+        if page is None or not component_type or not instance_name:
+            self._status.setText("Select a page and function-block type, then enter an instance name.")
+            return
+        try:
+            definition = self._application.describe_control_function_block(str(component_type))
+            index = len(page.nodes)
+            node = FBDNode(
+                node_id=f"fbd-node-{uuid4().hex[:12]}",
+                function_block_type=str(component_type),
+                instance_name=instance_name,
+                x=80.0 + (index % 3) * 300.0,
+                y=80.0 + (index // 3) * 220.0,
+                input_ports={port.name: port.data_type for port in definition.inputs},
+                output_ports={port.name: port.data_type for port in definition.outputs},
+                definition_version=definition.definition_version,
+            )
+            self._execute(UpsertFBDNode(page_id=page.page_id, node=node.to_dict()))
+            self._instance_name.clear()
+        except Exception as exc:
+            self._status.setText(f"Function block could not be created: {exc}")
+
+    def _remove_node_clicked(self) -> None:
+        page = self._current_page()
+        node_id = self._node_selector.currentData()
+        if page is not None and node_id:
+            self._execute(RemoveFBDNode(page_id=page.page_id, node_id=str(node_id)))
+
+    def _refresh_node_choices(self) -> None:
+        self._node_selector.clear()
+        for node in (self._current_page().nodes if self._current_page() else ()):
+            self._node_selector.addItem(node.instance_name, node.node_id)
+
+    def _refresh_connection_choices(self) -> None:
+        self._source_node.blockSignals(True)
+        self._target_node.blockSignals(True)
+        self._source_node.clear()
+        self._target_node.clear()
+        self._connection_selector.clear()
+        page = self._current_page()
+        if page is not None:
+            for node in page.nodes:
+                label = f"{node.instance_name} ({node.function_block_type})"
+                self._source_node.addItem(label, node.node_id)
+                self._target_node.addItem(label, node.node_id)
+            for connection in page.connections:
+                source = next(node for node in page.nodes if node.node_id == connection.source_node_id)
+                target = next(node for node in page.nodes if node.node_id == connection.target_node_id)
+                label = f"{source.instance_name}.{connection.source_port} → {target.instance_name}.{connection.target_port}"
+                identity = (
+                    connection.source_node_id, connection.source_port,
+                    connection.target_node_id, connection.target_port,
+                )
+                self._connection_selector.addItem(label, identity)
+        self._source_node.blockSignals(False)
+        self._target_node.blockSignals(False)
+        self._refresh_source_ports()
+        self._refresh_target_ports()
+
+    def _refresh_source_ports(self, *_args: Any) -> None:
+        self._source_port.clear()
+        page = self._current_page()
+        node_id = self._source_node.currentData()
+        node = next((item for item in page.nodes if item.node_id == node_id), None) if page else None
+        if node is not None:
+            for name in node.output_ports:
+                self._source_port.addItem(name, name)
+
+    def _refresh_target_ports(self, *_args: Any) -> None:
+        self._target_port.clear()
+        page = self._current_page()
+        node_id = self._target_node.currentData()
+        node = next((item for item in page.nodes if item.node_id == node_id), None) if page else None
+        if node is not None:
+            for name in node.input_ports:
+                self._target_port.addItem(name, name)
+
+    def _connect_clicked(self) -> None:
+        page = self._current_page()
+        if page is None:
+            return
+        source_id, source_port = self._source_node.currentData(), self._source_port.currentData()
+        target_id, target_port = self._target_node.currentData(), self._target_port.currentData()
+        source = next((node for node in page.nodes if node.node_id == source_id), None)
+        target = next((node for node in page.nodes if node.node_id == target_id), None)
+        if source is None or target is None or not source_port or not target_port:
+            self._status.setText("Select a declared output and input port.")
+            return
+        source_type = source.output_ports[str(source_port)]
+        target_type = target.input_ports[str(target_port)]
+        if source_type != target_type:
+            self._status.setText(f"Connection rejected: {source_type} output cannot feed {target_type} input.")
+            return
+        try:
+            connection = FBDConnection(
+                source_node_id=str(source_id), source_port=str(source_port),
+                target_node_id=str(target_id), target_port=str(target_port),
+                data_type=source_type,
+            )
+            self._execute(ConnectFBDPorts(page_id=page.page_id, connection=connection.to_dict()))
+        except Exception as exc:
+            self._status.setText(f"Connection rejected: {exc}")
+
+    def _disconnect_clicked(self) -> None:
+        page = self._current_page()
+        identity = self._connection_selector.currentData()
+        if page is None or not identity:
+            return
+        self._execute(DisconnectFBDPorts(
+            page_id=page.page_id,
+            source_node_id=identity[0], source_port=identity[1],
+            target_node_id=identity[2], target_port=identity[3],
+        ))
+
+    def _parse_initial_value(self, data_type: str, raw: str):
+        if not raw.strip():
+            return None
+        value = raw.strip()
+        if data_type == "BOOL":
+            if value.casefold() not in {"true", "false"}:
+                raise ValueError("BOOL initial values must be TRUE or FALSE.")
+            return value.casefold() == "true"
+        if data_type in {"BYTE", "WORD", "DWORD", "LWORD", "SINT", "INT", "DINT", "LINT",
+                         "USINT", "UINT", "UDINT", "ULINT"}:
+            return int(value, 0)
+        if data_type in {"REAL", "LREAL"}:
+            return float(value)
+        if data_type in {"STRING", "WSTRING"}:
+            return value
+        raise ValueError(f"Initial values for {data_type} are not supported by this editor.")
+
+    def _add_variable_clicked(self) -> None:
+        if self._control_read_model is None or self._read_model is None:
+            self._status.setText("Create an FBD page before adding program variables.")
+            return
+        name = self._variable_name.text().strip()
+        data_type = self._variable_type.text().strip().upper()
+        if not name or not data_type:
+            self._status.setText("Enter both a variable name and IEC data type.")
+            return
+        try:
+            variable = FBDVariable(
+                variable_id=f"fbd-var-{uuid4().hex[:12]}",
+                name=name,
+                data_type=data_type,
+                scope="program",
+                initial_value=self._parse_initial_value(data_type, self._variable_initial.text()),
+            )
+            self._execute(UpsertFBDVariable(variable=variable.to_dict()))
+            self._variable_name.clear()
+            self._variable_initial.clear()
+        except Exception as exc:
+            self._status.setText(f"Variable rejected: {exc}")
+
+    def _remove_variable_clicked(self) -> None:
+        row = self._variables.currentRow()
+        item = self._variables.item(row, 0) if row >= 0 else None
+        variable_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        if variable_id:
+            self._execute(RemoveFBDVariable(variable_id=str(variable_id)))
+
+    def _project_variables(self) -> None:
+        variables = tuple(self._read_model.variables) if self._read_model is not None else ()
         self._variables.setRowCount(len(variables))
         for row, variable in enumerate(variables):
             flags = ", ".join(
@@ -103,19 +430,22 @@ class FBDWorkspaceView(QWidget):
                 flags or "—",
             )
             for column, value in enumerate(values):
-                self._variables.setItem(row, column, QTableWidgetItem(str(value)))
+                item = QTableWidgetItem(str(value))
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, variable.variable_id)
+                self._variables.setItem(row, column, item)
         self._variables.resizeColumnsToContents()
 
     def _page_changed(self, index: int) -> None:
         if 0 <= index < len(self._pages):
             self._project_page(index)
+            self._refresh_node_choices()
+            self._refresh_connection_choices()
 
     def _project_page(self, index: int) -> None:
         page = self._pages[index]
         self._canvas.project(self._read_model, page.page_id)
-        self._view.fitInView(
-            self._canvas.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio
-        )
+        self._view.fitInView(self._canvas.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
 
 
 __all__ = ["FBDWorkspaceView"]
