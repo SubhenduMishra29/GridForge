@@ -24645,3 +24645,5 @@ Integration: current #2022 continuation
   hardware acceptance. No tests, imports, compilation, CI/workflows, startup,
   runtime, GUI or numerical checks were run.
 ======================================================================
+
+[2026-12-25] SLD endpoint anchor hardening: `ui/sld/sld_endpoint_resolver.py` now rejects missing, malformed, boolean and non-finite scene coordinates before constructing a resolved endpoint. The resolver explicitly preserves document/scene-space coordinates and does not apply viewport zoom or device-pixel scaling, keeping terminal attachment independent of zoom. This is a source correction only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
