@@ -7,7 +7,6 @@ project package during recovery.
 
 from __future__ import annotations
 
-from copy import deepcopy
 from dataclasses import dataclass
 import hashlib
 import json
@@ -30,6 +29,18 @@ def recovery_payload_sha256(value: Any) -> str:
         allow_nan=False,
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _freeze_recovery_value(value: Any) -> Any:
+    """Recursively detach and freeze decoded JSON containers for inspection."""
+    if isinstance(value, dict):
+        return MappingProxyType({
+            str(key): _freeze_recovery_value(item)
+            for key, item in value.items()
+        })
+    if isinstance(value, list):
+        return tuple(_freeze_recovery_value(item) for item in value)
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,7 +117,7 @@ def inspect_recovery_artifact(path: str | Path) -> RecoveryArtifactInspection:
     if document_id is not None and (not isinstance(document_id, str) or not document_id.strip()):
         raise ValueError("Recovery artifact active_document_id must be a non-empty string or null.")
 
-    detached_snapshot = None if snapshot is None else MappingProxyType(deepcopy(snapshot))
+    detached_snapshot = None if snapshot is None else _freeze_recovery_value(snapshot)
     return RecoveryArtifactInspection(
         source_path=str(source.resolve()),
         schema=schema,
