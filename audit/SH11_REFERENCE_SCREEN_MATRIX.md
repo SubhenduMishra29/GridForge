@@ -458,3 +458,10 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Same-scan expression reads from function-block outputs and full LogicEngine rollback remain explicit gaps. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
 
 - Numeric-to-numeric expression assignment is range-checked against the target variable before the canonical scan; non-numeric coercion is not permitted.
+
+
+### SH-11 — FBD expression pre-scan execution (2026-12-25)
+
+- ControlEngine consumes the deterministic plan before the single canonical LogicEngine scan and injects computed values through the existing FBD input map. Computed RETAIN values are included in the existing post-success commit.
+- Expressions targeting non-input variables or reading function-block output variables are rejected; same-scan FB-output-dependent expressions remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
