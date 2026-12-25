@@ -6489,6 +6489,13 @@ class Application:
             raise RuntimeError("Application Control service is not configured.")
         return service.describe_function_block(component_type, configuration)
 
+    def list_control_function_block_types(self) -> tuple[str, ...]:
+        """Return function-block types supported by the canonical Control service."""
+        service = getattr(self, "control_service", None)
+        if service is None:
+            raise RuntimeError("Application Control service is not configured.")
+        return service.supported_component_types
+
     def _with_configuration_review(self, element: ElementReadModel) -> ElementReadModel:
         """Enrich a Core-derived element snapshot with its Application review state."""
         record = self._configuration_reviews.get(element.object_id)
