@@ -151,8 +151,8 @@ class ControlFBDLayout:
                     raise ValueError(f"Legacy FBD node {node_index} on page {page_id!r} must be an object.")
                 node_id = _identity(node.get("node_id"), "FBD node_id")
                 positions[(page_id, node_id)] = (
-                    _coordinate(node.get("x", 80.0), "legacy x"),
-                    _coordinate(node.get("y", 80.0), "legacy y"),
+                    _coordinate(node.get("x", 0.0), "legacy x"),
+                    _coordinate(node.get("y", 0.0), "legacy y"),
                 )
         return cls(document_id=document_id, positions=positions)
 
