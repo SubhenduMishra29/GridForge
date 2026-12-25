@@ -399,6 +399,15 @@ class MeasurementChannelService:
             raise TypeError("instrumentation wiring provider must be callable or None.")
         self._instrumentation_wiring_provider = provider
 
+    def unbind_instrumentation_wiring_provider(self, provider: Callable[[], Any]) -> bool:
+        """Release only the matching physical-inventory provider owner."""
+        if not callable(provider):
+            raise TypeError("instrumentation wiring provider must be callable.")
+        if self._instrumentation_wiring_provider != provider:
+            return False
+        self._instrumentation_wiring_provider = None
+        return True
+
     def unbind_solver_instance_authorizer(
         self, authorizer: Callable[[str, str, str, int], bool]
     ) -> bool:
