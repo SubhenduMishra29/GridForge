@@ -39,3 +39,20 @@ The current correction does not claim complete Application disposal. Further sou
 ## Verification boundary
 
 Only GitHub source fetch-back and textual diff inspection were performed. No tests, imports, compilation, CI/workflows, application startup, runtime, GUI, or numerical checks were run. PR #1696 remains unmerged; this work is isolated on the branch above and has not been merged.
+
+## Follow-on correction — bootstrap and SLD ownership
+
+- The bootstrap-created `activate_network`, loader, saver, project duplicator, project-state activator, and candidate validator are now registered as callbacks owned by the Application that composed the lifecycle service. `detach_callbacks(owner)` releases those exact callback references by identity while preserving any later replacement callback.
+- `create_application` now passes `callback_owner=application` when constructing `ProjectLifecycleService`.
+- `SLDService.attach_application` now validates before changing its owner reference and rejects attachment to a different live Application.
+- Added identity-guarded `SLDService.detach_application(application)`; it detaches the active document and clears the Application back-reference only when the supplied Application is the current owner.
+- `Application.shutdown()` invokes SLD detachment after removing its lifecycle registrations.
+
+## Updated source disposition
+
+| Area | Disposition |
+|---|---|
+| Bootstrap loader/saver/network activation/duplicator/validator callback ownership | SOURCE-CORRECTED — VERIFICATION DEFERRED |
+| SLD service Application back-reference | SOURCE-CORRECTED — VERIFICATION DEFERRED |
+| SLD document detachment on Application shutdown | SOURCE-CORRECTED — VERIFICATION DEFERRED |
+| Remaining callback inventory and shutdown idempotence | OPEN |
