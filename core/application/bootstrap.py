@@ -1064,15 +1064,42 @@ def create_application(
                 recovery_directory=None,
             )
 
+        candidate_command_manager = None
+        candidate_original_registry = None
+        candidate_original_pre_commit_hook = None
+        candidate_original_history_scope_provider = None
+        candidate_original_recovery_snapshot_provider = None
+        candidate_original_recovery_directory = None
         try:
             next_command_manager, next_read_service, next_validation_service = build_runtime(active_network)
+            candidate_command_manager = next_command_manager
+            # Preserve the candidate's pre-existing composition. A rejected
+            # activation must release only callbacks installed by this
+            # Application and restore any unrelated candidate owner exactly.
+            candidate_original_registry = next_command_manager.handler_registry_snapshot()
+            candidate_original_pre_commit_hook = next_command_manager.pre_commit_hook
+            candidate_original_history_scope_provider = next_command_manager.history_scope_provider
+            candidate_original_recovery_snapshot_provider = next_command_manager.recovery_snapshot_provider
+            candidate_original_recovery_directory = next_command_manager.recovery_directory
             application._replace_runtime(next_command_manager, next_read_service, next_validation_service)
             application._protection_read_service = ProtectionReadService(
                 active_network,
                 decision_provider=protection_decisions_for_relay,
             )
             release_previous_manager_ownership()
-        except Exception:
+        except BaseException:
+            # _replace_runtime restores its candidate snapshot for setup
+            # failures. This second restoration also covers failures after a
+            # successful replacement but before the lifecycle activator
+            # returns its rollback callback (for example, read-service setup).
+            if candidate_command_manager is not None and candidate_original_registry is not None:
+                candidate_command_manager.restore_handler_registry(candidate_original_registry)
+                candidate_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)
+                candidate_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)
+                candidate_command_manager.configure_recovery(
+                    snapshot_provider=candidate_original_recovery_snapshot_provider,
+                    recovery_directory=candidate_original_recovery_directory,
+                )
             restore_previous_manager_ownership()
             application._command_manager = previous_command_manager
             application._read_service = previous_read_service
@@ -1092,12 +1119,12 @@ def create_application(
             # Remove its Application-bound callbacks before restoring the prior
             # manager so an externally retained candidate cannot retain this
             # Application or its project runtime.
-            next_command_manager.restore_handler_registry({})
-            next_command_manager.set_pre_commit_hook(None)
-            next_command_manager.set_history_scope_provider(None)
+            next_command_manager.restore_handler_registry(candidate_original_registry)
+            next_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)
+            next_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)
             next_command_manager.configure_recovery(
-                snapshot_provider=None,
-                recovery_directory=None,
+                snapshot_provider=candidate_original_recovery_snapshot_provider,
+                recovery_directory=candidate_original_recovery_directory,
             )
             restore_previous_manager_ownership()
             application._command_manager = previous_command_manager
