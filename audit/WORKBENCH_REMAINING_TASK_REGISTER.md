@@ -1839,3 +1839,11 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Added a persistent selected-function context line. Relay overview selection restores the physical relay through the existing canonical Protection selection manager.
 - Integrated into the existing Protection workspace while preserving #2012's scrollable long-form ANSI settings host and #2014–#2016 measurement-binding/commissioning/identity improvements.
 - Presentation and selection only; no configuration authority or command/persistence semantics changed. PR #2017 remains OPEN / DRAFT. Visual/reference and keyboard/screen-reader acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — Control FBD runtime integration increment
+- Integrated schema-v3 FBD graph engines into the canonical ControlEngine cycle alongside Ladder. Each program is evaluated once at the same simulation timestamp; external inputs are routed to the engine owning the globally unique component ID.
+- Persisted ControlActionBinding can now originate from Ladder or FBD outputs. Configuration deserialization, source/output/incarnation validation, fork UUID remapping and Application action-binding create/update/remove guards resolve across both program types. Graph output assertions use the existing interlock gate, action priority arbitration, immutable ControlDecision and ControlCycle/Application dispatch path.
+- ControlEvaluationResult preserves the legacy Ladder `logic_result` and adds `graph_logic_results` keyed by graph program ID.
+- Added same-engine LogicEngine checkpoints so a failure/cancellation in any Ladder/FBD engine restores every program's states, signal snapshots, enabled flags and evaluation clock; reset is coordinated similarly. Program engines must be distinct instances.
+- **Still open:** FBD graph canvas and Inspector editing, UI for FBD output-to-action binding, end-to-end worker/readback lifecycle acceptance, cross-workspace navigation/diagnostics, save/reopen and GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
