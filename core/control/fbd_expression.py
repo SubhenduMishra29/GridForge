@@ -270,19 +270,36 @@ def evaluate_fbd_expression(
         if not isinstance(node, FBDExpressionNode):
             raise FBDModelError("FBD expression contains an invalid AST node.")
         if node.kind == "literal":
+            if node.children or node.variable_id is not None:
+                raise FBDModelError("FBD literal AST node has an invalid shape.")
+            _validate_runtime_value(node.data_type, node.value)
             return node.value
         if node.kind == "variable":
+            if node.children or not isinstance(node.variable_id, str) or not node.variable_id:
+                raise FBDModelError("FBD variable AST node has an invalid shape.")
             if node.variable_id not in values:
                 raise FBDModelError(f"Missing expression value for variable {node.variable_id!r}.")
             value = values[node.variable_id]
             _validate_runtime_value(node.data_type, value)
             return value
         if node.kind == "group":
+            if len(node.children) != 1 or node.value is not None or node.variable_id is not None:
+                raise FBDModelError("FBD group AST node has an invalid shape.")
             return evaluate(node.children[0], depth + 1)
         if node.kind == "unary":
+            if (
+                len(node.children) != 1
+                or node.value not in {"+", "-", "NOT"}
+                or node.variable_id is not None
+            ):
+                raise FBDModelError("FBD unary AST node has an invalid shape.")
             value = evaluate(node.children[0], depth + 1)
             if node.value == "NOT":
+                if node.data_type != "BOOL" or not isinstance(value, bool):
+                    raise FBDModelError("NOT requires a BOOL AST operand.")
                 return not value
+            if node.data_type not in _NUMERIC or isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise FBDModelError("Unary arithmetic requires a numeric AST operand.")
             return value if node.value == "+" else -value
         if node.kind != "binary" or len(node.children) != 2:
             raise FBDModelError("FBD expression contains an unsupported AST node shape.")
