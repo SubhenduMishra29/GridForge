@@ -23,6 +23,7 @@ from ui.core.qt import (
     QLineEdit,
     QPushButton,
     QListWidget,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
     Qt,
@@ -234,10 +235,20 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         form.addRow("Instrument ratio", self._ratio)
         form.addRow("Model ratio reference", self._ratio_reference)
         layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(self._create)
-        layout.addWidget(QLabel("Persisted physical measurement bindings", self))
-        layout.addWidget(self._existing_bindings)
+        self._editor_scroll = QScrollArea(self)
+        self._editor_scroll.setObjectName("ProtectionMeasurementBindingScroll")
+        self._editor_scroll.setAccessibleName("Protection measurement binding and commissioning workflow")
+        self._editor_scroll.setAccessibleDescription(
+            "Scroll through explicit RelayInput binding, persisted binding inventory "
+            "and CT PT CVT commissioning fields. Project and command status remain visible."
+        )
+        self._editor_scroll.setWidgetResizable(True)
+        self._editor_content = QWidget(self._editor_scroll)
+        editor_layout = QVBoxLayout(self._editor_content)
+        editor_layout.addLayout(form)
+        editor_layout.addWidget(self._create)
+        editor_layout.addWidget(QLabel("Persisted physical measurement bindings", self._editor_content))
+        editor_layout.addWidget(self._existing_bindings)
         commissioning_form = QFormLayout()
         commissioning_form.addRow("Primary rating", self._commission_primary)
         commissioning_form.addRow("Primary display unit", self._commission_primary_unit)
@@ -246,8 +257,10 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         commissioning_form.addRow("Polarity convention", self._commission_polarity)
         commissioning_form.addRow("Commissioning revision", self._commission_revision)
         commissioning_form.addRow("Binding ratio", self._commission_ratio)
-        layout.addLayout(commissioning_form)
-        layout.addWidget(self._commission)
+        editor_layout.addLayout(commissioning_form)
+        editor_layout.addWidget(self._commission)
+        self._editor_scroll.setWidget(self._editor_content)
+        layout.addWidget(self._editor_scroll, 1)
         layout.addWidget(self._commission_status)
         layout.addWidget(self._status)
 
