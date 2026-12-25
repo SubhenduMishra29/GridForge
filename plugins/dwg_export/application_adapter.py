@@ -61,6 +61,8 @@ class ApplicationDrawingSnapshotAdapter:
         read_model = self._application.read_network()
         if not isinstance(read_model, NetworkReadModel):
             raise TypeError("Application.read_network() must return NetworkReadModel.")
+        if read_model.project_id != self._project_id:
+            raise RuntimeError("Network read model project identity does not match the requested active project.")
         entities = tuple(entity_builder(read_model))
         revision_after = self._application.revision
         if revision_before != revision_after:
