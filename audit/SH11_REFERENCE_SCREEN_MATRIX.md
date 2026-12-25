@@ -18,7 +18,7 @@
 |---|---|---|---|---|---|
 | Electrical SLD / network modelling | 4, 6, 8, 13, 24, 26, 38, 44, 46, 49 | Single-line/network diagrams, electrical topology canvases, equipment/property sidebars, project tree and symbol/library areas | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
 | Protection settings / TCC / coordination | 3, 5, 9, 12, 16, 17, 27, 28, 34, 41, 45, 51 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
-| Control / ladder / function-block logic | 1, 11, 14, 15, 20, 42, 47, 54 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
+| Control / ladder / function-block logic | 1, 2, 11, 14, 15, 18, 20, 32, 35, 42, 47, 52, 54 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
 | Studies / transient / analytical plots | 7, 23, 43 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
 | Project, library, result tables and reports | 10, 21, 25, 30, 33, 36, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
 
@@ -129,3 +129,23 @@ A further source pass aligned additional active UI surfaces with the canonical S
 This completes the identified source-level token migration for these surfaces. It does not prove responsive behavior or visual equivalence. The 57-image archive remains a reference inventory; the three exact duplicate pairs remain excluded from unique-screen counts. SH-11 remains PARTIAL pending actual GridForge screenshot capture, individual reference-to-screen comparison and authorized GUI acceptance.
 
 Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI or numerical checks were run.
+
+
+## Control reference-to-source reconciliation — source-only pass (2026-12-25)
+
+The Control family is mapped to the current Control presentation implementation, not to an assumed screenshot match. The archive ordinals in the family row above include ladder, function-block, logic-network and execution/monitoring references; individual originals must be opened at full resolution before claiming label-level or pixel-level correspondence.
+
+| Reference group | Observed content at inventory level | GridForge source surface | Source disposition |
+|---|---|---|---|
+| Ladder/logic authoring (2, 18, 35) | Ladder rungs and logic-network canvas | `ui/control/control_workspace.py`, ControlCanvas and Control tool palette | Source composition exists; no rendered equivalence claimed |
+| Function-block authoring (32, 52) | Function-block / connected logic authoring | Control workspace, canonical Control tool definitions and editor-scoped action routing | Source ownership is present; exact reference-to-tool correspondence remains to be established from full-resolution originals |
+| Control editor/monitoring (1, 11, 14, 15, 20, 42, 47, 54) | Control diagrams, settings/monitoring and mixed engineering views | `ui/control/control_workspace.py`, `control_toolbar.py`, `control_tool_palette.py`, `control_inspector.py`, `control_surface_host.py`, `ui/panels/transient_result_view.py` where execution results are represented | Source inventory mapped; mixed/hybrid references must not be treated as one Control screen without screen identity evidence |
+
+### Control source findings and corrections
+
+- The Control workspace already composes its canvas, Explorer, Inspector, status, cycle-time and scheduler inputs, read-only execution report, structured diagnostic list and diagnostic navigation action.
+- The Control toolbar, tool palette, Inspector/canvas bounds, scheduler/navigation row spacing and toolbar dimensions already use the canonical StyleTokens / StyleManager presentation authority.
+- Four remaining local dimensions were found in `ui/control/control_workspace.py`: cycle-time input max width 120 px, scheduler-period input max width 100 px, execution-report max height 190 px and diagnostic-list max height 110 px. Added semantic tokens with those exact defaults and migrated the four consumers. This is presentation-only; no scheduler interval, execution timing, diagnostic ordering, focus order, data, command or ownership behavior changed.
+- Intentional zero-margin composition roots and the Control workspace's existing splitter geometry remain unchanged. No new style/token authority was introduced.
+
+**Disposition:** Control source-level dimension reconciliation for these four identified values is complete and fetch-back verified. The source inventory does not establish visual equivalence, clipping behavior or responsive behavior. Individual full-resolution reference comparison and GUI acceptance remain deferred under the source-only restriction. SH-11 remains PARTIAL.
