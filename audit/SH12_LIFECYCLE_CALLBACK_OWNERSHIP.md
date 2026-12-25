@@ -21,7 +21,7 @@
 - Shutdown is serialized and idempotent. Command execution, project transitions, study submission, Control scheduling, lifecycle reconfiguration and other mutating entry points reject new work after disposal.
 - Presentation configuration snapshots capture and restore the unowned base activator, then rebuild the owner chain; they do not capture a composed chain containing Application closures.
 
-## Source regression coverage
+## Regression coverage deferred
 
 - Detaching one owner preserves base callbacks and a second owner in all three callback families.
 - Callback execution order and reverse compensation order are recorded.
@@ -29,7 +29,7 @@
 - Application shutdown detaches its lifecycle callbacks while preserving a replacement owner's callback.
 - Repeated shutdown is safe and command execution after shutdown is rejected.
 
-Tests were authored but not executed. No imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+Contributor regression-test sources were reviewed but not copied into this source-only tranche; test authoring and execution are deferred. No imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 ## Acceptance boundary
 
