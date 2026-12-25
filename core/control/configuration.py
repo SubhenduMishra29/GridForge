@@ -136,11 +136,11 @@ class ControlConfiguration:
     """Single project-owned Control aggregate."""
     project_id: str
     program: LadderProgram
-    fbd_document: FBDDocument | None = None
     action_bindings: tuple[ControlActionBinding, ...] = ()
     interlocks: tuple[InterlockConfiguration, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociation, ...] = ()
     schema_version: int = 1
+    fbd_document: FBDDocument | None = None
 
     def __post_init__(self) -> None:
         project_id = str(self.project_id).strip()
