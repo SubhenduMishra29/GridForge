@@ -98,9 +98,12 @@ class ControlFBDLayout:
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlFBDLayout":
         if not isinstance(data, Mapping):
             raise TypeError("Control FBD layout must be a mapping.")
-        if data.get("schema") != FBD_LAYOUT_SCHEMA_VERSION:
+        schema = data.get("schema")
+        if isinstance(schema, bool) or not isinstance(schema, int):
+            raise ValueError("Control FBD layout schema must be an integer.")
+        if schema != FBD_LAYOUT_SCHEMA_VERSION:
             raise ValueError(
-                f"Unsupported Control FBD layout schema {data.get('schema')!r}; "
+                f"Unsupported Control FBD layout schema {schema!r}; "
                 f"expected {FBD_LAYOUT_SCHEMA_VERSION}."
             )
         allowed = {"schema", "document_id", "positions"}
