@@ -208,6 +208,11 @@ class Application:
         self._event_bus = event_bus if event_bus is not None else ApplicationEventBus()
         self._project_lifecycle: ProjectLifecycleService | None = None
         self._measurement_lifecycle_service: ProjectLifecycleService | None = None
+        self._lifecycle_callback_owner = object()
+        self._lifecycle_callbacks_attached = False
+        self._shutdown_lock = RLock()
+        self._shutdown_in_progress = False
+        self._shutdown_complete = False
         self._workspace_dirty_provider: Callable[[], bool] | None = None
         self._draft_network: Any | None = None
         self._draft_network_collection: DraftNetworkCollection | None = None
@@ -1747,6 +1752,7 @@ class Application:
         )
         return self.execute_study(request)
     def submit_study_case(self, study_id: UUID):
+        self._ensure_active()
         """Prepare a Study Case synchronously and queue numerical work asynchronously."""
         case = self.study_case(study_id)
         lifecycle = self.project_lifecycle
@@ -1773,6 +1779,7 @@ class Application:
         return self.submit_study(request)
 
     def submit_draft_study_case(self, study_id: UUID):
+        self._ensure_active()
         """Queue Power Flow/Short-Circuit against one atomic active-document draft capture."""
         case = self.study_case(study_id)
         with self._execution_lock:
@@ -4530,6 +4537,11 @@ class Application:
             )
         return ProtectionExecutionResult(decisions=decisions)
 
+    def _ensure_active(self) -> None:
+        """Reject new work once this Application has begun disposal."""
+        if self._shutdown_in_progress or self._shutdown_complete:
+            raise RuntimeError("Application has been shut down and cannot accept new work.")
+
     def _register_sld_handlers(self, service: SLDService) -> None:
         for command_type, handler in SLDCommandHandlers(service).handlers().items():
             self._command_manager.register_handler(command_type, handler)
@@ -4550,7 +4562,10 @@ class Application:
             raise TypeError("service must be a ProjectLifecycleService.")
         if not isinstance(measurement_activation_managed_by_project_state, bool):
             raise TypeError("measurement_activation_managed_by_project_state must be boolean.")
+        self._ensure_active()
         if self._project_lifecycle is not None and self._project_lifecycle is not service: raise RuntimeError("Application project lifecycle is already configured.")
+        if self._lifecycle_callbacks_attached and self._project_lifecycle is service:
+            return
         self._project_lifecycle = service
         self._study_service.set_solver_composition_factory(
             lambda execution_context: StudySolverComposition(
@@ -4609,7 +4624,10 @@ class Application:
 
             return rollback
 
-        service.compose_project_state_activator(activate_configuration_reviews)
+        service.compose_project_state_activator(
+            activate_configuration_reviews,
+            owner=self._lifecycle_callback_owner,
+        )
 
         if self._measurement_lifecycle_service is not service and self._measurement_channel_service is not None:
             measurement_service = self._measurement_channel_service
@@ -4618,25 +4636,32 @@ class Application:
                     definitions = loaded.measurement_definitions if context is not None and loaded is not None else ()
                     return measurement_service.activate(context, network, definitions, generation)
 
-                service.compose_project_state_activator(activate_measurement_channels)
+                service.compose_project_state_activator(
+                    activate_measurement_channels,
+                    owner=self._lifecycle_callback_owner,
+                )
             measurement_service.bind_sample_published_handler(
                 self._on_measurement_sample_published
             )
             self._measurement_lifecycle_service = service
         if self._sld_service is not None:
             service.configure_presentation_activator(
-                lambda context, presentation: self._bind_sld_transactionally(self._sld_service, presentation, context)
+                lambda context, presentation: self._bind_sld_transactionally(self._sld_service, presentation, context),
+                owner=self._lifecycle_callback_owner,
             )
             service.configure_post_network_activator(
                 lambda context, loaded, network, generation: self._reconcile_sld_after_network_activation(network),
                 mode=self.POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT,
+                owner=self._lifecycle_callback_owner,
             )
+        self._lifecycle_callbacks_attached = True
 
     def configure_project_presentation(self, *, presentation: Any, serializer: Any, deserializer: Any) -> None:
         self.project_lifecycle.configure_presentation(presentation=presentation, serializer=serializer, deserializer=deserializer)
         if self._sld_service is not None:
             self.project_lifecycle.configure_presentation_activator(
-                lambda context, value: self._bind_sld_transactionally(self._sld_service, value, context)
+                lambda context, value: self._bind_sld_transactionally(self._sld_service, value, context),
+                owner=self._lifecycle_callback_owner,
             )
 
     def configure_project_presentation_contract(self, *, factory: Any, serializer: Any, deserializer: Any) -> None:
@@ -4645,7 +4670,9 @@ class Application:
     def configure_presentation_activator(self, activator: Any) -> None:
         if not callable(activator): raise TypeError("activator must be callable.")
         if self._sld_service is None:
-            self.project_lifecycle.configure_presentation_activator(activator)
+            self.project_lifecycle.configure_presentation_activator(
+                activator, owner=self._lifecycle_callback_owner
+            )
             return
         sld_service = self._sld_service
 
@@ -4666,7 +4693,9 @@ class Application:
 
             return rollback
 
-        self.project_lifecycle.configure_presentation_activator(composite)
+        self.project_lifecycle.configure_presentation_activator(
+            composite, owner=self._lifecycle_callback_owner
+        )
 
     @property
     def sld_activation_diagnostics(self) -> tuple[dict[str, Any], ...]:
@@ -4894,6 +4923,7 @@ class Application:
         return self._run_project_transition(self.project_lifecycle.discard_project_changes)
 
     def new_project(self, name: str = "Untitled Project", *, project_id: str | None = None,
+        self._ensure_active()
                     decision: ProjectTransitionDecision | str | None = None) -> ProjectContext:
         self._study_service.ensure_no_active_studies()
         if not self._prepare_project_transition(decision, discard_before_transition=False):
@@ -4912,6 +4942,7 @@ class Application:
         return context
 
     def open_project(self, path: str, *, decision: ProjectTransitionDecision | str | None = None) -> ProjectContext:
+        self._ensure_active()
         self._study_service.ensure_no_active_studies()
         if not self._prepare_project_transition(decision, discard_before_transition=False):
             current = self.project_lifecycle.context
@@ -4996,9 +5027,11 @@ class Application:
         return context
 
     def save_project(self, path: str | None = None) -> ProjectContext:
+        self._ensure_active()
         return self._save_project_scoped(path)
 
     def save_project_as(self, path: str) -> ProjectContext:
+        self._ensure_active()
         return self._save_project_scoped(path, save_as=True)
 
     def duplicate_project(
@@ -5229,6 +5262,7 @@ class Application:
 
 
     def submit_study(self, request: StudyRequest):
+        self._ensure_active()
         if not isinstance(request, StudyRequest):
             raise TypeError("request must be a StudyRequest.")
         lifecycle = self.project_lifecycle
@@ -5598,76 +5632,84 @@ class Application:
         self._study_service.shutdown(wait=wait)
 
     def shutdown(self, *, wait: bool = True) -> None:
-        """Release all Application-owned background execution resources.
-
-        Study scheduling, Control cycle execution and DraftNetwork commit
-        execution have independent executors. All are released during shutdown.
-        """
-        # Fence any in-flight Control scheduler cycle before executor teardown.
-        self._control_scheduler_cancel.set()
-        self._control_manual_cancel.set()
-        try:
-            # CommandManager may be externally supplied or reused. Release only
-            # the callbacks still owned by this Application; a replacement
-            # composition installed later must remain untouched.
-            command_manager = self._command_manager
-            if command_manager.pre_commit_hook == self._coordinate_pre_commit:
-                command_manager.set_pre_commit_hook(None)
-            if command_manager.history_scope_provider == self._command_history_scope:
-                command_manager.set_history_scope_provider(None)
-            recovery_provider = getattr(command_manager, "recovery_snapshot_provider", None)
-            if recovery_provider == self._recovery_snapshot:
-                command_manager.configure_recovery(
-                    snapshot_provider=None,
-                    recovery_directory=None,
-                )
-            measurement_service = self._measurement_channel_service
-            if measurement_service is not None:
-                # The service may be externally supplied or shared. Release
-                # only bindings owned by this Application; never clear a newer
-                # owner's replacement binding during teardown.
-                measurement_service.unbind_sample_published_handler(
-                    self._on_measurement_sample_published
-                )
-                usage_validator = getattr(self, "_measurement_channel_usage_validator", None)
-                if usage_validator is not None:
-                    measurement_service.unbind_channel_usage_validator(usage_validator)
-                solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
-                if solver_authorizer is not None:
-                    measurement_service.unbind_solver_instance_authorizer(solver_authorizer)
-                wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
-                if wiring_provider is not None:
-                    measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
-            wiring_service = self._instrumentation_wiring_service
-            if wiring_service is not None:
-                inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
-                if inventory_validator is not None:
-                    wiring_service.unbind_inventory_validator(inventory_validator)
-                receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
-                if receiver_validator is not None:
-                    wiring_service.unbind_receiver_validator(receiver_validator)
-            temperature_service = self._temperature_instrument_service
-            if temperature_service is not None:
-                channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
-                if channels_provider is not None:
-                    temperature_service.unbind_measurement_channels_provider(channels_provider)
-        finally:
+        """Idempotently detach owned callbacks and release Application resources."""
+        with self._shutdown_lock:
+            if self._shutdown_complete or self._shutdown_in_progress:
+                return
+            self._shutdown_in_progress = True
             try:
-                self.shutdown_studies(wait=wait)
-            finally:
-                try:
-                    self._multi_plugin_solver_orchestrator.close()
-            finally:
-                try:
-                    self._control_scheduler_executor.shutdown(
-                        wait=wait,
-                        cancel_futures=not wait,
+            # Fence any in-flight Control scheduler cycle before executor teardown.
+            self._control_scheduler_cancel.set()
+            self._control_manual_cancel.set()
+            try:
+                # CommandManager may be externally supplied or reused. Release only
+                # the callbacks still owned by this Application; a replacement
+                # composition installed later must remain untouched.
+                lifecycle = self._project_lifecycle
+                if lifecycle is not None and self._lifecycle_callbacks_attached:
+                    lifecycle.detach_application_callbacks(self._lifecycle_callback_owner)
+                    self._lifecycle_callbacks_attached = False
+                command_manager = self._command_manager
+                if command_manager.pre_commit_hook == self._coordinate_pre_commit:
+                    command_manager.set_pre_commit_hook(None)
+                if command_manager.history_scope_provider == self._command_history_scope:
+                    command_manager.set_history_scope_provider(None)
+                recovery_provider = getattr(command_manager, "recovery_snapshot_provider", None)
+                if recovery_provider == self._recovery_snapshot:
+                    command_manager.configure_recovery(
+                        snapshot_provider=None,
+                        recovery_directory=None,
                     )
+                measurement_service = self._measurement_channel_service
+                if measurement_service is not None:
+                    # The service may be externally supplied or shared. Release
+                    # only bindings owned by this Application; never clear a newer
+                    # owner's replacement binding during teardown.
+                    measurement_service.unbind_sample_published_handler(
+                        self._on_measurement_sample_published
+                    )
+                    usage_validator = getattr(self, "_measurement_channel_usage_validator", None)
+                    if usage_validator is not None:
+                        measurement_service.unbind_channel_usage_validator(usage_validator)
+                    solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
+                    if solver_authorizer is not None:
+                        measurement_service.unbind_solver_instance_authorizer(solver_authorizer)
+                    wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
+                    if wiring_provider is not None:
+                        measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
+                wiring_service = self._instrumentation_wiring_service
+                if wiring_service is not None:
+                    inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
+                    if inventory_validator is not None:
+                        wiring_service.unbind_inventory_validator(inventory_validator)
+                    receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
+                    if receiver_validator is not None:
+                        wiring_service.unbind_receiver_validator(receiver_validator)
+                temperature_service = self._temperature_instrument_service
+                if temperature_service is not None:
+                    channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
+                    if channels_provider is not None:
+                        temperature_service.unbind_measurement_channels_provider(channels_provider)
+            finally:
+                try:
+                    self.shutdown_studies(wait=wait)
                 finally:
-                    self._commit_executor.shutdown(
-                        wait=wait,
-                        cancel_futures=not wait,
-                    )
+                    try:
+                        self._multi_plugin_solver_orchestrator.close()
+                finally:
+                    try:
+                        self._control_scheduler_executor.shutdown(
+                            wait=wait,
+                            cancel_futures=not wait,
+                        )
+                    finally:
+                        self._commit_executor.shutdown(
+                            wait=wait,
+                            cancel_futures=not wait,
+                        )
+            finally:
+                self._shutdown_complete = True
+                self._shutdown_in_progress = False
 
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
@@ -7796,6 +7838,7 @@ class Application:
         )
 
     def commit_draft_network(self) -> ApplicationResult:
+        self._ensure_active()
         """Commit one lock-consistent snapshot of the Application-owned DraftNetwork.
 
         Capture the draft payload while holding the same execution lock used by
@@ -7827,6 +7870,7 @@ class Application:
             return self.execute(command)
 
     def commit_draft_network_async(self) -> Future[ApplicationResult]:
+        self._ensure_active()
         """Execute one lock-consistent DraftNetwork snapshot off-thread.
 
         Capture the active document, project generation, revision, and complete
@@ -8025,6 +8069,7 @@ class Application:
 
 
     def execute(self, command: Command) -> ApplicationResult:
+        self._ensure_active()
         if not isinstance(command, Command):
             raise TypeError("Application.execute requires a Command.")
         # Check the commit gate before waiting for the execution lock. The
