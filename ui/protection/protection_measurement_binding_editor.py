@@ -49,6 +49,29 @@ def _commissioning_schema_version(record: Mapping[str, Any]) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _commissioning_display_state(binding_metadata: Any) -> str:
+    """Classify persisted evidence for the inventory without claiming live qualification."""
+    if not isinstance(binding_metadata, Mapping):
+        return "INVALID"
+    if "instrument_commissioning" not in binding_metadata:
+        return "NOT COMMISSIONED"
+    record = binding_metadata.get("instrument_commissioning")
+    if not isinstance(record, Mapping):
+        return "INVALID"
+    schema_version = _commissioning_schema_version(record)
+    if schema_version == 1:
+        return "LEGACY-UNQUALIFIED"
+    if schema_version != 2:
+        return "INVALID"
+    try:
+        # Reuse the canonical immutable record contract rather than maintaining
+        # a second, potentially divergent list of schema-v2 field rules here.
+        ProtectionInstrumentCommissioning.from_dict(record)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return "INVALID"
+    return "SCHEMA-V2-STRUCTURALLY-VALID"
+
+
 class ProtectionMeasurementBindingEditor(QGroupBox):
     """Author explicit CT/PT/CVT source-to-RelayInput associations through Application."""
 
@@ -826,16 +849,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 state = "CONSISTENT"
                 detail = "Current project links and explicit instrument ratio agree."
 
-            commissioning_record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
-            schema_version = (
-                _commissioning_schema_version(commissioning_record)
-                if isinstance(commissioning_record, Mapping) else None
-            )
-            commissioning_state = (
-                "LEGACY-UNQUALIFIED" if schema_version == 1
-                else "COMMISSIONED" if schema_version == 2
-                else "INVALID" if isinstance(commissioning_record, Mapping)
-                else "NOT COMMISSIONED"
+            commissioning_state = _commissioning_display_state(
+                getattr(binding, "metadata", None)
             )
             endpoint_label = (
                 f"{endpoint_kind}:{endpoint_id}:{endpoint_role}"
