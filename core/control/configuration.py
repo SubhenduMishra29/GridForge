@@ -415,6 +415,9 @@ class ControlConfiguration:
                         )
                     value = supplied.get(variable_id, variable.initial_value)
                     if value is not None:
+                        value = variable.validate_value(
+                            value, field_name=f"runtime input for {variable.name}"
+                        )
                         result.setdefault(component_id, {})[port] = value
         return result
 
@@ -424,6 +427,7 @@ class ControlConfiguration:
         if document is None or self._fbd_runtime_diagnostics:
             return {}
         outputs: dict[str, Any] = {}
+        variables = {item.variable_id: item for item in document.variables}
         for page in document.pages:
             for node in page.nodes:
                 component_id = self.fbd_runtime_component_id(document.document_id, node.node_id)
@@ -433,7 +437,10 @@ class ControlConfiguration:
                         raise ValueError(
                             f"FBD output {node.instance_name}.{port} was not produced by the LogicEngine."
                         )
-                    outputs[variable_id] = signals[port]
+                    variable = variables[variable_id]
+                    outputs[variable_id] = variable.validate_value(
+                        signals[port], field_name=f"runtime output for {variable.name}"
+                    )
         return outputs
 
     def validate(self) -> None:
