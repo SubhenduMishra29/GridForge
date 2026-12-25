@@ -363,3 +363,17 @@ These are UI presentation/read-only improvements only. No Core/Application autho
 **Scope for next tranche:** project-persisted FBD layout data contract + migration/serialization + Application-owned layout projection/update command + FBD canvas/workspace adapter. No new FBD model/editor/runtime implementation. SH-11 remains PARTIAL until reference-to-rendered-screen review and authorized acceptance.
 
 Verification: refreshed #2022 and compared exact blob SHAs for four representative FBD implementation files against closed #2019 head; inspected Core node, Application read model, FBD canvas and workspace coordinate flows, plus canonical project presentation persistence and SLDDocument layout metadata. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — FBD layout persistence foundation (2026-12-25)
+
+Implemented the first persistence tranche on the #2022 continuation:
+
+- Added `core/application/control_fbd_layout.py` with immutable `ControlFBDLayout`, stable (page_id, node_id) keys, finite coordinate validation, detached serialization, and explicit position add/remove value operations.
+- Added optional top-level project package field `control_fbd_layout` with schema v1, strict shape/duplicate/unknown-field validation, and a typed `LoadedProject.control_fbd_layout` snapshot.
+- Existing project packages without the new field are upgraded additively by extracting FBD node coordinates from the legacy `control.fbd_document` payload. Missing legacy coordinates preserve the old Core model's 0.0 default. Engineering FBD node/port/variable data is not rewritten by this extraction.
+- Save writes a canonical separate layout payload. When callers have not yet supplied an explicit layout snapshot, it derives the transitional payload from the current Control configuration so the layout is not lost during save.
+
+**Important boundary:** this is the persistence/value-object foundation only. Current FBDNode, ControlApplicationService read projection, and FBDWorkspaceView still consume/edit legacy x/y fields. The new layout payload is not yet the active UI/Application authority; there is temporarily a compatibility duplicate until the next integration tranche wires activation, snapshot/save, Application transactional layout commands and canvas consumption, then removes x/y from Core. Do not mark the architecture separation complete.
+
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-11 remains PARTIAL; visual comparison of the 57 reference entries remains open.
