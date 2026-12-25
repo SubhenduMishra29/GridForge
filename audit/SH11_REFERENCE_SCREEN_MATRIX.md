@@ -421,3 +421,13 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 - Refreshed Subhendu canonical `main` at `6e57b035f3a593304cdaa8afeb2c2190fc2ff94f` and authoritative #1696 at `1f9f1f922e08bb10728c3a147a92701a2138a0d3`.
 - Canonical `main` and #1696 remain diverged: main is 7 commits ahead and 3,806 commits behind #1696. Main-only additions include SH-11 FBD Core contract foundation and SH-12 runtime ownership corrections; these are separate scopes and were not wholesale merged or cherry-picked into this Protection contribution.
 - SRC-21 reuses the Application qualification provider already present in #1696. No duplicate Application provider or validator was added.
+
+
+### SRC-22 — Binding-specific authoritative commissioning qualification
+- Added immutable Application read model `MeasurementChannelBindingCommissioningReadModel` with explicit channel identity, persisted binding identity, qualification status and Core diagnostics.
+- Added `Application.read_measurement_channel_binding_commissioning(channel_id, binding_id)`. It requires an active project, resolves the requested authoritative Core MeasurementChannel from the Application-owned MeasurementChannelService, and delegates to the existing canonical commissioning provider under the Application execution lock.
+- Extended the existing Application qualification provider with an optional exact binding identity filter. The existing channel-aggregate provider path remains unchanged when no binding ID is supplied; the new read API selects only the requested persisted binding and reports NOT COMMISSIONED if that exact binding is absent for the channel.
+- Exact binding qualification still invokes `ProtectionInstrumentCommissioning.validate_binding(binding, channel)` against the real Core MeasurementChannel. Project activation scope is checked before and after evaluation. No synthetic channel, duplicated validator or UI-owned authority is introduced.
+- Protection Inspector now consumes the binding-specific Application read model for the selected persisted binding. It displays that binding's status and diagnostics, removing the earlier channel-aggregate ambiguity from the selected-binding evidence view.
+- Schema-v1 remains `LEGACY-UNQUALIFIED`; no rating-unit basis is inferred. No commissioning eligibility, engineering calculations, command routing, persistence or protection execution semantics changed.
+- Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual acceptance remains open.
