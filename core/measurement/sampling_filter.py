@@ -137,25 +137,34 @@ class SamplingFilterProcessor:
         expected_dt = 1.0 / self.configuration.sampling_frequency_hz
         tolerance = max(1.0e-9, expected_dt * 1.0e-5)
         with self._lock:
+            # Validate the entire incoming frame before advancing streaming state.
+            validated: list[tuple[float, float]] = []
+            previous_timestamp = self._last_timestamp
             for item in batch:
                 timestamp = _finite(item.timestamp_s, "timestamp_s")
                 value = _finite(item.value, "sample value")
-                if self._last_timestamp is not None:
-                    actual_dt = timestamp - self._last_timestamp
+                if previous_timestamp is not None:
+                    actual_dt = timestamp - previous_timestamp
                     if actual_dt <= 0.0 or abs(actual_dt - expected_dt) > tolerance:
                         raise ValueError("Input samples must be strictly increasing on the configured uniform time grid.")
-                if self._first_timestamp is None:
-                    self._first_timestamp = timestamp
-                self._last_timestamp = timestamp
-                self._history.append(value)
-                current_index = self._input_count
-                self._input_count += 1
-                if len(self._history) < self.configuration.tap_count:
+                previous_timestamp = timestamp
+                validated.append((timestamp, value))
+
+            candidate_history = deque(self._history, maxlen=self.configuration.tap_count)
+            candidate_first_timestamp = self._first_timestamp
+            candidate_input_count = self._input_count
+            for timestamp, value in validated:
+                if candidate_first_timestamp is None:
+                    candidate_first_timestamp = timestamp
+                candidate_history.append(value)
+                current_index = candidate_input_count
+                candidate_input_count += 1
+                if len(candidate_history) < self.configuration.tap_count:
                     continue
                 if current_index % self.configuration.decimation_factor:
                     continue
                 filtered = sum(coefficient * sample for coefficient, sample in zip(
-                    self.coefficients, reversed(self._history)
+                    self.coefficients, reversed(candidate_history)
                 ))
                 if not math.isfinite(filtered):
                     raise ArithmeticError("FIR filter produced a non-finite output.")
@@ -166,6 +175,10 @@ class SamplingFilterProcessor:
                     profile_id=self.configuration.profile_id,
                     profile_revision=self.configuration.revision,
                 ))
+            self._history = candidate_history
+            self._first_timestamp = candidate_first_timestamp
+            self._last_timestamp = previous_timestamp
+            self._input_count = candidate_input_count
         return tuple(output)
 
 
@@ -251,29 +264,40 @@ class RMSWindowProcessor:
             self._last_timestamp = None
 
     def process(self, samples: Iterable[FilteredSample]) -> tuple[RMSWindow, ...]:
+        batch = tuple(samples)
+        if any(not isinstance(item, FilteredSample) for item in batch):
+            raise TypeError("RMS processor requires FilteredSample records.")
         output: list[RMSWindow] = []
         dt = 1.0 / self.sampling_frequency_hz
         tolerance = max(1.0e-9, dt * 1.0e-5)
         with self._lock:
-            for item in samples:
-                if not isinstance(item, FilteredSample):
-                    raise TypeError("RMS processor requires FilteredSample records.")
+            validated: list[tuple[float, float]] = []
+            previous_timestamp = self._last_timestamp
+            for item in batch:
                 timestamp = _finite(item.timestamp_s, "timestamp_s")
                 value = _finite(item.value, "filtered sample")
-                if self._last_timestamp is not None:
-                    actual = timestamp - self._last_timestamp
+                if previous_timestamp is not None:
+                    actual = timestamp - previous_timestamp
                     if actual <= 0.0 or abs(actual - dt) > tolerance:
                         raise ValueError("RMS input samples must follow the configured uniform output grid.")
-                self._last_timestamp = timestamp
-                self._values.append(value)
-                if len(self._values) == self.sample_count:
-                    rms = math.sqrt(sum(value * value for value in self._values) / self.sample_count)
+                previous_timestamp = timestamp
+                validated.append((timestamp, value))
+            candidate_values = deque(self._values, maxlen=self.sample_count)
+            for timestamp, value in validated:
+                candidate_values.append(value)
+                if len(candidate_values) == self.sample_count:
+                    mean_square = sum(item * item for item in candidate_values) / self.sample_count
+                    rms = math.sqrt(mean_square)
+                    if not math.isfinite(rms):
+                        raise ArithmeticError("RMS processor produced a non-finite result.")
                     output.append(RMSWindow(
                         timestamp_s=timestamp,
                         rms=rms,
                         sample_count=self.sample_count,
                         window_duration_s=(self.sample_count - 1) / self.sampling_frequency_hz,
                     ))
+            self._values = candidate_values
+            self._last_timestamp = previous_timestamp
         return tuple(output)
 
 
