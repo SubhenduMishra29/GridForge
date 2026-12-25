@@ -24248,3 +24248,30 @@ Audit and implementation:
 Verification: static source inspection/fetch-back only. No tests, imports,
 compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
 Visual acceptance remains open.
+
+
+======================================================================
+GridForge V2 — SH-11 SRC-25 commissioning-history persistence integrity
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Audit and implementation:
+- Traced immutable ProtectionProjectConfigurationSnapshot through
+  ProjectPersistenceService.save(), project.json protection payload,
+  ProjectPersistenceService.load(), ProtectionProjectConfiguration.from_dict()
+  and ProtectionMeasurementBinding.from_dict().
+- Closed shallow metadata aliasing at the canonical Protection binding:
+  recursively detach/freeze nested mappings and sequences; thaw to detached
+  plain containers for to_dict() and recommissioning.
+- Reject malformed instrument_commissioning_history containers and entries
+  during binding construction/deserialization, before malformed evidence can
+  enter the loaded project aggregate.
+- Preserve exact history order and every stored identity/schema/rating/unit/
+  polarity/phase/terminal/revision value. No sorting, normalization, identity
+  reassignment, unit conversion, inference or evidence deletion.
+- Schema-v1 evidence remains LEGACY-UNQUALIFIED. No project package schema
+  or version change; no alternate persistence owner/path introduced.
+
+Verification: static source inspection/fetch-back only. No tests, imports,
+compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+Save/open runtime round-trip acceptance remains unexecuted.
