@@ -253,7 +253,7 @@ class FBDWorkspaceView(QWidget):
                        self._node_configuration_edit, self._update_node,
                        self._source_node, self._source_port, self._target_node,
                        self._target_port, self._connect, self._connection_selector,
-                       self._disconnect, self._remove_variable, self._variable_scope,
+                       self._disconnect, self._variable_scope,
                        self._variable_owner, self._binding_direction, self._binding_port,
                        self._binding_variable, self._bind_variable, self._unbind_variable):
             widget.setEnabled(enabled and has_page)
@@ -261,7 +261,11 @@ class FBDWorkspaceView(QWidget):
         self._update_node.setEnabled(enabled and has_document and has_page)
         self._add_variable.setEnabled(enabled and has_document)
         self._variable_scope.setEnabled(enabled and has_document)
-        self._variable_owner.setEnabled(enabled and has_document)
+        self._variable_owner.setEnabled(
+            enabled and has_document
+            and self._variable_scope.currentData() in {"page", "local"}
+        )
+        self._remove_variable.setEnabled(enabled and has_document)
         self._bind_variable.setEnabled(enabled and has_document and has_page)
         self._unbind_variable.setEnabled(enabled and has_document and has_page)
         self._add_variable.setEnabled(enabled and has_document)
