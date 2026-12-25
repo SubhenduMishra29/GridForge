@@ -84,7 +84,3 @@ Branch: `sh11/fbd-core-contracts`
 ## Verification boundary
 
 Source fetch-back and source inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were run. This is not an SH-11 or FBD implementation closeout.
-
-## Source-level reconciliation corrections — 2026-12-25
-
-The initial FBD source referenced `_json_scalar` without defining it; this was corrected before integration. The contract now validates JSON scalar initial values, rejects Boolean coordinates and non-integer page/schema versions, requires Boolean RETAIN/CONSTANT flags, avoids permissive deserialization coercions for typed identities, and validates external runtime inputs and produced outputs against the declared IEC data type. RETAIN execution remains explicitly unavailable until retained-value persistence exists.
