@@ -286,8 +286,16 @@ class RMSWindowProcessor:
             for timestamp, value in validated:
                 candidate_values.append(value)
                 if len(candidate_values) == self.sample_count:
-                    mean_square = sum(item * item for item in candidate_values) / self.sample_count
-                    rms = math.sqrt(mean_square)
+                    # Scaled sum-of-squares avoids intermediate overflow for
+                    # large but finite engineering samples.
+                    scale = max(abs(item) for item in candidate_values)
+                    rms = (
+                        0.0 if scale == 0.0
+                        else scale * math.sqrt(
+                            sum((item / scale) ** 2 for item in candidate_values)
+                            / self.sample_count
+                        )
+                    )
                     if not math.isfinite(rms):
                         raise ArithmeticError("RMS processor produced a non-finite result.")
                     output.append(RMSWindow(
