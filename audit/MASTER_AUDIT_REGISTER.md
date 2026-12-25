@@ -2111,3 +2111,20 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Source:** `core/control/fbd.py`; `core/application/services/control_service.py`.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD read models and engineer-facing authoring surface
+
+- Added detached Application read-model records for FBD document, page, node, connection and variable state; the canonical ControlProgramReadModel now exposes the projected FBD document alongside the retained Core contract.
+- Application exposes the supported Control function-block types and resolves each block's input/output contracts from existing Core Control component definitions.
+- Added a separate Function Block Diagram tab beside Ladder in ControlWorkspace. Both surfaces refresh through the existing ControlUpdateCoordinator and one Application Control snapshot.
+- FBD canvas projects page-local function-block instances, typed input/output ports and directed typed connections. Variables pane projects variable name, IEC type, scope/owner, initial value and flags.
+- UI mutations use the existing Application.execute command boundary: create/remove pages, create/remove nodes, connect/disconnect ports, and add/remove program variables. Function-block configuration is passed through the canonical Application definition API; node snapshots retain the resolved port types and definition version.
+- No second command registry, undo stack, component definition registry, or execution engine was added.
+
+**Source:** `core/application/services/control_service.py`; `core/application/application.py`; `ui/control/fbd/fbd_canvas.py`; `ui/control/fbd/fbd_workspace_view.py`; `ui/control/control_workspace.py`.
+
+**Still open:** edit/move existing nodes and configuration; variable-to-port binding authoring; page/local variable UI and expression scope resolution; definition-version migration; archive/save/reopen and FBD runtime binding; concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
