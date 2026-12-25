@@ -74,6 +74,7 @@ class FBDVariable:
     name: str
     data_type: str
     scope: str = "program"
+    scope_owner_id: str | None = None
     initial_value: Any = None
     description: str = ""
     unit: str | None = None
@@ -89,7 +90,23 @@ class FBDVariable:
         if scope not in {"global", "program", "page", "local"}:
             raise FBDModelError("scope must be global, program, page, or local.")
         object.__setattr__(self, "scope", scope)
-        object.__setattr__(self, "initial_value", _json_scalar(self.initial_value, "initial_value"))
+        owner_id = _identity(self.scope_owner_id, "scope_owner_id") if self.scope_owner_id is not None else None
+        if scope in {"page", "local"} and owner_id is None:
+            raise FBDModelError(f"{scope} scoped variables require scope_owner_id.")
+        if scope in {"global", "program"} and owner_id is not None:
+            raise FBDModelError(f"{scope} scoped variables cannot specify scope_owner_id.")
+        object.__setattr__(self, "scope_owner_id", owner_id)
+        initial_value = _json_scalar(self.initial_value, "initial_value")
+        if initial_value is not None:
+            if self.data_type == "BOOL" and not isinstance(initial_value, bool):
+                raise FBDModelError("BOOL variables require a Boolean initial_value.")
+            if self.data_type in {"BYTE", "WORD", "DWORD", "LWORD", "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT"} and (not isinstance(initial_value, int) or isinstance(initial_value, bool)):
+                raise FBDModelError(f"{self.data_type} variables require an integer initial_value.")
+            if self.data_type in {"REAL", "LREAL"} and (not isinstance(initial_value, (int, float)) or isinstance(initial_value, bool)):
+                raise FBDModelError(f"{self.data_type} variables require a numeric initial_value.")
+            if self.data_type in {"STRING", "WSTRING"} and not isinstance(initial_value, str):
+                raise FBDModelError(f"{self.data_type} variables require a string initial_value.")
+        object.__setattr__(self, "initial_value", initial_value)
         object.__setattr__(self, "description", str(self.description))
         object.__setattr__(self, "unit", str(self.unit).strip() or None if self.unit is not None else None)
         object.__setattr__(self, "retain", bool(self.retain))
@@ -100,6 +117,7 @@ class FBDVariable:
         return {
             "variable_id": self.variable_id, "name": self.name,
             "data_type": self.data_type, "scope": self.scope,
+            "scope_owner_id": self.scope_owner_id,
             "initial_value": self.initial_value, "description": self.description,
             "unit": self.unit, "retain": self.retain, "constant": self.constant,
             "metadata": dict(self.metadata),
@@ -110,6 +128,7 @@ class FBDVariable:
         return cls(**{key: data[key] for key in (
             "variable_id", "name", "data_type"
         )}, scope=data.get("scope", "program"),
+            scope_owner_id=data.get("scope_owner_id"),
             initial_value=data.get("initial_value"),
             description=data.get("description", ""), unit=data.get("unit"),
             retain=data.get("retain", False), constant=data.get("constant", False),
@@ -314,11 +333,31 @@ class FBDDocument:
         variable_ids = [item.variable_id for item in variables]
         if len(variable_ids) != len(set(variable_ids)):
             raise FBDModelError("variable IDs must be unique within an FBD document.")
-        scoped_names = [(item.scope, item.name.casefold()) for item in variables]
+        scoped_names = [
+            (item.scope, item.scope_owner_id, item.name.casefold())
+            for item in variables
+        ]
         if len(scoped_names) != len(set(scoped_names)):
-            raise FBDModelError("variable names must be unique within each scope.")
+            raise FBDModelError("variable names must be unique within their scope owner.")
         known_variables = set(variable_ids)
         variables_by_id = {item.variable_id: item for item in variables}
+        page_ids = set(page_ids)
+        node_ids = {node.node_id for page in pages for node in page.nodes}
+        for variable in variables:
+            if variable.scope == "page" and variable.scope_owner_id not in page_ids:
+                raise FBDModelError(
+                    f"Page-scoped variable {variable.name!r} references an unknown page."
+                )
+            if variable.scope == "local" and variable.scope_owner_id not in node_ids:
+                raise FBDModelError(
+                    f"Local variable {variable.name!r} references an unknown function-block instance."
+                )
+        instance_names = [
+            node.instance_name.casefold()
+            for page in pages for node in page.nodes
+        ]
+        if len(instance_names) != len(set(instance_names)):
+            raise FBDModelError("Function-block instance names must be unique within an FBD document.")
         for page in pages:
             for node in page.nodes:
                 references = (*node.input_bindings.values(), *node.output_bindings.values())
