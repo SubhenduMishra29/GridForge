@@ -110,7 +110,12 @@ class EngineeringReportDocument:
             raise ValueError("activation_generation must be a positive integer.")
         if self.source_revision is not None and not isinstance(self.source_revision, ProjectRevision):
             raise TypeError("source_revision must be a ProjectRevision or None.")
-        if self.schema != _REPORT_SCHEMA or self.schema_version != _REPORT_SCHEMA_VERSION:
+        if (
+            self.schema != _REPORT_SCHEMA
+            or isinstance(self.schema_version, bool)
+            or not isinstance(self.schema_version, int)
+            or self.schema_version != _REPORT_SCHEMA_VERSION
+        ):
             raise ValueError("Unsupported engineering report schema.")
         sections = tuple(self.sections)
         if not sections or any(not isinstance(item, ReportSection) for item in sections):
@@ -162,7 +167,11 @@ class EngineeringReportDocument:
         schema_version = data.get("schema_version")
         if schema != _REPORT_SCHEMA:
             raise ValueError(f"Unsupported engineering report schema: {schema!r}.")
-        if isinstance(schema_version, bool) or schema_version != _REPORT_SCHEMA_VERSION:
+        if (
+            isinstance(schema_version, bool)
+            or not isinstance(schema_version, int)
+            or schema_version != _REPORT_SCHEMA_VERSION
+        ):
             raise ValueError(f"Unsupported engineering report schema version: {schema_version!r}.")
         revision_data = data.get("source_revision")
         if revision_data is None:
