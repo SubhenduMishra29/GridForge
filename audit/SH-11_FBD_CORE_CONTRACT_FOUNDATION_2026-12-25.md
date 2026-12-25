@@ -10,7 +10,7 @@ Branch: `sh11/fbd-core-contracts`
 - Added `core/control/fbd.py` with headless immutable contracts for typed FBD variables, function-block instances, directed signal connections, pages and project/program documents.
 - Added identity, finite-coordinate, uniqueness, serialization and declared-variable-reference validation.
 - Added page/local variable owner identities while preserving FBDVariable positional constructor compatibility. Page-scoped variables must belong to an existing page; local variables must belong to an existing function-block instance. Name uniqueness is evaluated within the owning scope.
-- Enforced document-wide node identity, owner-scope restrictions on variable bindings and typed initial values for Boolean, integer, real and string families.
+- Enforced document-wide node identity, owner-scope restrictions on variable bindings and typed initial values for Boolean, integer, real, string and temporal families. Integer initial values are bounded to their IEC widths; REAL/LREAL values must be finite and REAL is bounded to single precision.
 - Added direction-separated input/output port snapshots to FBD nodes, with a definition version.
 - Added IEC 61131-3 type normalization and validation for variables, ports and connections.
 - FBD page validation enforces same-page node references, known source output and target input ports, exact source/target/connection type compatibility, one driver per input and no simultaneous wire/variable driver on an input.
