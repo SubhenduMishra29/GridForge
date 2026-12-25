@@ -386,7 +386,7 @@ The earlier PR #2044 ownership checkpoint is superseded by the source integratio
 | Function-block port discovery through Application | Integrated by #2048 |
 | Separate project-persisted layout and read projection | Integrated by #2049; legacy `FBDNode.x/y` compatibility remains |
 | Layout edit authority | IMPLEMENTED — Application-owned undoable position command; FBD add/move use project layout coordinates; node/page removal reconciles layout in the same transaction. Core x/y remains legacy compatibility only. |
-| RETAIN lifecycle and expression-level variable resolution | PARTIAL — typed project-package snapshot, provenance validation and post-activation restore are source-implemented for explicitly bound FBD variables; save/reopen acceptance, function-block instance-memory semantics and expression resolution remain open |
+| RETAIN lifecycle and expression-level variable resolution | PARTIAL — typed project-package snapshot and post-activation restore are source-implemented; deterministic lexical identifier lookup (local → page → program → global) is now available, while expression parsing/evaluation, driven-variable dependency ordering, save/reopen acceptance and function-block instance-memory semantics remain open |
 | Schema/definition migration, concurrent-editor conflict semantics, save/reopen and full engineer journeys | OPEN — acceptance deferred |
 | 57-image rendered comparison | OPEN — family/ordinal inventory is not visual acceptance |
 
@@ -431,3 +431,26 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Save capture uses one Application execution-lock interval for the complete Control configuration/mapping/layout/runtime snapshot. The existing project-lifecycle post-write snapshot comparison prevents a concurrently changed Control runtime snapshot from being accepted as the saved baseline.
 
 **Still open:** actual save/close/reopen and interrupted-save acceptance; full IEC function-block instance-memory RETAIN semantics; expression-level variable resolution; concurrent-editor conflict semantics; 57-image rendered comparison and authorized GUI acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — FBD lexical variable-reference resolution (2026-12-25; source-only)
+
+- Added `FBDDocument.resolve_variable_reference(name, page_id, node_id)` in the Core FBD contract. It resolves identifiers using instance-local → owning page → program → global precedence and uses stable page/node IDs to establish context.
+- Identifier matching is case-insensitive. Existing per-scope uniqueness rules prevent same-scope collisions; the resolver still rejects an ambiguous match defensively. Unknown page/node context and unknown identifiers fail with `FBDModelError`.
+- Source audit found that `FBDNode` currently supports only input/output bindings from port IDs to declared variable IDs. It has no expression-binding field or expression AST, and the current FBD runtime only resolves bound variable inputs. The new method is therefore a lexical resolution primitive, not an expression evaluator.
+
+**Still open:** typed IEC expression grammar and AST, expression evaluation/type inference, dependencies on function-block-driven variables and cycle diagnostics, save/reopen acceptance, concurrent-editor conflict semantics, full IEC local/function-block state semantics and 57-image rendered GUI acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 typed FBD expression tranche (2026-12-25)
+
+- [x] Add immutable expression AST and source-offset-bearing nodes for a bounded IEC-style grammar.
+- [x] Compile numeric/BOOL literals, scoped identifiers, parentheses, unary arithmetic/NOT, arithmetic operators, comparisons and Boolean AND/OR/XOR.
+- [x] Resolve identifiers through the stable page/node lexical resolver and retain variable IDs in the compiled expression.
+- [x] Reject unsupported tokens, unknown identifiers and incompatible operand types; evaluate only the compiled AST with explicit variable-ID values.
+- [ ] Integrate expression bindings into FBD authoring/persistence and the canonical LogicEngine scan contract.
+- [ ] Define complete IEC numeric promotion, integer overflow, temporal/string operations and function invocation semantics.
+- [ ] Build driven-variable dependency ordering and cycle diagnostics; preserve deterministic scan/interlock/RETAIN commit behavior.
+- [ ] Complete function-block instance-memory/local-state semantics, save/reopen and 57-image rendered acceptance.
+
+**Boundary:** This is a standalone parser/compiler/evaluator subset, not a complete IEC 61131-3 implementation and not yet wired into the FBD runtime. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
