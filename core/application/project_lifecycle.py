@@ -220,7 +220,7 @@ class ProjectLifecycleService:
             factory=self._presentation_factory,
             serializer=self._serialize_presentation,
             deserializer=self._deserialize_presentation,
-            activator=self._presentation_activator,
+            activator=self._presentation_activator_base,
             collection_serializer=self._presentation_collection_serializer,
             collection_deserializer=self._presentation_collection_deserializer,
             collection_activator=self._presentation_collection_activator,
@@ -234,7 +234,8 @@ class ProjectLifecycleService:
         self._presentation_factory = snapshot.factory
         self._serialize_presentation = snapshot.serializer
         self._deserialize_presentation = snapshot.deserializer
-        self._presentation_activator = snapshot.activator
+        self._presentation_activator_base = snapshot.activator
+        self._rebuild_presentation_activator()
         self._presentation_collection_serializer = snapshot.collection_serializer
         self._presentation_collection_deserializer = snapshot.collection_deserializer
         self._presentation_collection_activator = snapshot.collection_activator
