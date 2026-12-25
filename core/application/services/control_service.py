@@ -510,6 +510,40 @@ class ControlApplicationService:
             metadata={"rung_id": rung_id, "order": updated.order},
         )
 
+    def set_fbd_document(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        """Replace the FBD aggregate atomically; CommandManager owns undo/redo."""
+        raw_document = payload.get("document")
+        document = FBDDocument.from_dict(raw_document) if raw_document is not None else None
+        if document is not None and document.program_id != self.program.program_id:
+            raise ValueError(
+                "FBD document program_id must match the active Control program."
+            )
+        previous = self._configuration.fbd_document
+        if document == previous:
+            return ApplicationResult.success_result(
+                value=previous,
+                message="FBD document is unchanged.",
+                metadata={"document_id": document.document_id if document else None,
+                          "changed": False},
+            )
+        self._configuration.fbd_document = document
+        try:
+            self._configuration.validate()
+        except Exception:
+            self._configuration.fbd_document = previous
+            raise
+        transaction.record_undo(
+            lambda: setattr(self._configuration, "fbd_document", previous)
+        )
+        return ApplicationResult.success_result(
+            value=document,
+            message="FBD document updated." if document else "FBD document removed.",
+            metadata={"document_id": document.document_id if document else None,
+                      "changed": True,
+                      "page_count": len(document.pages) if document else 0,
+                      "variable_count": len(document.variables) if document else 0},
+        )
+
     def read(self) -> ControlProgramReadModel:
         locations = {
             element.component_id: (rung.rung_id, element.position)
