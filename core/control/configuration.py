@@ -20,7 +20,7 @@ from .interlock import (
     SUPPORTED_INTERLOCK_QUALITY_POLICIES,
 )
 from .logic import LadderProgram
-from .fbd import FBDDocument
+from .fbd import FBDDocument, FBDNode, FBD_EXTERNAL_VARIABLE_INPUTS_KEY
 from .logic.contacts import NormallyClosedContact, NormallyOpenContact
 from .logic.comparators import UndervoltageComparator
 from .logic.coils import LogicCoil, LogicResetCoil, LogicSetCoil
@@ -131,6 +131,26 @@ def _component_configuration(component: Any) -> dict[str, Any]:
 def _component_factory(component_type: str) -> Callable[..., Any] | None:
     return {"normally_open_contact": NormallyOpenContact, "normally_closed_contact": NormallyClosedContact, "and_gate": ANDGate, "or_gate": ORGate, "not_gate": NOTGate, "xor_gate": XORGate, "coil": LogicCoil, "set_coil": LogicSetCoil, "reset_coil": LogicResetCoil, "timer": LogicTONTimer, "ton_timer": LogicTONTimer, "tof_timer": LogicTOFTimer, "tp_timer": LogicTPTimer, "latch": LogicLatch, "sr_latch": LogicSRLatch, "rs_latch": LogicRSLatch, "interlock": LogicInterlock, "undervoltage_comparator": UndervoltageComparator}.get(component_type)
 
+def _create_logic_component(component_id: str, component_type: str, configuration: Mapping[str, Any]):
+    normalized_type = str(component_type).strip()
+    if normalized_type in {"timer", "ton_timer", "tof_timer", "tp_timer"}:
+        default_mode = {"tof_timer": "tof", "tp_timer": "tp"}.get(normalized_type, "ton")
+        mode = str(configuration.get("mode", default_mode)).lower()
+        timer_factory = {"ton": LogicTONTimer, "tof": LogicTOFTimer, "tp": LogicTPTimer}.get(mode)
+        if timer_factory is None:
+            raise ValueError(f"Unsupported timer mode: {mode!r}.")
+        return timer_factory(component_id, preset=float(configuration.get("preset", 1.0)))
+    factory = _component_factory(normalized_type)
+    if factory is None:
+        raise ValueError(f"Unsupported Control component type: {normalized_type!r}.")
+    if factory is LogicInterlock:
+        return factory(component_id, condition_count=int(configuration.get("condition_count", 1)))
+    if factory is UndervoltageComparator:
+        if "pickup" not in configuration or not str(configuration.get("pickup_unit", "")).strip():
+            raise ValueError("undervoltage_comparator requires explicit pickup and pickup_unit configuration.")
+        return factory(component_id, pickup=float(configuration["pickup"]), pickup_unit=str(configuration["pickup_unit"]))
+    return factory(component_id)
+
 @dataclass
 class ControlConfiguration:
     """Single project-owned Control aggregate."""
@@ -155,10 +175,180 @@ class ControlConfiguration:
         self.interlocks = tuple(self.interlocks)
         self.dynamic_control_associations = tuple(self.dynamic_control_associations)
         self.validate()
+        self._fbd_runtime_component_ids: tuple[str, ...] = ()
 
     @classmethod
     def empty(cls, project_id: str) -> "ControlConfiguration":
         return cls(project_id=project_id, program=LadderProgram("control"))
+
+    @staticmethod
+    def fbd_runtime_component_id(document_id: str, node_id: str) -> str:
+        return f"__gridforge_fbd__{document_id}__{node_id}"
+
+    @property
+    def fbd_runtime_component_ids(self) -> tuple[str, ...]:
+        if self.fbd_document is None:
+            return ()
+        return tuple(
+            self.fbd_runtime_component_id(self.fbd_document.document_id, node.node_id)
+            for page in self.fbd_document.pages for node in page.nodes
+        )
+
+    def compile_fbd_runtime(self) -> None:
+        """Compile the FBD graph into the program's one canonical LogicEngine."""
+        engine = self.program.engine
+        old_ids = tuple(self._fbd_runtime_component_ids)
+        old_connections = tuple(
+            connection for connection in engine.connections()
+            if connection.source_component in old_ids or connection.target_component in old_ids
+        )
+        old_records = {}
+        for component_id in old_ids:
+            if engine.contains(component_id):
+                record = next(item for item in engine.records() if item.component_id == component_id)
+                old_records[component_id] = (
+                    record.component, dict(engine.state(component_id)),
+                    record.order, engine.component_enabled(component_id),
+                )
+
+        for connection in old_connections:
+            engine.disconnect(
+                connection.source_component, connection.source_output,
+                connection.target_component, connection.target_input,
+            )
+        for component_id in old_ids:
+            if engine.contains(component_id):
+                engine.unregister(component_id)
+
+        new_ids: list[str] = []
+        try:
+            document = self.fbd_document
+            if document is not None:
+                nodes = tuple(node for page in document.pages for node in page.nodes)
+                for node in nodes:
+                    component_id = self.fbd_runtime_component_id(document.document_id, node.node_id)
+                    if engine.contains(component_id):
+                        raise ValueError(
+                            f"FBD runtime identity {component_id!r} collides with an existing Control component."
+                        )
+                    component = _create_logic_component(
+                        component_id, node.function_block_type, node.parameters
+                    )
+                    engine.register(component)
+                    new_ids.append(component_id)
+                    previous = old_records.get(component_id)
+                    if previous is not None and previous[0].component_type == component.component_type:
+                        try:
+                            engine.set_state(component_id, previous[1])
+                            engine.set_component_enabled(component_id, previous[3])
+                        except Exception:
+                            # A changed function-block definition may invalidate
+                            # prior state; retain its canonical initial state.
+                            pass
+
+                node_ids = {
+                    node.node_id: self.fbd_runtime_component_id(document.document_id, node.node_id)
+                    for node in nodes
+                }
+                for page in document.pages:
+                    for connection in page.connections:
+                        engine.connect(
+                            node_ids[connection.source_node_id], connection.source_port,
+                            node_ids[connection.target_node_id], connection.target_port,
+                        )
+
+                variable_drivers: dict[str, tuple[str, str]] = {}
+                for node in nodes:
+                    for port, variable_id in node.output_bindings.items():
+                        if variable_id in variable_drivers:
+                            raise ValueError(
+                                f"FBD variable {variable_id!r} has more than one output driver."
+                            )
+                        variable_drivers[variable_id] = (node_ids[node.node_id], port)
+                for node in nodes:
+                    for port, variable_id in node.input_bindings.items():
+                        driver = variable_drivers.get(variable_id)
+                        if driver is not None:
+                            engine.connect(driver[0], driver[1], node_ids[node.node_id], port)
+            self._fbd_runtime_component_ids = tuple(new_ids)
+        except Exception:
+            for connection in tuple(engine.connections()):
+                if connection.source_component in new_ids or connection.target_component in new_ids:
+                    engine.disconnect(
+                        connection.source_component, connection.source_output,
+                        connection.target_component, connection.target_input,
+                    )
+            for component_id in reversed(new_ids):
+                if engine.contains(component_id):
+                    engine.unregister(component_id)
+            restored_ids = []
+            for component_id, (component, state, order, enabled) in old_records.items():
+                if not engine.contains(component_id):
+                    engine.register(component)
+                    engine.set_state(component_id, state)
+                    engine.set_component_enabled(component_id, enabled)
+                    restored_ids.append(component_id)
+            for connection in old_connections:
+                engine.connect(
+                    connection.source_component, connection.source_output,
+                    connection.target_component, connection.target_input,
+                )
+            self._fbd_runtime_component_ids = tuple(restored_ids)
+            raise
+
+    def fbd_external_inputs(self, variable_values: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
+        """Resolve un-driven FBD input variables into LogicEngine external inputs."""
+        document = self.fbd_document
+        if document is None:
+            if variable_values:
+                raise ValueError("FBD variable inputs were supplied without an FBD document.")
+            return {}
+        supplied = dict(variable_values or {})
+        variables = {item.variable_id: item for item in document.variables}
+        unknown = set(supplied) - set(variables)
+        if unknown:
+            raise ValueError(f"Unknown FBD variable input(s): {', '.join(sorted(unknown))}.")
+        drivers = {
+            variable_id
+            for page in document.pages for node in page.nodes
+            for variable_id in node.output_bindings.values()
+        }
+        conflicting = set(supplied) & drivers
+        if conflicting:
+            raise ValueError(
+                "Externally supplied FBD variable(s) already have function-block output drivers: "
+                + ", ".join(sorted(conflicting)) + "."
+            )
+        result: dict[str, dict[str, Any]] = {}
+        for page in document.pages:
+            for node in page.nodes:
+                component_id = self.fbd_runtime_component_id(document.document_id, node.node_id)
+                for port, variable_id in node.input_bindings.items():
+                    if variable_id in drivers:
+                        continue
+                    variable = variables[variable_id]
+                    value = supplied.get(variable_id, variable.initial_value)
+                    if value is not None:
+                        result.setdefault(component_id, {})[port] = value
+        return result
+
+    def fbd_variable_outputs(self, logic_result: Any) -> dict[str, Any]:
+        """Project driven FBD variable values from one completed LogicEngine cycle."""
+        document = self.fbd_document
+        if document is None:
+            return {}
+        outputs: dict[str, Any] = {}
+        for page in document.pages:
+            for node in page.nodes:
+                component_id = self.fbd_runtime_component_id(document.document_id, node.node_id)
+                signals = logic_result.signals.get(component_id, {})
+                for port, variable_id in node.output_bindings.items():
+                    if port not in signals:
+                        raise ValueError(
+                            f"FBD output {node.instance_name}.{port} was not produced by the LogicEngine."
+                        )
+                    outputs[variable_id] = signals[port]
+        return outputs
 
     def validate(self) -> None:
         if self.fbd_document is not None and self.fbd_document.program_id != self.program.program_id:
@@ -189,9 +379,13 @@ class ControlConfiguration:
 
     def to_dict(self) -> dict[str, Any]:
         self.validate()
-        components = [{"component_id": record.component_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records()]
+        fbd_ids = set(self.fbd_runtime_component_ids)
+        ladder_ids = {
+            element.component_id for rung in self.program.rungs() for element in rung.elements
+        }
+        components = [{"component_id": record.component_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records() if record.component_id in ladder_ids and record.component_id not in fbd_ids]
         rungs = [{"rung_id": rung.rung_id, "order": rung.order, "enabled": rung.enabled, "elements": [{"component_id": e.component_id, "position": e.position} for e in rung.elements]} for rung in self.program.rungs()]
-        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections()], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies()]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "fbd_document": self.fbd_document.to_dict() if self.fbd_document is not None else None}
+        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections() if c.source_component in ladder_ids and c.target_component in ladder_ids], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies() if d.source_component in ladder_ids and d.target_component in ladder_ids]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "fbd_document": self.fbd_document.to_dict() if self.fbd_document is not None else None}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
