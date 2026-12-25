@@ -56,3 +56,9 @@ Only GitHub source fetch-back and textual diff inspection were performed. No tes
 | SLD service Application back-reference | SOURCE-CORRECTED — VERIFICATION DEFERRED |
 | SLD document detachment on Application shutdown | SOURCE-CORRECTED — VERIFICATION DEFERRED |
 | Remaining callback inventory and shutdown idempotence | OPEN |
+
+
+## SH-12 follow-on — preserve base activation mode (2026-12-25)
+
+- Extended PresentationConfigurationSnapshot to retain the base post-network activation mode. Ownerless configuration, snapshot restoration, and owner detachment now restore the configured base mode instead of silently forcing READ_ONLY_ACTIVATION_AUDIT.
+- Source fetch-back confirms the bootstrap callback-owner parameter, owner ledger, exact-identity release path, and base-mode snapshot field are present. No runtime or test verification was performed.
