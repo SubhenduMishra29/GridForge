@@ -21,17 +21,28 @@ class _FBDNodeBody(QGraphicsRectItem):
         super().__init__(QRectF(0.0, 0.0, width, height))
         self._node_id = node_id
         self._position_committed = position_committed
+        self._drag_start_position: tuple[float, float] | None = None
         self.setPos(x, y)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
 
+    def mousePressEvent(self, event: Any) -> None:
+        position = self.pos()
+        self._drag_start_position = (float(position.x()), float(position.y()))
+        super().mousePressEvent(event)
+
     def mouseReleaseEvent(self, event: Any) -> None:
         super().mouseReleaseEvent(event)
-        if self._position_committed is not None:
-            position = self.pos()
-            self._position_committed(
-                self._node_id, float(position.x()), float(position.y())
-            )
+        position = self.pos()
+        current = (float(position.x()), float(position.y()))
+        previous = self._drag_start_position
+        self._drag_start_position = None
+        if (
+            self._position_committed is not None
+            and previous is not None
+            and current != previous
+        ):
+            self._position_committed(self._node_id, current[0], current[1])
 
 
 class FBDCanvas(GridScene):
