@@ -122,6 +122,40 @@ class ControlFBDLayout:
             positions[key] = (_coordinate(item["x"], "x"), _coordinate(item["y"], "y"))
         return cls(document_id=data.get("document_id"), positions=positions)
 
+    def validate_for_control_data(self, control_data: Mapping[str, Any] | None) -> None:
+        """Reject layout identities that do not belong to the persisted FBD document."""
+        document = control_data.get("fbd_document") if isinstance(control_data, Mapping) else None
+        if document is None:
+            if self.document_id is not None or self.positions:
+                raise ValueError("FBD layout cannot reference a missing Control FBD document.")
+            return
+        if not isinstance(document, Mapping):
+            raise ValueError("Control FBD document must be an object.")
+        document_id = _identity(document.get("document_id"), "FBD document_id")
+        if self.document_id != document_id:
+            raise ValueError("FBD layout document_id does not match Control FBD document identity.")
+        pages = document.get("pages", [])
+        if not isinstance(pages, (list, tuple)):
+            raise ValueError("Control FBD pages must be an array.")
+        valid: set[tuple[str, str]] = set()
+        for page in pages:
+            if not isinstance(page, Mapping):
+                raise ValueError("Control FBD page must be an object.")
+            page_id = _identity(page.get("page_id"), "FBD page_id")
+            nodes = page.get("nodes", [])
+            if not isinstance(nodes, (list, tuple)):
+                raise ValueError("Control FBD nodes must be an array.")
+            for node in nodes:
+                if not isinstance(node, Mapping):
+                    raise ValueError("Control FBD node must be an object.")
+                valid.add((page_id, _identity(node.get("node_id"), "FBD node_id")))
+        unknown = set(self.positions) - valid
+        if unknown:
+            page_id, node_id = sorted(unknown)[0]
+            raise ValueError(
+                f"FBD layout position references unknown node {page_id!r}/{node_id!r}."
+            )
+
     @classmethod
     def from_legacy_control_data(cls, control_data: Mapping[str, Any] | None) -> "ControlFBDLayout":
         """Extract pre-separation FBD node coordinates without changing evidence."""
