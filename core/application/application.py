@@ -5599,11 +5599,17 @@ class Application:
             measurement_service = self._measurement_channel_service
             if measurement_service is not None:
                 # The service may be externally supplied or shared. Release
-                # only this Application's exact callback; never clear a newer
+                # only bindings owned by this Application; never clear a newer
                 # owner's replacement binding during teardown.
                 measurement_service.unbind_sample_published_handler(
                     self._on_measurement_sample_published
                 )
+                usage_validator = getattr(self, "_measurement_channel_usage_validator", None)
+                if usage_validator is not None:
+                    measurement_service.unbind_channel_usage_validator(usage_validator)
+                solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
+                if solver_authorizer is not None:
+                    measurement_service.unbind_solver_instance_authorizer(solver_authorizer)
         finally:
             try:
                 self.shutdown_studies(wait=wait)
