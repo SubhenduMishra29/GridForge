@@ -1924,6 +1924,19 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Exclude control_runtime_state from project clone/fork so a new project identity starts from authored initial values.
 - [ ] Complete actual save/close/reopen acceptance, interrupted-save recovery evidence, and project-activation/rollback acceptance.
 - [ ] Define and implement full IEC RETAIN semantics for function-block instance memory and any multi-scan expression/local variable contract; this batch persists only explicitly bound FBD variable values.
-- [ ] Complete expression-level variable resolution, concurrent-editor conflict semantics and the 57-image rendered comparison/GUI acceptance.
+- [x] Add deterministic FBD identifier lookup using instance-local → page → program → global lexical scope precedence, anchored by stable page/node IDs.
+- [ ] Add a typed IEC expression grammar/evaluator that consumes the lexical resolver, validates operand/result types, and defines dependency ordering for expressions that reference driven variables; do not use Python eval or execute arbitrary source.
+- [ ] Complete concurrent-editor conflict semantics and the 57-image rendered comparison/GUI acceptance.
 
 **Boundary:** This source tranche implements durable FBD variable-value snapshots only. It does not persist generic LogicEngine state, timer internals, or arbitrary function-block instance memory. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD lexical variable-reference resolution (partial; source-only, 2026-12-25)
+
+- [x] Add `FBDDocument.resolve_variable_reference(name, page_id, node_id)` as a pure Core lookup over stable engineering identities.
+- [x] Resolve identifiers in deterministic lexical precedence: function-block instance local → owning page → program → global. Name comparison is case-insensitive; the existing document invariant keeps names unique within each scope owner.
+- [x] Reject unknown page/node context and unknown/ambiguous identifiers with `FBDModelError`; do not fall back to display labels, list positions or implicit global lookup.
+- [ ] Integrate this resolver into an explicit IEC expression model/parser and typed runtime evaluation. Current `FBDNode` has only variable-ID port bindings; it has no expression-binding field or expression AST. This tranche deliberately does not invent an expression grammar or execute untrusted strings.
+- [ ] Define dependencies for references to function-block-driven variables, cycle diagnostics and expression evaluation order; retain full IEC function-block local-state semantics as separate work.
+
+**Boundary:** identifier lookup is source-implemented only; no expression parser/evaluator, runtime integration, tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
