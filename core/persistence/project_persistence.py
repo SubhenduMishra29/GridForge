@@ -206,6 +206,7 @@ class ProjectPersistenceService:
                 if raw_fbd_layout is not None
                 else ControlFBDLayout.from_legacy_control_data(control_data)
             )
+            control_fbd_layout.validate_for_control_data(control_data)
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid persisted Control FBD layout: {exc}") from exc
         try:
@@ -643,6 +644,9 @@ class ProjectPersistenceService:
                 else ControlFBDLayout.from_legacy_control_data(
                     control_configuration.to_dict() if control_configuration is not None else None
                 )
+            )
+            canonical_fbd_layout.validate_for_control_data(
+                control_configuration.to_dict() if control_configuration is not None else None
             )
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid Control FBD layout for persistence: {exc}") from exc
