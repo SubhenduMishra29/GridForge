@@ -287,3 +287,13 @@ The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/
 - Recommissioning retains previous snapshots oldest-first without aliasing caller-owned nested containers. Existing schema-v1 values remain unchanged; no unit basis is inferred.
 - `ProtectionConfigurationService.commission_measurement_binding` now restores the exact previous immutable binding if transaction undo-journal registration fails after aggregate replacement. This prevents a new commissioning snapshot from remaining without its rollback inverse.
 - Changes were applied selectively to canonical-main file contents; newer canonical behavior was retained. Static source fetch-back only; no execution or test validation.
+
+
+## SH-11 SRC-22/SRC-23 — Protection Inspector and function navigation
+
+- Existing Measurement Bindings Inspector now presents a read-only commissioning timeline for each selected binding: historical snapshots oldest-first, current persisted record, schema/integrity classification, binding identity checks, duplicate identity/revision diagnostics, lineage variation and exact persisted-field revision deltas.
+- Timeline entries are scoped to the selected binding identity. Mismatched snapshots remain visible as retained source evidence but are excluded from that binding's revision comparison. No unit conversion, qualification inference, or mutation occurs in the timeline.
+- Current schema-v2 structural acceptance is distinguished from binding-specific live qualification, which is read through the Application-owned exact-binding qualification API and authoritative Core MeasurementChannel. Schema-v1 remains LEGACY-UNQUALIFIED.
+- Existing Protection function Inspector now offers navigation to the Measurement Bindings tab. The route selects the existing Protection element identity and an existing persisted binding; it does not create duplicate function/binding state or a second workspace.
+- CT-backed current-channel and PT/CVT-backed voltage-channel eligibility is recognized when listing functions with physical instrument-backed RelayInputs.
+- Visual/rendered acceptance remains pending; source-level reconciliation only. No GUI, runtime, tests, imports, compilation, lint or CI were run.
