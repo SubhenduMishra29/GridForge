@@ -1819,3 +1819,11 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Earlier continuation branches created from older PR #2022 heads are superseded and must not be used.
 - PR #2022 remains open and Draft. No merge, close, reset or force-push was performed.
 - Verification: GitHub PR/commit metadata and source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — SH-11 57-image duplicate-alias reconciliation
+
+- Corrected `audit/SH11_REFERENCE_SCREEN_MATRIX.md` so the exact duplicate pairs 29/30, 35/36 and 51/52 contribute one unique image each.
+- Canonical unique ordinals 29, 35 and 51 are assigned to the short-circuit report, Control/logic canvas and Studies/transient family respectively; duplicate ordinals 30, 36 and 52 remain traceability aliases only and are not double-counted or cross-classified.
+- This is an inventory correction, not a pixel-level visual match. The 54 unique image payloads remain inventoried; detailed full-resolution reference-to-rendered-screen comparison and authorized GUI acceptance remain open. No source UI change was justified by this duplicate correction.
+- Verification: source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
