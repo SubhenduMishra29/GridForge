@@ -1722,3 +1722,11 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+## Common workbench foundation — Library preference lifecycle correction (2026-12-25)
+- [x] Reconcile the canonical `libraries` workspace definition with `WorkspacePreferenceStore`.
+- [x] Add the Libraries workspace to preference identity validation and register its actual `body` splitter contract.
+- [x] Preserve the existing schema version and the UI-owned preference boundary; no project package, Application revision, or Core engineering data is affected.
+- **Source correction:** `ui/workspace/workspace_preference_store.py`.
+- **Finding:** the Library editor already exposes `workspace_region_visibility()`, `workspace_splitter_sizes()`, `apply_workspace_preferences()` and `reset_workspace_preferences()`, but the shared store rejected `libraries` during both load and save. This could break activation and/or preference persistence when switching away from Libraries.
+- **Disposition:** source correction applied on `work/common-workbench-preferences-20261225`. Source-only fetch-back remains to be recorded. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run. Library visual/interaction acceptance remains open.
