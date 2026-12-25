@@ -100,40 +100,57 @@ class SampledSignalConditioningService:
     ) -> SamplingFilterConfiguration:
         if not isinstance(channel_id, str) or not channel_id.strip():
             raise ValueError("channel_id must be a non-empty stable identity.")
+        if not isinstance(profile, SamplingFilterConfiguration):
+            raise TypeError("profile must be a SamplingFilterConfiguration.")
+
         with self._lock:
             if self._project_id is None:
                 raise RuntimeError("No active project; sampled-signal profiles cannot be configured.")
-            # Build the full candidate pipeline before mutating the profile registry.
-            output_frequency = (
-                profile.sampling_frequency_hz / profile.decimation_factor
-            )
-            pipeline = _ChannelPipeline(
-                profile=profile,
-                filter_processor=SamplingFilterProcessor(profile),
-                rms_processor=RMSWindowProcessor(
-                    sampling_frequency_hz=output_frequency,
-                    window_cycles=window_cycles,
-                    nominal_frequency_hz=nominal_frequency_hz,
-                ),
-                window_cycles=float(window_cycles),
-                nominal_frequency_hz=float(nominal_frequency_hz),
-            )
-            try:
-                configured = self._profiles.require(profile.profile_id)
-            except KeyError:
-                configured = self._profiles.configure(profile)
-            else:
-                if configured != profile:
-                    configured = self._profiles.configure(profile)
+
+            def build_pipeline(configuration, cycles, nominal):
+                output_frequency = configuration.sampling_frequency_hz / configuration.decimation_factor
+                return _ChannelPipeline(
+                    profile=configuration,
+                    filter_processor=SamplingFilterProcessor(configuration),
+                    rms_processor=RMSWindowProcessor(
+                        sampling_frequency_hz=output_frequency,
+                        window_cycles=cycles,
+                        nominal_frequency_hz=nominal,
+                    ),
+                    window_cycles=float(cycles),
+                    nominal_frequency_hz=float(nominal),
+                )
+
             channel_key = channel_id.strip()
             previous = self._pipelines.get(channel_key)
-            self._pipelines[channel_key] = _ChannelPipeline(
-                profile=configured,
-                filter_processor=pipeline.filter_processor,
-                rms_processor=pipeline.rms_processor,
-                window_cycles=float(window_cycles),
-                nominal_frequency_hz=float(nominal_frequency_hz),
-            )
+            try:
+                registered = self._profiles.require(profile.profile_id)
+            except KeyError:
+                registered = None
+
+            # A profile revision is shared by every channel bound to that profile.
+            # Rebuild all affected pipelines together so no channel continues to
+            # report an old revision while the profile registry reports a new one.
+            if registered is not None and registered != profile:
+                candidates = {
+                    key: build_pipeline(profile, item.window_cycles, item.nominal_frequency_hz)
+                    for key, item in self._pipelines.items()
+                    if item.profile.profile_id == profile.profile_id
+                }
+                candidates[channel_key] = build_pipeline(profile, window_cycles, nominal_frequency_hz)
+                configured = self._profiles.configure(profile)
+                self._pipelines.update(candidates)
+            else:
+                candidate = build_pipeline(profile, window_cycles, nominal_frequency_hz)
+                configured = registered or self._profiles.configure(profile)
+                self._pipelines[channel_key] = _ChannelPipeline(
+                    profile=configured,
+                    filter_processor=candidate.filter_processor,
+                    rms_processor=candidate.rms_processor,
+                    window_cycles=candidate.window_cycles,
+                    nominal_frequency_hz=candidate.nominal_frequency_hz,
+                )
+
             if previous is not None and previous.profile.profile_id != configured.profile_id:
                 if not any(
                     item.profile.profile_id == previous.profile.profile_id
