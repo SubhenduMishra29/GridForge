@@ -5610,6 +5610,22 @@ class Application:
                 solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
                 if solver_authorizer is not None:
                     measurement_service.unbind_solver_instance_authorizer(solver_authorizer)
+                wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
+                if wiring_provider is not None:
+                    measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
+            wiring_service = self._instrumentation_wiring_service
+            if wiring_service is not None:
+                inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
+                if inventory_validator is not None:
+                    wiring_service.unbind_inventory_validator(inventory_validator)
+                receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
+                if receiver_validator is not None:
+                    wiring_service.unbind_receiver_validator(receiver_validator)
+            temperature_service = self._temperature_instrument_service
+            if temperature_service is not None:
+                channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
+                if channels_provider is not None:
+                    temperature_service.unbind_measurement_channels_provider(channels_provider)
         finally:
             try:
                 self.shutdown_studies(wait=wait)
