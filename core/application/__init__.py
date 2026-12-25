@@ -123,6 +123,11 @@ from .protection_dependency import (
     build_protection_dependency_registry,
 )
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
+from .recovery_artifacts import (
+    RecoveryArtifactCatalogEntry,
+    RecoveryArtifactMaintenanceResult,
+    RecoveryArtifactStore,
+)
 from .recovery import (
     ApplicationRecoveryStatus,
     ApplicationRecoveryComposition,
@@ -288,6 +293,9 @@ __all__ = [
     "build_protection_dependency_registry",
     "ApplicationRecoveryStatus",
     "ApplicationRecoveryComposition",
+    "RecoveryArtifactCatalogEntry",
+    "RecoveryArtifactMaintenanceResult",
+    "RecoveryArtifactStore",
     "RecoveryArtifactInspection",
     "inspect_recovery_artifact",
     "ProjectTransitionDecision",
