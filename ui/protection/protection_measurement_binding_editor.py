@@ -941,7 +941,67 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             )
             return "\n".join(lines)
 
-        lines.append("Qualification: schema-v2 commissioning record; values below are read-only persisted evidence.")
+        validation_issues: list[str] = []
+        instrument_type = record.get("instrument_type")
+        if instrument_type not in {"CT", "PT", "CVT"}:
+            validation_issues.append("instrument_type must be CT, PT or CVT.")
+        expected_unit = "A" if instrument_type == "CT" else "V" if instrument_type in {"PT", "CVT"} else None
+        for field in (
+            "commissioning_id", "instrument_id", "binding_id", "channel_id",
+            "terminal_id", "terminal_role", "commissioning_revision",
+        ):
+            value = record.get(field)
+            if not isinstance(value, str) or not value.strip():
+                validation_issues.append(f"{field} must be a non-empty identity/value.")
+        numeric_values: dict[str, float] = {}
+        for field in ("primary_rating", "secondary_rating", "ratio"):
+            value = record.get(field)
+            if isinstance(value, bool):
+                validation_issues.append(f"{field} must be a finite positive number.")
+                continue
+            try:
+                number = float(value)
+            except (TypeError, ValueError, OverflowError):
+                validation_issues.append(f"{field} must be a finite positive number.")
+                continue
+            if not math.isfinite(number) or number <= 0:
+                validation_issues.append(f"{field} must be a finite positive number.")
+                continue
+            numeric_values[field] = number
+        if len(numeric_values) == 3:
+            expected_ratio = numeric_values["primary_rating"] / numeric_values["secondary_rating"]
+            if not math.isfinite(expected_ratio) or abs(expected_ratio - numeric_values["ratio"]) > max(1e-9, abs(expected_ratio) * 1e-9):
+                validation_issues.append("ratio must equal primary_rating / secondary_rating.")
+        if expected_unit is not None:
+            for field in ("primary_unit", "secondary_unit"):
+                if record.get(field) != expected_unit:
+                    validation_issues.append(f"{field} must use canonical {expected_unit} storage units for {instrument_type}.")
+        allowed_polarities = (
+            {"P1_TO_P2", "P2_TO_P1"} if instrument_type == "CT"
+            else {"H1_TO_H2", "H2_TO_H1"} if instrument_type in {"PT", "CVT"}
+            else set()
+        )
+        if record.get("polarity_convention") not in allowed_polarities:
+            validation_issues.append("polarity_convention is missing or incompatible with the instrument family.")
+        allowed_phases = {
+            "A", "B", "C", "AB", "BC", "CA", "N",
+            "POSITIVE_SEQUENCE", "NEGATIVE_SEQUENCE", "ZERO_SEQUENCE", "THREE_PHASE",
+        }
+        if record.get("phase_or_sequence") not in allowed_phases:
+            validation_issues.append("phase_or_sequence is missing or unsupported.")
+        raw_record_metadata = record.get("metadata")
+        if not isinstance(raw_record_metadata, Mapping):
+            validation_issues.append("metadata must be a mapping.")
+        else:
+            raw_entry_units = raw_record_metadata.get("entry_display_units", {})
+            if not isinstance(raw_entry_units, Mapping):
+                validation_issues.append("metadata.entry_display_units must be a mapping when present.")
+
+        if validation_issues:
+            lines.append("Qualification: INVALID — schema-v2 field validation failed; record is not presented as commissioned.")
+            lines.extend(f"Validation issue: {issue}" for issue in validation_issues)
+        else:
+            lines.append("Qualification: schema-v2 fields structurally valid; persisted evidence is shown read-only. This display alone does not establish live binding/channel qualification.")
         for field, label in (
             ("instrument_type", "Instrument family"),
             ("instrument_id", "Instrument identity"),
