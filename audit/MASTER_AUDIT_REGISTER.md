@@ -2339,3 +2339,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Architecture:** reuses the existing `LogicEngine` as the only authority for signal compatibility, dependencies and evaluation; no Qt/UI dependencies, duplicate signal engine, or ladder-rung workaround.
 - **Remaining:** ControlConfiguration schema/persistence integration, fork/remap identity handling, Application command/service/read-model lifecycle, transaction-backed undo/redo, project save/reopen migration, FBD canvas/Inspector and engineer-journey acceptance.
 - **Status: PARTIAL — Core graph model implemented; persistence/Application/UI integration open.** Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0157 — Control FBD configuration and project-persistence integration (2026-12-25)
+- **Implemented:** `ControlConfiguration` schema v3 owns `graph_programs`; v1/v2 remain readable and migrate to v3 on reconstruction. Graph persistence covers component configuration/state/enabled/order/incarnation, project node placement, typed connections and explicit dependencies.
+- Placement incarnation is validated against its component. `fork_for_project()` remaps graph component incarnation UUIDs atomically across component, placement, connection and dependency references; `clone_for_project()` preserves identities.
+- Existing `ProjectPersistenceService` already serializes/deserializes the canonical ControlConfiguration object, so this integration uses the established project.json path without package-format change.
+- **Remaining:** Application command/service/read models, command-history undo/redo, graph runtime composition/scheduling, FBD canvas/Inspector and engineer-journey acceptance.
+- **Status: PARTIAL — Core graph model and schema/persistence integrated; Application/UI/runtime integration open.** Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
