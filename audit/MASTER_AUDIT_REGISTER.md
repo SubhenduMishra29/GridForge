@@ -2332,3 +2332,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - A dedicated FBD editor cannot safely be implemented as a second canvas over the current ladder-only aggregate. Required sequence: first-class graph-program/diagram model and stable layout semantics; Application command/read-model lifecycle; Control schema migration and project persistence; undo/redo; then graph-specific UI/Inspector and end-to-end journey.
 - No synthetic rung workaround, UI-owned engineering topology, duplicate LogicEngine or action registry is authorized. #2008/#2009 CT orientation and BaseException-safe SLD compensation are already present in current #1696 source; test-only permutations remain deferred.
 - **Status remains PARTIAL — FBD model/persistence implementation open; SLD acceptance deferred.**
+
+
+### GF-MASTER-0156 — Control FBD Core graph-program foundation (2026-12-25)
+- **Implemented:** first Core graph-program aggregate in `core/control/logic/graph.py`, with finite project node placements, incarnation-guarded moves/removals, and reversible removal snapshots preserving component state/order and graph references. Public contracts exported by `core/control/logic/__init__.py`.
+- **Architecture:** reuses the existing `LogicEngine` as the only authority for signal compatibility, dependencies and evaluation; no Qt/UI dependencies, duplicate signal engine, or ladder-rung workaround.
+- **Remaining:** ControlConfiguration schema/persistence integration, fork/remap identity handling, Application command/service/read-model lifecycle, transaction-backed undo/redo, project save/reopen migration, FBD canvas/Inspector and engineer-journey acceptance.
+- **Status: PARTIAL — Core graph model implemented; persistence/Application/UI integration open.** Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
