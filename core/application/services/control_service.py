@@ -14,19 +14,12 @@ from typing import Any, Mapping
 
 from ...control.logic import LadderProgram
 from ...control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
-from ...control.logic.contacts import NormallyClosedContact, NormallyOpenContact
-from ...control.logic.comparators import UndervoltageComparator
-from ...control.logic.coils import LogicCoil, LogicResetCoil, LogicSetCoil
 from ...control.logic.engine import LogicConnection, LogicDependency
-from ...control.logic.gates.and_gate import ANDGate
-from ...control.logic.gates.not_gate import NOTGate
-from ...control.logic.gates.or_gate import ORGate
-from ...control.logic.gates.xor_gate import XORGate
-from ...control.logic.interlocks import LogicInterlock
-from ...control.logic.latches import LogicLatch, LogicRSLatch, LogicSRLatch
-from ...control.logic.timers import LogicTOFTimer, LogicTONTimer, LogicTPTimer
 from ...control.action import ControlActionBinding
-from ...control.configuration import ControlConfiguration, DynamicControlAssociation, InterlockConfiguration
+from ...control.configuration import (
+    ControlConfiguration, DynamicControlAssociation, InterlockConfiguration,
+    SUPPORTED_CONTROL_COMPONENT_TYPES, _component_factory, _create_logic_component,
+)
 from ...control.decision import ControlActionType
 from ..results import ApplicationResult
 from ..transaction import Transaction
@@ -224,14 +217,8 @@ class ControlApplicationService:
     """Canonical Application owner of the active project Control configuration."""
 
     _FACTORIES = {
-        "normally_open_contact": NormallyOpenContact,
-        "normally_closed_contact": NormallyClosedContact,
-        "and_gate": ANDGate, "or_gate": ORGate, "not_gate": NOTGate, "xor_gate": XORGate,
-        "coil": LogicCoil, "set_coil": LogicSetCoil, "reset_coil": LogicResetCoil,
-        "timer": LogicTONTimer, "ton_timer": LogicTONTimer, "tof_timer": LogicTOFTimer,
-        "tp_timer": LogicTPTimer, "latch": LogicLatch, "sr_latch": LogicSRLatch,
-        "rs_latch": LogicRSLatch, "interlock": LogicInterlock,
-        "undervoltage_comparator": UndervoltageComparator,
+        component_type: _component_factory(component_type)
+        for component_type in SUPPORTED_CONTROL_COMPONENT_TYPES
     }
 
     def __init__(self, configuration: ControlConfiguration) -> None:
@@ -1048,30 +1035,7 @@ class ControlApplicationService:
         )
 
     def _create_component(self, component_id: str, component_type: str, configuration: Mapping[str, Any]):
-        normalized_type = str(component_type).strip()
-        if normalized_type in {"timer", "ton_timer", "tof_timer", "tp_timer"}:
-            default_mode = {"tof_timer": "tof", "tp_timer": "tp"}.get(normalized_type, "ton")
-            mode = str(configuration.get("mode", default_mode)).lower()
-            timer_factory = {
-                "ton": LogicTONTimer,
-                "tof": LogicTOFTimer,
-                "tp": LogicTPTimer,
-            }.get(mode)
-            if timer_factory is None:
-                raise ValueError(f"Unsupported timer mode: '{mode}'.")
-            return timer_factory(component_id, preset=float(configuration.get("preset", 1.0)))
-        factory = self._FACTORIES.get(normalized_type)
-        if factory is None:
-            raise ValueError(f"Unsupported Control component type: '{normalized_type}'.")
-        if factory is LogicLatch:
-            return factory(component_id)
-        if factory is LogicInterlock:
-            return factory(component_id, condition_count=int(configuration.get("condition_count", 1)))
-        if factory is UndervoltageComparator:
-            if "pickup" not in configuration or not str(configuration.get("pickup_unit", "")).strip():
-                raise ValueError("undervoltage_comparator requires explicit pickup and pickup_unit configuration.")
-            return factory(component_id, pickup=float(configuration["pickup"]), pickup_unit=str(configuration["pickup_unit"]))
-        return factory(component_id)
+        return _create_logic_component(component_id, component_type, configuration)
 
     @staticmethod
     def _component_configuration(component: Any) -> dict[str, Any]:
