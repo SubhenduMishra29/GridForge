@@ -180,7 +180,7 @@ def _graph_program_to_dict(program: ControlGraphProgram) -> dict[str, Any]:
             "configuration": _component_configuration(record.component),
             "state": dict(engine.states()[record.component_id]),
             "enabled": engine.component_enabled(record.component_id),
-            "placement": {"x": placement.x, "y": placement.y},
+            "placement": {"component_instance_id": placement.component_instance_id, "x": placement.x, "y": placement.y},
         })
     return {
         "program_id": program.program_id,
@@ -228,10 +228,15 @@ def _graph_program_from_dict(data: Mapping[str, Any]) -> ControlGraphProgram:
             raise ValueError(f"Control graph component {component_id!r} has no persisted placement.")
         try:
             instance_id = str(UUID(str(item["component_instance_id"])))
+            placement_instance_id = str(UUID(str(placement_data["component_instance_id"])))
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise ValueError(
                 f"Persisted Control graph component {component_id!r} has an invalid component_instance_id."
             ) from exc
+        if placement_instance_id != instance_id:
+            raise ValueError(
+                f"Control graph placement for {component_id!r} has a mismatched component incarnation."
+            )
         component_type = str(item["component_type"])
         capability = control_component_capability(component_type)
         if capability is None or not capability.execution_supported or not capability.persistence_supported:
@@ -278,7 +283,7 @@ class ControlConfiguration:
             raise TypeError("program must be a LadderProgram.")
         self.project_id = project_id
         if type(self.schema_version) is not int or self.schema_version not in (2, 3):
-            raise ValueError("New Control configurations must use schema_version 3.")
+            raise ValueError("Control configuration schema_version must be 2 or 3.")
         if self.schema_version == 2 and self.graph_programs:
             raise ValueError("Control graph programs require schema_version 3.")
         normalized_bindings = []
