@@ -318,3 +318,14 @@ No persisted value is modified, normalized, inferred, repaired or converted. Sch
 The persisted Protection Measurement Bindings inventory now uses the canonical `ProtectionInstrumentCommissioning.from_dict` contract when classifying schema-v2 records. A schema-v2 version marker alone no longer produces a misleading `COMMISSIONED` label: the inventory reports `SCHEMA-V2-STRUCTURALLY-VALID` only when the immutable record contract accepts all required fields, canonical CT A/A or PT/CVT V/V units, finite positive ratings and ratio consistency, compatible polarity/phase, and metadata shape. Contract rejection is shown as `INVALID`; schema-v1 remains `LEGACY-UNQUALIFIED`; absent evidence remains `NOT COMMISSIONED`.
 
 This remains a structural persisted-evidence classification, not proof that the live binding and MeasurementChannel currently agree. The selected evidence detail continues to show its separate warning that live binding/channel qualification is not established by this display. No persistence, evidence, commissioning, conversion, validation, execution or Application command semantics changed. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
+
+
+## SH11-PROTECTION-SRC-12 — Live commissioning correlation (2026-12-25)
+
+**Status:** SOURCE UPDATED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The selected binding's read-only commissioning detail now correlates structurally valid schema-v2 evidence against the active project's current read models. It checks the current instrument's supported CT/PT/CVT family and the canonical commissioning contract's binding, instrument, channel, ratio, source endpoint/terminal or Bus attachment, measurement family, CT primary-side association, channel identity/source, phase/sequence, signal type, canonical secondary unit and polarity.
+
+A missing active-project instrument or channel, or any mismatch, is displayed as a live mismatch rather than being conflated with persisted-record structural validity. If project activation changed, live correlation is withheld until refresh. Schema-v1 remains legacy-unqualified; malformed schema-v2 remains invalid; neither is upgraded by this presentation.
+
+The implementation is read-only and uses the canonical `ProtectionInstrumentCommissioning.validate_binding` contract. It does not change persisted evidence, commissioning eligibility, channel configuration, unit conversion, protection calculations, validation authority, Application commands or lifecycle state. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
