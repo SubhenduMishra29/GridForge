@@ -53,6 +53,10 @@ from .acquisition_profile_serializer import (
     deserialize_acquisition_profiles,
     serialize_acquisition_profiles,
 )
+from .sampling_filter_profile_serializer import (
+    deserialize_sampling_filter_profiles,
+    serialize_sampling_filter_profiles,
+)
 from core.model.temperature_instrument import TemperatureInstrumentInventory
 from core.model.instrument_wiring import InstrumentationWiringInventory
 from core.measurement.ct_saturation import CTExcitationPoint, CTTransientModel
@@ -92,6 +96,7 @@ class LoadedProject:
     temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    sampling_filter_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_models: tuple[CTTransientModel, ...] = ()
     ct_commissioning_evidence: tuple[CTCommissioningEvidence, ...] = ()
     protection_runtime_state: tuple[Mapping[str, Any], ...] = ()
@@ -297,6 +302,16 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Invalid persisted acquisition profiles: {exc}") from exc
 
         try:
+            sampling_filter_data = deserialize_sampling_filter_profiles(
+                project.get("sampling_filter_profiles", {"schema": 1, "bindings": []})
+            )
+            self._validate_sampling_filter_profile_channels(
+                sampling_filter_data["bindings"], measurement_definitions
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted sampling-filter profiles: {exc}") from exc
+
+        try:
             configuration_reviews = tuple(
                 ConfigurationReviewRecord.from_dict(item)
                 for item in project.get("configuration_reviews", [])
@@ -351,6 +366,7 @@ class ProjectPersistenceService:
             temperature_instruments=temperature_instruments,
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
+            sampling_filter_profiles=tuple(dict(item) for item in sampling_filter_data["bindings"]),
             ct_transient_models=self._deserialize_ct_transient_models(
                 project.get("ct_transient_models", [])
             ),
@@ -522,6 +538,7 @@ class ProjectPersistenceService:
              temperature_instruments: TemperatureInstrumentInventory | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
              acquisition_profiles: Sequence[Mapping[str, Any]] = (),
+             sampling_filter_profiles: Sequence[Mapping[str, Any]] = (),
              ct_transient_models: Sequence[CTTransientModel] = (),
              ct_commissioning_evidence: Sequence[CTCommissioningEvidence] = (),
              protection_runtime_state: Sequence[Mapping[str, Any]] = (),
@@ -678,6 +695,14 @@ class ProjectPersistenceService:
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid acquisition profiles: {exc}") from exc
 
+        try:
+            sampling_filter_data = serialize_sampling_filter_profiles(sampling_filter_profiles)
+            self._validate_sampling_filter_profile_channels(
+                sampling_filter_data["bindings"], measurement_definitions
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid sampling-filter profiles: {exc}") from exc
+
         target = normalize_package_path(path)
         parent = target.parent
         parent.mkdir(parents=True, exist_ok=True)
@@ -755,6 +780,7 @@ class ProjectPersistenceService:
             "instrumentation_wiring": serialize_instrumentation_wiring(instrumentation_wiring),
             "temperature_instruments": serialize_temperature_instruments(temperature_instruments),
             "acquisition_profiles": acquisition_profile_data,
+            "sampling_filter_profiles": sampling_filter_data,
             "configuration_reviews": [item.to_dict() for item in configuration_reviews],
             "ct_transient_models": self._serialize_ct_transient_models(ct_transient_models),
             "ct_commissioning_evidence": [
@@ -1469,8 +1495,9 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles", "ct_transient_models",
-            "ct_commissioning_evidence", "protection_runtime_state", "control_fbd_layout",
+            "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
+            "ct_transient_models", "ct_commissioning_evidence", "protection_runtime_state",
+            "control_fbd_layout", "engineering_reports",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -1573,10 +1600,36 @@ class ProjectPersistenceService:
             deserialize_acquisition_profiles(acquisition_profiles)
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid canonical acquisition_profiles: {exc}") from exc
+        sampling_filter_profiles = project.get(
+            "sampling_filter_profiles", {"schema": 1, "bindings": []}
+        )
+        try:
+            deserialize_sampling_filter_profiles(sampling_filter_profiles)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical sampling_filter_profiles: {exc}") from exc
         study_cases = project.get("study_cases", [])
         if not isinstance(study_cases, list) or any(not isinstance(item, Mapping) for item in study_cases):
             raise ProjectPersistenceError("Canonical study_cases must be an array of objects.")
 
+
+    @staticmethod
+    def _validate_sampling_filter_profile_channels(
+        bindings: Sequence[Mapping[str, Any]],
+        measurement_definitions: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Reject sampling-filter bindings to channels outside this project."""
+        channel_ids = {
+            str(item.get("channel_id", item.get("id", ""))).strip()
+            for item in measurement_definitions
+        }
+        channel_ids.discard("")
+        for binding in bindings:
+            channel_id = binding["channel_id"]
+            if channel_id not in channel_ids:
+                raise ProjectPersistenceError(
+                    f"Sampling-filter profile '{binding['profile']['profile_id']}' references "
+                    f"missing MeasurementChannel '{channel_id}'."
+                )
 
     @staticmethod
     def _validate_acquisition_profile_channels(

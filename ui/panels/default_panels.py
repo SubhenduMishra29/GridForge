@@ -39,6 +39,7 @@ from .transformer_configuration_editor import TransformerConfigurationEditor
 from .ct_secondary_channel_editor import CTSecondaryChannelEditor
 from .ct_transient_model_editor import CTTransientModelEditor
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
+from .sampling_filter_profile_editor import SamplingFilterProfileEditor
 from .study_cases_panel import StudyCasesPanelWidget
 from ui.phase_domain.phase_domain_conductor_panel import PhaseDomainConductorPanel
 from ui.styling.presentation_style import resolve_style_tokens
@@ -519,6 +520,7 @@ class PropertiesPanelWidget(QWidget):
         self._ct_secondary_channel_editor = CTSecondaryChannelEditor(self)
         self._ct_transient_model_editor = CTTransientModelEditor(self)
         self._voltage_transformer_secondary_circuit_panel = VoltageTransformerSecondaryCircuitPanel(self)
+        self._sampling_filter_profile_editor = SamplingFilterProfileEditor(self)
         self._phase_domain_conductor_panel = PhaseDomainConductorPanel(self)
         self._application: Any | None = None
         self._parameter_controls: dict[str, QWidget] = {}
@@ -570,6 +572,7 @@ class PropertiesPanelWidget(QWidget):
         single_layout.addWidget(self._ct_secondary_channel_editor)
         single_layout.addWidget(self._ct_transient_model_editor)
         single_layout.addWidget(self._voltage_transformer_secondary_circuit_panel)
+        single_layout.addWidget(self._sampling_filter_profile_editor)
         single_layout.addWidget(self._phase_domain_conductor_panel)
         self._annotation_layout = QFormLayout()
         single_layout.addWidget(QLabel("SLD Data Annotations", self))
@@ -745,6 +748,7 @@ class PropertiesPanelWidget(QWidget):
         self._ct_transient_model_editor.bind_application(application)
         self._ct_secondary_channel_editor.set_target(self.logical_panel.target)
         self._voltage_transformer_secondary_circuit_panel.bind_application(application)
+        self._sampling_filter_profile_editor.bind_application(application)
         self._phase_domain_conductor_panel.bind_application(application)
         self._voltage_transformer_secondary_circuit_panel.set_target(self.logical_panel.target)
         self._creation_context = creation_context
@@ -2270,6 +2274,7 @@ class PropertiesPanelWidget(QWidget):
         self._scroll_area.show()
         self._action_footer.show()
         self.logical_panel.set_target(target)
+        self._sampling_filter_profile_editor.refresh()
         self._render_projection(target)
 
     def set_batch_targets(self, targets: tuple[ProjectionState, ...] | list[ProjectionState]) -> None:
@@ -3692,6 +3697,7 @@ __all__ = [
     "CTSecondaryChannelEditor",
     "CTTransientModelEditor",
     "VoltageTransformerSecondaryCircuitPanel",
+    "SamplingFilterProfileEditor",
     "ElementListPanelWidget",
     "MessagesPanelWidget",
     "StudyCasesPanelWidget",
