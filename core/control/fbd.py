@@ -14,6 +14,20 @@ from typing import Any, Mapping
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_IEC_DATA_TYPES = frozenset({
+    "BOOL", "BYTE", "WORD", "DWORD", "LWORD",
+    "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT",
+    "REAL", "LREAL", "TIME", "DATE", "TOD", "DT", "STRING", "WSTRING",
+})
+
+
+def _data_type(value: Any, field_name: str = "data_type") -> str:
+    result = _identity(value, field_name).upper()
+    if result not in _IEC_DATA_TYPES:
+        raise FBDModelError(
+            f"{field_name} must be a supported IEC 61131-3 data type."
+        )
+    return result
 
 
 class FBDModelError(ValueError):
@@ -70,7 +84,7 @@ class FBDVariable:
     def __post_init__(self) -> None:
         object.__setattr__(self, "variable_id", _identity(self.variable_id, "variable_id"))
         object.__setattr__(self, "name", _identifier(self.name, "variable name"))
-        object.__setattr__(self, "data_type", _identity(self.data_type, "data_type"))
+        object.__setattr__(self, "data_type", _data_type(self.data_type))
         scope = _identity(self.scope, "scope").lower()
         if scope not in {"global", "program", "page", "local"}:
             raise FBDModelError("scope must be global, program, page, or local.")
@@ -114,6 +128,9 @@ class FBDNode:
     parameters: Mapping[str, Any] = field(default_factory=dict)
     input_bindings: Mapping[str, str] = field(default_factory=dict)
     output_bindings: Mapping[str, str] = field(default_factory=dict)
+    input_ports: Mapping[str, str] = field(default_factory=dict)
+    output_ports: Mapping[str, str] = field(default_factory=dict)
+    definition_version: str = "1"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "node_id", _identity(self.node_id, "node_id"))
@@ -126,8 +143,23 @@ class FBDNode:
         outputs = {_identity(k, "output port"): _identity(v, "output variable_id") for k, v in self.output_bindings.items()}
         if set(inputs) & set(outputs):
             raise FBDModelError("A port cannot be both an input and output binding.")
+        input_ports = {
+            _identity(k, "input port"): _data_type(v, "input port data_type")
+            for k, v in self.input_ports.items()
+        }
+        output_ports = {
+            _identity(k, "output port"): _data_type(v, "output port data_type")
+            for k, v in self.output_ports.items()
+        }
+        if set(input_ports) & set(output_ports):
+            raise FBDModelError("A function-block port cannot be both input and output.")
+        if set(inputs) - set(input_ports) or set(outputs) - set(output_ports):
+            raise FBDModelError("Variable bindings must reference declared ports of the matching direction.")
         object.__setattr__(self, "input_bindings", MappingProxyType(inputs))
         object.__setattr__(self, "output_bindings", MappingProxyType(outputs))
+        object.__setattr__(self, "input_ports", MappingProxyType(input_ports))
+        object.__setattr__(self, "output_ports", MappingProxyType(output_ports))
+        object.__setattr__(self, "definition_version", _identity(self.definition_version, "definition_version"))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -135,6 +167,8 @@ class FBDNode:
             "instance_name": self.instance_name, "x": self.x, "y": self.y,
             "parameters": dict(self.parameters), "input_bindings": dict(self.input_bindings),
             "output_bindings": dict(self.output_bindings),
+            "input_ports": dict(self.input_ports), "output_ports": dict(self.output_ports),
+            "definition_version": self.definition_version,
         }
 
     @classmethod
@@ -144,7 +178,10 @@ class FBDNode:
             instance_name=str(data["instance_name"]), x=data.get("x", 0.0),
             y=data.get("y", 0.0), parameters=dict(data.get("parameters") or {}),
             input_bindings=dict(data.get("input_bindings") or {}),
-            output_bindings=dict(data.get("output_bindings") or {}))
+            output_bindings=dict(data.get("output_bindings") or {}),
+            input_ports=dict(data.get("input_ports") or {}),
+            output_ports=dict(data.get("output_ports") or {}),
+            definition_version=str(data.get("definition_version", "1")))
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,10 +240,37 @@ class FBDPage:
         identities = [(c.source_node_id, c.source_port, c.target_node_id, c.target_port) for c in connections]
         if len(identities) != len(set(identities)):
             raise FBDModelError("duplicate FBD signal connections are not allowed.")
+        driven_inputs = [(c.target_node_id, c.target_port) for c in connections]
+        if len(driven_inputs) != len(set(driven_inputs)):
+            raise FBDModelError("An FBD input port may have only one signal connection.")
         known = set(node_ids)
+        nodes_by_id = {item.node_id: item for item in nodes}
         for connection in connections:
             if connection.source_node_id not in known or connection.target_node_id not in known:
                 raise FBDModelError("FBD connections must reference nodes on the same page.")
+            source = nodes_by_id[connection.source_node_id]
+            target = nodes_by_id[connection.target_node_id]
+            if connection.source_port not in source.output_ports:
+                raise FBDModelError(
+                    f"Unknown source output port {source.node_id}.{connection.source_port}."
+                )
+            if connection.target_port not in target.input_ports:
+                raise FBDModelError(
+                    f"Unknown target input port {target.node_id}.{connection.target_port}."
+                )
+            source_type = source.output_ports[connection.source_port]
+            target_type = target.input_ports[connection.target_port]
+            if connection.data_type != source_type or connection.data_type != target_type:
+                raise FBDModelError(
+                    f"FBD connection {source.node_id}.{connection.source_port} -> "
+                    f"{target.node_id}.{connection.target_port} has incompatible types "
+                    f"({source_type} -> {target_type}; declared {connection.data_type})."
+                )
+            if connection.target_port in target.input_bindings:
+                raise FBDModelError(
+                    f"FBD input {target.node_id}.{connection.target_port} cannot be both "
+                    "wire-connected and variable-bound."
+                )
         object.__setattr__(self, "nodes", nodes)
         object.__setattr__(self, "connections", connections)
 
@@ -253,11 +317,24 @@ class FBDDocument:
         if len(scoped_names) != len(set(scoped_names)):
             raise FBDModelError("variable names must be unique within each scope.")
         known_variables = set(variable_ids)
+        variables_by_id = {item.variable_id: item for item in variables}
         for page in pages:
             for node in page.nodes:
                 references = (*node.input_bindings.values(), *node.output_bindings.values())
                 if any(reference not in known_variables for reference in references):
                     raise FBDModelError(f"FBD node {node.node_id!r} references an undeclared variable.")
+                for port, variable_id in node.input_bindings.items():
+                    if variables_by_id[variable_id].data_type != node.input_ports[port]:
+                        raise FBDModelError(
+                            f"Input binding {node.node_id}.{port} does not match variable "
+                            f"{variables_by_id[variable_id].name} type."
+                        )
+                for port, variable_id in node.output_bindings.items():
+                    if variables_by_id[variable_id].data_type != node.output_ports[port]:
+                        raise FBDModelError(
+                            f"Output binding {node.node_id}.{port} does not match variable "
+                            f"{variables_by_id[variable_id].name} type."
+                        )
         version = int(self.schema_version)
         if version < 1:
             raise FBDModelError("schema_version must be positive.")
