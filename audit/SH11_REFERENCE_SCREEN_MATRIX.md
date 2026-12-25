@@ -284,3 +284,17 @@ The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/
 The existing Control canvas already had dedicated presentation item subclasses for contacts, coils, gates, timers, latches and interlocks, but their shared paint implementation erased those distinctions by drawing a generic rectangle and raw type/identity text. The correction makes the item paint path honor the existing component-type distinction without creating a second symbol registry or moving engineering state into the UI.
 
 The reference pack's Control family (ordinals 1, 11, 14, 44, 49 and 57) still requires individual full-resolution comparison. This source correction does not establish parity for the entire Control editor, function-block authoring, variables panes, toolbar grouping or live interaction.
+
+## Control Inspector — information architecture correction (2026-12-25)
+
+| Surface | Source finding | Correction | Boundary / remaining acceptance |
+|---|---|---|---|
+| Control Inspector | `ControlInspector.__init__` placed component identity/configuration, logic outputs, action targets, action bindings, interlocks, engineering signal mappings and wiring provenance in one uninterrupted vertical layout. This produced a long, difficult-to-scan panel and made diagnostics compete with configuration for space. | Reorganized the existing controls into five scrollable engineering sections: **Component**, **Logic**, **Actions**, **Signals**, and **Diagnostics**. Existing widgets, callbacks, validation, read-model refresh and immutable Application command paths are retained. | Presentation/layout only. No new state authority, command behavior, signal contract or persistence path. Static source fetch-back only; Qt/GUI sizing, keyboard navigation and reference-image parity remain unverified. |
+
+### SH11-CONTROL-SRC-02 — Inspector sectioning
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK CONFIRMED; VISUAL ACCEPTANCE OPEN.
+
+The Inspector now groups component identity/configuration separately from logic outputs, equipment action bindings/interlocks, engineering signal mapping, and physical wiring provenance/navigation. Each section is independently scrollable to keep the panel usable at constrained workbench widths. The sectioning reuses existing controls and does not alter their event handlers or Application-facing operations.
+
+Reference ordinals 1, 11, 14, 44, 49 and 57 still require direct comparison against the original images. This correction does not claim full Control workspace parity.
