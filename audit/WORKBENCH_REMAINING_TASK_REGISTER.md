@@ -1747,3 +1747,9 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - **Source implemented:** Application owns one `RecoveryArtifactStore` configured against the exact same `~/.gridforge/recovery` directory used by CommandManager artifact persistence. Presentation consumers access it through `Application.recovery_artifact_store`.
 - Store construction is lazy; no filesystem mutation occurs during Application construction. Core/Application remain Qt-free.
 - **Still open:** presentation/workbench recovery-required flow integration, operator catalog/inspection/export/discard/retention surface, and process-restart/filesystem acceptance. Do not duplicate `recover_application_shell()` or add artifact replay.
+
+### SH-12 — Recovery artifact presentation integration (2026-12-25)
+- **Implemented:** Help → Recovery Artifact Evidence opens an operator dialog for catalog, inspection, export, confirmed discard and retention preview/cleanup.
+- The dialog is created lazily from the Application-owned store, which is also injected into PluginContext services. Cleanup is preview-first and the preview is recomputed before deletion; a changed catalog requires a fresh review.
+- Source contract regressions added but not run. No imports, compilation, CI/workflows, startup, runtime or GUI checks performed.
+- **Still open:** connect the manager to an explicit degraded-session/recovery-required state transition and complete the operator journey acceptance. The dialog is not a project recovery/replay mechanism.
