@@ -9,8 +9,8 @@ from uuid import uuid4
 
 from core.application.commands.control_commands import (
     AddFBDPage, ConnectFBDPorts, DisconnectFBDPorts, RemoveFBDNode,
-    RemoveFBDPage, RemoveFBDVariable, SetFBDDocument, UpsertFBDNode,
-    UpsertFBDVariable,
+    RemoveFBDPage, RemoveFBDVariable, SetFBDDocument, SetFBDNodePosition,
+    UpsertFBDNode, UpsertFBDVariable,
 )
 from core.control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
 from ui.core.qt import (
@@ -77,6 +77,7 @@ class FBDWorkspaceView(QWidget):
         self._disconnect = QPushButton("Disconnect Selected", self)
 
         self._canvas = FBDCanvas()
+        self._canvas.set_position_committed_handler(self._canvas_node_position_committed)
         self._view = QGraphicsView(self._canvas, self)
         self._view.setObjectName("FBDCanvasView")
         self._view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
@@ -711,6 +712,26 @@ class FBDWorkspaceView(QWidget):
         self._variables.resizeColumnsToContents()
         self._refresh_variable_owners()
         self._refresh_binding_choices()
+
+    def _canvas_node_position_committed(
+        self, node_id: str, x: float, y: float
+    ) -> None:
+        """Persist a completed canvas drag through the Application command boundary."""
+        read_model = self._read_model
+        page_id = self._canvas.page_id
+        document_id = getattr(read_model, "document_id", None)
+        if not document_id or not page_id:
+            self._status.setText("FBD node movement rejected: active document identity is unavailable.")
+            if read_model is not None and page_id:
+                self._canvas.project(read_model, page_id)
+            return
+        self._execute(SetFBDNodePosition(
+            document_id=str(document_id),
+            page_id=str(page_id),
+            node_id=str(node_id),
+            x=x,
+            y=y,
+        ))
 
     def _page_changed(self, index: int) -> None:
         if 0 <= index < len(self._pages):
