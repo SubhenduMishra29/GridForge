@@ -1809,3 +1809,12 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Added transactional inverses. Node deletion snapshots preserve component state, enabled state, execution order, placement, signal connections and dependencies for undo. Stale component-incarnation references fail closed. Duplicate signal connections and unchanged enable requests are no-ops without destructive undo entries.
 - Extended `read_control()`'s existing read model with FBD programs, nodes, ports/types, state, enabled state, configuration, coordinates, connections and dependencies. Added cross-Ladder/FBD component-ID and incarnation-UUID uniqueness validation.
 - **Remaining:** graph-program runtime evaluation/scheduling is not composed; `ControlEngine` still binds only the Ladder program engine. FBD canvas/Inspector, explicit project save/reopen engineer journey, command-history acceptance and tests remain open. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — Madhuri SH-11 source contributions reconciled (PRs #2011–#2014)
+- Integrated five production UI files from Madhuri's four focused Draft PRs after checking each source file against canonical #1696 baseline 1f9f1f922e08bb10728c3a147a92701a2138a0d3; target branch had no intervening edits in those paths.
+- Control: type-specific Ladder/FBD-capable presentation symbols and a five-tab scrollable Inspector (Component, Logic, Actions, Signals, Diagnostics). Existing read-model, port positions, state, commands and callbacks retained.
+- Protection: scrollable ANSI function settings; resizable TCC curve/sample evidence and coordination plot/evidence panes; scrollable CT/PT/CVT binding, inventory and commissioning editor with fixed status feedback.
+- No engineering calculation, measurement units, commissioning eligibility, persistence, command semantics or report authority changed. No new registry/state authority introduced.
+- Contribution PRs remain open/Draft; these commits are on the dedicated reconciliation feature branch, not #1696 or main.
+- Still open: Control FBD graph runtime composition, canvas/Inspector integration with graph-program read models, durable splitter preference acceptance, source-to-reference visual comparison, keyboard/screen-reader and GUI acceptance. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
