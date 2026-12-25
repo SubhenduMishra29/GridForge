@@ -420,3 +420,5 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Retained values are cleared on runtime configure/deactivate and reconciled against document identity and retained variable type/scope/owner contracts when the FBD document changes.
 
 **Still open:** project-package serialization, project/configuration provenance, load-time validation, post-activation restore, save/reopen, clone/fork invalidation, concurrent save/scan consistency, full RETAIN semantics and acceptance. This is in-memory scan-to-scan runtime support only; no durable persistence is claimed. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Follow-up correction: constant variables are excluded from RETAIN storage/restoration. The existing project activation rollback callback now snapshots and restores the prior active ControlEngine retained-value map after reconstructing the previous runtime; failed candidate activation therefore does not silently discard that in-memory state. Durable persistence remains open.
