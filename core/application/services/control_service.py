@@ -8,12 +8,12 @@ ControlConfiguration is replaced transactionally when the project changes.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Mapping
 
 from ...control.logic import LadderProgram
-from ...control.fbd import FBDDocument
+from ...control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
 from ...control.logic.contacts import NormallyClosedContact, NormallyOpenContact
 from ...control.logic.comparators import UndervoltageComparator
 from ...control.logic.coils import LogicCoil, LogicResetCoil, LogicSetCoil
@@ -609,6 +609,192 @@ class ControlApplicationService:
                       "changed": True,
                       "page_count": len(document.pages) if document else 0,
                       "variable_count": len(document.variables) if document else 0},
+        )
+
+    def _commit_fbd_edit(
+        self, transaction: Transaction, document: FBDDocument, *,
+        message: str, metadata: Mapping[str, Any],
+    ) -> ApplicationResult:
+        if document.program_id != self.program.program_id:
+            raise ValueError("FBD document program_id must match the active Control program.")
+        previous = self._configuration.fbd_document
+        if previous is None or previous.document_id != document.document_id:
+            raise ValueError("FBD document identity changed during an edit.")
+        if document == previous:
+            return ApplicationResult.success_result(
+                value=previous, message="FBD document is unchanged.",
+                metadata={**dict(metadata), "changed": False},
+            )
+        self._configuration.fbd_document = document
+        try:
+            self._configuration.validate()
+        except Exception:
+            self._configuration.fbd_document = previous
+            raise
+        transaction.record_undo(
+            lambda: setattr(self._configuration, "fbd_document", previous)
+        )
+        return ApplicationResult.success_result(
+            value=document, message=message,
+            metadata={**dict(metadata), "document_id": document.document_id,
+                      "changed": True},
+        )
+
+    def _require_fbd_document(self) -> FBDDocument:
+        document = self._configuration.fbd_document
+        if document is None:
+            raise ValueError("Create an FBD document before editing its pages or contents.")
+        return document
+
+    def add_fbd_page(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        page = FBDPage.from_dict(payload["page"])
+        updated = replace(document, pages=(*document.pages, page))
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD page '{page.name}' added.",
+            metadata={"operation": "add_page", "page_id": page.page_id},
+        )
+
+    def remove_fbd_page(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        page_id = str(payload["page_id"]).strip()
+        page = next((item for item in document.pages if item.page_id == page_id), None)
+        if page is None:
+            raise ValueError(f"Unknown FBD page '{page_id}'.")
+        updated = replace(document, pages=tuple(item for item in document.pages if item.page_id != page_id))
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD page '{page.name}' removed.",
+            metadata={"operation": "remove_page", "page_id": page_id},
+        )
+
+    def upsert_fbd_node(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        page_id = str(payload["page_id"]).strip()
+        node = FBDNode.from_dict(payload["node"])
+        page = next((item for item in document.pages if item.page_id == page_id), None)
+        if page is None:
+            raise ValueError(f"Unknown FBD page '{page_id}'.")
+        previous = next((item for item in page.nodes if item.node_id == node.node_id), None)
+        nodes = tuple(node if item.node_id == node.node_id else item for item in page.nodes)
+        if previous is None:
+            nodes = (*nodes, node)
+        updated_page = replace(page, nodes=nodes)
+        updated = replace(document, pages=tuple(
+            updated_page if item.page_id == page_id else item for item in document.pages
+        ))
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD node '{node.instance_name}' saved.",
+            metadata={"operation": "upsert_node", "page_id": page_id, "node_id": node.node_id},
+        )
+
+    def remove_fbd_node(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        page_id, node_id = str(payload["page_id"]).strip(), str(payload["node_id"]).strip()
+        page = next((item for item in document.pages if item.page_id == page_id), None)
+        if page is None:
+            raise ValueError(f"Unknown FBD page '{page_id}'.")
+        node = next((item for item in page.nodes if item.node_id == node_id), None)
+        if node is None:
+            raise ValueError(f"Unknown FBD node '{node_id}'.")
+        updated_page = replace(
+            page,
+            nodes=tuple(item for item in page.nodes if item.node_id != node_id),
+            connections=tuple(
+                item for item in page.connections
+                if item.source_node_id != node_id and item.target_node_id != node_id
+            ),
+        )
+        updated = replace(document, pages=tuple(
+            updated_page if item.page_id == page_id else item for item in document.pages
+        ))
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD node '{node.instance_name}' removed.",
+            metadata={"operation": "remove_node", "page_id": page_id, "node_id": node_id},
+        )
+
+    def connect_fbd_ports(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        page_id = str(payload["page_id"]).strip()
+        connection = FBDConnection.from_dict(payload["connection"])
+        page = next((item for item in document.pages if item.page_id == page_id), None)
+        if page is None:
+            raise ValueError(f"Unknown FBD page '{page_id}'.")
+        updated_page = replace(page, connections=(*page.connections, connection))
+        updated = replace(document, pages=tuple(
+            updated_page if item.page_id == page_id else item for item in document.pages
+        ))
+        return self._commit_fbd_edit(
+            transaction, updated, message="FBD signal connection created.",
+            metadata={"operation": "connect_ports", "page_id": page_id,
+                      "source_node_id": connection.source_node_id,
+                      "target_node_id": connection.target_node_id},
+        )
+
+    def disconnect_fbd_ports(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        page_id = str(payload["page_id"]).strip()
+        identity = (
+            str(payload["source_node_id"]).strip(), str(payload["source_port"]).strip(),
+            str(payload["target_node_id"]).strip(), str(payload["target_port"]).strip(),
+        )
+        page = next((item for item in document.pages if item.page_id == page_id), None)
+        if page is None:
+            raise ValueError(f"Unknown FBD page '{page_id}'.")
+        connection = next((
+            item for item in page.connections
+            if (item.source_node_id, item.source_port, item.target_node_id, item.target_port) == identity
+        ), None)
+        if connection is None:
+            raise ValueError("FBD signal connection does not exist.")
+        updated_page = replace(page, connections=tuple(item for item in page.connections if item != connection))
+        updated = replace(document, pages=tuple(
+            updated_page if item.page_id == page_id else item for item in document.pages
+        ))
+        return self._commit_fbd_edit(
+            transaction, updated, message="FBD signal connection removed.",
+            metadata={"operation": "disconnect_ports", "page_id": page_id,
+                      "source_node_id": connection.source_node_id,
+                      "target_node_id": connection.target_node_id},
+        )
+
+    def upsert_fbd_variable(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        variable = FBDVariable.from_dict(payload["variable"])
+        variables = tuple(
+            variable if item.variable_id == variable.variable_id else item
+            for item in document.variables
+        )
+        if not any(item.variable_id == variable.variable_id for item in document.variables):
+            variables = (*variables, variable)
+        updated = replace(document, variables=variables)
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD variable '{variable.name}' saved.",
+            metadata={"operation": "upsert_variable", "variable_id": variable.variable_id},
+        )
+
+    def remove_fbd_variable(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        document = self._require_fbd_document()
+        variable_id = str(payload["variable_id"]).strip()
+        variable = next((item for item in document.variables if item.variable_id == variable_id), None)
+        if variable is None:
+            raise ValueError(f"Unknown FBD variable '{variable_id}'.")
+        references = tuple(
+            f"{node.instance_name}.{port}"
+            for page in document.pages for node in page.nodes
+            for port, value in (*node.input_bindings.items(), *node.output_bindings.items())
+            if value == variable_id
+        )
+        if references:
+            raise ValueError(
+                f"Cannot remove FBD variable '{variable.name}'; it is still bound to "
+                + ", ".join(references) + "."
+            )
+        updated = replace(document, variables=tuple(
+            item for item in document.variables if item.variable_id != variable_id
+        ))
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD variable '{variable.name}' removed.",
+            metadata={"operation": "remove_variable", "variable_id": variable_id},
         )
 
     def read(self) -> ControlProgramReadModel:
