@@ -496,6 +496,18 @@ class MeasurementChannelService:
             raise TypeError("sample-published handler must be callable or None.")
         self._sample_published_handler = handler
 
+    def unbind_sample_published_handler(
+        self,
+        handler: Callable[[str, float, float, str], Any],
+    ) -> bool:
+        """Release this owner's callback without removing a replacement binding."""
+        if not callable(handler):
+            raise TypeError("sample-published handler must be callable.")
+        if self._sample_published_handler != handler:
+            return False
+        self._sample_published_handler = None
+        return True
+
     def bind_execution_lock(self, execution_lock: Any) -> None:
         """Use the Application command lock so publication cannot race breaker authorization."""
         if not callable(getattr(execution_lock, "__enter__", None)) or not callable(getattr(execution_lock, "__exit__", None)):
