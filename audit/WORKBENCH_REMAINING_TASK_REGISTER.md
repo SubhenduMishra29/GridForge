@@ -1922,8 +1922,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add detached three-way snapshot comparison with identity-aware Core/SLD collections and explicit BASELINE/INCOMING conflict resolution; no numeric blending or positional merge of unknown arrays.
 - [x] Add unique common-ancestor DAG resolution and detached canonical/Core candidate validation.
 - [x] Add Application/Lifecycle preview and guarded two-parent activation APIs; reject unsaved active project/workspace state and mark successful in-memory merge dirty until saved.
-- [ ] Import an incoming package's complete revision DAG and attach it without identity collisions; then preview cross-package branch tips.
-- [ ] Add revision selector, conflict sandbox, explicit decision UI and side-by-side detached SLD comparison/highlighting.
+- [ ] Add guided branch creation and import an incoming package's complete revision DAG with identity/collision validation; then preview cross-package branch tips.
+- [x] Add File-menu revision selector, conflict sandbox, explicit Baseline/Incoming decision UI and side-by-side detached read-only SLD comparison/highlighting (source integration only; interactive acceptance deferred).
 - [ ] Complete save/close/reopen and interrupted-save acceptance for merge ancestry, plus merge-specific undo/redo, archive compaction/retention and cross-process atomic compare-and-swap.
 
 **Boundary:** the core source APIs and package-history persistence are integrated in this tranche; UI and cross-package incoming-history import are not. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
