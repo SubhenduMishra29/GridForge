@@ -309,3 +309,12 @@ This is a read-only diagnostic/presentation correction. It does not repair, rewr
 The selected-binding evidence detail now performs a read-only structural inspection of schema-v2 commissioning fields before describing them as structurally valid. It checks required non-empty identities/revision, finite positive primary and secondary ratings and ratio, ratio consistency, CT=A/A or PT/CVT=V/V canonical unit fields, instrument-family-compatible polarity, supported phase/sequence, and mapping shape for record metadata and optional entry-display-unit metadata. Each detected issue is displayed explicitly and the record is labeled INVALID rather than commissioned. Structurally valid records are still described only as read-only persisted evidence; this display does not establish live binding/channel qualification.
 
 No persisted value is modified, normalized, inferred, repaired or converted. Schema-v1 remains LEGACY-UNQUALIFIED. No commissioning eligibility, engineering validation, protection execution, Application command or persistence semantics changed. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
+
+
+## SH11-PROTECTION-SRC-11 — Inventory commissioning status contract parity (2026-12-25)
+
+**Status:** SOURCE UPDATED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The persisted Protection Measurement Bindings inventory now uses the canonical `ProtectionInstrumentCommissioning.from_dict` contract when classifying schema-v2 records. A schema-v2 version marker alone no longer produces a misleading `COMMISSIONED` label: the inventory reports `SCHEMA-V2-STRUCTURALLY-VALID` only when the immutable record contract accepts all required fields, canonical CT A/A or PT/CVT V/V units, finite positive ratings and ratio consistency, compatible polarity/phase, and metadata shape. Contract rejection is shown as `INVALID`; schema-v1 remains `LEGACY-UNQUALIFIED`; absent evidence remains `NOT COMMISSIONED`.
+
+This remains a structural persisted-evidence classification, not proof that the live binding and MeasurementChannel currently agree. The selected evidence detail continues to show its separate warning that live binding/channel qualification is not established by this display. No persistence, evidence, commissioning, conversion, validation, execution or Application command semantics changed. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
