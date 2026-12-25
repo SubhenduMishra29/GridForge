@@ -1722,3 +1722,14 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+## SH-11 — 57-entry reference-to-source matrix and source reconciliation (2026-12-25)
+
+- [x] Preserve the complete archive numbering: 57 image entries, 54 unique payloads and exact duplicate pairs 29/30, 35/36 and 51/52.
+- [x] Add an individual row for every ordinal to `audit/SH11_REFERENCE_SCREEN_MATRIX.md`, recording intended workspace, visible components/layout, controls/interactions, GridForge source owners and source disposition.
+- [x] Correct earlier reference-family mistakes: #22 hybrid network/study/control; #31 transient result analysis; #10 Merge & Sync; #39 User Manager; #37/#40/#41/#50 electrical CAD/control schematics; #56 Short-Circuit report.
+- [x] Compare all 57 references against the reviewed source surfaces for SLD, Control, Protection, Studies/Results, Reports, Library, project lifecycle and supporting administration.
+- [x] Reconcile the existing source corrections and StyleTokens migration; no further non-zero literal geometry setter was found in the reviewed active composition surfaces. Intentional zero-margin roots remain unchanged.
+- **Status:** source mapping and static comparison complete for this pass; SH-11 remains **PARTIAL**. The matrix distinguishes source-present, partial and not-present capabilities. Dedicated FBD, general multi-page E-CAD, 3D cabinet design, user/role administration, merge/synchronization, IED logical-node mapping and polar transient analysis remain explicit product gaps rather than being presented as implemented.
+- **Acceptance deferred:** PR #1696 is still open/Draft. No app launch, GUI screenshot, tests, imports, compilation, lint, CI/workflows, startup/runtime or numerical checks were run. Rendered comparison and interactive acceptance require a merged/authorized build.
