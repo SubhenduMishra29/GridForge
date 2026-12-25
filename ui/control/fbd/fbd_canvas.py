@@ -1,19 +1,52 @@
-"""Passive graphical projection for Function Block Diagram documents."""
+"""Interactive FBD canvas projection; committed movement is delegated to Application."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from ui.canvas.grid_scene import GridScene
 from ui.core.qt import (
-    QGraphicsEllipseItem, QGraphicsLineItem, QGraphicsRectItem,
+    QGraphicsEllipseItem, QGraphicsItem, QGraphicsLineItem, QGraphicsRectItem,
     QGraphicsTextItem, QRectF,
 )
 from ui.styling.presentation_style import VisualState, visual_brush, visual_font, visual_pen
 
 
+class _FBDNodeBody(QGraphicsRectItem):
+    """Movable visual group root; release reports intent, never mutates a model."""
+
+    def __init__(self, node_id: str, x: float, y: float, width: float, height: float,
+                 position_committed: Callable[[str, float, float], None] | None) -> None:
+        super().__init__(QRectF(0.0, 0.0, width, height))
+        self._node_id = node_id
+        self._position_committed = position_committed
+        self._drag_start_position: tuple[float, float] | None = None
+        self.setPos(x, y)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+
+    def mousePressEvent(self, event: Any) -> None:
+        position = self.pos()
+        self._drag_start_position = (float(position.x()), float(position.y()))
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event: Any) -> None:
+        super().mouseReleaseEvent(event)
+        position = self.pos()
+        current = (float(position.x()), float(position.y()))
+        previous = self._drag_start_position
+        self._drag_start_position = None
+        if (
+            self._position_committed is not None
+            and previous is not None
+            and current != previous
+        ):
+            self._position_committed(self._node_id, current[0], current[1])
+
+
 class FBDCanvas(GridScene):
-    """Render an Application FBD read model without owning engineering state."""
+    """Render an Application FBD read model and emit command-bound drag intents."""
 
     NODE_WIDTH = 190.0
     NODE_MIN_HEIGHT = 88.0
@@ -23,6 +56,7 @@ class FBDCanvas(GridScene):
         super().__init__(parent)
         self._read_model = None
         self._page_id: str | None = None
+        self._position_committed: Callable[[str, float, float], None] | None = None
 
     @property
     def read_model(self):
@@ -31,6 +65,14 @@ class FBDCanvas(GridScene):
     @property
     def page_id(self) -> str | None:
         return self._page_id
+
+    def set_position_committed_handler(
+        self, handler: Callable[[str, float, float], None] | None
+    ) -> None:
+        """Install the workspace callback that converts drag completion to a command."""
+        if handler is not None and not callable(handler):
+            raise TypeError("position handler must be callable or None.")
+        self._position_committed = handler
 
     def project(self, read_model: Any, page_id: str | None = None) -> None:
         """Replace the scene from one immutable FBD document projection."""
@@ -51,7 +93,6 @@ class FBDCanvas(GridScene):
             return
         self._page_id = selected.page_id
 
-        nodes = {node.node_id: node for node in selected.nodes}
         port_positions: dict[tuple[str, str, str], tuple[float, float]] = {}
         max_x = 900.0
         max_y = 620.0
@@ -65,7 +106,10 @@ class FBDCanvas(GridScene):
             max_x = max(max_x, x + self.NODE_WIDTH + 100.0)
             max_y = max(max_y, y + height + 100.0)
 
-            body = QGraphicsRectItem(QRectF(x, y, self.NODE_WIDTH, height))
+            body = _FBDNodeBody(
+                node.node_id, x, y, self.NODE_WIDTH, height,
+                self._position_committed,
+            )
             body.setPen(visual_pen("control", VisualState.NORMAL, width=1.8))
             body.setBrush(visual_brush("control", VisualState.NORMAL))
             body.setZValue(1.0)
@@ -79,40 +123,39 @@ class FBDCanvas(GridScene):
                 else ""
             )
             heading = QGraphicsTextItem(
-                f"{node.instance_name}  [{node.function_block_type}]{version_marker}"
+                f"{node.instance_name}  [{node.function_block_type}]{version_marker}", body
             )
             heading.setFont(visual_font("engineering"))
-            heading.setPos(x + 9.0, y + 6.0)
+            heading.setPos(9.0, 6.0)
             heading.setZValue(2.0)
-            self.addItem(heading)
 
             for index, (port_name, data_type) in enumerate(node.input_ports.items()):
-                py = y + 48.0 + index * self.PORT_ROW_HEIGHT
-                marker = QGraphicsEllipseItem(x - 5.0, py - 4.0, 9.0, 9.0)
+                py = 48.0 + index * self.PORT_ROW_HEIGHT
+                marker = QGraphicsEllipseItem(-5.0, py - 4.0, 9.0, 9.0, body)
                 marker.setPen(visual_pen("control", VisualState.NORMAL, width=1.2))
                 marker.setBrush(visual_brush("control", VisualState.NORMAL))
                 marker.setZValue(3.0)
-                self.addItem(marker)
-                label = QGraphicsTextItem(f"{port_name} : {data_type}")
+                label = QGraphicsTextItem(f"{port_name} : {data_type}", body)
                 label.setFont(visual_font("engineering"))
-                label.setPos(x + 7.0, py - 10.0)
+                label.setPos(7.0, py - 10.0)
                 label.setZValue(2.0)
-                self.addItem(label)
-                port_positions[(node.node_id, "input", port_name)] = (x, py)
+                port_positions[(node.node_id, "input", port_name)] = (x, y + py)
 
             for index, (port_name, data_type) in enumerate(node.output_ports.items()):
-                py = y + 48.0 + index * self.PORT_ROW_HEIGHT
-                marker = QGraphicsEllipseItem(x + self.NODE_WIDTH - 4.0, py - 4.0, 9.0, 9.0)
+                py = 48.0 + index * self.PORT_ROW_HEIGHT
+                marker = QGraphicsEllipseItem(
+                    self.NODE_WIDTH - 4.0, py - 4.0, 9.0, 9.0, body
+                )
                 marker.setPen(visual_pen("control", VisualState.NORMAL, width=1.2))
                 marker.setBrush(visual_brush("control", VisualState.NORMAL))
                 marker.setZValue(3.0)
-                self.addItem(marker)
-                label = QGraphicsTextItem(f"{port_name} : {data_type}")
+                label = QGraphicsTextItem(f"{port_name} : {data_type}", body)
                 label.setFont(visual_font("engineering"))
-                label.setPos(x + self.NODE_WIDTH - 7.0 - 88.0, py - 10.0)
+                label.setPos(self.NODE_WIDTH - 7.0 - 88.0, py - 10.0)
                 label.setZValue(2.0)
-                self.addItem(label)
-                port_positions[(node.node_id, "output", port_name)] = (x + self.NODE_WIDTH, py)
+                port_positions[(node.node_id, "output", port_name)] = (
+                    x + self.NODE_WIDTH, y + py
+                )
 
         for connection in selected.connections:
             source = port_positions.get(
