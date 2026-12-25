@@ -76,7 +76,8 @@ def deserialize_sampling_filter_profiles(data: Mapping[str, Any] | None) -> dict
         data = {"schema": SAMPLING_FILTER_PROFILE_SCHEMA_VERSION, "bindings": []}
     if not isinstance(data, Mapping) or set(data) != {"schema", "bindings"}:
         raise SamplingFilterProfileSerializationError("Sampling-filter inventory has non-canonical fields.")
-    if isinstance(data.get("schema"), bool) or data.get("schema") != SAMPLING_FILTER_PROFILE_SCHEMA_VERSION:
+    schema = data.get("schema")
+    if isinstance(schema, bool) or not isinstance(schema, int) or schema != SAMPLING_FILTER_PROFILE_SCHEMA_VERSION:
         raise SamplingFilterProfileSerializationError("Unsupported sampling-filter inventory schema.")
     bindings = data.get("bindings")
     if not isinstance(bindings, list):
