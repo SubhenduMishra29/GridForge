@@ -16409,3 +16409,34 @@ Remaining:
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical
   checks were run. Source fetch-back and inspection only.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD project package persistence path
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Reconciliation:
+- Confirmed the existing ProjectPersistenceService writes
+  ControlConfiguration.to_dict() under the canonical project "control"
+  payload and restores it through ControlConfiguration.from_dict().
+- The optional FBD document field is backward-compatible with older Control
+  payloads; the FBD document maintains its own schema_version=1 contract.
+- Project activation configures the existing ControlEngine from the loaded
+  configuration, compiling the FBD graph into the canonical LogicEngine.
+- Generated FBD runtime components/connections are not serialized as Ladder
+  components/connections; the FBD document remains the single persistence
+  source of truth.
+
+Files inspected:
+- core/persistence/project_persistence.py
+- core/application/bootstrap.py
+- core/control/configuration.py
+- core/control/engine.py
+
+Remaining:
+- Authorized save/reopen round-trip acceptance, retained-value lifecycle,
+  and function-block runtime-state persistence/provenance.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run; source fetch-back and inspection only.
+======================================================================
