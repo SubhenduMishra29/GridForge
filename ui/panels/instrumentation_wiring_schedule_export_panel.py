@@ -120,6 +120,10 @@ class InstrumentationWiringScheduleExportPanel(QGroupBox):
         self._application = application
         self._export_button.setEnabled(True)
 
+    def unbind_application(self) -> None:
+        self._application = None
+        self._export_button.setEnabled(False)
+
     def _export(self) -> None:
         application = self._application
         if application is None:
