@@ -24111,3 +24111,10 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - PR #2013: named, non-collapsible vertical splitters for TCC curve/sample evidence and Protection coordination plot/evidence panels.
 - PR #2014: accessible scroll viewport for explicit CT/PT/CVT measurement binding, persisted binding inventory and commissioning fields; project/commissioning status remains fixed outside.
 - Selective source integration only. The four contribution PRs remain open/Draft; no PR merge, issue closure or #1696 modification. Source-level fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 visual/reference acceptance remains open.
+
+
+2026-12-25 — Madhuri SH-11 PR #2015 selectively reconciled: Protection commissioning provenance visibility
+- Integrated read-only commissioning provenance into persisted CT/PT/CVT binding inventory rows and item tooltips in ui/protection/protection_measurement_binding_editor.py.
+- Corrected the incoming PR implementation before integration: the first patch classified any mapping with schema_version=2 as COMMISSIONED even if required fields were malformed. The reconciled code now reconstructs through canonical ProtectionInstrumentCommissioning.from_dict(), so schema-v1/v2 model validation is authoritative and malformed record fields fail closed as INVALID.
+- Schema-v1 remains LEGACY-UNQUALIFIED with no assigned rating-unit basis. Valid schema-v2 displays validated primary/secondary ratings and canonical units, polarity, phase/sequence, revision and commissioning record identity. Missing record is NOT COMMISSIONED. Projection is read-only; no evidence qualification, unit inference, record mutation or command behavior changed.
+- PR #2015 remains open/Draft. Source-only fetch-back; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
