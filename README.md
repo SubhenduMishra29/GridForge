@@ -255,6 +255,8 @@ The Application command boundary validates and resolves handlers, opens the tran
 
 Load/reopen restores canonical equipment and terminals, connectivity, derived topology, SLD document collection and supported measurement/protection/control/dynamic configuration before UI projections are rebuilt. Runtime widgets, QGraphicsItems, selections and tool instances are never persisted as engineering truth.
 
+Project revision history is stored as an optional, self-contained DAG inside `project.json`, not in `manifest.json`. Each revision records project identity, SHA-256 snapshot integrity and explicit parent IDs. A merge preview compares two archived branch tips against a uniquely resolved common ancestor; conflicts require explicit Baseline or Incoming selection. Candidate validation reconstructs detached Core state before Application-owned transactional activation. A merge remains dirty/in-memory until the normal project save persists its two-parent revision. Cross-package history import and the merge UI remain separate integration work.
+
 **Open integration finding:** the previous source audit identified a measurement-definition activation gap: definitions are serialized and returned by the loader, but the bootstrap path did not visibly apply `loaded.measurement_definitions` to `MeasurementChannelService`. This remains an open source-trace item until current activation code proves otherwise. Likewise, GF-PROT-042 remains open until the production trigger/timestamp contract and persisted typed function-to-target mapping are demonstrated.
 
 ### SLD authoring lifecycle
