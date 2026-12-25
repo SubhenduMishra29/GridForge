@@ -5161,6 +5161,7 @@ class Application:
             return self.project_lifecycle.preview_merge_heads(baseline_revision_id, incoming_revision_id)
 
     def activate_project_merge(self, validated_candidate: Any) -> ProjectContext:
+        self._ensure_active()
         from .project_merge_validation import ValidatedProjectMergeCandidate
         if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
             raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
