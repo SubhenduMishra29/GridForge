@@ -16,6 +16,7 @@ from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_preparation import ShortCircuitPreparation
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.transient_network import PreparedTransientStability
+from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
 from core.network.electrical_boundary import conduction_state
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
 from core.solver.power_flow.result import PowerFlowResult
@@ -202,13 +203,19 @@ class StudyPreparationService:
         # contain engineering configuration only; they cannot introduce an
         # alternate electrical attachment.
         canonical_buses = set(self.topology.bus_ids)
-        attachments = {
-            (record.equipment_id, record.terminal_role): record.bus_id
-            for record in self.topology.equipment_bus_attachments
-        }
+        attachment_records: dict[tuple[str, str], list[Any]] = {}
         attachments_by_equipment: dict[str, list[Any]] = {}
         for record in self.topology.equipment_bus_attachments:
+            attachment_records.setdefault(
+                (record.equipment_id, record.terminal_role), []
+            ).append(record)
             attachments_by_equipment.setdefault(record.equipment_id, []).append(record)
+        attachments = {
+            key: records[0].bus_id
+            for key, records in attachment_records.items()
+            if len(records) == 1
+        }
+        component_terminal_bindings: list[DynamicComponentTerminalBinding] = []
         machine_connection_paths: dict[str, tuple[str, ...]] = {}
         machine_rotor_policies: dict[str, str] = {}
         machine_base_mva: dict[str, float] = {}
@@ -270,7 +277,13 @@ class StudyPreparationService:
                     f"Dynamic machine '{machine_id}' references unknown Bus '{bus_id}' "
                     "in the canonical TopologySnapshot."
                 )
-            attached_bus_id = attachments.get((machine_id, "terminal"))
+            matching_attachments = attachment_records.get((machine_id, "terminal"), ())
+            if len(matching_attachments) != 1:
+                raise ValueError(
+                    f"Dynamic machine '{machine_id}' must have exactly one canonical "
+                    f"terminal Bus attachment; found {len(matching_attachments)}."
+                )
+            attached_bus_id = matching_attachments[0].bus_id
             if attached_bus_id is None:
                 raise ValueError(
                     f"Dynamic machine '{machine_id}' has no canonical terminal attachment "
@@ -281,6 +294,40 @@ class StudyPreparationService:
                     f"Dynamic machine '{machine_id}' bus '{bus_id}' does not match "
                     f"canonical topology attachment '{attached_bus_id}'."
                 )
+            try:
+                equipment = registry.get_by_identity(machine_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Dynamic component '{machine_id}' is missing from the detached Network registry."
+                ) from exc
+            if str(getattr(equipment, "id", "")) != machine_id:
+                raise ValueError(
+                    f"Dynamic component '{machine_id}' did not resolve to its exact canonical equipment identity."
+                )
+            terminals = tuple(getattr(equipment, "terminals", ()))
+            resolved_terminals = tuple(
+                terminal for terminal in terminals
+                if getattr(terminal, "role", None) == "terminal"
+                and getattr(terminal, "owner", None) is equipment
+            )
+            if len(resolved_terminals) != 1:
+                raise ValueError(
+                    f"Dynamic component '{machine_id}' must expose exactly one canonical "
+                    f"owned 'terminal' Terminal; found {len(resolved_terminals)}."
+                )
+            attachment = matching_attachments[0]
+            component_terminal_bindings.append(
+                DynamicComponentTerminalBinding(
+                    component_id=machine_id,
+                    equipment_id=machine_id,
+                    equipment_type=attachment.equipment_type,
+                    terminal_role=resolved_terminals[0].role,
+                    bus_id=attached_bus_id,
+                    project_id=self._execution_context.project_id,
+                    activation_generation=self._execution_context.activation_generation,
+                    topology_revision=self.topology.topology_revision,
+                )
+            )
             if not association.connection_path:
                 raise ValueError(
                     f"Dynamic machine '{machine_id}' on Bus '{bus_id}' has no persisted "
@@ -365,6 +412,7 @@ class StudyPreparationService:
             machine_connection_paths=machine_connection_paths,
             machine_rotor_policies=machine_rotor_policies,
             machine_base_mva=machine_base_mva,
+            component_terminal_bindings=tuple(component_terminal_bindings),
             switch_states=switch_states,
             switch_available_states=switch_available_states,
             switch_connections=switch_connections,
