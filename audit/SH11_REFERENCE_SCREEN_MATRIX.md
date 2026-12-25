@@ -269,3 +269,14 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## SH11-PROTECTION-SRC-04 — commissioning provenance visibility (2026-12-25)
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+Expanded each persisted CT/PT/CVT measurement-binding inventory entry to expose the associated commissioning evidence rather than showing only a COMMMISSIONED / LEGACY-UNQUALIFIED label. Schema-v2 entries now display the stored primary and secondary ratings with their stored canonical units, polarity convention, phase/sequence, commissioning revision and commissioning-record identity. Schema-v1 entries explicitly state that their original evidence remains LEGACY-UNQUALIFIED and that no rating-unit basis is assigned. Malformed schema metadata is visibly marked INVALID; absent evidence is identified as not commissioned. The same provenance summary is available in the inventory item's tooltip.
+
+This is a read-only projection of the existing persisted binding metadata. It does not qualify legacy evidence, infer units, modify commissioning records, change CT A/A or PT/CVT V/V canonical storage, alter explicit display conversion, or change binding/commissioning validation and Application command routing.
+
+SH-11 acceptance remains open pending rendered comparison against the supplied Protection reference screens and authorized GUI inspection.
