@@ -143,6 +143,13 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._ratio.setValidator(QDoubleValidator(0.000000001, 1.0e15, 9, self))
         self._ratio.setPlaceholderText("Enter the physical instrument ratio explicitly")
         self._ratio_reference = QLabel("Select a CT/PT/CVT to inspect its authoritative model ratio.", self)
+        self._input_channel_identity = QLabel(
+            "Configured RelayInput channel identity will appear after selecting a Protection element and input.",
+            self,
+        )
+        self._input_channel_identity.setObjectName("ProtectionBindingChannelIdentity")
+        self._input_channel_identity.setWordWrap(True)
+        self._input_channel_identity.setAccessibleName("Configured RelayInput channel identity and validation")
         self._status = QLabel("", self)
         self._status.setWordWrap(True)
         self._status.setAccessibleName("Protection measurement binding status")
@@ -267,12 +274,23 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         form.addRow("Result quantity key", self._result_quantity)
         form.addRow("Instrument ratio", self._ratio)
         form.addRow("Model ratio reference", self._ratio_reference)
+        form.addRow("Channel identity / validation", self._input_channel_identity)
         layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(self._create)
-        layout.addWidget(QLabel("Persisted physical measurement bindings", self))
-        layout.addWidget(self._existing_bindings)
-        layout.addWidget(self._commissioning_evidence)
+        self._editor_scroll = QScrollArea(self)
+        self._editor_scroll.setObjectName("ProtectionMeasurementBindingScroll")
+        self._editor_scroll.setAccessibleName("Protection measurement binding and commissioning workflow")
+        self._editor_scroll.setAccessibleDescription(
+            "Scroll through explicit RelayInput binding, persisted binding inventory "
+            "and CT PT CVT commissioning fields. Project and command status remain visible."
+        )
+        self._editor_scroll.setWidgetResizable(True)
+        self._editor_content = QWidget(self._editor_scroll)
+        editor_layout = QVBoxLayout(self._editor_content)
+        editor_layout.addLayout(form)
+        editor_layout.addWidget(self._create)
+        editor_layout.addWidget(QLabel("Persisted physical measurement bindings", self._editor_content))
+        editor_layout.addWidget(self._existing_bindings)
+        editor_layout.addWidget(self._commissioning_evidence)
         commissioning_form = QFormLayout()
         commissioning_form.addRow("Primary rating", self._commission_primary)
         commissioning_form.addRow("Primary display unit", self._commission_primary_unit)
@@ -281,8 +299,10 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         commissioning_form.addRow("Polarity convention", self._commission_polarity)
         commissioning_form.addRow("Commissioning revision", self._commission_revision)
         commissioning_form.addRow("Binding ratio", self._commission_ratio)
-        layout.addLayout(commissioning_form)
-        layout.addWidget(self._commission)
+        editor_layout.addLayout(commissioning_form)
+        editor_layout.addWidget(self._commission)
+        self._editor_scroll.setWidget(self._editor_content)
+        layout.addWidget(self._editor_scroll, 1)
         layout.addWidget(self._commission_status)
         layout.addWidget(self._status)
 
@@ -539,24 +559,50 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._add_placeholder(self._channel)
             self._add_placeholder(self._instrument)
             self._add_placeholder(self._phase)
+            self._input_channel_identity.setText(
+                "Select a RelayInput to inspect its configured channel and physical source identity."
+            )
             element_id = self._element.currentData()
             configuration = self._functions.get(str(element_id)) if element_id else None
             if configuration is None:
                 return
+            rejected: list[str] = []
             for input_name, channel_id in sorted(configuration.input_channel_ids.items()):
                 channel = self._channels.get(str(channel_id))
-                instrument = self._instruments.get(str(getattr(channel, "source_id", ""))) if channel else None
-                if (
-                    channel is None
-                    or instrument is None
-                    or str(channel.signal_type).strip().lower() != (
-                        "current" if self._instrument_kind(instrument) == "CT" else "voltage"
-                    )
-                ):
+                if channel is None:
+                    rejected.append(f"{input_name}: configured channel {channel_id} is missing")
                     continue
-                self._relay_input.addItem(str(input_name), (str(input_name), str(channel_id)))
+                instrument_id = str(getattr(channel, "source_id", "") or "")
+                instrument = self._instruments.get(instrument_id)
+                if instrument is None:
+                    rejected.append(
+                        f"{input_name}: channel {channel_id} source {instrument_id or 'unset'} "
+                        "is not a physical CT/PT/CVT in this project"
+                    )
+                    continue
+                instrument_kind = self._instrument_kind(instrument)
+                expected_signal = "current" if instrument_kind == "CT" else "voltage"
+                actual_signal = str(getattr(channel, "signal_type", "")).strip().lower()
+                if actual_signal != expected_signal:
+                    rejected.append(
+                        f"{input_name}: {instrument_kind} channel {channel_id} exposes "
+                        f"{actual_signal or 'no signal type'}, expected {expected_signal}"
+                    )
+                    continue
+                self._relay_input.addItem(
+                    f"{input_name} | channel {channel_id} | {instrument_kind} {instrument_id}",
+                    (str(input_name), str(channel_id)),
+                )
             self._create.setEnabled(False)
-            self._status.setText("Select a RelayInput, its configured channel, and the physical CT/PT/CVT explicitly.")
+            if rejected:
+                self._status.setText(
+                    "Some configured RelayInputs are unavailable for physical CT/PT/CVT binding: "
+                    + " ; ".join(rejected)
+                )
+            else:
+                self._status.setText(
+                    "Select a RelayInput, its configured channel, and the physical CT/PT/CVT explicitly."
+                )
         finally:
             self._refreshing = False
 
@@ -571,30 +617,60 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             selection = self._relay_input.currentData()
             if not selection:
                 self._create.setEnabled(False)
+                self._input_channel_identity.setText("No RelayInput selected.")
                 return
-            _, channel_id = selection
+            input_name, channel_id = selection
             channel = self._channels.get(str(channel_id))
             if channel is None:
                 self._create.setEnabled(False)
+                self._input_channel_identity.setText(
+                    f"INVALID — RelayInput {input_name} references missing channel {channel_id}."
+                )
+                self._status.setText(
+                    "Configured measurement channel is missing; refresh channel configuration before binding."
+                )
                 return
+            instrument_id = str(getattr(channel, "source_id", "") or "")
+            instrument = self._instruments.get(instrument_id)
+            instrument_kind = self._instrument_kind(instrument) if instrument is not None else "UNRESOLVED"
+            signal_type = str(getattr(channel, "signal_type", "") or "")
+            unit = str(getattr(channel, "unit", "") or "")
+            phase = str(getattr(channel, "phase", "") or "")
             self._channel.addItem(
-                f"{channel.channel_id} | {channel.name} | {channel.signal_type} / {channel.unit}",
+                f"{channel.channel_id} | {channel.name} | {signal_type} / {unit}",
                 str(channel.channel_id),
             )
-            instrument_id = str(channel.source_id or "")
-            instrument = self._instruments.get(instrument_id)
             if instrument is not None:
                 self._instrument.addItem(
-                    f"{self._instrument_kind(instrument)} | {instrument_id}",
+                    f"{instrument_kind} | {instrument_id}",
                     instrument_id,
                 )
-            self._phase.addItem(str(channel.phase), str(channel.phase))
+            self._phase.addItem(phase, phase)
+            self._input_channel_identity.setText(
+                f"RelayInput: {input_name} · configured channel: {channel.channel_id} · "
+                f"channel name: {channel.name} · source instrument: {instrument_id or 'unset'} "
+                f"({instrument_kind}) · signal: {signal_type or 'unset'} · unit: {unit or 'unset'} "
+                f"· phase/sequence: {phase or 'unset'}"
+            )
             self._create.setEnabled(False)
             self._refresh_ratio_reference()
-            self._status.setText(
-                "Channel and physical instrument are identified from the configured source; "
-                "select each explicitly and enter the exact phase and instrument ratio."
-            )
+            if instrument is None:
+                self._status.setText(
+                    f"INVALID — channel {channel_id} source {instrument_id or 'unset'} does not resolve "
+                    "to a physical CT/PT/CVT in the active project."
+                )
+            else:
+                expected_signal = "current" if instrument_kind == "CT" else "voltage"
+                if signal_type.strip().lower() != expected_signal:
+                    self._status.setText(
+                        f"INVALID — {instrument_kind} channel exposes {signal_type or 'no signal type'}; "
+                        f"expected {expected_signal}."
+                    )
+                else:
+                    self._status.setText(
+                        "Channel identity resolved from the configured RelayInput. Confirm the physical "
+                        "instrument, source endpoint, phase/sequence and explicit instrument ratio."
+                    )
         finally:
             self._refreshing = False
 
@@ -856,6 +932,39 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             primary_side = getattr(binding, "instrument_primary_side", None)
             if primary_side:
                 ratio_label += f" · primary {primary_side}"
+            commissioning_record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
+            schema_version = (
+                _commissioning_schema_version(commissioning_record)
+                if isinstance(commissioning_record, Mapping) else None
+            )
+            if schema_version == 1:
+                commissioning_detail = (
+                    "Commissioning provenance: schema-v1 LEGACY-UNQUALIFIED; "
+                    "original evidence retained without assigning a rating-unit basis."
+                )
+            elif schema_version == 2:
+                def rating_text(value: Any) -> str:
+                    try:
+                        return f"{float(value):g}"
+                    except (TypeError, ValueError, OverflowError):
+                        return "unavailable"
+                commissioning_detail = (
+                    "Commissioning provenance: schema-v2 · "
+                    f"{rating_text(commissioning_record.get('primary_rating'))} "
+                    f"{commissioning_record.get('primary_unit') or 'unit unavailable'} / "
+                    f"{rating_text(commissioning_record.get('secondary_rating'))} "
+                    f"{commissioning_record.get('secondary_unit') or 'unit unavailable'} · "
+                    f"{commissioning_record.get('polarity_convention') or 'polarity unavailable'} · "
+                    f"phase {commissioning_record.get('phase_or_sequence') or 'unavailable'} · "
+                    f"revision {commissioning_record.get('commissioning_revision') or 'unavailable'} · "
+                    f"record {commissioning_record.get('commissioning_id') or 'identity unavailable'}."
+                )
+            elif isinstance(commissioning_record, Mapping):
+                commissioning_detail = (
+                    "Commissioning provenance: INVALID schema metadata; evidence retained for review."
+                )
+            else:
+                commissioning_detail = "Commissioning provenance: no commissioning record."
             self._existing_bindings.addItem(
                 f"[{state} · {commissioning_state}] Binding {binding.binding_id} | "
                 f"{binding.protection_element_id}:{binding.relay_input_id} | "
@@ -863,10 +972,15 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 f"Instrument {binding.instrument_id} ratio {ratio_label} | "
                 f"Channel {binding.channel_id} phase {binding.phase_or_sequence}\n"
                 f"Source {source_id} / {binding.electrical_side} / {endpoint_label}\n"
-                f"{detail}"
+                f"{detail}\n{commissioning_detail}"
             )
-            self._existing_bindings.item(self._existing_bindings.count() - 1).setData(
-                Qt.ItemDataRole.UserRole, str(binding.binding_id)
+            inventory_item = self._existing_bindings.item(self._existing_bindings.count() - 1)
+            inventory_item.setData(Qt.ItemDataRole.UserRole, str(binding.binding_id))
+            inventory_item.setToolTip(
+                f"Binding {binding.binding_id}\n"
+                f"RelayInput {binding.protection_element_id}:{binding.relay_input_id}\n"
+                f"Instrument {binding.instrument_id} · channel {binding.channel_id}\n"
+                f"{commissioning_detail}"
             )
 
 
