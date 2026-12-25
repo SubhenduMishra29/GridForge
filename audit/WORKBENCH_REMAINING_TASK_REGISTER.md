@@ -1710,3 +1710,9 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 
 - **SH-12 / GF-MASTER-0151 — Instrumentation and temperature cross-service binding teardown:** corrected. Application shutdown releases exact composition-owned validators/providers from InstrumentationWiringService, TemperatureInstrumentService and MeasurementChannelService. Replacement bindings are preserved; project-transition activation order is unchanged. Continue tracing other retained service references; lifecycle acceptance remains deferred.
+
+
+### SLD-14/15 — CT orientation and rollback compensation (2026-12-25)
+- Integrated the CT endpoint-A/B × existing-P1/P2 orientation resolver into ElectricalInsertionService. CT-to-CT insertion accepts complementary polarity pairs and rejects equal-polarity pairs during preflight; non-CT mappings are unchanged.
+- Hardened the SLD insertion inverse to attempt independent replacement-wire, inserted-node and original-connection cleanup operations after any individual BaseException. Original causes are retained in BaseExceptionGroup for CommandManager fail-closed degradation and interruption handling.
+- Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, recovery UI/artifact policy, undo/redo and save/reopen remain open.
