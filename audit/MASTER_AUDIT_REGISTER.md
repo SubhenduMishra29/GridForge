@@ -2038,3 +2038,17 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Implementation commits:** `875a74ff1082b262ce010dd603f8734cc4da95bf`; `06d0c9934e83fdfba436992c07153cd04ba7cec6`; `8630c214997f1afcd0386414fcffb067e36b504a`; `23a1fb4b362cd142f97cd2fc01bb38cade6a62e7`; `ea2dd7e8f2d716811ce1168ac25e7764fd6c7308`.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — project Control persistence integration
+
+- `ControlConfiguration` now optionally owns an `FBDDocument`; the new field is appended after existing positional fields to preserve constructor compatibility.
+- Control configuration serialization writes the FBD document and deserialization accepts legacy payloads with no FBD field.
+- Configuration validation requires the FBD document's `program_id` to match the active Control program.
+- `ControlProgramReadModel` exposes the optional FBD document for UI projection.
+- Application mutation commands, transaction/undo-redo, function-block port contracts/type compatibility, FBD UI and runtime integration remain open.
+
+**Source:** `core/control/configuration.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
