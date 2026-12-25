@@ -795,16 +795,41 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 detail = "Current project links and explicit instrument ratio agree."
 
             commissioning_record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
-            schema_version = (
-                _commissioning_schema_version(commissioning_record)
-                if isinstance(commissioning_record, Mapping) else None
-            )
-            commissioning_state = (
-                "LEGACY-UNQUALIFIED" if schema_version == 1
-                else "COMMISSIONED" if schema_version == 2
-                else "INVALID" if isinstance(commissioning_record, Mapping)
-                else "NOT COMMISSIONED"
-            )
+            commissioning_model = None
+            if commissioning_record is None:
+                commissioning_state = "NOT COMMISSIONED"
+                commissioning_detail = "Commissioning provenance: no commissioning record."
+            elif not isinstance(commissioning_record, Mapping):
+                commissioning_state = "INVALID"
+                commissioning_detail = "Commissioning provenance: invalid record shape; evidence retained for review."
+            else:
+                try:
+                    commissioning_model = ProtectionInstrumentCommissioning.from_dict(commissioning_record)
+                except (TypeError, ValueError, KeyError, OverflowError):
+                    commissioning_model = None
+                    commissioning_state = "INVALID"
+                    commissioning_detail = (
+                        "Commissioning provenance: INVALID schema metadata or record fields; "
+                        "evidence retained for review."
+                    )
+                else:
+                    if commissioning_model.schema_version == 1:
+                        commissioning_state = "LEGACY-UNQUALIFIED"
+                        commissioning_detail = (
+                            "Commissioning provenance: schema-v1 LEGACY-UNQUALIFIED; "
+                            "original evidence retained without assigning a rating-unit basis."
+                        )
+                    else:
+                        commissioning_state = "COMMISSIONED"
+                        commissioning_detail = (
+                            "Commissioning provenance: schema-v2 · "
+                            f"{commissioning_model.primary_rating:g} {commissioning_model.primary_unit} / "
+                            f"{commissioning_model.secondary_rating:g} {commissioning_model.secondary_unit} · "
+                            f"{commissioning_model.polarity_convention} · "
+                            f"phase {commissioning_model.phase_or_sequence} · "
+                            f"revision {commissioning_model.commissioning_revision} · "
+                            f"record {commissioning_model.commissioning_id}."
+                        )
             endpoint_label = (
                 f"{endpoint_kind}:{endpoint_id}:{endpoint_role}"
                 if endpoint_kind == "terminal"
@@ -821,10 +846,15 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 f"Instrument {binding.instrument_id} ratio {ratio_label} | "
                 f"Channel {binding.channel_id} phase {binding.phase_or_sequence}\n"
                 f"Source {source_id} / {binding.electrical_side} / {endpoint_label}\n"
-                f"{detail}"
+                f"{detail}\n{commissioning_detail}"
             )
-            self._existing_bindings.item(self._existing_bindings.count() - 1).setData(
-                Qt.ItemDataRole.UserRole, str(binding.binding_id)
+            inventory_item = self._existing_bindings.item(self._existing_bindings.count() - 1)
+            inventory_item.setData(Qt.ItemDataRole.UserRole, str(binding.binding_id))
+            inventory_item.setToolTip(
+                f"Binding {binding.binding_id}\n"
+                f"RelayInput {binding.protection_element_id}:{binding.relay_input_id}\n"
+                f"Instrument {binding.instrument_id} · channel {binding.channel_id}\n"
+                f"{commissioning_detail}"
             )
 
 
