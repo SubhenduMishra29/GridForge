@@ -2307,3 +2307,9 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Extended ProjectLifecycleService ownership tracking to the bootstrap-created network activation, loader, saver, project duplicator, project-state activator, and candidate validator callbacks. create_application now supplies callback_owner=application; teardown releases only exact owner-bound callback references and preserves later replacement callbacks.
 - SLDService attachment now validates before mutating ownership and rejects a second distinct Application owner. Added identity-guarded detach_application(application), which detaches the active document and clears the back-reference only for the current owner. Application.shutdown invokes this detachment.
 - Status: SOURCE-CORRECTED — VERIFICATION DEFERRED. Remaining callback inventory and shutdown idempotence remain OPEN. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run; PR #1696 remains unmerged.
+
+
+## SH-12 follow-on — preserve base activation mode (2026-12-25)
+
+- Extended PresentationConfigurationSnapshot to retain the base post-network activation mode. Ownerless configuration, snapshot restoration, and owner detachment now restore the configured base mode instead of silently forcing READ_ONLY_ACTIVATION_AUDIT.
+- Source fetch-back confirms the bootstrap callback-owner parameter, owner ledger, exact-identity release path, and base-mode snapshot field are present. No runtime or test verification was performed.
