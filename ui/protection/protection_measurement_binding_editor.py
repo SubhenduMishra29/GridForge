@@ -101,6 +101,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._functions: dict[str, Any] = {}
         self._function_configurations: dict[str, Any] = {}
         self._channels: dict[str, Any] = {}
+        self._channel_qualifications: dict[str, Any] = {}
         self._instruments: dict[str, Any] = {}
         self._persisted_bindings: dict[str, Any] = {}
 
@@ -389,6 +390,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._functions = {}
             self._function_configurations = {}
             self._channels = {}
+            self._channel_qualifications = {}
             self._instruments = {}
             try:
                 lifecycle = self._application.project_lifecycle
@@ -399,6 +401,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 network = self._application.read_network()
                 functions = self._application.read_protection_function_configurations()
                 channel_configs = self._application.read_measurement_channel_configurations()
+                channel_read_models = self._application.read_measurement_channels()
                 current_lifecycle = self._application.project_lifecycle
                 current_context = current_lifecycle.context
                 current_scope = (
@@ -416,6 +419,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
             self._network_elements = {str(item.object_id): item for item in network.elements}
             self._channels = {str(item.channel_id): item for item in channel_configs}
+            self._channel_qualifications = {str(item.channel_id): item for item in channel_read_models}
             self._instruments = {
                 object_id: item for object_id, item in self._network_elements.items()
                 if self._instrument_kind(item) in {"CT", "PT", "CVT"}
@@ -912,126 +916,6 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             raise ValueError("Select an explicit commissioning display unit.")
         return float(data[1])
 
-    def _commissioning_live_diagnostics(self, binding: Any, record: Mapping[str, Any]) -> tuple[str, ...]:
-        """Compare persisted evidence with the exposed active-project channel contract only."""
-        if self._project_scope is None or _active_project_scope(self._application) != self._project_scope:
-            return ("CURRENT CORRELATION WITHHELD — project activation changed; refresh before review.",)
-        try:
-            ProtectionInstrumentCommissioning.from_dict(record)
-        except (KeyError, TypeError, ValueError, OverflowError) as exc:
-            return (f"CURRENT CORRELATION NOT RUN — structurally invalid record ({exc}).",)
-
-        issues: list[str] = []
-        observations: list[str] = []
-        instrument = self._instruments.get(str(getattr(binding, "instrument_id", "")))
-        if instrument is None:
-            issues.append("physical instrument is missing from the active network read model")
-        elif self._instrument_kind(instrument) != record.get("instrument_type"):
-            issues.append("physical instrument family differs from commissioning record")
-
-        channel = self._channels.get(str(getattr(binding, "channel_id", "")))
-        if channel is None:
-            issues.append("MeasurementChannel configuration is missing")
-        else:
-            config = self._function_configurations.get(str(getattr(binding, "protection_element_id", "")))
-            configured = config.input_channel_ids.get(str(getattr(binding, "relay_input_id", ""))) if config else None
-            if configured is None:
-                issues.append("current RelayInput configuration is unresolved")
-            elif str(configured) != str(getattr(binding, "channel_id", "")):
-                issues.append("current RelayInput channel differs from persisted binding")
-
-            if str(getattr(channel, "channel_id", "")) != str(record.get("channel_id", "")):
-                issues.append("current channel identity differs from commissioning record")
-            source_id = getattr(channel, "source_id", None)
-            if str(source_id or "") != str(getattr(binding, "instrument_id", "")):
-                issues.append("current channel source identity differs from persisted instrument")
-
-            source_family = str(getattr(channel, "source_equipment_type", "") or "").strip().upper()
-            if not source_family:
-                issues.append("channel configuration does not expose its physical source equipment family")
-            elif source_family != str(record.get("instrument_type", "")).strip().upper():
-                issues.append("channel source equipment family differs from commissioning record")
-
-            signal_type = str(getattr(channel, "signal_type", "")).strip().upper()
-            binding_type = str(getattr(binding, "measurement_type", "")).strip().upper()
-            if signal_type != binding_type:
-                issues.append("current channel signal family differs from persisted binding")
-
-            phase = str(getattr(channel, "phase", "")).strip().upper()
-            if phase and phase != str(getattr(binding, "phase_or_sequence", "")).strip().upper():
-                issues.append("current channel phase/sequence differs from persisted binding")
-            if not phase:
-                issues.append("channel configuration does not expose phase/sequence")
-
-            channel_unit = str(getattr(channel, "unit", "")).strip()
-            commissioned_secondary_unit = str(record.get("secondary_unit", "")).strip()
-            if not channel_unit:
-                issues.append("channel configuration does not expose its engineering unit")
-            elif commissioned_secondary_unit and channel_unit.casefold() != commissioned_secondary_unit.casefold():
-                issues.append("channel engineering unit differs from the persisted commissioning secondary unit")
-
-            terminal = getattr(channel, "source_terminal_reference", None)
-            if not isinstance(terminal, Mapping):
-                issues.append("channel configuration does not expose a canonical source terminal reference")
-            else:
-                terminal_equipment = str(terminal.get("object_id", "")).strip()
-                terminal_family = str(terminal.get("equipment_type", "")).strip().upper()
-                terminal_role = str(terminal.get("terminal_role", "")).strip()
-                if terminal_equipment != str(getattr(binding, "instrument_id", "")):
-                    issues.append("channel source terminal belongs to a different physical instrument")
-                commissioned_terminal_id = str(record.get("terminal_id", "")).strip()
-                if commissioned_terminal_id and terminal_equipment != commissioned_terminal_id:
-                    issues.append("channel source terminal owner differs from commissioning evidence")
-                if terminal_family and source_family and terminal_family != source_family:
-                    issues.append("channel source terminal equipment family conflicts with channel source family")
-                commissioned_role = str(record.get("terminal_role", "")).strip()
-                if commissioned_role and terminal_role != commissioned_role:
-                    issues.append("channel source terminal role differs from commissioning evidence")
-                observations.append(
-                    "channel source terminal="
-                    f"{terminal_family or 'family unavailable'}:{terminal_equipment or 'identity unavailable'}:{terminal_role or 'role unavailable'}"
-                )
-
-            channel_polarity = getattr(channel, "polarity", None)
-            polarity_convention = str(record.get("polarity_convention", "")).strip().upper()
-            expected_polarity = (
-                1.0 if polarity_convention in {"P1_TO_P2", "H1_TO_H2"}
-                else -1.0 if polarity_convention in {"P2_TO_P1", "H2_TO_H1"}
-                else None
-            )
-            try:
-                actual_polarity = float(channel_polarity)
-            except (TypeError, ValueError, OverflowError):
-                actual_polarity = None
-            if expected_polarity is None:
-                issues.append("commissioning polarity convention is unsupported or unavailable")
-            elif actual_polarity != expected_polarity:
-                issues.append("current channel polarity multiplier differs from the commissioned direction")
-            observations.append(
-                f"channel polarity multiplier={channel_polarity if channel_polarity is not None else 'not exposed'}; "
-                f"commissioned polarity convention={polarity_convention or 'not recorded'}; "
-                f"expected multiplier={expected_polarity if expected_polarity is not None else 'unresolved'}"
-            )
-            observations.append(
-                f"channel nominal={getattr(channel, 'nominal_value', 'not exposed')}; "
-                f"scale={getattr(channel, 'scale', 'not exposed')}; "
-                f"unit={channel_unit or 'not exposed'}"
-            )
-
-        if issues:
-            return tuple(
-                [*(f"CURRENT CONFIGURATION DRIFT / UNRESOLVED — {issue}." for issue in issues), *observations]
-            )
-        return (
-            "EXPOSED CONFIGURATION CONSISTENT — active instrument, RelayInput/channel association, source family, "
-            "signal, phase, unit and exposed source-terminal identity/role agree with the persisted binding/evidence.",
-            *observations,
-            "Polarity multiplier and commissioning polarity convention are both displayed but are not equated: "
-            "their semantic crosswalk is not established by this read-model comparison.",
-            "Full live qualification remains UNRESOLVED — this is a bounded read-model consistency check, not "
-            "authoritative commissioning validation of the complete physical MeasurementChannel contract.",
-        )
-
     def _commissioning_history_timeline(self, metadata: Mapping[str, Any]) -> tuple[str, ...]:
         """Present retained commissioning records in grouped, read-only sections."""
         history_present = "instrument_commissioning_history" in metadata
@@ -1199,73 +1083,42 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
             return "\n".join(lines)
 
-        validation_issues: list[str] = []
-        instrument_type = record.get("instrument_type")
-        if instrument_type not in {"CT", "PT", "CVT"}:
-            validation_issues.append("instrument_type must be CT, PT or CVT.")
-        expected_unit = "A" if instrument_type == "CT" else "V" if instrument_type in {"PT", "CVT"} else None
-        for field in (
-            "commissioning_id", "instrument_id", "binding_id", "channel_id",
-            "terminal_id", "terminal_role", "commissioning_revision",
-        ):
-            value = record.get(field)
-            if not isinstance(value, str) or not value.strip():
-                validation_issues.append(f"{field} must be a non-empty identity/value.")
-        numeric_values: dict[str, float] = {}
-        for field in ("primary_rating", "secondary_rating", "ratio"):
-            value = record.get(field)
-            if isinstance(value, bool):
-                validation_issues.append(f"{field} must be a finite positive number.")
-                continue
-            try:
-                number = float(value)
-            except (TypeError, ValueError, OverflowError):
-                validation_issues.append(f"{field} must be a finite positive number.")
-                continue
-            if not math.isfinite(number) or number <= 0:
-                validation_issues.append(f"{field} must be a finite positive number.")
-                continue
-            numeric_values[field] = number
-        if len(numeric_values) == 3:
-            expected_ratio = numeric_values["primary_rating"] / numeric_values["secondary_rating"]
-            if not math.isfinite(expected_ratio) or abs(expected_ratio - numeric_values["ratio"]) > max(1e-9, abs(expected_ratio) * 1e-9):
-                validation_issues.append("ratio must equal primary_rating / secondary_rating.")
-        if expected_unit is not None:
-            for field in ("primary_unit", "secondary_unit"):
-                if record.get(field) != expected_unit:
-                    validation_issues.append(f"{field} must use canonical {expected_unit} storage units for {instrument_type}.")
-        allowed_polarities = (
-            {"P1_TO_P2", "P2_TO_P1"} if instrument_type == "CT"
-            else {"H1_TO_H2", "H2_TO_H1"} if instrument_type in {"PT", "CVT"}
-            else set()
-        )
-        if record.get("polarity_convention") not in allowed_polarities:
-            validation_issues.append("polarity_convention is missing or incompatible with the instrument family.")
-        allowed_phases = {
-            "A", "B", "C", "AB", "BC", "CA", "N",
-            "POSITIVE_SEQUENCE", "NEGATIVE_SEQUENCE", "ZERO_SEQUENCE", "THREE_PHASE",
-        }
-        if record.get("phase_or_sequence") not in allowed_phases:
-            validation_issues.append("phase_or_sequence is missing or unsupported.")
-        raw_record_metadata = record.get("metadata")
-        if not isinstance(raw_record_metadata, Mapping):
-            validation_issues.append("metadata must be a mapping.")
-        else:
-            raw_entry_units = raw_record_metadata.get("entry_display_units", {})
-            if not isinstance(raw_entry_units, Mapping):
-                validation_issues.append("metadata.entry_display_units must be a mapping when present.")
-
-        lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — historical records are listed separately above.")
-        if validation_issues:
-            lines.append("Persisted evidence status: INVALID — schema-v2 field validation failed; this is not proof of live installation status.")
-            lines.extend(f"Validation issue: {issue}" for issue in validation_issues)
-            lines.append("Current live configuration consistency: NOT ASSESSED — persisted evidence failed structural validation.")
+        try:
+            commissioning = ProtectionInstrumentCommissioning.from_dict(record)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            lines.append("Persisted evidence status: INVALID — canonical Core commissioning record parser rejected the stored fields.")
+            lines.append(f"Core structural diagnostic: {exc}")
+            lines.append("Current live configuration consistency: NOT ASSESSED — persisted evidence is structurally invalid.")
             lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
         else:
-            lines.append("Persisted evidence status: STRUCTURALLY VALID schema-v2 record — this validates stored fields only, not the live installation.")
-            lines.append("Current live configuration consistency:")
-            lines.extend(self._commissioning_live_diagnostics(binding, record))
-            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED — exposed configuration checks do not establish the complete authoritative MeasurementChannel contract, including polarity.")
+            lines.append(
+                "Persisted evidence status: STRUCTURALLY VALID schema-v2 record — canonical Core record parser accepted stored fields only."
+            )
+            qualification = self._channel_qualifications.get(str(getattr(binding, "channel_id", "")))
+            if qualification is None:
+                lines.append("Application live qualification projection: UNAVAILABLE — no current channel qualification read model was returned.")
+                lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
+            else:
+                status = str(getattr(qualification, "commissioning_status", "INVALID")).strip().upper()
+                diagnostics = tuple(getattr(qualification, "commissioning_diagnostics", ()))
+                lines.append(f"Application live qualification projection (channel aggregate): {status}.")
+                lines.extend(f"Application/Core diagnostic: {item}" for item in diagnostics)
+                if status == "QUALIFIED":
+                    lines.append(
+                        "Full live CT/PT/CVT qualification: QUALIFIED by the Application-owned projection using the authoritative Core MeasurementChannel and canonical Core commissioning validator."
+                    )
+                elif status == "LEGACY-UNQUALIFIED":
+                    lines.append("Full live CT/PT/CVT qualification: LEGACY-UNQUALIFIED — schema-v1 evidence is retained without inferring a rating-unit basis.")
+                elif status == "NOT COMMISSIONED":
+                    lines.append("Full live CT/PT/CVT qualification: NOT COMMISSIONED.")
+                elif status == "NOT_REQUIRED":
+                    lines.append("Full live CT/PT/CVT qualification: NOT REQUIRED for this channel source classification.")
+                else:
+                    lines.append("Full live CT/PT/CVT qualification: INVALID / UNRESOLVED — see Application/Core diagnostics above.")
+            lines.append(
+                "The projection is channel-scoped and aggregates all persisted bindings for this MeasurementChannel; "
+                "it is not a binding-specific verdict when multiple bindings share the channel."
+            )
         for field, label in (
             ("instrument_type", "Instrument family"),
             ("instrument_id", "Instrument identity"),
