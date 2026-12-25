@@ -135,6 +135,7 @@ The 339-file PR #1696 foundation is now on main through reconciled PR #2021. The
 - [ ] SLD-02 Ensure placement creates Core equipment and a separate SLD symbol with stable distinct identities.
 - [ ] SLD-03 Complete automatic Bus numbering (BUS-001 etc.), editable identity and collision handling.
 - [ ] SLD-04 Complete terminal-aware snapping independent of zoom/display scale.
+  **SOURCE HARDENING (2026-12-25):** `SLDEndpointResolver` rejects malformed/non-finite scene anchors and preserves scene-space coordinates without viewport scaling. Full snap candidate selection and interactive zoom-independence acceptance remain open.
 - [ ] SLD-05 Complete orthogonal/manual routing, route bends, endpoint anchors, route ownership and line/cable/wire/draft-wire distinctions.
 - [ ] SLD-06 Complete Bus-Bus and Bus-Breaker-Bus creation, open/closed breaker topology, endpoint incidence and rendered route.
 - [ ] SLD-07 Complete Line/Cable conversion/replacement, branch lead geometry, deletion dependencies and undo/reopen behavior.
