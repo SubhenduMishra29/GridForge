@@ -1722,3 +1722,8 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+### Application shutdown syntax correction (2026-12-25)
+- Corrected the malformed nested `try/finally` structure in `Application.shutdown`; solver-orchestrator closure now has a correctly paired `finally`, followed by guaranteed Control scheduler and commit executor teardown.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
