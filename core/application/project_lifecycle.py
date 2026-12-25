@@ -77,6 +77,10 @@ class PresentationConfigurationSnapshot:
     collection_deserializer: PresentationCollectionDeserializer | None
     collection_activator: PresentationCollectionActivator | None
     collection_snapshot_provider: PresentationCollectionSnapshotProvider | None
+    base_activator: PresentationActivator | None
+    owned_activators: tuple[tuple[Any, PresentationActivator], ...]
+    base_post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None
+    owned_post_network_activators: tuple[tuple[Any, Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str], ...]
 
 
 class ProjectLifecycleService:
@@ -224,6 +228,10 @@ class ProjectLifecycleService:
             collection_deserializer=self._presentation_collection_deserializer,
             collection_activator=self._presentation_collection_activator,
             collection_snapshot_provider=self._presentation_collection_snapshot_provider,
+            base_activator=self._base_presentation_activator,
+            owned_activators=tuple(self._owned_presentation_activators),
+            base_post_network_activator=self._base_post_network_activator,
+            owned_post_network_activators=tuple(self._owned_post_network_activators),
         )
 
     def restore_presentation_configuration(self, snapshot: PresentationConfigurationSnapshot) -> None:
@@ -238,6 +246,16 @@ class ProjectLifecycleService:
         self._presentation_collection_deserializer = snapshot.collection_deserializer
         self._presentation_collection_activator = snapshot.collection_activator
         self._presentation_collection_snapshot_provider = snapshot.collection_snapshot_provider
+        self._base_presentation_activator = snapshot.base_activator
+        self._owned_presentation_activators = list(snapshot.owned_activators)
+        self._base_post_network_activator = snapshot.base_post_network_activator
+        self._owned_post_network_activators = list(snapshot.owned_post_network_activators)
+        self._presentation_activator = self._owned_presentation_activators[-1][1] if self._owned_presentation_activators else self._base_presentation_activator
+        if self._owned_post_network_activators:
+            _owner, self._post_network_activator, self._post_network_activation_mode = self._owned_post_network_activators[-1]
+        else:
+            self._post_network_activator = self._base_post_network_activator
+            self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
 
     def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any]) -> None:
         """Configure the detached Control aggregate snapshot captured at save entry."""
@@ -395,6 +413,7 @@ class ProjectLifecycleService:
         activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None],
         *,
         mode: str = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT,
+        owner: Any = None,
     ) -> None:
         """Register the explicit post-network activation contract.
 
@@ -409,8 +428,16 @@ class ProjectLifecycleService:
             PERSISTENT_RECONCILIATION_TRANSACTION,
         }:
             raise ValueError(f"Unsupported post-network activation mode: {mode!r}")
-        self._post_network_activator = activator
-        self._post_network_activation_mode = mode
+        if owner is None:
+            self._base_post_network_activator = activator
+        else:
+            self._owned_post_network_activators = [item for item in self._owned_post_network_activators if item[0] is not owner]
+            self._owned_post_network_activators.append((owner, activator, mode))
+        if self._owned_post_network_activators:
+            _owner, self._post_network_activator, self._post_network_activation_mode = self._owned_post_network_activators[-1]
+        else:
+            self._post_network_activator = self._base_post_network_activator
+            self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
 
     def configure_presentation_collection_snapshot_provider(self, provider: PresentationCollectionSnapshotProvider) -> None:
         """Configure the canonical live-document snapshot boundary used by save."""
@@ -425,10 +452,15 @@ class ProjectLifecycleService:
         self._presentation_collection_deserializer = deserializer
         self._presentation_collection_activator = activator
 
-    def configure_presentation_activator(self, activator: PresentationActivator) -> None:
+    def configure_presentation_activator(self, activator: PresentationActivator, *, owner: Any = None) -> None:
         if not callable(activator):
             raise TypeError("activator must be callable.")
-        self._presentation_activator = activator
+        if owner is None:
+            self._base_presentation_activator = activator
+        else:
+            self._owned_presentation_activators = [item for item in self._owned_presentation_activators if item[0] is not owner]
+            self._owned_presentation_activators.append((owner, activator))
+        self._presentation_activator = self._owned_presentation_activators[-1][1] if self._owned_presentation_activators else self._base_presentation_activator
 
     def configure_presentation(
         self,
