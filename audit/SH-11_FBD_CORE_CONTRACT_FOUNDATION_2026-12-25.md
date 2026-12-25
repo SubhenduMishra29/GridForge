@@ -37,6 +37,7 @@ Branch: `sh11/fbd-core-contracts`
 - Existing nodes can be renamed, repositioned and reconfigured through node upsert. Port snapshots are re-resolved from Application/Core definitions; invalidated port connections or bindings are rejected by aggregate validation.
 - Function-block types and port definitions are resolved from Application/Core capability APIs. Configuration is supplied as JSON and node snapshots retain port definitions and definition version.
 - Variables pane supports global/program/page/local scope creation with explicit page/instance ownership and input/output variable binding/unbinding. Variable choices are filtered by scope visibility and exact type.
+- FBD node parameters and variable metadata are recursively detached/frozen; unsupported objects, cycles, non-string mapping keys and non-finite floats are rejected. Serialization recursively thaws immutable nested structures.
 - UI changes execute through `Application.execute()`; no UI-owned engineering authority, second command registry or second undo system was introduced.
 
 ## Architecture boundary
@@ -50,7 +51,7 @@ Branch: `sh11/fbd-core-contracts`
 
 ## Still open
 
-1. Add expression-level variable visibility/resolution rules and strict recursive JSON validation for parameters and metadata.
+1. Add expression-level variable visibility/resolution rules.
 2. Add definition-version migration for persisted function-block port snapshots.
 3. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents.
 4. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority; do not introduce a second runtime.
