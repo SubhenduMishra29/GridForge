@@ -105,7 +105,7 @@ class ControlLogicItem(BaseItem):
             else self._visual_state
         )
         symbol_state = (
-            VisualState.CONNECTED
+            VisualState.ACTIVE
             if self._state and interaction_state is VisualState.NORMAL
             else interaction_state
         )
