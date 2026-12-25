@@ -415,3 +415,9 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 - Status handling is explicit: `QUALIFIED`, `INVALID`, `LEGACY-UNQUALIFIED`, `NOT COMMISSIONED`, and `NOT_REQUIRED`. Schema-v1 remains `LEGACY-UNQUALIFIED`; no rating-unit basis is inferred.
 - No commissioning eligibility, binding, engineering calculation, Application command, persistence or protection execution semantics changed. The UI only renders the existing Application projection.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual acceptance remains open.
+
+
+### Canonical synchronization check — 2026-12-25 (SRC-21)
+- Refreshed Subhendu canonical `main` at `6e57b035f3a593304cdaa8afeb2c2190fc2ff94f` and authoritative #1696 at `1f9f1f922e08bb10728c3a147a92701a2138a0d3`.
+- Canonical `main` and #1696 remain diverged: main is 7 commits ahead and 3,806 commits behind #1696. Main-only additions include SH-11 FBD Core contract foundation and SH-12 runtime ownership corrections; these are separate scopes and were not wholesale merged or cherry-picked into this Protection contribution.
+- SRC-21 reuses the Application qualification provider already present in #1696. No duplicate Application provider or validator was added.
