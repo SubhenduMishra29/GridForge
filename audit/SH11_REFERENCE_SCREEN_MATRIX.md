@@ -410,3 +410,13 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Drag release reports the stable node ID and scene coordinates to `FBDWorkspaceView`. The workspace creates the existing immutable `SetFBDNodePosition` command using active document/page identity; the canvas does not mutate Core or layout state directly.
 - On successful Application execution, the workspace re-reads and reprojects the Control read model, which also redraws connections from the committed node positions. On command rejection, the existing command error path reports the failure; GUI rollback behavior remains unverified.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-11 remains PARTIAL; RETAIN, expression resolution, concurrency semantics, save/reopen acceptance and 57-image rendered comparison remain open.
+
+
+## SH-11 — FBD RETAIN scan-state implementation (2026-12-25; source-only)
+
+- The FBD compiler no longer rejects every graph containing a RETAIN-bound variable. Existing graph validation, function-block version/port contract checks, duplicate-driver checks and LogicEngine composition remain in force.
+- ControlConfiguration.fbd_external_inputs_with_values() resolves each un-driven input variable using explicit scan input → retained runtime value → authored initial value. The chosen value is type-validated and projected to every bound input port.
+- ControlEngine owns the live RETAIN value map. After a successful LogicEngine evaluation it captures effective retained inputs and driven retained outputs; it does not rewrite FBDVariable.initial_value or the authored FBD document. It exposes detached values and a restore method that validates the active RETAIN/bound-variable contract and IEC type.
+- Retained values are cleared on runtime configure/deactivate and reconciled against document identity and retained variable type/scope/owner contracts when the FBD document changes.
+
+**Still open:** project-package serialization, project/configuration provenance, load-time validation, post-activation restore, save/reopen, clone/fork invalidation, concurrent save/scan consistency, full RETAIN semantics and acceptance. This is in-memory scan-to-scan runtime support only; no durable persistence is claimed. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
