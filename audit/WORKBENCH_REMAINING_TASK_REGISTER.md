@@ -1927,3 +1927,17 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete save/close/reopen and interrupted-save acceptance for merge ancestry, plus merge-specific undo/redo, archive compaction/retention and cross-process atomic compare-and-swap.
 
 **Boundary:** the core source APIs and package-history persistence are integrated in this tranche; UI and cross-package incoming-history import are not. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Issue #1203 — MeasurementChannel signal and carrier authoring (source integration)
+- [x] Add Properties authoring for a SignalDefinition from one explicitly configured, uniquely resolved MeasurementChannel with canonical source equipment/terminal identity.
+- [x] Preserve exact source phase and engineering unit; reject unsupported signal types; allocate SIGNAL tags through Application project tag policy.
+- [x] Add explicit SignalDefinition-to-active-CableCore/PanelWire binding with selected direction and duplicate/retired-carrier rejection.
+- [ ] Add/complete exact Control and Protection consumer endpoint authoring, revision/removal and atomic cross-workbench reconciliation.
+- [ ] Complete physical multi-hop route commissioning, cross-canvas trace/highlight, CT/PT/CVT journeys, schedules/export and save/close/reopen acceptance.
+
+**Boundary:** only source authoring controls were transferred in this slice. Existing #2022 Inspector/lifecycle/route controls were retained. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
+
+- [x] Add a dedicated CT physical secondary circuit editor for S1/S2 carrier routes, declared state, shorting-link identity and optional test-disconnect terminal mapping.
+- [x] Bind the editor to the existing Application inventory and stable CT identity; integrate Properties selection, event teardown and accessibility descriptions.
+- [ ] Complete CT route/accessory commissioning, save/close/reopen, CT schedule export and engineer-journey acceptance.

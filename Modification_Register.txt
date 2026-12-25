@@ -24687,3 +24687,38 @@ Date: 2026-12-25 — selectively transferred from PR #1620 onto current #2022
 - Remaining: cross-package incoming-history import and guided branch-creation UI, explicit save/close/reopen acceptance, archive compaction/retention policy, cross-process filesystem CAS and merge-specific undo/redo.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+GridForge V2 — MeasurementChannel signal and physical carrier authoring (Issue #1203)
+Date: 2026-12-25
+Branch: integration/issue-1203-signal-authoring-2026-12-25
+
+Implementation transferred selectively from the historical #1554 signal/carrier authoring source:
+- Added SLD terminal-block Properties authoring for a logical SignalDefinition sourced only from one existing, uniquely resolved MeasurementChannel configuration.
+- Requires a canonical source equipment identity and terminal reference; maps only CURRENT, VOLTAGE, DIGITAL and TEMPERATURE to supported SignalKind values. Unsupported types fail closed.
+- Copies the exact configured MeasurementChannel phase and engineering unit. No ratio transformation, scaling, unit conversion or inferred source is performed.
+- Allocates the SIGNAL tag through the active Application project tag policy and submits the SignalDefinition plus candidate tag-policy inventory through the canonical Application command.
+- Adds explicit binding of an existing logical signal to one uniquely selected active CableCore or PanelWire with a user-selected direction. Retired/replaced carriers and duplicate bindings are rejected.
+- Reuses the current #2022 terminal-block editor, route-revision and carrier-retirement controls; no stale default-panels file was copied wholesale. UI mutations remain Application-owned.
+
+Remaining #1203 work: exact Control/Protection consumer endpoint authoring and revision/removal reconciliation; multi-hop source-to-consumer route commissioning; cross-canvas trace/highlight acceptance; schedule/export and persistence save/close/reopen acceptance; representative CT/PT/CVT engineer journeys and engineering sign-off.
+
+Verification boundary: source fetch-back and static API/model/UI anchor inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, filesystem export, save/reopen or numerical/engineering checks were run.
+======================================================================
+
+
+GridForge V2 — CT physical secondary circuit Properties editor (Issue #1203)
+Date: 2026-12-25
+Branch: integration/issue-1203-signal-authoring-2026-12-25
+
+- Added a dedicated CT physical secondary circuit editor to the existing SLD Properties workbench.
+- Uses the already-present canonical CTSecondaryCircuit model, instrumentation-wiring inventory, Application add/update/remove APIs and project persistence serializer; no duplicate Core inventory or persistence schema was introduced.
+- Authors explicit CT identity/phase, ordered S1/S2 carrier routes, declared secondary state, exact shorting-link accessory and terminal-point identities, and optional four-pole test-disconnect accessory/terminal-point mapping.
+- Carrier selectors are limited to unique active registered cable cores/panel wires; terminal/accessory references are drawn from the active project inventory. Circuit ID remains stable on update.
+- The UI explicitly distinguishes declared OPEN/UNKNOWN/ISOLATED/CLOSED state from hardware operation; it does not operate or verify physical equipment.
+- Integrated the panel into Properties target selection, Application binding, event subscription teardown and accessibility descriptions. Added idempotent Application unbinding to release the event subscription during workbench teardown.
+
+Remaining: CT S1/S2 route acceptance, accessory-state commissioning, save/close/reopen, schedule projection/export, representative instrument loops and engineering sign-off.
+
+Verification boundary: source fetch-back and static model/service/read-model/API/UI lifecycle inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, persistence round-trip or engineering checks were run.
+======================================================================
