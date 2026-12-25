@@ -84,7 +84,7 @@ class ControlWorkspace(QWidget):
         )
         self._tool_registry = ControlToolRegistry.create_default(application=application)
         self._view = _LadderView(interaction=self._interaction, scene=self._canvas)
-        self._fbd_editor = FBDWorkspaceView()
+        self._fbd_editor = FBDWorkspaceView(application=application)
         self._workspace_tabs = QTabWidget(self)
         self._workspace_tabs.setObjectName("ControlAuthoringTabs")
         self._workspace_tabs.addTab(self._view, "Ladder")
@@ -166,7 +166,7 @@ class ControlWorkspace(QWidget):
         try:
             model = self._application.read_control()
             self._reconcile_selection(model)
-            self._fbd_editor.project(model.fbd_read_model)
+            self._fbd_editor.project(model)
             self._inspector.refresh_wiring_provenance(self._interaction.selected_component_id)
             self._status.set_status(
                 f"Control: {len(model.rungs)} rung(s), {len(model.components)} component(s)"
