@@ -24,3 +24,5 @@ FBD expression bindings are evaluated before the canonical LogicEngine scan. The
 ## FBD expression scan phase
 
 The canonical Control evaluation path now compiles a deterministic expression dependency plan, resolves each expression from the current effective external inputs plus valid RETAIN/initial values, and injects computed target values into the existing FBD input map before calling the single canonical LogicEngine scan. Expression targets must be bound to function-block input ports; expressions that read function-block output variables are rejected because those outputs do not exist until after the current scan. External attempts to override expression-driven targets are rejected. Computed values join the existing RETAIN candidate map and are committed only after the Control evaluation reaches its existing successful commit point. Same-scan expressions that depend on function-block outputs still require a graph-integrated/phased evaluation design.
+
+ Numeric expressions may assign across IEC numeric types only; the computed result is revalidated against the target variable's exact range/type before it is admitted to the scan.
