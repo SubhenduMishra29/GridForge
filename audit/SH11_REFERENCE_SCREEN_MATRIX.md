@@ -42,10 +42,11 @@ The earlier family assignment was too broad. The following 10 archive ordinals w
 
 ### Explicit exclusions and reassignment from the former SLD family row
 
-- 2 and 18 are ladder/logic authoring screens; 32 is a function-block/logic screen; 35 is a control/logic canvas; 44 and 49 are PLC/function-block logic editors. These belong to Control, not SLD. Ordinal 52 duplicates ordinal 51 by the archive SHA-256 inventory and is counted only once.
-- 22 is user/role administration; 31 is a merge-elements/catalogue administration dialog; 29 is a short-circuit report; 40 is an analytical dashboard; 50 is a protection coordination/TCC comparison. These are not SLD editor references. Ordinal 38 is a Protection Logic editor, not a multi-window SLD; ordinal 24 is a 3D cabinet/panel design with embedded drawings, not a compact/mobile SLD screen.
-- 24 and 39 are 3D electrical cabinet/panel-wiring environments. They are related electrical design, but are not treated as direct SLD editor references.
-- 19 is a mixed 3D/electrical drawing and protection-plot workspace; retain as a hybrid electrical/protection reference, not a direct SLD screen.
+- 2, 37, 40, 41 and 50 are industrial electrical wiring/control-schematic CAD screens, not power-system SLD screens or PLC function-block editors. Ordinal 18 is a power-system SLD editor; ordinal 33 is a ladder-logic editor. Ordinals 11, 14, 44, 49 and 57 are Control logic/function-block references. Ordinal 52 duplicates ordinal 51 by archive SHA-256 and is counted once for unique-reference coverage.
+- 10 is the Merge & Sync Wizard; 39 is User Manager; 21 is project administration; 31 is transient result analysis. Ordinal 22 is a hybrid CYME network/study/control screen with Explorer, toolbox, one-line, transient-stability block diagram and plot. Ordinal 56 is the IEC 909 Short-Circuit report artifact.
+- 24 and 32 are 3D electrical cabinet/panel design references; ordinal 40 is an EPLAN multi-page wiring editor. These are related electrical design surfaces, not direct power-system SLD editor references.
+- 29/30 are an exact duplicate Protection coordination + SLD reference; 35/36 are an exact duplicate Protection study/TCC reference; 51/52 are an exact duplicate Short-Circuit device-duty + SLD reference. Ordinal 38 is a Protection Logic editor and ordinal 15 is an SCL/protection logic-node editor.
+- 19 is a power-system SLD with a right-side Protection settings Inspector; ordinal 25 is an integrated distribution-board, properties and TCC view. Both are hybrid SLD + Protection references, not 3D cabinet or multi-window views.
 
 ### Source-level surface findings (not yet GUI discrepancies)
 
@@ -206,7 +207,7 @@ The following classifications were checked against the individual full-resolutio
 
 ### Other explicit classification exclusions
 
-- Ordinal 41 is a detailed protection coordination/evaluation screen with protection results and relay/device evidence; classify it under Protection rather than Control logic.
+- Ordinal 41 is an industrial electrical control-schematic CAD screen with a symbol catalogue and virtual digitizer/component strip; it is not a Protection coordination screen or a PLC function-block editor.
 - Ordinals 35 and 36 are byte-identical duplicate references; ordinal 36 must not inflate distinct Protection reference coverage.
 - Ordinals 51 and 52 are also byte-identical duplicates (already recorded in the archive inventory); only one contributes to unique-reference coverage.
 - The source paths above identify the GridForge implementation surfaces to inspect. They do not prove the reference's vendor-specific features, labels, toolbar structure, data density or theme are implemented identically.
