@@ -2201,3 +2201,16 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Still open:** RETAIN semantics/persistence, expression-level variable resolution, project archive/save/reopen lifecycle and runtime-state persistence, future schema/definition migration, concurrent-edit conflict semantics, and authorized tests/GUI acceptance.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD project-package save/load integration
+
+- Source inspection confirms `ProjectPersistenceService.save()` writes `ControlConfiguration.to_dict()` under the canonical project `control` payload. The FBD document is therefore stored in the existing `.gridforge` package, not in a parallel file.
+- `ProjectPersistenceService.load()` reconstructs `ControlConfiguration.from_dict()`, restoring and validating the versioned FBD document. Older Control payloads without the optional FBD field remain supported.
+- Project activation configures the existing `ControlEngine` from the loaded Control configuration; FBD nodes/edges are compiled into the canonical LogicEngine. Control service activation synchronizes the same runtime projection.
+- Generated FBD runtime components and connections are excluded from Ladder serialization; the FBD document is the persistence source of truth.
+
+**Source:** `core/persistence/project_persistence.py`; `core/control/configuration.py`; `core/application/bootstrap.py`; `core/control/engine.py`.
+
+**Still open:** authorized save/reopen round-trip acceptance, runtime-state persistence and RETAIN-value provenance. No tests or runtime checks were run.
