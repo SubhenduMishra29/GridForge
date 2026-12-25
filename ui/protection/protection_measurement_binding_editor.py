@@ -347,6 +347,9 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._commission_polarity.clear()
         self._commission_ratio.setText("Select a persisted binding.")
         self._commission_status.setText("Select a terminal or Bus attachment binding to commission.")
+        self._commissioning_evidence.setText(
+            "Select a persisted binding to inspect its commissioning record and qualification evidence."
+        )
         self._ratio.clear()
         self._result_quantity.clear()
         has_eligible_elements = False
@@ -926,7 +929,11 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         ):
             value = record.get(field)
             lines.append(f"{label}: {value if value not in (None, '') else 'not present in record'}")
-        entry_units = (record.get("metadata", {}) or {}).get("entry_display_units", {})
+        record_metadata = record.get("metadata", {})
+        entry_units = (
+            record_metadata.get("entry_display_units", {})
+            if isinstance(record_metadata, Mapping) else {}
+        )
         if isinstance(entry_units, Mapping) and entry_units:
             lines.append(
                 "Entry display units (metadata): "
