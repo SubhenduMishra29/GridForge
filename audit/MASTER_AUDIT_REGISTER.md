@@ -2128,3 +2128,18 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Still open:** edit/move existing nodes and configuration; variable-to-port binding authoring; page/local variable UI and expression scope resolution; definition-version migration; archive/save/reopen and FBD runtime binding; concurrent-edit conflict semantics.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD node editing and variable/port binding
+
+- FBD UI can update existing function-block instance name, persisted coordinates and JSON parameters through the existing node upsert command. Port snapshots are re-resolved from canonical Application definitions; incompatible changes are rejected by the Core aggregate.
+- Variables pane supports global, program, page and local scope creation with explicit owner selection for page/local variables.
+- Input/output variable bindings can be authored and removed from the selected node. Available variables are filtered by scope visibility and exact IEC data type is checked before command submission; Core validation remains authoritative.
+- The existing aggregate enforces page/local owner boundaries and rejects an input that is simultaneously wire-connected and variable-bound.
+
+**Source:** `ui/control/fbd/fbd_workspace_view.py`; `core/control/fbd.py`; `core/application/services/control_service.py`.
+
+**Still open:** runtime compilation/binding, definition-version migration, project archive lifecycle, expression-level visibility/resolution, strict recursive JSON validation and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
