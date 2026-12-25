@@ -24148,3 +24148,8 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Added a read-only selected-binding commissioning evidence detail panel. Reconciled the incoming raw schema-v2 display through canonical `ProtectionInstrumentCommissioning.from_dict()` validation; malformed records show INVALID, schema-v1 remains LEGACY-UNQUALIFIED without inferred units, and only fully validated schema-v2 is labeled COMMISSIONED.
 - Preserved #2014 scroll viewport, #2015 inventory provenance/tooltips, #2016 channel identity diagnostics and #2017 function navigation context. No binding creation, commissioning, protection eligibility, persistence or command semantics changed.
 - PR #2018 remains OPEN / DRAFT. Source-only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+2026-12-25 — Protection commissioning invalid-record load hardening (follow-through to Madhuri PR #2018)
+- Corrected `_select_binding_for_commissioning`: schema-v2 persisted metadata is reconstructed through `ProtectionInstrumentCommissioning.from_dict()` before loading rating, polarity or revision controls. Malformed ratings/units/identity no longer reach raw `float()` conversions or UI fields; the editor retains the source evidence, displays INVALID and permits an explicit replacement entry. Valid values are loaded from the validated model and explicit display-unit metadata only.
+- This closes the gap between the read-only evidence summary's fail-closed classification and the editable commissioning form's data-loading path. No automatic recommissioning or metadata mutation occurs.
