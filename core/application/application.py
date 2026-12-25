@@ -5593,21 +5593,31 @@ class Application:
         self._study_service.shutdown(wait=wait)
 
     def shutdown(self, *, wait: bool = True) -> None:
-        """Release all Application-owned background execution resources.
+        """Release Application-owned execution resources and detach owned callbacks.
 
-        Study scheduling, Control cycle execution and DraftNetwork commit
-        execution have independent executors. All are released during shutdown.
+        Independent cleanup operations are attempted even when another owner or
+        service rejects its teardown. All failures are reported after executors
+        and the project lifecycle have received their shutdown attempt.
         """
-        # Fence any in-flight Control scheduler cycle before executor teardown.
-        self._control_scheduler_cancel.set()
-        self._control_manual_cancel.set()
-        try:
-            # CommandManager may be externally supplied or reused. Release only
-            # the callbacks still owned by this Application; a replacement
-            # composition installed later must remain untouched.
-            command_manager = self._command_manager
-            sld_service = self._sld_service
+        cleanup_errors: list[BaseException] = []
+
+        def attempt_cleanup(label: str, operation: Callable[[], Any]) -> None:
             try:
+                operation()
+            except BaseException as error:
+                failure = RuntimeError(f"{label} failed: {error!r}")
+                failure.__cause__ = error
+                cleanup_errors.append(failure)
+
+        # Fence in-flight Control work before releasing its executors.
+        attempt_cleanup("Control scheduler cancellation", self._control_scheduler_cancel.set)
+        attempt_cleanup("Control manual cancellation", self._control_manual_cancel.set)
+
+        command_manager = getattr(self, "_command_manager", None)
+        sld_service = getattr(self, "_sld_service", None)
+
+        if command_manager is not None:
+            def detach_owned_command_handlers() -> None:
                 owned_handlers = dict(self._bootstrap_handler_bindings)
                 owned_handlers.update(self._sld_handler_bindings)
                 for extension_handlers in self._extension_handler_handlers.values():
@@ -5622,73 +5632,114 @@ class Application:
                     for key in current_handlers.keys() & retained_handlers.keys()
                 ):
                     command_manager.restore_handler_registry(retained_handlers)
-            finally:
-                # SLDService may be externally retained. Detach its Application
-                # back-reference and active presentation even if handler
-                # registry teardown reports an error, but only while this
-                # Application remains the exact attached owner.
-                if sld_service is not None and sld_service.application is self:
-                    sld_service.detach_application(self)
-            if command_manager.pre_commit_hook == self._coordinate_pre_commit:
-                command_manager.set_pre_commit_hook(None)
-            if command_manager.history_scope_provider == self._command_history_scope:
-                command_manager.set_history_scope_provider(None)
-            recovery_provider = getattr(command_manager, "recovery_snapshot_provider", None)
-            if recovery_provider == self._recovery_snapshot:
-                command_manager.configure_recovery(
-                    snapshot_provider=None,
-                    recovery_directory=None,
-                )
-            measurement_service = self._measurement_channel_service
-            if measurement_service is not None:
-                # The service may be externally supplied or shared. Release
-                # only bindings owned by this Application; never clear a newer
-                # owner's replacement binding during teardown.
-                measurement_service.unbind_sample_published_handler(
-                    self._on_measurement_sample_published
-                )
-                usage_validator = getattr(self, "_measurement_channel_usage_validator", None)
-                if usage_validator is not None:
-                    measurement_service.unbind_channel_usage_validator(usage_validator)
-                solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
-                if solver_authorizer is not None:
-                    measurement_service.unbind_solver_instance_authorizer(solver_authorizer)
-                wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
-                if wiring_provider is not None:
-                    measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
-            wiring_service = self._instrumentation_wiring_service
-            if wiring_service is not None:
-                inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
-                if inventory_validator is not None:
-                    wiring_service.unbind_inventory_validator(inventory_validator)
-                receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
-                if receiver_validator is not None:
-                    wiring_service.unbind_receiver_validator(receiver_validator)
-            temperature_service = self._temperature_instrument_service
-            if temperature_service is not None:
-                channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
-                if channels_provider is not None:
-                    temperature_service.unbind_measurement_channels_provider(channels_provider)
-        finally:
-            try:
-                self.shutdown_studies(wait=wait)
-            finally:
-                try:
-                    self._multi_plugin_solver_orchestrator.close()
-            finally:
-                try:
-                    self._control_scheduler_executor.shutdown(
-                        wait=wait,
-                        cancel_futures=not wait,
+
+            attempt_cleanup("Application-owned command-handler detachment", detach_owned_command_handlers)
+
+            def detach_pre_commit_hook() -> None:
+                if command_manager.pre_commit_hook == self._coordinate_pre_commit:
+                    command_manager.set_pre_commit_hook(None)
+
+            def detach_history_scope_provider() -> None:
+                if command_manager.history_scope_provider == self._command_history_scope:
+                    command_manager.set_history_scope_provider(None)
+
+            def detach_recovery_provider() -> None:
+                recovery_provider = getattr(command_manager, "recovery_snapshot_provider", None)
+                if recovery_provider == self._recovery_snapshot:
+                    command_manager.configure_recovery(
+                        snapshot_provider=None,
+                        recovery_directory=None,
                     )
-                finally:
-                    try:
-                        self._commit_executor.shutdown(
-                            wait=wait,
-                            cancel_futures=not wait,
-                        )
-                    finally:
-                        self.project_lifecycle.dispose()
+
+            attempt_cleanup("CommandManager pre-commit hook detachment", detach_pre_commit_hook)
+            attempt_cleanup("CommandManager history-scope detachment", detach_history_scope_provider)
+            attempt_cleanup("CommandManager recovery-provider detachment", detach_recovery_provider)
+
+        # SLDService can outlive this Application. Its back-reference is
+        # released independently of command-registry teardown.
+        if sld_service is not None:
+            def detach_sld_application() -> None:
+                if sld_service.application is self:
+                    sld_service.detach_application(self)
+
+            attempt_cleanup("SLDService Application detachment", detach_sld_application)
+
+        measurement_service = getattr(self, "_measurement_channel_service", None)
+        if measurement_service is not None:
+            attempt_cleanup(
+                "MeasurementChannel sample callback detachment",
+                lambda: measurement_service.unbind_sample_published_handler(
+                    self._on_measurement_sample_published
+                ),
+            )
+            usage_validator = getattr(self, "_measurement_channel_usage_validator", None)
+            if usage_validator is not None:
+                attempt_cleanup(
+                    "MeasurementChannel usage-validator detachment",
+                    lambda: measurement_service.unbind_channel_usage_validator(usage_validator),
+                )
+            solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
+            if solver_authorizer is not None:
+                attempt_cleanup(
+                    "MeasurementChannel solver-authorizer detachment",
+                    lambda: measurement_service.unbind_solver_instance_authorizer(solver_authorizer),
+                )
+            wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
+            if wiring_provider is not None:
+                attempt_cleanup(
+                    "MeasurementChannel wiring-provider detachment",
+                    lambda: measurement_service.unbind_instrumentation_wiring_provider(wiring_provider),
+                )
+
+        wiring_service = getattr(self, "_instrumentation_wiring_service", None)
+        if wiring_service is not None:
+            inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
+            if inventory_validator is not None:
+                attempt_cleanup(
+                    "Instrumentation inventory-validator detachment",
+                    lambda: wiring_service.unbind_inventory_validator(inventory_validator),
+                )
+            receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
+            if receiver_validator is not None:
+                attempt_cleanup(
+                    "Instrumentation receiver-validator detachment",
+                    lambda: wiring_service.unbind_receiver_validator(receiver_validator),
+                )
+
+        temperature_service = getattr(self, "_temperature_instrument_service", None)
+        if temperature_service is not None:
+            channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
+            if channels_provider is not None:
+                attempt_cleanup(
+                    "Temperature measurement-channel provider detachment",
+                    lambda: temperature_service.unbind_measurement_channels_provider(channels_provider),
+                )
+
+        # Executor and lifecycle cleanup is also independent: one failed
+        # scheduler close must not prevent the remaining executors from stopping.
+        attempt_cleanup("StudyService shutdown", lambda: self.shutdown_studies(wait=wait))
+        attempt_cleanup("Multi-plugin solver orchestrator close", self._multi_plugin_solver_orchestrator.close)
+        attempt_cleanup(
+            "Control scheduler executor shutdown",
+            lambda: self._control_scheduler_executor.shutdown(
+                wait=wait,
+                cancel_futures=not wait,
+            ),
+        )
+        attempt_cleanup(
+            "DraftNetwork commit executor shutdown",
+            lambda: self._commit_executor.shutdown(
+                wait=wait,
+                cancel_futures=not wait,
+            ),
+        )
+        attempt_cleanup("Project lifecycle disposal", self.project_lifecycle.dispose)
+
+        if cleanup_errors:
+            raise BaseExceptionGroup(
+                "Application shutdown encountered one or more cleanup failures.",
+                cleanup_errors,
+            )
 
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
