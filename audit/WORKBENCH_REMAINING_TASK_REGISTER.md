@@ -1695,3 +1695,6 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 
 - **SH-11 SLD full-resolution classification correction (2026-12-25):** Individually reopened the 10 prior SLD candidates. Corrected the matrix: direct SLD application-screen references are 4, 6, 8, 13 and 46; 26 is a standalone electrical diagram without app shell; 24 is 3D cabinet/panel design; 38 is Protection Logic; 44 and 49 are PLC/function-block editors. Supersedes former mappings of 24/38/44/49 to SLD. See `audit/SH11_REFERENCE_SCREEN_MATRIX.md`. Remaining: detailed semantic source correspondence and eventual GUI acceptance; source-only restriction remains active.
+
+
+- **SH-11 Control full-resolution reference correction (2026-12-25):** Corrected direct Control reference set to ordinals 1, 11, 14, 44, 49 and 57. Confirmed GridForge LadderView/ControlCanvas/LadderProjection source ownership. Function-block, variables/code-pane and grouped automation/HMI parity remain unproven in current source; they are tracked as source-parity questions, not treated as completed. Reclassified false positives 2, 15, 18, 20, 32, 35/36, 42, 47 and 52 to electrical wiring, Protection, SLD or Short-Circuit families. See `audit/SH11_REFERENCE_SCREEN_MATRIX.md`.
