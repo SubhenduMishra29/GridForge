@@ -1058,6 +1058,8 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._locate_wiring_button.setEnabled(False)
         self._locate_wiring_status = QLabel("", self)
+        self._wiring_provenance = QListWidget(self)
+        self._wiring_provenance.setObjectName("ProtectionEndpointReconciliationList")
         self._review_measurement_bindings_button = QPushButton(
             "Review Measurement Bindings & Commissioning", self
         )
@@ -1084,6 +1086,8 @@ class ProtectionInspector(QGroupBox):
         layout.addWidget(self._dependency_baseline_status)
         layout.addWidget(self._locate_wiring_button)
         layout.addWidget(self._locate_wiring_status)
+        layout.addWidget(QLabel("Protection signal endpoint reconciliation (resolved and unresolved)", self))
+        layout.addWidget(self._wiring_provenance)
         layout.addWidget(self._review_measurement_bindings_button)
         layout.addWidget(self._measurement_binding_navigation_status)
         self._editor_scroll = QScrollArea(self)
@@ -1207,7 +1211,41 @@ class ProtectionInspector(QGroupBox):
         ):
             raise TypeError("navigator must expose locate_protection_elements().")
         self._instrumentation_navigator = navigator
+        self._refresh_wiring_reconciliation()
         self._update_locate_wiring_state()
+
+    def _refresh_wiring_reconciliation(self) -> None:
+        """Show all exact Protection endpoint resolutions, including unresolved routes."""
+        self._wiring_provenance.clear()
+        navigator = self._instrumentation_navigator
+        targets_reader = getattr(navigator, "endpoint_reconciliation_targets", None)
+        if not callable(targets_reader):
+            self._wiring_provenance.addItem("Cross-canvas endpoint reconciliation is not configured.")
+            return
+        try:
+            targets = tuple(
+                item for item in targets_reader()
+                if item.get("endpoint_kind") == "PROTECTION_INPUT"
+                and item.get("owner_id") in self._visible_element_ids
+            )
+        except Exception as exc:
+            self._wiring_provenance.addItem(
+                f"Endpoint reconciliation unavailable: {type(exc).__name__}: {exc}"
+            )
+            return
+        if not targets:
+            self._wiring_provenance.addItem(
+                "No persisted Protection signal endpoint bindings for the selected element(s)."
+            )
+            return
+        for item in targets:
+            status = str(item.get("route_status", "UNKNOWN")).upper()
+            diagnostics = "; ".join(item.get("diagnostics", ()))
+            self._wiring_provenance.addItem(
+                f"{status} | signal {item.get('signal_id')} | "
+                f"binding {item.get('binding_id')} | relay input {item.get('port')}"
+                + (f" | {diagnostics}" if diagnostics else "")
+            )
 
     def _update_locate_wiring_state(self) -> None:
         self._locate_wiring_button.setEnabled(
@@ -1229,6 +1267,7 @@ class ProtectionInspector(QGroupBox):
         self._instrumentation_navigator = None
         self._measurement_binding_navigator = None
         self._visible_element_ids = ()
+        self._wiring_provenance.clear()
         self._update_locate_wiring_state()
         if self._selection_bound:
             try:
@@ -1670,6 +1709,7 @@ class ProtectionInspector(QGroupBox):
     def refresh(self) -> None:
         self._clear_editor()
         self._locate_wiring_status.setText("")
+        self._wiring_provenance.clear()
         self._visible_element_ids = ()
         self._update_locate_wiring_state()
         selected = self._selection_manager.get_selected_ids(domain=self._selection_manager.PROTECTION)
@@ -1780,6 +1820,7 @@ class ProtectionInspector(QGroupBox):
         self._visible_element_ids = tuple(
             str(configuration.element_id) for configuration in visible_configurations
         )
+        self._refresh_wiring_reconciliation()
         self._update_locate_wiring_state()
         self._update_measurement_binding_navigation_state()
         decision_by_element = {
