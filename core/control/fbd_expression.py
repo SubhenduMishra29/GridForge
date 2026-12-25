@@ -11,7 +11,7 @@ import math
 import re
 from typing import Any, Mapping
 
-from .fbd import FBDDocument, FBDModelError, FBDVariable
+from .fbd import FBDDocument, FBDExpressionBinding, FBDModelError, FBDVariable
 
 _NUMERIC = frozenset({
     "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT",
@@ -58,6 +58,15 @@ class FBDExpression:
     source: str
     root: FBDExpressionNode
     referenced_variables: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedFBDExpression:
+    """One compiled expression and its expression-driven variable dependencies."""
+
+    binding: FBDExpressionBinding
+    expression: FBDExpression
+    dependencies: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +254,89 @@ def compile_fbd_expression(
     return _Parser(source, document, page_id, node_id).parse()
 
 
+def compile_fbd_expression_plan(
+    document: FBDDocument,
+) -> tuple[PlannedFBDExpression, ...]:
+    """Compile expression bindings and return a deterministic dependency order.
+
+    Dependencies are expressed in stable target-variable IDs. A binding that
+    reads another expression-driven variable is scheduled after that variable's
+    binding. Cycles fail closed with an explicit variable-ID cycle path.
+    """
+    if not isinstance(document, FBDDocument):
+        raise FBDModelError("document must be an FBDDocument.")
+    bindings_by_target = {
+        binding.target_variable_id: binding
+        for binding in document.expression_bindings
+    }
+    compiled_by_target: dict[str, FBDExpression] = {}
+    dependencies: dict[str, tuple[str, ...]] = {}
+    for target_id, binding in bindings_by_target.items():
+        expression = compile_fbd_expression(
+            binding.source, document, page_id=binding.page_id, node_id=binding.node_id
+        )
+        compiled_by_target[target_id] = expression
+        dependencies[target_id] = tuple(sorted(
+            set(expression.referenced_variables).intersection(bindings_by_target)
+        ))
+
+    indegree = {target_id: len(items) for target_id, items in dependencies.items()}
+    dependents: dict[str, set[str]] = {target_id: set() for target_id in bindings_by_target}
+    for target_id, required in dependencies.items():
+        for dependency_id in required:
+            dependents[dependency_id].add(target_id)
+
+    ready = sorted(target_id for target_id, degree in indegree.items() if degree == 0)
+    ordered_targets: list[str] = []
+    while ready:
+        target_id = ready.pop(0)
+        ordered_targets.append(target_id)
+        for dependent_id in sorted(dependents[target_id]):
+            indegree[dependent_id] -= 1
+            if indegree[dependent_id] == 0:
+                ready.append(dependent_id)
+                ready.sort()
+
+    if len(ordered_targets) != len(bindings_by_target):
+        remaining = {target_id for target_id, degree in indegree.items() if degree > 0}
+        visiting: list[str] = []
+        visited: set[str] = set()
+        cycle: tuple[str, ...] = ()
+
+        def find_cycle(target_id: str) -> tuple[str, ...]:
+            nonlocal cycle
+            if target_id in visiting:
+                start = visiting.index(target_id)
+                return tuple((*visiting[start:], target_id))
+            if target_id in visited:
+                return ()
+            visiting.append(target_id)
+            for dependency_id in dependencies[target_id]:
+                if dependency_id in remaining:
+                    found = find_cycle(dependency_id)
+                    if found:
+                        return found
+            visiting.pop()
+            visited.add(target_id)
+            return ()
+
+        for target_id in sorted(remaining):
+            cycle = find_cycle(target_id)
+            if cycle:
+                break
+        path = " -> ".join(cycle or tuple(sorted(remaining)))
+        raise FBDModelError(f"Cyclic FBD expression dependency: {path}.")
+
+    return tuple(
+        PlannedFBDExpression(
+            binding=bindings_by_target[target_id],
+            expression=compiled_by_target[target_id],
+            dependencies=dependencies[target_id],
+        )
+        for target_id in ordered_targets
+    )
+
+
 def evaluate_fbd_expression(
     expression: FBDExpression, values: Mapping[str, Any]
 ) -> Any:
@@ -347,6 +439,7 @@ def _validate_runtime_value(data_type: str, value: Any) -> None:
 
 
 __all__ = [
-    "FBDExpressionNode", "FBDExpression", "compile_fbd_expression",
+    "FBDExpressionNode", "FBDExpression", "PlannedFBDExpression",
+    "compile_fbd_expression", "compile_fbd_expression_plan",
     "evaluate_fbd_expression",
 ]
