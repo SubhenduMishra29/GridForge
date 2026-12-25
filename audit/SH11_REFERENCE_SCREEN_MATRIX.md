@@ -421,3 +421,11 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
 
 **Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD lexical resolution and bounded typed expression authoring (2026-12-25; root continuation)
+
+- Scoped identifier resolution is integrated using stable page/node identity and instance-local → page → program → global precedence.
+- The bounded immutable numeric/BOOL expression AST/compiler/evaluator is integrated as a Core authoring primitive. Source length, token count, nesting depth and evaluation-node count are explicitly bounded; integer values are checked against IEC ranges.
+- **Not yet integrated:** persisted expression bindings, driven-variable dependency ordering/cycle diagnostics, expression evaluation in the canonical LogicEngine scan, full IEC promotion/overflow, instance-memory RETAIN and save/reopen acceptance.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
