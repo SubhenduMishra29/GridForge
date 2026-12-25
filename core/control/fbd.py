@@ -607,10 +607,20 @@ class FBDDocument:
             )
         # Schema 1 documents migrate in memory: expression_bindings defaults empty.
         version = FBD_DOCUMENT_SCHEMA_VERSION
+        input_variable_ids = {
+            variable_id
+            for page in pages for node in page.nodes
+            for variable_id in node.input_bindings.values()
+        }
         from core.control.fbd_expression import compile_fbd_expression_plan
         for planned in compile_fbd_expression_plan(self):
             binding = planned.binding
             target = variables_by_id[binding.target_variable_id]
+            if binding.target_variable_id not in input_variable_ids:
+                raise FBDModelError(
+                    f"FBD expression {binding.expression_id!r} must drive a variable "
+                    "bound to at least one function-block input."
+                )
             unavailable = set(planned.expression.referenced_variables).intersection(output_drivers)
             if unavailable:
                 raise FBDModelError(
