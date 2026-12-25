@@ -269,3 +269,14 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## SH11-PROTECTION-SRC-02 — resizable curve and evidence panes (2026-12-25)
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The TCC panel and Protection Coordination Study panel previously allocated their chart and evidence table using fixed layout stretch ratios. Replaced those pairs with named vertical `QSplitter` instances. Engineers can now resize the plot/evidence boundary independently in each panel. The TCC starts with a 2:1 plot/table stretch preference; coordination starts balanced. The table panes retain minimum usable heights and the splitter children cannot be collapsed accidentally.
+
+The same chart widgets, canonical read-model rows, curve series, study-derived CTI/timing grades, evidence references and refresh paths are retained. This is presentation-only: no curve generation, grading, evidence eligibility, calculation, persistence or report semantics changed. The splitter is not a new settings or engineering-state authority; durable splitter preferences remain governed by the existing workbench preference workstream.
+
+SH-11 acceptance remains open pending rendered comparison of the original Protection references and authorized GUI inspection.
