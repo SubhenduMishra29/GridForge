@@ -1742,3 +1742,8 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Malformed/unreadable artifacts remain visible and are never automatically pruned. Export refuses overwrite and destinations inside the managed recovery directory.
 - Added `tests/application/test_recovery_artifact_store.py` and `audit/RECOVERY_ARTIFACT_OPERATOR_MANAGEMENT.md`; exported public service types from `core/application/__init__.py`.
 - **Still open:** Application-owned directory composition, recovery-required operator UI, restart discovery, filesystem failure feedback, and operator acceptance. Source regressions are authored but not run. No runtime/GUI/CI checks were performed.
+
+### SH-12 — Recovery operator Application composition (2026-12-25)
+- **Source implemented:** Application owns one `RecoveryArtifactStore` configured against the exact same `~/.gridforge/recovery` directory used by CommandManager artifact persistence. Presentation consumers access it through `Application.recovery_artifact_store`.
+- Store construction is lazy; no filesystem mutation occurs during Application construction. Core/Application remain Qt-free.
+- **Still open:** presentation/workbench recovery-required flow integration, operator catalog/inspection/export/discard/retention surface, and process-restart/filesystem acceptance. Do not duplicate `recover_application_shell()` or add artifact replay.
