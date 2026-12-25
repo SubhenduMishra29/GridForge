@@ -22,6 +22,8 @@ from .commands.control_commands import (
     ADD_CONTROL_GRAPH_COMPONENT, REMOVE_CONTROL_GRAPH_COMPONENT,
     MOVE_CONTROL_GRAPH_COMPONENT, CONNECT_CONTROL_GRAPH_SIGNALS,
     DISCONNECT_CONTROL_GRAPH_SIGNALS,
+    SET_CONTROL_GRAPH_COMPONENT_ENABLED, ADD_CONTROL_GRAPH_DEPENDENCY,
+    REMOVE_CONTROL_GRAPH_DEPENDENCY,
 )
 from .control_signal_mapping import ControlSignalMapping
 from .results import ApplicationResult
@@ -91,6 +93,9 @@ class ControlCommandHandlers:
             MOVE_CONTROL_GRAPH_COMPONENT: self._guard(self.move_graph_component),
             CONNECT_CONTROL_GRAPH_SIGNALS: self._guard(self.connect_graph_signals),
             DISCONNECT_CONTROL_GRAPH_SIGNALS: self._guard(self.disconnect_graph_signals),
+            SET_CONTROL_GRAPH_COMPONENT_ENABLED: self._guard(self.set_graph_component_enabled),
+            ADD_CONTROL_GRAPH_DEPENDENCY: self._guard(self.add_graph_dependency),
+            REMOVE_CONTROL_GRAPH_DEPENDENCY: self._guard(self.remove_graph_dependency),
         }
 
     def _guard(self, handler: Handler) -> Handler:
@@ -177,6 +182,15 @@ class ControlCommandHandlers:
 
     def disconnect_graph_signals(self, command, context, transaction):
         return self._service.disconnect_graph_signals(transaction, **dict(command.payload))
+
+    def set_graph_component_enabled(self, command, context, transaction):
+        return self._service.set_graph_component_enabled(transaction, **dict(command.payload))
+
+    def add_graph_dependency(self, command, context, transaction):
+        return self._service.add_graph_dependency(transaction, **dict(command.payload))
+
+    def remove_graph_dependency(self, command, context, transaction):
+        return self._service.remove_graph_dependency(transaction, **dict(command.payload))
 
     def set_signal_mapping(self, command, context, transaction):
         if self._signal_mapping_getter is None or self._signal_mapping_setter is None:
