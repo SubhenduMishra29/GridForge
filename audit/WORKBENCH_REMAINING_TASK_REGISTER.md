@@ -1829,3 +1829,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Changed path: `core/application/application.py`.
+
+
+### SH-12 — Recovery artifact operator composition and retention confirmation correction (2026-12-25)
+- Application now owns and exposes `RecoveryArtifactStore` using the exact recovery directory configured on CommandManager; the Help-menu action resolves the service through this Application property.
+- Recovery retention deletion is bound to the exact reviewed preview paths and aborts without deleting if the eligible set changes after confirmation. The changed-preview text now renders actual line breaks.
+- Catalog, read-only inspection, export, discard confirmation and retention preview/apply controls are source-composed. Recovery artifacts remain diagnostic evidence only and are never replayed into Core.
+- **Still open:** source fetch-back of all final commits, filesystem permission/failure handling, concurrent filesystem mutation hardening, restart durability, authorized tests and operator GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
