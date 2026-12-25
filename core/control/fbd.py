@@ -598,16 +598,15 @@ class FBDDocument:
             )
         # Schema 1 documents migrate in memory: expression_bindings defaults empty.
         version = FBD_DOCUMENT_SCHEMA_VERSION
-        from core.control.fbd_expression import compile_fbd_expression
-        for binding in expression_bindings:
+        from core.control.fbd_expression import compile_fbd_expression_plan
+        for planned in compile_fbd_expression_plan(self):
+            binding = planned.binding
             target = variables_by_id[binding.target_variable_id]
-            compiled = compile_fbd_expression(
-                binding.source, self, page_id=binding.page_id, node_id=binding.node_id
-            )
-            if compiled.root.data_type != target.data_type:
+            if planned.expression.root.data_type != target.data_type:
                 raise FBDModelError(
-                    f"FBD expression {binding.expression_id!r} returns {compiled.root.data_type}, "
-                    f"but target {target.name!r} requires {target.data_type}."
+                    f"FBD expression {binding.expression_id!r} returns "
+                    f"{planned.expression.root.data_type}, but target {target.name!r} "
+                    f"requires {target.data_type}."
                 )
         object.__setattr__(self, "pages", tuple(sorted(pages, key=lambda item: (item.order, item.page_id))))
         object.__setattr__(self, "variables", variables)
