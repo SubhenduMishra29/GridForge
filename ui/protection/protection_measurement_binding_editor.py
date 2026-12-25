@@ -792,6 +792,34 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 else "INVALID" if isinstance(commissioning_record, Mapping)
                 else "NOT COMMISSIONED"
             )
+            if schema_version == 1:
+                commissioning_detail = (
+                    "Commissioning provenance: schema-v1 LEGACY-UNQUALIFIED; "
+                    "original evidence retained without assigning a rating-unit basis."
+                )
+            elif schema_version == 2:
+                def rating_text(value: Any) -> str:
+                    try:
+                        return f"{float(value):g}"
+                    except (TypeError, ValueError, OverflowError):
+                        return "unavailable"
+                commissioning_detail = (
+                    "Commissioning provenance: schema-v2 · "
+                    f"{rating_text(commissioning_record.get('primary_rating'))} "
+                    f"{commissioning_record.get('primary_unit') or 'unit unavailable'} / "
+                    f"{rating_text(commissioning_record.get('secondary_rating'))} "
+                    f"{commissioning_record.get('secondary_unit') or 'unit unavailable'} · "
+                    f"{commissioning_record.get('polarity_convention') or 'polarity unavailable'} · "
+                    f"phase {commissioning_record.get('phase_or_sequence') or 'unavailable'} · "
+                    f"revision {commissioning_record.get('commissioning_revision') or 'unavailable'} · "
+                    f"record {commissioning_record.get('commissioning_id') or 'identity unavailable'}."
+                )
+            elif isinstance(commissioning_record, Mapping):
+                commissioning_detail = (
+                    "Commissioning provenance: INVALID schema metadata; evidence retained for review."
+                )
+            else:
+                commissioning_detail = "Commissioning provenance: no commissioning record."
             endpoint_label = (
                 f"{endpoint_kind}:{endpoint_id}:{endpoint_role}"
                 if endpoint_kind == "terminal"
@@ -808,10 +836,16 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 f"Instrument {binding.instrument_id} ratio {ratio_label} | "
                 f"Channel {binding.channel_id} phase {binding.phase_or_sequence}\n"
                 f"Source {source_id} / {binding.electrical_side} / {endpoint_label}\n"
-                f"{detail}"
+                f"{detail}\n"
+                f"{commissioning_detail}"
             )
-            self._existing_bindings.item(self._existing_bindings.count() - 1).setData(
-                Qt.ItemDataRole.UserRole, str(binding.binding_id)
+            inventory_item = self._existing_bindings.item(self._existing_bindings.count() - 1)
+            inventory_item.setData(Qt.ItemDataRole.UserRole, str(binding.binding_id))
+            inventory_item.setToolTip(
+                f"Binding {binding.binding_id}\n"
+                f"RelayInput {binding.protection_element_id}:{binding.relay_input_id}\n"
+                f"Instrument {binding.instrument_id} · channel {binding.channel_id}\n"
+                f"{commissioning_detail}"
             )
 
 
