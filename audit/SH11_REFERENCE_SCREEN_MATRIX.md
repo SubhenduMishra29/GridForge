@@ -438,3 +438,12 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Project persistence already carries the FBD document inside `ControlConfiguration.fbd_document` through the canonical Control `to_dict/from_dict` path. No duplicate project-root key is introduced.
 - Application lifecycle wiring, undo/redo, dependency scheduling/cycle diagnostics, LogicEngine scan execution and rendered acceptance remain open.
 - Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — expression binding command lifecycle and dependency plan (2026-12-25)
+
+- Dedicated expression-binding upsert/remove commands now route through the single canonical Control command registry and existing FBD transaction/undo mechanism.
+- Removing an owning page/node cascades its expression bindings; variable removal rejects bindings that target or reference the variable.
+- A deterministic topological plan orders expression-driven variables; cycles are rejected during FBD document validation with a stable variable-ID path.
+- The plan remains authoring/validation only. It is not yet part of the LogicEngine scan transaction or runtime value publication.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
