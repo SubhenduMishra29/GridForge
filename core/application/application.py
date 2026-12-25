@@ -88,6 +88,7 @@ from .project import ProjectContext, ProjectSnapshot
 from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
+from .recovery_artifacts import RecoveryArtifactStore
 from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .study_result_export import StudyResultExportService
@@ -230,10 +231,12 @@ class Application:
         self._pending_async_commit_command: CommitNetworkCommand | None = None
         # Recovery artifacts live outside the project file and preserve the
         # Application-owned draft separately from authoritative Core state.
+        recovery_directory = Path.home() / ".gridforge" / "recovery"
         self._command_manager.configure_recovery(
             snapshot_provider=self._recovery_snapshot,
-            recovery_directory=Path.home() / ".gridforge" / "recovery",
+            recovery_directory=recovery_directory,
         )
+        self._recovery_artifact_store = RecoveryArtifactStore(recovery_directory)
         self._creation_contract_registry = CreationContractRegistry()
         # Solver plugins own their physics and numerical methods; Application owns
         # provider discovery, lifecycle, synchronization and exchange routing.
@@ -344,6 +347,11 @@ class Application:
     def recovery_record(self) -> Mapping[str, Any] | None:
         """Return recovery diagnostics without exposing mutable internal state."""
         return self._command_manager.recovery_record
+
+    @property
+    def recovery_artifact_store(self) -> RecoveryArtifactStore:
+        """Return the Application-owned store for detached recovery evidence."""
+        return self._recovery_artifact_store
 
     @property
     def recovery_status(self) -> ApplicationRecoveryStatus:
