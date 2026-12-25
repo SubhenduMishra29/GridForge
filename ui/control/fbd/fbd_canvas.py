@@ -71,7 +71,16 @@ class FBDCanvas(GridScene):
             body.setZValue(1.0)
             self.addItem(body)
 
-            heading = QGraphicsTextItem(f"{node.instance_name}  [{node.function_block_type}]")
+            version_marker = (
+                "  [DEFINITION UPDATE AVAILABLE]"
+                if node.definition_status == "UPDATE_AVAILABLE"
+                else "  [DEFINITION UNAVAILABLE]"
+                if node.definition_status == "UNAVAILABLE"
+                else ""
+            )
+            heading = QGraphicsTextItem(
+                f"{node.instance_name}  [{node.function_block_type}]{version_marker}"
+            )
             heading.setFont(visual_font("engineering"))
             heading.setPos(x + 9.0, y + 6.0)
             heading.setZValue(2.0)
