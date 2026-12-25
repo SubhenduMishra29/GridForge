@@ -5596,10 +5596,20 @@ class Application:
         self._control_scheduler_cancel.set()
         self._control_manual_cancel.set()
         try:
-            self.shutdown_studies(wait=wait)
+            measurement_service = self._measurement_channel_service
+            if measurement_service is not None:
+                # The service may be externally supplied or shared. Release
+                # only this Application's exact callback; never clear a newer
+                # owner's replacement binding during teardown.
+                measurement_service.unbind_sample_published_handler(
+                    self._on_measurement_sample_published
+                )
         finally:
             try:
-                self._multi_plugin_solver_orchestrator.close()
+                self.shutdown_studies(wait=wait)
+            finally:
+                try:
+                    self._multi_plugin_solver_orchestrator.close()
             finally:
                 try:
                     self._control_scheduler_executor.shutdown(
