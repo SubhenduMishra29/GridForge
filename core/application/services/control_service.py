@@ -663,13 +663,18 @@ class ControlApplicationService:
             )
         self._configuration.fbd_document = document
         try:
+            self._configuration.compile_fbd_runtime()
             self._configuration.validate()
         except Exception:
             self._configuration.fbd_document = previous
+            self._configuration.compile_fbd_runtime()
             raise
-        transaction.record_undo(
-            lambda: setattr(self._configuration, "fbd_document", previous)
-        )
+
+        def undo_fbd_edit() -> None:
+            self._configuration.fbd_document = previous
+            self._configuration.compile_fbd_runtime()
+
+        transaction.record_undo(undo_fbd_edit)
         return ApplicationResult.success_result(
             value=document,
             message="FBD document updated." if document else "FBD document removed.",
@@ -969,6 +974,7 @@ class ControlApplicationService:
             for rung in self.program.rungs()
             for element in rung.elements
         }
+        fbd_runtime_ids = set(self._configuration.fbd_runtime_component_ids)
         components = tuple(
             ControlComponentReadModel(
                 component_id=c.component_id,
@@ -983,6 +989,7 @@ class ControlApplicationService:
                 position=locations.get(c.component_id, (None, None))[1],
             )
             for c in self.program.engine.components()
+            if c.component_id not in fbd_runtime_ids
         )
         rungs = tuple(
             LadderRungReadModel(
