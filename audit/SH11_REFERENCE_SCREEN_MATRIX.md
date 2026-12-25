@@ -341,3 +341,12 @@ The current binding contract stores a single instrument_commissioning record. Wh
 **Correction to SRC-12 wording:** this is a bounded configuration-drift comparison, not full live commissioning qualification. The earlier synthesized channel adapter and claim of canonical polarity validation have been removed. Structural validity of the persisted record remains a separate status from current configuration consistency.
 
 No historical evidence is created, deleted, rewritten or inferred. No engineering state, commissioning eligibility, channel configuration, unit conversion, protection calculation, Application command or lifecycle behavior changed. CT A/A, PT/CVT V/V and schema-v1 LEGACY-UNQUALIFIED behavior remain unchanged. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
+## SH11-PROTECTION-SRC-14 — Commissioning history integrity (2026-12-25)
+
+**Status:** SOURCE UPDATED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+Audit of the canonical Core/Application contract confirmed that durable commissioning history already exists: ProtectionMeasurementBinding.with_commissioning archives the previous immutable commissioning payload in instrument_commissioning_history, and ProtectionConfigurationService.commission_measurement_binding replaces the binding within an Application transaction with an undo snapshot.
+
+Closed a history-integrity gap in ProtectionMeasurementBinding.with_commissioning: when a current commissioning record is being replaced, existing history must now be a list or tuple containing only mappings. Malformed containers and entries are rejected rather than coerced (for example, a string being split into character entries). Existing entries are copied as detached mappings and the previous record is appended before the new current record is stored. Historical schema payloads remain preserved without reinterpretation.
+
+This does not create a second history authority or new persistence store. It hardens the existing binding-owned metadata contract and preserves the existing transactional replacement/undo path. No commissioning eligibility, rating/unit interpretation, channel configuration, protection execution or lifecycle semantics changed. CT A/A, PT/CVT V/V and schema-v1 LEGACY-UNQUALIFIED retention remain unchanged. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
