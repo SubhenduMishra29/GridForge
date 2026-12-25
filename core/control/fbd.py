@@ -438,10 +438,15 @@ class FBDDocument:
         for page in pages:
             for node in page.nodes:
                 for port, variable_id in node.output_bindings.items():
+                    variable = variables_by_id.get(variable_id)
+                    if variable is not None and variable.constant:
+                        raise FBDModelError(
+                            f"Constant variable {variable.name!r} cannot be driven by a function-block output."
+                        )
                     previous_driver = output_drivers.get(variable_id)
                     if previous_driver is not None:
                         raise FBDModelError(
-                            f"Variable {variables_by_id[variable_id].name!r} has multiple output drivers: "
+                            f"Variable {variable_id!r} has multiple output drivers: "
                             f"{previous_driver[0]}.{previous_driver[1]} and {node.instance_name}.{port}."
                         )
                     output_drivers[variable_id] = (node.instance_name, port)
