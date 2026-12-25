@@ -950,20 +950,28 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         return ("EXPOSED CONFIGURATION CONSISTENT — instrument family, RelayInput/channel association, source, signal and phase agree. Full live qualification remains UNRESOLVED: this configuration read model does not expose the complete authoritative MeasurementChannel contract (including polarity).",)
 
     def _commissioning_history_timeline(self, metadata: Mapping[str, Any]) -> tuple[str, ...]:
-        """Render retained commissioning snapshots without treating them as current evidence."""
+        """Render retained snapshots and exact-field revision deltas without qualification claims."""
         if "instrument_commissioning_history" not in metadata:
-            return ("Commissioning history: NOT RETAINED — no historical snapshots are present.",)
-        history = metadata.get("instrument_commissioning_history")
-        if not isinstance(history, (list, tuple)):
+            history: Any = ()
+            history_state = "NOT RETAINED — no historical snapshots are present."
+        else:
+            history = metadata.get("instrument_commissioning_history")
+            history_state = ""
+        if history_state:
+            lines = [f"Commissioning history: {history_state}"]
+        elif not isinstance(history, (list, tuple)):
             return ("Commissioning history: INVALID — history metadata is not a list or tuple.",)
-        if not history:
-            return ("Commissioning history: RETAINED — zero historical snapshots.",)
-        lines = [f"Commissioning history timeline: {len(history)} retained snapshot(s), oldest first (read-only)."]
-        for index, snapshot in enumerate(history, start=1):
+        elif not history:
+            lines = ["Commissioning history: RETAINED — zero historical snapshots."]
+        else:
+            lines = [f"Commissioning history timeline: {len(history)} retained snapshot(s), oldest first (read-only)."]
+        snapshots: list[tuple[str, Mapping[str, Any]]] = []
+        for index, snapshot in enumerate(history if isinstance(history, (list, tuple)) else (), start=1):
             prefix = f"Historical snapshot {index}/{len(history)}"
             if not isinstance(snapshot, Mapping):
                 lines.append(f"{prefix}: INVALID — entry is not a mapping; original entry is retained.")
                 continue
+            snapshots.append((prefix, snapshot))
             schema_version = _commissioning_schema_version(snapshot)
             if schema_version == 1:
                 integrity = "LEGACY-UNQUALIFIED; original unit basis remains unknown"
@@ -992,8 +1000,35 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 + " : " + str(snapshot.get("secondary_rating", "unavailable"))
                 + "/" + str(snapshot.get("secondary_unit", "unavailable"))
             )
+        current = metadata.get("instrument_commissioning")
+        if isinstance(current, Mapping):
+            snapshots.append(("Current persisted record", current))
+        comparison_fields = (
+            "schema_version", "instrument_type", "instrument_id", "binding_id", "channel_id",
+            "primary_rating", "primary_unit", "secondary_rating", "secondary_unit", "ratio",
+            "polarity_convention", "phase_or_sequence", "terminal_id", "terminal_role",
+            "commissioning_revision",
+        )
+        if len(snapshots) >= 2:
+            lines.append("Revision comparison (exact persisted fields; no unit conversion or qualification inference):")
+            for (older_label, older), (newer_label, newer) in zip(snapshots, snapshots[1:]):
+                changes = [
+                    field for field in comparison_fields
+                    if older.get(field, "<absent>") != newer.get(field, "<absent>")
+                ]
+                lines.append(
+                    f"{older_label} → {newer_label}: "
+                    + (
+                        "; ".join(
+                            f"{field}: {older.get(field, '<absent>')} → {newer.get(field, '<absent>')}"
+                            for field in changes
+                        )
+                        if changes else "no differences in compared persisted fields"
+                    )
+                )
+        else:
+            lines.append("Revision comparison: unavailable — at least two mapping snapshots are required.")
         return tuple(lines)
-
     def _commissioning_evidence_summary(self, binding: Any) -> str:
         """Describe persisted commissioning provenance without qualifying or converting it."""
         raw_metadata = getattr(binding, "metadata", {})
