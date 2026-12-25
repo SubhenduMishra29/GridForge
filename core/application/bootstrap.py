@@ -2375,6 +2375,10 @@ def create_application(
     application.study_service.register("contingency", run_contingency)
     application.study_service.register("short_circuit", run_short_circuit)
     application.study_service.register("transient_stability", run_transient_stability)
+    # The initial manager is composed by this bootstrap factory. Retain exact
+    # handler identities so shutdown can detach only these bindings, preserving
+    # handlers that another owner replaces or adds later.
+    application._bootstrap_handler_bindings = command_manager.handler_registry_snapshot()
     return application
 
 
