@@ -1861,3 +1861,14 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [ ] Complete CAD-01 engineer acceptance and production symbol/export profile. **PARTIAL — SOURCE:** detached SLD and Control read-side snapshots, explicit coordinate-transform provenance, reviewed symbol registry, drawing-plan validation, optional ODA File Converter backend, DWG metadata round-trip verification, no-overwrite atomic publication and multi-drawing journaled workflow are present.
 - [ ] Complete the wider Electrical CAD workbench: multi-page drawing authoring/editing, import and revision comparison, production symbol-library governance, operator recovery for incomplete export journals, Drawing Register transactional acceptance, and integration with Panel Design. This PR is DWG export only; it does not implement a general CAD editor or 3D cabinet/panel design.
 - [ ] Verify ODA File Converter installation/licensing and authorized export acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### SH-11 — FBD presentation-layout separation (partial; source-only, 2026-12-25)
+
+- [x] Add a detached, immutable `ControlFBDLayout` value object keyed by document/page/node identity, with finite-coordinate validation and schema-v1 serialization.
+- [x] Persist the layout separately at project-package top level; extract legacy FBD node coordinates when loading older packages; validate document and node references on load/save.
+- [x] Install the layout inside project activation/rollback; capture a detached layout snapshot during save; project read-model coordinates from the Application-owned layout.
+- [ ] Add an Application-owned reversible/undoable layout-position command and migrate FBD add/move/remove UI operations to update the layout rather than `FBDNode.x/y`.
+- [ ] Remove `x/y` from Core `FBDNode` only after the UI mutation path and legacy package migration are complete; retain deterministic migration/defaults.
+- [ ] Complete save/reopen, old-package migration, full FBD engineer journeys and 57-image rendered reference comparison when runtime/GUI checks are authorized.
+
+Current state is deliberately PARTIAL: `FBDNode` still contains legacy `x/y`, and the existing workspace still edits those Core fields. The new separate layout is active for persistence/read projection, but not yet the sole geometry authority. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
