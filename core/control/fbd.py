@@ -74,13 +74,13 @@ class FBDVariable:
     name: str
     data_type: str
     scope: str = "program"
-    scope_owner_id: str | None = None
     initial_value: Any = None
     description: str = ""
     unit: str | None = None
     retain: bool = False
     constant: bool = False
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    scope_owner_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "variable_id", _identity(self.variable_id, "variable_id"))
