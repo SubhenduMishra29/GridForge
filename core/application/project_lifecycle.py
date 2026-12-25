@@ -149,8 +149,14 @@ class ProjectLifecycleService:
         self._presentation_collection_deserializer = presentation_collection_deserializer
         self._presentation_collection_activator = presentation_collection_activator
         self._presentation_collection_snapshot_provider = presentation_collection_snapshot_provider
+        self._base_protection_snapshot_provider = protection_snapshot_provider
+        self._owned_protection_snapshot_provider: tuple[Any, ProtectionSnapshotProvider] | None = None
         self._protection_snapshot_provider = protection_snapshot_provider
+        self._base_protection_runtime_snapshot_provider = protection_runtime_snapshot_provider
+        self._owned_protection_runtime_snapshot_provider: tuple[Any, ProtectionRuntimeSnapshotProvider] | None = None
         self._protection_runtime_snapshot_provider = protection_runtime_snapshot_provider
+        self._base_control_snapshot_provider: Callable[[str, int], Any] | None = None
+        self._owned_control_snapshot_provider: tuple[Any, Callable[[str, int], Any]] | None = None
         self._control_snapshot_provider: Callable[[str, int], Any] | None = None
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
         self._base_post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
@@ -257,23 +263,35 @@ class ProjectLifecycleService:
             self._post_network_activator = self._base_post_network_activator
             self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
 
-    def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any]) -> None:
+    def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any], *, owner: Any = None) -> None:
         """Configure the detached Control aggregate snapshot captured at save entry."""
         if not callable(provider):
             raise TypeError("control snapshot provider must be callable.")
-        self._control_snapshot_provider = provider
+        if owner is None:
+            self._base_control_snapshot_provider = provider
+        else:
+            self._owned_control_snapshot_provider = (owner, provider)
+        self._control_snapshot_provider = self._owned_control_snapshot_provider[1] if self._owned_control_snapshot_provider else self._base_control_snapshot_provider
 
-    def configure_protection_runtime_snapshot_provider(self, provider: ProtectionRuntimeSnapshotProvider) -> None:
+    def configure_protection_runtime_snapshot_provider(self, provider: ProtectionRuntimeSnapshotProvider, *, owner: Any = None) -> None:
         """Configure the typed ANSI 24/32 runtime-state save boundary."""
         if not callable(provider):
             raise TypeError("protection runtime snapshot provider must be callable.")
-        self._protection_runtime_snapshot_provider = provider
+        if owner is None:
+            self._base_protection_runtime_snapshot_provider = provider
+        else:
+            self._owned_protection_runtime_snapshot_provider = (owner, provider)
+        self._protection_runtime_snapshot_provider = self._owned_protection_runtime_snapshot_provider[1] if self._owned_protection_runtime_snapshot_provider else self._base_protection_runtime_snapshot_provider
 
-    def configure_protection_snapshot_provider(self, provider: ProtectionSnapshotProvider) -> None:
+    def configure_protection_snapshot_provider(self, provider: ProtectionSnapshotProvider, *, owner: Any = None) -> None:
         """Configure the Application-owned immutable Protection save boundary."""
         if not callable(provider):
             raise TypeError("protection snapshot provider must be callable.")
-        self._protection_snapshot_provider = provider
+        if owner is None:
+            self._base_protection_snapshot_provider = provider
+        else:
+            self._owned_protection_snapshot_provider = (owner, provider)
+        self._protection_snapshot_provider = self._owned_protection_snapshot_provider[1] if self._owned_protection_snapshot_provider else self._base_protection_snapshot_provider
         if self._context is not None:
             snapshot = provider(self._context.project_id, self._activation_generation)
             self._validate_protection_snapshot(snapshot, self._context.project_id, self._activation_generation)
@@ -379,6 +397,16 @@ class ProjectLifecycleService:
         self._owned_project_state_activators = [item for item in self._owned_project_state_activators if item[0] is not owner]
         self._owned_presentation_activators = [item for item in self._owned_presentation_activators if item[0] is not owner]
         self._owned_post_network_activators = [item for item in self._owned_post_network_activators if item[0] is not owner]
+        if self._owned_protection_snapshot_provider is not None and self._owned_protection_snapshot_provider[0] is owner:
+            self._owned_protection_snapshot_provider = None
+            self._protection_snapshot_provider = self._base_protection_snapshot_provider
+            self._protection_saved_snapshot = None
+        if self._owned_protection_runtime_snapshot_provider is not None and self._owned_protection_runtime_snapshot_provider[0] is owner:
+            self._owned_protection_runtime_snapshot_provider = None
+            self._protection_runtime_snapshot_provider = self._base_protection_runtime_snapshot_provider
+        if self._owned_control_snapshot_provider is not None and self._owned_control_snapshot_provider[0] is owner:
+            self._owned_control_snapshot_provider = None
+            self._control_snapshot_provider = self._base_control_snapshot_provider
         self._rebuild_project_state_activator()
         self._presentation_activator = self._owned_presentation_activators[-1][1] if self._owned_presentation_activators else self._base_presentation_activator
         if self._owned_post_network_activators:
