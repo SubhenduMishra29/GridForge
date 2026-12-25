@@ -15,6 +15,7 @@ from typing import Any, Mapping
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 FBD_DOCUMENT_SCHEMA_VERSION = 1
+FBD_EXTERNAL_VARIABLE_INPUTS_KEY = "__fbd_variables__"
 _IEC_DATA_TYPES = frozenset({
     "BOOL", "BYTE", "WORD", "DWORD", "LWORD",
     "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT",
@@ -433,6 +434,17 @@ class FBDDocument:
         ]
         if len(instance_names) != len(set(instance_names)):
             raise FBDModelError("Function-block instance names must be unique within an FBD document.")
+        output_drivers: dict[str, tuple[str, str]] = {}
+        for page in pages:
+            for node in page.nodes:
+                for port, variable_id in node.output_bindings.items():
+                    previous_driver = output_drivers.get(variable_id)
+                    if previous_driver is not None:
+                        raise FBDModelError(
+                            f"Variable {variables_by_id[variable_id].name!r} has multiple output drivers: "
+                            f"{previous_driver[0]}.{previous_driver[1]} and {node.instance_name}.{port}."
+                        )
+                    output_drivers[variable_id] = (node.instance_name, port)
         for page in pages:
             for node in page.nodes:
                 references = (*node.input_bindings.values(), *node.output_bindings.values())
@@ -491,4 +503,4 @@ class FBDDocument:
             schema_version=int(data.get("schema_version", 1)))
 
 
-__all__ = ["FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument"]
+__all__ = ["FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument", "FBD_EXTERNAL_VARIABLE_INPUTS_KEY"]
