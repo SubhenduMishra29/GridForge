@@ -1707,3 +1707,6 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 
 - **SH-12 / GF-MASTER-0150 — Measurement service callback teardown:** corrected. Composition root retains the exact channel-usage validator and solver-instance authorizer installed in MeasurementChannelService; Application.shutdown conditionally unbinds them. Replacement bindings are preserved. Continue auditing remaining provider/validator references and project-scope cleanup; runtime acceptance remains deferred.
+
+
+- **SH-12 / GF-MASTER-0151 — Instrumentation and temperature cross-service binding teardown:** corrected. Application shutdown releases exact composition-owned validators/providers from InstrumentationWiringService, TemperatureInstrumentService and MeasurementChannelService. Replacement bindings are preserved; project-transition activation order is unchanged. Continue tracing other retained service references; lifecycle acceptance remains deferred.
