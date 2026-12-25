@@ -17,7 +17,6 @@ def _callback(events: list[str], name: str):
 
 def test_detach_application_callbacks_preserves_other_callback_owners() -> None:
     events: list[str] = []
-    base_owner = object()
     application_owner = object()
     replacement_owner = object()
     service = ProjectLifecycleService(
