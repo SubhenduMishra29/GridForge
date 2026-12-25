@@ -35,7 +35,6 @@ from core.solver.short_circuit.fault_types import FaultType
 from core.application.control_signal_mapping import ControlSignalMapping
 from core.application.draft import DraftNetwork, DraftNetworkCollection
 from core.control.configuration import ControlConfiguration
-from core.control.fbd import FBDDocument
 from core.network import Network
 from core.protection.project_configuration import ProtectionProjectConfiguration, ProtectionProjectConfigurationSnapshot
 from core.application.protection_runtime_state import ProtectionRuntimeStateSnapshot
@@ -89,7 +88,6 @@ class LoadedProject:
     measurement_definitions: tuple[Mapping[str, Any], ...] = ()
     control_configuration: ControlConfiguration | None = None
     control_fbd_layout: Mapping[str, Any] | None = None
-    control_fbd_document: FBDDocument | None = None
     draft_network: DraftNetwork | None = None
     draft_network_collection: DraftNetworkCollection | None = None
     protection_presentation: Mapping[str, Any] | None = None
@@ -239,19 +237,8 @@ class ProjectPersistenceService:
                 else ControlFBDLayout.from_legacy_control_data(control_data)
             )
             control_fbd_layout.validate_for_control_data(control_data)
-            raw_fbd_document = project.get("control_fbd_document")
-            control_fbd_document = None
-            if raw_fbd_document is not None:
-                if not isinstance(raw_fbd_document, Mapping):
-                    raise ValueError("control_fbd_document must be an object.")
-                if raw_fbd_document.get("project_id") != project_id:
-                    raise ValueError("FBD document project_id does not match project metadata.")
-                document_data = raw_fbd_document.get("document")
-                if not isinstance(document_data, Mapping):
-                    raise ValueError("control_fbd_document.document must be an object.")
-                control_fbd_document = FBDDocument.from_dict(document_data)
         except (TypeError, ValueError, KeyError) as exc:
-            raise ProjectPersistenceError(f"Invalid persisted Control FBD document/layout: {exc}") from exc
+            raise ProjectPersistenceError(f"Invalid persisted Control FBD layout: {exc}") from exc
         try:
             control_configuration = (
                 ControlConfiguration.from_dict(control_data)
@@ -395,7 +382,6 @@ class ProjectPersistenceService:
             measurement_definitions=tuple(dict(item) for item in measurement_definitions),
             control_configuration=control_configuration,
             control_fbd_layout=control_fbd_layout.to_dict(),
-            control_fbd_document=control_fbd_document,
             control_signal_mapping=control_signal_mapping,
             draft_network=draft_network,
             draft_network_collection=draft_network_collection,
@@ -588,7 +574,6 @@ class ProjectPersistenceService:
              protection_runtime_state: Sequence[Mapping[str, Any]] = (),
              engineering_report_documents: Sequence[EngineeringReportDocument] = (),
              control_fbd_layout: Mapping[str, Any] | None = None,
-             control_fbd_document: FBDDocument | None = None,
              project_history: ProjectHistoryRecord | None = None,
              project_history_archive: ProjectHistoryArchive | None = None,
              history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectHistoryArchive:
@@ -847,30 +832,6 @@ class ProjectPersistenceService:
         if control_configuration is not None:
             project["control"] = control_configuration.to_dict()
         project["control_fbd_layout"] = canonical_fbd_layout.to_dict()
-        if control_fbd_document is not None:
-            if not isinstance(control_fbd_document, FBDDocument):
-                raise TypeError("control_fbd_document must be an FBDDocument or None.")
-            project["control_fbd_document"] = {
-                "project_id": context.project_id,
-                "document": control_fbd_document.to_dict(),
-            }
-        else:
-            # Until every Application save path supplies the in-memory FBD
-            # aggregate, preserve an existing same-project document rather
-            # than silently deleting authored expressions on an unrelated save.
-            existing_package = normalize_package_path(path)
-            if existing_package.is_dir():
-                existing_project = self._read_json(project_path(existing_package))
-                existing_fbd_document = existing_project.get("control_fbd_document")
-                if existing_fbd_document is not None:
-                    if (
-                        not isinstance(existing_fbd_document, Mapping)
-                        or existing_fbd_document.get("project_id") != context.project_id
-                    ):
-                        raise ProjectPersistenceError(
-                            "Existing FBD document provenance does not match the project being saved."
-                        )
-                    project["control_fbd_document"] = dict(existing_fbd_document)
         if control_signal_mapping is not None:
             project["control_signal_mapping"] = control_signal_mapping.to_dict()
         project["draft_networks"] = canonical_draft_collection.to_dict()
@@ -1652,7 +1613,7 @@ class ProjectPersistenceService:
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
             "ct_transient_models", "ct_commissioning_evidence", "protection_runtime_state",
-            "control_fbd_layout", "control_fbd_document", "engineering_reports", "history", "history_archive",
+            "control_fbd_layout", "engineering_reports", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
