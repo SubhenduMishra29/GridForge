@@ -269,3 +269,12 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## SH11-PROTECTION-SRC-07 — Function-to-binding and commissioning navigation (2026-12-25)
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+Added an accessible "Review Measurement Bindings & Commissioning" action to the Protection function Inspector. The action routes the selected canonical Protection element identity to the existing Measurement Bindings Inspector, selects that exact eligible function in its existing Application-read-model-backed selector, and opens the existing Measurement Bindings tab. Existing persisted binding inventory and commissioning evidence remain the destination; no duplicate evidence view or authority was introduced. Navigation reports when no eligible physical CT/PT/CVT input is currently available.
+
+The route is a presentation-only callback owned by the Protection workspace and is detached when the Inspector is disposed. It does not mutate configuration, create bindings, commission instruments, change validation/eligibility, or alter persistence and command routing. SH-11 visual acceptance remains open pending rendered reference comparison and authorized GUI inspection.
