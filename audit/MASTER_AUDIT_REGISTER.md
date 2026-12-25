@@ -2000,3 +2000,22 @@ The `QEvent` dependency is imported through `ui.core.qt`, and `QEvent` is export
 Static inspection supports the pending-state checks, geometry guard, flag-clear ordering, editor show/resize retry path, nested-splitter event filter, Qt-boundary export, and retained targeted/maximize-restore sizing logic. This does not establish actual Qt event ordering or rendered visual results. Initial sizing after visibility, nested-splitter realization, preservation of user-adjusted positions, and maximize/restore behavior remain runtime verification criteria. UI Batch 1 is not declared fully closed until those criteria are verified separately.
 
 **Change boundary:** no production source changes were made for this register reconciliation.
+
+
+## 2026-12-25 — SH-12 runtime ownership and callback retention
+
+**Disposition:** PARTIALLY SOURCE-CORRECTED — VERIFICATION DEFERRED; SH-12 remains OPEN.
+
+- Candidate CommandManager replacement now releases the superseded manager's SLD/extension handler registry, Application-bound pre-commit hook, history-scope provider and recovery snapshot provider after candidate composition succeeds.
+- The exact prior manager composition is restored on lifecycle rollback. A rejected candidate manager is made inert before the prior manager is restored.
+- Recovery callback ownership accessors were added to CommandManager to support exact handoff/rollback.
+- ProjectLifecycleService activation order and reverse compensation were inspected. Application-owned presentation/post-network callbacks use candidate activation arguments rather than retaining a fixed candidate Network.
+- The lifecycle service still retains Application-owned activators, and MeasurementChannelService retains the Application sample-publication callback. No explicit Application disposal/detachment contract was established; this remains open.
+
+**Source:** `core/application/command_manager.py`; `core/application/bootstrap.py`; `core/application/application.py`; `core/application/project_lifecycle.py`; `core/application/services/measurement_channel_service.py`.
+
+**Implementation commits:** `6c91c0cd4a527096994037e39bdb0f66d968b850`; `f649e425e331d976bd6f759e57c56215d3cabb52`; `bac257083818c3eab5783268be03505b680b72a8`.
+
+**Supplementary audit:** `audit/SH-12_RUNTIME_OWNERSHIP_AUDIT_2026-12-25.md`.
+
+**Verification boundary:** source fetch-back only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
