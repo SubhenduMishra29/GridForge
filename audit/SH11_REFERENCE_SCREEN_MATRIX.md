@@ -431,3 +431,13 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 - Protection Inspector now consumes the binding-specific Application read model for the selected persisted binding. It displays that binding's status and diagnostics, removing the earlier channel-aggregate ambiguity from the selected-binding evidence view.
 - Schema-v1 remains `LEGACY-UNQUALIFIED`; no rating-unit basis is inferred. No commissioning eligibility, engineering calculations, command routing, persistence or protection execution semantics changed.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual acceptance remains open.
+
+
+### SRC-23 — Selected-binding commissioning history scope integrity
+- Hardened the read-only commissioning history timeline to receive the exact selected Protection measurement binding as its identity context.
+- Each retained historical snapshot and the current persisted record is checked independently against the selected binding's binding ID, MeasurementChannel ID and physical instrument ID before it can participate in that binding's revision/continuity comparison.
+- Missing identity fields and mismatched identities are explicitly reported as BINDING-SCOPE MISMATCH / UNRESOLVED. The retained source snapshot remains visible as evidence, but is excluded from the selected binding's revision comparison; no history is rewritten, dropped from persistence, repaired or silently reassigned.
+- The selected binding's current qualification continues to use the SRC-22 Application API and canonical Core validator against the authoritative Core MeasurementChannel. A mismatched current record is therefore not presented as qualified.
+- Valid matching snapshots retain the existing oldest-first exact-field comparison, duplicate record/revision diagnostics, lineage findings, schema-v1 LEGACY-UNQUALIFIED handling and structural validation. No chronology, units, identity or qualification is inferred.
+- Presentation-only history scoping; no commissioning, engineering, persistence, command or protection execution semantics changed.
+- Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual acceptance remains open.
