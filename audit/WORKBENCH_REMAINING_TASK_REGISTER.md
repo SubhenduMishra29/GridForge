@@ -1946,7 +1946,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add stable expression binding identity, target variable ID, page/node lexical context and source expression.
 - [x] Upgrade FBD document schema to v2; migrate schema-v1 documents in memory with an empty expression-binding collection.
 - [x] Compile/type-check each binding during document validation; reject unknown references, duplicate expression IDs/targets, constant targets, duplicate output/expression drivers, scope-owner mismatches and result/target IEC type mismatches.
-- [x] Persist the FBD document separately from FBD layout in the project package with project identity provenance; preserve an existing same-project document when older Application save callers omit the aggregate.
+- [x] Persist expression bindings through the existing canonical `ControlConfiguration.fbd_document` serialization path; retain one aggregate owner rather than adding a duplicate project-root FBD key.
 - [ ] Wire the aggregate into Application activation, command mutations, undo/redo, save snapshot fencing and rollback.
 - [ ] Implement driven-variable dependency ordering/cycle diagnostics and canonical LogicEngine scan execution.
 - [ ] Complete actual save/close/reopen, interrupted-save, concurrent-editor and 57-image GUI acceptance.
