@@ -5604,6 +5604,9 @@ class Application:
             lifecycle = self._project_lifecycle
             if lifecycle is not None:
                 lifecycle.detach_callbacks(self)
+            sld_service = self._sld_service
+            if sld_service is not None:
+                sld_service.detach_application(self)
             # CommandManager may be externally supplied or reused. Release only
             # the callbacks still owned by this Application; a replacement
             # composition installed later must remain untouched.
