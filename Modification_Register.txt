@@ -24687,3 +24687,6 @@ Date: 2026-12-25 — selectively transferred from PR #1620 onto current #2022
 - Remaining: cross-package incoming-history import and guided branch-creation UI, explicit save/close/reopen acceptance, archive compaction/retention policy, cross-process filesystem CAS and merge-specific undo/redo.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+[2026-12-25] SH-11 FBD expression authoring integration: selectively integrated Madhuri's scoped lexical variable resolver and bounded typed expression AST/compiler/evaluator into a root-owned continuation branch based on #2022 head 437ef2b773ea8c48d3799fb2d4de31e4a73035e9. Hardened parser/evaluator resource bounds (4096 source characters, 512 tokens/nodes, 64 nesting levels), rejected malformed AST shapes/operators and enforced IEC integer ranges at evaluation. This remains an authoring primitive: no persisted expression binding or LogicEngine scan execution was added in this slice. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
