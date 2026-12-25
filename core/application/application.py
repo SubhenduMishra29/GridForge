@@ -5606,6 +5606,12 @@ class Application:
             # the callbacks still owned by this Application; a replacement
             # composition installed later must remain untouched.
             command_manager = self._command_manager
+            # SLDService may be externally retained. Detach its Application
+            # back-reference and active presentation only when this Application
+            # is still the exact attached owner.
+            sld_service = self._sld_service
+            if sld_service is not None and sld_service.application is self:
+                sld_service.detach_application(self)
             owned_handlers = dict(self._bootstrap_handler_bindings)
             owned_handlers.update(self._sld_handler_bindings)
             for extension_handlers in self._extension_handler_handlers.values():
