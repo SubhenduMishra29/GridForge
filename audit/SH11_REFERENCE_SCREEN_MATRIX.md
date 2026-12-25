@@ -661,3 +661,49 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 **No code change made for VIS-GAP-01:** the required semantic/Application contract is not established, so a UI-only implementation would create disposable graphics with no canonical lifecycle and violate the frozen architecture. This is an intentional stop condition, not a completed feature.
 
 Verification: static source inspection/fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## VIS-GAP-01B — Canonical FBD contribution discovery and #1696 reconciliation audit
+
+**Canonical contribution discovered:** Subhendu PR [#2019](https://github.com/SubhenduMishra29/GridForge/pull/2019), branch `sh11/fbd-core-contracts`, head `e55872b619f52075bcacd09d6504b7cfefd594f5`. This contribution already implements a substantial FBD tranche. Do not create a duplicate FBD model/editor in Madhuri while this contribution is active.
+
+### Corrected LogicEngine/FBD assessment
+
+The earlier VIS-GAP-01 boundary statement is refined:
+
+- Existing Core `LogicEngine` already owns registered component records, immutable incarnation UUIDs, directed signal connections, explicit execution dependencies, connection-derived dependencies, deterministic topological evaluation and cycle rejection.
+- `ControlSignal` provides direction-specific input/output definitions, requiredness, descriptive unit/description and scalar `bool/int/float` types. `LogicEngine._validate_connection_endpoints` checks source-output and target-input direction, endpoint identity, signal names and type compatibility.
+- Boolean-to-numeric implicit conversion is prohibited. Integer/float connections are accepted as numeric-compatible; bool is only compatible with bool. One upstream driver is permitted per target input; outputs may fan out.
+- A signal connection is not the same as an explicit execution dependency. The engine derives ordering dependencies from active signal edges and retains explicit dependencies independently.
+- Ladder is a separate program/rung placement representation over the same LogicEngine; it is not the graph execution engine itself.
+- Therefore FBD should reuse the existing LogicEngine for execution, not add another evaluator or component registry. FBD's separate authoring document/page/node/typed-variable model is the missing representation/lifecycle layer.
+
+### What root PR #2019 already contributes
+
+- Headless `FBDDocument`, `FBDPage`, `FBDNode`, `FBDConnection`, `FBDVariable` contracts with schema-v1 serialization, typed variables, scoped ownership, immutable recursive JSON metadata/parameters, and same-page typed wire validation.
+- Optional FBD persistence in `ControlConfiguration`, project save/load through the existing Control payload, and a detached FBD read projection.
+- Application-owned atomic document/page/node/connection/variable commands and transaction undo through the existing Control CommandManager.
+- Canonical component port definition API, FBD canvas projection, Variables pane, and a separate FBD tab beside Ladder.
+- Runtime compilation into the existing LadderProgram-owned LogicEngine; generated runtime components/connections are not persisted as Ladder components.
+- Stale definition/port snapshots are diagnosed and explicit RETAIN-bound execution is disabled until retained-value persistence exists.
+
+### #1696 integration blockers — file-by-file, no wholesale merge
+
+PR #2019 targets `main`, not the #1696 workbench branch. Its head compares **117 ahead / 3,806 behind #1696** and GitHub currently reports it non-mergeable. It must not be merged wholesale or used as the Madhuri branch base.
+
+1. **ControlConfiguration schema/fields:** #1696 has schema-v2 Control configuration and `feedback_bindings`; the root FBD branch version inspected defaults to schema version 1 and does not expose the #1696 feedback_bindings field. Reconcile onto the current #1696 aggregate while preserving schema-v2 and feedback bindings; keep FBD document schema versioning distinct from the enclosing Control schema.
+2. **Clone/fork behavior:** #1696 already owns `clone_for_project` and `fork_for_project` with explicit component-incarnation identity policy. These methods are absent from the root FBD branch's ControlConfiguration version. They must be preserved and extended, not replaced.
+3. **FBD clone/fork identity policy:** a project clone should preserve FBD document/page/node/variable identities and all references while detaching nested containers. An independent fork must regenerate FBD document/page/node/variable identities consistently and remap page/local `scope_owner_id`, connection endpoints, input/output variable bindings and any FBD-owned references. Deterministic runtime component IDs must then derive from the fork's new document/node IDs. Do not silently copy old identity-bound FBD state into a fork.
+4. **Application merge:** preserve #1696 Control command/read-model/service contracts, measurement/control feedback paths, event and transaction ownership, and the active project/revision lifecycle. Reconcile each touched Application file against #1696 rather than replacing it with main-based source.
+5. **Runtime lifecycle:** verify that candidate FBD compilation/replacement and transaction rollback preserve the previous active runtime exactly on rejection; failed graph compilation must not leave a partially registered FBD runtime. Keep Ladder execution independent when FBD execution is disabled.
+6. **Persistence lifecycle:** FBD document serialization is present, but runtime component state and RETAIN values are not persisted across save/reopen. Archive/restore, project clone/fork, schema migration and provenance must be integrated before claiming lifecycle completion.
+7. **Authoring acceptance:** current FBD canvas is a passive projection and the workspace uses selector/button/property forms for node and connection authoring. It is not yet proven equivalent to direct-manipulation graphical block placement/wiring in the reference images. Rendered GUI acceptance remains open.
+
+### Current disposition
+
+- Root PR #2019 is a substantive canonical contribution, not a missing feature to duplicate.
+- Keep Madhuri PR #2018 focused on Protection; do not mix FBD code into its branch.
+- The next FBD work should be a selective #1696 reconciliation plan and preservation of the #1696 schema-v2/feedback/clone/fork contracts. Wait for canonical PR #2019 to be rebased/reconciled against #1696 or for an explicitly scoped file-level integration request before creating duplicate implementation.
+- SH-11 FBD source coverage is now **PARTIAL / CONTRIBUTION IN PROGRESS**, not MISSING. Direct-manipulation and lifecycle acceptance remain open.
+
+Verification: GitHub source/PR metadata inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
