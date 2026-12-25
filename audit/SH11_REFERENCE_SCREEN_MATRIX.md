@@ -442,3 +442,6 @@ PR #2017 remains OPEN / DRAFT. This integration preserves the already-integrated
 | Measurement Bindings Inspector — ui/protection/protection_measurement_binding_editor.py | Added exact function selection and selected-binding read-only commissioning detail. Eligibility now accepts CT/current for CT and PT/CVT/voltage for PT/CVT. Full schema-v2 record validated before COMMISSIONED; schema-v1 remains LEGACY-UNQUALIFIED; malformed evidence INVALID. | Preserves #2014 scroll, #2015 canonical inventory validation, #2016 channel identity diagnostics. No binding/commissioning mutation or decision eligibility change. | Verify persisted inventory detail, long evidence readability, tooltip and keyboard navigation after GUI authorization. |
 
 PR #2018 remains OPEN / DRAFT. Source reconciliation preserved the previously integrated #2014–#2017 behavior. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+**Commissioning form follow-through:** persisted schema-v2 evidence is validated through the canonical commissioning model before populating editable fields. Malformed values remain visible as INVALID and cannot flow through raw numeric conversion; replacement requires explicit user entry. This preserves legacy-unqualified handling and the read-only evidence summary. Source-only; acceptance remains open.
