@@ -421,3 +421,13 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
 
 **Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD lexical references and typed expression authoring (source-only)
+
+- [x] Resolve identifiers by stable page/node identity with instance-local → page → program → global precedence.
+- [x] Add bounded typed numeric/BOOL expression AST/compiler/evaluator; references compile to stable variable IDs; unsupported syntax fails closed.
+- [ ] Add persisted FBDNode expression bindings, driven-variable dependency ordering and cycle diagnostics, then integrate through the existing canonical LogicEngine path.
+- [ ] Complete full IEC type promotion/overflow and instance-memory semantics, save/reopen acceptance, concurrent-editor conflict semantics and 57-image rendered comparison.
+
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
