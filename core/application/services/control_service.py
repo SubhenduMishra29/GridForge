@@ -896,8 +896,8 @@ class ControlApplicationService:
                 current_version = current_definition.definition_version
                 status = (
                     "CURRENT" if current_version == node.definition_version
-                    and dict(current_definition.inputs_by_name) == dict(node.input_ports)
-                    and dict(current_definition.outputs_by_name) == dict(node.output_ports)
+                    and {port.name: port.data_type for port in current_definition.inputs} == dict(node.input_ports)
+                    and {port.name: port.data_type for port in current_definition.outputs} == dict(node.output_ports)
                     else "UPDATE_AVAILABLE"
                 )
                 diagnostic = None
