@@ -394,3 +394,14 @@ Protection binding Inspector now labels four distinct evidence dimensions: histo
 - `EXPOSED CONFIGURATION CONSISTENT` is explicitly a detached-read-model comparison, not a Core qualification decision. Full live qualification remains UNRESOLVED because this UI path consumes the immutable DTO, not the authoritative Core `MeasurementChannel` instance supplied to `ProtectionInstrumentCommissioning.validate_binding`; no adapter or synthetic channel object is constructed.
 - Schema-v1 remains `LEGACY-UNQUALIFIED`; no unit basis is inferred. No commissioning evidence, channel configuration, engineering calculation, eligibility, Application command or persistence semantics changed.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual acceptance remains open.
+
+
+## SH11-PROTECTION-SRC-20 — correlate exposed MeasurementChannel contract (2026-12-25)
+
+**Status:** SOURCE UPDATED; STATIC FETCH-BACK CONFIRMED; VISUAL ACCEPTANCE OPEN.
+
+Reconciled canonical #1696 Application read-side contract before changing the Inspector. `MeasurementChannelConfigurationReadModel` already exposes channel identity, source identity/family, canonical source-terminal mapping, signal type, phase, unit, nominal value, scale, polarity, timestamp domain, stale-age and producer identity. `MeasurementChannelReadService.configuration()` projects these directly from the authoritative Core `MeasurementChannel`; no new Core model, parallel authority, or Application read API was required.
+
+Extended the Protection commissioning live-correlation diagnostic to compare the active RelayInput/channel association; physical source identity/family; signal family; phase; channel unit against the persisted commissioning secondary unit; and canonical channel source-terminal equipment identity/family/role against the current instrument and persisted commissioning terminal role. It also displays the current channel polarity multiplier, persisted commissioning polarity convention, nominal value, scale and unit. The numeric channel polarity multiplier is deliberately not equated to the instrument polarity convention: a validated semantic crosswalk is not established by this read-model comparison. Even when all exposed comparisons agree, full live qualification remains explicitly UNRESOLVED. Missing/ambiguous fields remain drift/unresolved rather than synthesized.
+
+No Core/Application read model changes, no duplicate authority, no evidence mutation, no unit inference, no commissioning qualification/eligibility change, and no protection execution change. Canonical #1696 read-model and read-service source were fetched and confirmed to already expose the required fields. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
