@@ -1720,13 +1720,33 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 ### SLD-14/15 — CT orientation and rollback compensation (2026-12-25)
 - Integrated the CT endpoint-A/B × existing-P1/P2 orientation resolver into ElectricalInsertionService. CT-to-CT insertion accepts complementary polarity pairs and rejects equal-polarity pairs during preflight; non-CT mappings are unchanged.
 - Hardened the SLD insertion inverse to attempt independent replacement-wire, inserted-node and original-connection cleanup operations after any individual BaseException. Original causes are retained in BaseExceptionGroup for CommandManager fail-closed degradation and interruption handling.
-- **GF-MASTER-0152:** Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, recovery UI/artifact policy, undo/redo and save/reopen remain open.
+- **GF-MASTER-0152:** Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, operator-facing artifact discovery/inspection and retention policy, undo/redo and save/reopen remain open.
 
 
 ### SH-12 / GF-MASTER-0153 — CommandManager callback teardown (2026-12-25)
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+### SLD recovery artifact integrity — 2026-12-25
+- Reconciled onto canonical #1696 head `1f9f1f922e08bb10728c3a147a92701a2138a0d3`, retaining seven intervening SH-12 CommandManager callback-ownership commits. In particular, preserved the new `recovery_snapshot_provider` accessor and Application.shutdown's exact-owner conditional unbind; no stale overwrite of that lifecycle work.
+- Confirmed #1696 already contains the staged `recover_application()` / `recover_application_shell()` replacement flow. It composes a hidden candidate, restores the canonical saved package, validates project identity, presentation collection, DocumentManager, logical SLD views, canvas projection and workspace context, then publishes the replacement. This contribution does not duplicate that UI composition.
+- Added v2 durable recovery artifacts with canonical-JSON SHA-256 for the draft snapshot and full envelope. Application snapshots now carry project ID, canonical project path when available, activation generation, active SLD document ID and draft-network state.
+- Added `inspect_recovery_artifact(path)` as a detached read-only inspection API. It validates schema, DEGRADED state, identity metadata and both checksums; v1 artifacts remain inspectable as `LEGACY_UNVERIFIED`. Draft data is never automatically replayed into Core or a replacement Application.
+- Added source regressions for project/document scope, v2 digest persistence, snapshot/envelope tampering, v1 legacy classification and no-replay behavior. Tests were authored only and not run.
+- Detailed contract: `audit/SLD_RECOVERY_ARTIFACT_CONTRACT.md`.
+- **Status: SOURCE COMPLETE — ACCEPTANCE DEFERRED.** Operator-facing artifact discovery/inspection after restart, explicit export/discard, retention/cleanup, filesystem failure acceptance, recovery-shell GUI, undo/redo and save/reopen remain open. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-12 / GF-MASTER-0155 — lifecycle callback owner teardown
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** ProjectLifecycleService now supports owner-scoped project-state, presentation and post-network activation registrations. Application attachment uses one stable owner token; shutdown detaches only that token, preserving constructor callbacks and all other owners. Application shutdown is idempotent and new work is rejected after disposal. Presentation configuration snapshots preserve the unowned base callback rather than capturing the composed owner chain. Source regressions were added but not run. Remaining acceptance: execute callback ordering/rollback and shared-owner replacement cases, verify full Application shutdown under active operations, and confirm project transitions continue for remaining callback owners. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### SH-12 — Recovery artifact operator management (2026-12-25)
+- **Source implemented:** `RecoveryArtifactStore` provides managed catalog discovery, inspection through the canonical v1/v2 inspector, explicit export, confirmation-gated discard and preview-first retention cleanup.
+- Malformed/unreadable artifacts remain visible and are never automatically pruned. Export refuses overwrite and destinations inside the managed recovery directory.
+- Added `tests/application/test_recovery_artifact_store.py` and `audit/RECOVERY_ARTIFACT_OPERATOR_MANAGEMENT.md`; exported public service types from `core/application/__init__.py`.
+- **Still open:** Application-owned directory composition, recovery-required operator UI, restart discovery, filesystem failure feedback, and operator acceptance. Source regressions are authored but not run. No runtime/GUI/CI checks were performed.
 
 
 ## 2026-12-25 — PR #1696 baseline migration and balance continuation
@@ -1811,8 +1831,21 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Changed path: `core/application/application.py`.
 
 
+### SH-12 — Recovery artifact operator composition and retention confirmation correction (2026-12-25)
+- Application now owns and exposes `RecoveryArtifactStore` using the exact recovery directory configured on CommandManager; the Help-menu action resolves the service through this Application property.
+- Recovery retention deletion is bound to the exact reviewed preview paths and aborts without deleting if the eligible set changes after confirmation. The changed-preview text now renders actual line breaks.
+- Catalog, read-only inspection, export, discard confirmation and retention preview/apply controls are source-composed. Recovery artifacts remain diagnostic evidence only and are never replayed into Core.
+- **Still open:** source fetch-back of all final commits, filesystem permission/failure handling, concurrent filesystem mutation hardening, restart durability, authorized tests and operator GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
 ## 2026-12-25 — SH-11 reference aliases and SLD-14/15 source reconciliation
 
 - The 57-image archive contains 54 unique payloads; exact duplicate pairs 29/30, 35/36 and 51/52 are counted once, with 30/36/52 retained as aliases only. The reference matrix records the corrected family assignment; full-resolution rendered-screen comparison and GUI acceptance remain open.
 - CT P1/P2 orientation mapping and intermediate-conductor projection are source-present. Integrated insertion lifecycle, rollback, deletion, undo/redo, save/reopen and engineer acceptance remain open.
 - SLD-16 primary phase-to-earth remains blocked; SLD-18 is a provider-side contract proposal, not implementation approval.
+
+## 2026-12-25 — SH-13 distributed conductor thermal model
+
+- [ ] Complete engineer acceptance of the source-level distributed conductor thermal model. **PARTIAL — SOURCE:** conductor axial segmentation, segment-specific ambient/solar conditions, axial heat-conduction coupling, transient segment-temperature state, playback/read-model identity and generic dataclass persistence are present. Input validation rejects bool values for physical segment length, initial/segment temperatures, axial conductivity, metallic area, RMS current and integration duration.
+- [ ] Complete broader thermal scope and engineering validation: neutral/PE/screen current and heating, parallel-bundle current sharing, transformer thermal models, temperature-to-electrical-network feedback, reference-case comparison, and authorized numerical/runtime/GUI acceptance. These are not claimed implemented by SH-13.
+- Verification boundary: source-level review/fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
