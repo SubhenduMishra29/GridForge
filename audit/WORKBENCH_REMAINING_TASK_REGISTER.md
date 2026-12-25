@@ -1827,3 +1827,13 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Canonical unique ordinals 29, 35 and 51 are assigned to the short-circuit report, Control/logic canvas and Studies/transient family respectively; duplicate ordinals 30, 36 and 52 remain traceability aliases only and are not double-counted or cross-classified.
 - This is an inventory correction, not a pixel-level visual match. The 54 unique image payloads remain inventoried; detailed full-resolution reference-to-rendered-screen comparison and authorized GUI acceptance remain open. No source UI change was justified by this duplicate correction.
 - Verification: source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-25 — SLD-14/15 CT orientation and intermediate-conductor source reconciliation
+
+- Refreshed the SLD continuation audit against PR #2022 head `fc0d9536c123018fe2bf64e1c93e280bee4ceaa1`.
+- Confirmed the four endpoint-A/B × existing-P1/P2 orientation mappings are implemented in `ElectricalInsertionService._resolve_ct_insertion_terminal_mapping()`; equal-polarity CT-to-CT endpoints are rejected during preflight.
+- Confirmed `build_phase_domain_conductor_network_from_sld()` already emits distinct CT P1/P2 terminal nodes, one deterministic intermediate primary-conductor segment per CT and two explicit continuity incidences. Simple Wire segments remain distinct; PT/CVT primary nodes remain independent shunt boundaries.
+- Corrected the stale wording in the CT orientation matrix: SLD-14 has source-level intermediate-conductor projection, but the broader SLD-14/15 journey is not complete. Integrated rollback, deletion, undo/redo, save/reopen and acceptance remain open.
+- PT/CVT phase-to-earth remains fail-closed because a dedicated earth-domain endpoint contract is not yet enabled; no earth or neutral connection is inferred.
+- No production source change was justified by this pass. Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
