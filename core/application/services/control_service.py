@@ -189,6 +189,23 @@ class ControlApplicationService:
     def program(self) -> LadderProgram:
         return self._configuration.program
 
+    def _engine_for_component(self, component_id: str):
+        """Resolve a globally unique Ladder/FBD component identity."""
+        identity = str(component_id).strip()
+        engines = (
+            self._configuration.program.engine,
+            *(item.engine for item in self._configuration.graph_programs),
+        )
+        matches = [
+            engine for engine in engines
+            if any(record.component_id == identity for record in engine.records())
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"Control component {identity!r} resolves to {len(matches)} program engines."
+            )
+        return matches[0]
+
     @property
     def action_bindings(self) -> tuple[ControlActionBinding, ...]:
         return self._configuration.action_bindings
@@ -442,7 +459,7 @@ class ControlApplicationService:
             interlock_id=data.get("interlock_id"),
             source_component_instance_id=data.get("source_component_instance_id"),
         )
-        current_identity = self.program.engine.component_instance_id(binding.source_component)
+        current_identity = self._engine_for_component(binding.source_component).component_instance_id(binding.source_component)
         if binding.source_component_instance_id != current_identity:
             raise ValueError("Stale Control action binding source: component incarnation identity has changed.")
         if any(item.control_id == binding.control_id for item in self.action_bindings):
@@ -520,7 +537,7 @@ class ControlApplicationService:
             raise ValueError(
                 "Stale Control action binding: source component incarnation identity has changed."
             )
-        if self.program.engine.component_instance_id(current.source_component) != expected_instance_id:
+        if self._engine_for_component(current.source_component).component_instance_id(current.source_component) != expected_instance_id:
             raise ValueError(
                 "Stale Control action binding source: component incarnation identity has changed."
             )
@@ -579,7 +596,7 @@ class ControlApplicationService:
             )
         if expected_instance_id != binding.source_component_instance_id:
             raise ValueError("Stale Control action binding: source component incarnation identity has changed.")
-        current_instance_id = self.program.engine.component_instance_id(binding.source_component)
+        current_instance_id = self._engine_for_component(binding.source_component).component_instance_id(binding.source_component)
         if current_instance_id != expected_instance_id:
             raise ValueError("Stale Control action binding: source component incarnation identity has changed.")
         self._configuration.action_bindings = tuple(item for item in previous if item.control_id != binding_id)
