@@ -17,6 +17,8 @@ Branch: `sh11/fbd-core-contracts`
 - Exposed the FBD document through the canonical `ControlProgramReadModel`.
 - Added `control.set_fbd_document` / `SetFBDDocument`, routed through the existing Control handlers and bootstrap-registered CommandManager.
 - Added Application-owned aggregate replacement with deserialization, active-program identity and aggregate validation, local failure recovery and transaction-recorded undo. The canonical Control event path publishes `ControlProgramChanged`.
+- Added dedicated commands and handlers for page add/remove, node upsert/remove, typed-port connect/disconnect, and variable upsert/remove.
+- Each fine-grained operation builds and validates an immutable candidate aggregate before assignment, then records one prior-document snapshot in the existing Transaction. Node deletion removes incident connections atomically; variable deletion rejects live references.
 - Added Application function-block definition read models via `ControlApplicationService.describe_function_block` and `Application.describe_control_function_block`. Port contracts are projected from the existing Core Control component `input_definition()` and `output_definition()`; no parallel component registry or execution engine was introduced.
 - Corrected TON/TOF/TP timer alias handling while resolving definition contracts.
 
@@ -30,12 +32,12 @@ Branch: `sh11/fbd-core-contracts`
 
 ## Still open
 
-1. Add fine-grained Application commands and conflict semantics for page, node, connection and variable edits.
-2. Connect the FBD editor to `Application.describe_control_function_block` and persist canonical definition snapshots with version migration handling.
-3. Implement the FBD editor and variables pane as projections of Application read models.
-4. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority.
-5. Complete archive/save/reopen compatibility and migration handling across project lifecycle and study provenance.
-6. Complete page/local variable scope ownership and strict recursive JSON validation for parameters and metadata.
+1. Connect the FBD editor to `Application.describe_control_function_block` and persist canonical definition snapshots with version migration handling.
+2. Implement FBD page/node/connection/variable read-model projections and the FBD editor/variables pane.
+3. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority.
+4. Complete archive/save/reopen compatibility and migration handling across project lifecycle and study provenance.
+5. Complete page/local variable scope ownership and strict recursive JSON validation for parameters and metadata.
+6. Add fine-grained command conflict/revision semantics for concurrent editor sessions.
 7. Perform tests and runtime/GUI acceptance only when explicitly authorized.
 
 ## Verification boundary
