@@ -23,7 +23,6 @@ from core.analysis.dynamic_model_association import DynamicMachineModelAssociati
 from core.application.project import ProjectContext
 from core.application.configuration_review import ConfigurationReviewRecord
 from core.application.control_fbd_layout import ControlFBDLayout
-from core.application.control_runtime_state import ControlRuntimeStateSnapshot
 from core.application.ct_commissioning import CTCommissioningEvidence
 from core.application.report_document import EngineeringReportDocument
 from core.application.revision import ProjectRevision
@@ -105,7 +104,6 @@ class LoadedProject:
     engineering_report_documents: tuple[EngineeringReportDocument, ...] = ()
     project_history: ProjectHistoryRecord | None = None
     project_history_archive: ProjectHistoryArchive | None = None
-    control_runtime_state: Mapping[str, Any] | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -251,18 +249,6 @@ class ProjectPersistenceService:
         if control_configuration.project_id != project_id:
             raise ProjectPersistenceError("Control configuration project_id does not match project metadata.")
         control_configuration.validate()
-        raw_control_runtime_state = project.get("control_runtime_state")
-        try:
-            control_runtime_state = (
-                ControlRuntimeStateSnapshot.from_dict(raw_control_runtime_state)
-                if raw_control_runtime_state is not None else None
-            )
-            if control_runtime_state is not None:
-                control_runtime_state.validate_for_configuration(
-                    control_configuration, project_id=project_id
-                )
-        except (TypeError, ValueError, KeyError) as exc:
-            raise ProjectPersistenceError(f"Invalid persisted Control runtime state: {exc}") from exc
 
         mapping_data = project.get("control_signal_mapping")
         try:
@@ -396,7 +382,6 @@ class ProjectPersistenceService:
             measurement_definitions=tuple(dict(item) for item in measurement_definitions),
             control_configuration=control_configuration,
             control_fbd_layout=control_fbd_layout.to_dict(),
-            control_runtime_state=(control_runtime_state.to_dict() if control_runtime_state is not None else None),
             control_signal_mapping=control_signal_mapping,
             draft_network=draft_network,
             draft_network_collection=draft_network_collection,
@@ -491,8 +476,6 @@ class ProjectPersistenceService:
         # state, not reusable engineering configuration, so a clone/fork must
         # reinitialize them rather than carry source-project execution identity.
         duplicated.pop("protection_runtime_state", None)
-        # FBD RETAIN values are project-scoped runtime state, not cloneable configuration.
-        duplicated.pop("control_runtime_state", None)
         # Historical report evidence belongs to the source project, not its clone/fork.
         duplicated.pop("engineering_reports", None)
         # Revision ancestry is project-identity scoped and must not cross clone/fork boundaries.
@@ -575,7 +558,6 @@ class ProjectPersistenceService:
              protection_configuration: ProtectionProjectConfigurationSnapshot | None = None,
              measurement_definitions: Sequence[Mapping[str, Any]] = (),
              control_configuration: ControlConfiguration | None = None,
-             control_runtime_state: ControlRuntimeStateSnapshot | Mapping[str, Any] | None = None,
              control_signal_mapping: ControlSignalMapping | None = None,
              draft_network: DraftNetwork | None = None,
              draft_network_collection: DraftNetworkCollection | None = None,
@@ -705,19 +687,6 @@ class ProjectPersistenceService:
             if control_configuration.project_id != context.project_id:
                 raise ProjectPersistenceError("Control configuration project_id does not match the project.")
             control_configuration.validate()
-        canonical_control_runtime_state = None
-        if control_runtime_state is not None:
-            try:
-                canonical_control_runtime_state = (
-                    control_runtime_state
-                    if isinstance(control_runtime_state, ControlRuntimeStateSnapshot)
-                    else ControlRuntimeStateSnapshot.from_dict(control_runtime_state)
-                )
-                canonical_control_runtime_state.validate_for_configuration(
-                    control_configuration, project_id=context.project_id
-                )
-            except (TypeError, ValueError, KeyError) as exc:
-                raise ProjectPersistenceError(f"Invalid Control runtime state for persistence: {exc}") from exc
         try:
             canonical_fbd_layout = (
                 ControlFBDLayout.from_dict(control_fbd_layout)
@@ -862,8 +831,6 @@ class ProjectPersistenceService:
             project["protection_presentation"] = dict(protection_presentation)
         if control_configuration is not None:
             project["control"] = control_configuration.to_dict()
-        if canonical_control_runtime_state is not None:
-            project["control_runtime_state"] = canonical_control_runtime_state.to_dict()
         project["control_fbd_layout"] = canonical_fbd_layout.to_dict()
         if control_signal_mapping is not None:
             project["control_signal_mapping"] = control_signal_mapping.to_dict()
@@ -1646,7 +1613,7 @@ class ProjectPersistenceService:
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
             "ct_transient_models", "ct_commissioning_evidence", "protection_runtime_state",
-            "control_fbd_layout", "control_runtime_state", "engineering_reports", "history", "history_archive",
+            "control_fbd_layout", "engineering_reports", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
