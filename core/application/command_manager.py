@@ -207,6 +207,11 @@ class CommandManager:
         """Return a detached copy of the last recovery diagnostic record."""
         return None if self._recovery_record is None else deepcopy(self._recovery_record)
 
+    @property
+    def recovery_snapshot_provider(self) -> RecoverySnapshotProvider | None:
+        """Return the currently configured recovery snapshot provider for owner-safe teardown."""
+        return self._recovery_snapshot_provider
+
     def configure_recovery(
         self,
         *,
