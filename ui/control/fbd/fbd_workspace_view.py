@@ -15,7 +15,7 @@ from core.application.commands.control_commands import (
 from core.control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
 from ui.core.qt import (
     QComboBox, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Qt,
+    QSplitter, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget, Qt,
 )
 from .fbd_canvas import FBDCanvas
 
@@ -731,7 +731,17 @@ class FBDWorkspaceView(QWidget):
             node_id=str(node_id),
             x=x,
             y=y,
-        ))
+        ), refresh=False)
+        # Do not clear the scene while Qt is dispatching the item's mouse-release
+        # event. Reproject on the next event-loop turn, whether commit succeeded or
+        # failed, so geometry and connection routes return to Application truth.
+        QTimer.singleShot(0, self._refresh_after_canvas_drag)
+
+    def _refresh_after_canvas_drag(self) -> None:
+        try:
+            self.project(self._application.read_control())
+        except Exception as exc:
+            self._status.setText(f"FBD canvas refresh failed: {exc}")
 
     def _page_changed(self, index: int) -> None:
         if 0 <= index < len(self._pages):
