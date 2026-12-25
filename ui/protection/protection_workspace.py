@@ -33,7 +33,7 @@ from ui.core.qt import (
     QAction, QGraphicsLineItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem,
     QGraphicsView, QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
     QVBoxLayout, QWidget, QComboBox, QLineEdit, QPushButton, QFormLayout, QCheckBox, QDoubleValidator,
-    QDialog, QDialogButtonBox, QIntValidator, Qt, Signal,
+    QDialog, QDialogButtonBox, QIntValidator, QScrollArea, Qt, Signal,
 )
 from ui.core.selection_manager import SelectionManager
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
@@ -1002,9 +1002,18 @@ class ProtectionInspector(QGroupBox):
         self._label.setAccessibleName("Selected Protection object details")
         self._element_navigator = QComboBox(self)
         self._element_navigator.setAccessibleName("Navigate Protection relay element")
-        self._element_navigator.setAccessibleDescription("Choose a relay element to inspect its associated Protection function.")
+        self._element_navigator.setAccessibleDescription(
+            "Choose a relay element to inspect its ANSI function, configured inputs and settings."
+        )
         self._element_navigator.setObjectName("ProtectionInspectorElementNavigator")
         self._element_navigator.addItem("Relay overview", None)
+        self._element_navigation_context = QLabel(
+            "Select a relay function to review its configuration summary and navigate to its Inspector.",
+            self,
+        )
+        self._element_navigation_context.setObjectName("ProtectionInspectorElementNavigationContext")
+        self._element_navigation_context.setAccessibleName("Selected Protection function navigation context")
+        self._element_navigation_context.setWordWrap(True)
         self._navigator_relay_id: str | None = None
         self._navigator_refreshing = False
         self._element_navigator.currentIndexChanged.connect(self._navigate_to_element)
@@ -1068,6 +1077,7 @@ class ProtectionInspector(QGroupBox):
         layout = QVBoxLayout(self)
         layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._element_navigator)
+        layout.addWidget(self._element_navigation_context)
         layout.addWidget(self._add_function_button)
         layout.addWidget(self._label)
         layout.addWidget(self._dependency_baseline_button)
@@ -1076,7 +1086,16 @@ class ProtectionInspector(QGroupBox):
         layout.addWidget(self._locate_wiring_status)
         layout.addWidget(self._review_measurement_bindings_button)
         layout.addWidget(self._measurement_binding_navigation_status)
-        layout.addWidget(self._editor_host)
+        self._editor_scroll = QScrollArea(self)
+        self._editor_scroll.setObjectName("ProtectionInspectorSettingsScroll")
+        self._editor_scroll.setAccessibleName("Protection function settings")
+        self._editor_scroll.setAccessibleDescription(
+            "Scroll through the selected relay function's complete settings form. "
+            "Edits remain staged until Apply Function Settings is activated."
+        )
+        self._editor_scroll.setWidgetResizable(True)
+        self._editor_scroll.setWidget(self._editor_host)
+        layout.addWidget(self._editor_scroll, 1)
         layout.addWidget(self._apply_button)
         layout.addWidget(self._discard_button)
         layout.addWidget(self._editor_status)
@@ -1127,8 +1146,23 @@ class ProtectionInspector(QGroupBox):
         if self._navigator_refreshing or index < 0:
             return
         element_id = self._element_navigator.itemData(index)
-        if not element_id or not self._navigator_relay_id:
+        if not self._navigator_relay_id:
             return
+        if not element_id:
+            self._element_navigation_context.setText(
+                "Relay overview selected. Choose a configured ANSI function to inspect its settings and input bindings."
+            )
+            self._selection_manager.select_single(
+                self._navigator_relay_id,
+                domain=self._selection_manager.PROTECTION,
+            )
+            return
+        self._element_navigation_context.setText(
+            self._navigator_summaries.get(
+                str(element_id),
+                f"ANSI function {element_id} selected; detailed configuration summary is unavailable.",
+            )
+        )
         # Select the existing canonical canvas function node; no new selection
         # identity or UI-owned Protection object is introduced.
         self._selection_manager.select_single(
@@ -1678,10 +1712,44 @@ class ProtectionInspector(QGroupBox):
         self._element_navigator.blockSignals(True)
         self._element_navigator.clear()
         self._element_navigator.addItem("Relay overview", None)
+        self._navigator_summaries = {}
         for item in relay_configurations:
-            self._element_navigator.addItem(
-                f"ANSI {item.function_code} · {item.element_id}", str(item.element_id)
+            element_id = str(item.element_id)
+            input_summary = ", ".join(
+                f"{name} → {channel_id}"
+                for name, channel_id in sorted(item.input_channel_ids.items())
+            ) or "no configured inputs"
+            setting_summary = ", ".join(
+                f"{setting.label} ({setting.key})"
+                for setting in item.settings
+            ) or "no typed settings metadata"
+            state_summary = (
+                "DISABLED" if not bool(item.enabled)
+                else "BLOCKED" if bool(item.blocked)
+                else "ENABLED"
             )
+            function_name = str(getattr(item, "name", "") or "").strip()
+            summary = (
+                f"ANSI {item.function_code}"
+                + (f" — {function_name}" if function_name else "")
+                + f" | {state_summary} | Inputs: {input_summary} | Settings: {setting_summary}"
+            )
+            self._navigator_summaries[element_id] = summary
+            self._element_navigator.addItem(
+                f"ANSI {item.function_code}"
+                + (f" · {function_name}" if function_name else "")
+                + f" · {element_id}",
+                element_id,
+            )
+            navigator_index = self._element_navigator.count() - 1
+            self._element_navigator.setItemData(navigator_index, summary, Qt.ItemDataRole.ToolTipRole)
+            self._element_navigator.setItemData(
+                navigator_index, summary, Qt.ItemDataRole.AccessibleDescriptionRole
+            )
+        self._element_navigation_context.setText(
+            f"Relay overview · {len(relay_configurations)} configured Protection function(s). "
+            "Choose a function to review its exact input-channel identities and typed settings."
+        )
         self._element_navigator.setCurrentIndex(0)
         self._element_navigator.blockSignals(False)
         self._navigator_refreshing = False
@@ -1698,6 +1766,12 @@ class ProtectionInspector(QGroupBox):
                 self._element_navigator.findData(str(selected_configuration.element_id))
             )
             self._navigator_refreshing = False
+            self._element_navigation_context.setText(
+                self._navigator_summaries.get(
+                    str(selected_configuration.element_id),
+                    f"ANSI function {selected_configuration.element_id} selected.",
+                )
+            )
         visible_configurations = (
             (selected_configuration,)
             if selected_configuration is not None
