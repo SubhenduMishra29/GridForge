@@ -2082,3 +2082,18 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Source:** `core/control/fbd.py`; `core/application/services/control_service.py`; `core/application/application.py`.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — fine-grained FBD Application mutations
+
+- Added dedicated command types for FBD page add/remove, node upsert/remove, typed-port connect/disconnect, and variable upsert/remove.
+- Registered each through the existing Control command-handler map and shared Application CommandManager.
+- Each operation constructs a candidate immutable FBD aggregate, validates it before commit, and records the previous aggregate in the existing Transaction undo history.
+- Node removal removes incident connections atomically; variable deletion is rejected while references remain.
+- All commands use the canonical Control semantic event path; no parallel history or execution authority was created.
+- Remaining: UI/editor command wiring, read-model page/node/variable projections, scope ownership, definition snapshot/version reconciliation, archive lifecycle and runtime binding.
+
+**Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
