@@ -208,7 +208,7 @@ class RecoveryArtifactManagerDialog(QDialog):
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
-            result = self._store.prune(dry_run=False)
+            result = self._store.prune(dry_run=False, expected_paths=self._retention_preview)
             self._status.setText(f"Retention cleanup removed {len(result.affected_paths)} artifact(s).")
             self.refresh()
         except Exception as exc:
