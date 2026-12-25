@@ -1749,6 +1749,9 @@ def create_application(
         protection_snapshot=None,
         control_snapshot=None,
         protection_runtime_snapshot=None,
+        project_history=None,
+        project_history_archive=None,
+        history_parent_revision_ids=None,
     ):
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 6:
             raise RuntimeError("Project save requires captured Control configuration, mapping and FBD layout snapshots.")
@@ -1763,7 +1766,7 @@ def create_application(
             raise RuntimeError("CT transient model snapshot does not match the active project activation.")
         if control_signal_mapping is not None and mapping_owner != context.project_id:
             raise RuntimeError("Captured Control signal mapping belongs to a different project and cannot be saved.")
-        persistence.save(
+        return persistence.save(
             context,
             active_network,
             presentation,
@@ -1785,6 +1788,9 @@ def create_application(
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
             protection_runtime_state=protection_runtime_snapshot or (),
+            project_history=project_history,
+            project_history_archive=project_history_archive,
+            history_parent_revision_ids=history_parent_revision_ids,
             engineering_report_documents=tuple(
                 item for item in application.read_engineering_report_catalog(include_stale=True)
                 if item.project_id == context.project_id

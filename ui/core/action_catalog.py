@@ -39,6 +39,7 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("project.open", "Open Project…", "Open an existing project.", shortcut="Ctrl+O", category="file"),
     ActionDefinition("project.save", "Save Project", "Save the active project.", shortcut="Ctrl+S", category="file"),
     ActionDefinition("project.save_as", "Save Project As…", "Save the active project to a new path.", shortcut="Ctrl+Shift+S", category="file"),
+    ActionDefinition("project.merge_preview", "Compare / Merge Revisions…", "Compare persisted revision heads in a detached three-way merge preview.", category="file"),
     ActionDefinition("project.close", "Close Project", "Close the active project.", shortcut="Ctrl+W", category="file"),
     ActionDefinition("project.clone", "Clone Project…", "Create a detached copy preserving Control component incarnation identity.", category="file"),
     ActionDefinition("project.fork", "Fork Project…", "Create an independent project with remapped Control component incarnation identities.", category="file"),

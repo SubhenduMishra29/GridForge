@@ -27,6 +27,10 @@ from .project_package import (
     PROJECT_NAME,
     normalize_package_path,
 )
+from .project_history import (
+    PROJECT_HISTORY_SCHEMA, ProjectHistoryRecord, ProjectHistorySnapshot,
+    ProjectHistoryArchive, canonical_project_snapshot_bytes, project_snapshot_digest,
+)
 from .project_persistence import ProjectPersistenceError, ProjectPersistenceService
 from .instrument_wiring_serializer import (
     WIRING_SCHEMA_VERSION,
@@ -73,6 +77,8 @@ __all__ = [
     "normalize_package_path",
     "ProjectPersistenceError",
     "ProjectPersistenceService",
+    "PROJECT_HISTORY_SCHEMA", "ProjectHistoryRecord", "ProjectHistorySnapshot",
+    "ProjectHistoryArchive", "canonical_project_snapshot_bytes", "project_snapshot_digest",
     "WIRING_SCHEMA_VERSION",
     "InstrumentationWiringSerializationError",
     "serialize_instrumentation_wiring",
