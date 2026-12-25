@@ -49,6 +49,29 @@ def _commissioning_schema_version(record: Mapping[str, Any]) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _commissioning_display_state(binding_metadata: Any) -> str:
+    """Classify persisted evidence for the inventory without claiming live qualification."""
+    if not isinstance(binding_metadata, Mapping):
+        return "INVALID"
+    if "instrument_commissioning" not in binding_metadata:
+        return "NOT COMMISSIONED"
+    record = binding_metadata.get("instrument_commissioning")
+    if not isinstance(record, Mapping):
+        return "INVALID"
+    schema_version = _commissioning_schema_version(record)
+    if schema_version == 1:
+        return "LEGACY-UNQUALIFIED"
+    if schema_version != 2:
+        return "INVALID"
+    try:
+        # Reuse the canonical immutable record contract rather than maintaining
+        # a second, potentially divergent list of schema-v2 field rules here.
+        ProtectionInstrumentCommissioning.from_dict(record)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return "INVALID"
+    return "SCHEMA-V2-STRUCTURALLY-VALID"
+
+
 class ProtectionMeasurementBindingEditor(QGroupBox):
     """Author explicit CT/PT/CVT source-to-RelayInput associations through Application."""
 
@@ -129,6 +152,17 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._existing_bindings.setAccessibleDescription("Select a persisted CT PT CVT measurement binding to inspect or commission it.")
         self._existing_bindings.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._existing_bindings.currentItemChanged.connect(self._select_binding_for_commissioning)
+        self._commissioning_evidence = QLabel(
+            "Select a persisted binding to inspect its commissioning record and qualification evidence.",
+            self,
+        )
+        self._commissioning_evidence.setObjectName("ProtectionCommissioningEvidenceDetail")
+        self._commissioning_evidence.setWordWrap(True)
+        self._commissioning_evidence.setAccessibleName("Selected binding commissioning evidence detail")
+        self._commissioning_evidence.setAccessibleDescription(
+            "Read-only commissioning record identity, canonical ratings and units, polarity, phase, endpoint and revision. "
+            "Legacy schema-v1 evidence is shown without inferred units."
+        )
         self._commission_primary = QLineEdit(self)
         self._commission_primary.setAccessibleName("Commissioning primary rating")
         self._commission_primary.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -238,6 +272,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         layout.addWidget(self._create)
         layout.addWidget(QLabel("Persisted physical measurement bindings", self))
         layout.addWidget(self._existing_bindings)
+        layout.addWidget(self._commissioning_evidence)
         commissioning_form = QFormLayout()
         commissioning_form.addRow("Primary rating", self._commission_primary)
         commissioning_form.addRow("Primary display unit", self._commission_primary_unit)
@@ -333,6 +368,9 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._commission_polarity.clear()
         self._commission_ratio.setText("Select a persisted binding.")
         self._commission_status.setText("Select a terminal or Bus attachment binding to commission.")
+        self._commissioning_evidence.setText(
+            "Select a persisted binding to inspect its commissioning record and qualification evidence."
+        )
         self._ratio.clear()
         self._result_quantity.clear()
         has_eligible_elements = False
@@ -851,6 +889,264 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             raise ValueError("Select an explicit commissioning display unit.")
         return float(data[1])
 
+    def _commissioning_history_timeline(
+        self, metadata: Mapping[str, Any], *, binding: Any
+    ) -> tuple[str, ...]:
+        """Present only this binding's retained commissioning records and deltas."""
+        history_present = "instrument_commissioning_history" in metadata
+        history = metadata.get("instrument_commissioning_history") if history_present else ()
+        if not history_present:
+            lines = ["Commissioning history: NOT RETAINED — no historical snapshots are present."]
+        elif not isinstance(history, (list, tuple)):
+            return ("Commissioning history: INVALID — history metadata is not a list or tuple.",)
+        elif not history:
+            lines = ["Commissioning history: RETAINED — zero historical snapshots."]
+        else:
+            lines = [f"Commissioning history: {len(history)} retained snapshot(s), oldest first (read-only)."]
+        snapshots: list[tuple[str, Mapping[str, Any]]] = []
+        records: list[tuple[str, Mapping[str, Any], bool]] = []
+        expected_identity = {
+            "binding_id": str(getattr(binding, "binding_id", "")).strip(),
+            "channel_id": str(getattr(binding, "channel_id", "")).strip(),
+            "instrument_id": str(getattr(binding, "instrument_id", "")).strip(),
+        }
+        for index, snapshot in enumerate(history if isinstance(history, (list, tuple)) else (), start=1):
+            label = f"Historical snapshot {index}/{len(history)}"
+            if not isinstance(snapshot, Mapping):
+                lines.append(f"{label}: INVALID — entry is not a mapping; original entry is retained.")
+                continue
+            records.append((label, snapshot, True))
+        current = metadata.get("instrument_commissioning")
+        if isinstance(current, Mapping):
+            records.append(("Current persisted record", current, False))
+        for label, snapshot, historical in records:
+            identity_issues = []
+            for field, expected in expected_identity.items():
+                actual = snapshot.get(field)
+                if not expected:
+                    identity_issues.append(f"selected binding {field} is unavailable")
+                elif actual in (None, ""):
+                    identity_issues.append(f"persisted {field} is unavailable")
+                elif str(actual).strip() != expected:
+                    identity_issues.append(
+                        f"persisted {field}={actual!r} does not match selected binding {expected!r}"
+                    )
+            if identity_issues:
+                lines.append(
+                    f"{label}: BINDING-SCOPE MISMATCH / UNRESOLVED — "
+                    + "; ".join(identity_issues)
+                    + ". Snapshot is displayed as retained source evidence but excluded from this binding's revision comparison."
+                )
+                continue
+            snapshots.append((label, snapshot))
+            schema_version = _commissioning_schema_version(snapshot)
+            if schema_version == 1:
+                integrity = "LEGACY-UNQUALIFIED — original unit basis remains unknown"
+            elif schema_version == 2:
+                try:
+                    from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+                    restored = ProtectionInstrumentCommissioning.from_dict(snapshot)
+                    integrity = "schema-v2 record structurally accepted" if restored.is_qualified else "INVALID schema-v2 qualification state"
+                except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                    integrity = f"INVALID schema-v2 record ({type(exc).__name__})"
+            else:
+                integrity = "INVALID or unsupported schema"
+            record_kind = "HISTORICAL SNAPSHOT — not current qualification" if historical else "CURRENT PERSISTED SNAPSHOT — structural status only"
+            lines.extend((
+                f"{label}: {record_kind}",
+                f"  Integrity: {integrity}; schema={schema_version if schema_version is not None else 'unrecognized'}",
+                "  Identity: "
+                + f"record={snapshot.get('commissioning_id', 'unavailable')}; "
+                + f"revision={snapshot.get('commissioning_revision', 'unavailable')}; "
+                + f"instrument={snapshot.get('instrument_id', 'unavailable')}; "
+                + f"family={snapshot.get('instrument_type', 'unavailable')}; "
+                + f"binding={snapshot.get('binding_id', 'unavailable')}; "
+                + f"channel={snapshot.get('channel_id', 'unavailable')}",
+                "  Ratings and units: "
+                + f"primary={snapshot.get('primary_rating', 'unavailable')} {snapshot.get('primary_unit', 'unit unavailable')}; "
+                + f"secondary={snapshot.get('secondary_rating', 'unavailable')} {snapshot.get('secondary_unit', 'unit unavailable')}; "
+                + f"ratio={snapshot.get('ratio', 'unavailable')}",
+                "  Polarity and phase: "
+                + f"polarity={snapshot.get('polarity_convention', 'unavailable')}; "
+                + f"phase/sequence={snapshot.get('phase_or_sequence', 'unavailable')}",
+                "  Terminals: "
+                + f"identity={snapshot.get('terminal_id', 'unavailable')}; role={snapshot.get('terminal_role', 'unavailable')}",
+            ))
+        if not records and not history_present:
+            lines.append("Current persisted commissioning record: not present.")
+        elif not isinstance(current, Mapping) and "instrument_commissioning" not in metadata:
+            lines.append("Current persisted commissioning record: NOT COMMISSIONED — no record is present.")
+        elif not isinstance(current, Mapping):
+            lines.append("Current persisted commissioning record: INVALID — record is not a mapping.")
+        lines.append("History integrity and continuity diagnostics (read-only):")
+        for field, label in (("commissioning_id", "record identity"), ("commissioning_revision", "revision identifier")):
+            occurrences: dict[str, list[str]] = {}
+            for snapshot_label, snapshot in snapshots:
+                raw_value = snapshot.get(field)
+                if raw_value is None or raw_value == "":
+                    lines.append(f"{snapshot_label}: {label} unavailable; no identity was inferred.")
+                    continue
+                occurrences.setdefault(str(raw_value), []).append(snapshot_label)
+            duplicates = {value: labels for value, labels in occurrences.items() if len(labels) > 1}
+            if duplicates:
+                for value, labels in duplicates.items():
+                    lines.append(f"DUPLICATE {label}: {value!r} appears in " + ", ".join(labels) + ".")
+            elif occurrences:
+                lines.append(f"{label.capitalize()}: no duplicate values found among {len(occurrences)} distinct value(s).")
+        for field, label in (("instrument_id", "instrument"), ("binding_id", "binding"), ("channel_id", "channel")):
+            values = {str(snapshot[field]) for _, snapshot in snapshots if snapshot.get(field) not in (None, "")}
+            missing = sum(1 for _, snapshot in snapshots if snapshot.get(field) in (None, ""))
+            if len(values) > 1:
+                lines.append(f"LINEAGE CHANGE — {label} identity varies across retained snapshots: " + ", ".join(sorted(values)) + ". This is a persisted difference, not proof of invalidity or live drift.")
+            elif len(values) == 1 and missing:
+                lines.append(f"{label.capitalize()} lineage: one recorded identity plus {missing} snapshot(s) without that field; continuity cannot be established for all entries.")
+            elif len(values) == 1:
+                lines.append(f"{label.capitalize()} lineage: same recorded identity across available snapshots.")
+            else:
+                lines.append(f"{label.capitalize()} lineage: unavailable; no identity was inferred.")
+        if len(snapshots) < 2:
+            lines.append("Continuity assessment limited: fewer than two mapping snapshots are available.")
+        comparison_fields = (
+            "schema_version", "instrument_type", "instrument_id", "binding_id", "channel_id",
+            "primary_rating", "primary_unit", "secondary_rating", "secondary_unit", "ratio",
+            "polarity_convention", "phase_or_sequence", "terminal_id", "terminal_role",
+            "commissioning_revision",
+        )
+        if len(snapshots) >= 2:
+            lines.append("Revision comparison (exact persisted fields; no unit conversion or qualification inference):")
+            for (older_label, older), (newer_label, newer) in zip(snapshots, snapshots[1:]):
+                changes = [field for field in comparison_fields if older.get(field, "<absent>") != newer.get(field, "<absent>")]
+                delta = "; ".join(
+                    f"{field}: {older.get(field, '<absent>')} → {newer.get(field, '<absent>')}"
+                    for field in changes
+                ) if changes else "no differences in compared persisted fields"
+                lines.append(f"{older_label} → {newer_label}: {delta}")
+        else:
+            lines.append("Revision comparison: unavailable — at least two mapping snapshots are required.")
+        return tuple(lines)
+    def _commissioning_evidence_summary(self, binding: Any) -> str:
+        """Describe persisted commissioning provenance without qualifying or converting it."""
+        raw_metadata = getattr(binding, "metadata", {})
+        metadata = raw_metadata if isinstance(raw_metadata, Mapping) else None
+        record_present = metadata is not None and "instrument_commissioning" in metadata
+        record = metadata.get("instrument_commissioning") if metadata is not None else None
+        lines = [
+            f"Binding: {getattr(binding, 'binding_id', 'unavailable')}",
+            f"Protection element / RelayInput: {getattr(binding, 'protection_element_id', 'unavailable')} / {getattr(binding, 'relay_input_id', 'unavailable')}",
+            f"Physical instrument / channel: {getattr(binding, 'instrument_id', 'unavailable')} / {getattr(binding, 'channel_id', 'unavailable')}",
+            f"Signal / quantity / phase: {getattr(binding, 'measurement_type', 'unavailable')} / {getattr(binding, 'result_quantity', 'unavailable')} / {getattr(binding, 'phase_or_sequence', 'unavailable')}",
+        ]
+        if metadata is not None:
+            lines.extend(self._commissioning_history_timeline(metadata, binding=binding))
+        if metadata is None:
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — INVALID; binding metadata is not a mapping.")
+            lines.append("Historical commissioning evidence: unavailable because binding metadata cannot be interpreted.")
+            lines.append("Current live configuration consistency: NOT ASSESSED.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
+            return "\n".join(lines)
+        if not record_present:
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — NOT COMMISSIONED; no record is present.")
+            lines.append("Historical commissioning evidence, if any, is shown separately above and does not qualify the current installation.")
+            lines.append("Current live configuration consistency: NOT ASSESSED — no current persisted commissioning record is available.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
+            return "\n".join(lines)
+        if not isinstance(record, Mapping):
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — INVALID; record is not a mapping.")
+            lines.append("Historical commissioning evidence, if any, is shown separately above.")
+            lines.append("Current live configuration consistency: NOT ASSESSED — current record is malformed.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
+            return "\n".join(lines)
+
+        schema_version = _commissioning_schema_version(record)
+        lines.append(f"Commissioning record: {record.get('commissioning_id', 'identity unavailable')}")
+        lines.append(f"Recorded commissioning revision: {record.get('commissioning_revision', 'unavailable')}")
+        # Full read-only historical timeline was added before current-record validation.
+        lines.append(f"Schema version: {schema_version if schema_version is not None else 'INVALID / unrecognized'}")
+        if schema_version == 1:
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — historical records are listed separately above.")
+            lines.append(
+                "Persisted evidence status: LEGACY-UNQUALIFIED — original evidence retained; primary/secondary "
+                "unit basis is not inferred and these values are not presented as validated ratings."
+            )
+            lines.append("Current live configuration consistency: NOT ASSESSED — legacy evidence is not used to claim live qualification.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED — legacy evidence lacks a confirmed canonical rating/unit basis.")
+            lines.append("Stored legacy keys: " + ", ".join(sorted(str(key) for key in record.keys())))
+            return "\n".join(lines)
+        if schema_version != 2:
+            lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — historical records are listed separately above.")
+            lines.append(
+                "Persisted evidence status: INVALID — schema version is malformed or unsupported; original metadata is retained."
+            )
+            lines.append("Current live configuration consistency: NOT ASSESSED — persisted record is not structurally interpretable.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
+            return "\n".join(lines)
+
+        try:
+            commissioning = ProtectionInstrumentCommissioning.from_dict(record)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            lines.append("Persisted evidence status: INVALID — canonical Core commissioning record parser rejected the stored fields.")
+            lines.append(f"Core structural diagnostic: {exc}")
+            lines.append("Current live configuration consistency: NOT ASSESSED — persisted evidence is structurally invalid.")
+            lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
+        else:
+            lines.append(
+                "Persisted evidence status: STRUCTURALLY VALID schema-v2 record — canonical Core record parser accepted stored fields only."
+            )
+            try:
+                qualification = self._application.read_measurement_channel_binding_commissioning(
+                    str(getattr(binding, "channel_id", "")),
+                    str(getattr(binding, "binding_id", "")),
+                )
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+                lines.append(f"Binding-specific Application qualification: UNAVAILABLE — {exc}.")
+                lines.append("Binding-specific live CT/PT/CVT qualification: UNRESOLVED.")
+            else:
+                status = str(qualification.status).strip().upper()
+                diagnostics = tuple(qualification.diagnostics)
+                lines.append(f"Binding-specific Application/Core qualification: {status}.")
+                lines.extend(f"Binding-specific Core diagnostic: {item}" for item in diagnostics)
+                if status == "QUALIFIED":
+                    lines.append(
+                        "Binding-specific live CT/PT/CVT qualification: QUALIFIED by the Application-owned projection using this persisted binding and the authoritative Core MeasurementChannel."
+                    )
+                elif status == "LEGACY-UNQUALIFIED":
+                    lines.append("Binding-specific live CT/PT/CVT qualification: LEGACY-UNQUALIFIED — schema-v1 evidence is retained without inferring a rating-unit basis.")
+                elif status == "NOT COMMISSIONED":
+                    lines.append("Binding-specific live CT/PT/CVT qualification: NOT COMMISSIONED.")
+                elif status == "NOT_REQUIRED":
+                    lines.append("Binding-specific live CT/PT/CVT qualification: NOT REQUIRED for this channel source classification.")
+                else:
+                    lines.append("Binding-specific live CT/PT/CVT qualification: INVALID — see authoritative Core diagnostics above.")
+        for field, label in (
+            ("instrument_type", "Instrument family"),
+            ("instrument_id", "Instrument identity"),
+            ("binding_id", "Binding identity"),
+            ("channel_id", "Measurement channel"),
+            ("primary_rating", "Stored primary rating"),
+            ("primary_unit", "Stored primary unit"),
+            ("secondary_rating", "Stored secondary rating"),
+            ("secondary_unit", "Stored secondary unit"),
+            ("ratio", "Recorded ratio"),
+            ("polarity_convention", "Polarity convention"),
+            ("phase_or_sequence", "Commissioned phase / sequence"),
+            ("terminal_id", "Source endpoint identity"),
+            ("terminal_role", "Source endpoint role"),
+            ("commissioning_revision", "Commissioning revision"),
+        ):
+            value = record.get(field)
+            lines.append(f"{label}: {value if value not in (None, '') else 'not present in record'}")
+        record_metadata = record.get("metadata", {})
+        entry_units = (
+            record_metadata.get("entry_display_units", {})
+            if isinstance(record_metadata, Mapping) else {}
+        )
+        if isinstance(entry_units, Mapping) and entry_units:
+            lines.append(
+                "Entry display units (metadata): "
+                + ", ".join(f"{key}={value}" for key, value in sorted(entry_units.items()))
+            )
+        return "\n".join(lines)
+
     def _select_binding_for_commissioning(self, *_: Any) -> None:
         if self._refreshing:
             return
@@ -861,6 +1157,9 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._commission.setEnabled(False)
             self._commission_status.setText("Select a persisted binding.")
             return
+        self._commissioning_evidence.setText(
+            self._commissioning_evidence_summary(binding)
+        )
         endpoint = binding.source_endpoint_reference
         endpoint_kind = str(endpoint.get("kind", "")).strip().lower()
         if endpoint_kind not in {"terminal", "bus"}:
