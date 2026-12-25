@@ -24086,3 +24086,11 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Implemented finite coordinate validation, stable component-incarnation checks, graph component add/move/remove, and a removal snapshot containing state, execution order, connections, and explicit dependencies for restoration. Exported the contracts from `core/control/logic/__init__.py`.
 - This increment is not yet persisted or Application-command integrated. `ControlConfiguration` remains ladder-only, and project save/reopen, schema migration, command history, FBD canvas and Inspector remain open. Do not describe this as completed FBD authoring.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+2026-12-25 — Control FBD configuration/persistence implementation increment 2
+- Extended `ControlConfiguration` to schema v3 with `graph_programs`. Backward reads for schema v1/v2 are preserved and rehydrated as schema v3. Existing Ladder program representation remains unchanged.
+- Added serialization/rehydration for graph program ID, component configuration/state/enabled flag/order, stable component incarnation, placement coordinates, signal connections and explicit dependencies. Placement identity is checked against the component identity during rehydration.
+- Extended `fork_for_project()` to remap graph component incarnation UUIDs consistently across graph components, placements, connections and explicit dependencies. `clone_for_project()` continues preserving identities.
+- Confirmed source path: `ProjectPersistenceService` already writes `ControlConfiguration.to_dict()` to the project payload and reads via `ControlConfiguration.from_dict()`, so no second persistence path or package version change is introduced.
+- Application command/service/read-model lifecycle, command-history undo/redo, graph runtime scheduling and FBD UI remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
