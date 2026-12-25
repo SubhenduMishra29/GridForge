@@ -15,14 +15,11 @@ from .context import ControlExecutionContext
 from .engine import ControlEngine, ControlEvaluationResult
 from .interlock import ControlInterlock, InterlockResult
 from .measurement_input import ControlInput
-from .component_capabilities import (
-    ControlPortCapability,
-    ControlComponentCapability,
-    CONTROL_COMPONENT_CAPABILITIES,
-    control_component_capability,
-    create_control_component,
-    supported_control_component_types,
-    control_component_capability_matrix,
+
+
+from .fbd import (
+    FBDConnection, FBDDocument, FBDModelError, FBDNode, FBDPage, FBDVariable,
+    FBD_EXTERNAL_VARIABLE_INPUTS_KEY,
 )
 
 __all__ = [
@@ -40,13 +37,9 @@ __all__ = [
     "ControlInterlock",
     "InterlockResult",
     "ControlInput",
-    "ControlPortCapability",
-    "ControlComponentCapability",
-    "CONTROL_COMPONENT_CAPABILITIES",
-    "control_component_capability",
-    "create_control_component",
-    "supported_control_component_types",
-    "control_component_capability_matrix",
+    "FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument",
+    "FBD_EXTERNAL_VARIABLE_INPUTS_KEY",
 ]
 
 from .configuration import ControlConfiguration, InterlockConfiguration, DynamicControlAssociation
+

@@ -24330,3 +24330,280 @@ Branch: feat/833-distributed-conductor-thermal-model
 [2026-12-25] SH-13 distributed conductor thermal input validation: aligned new distributed finite-volume inputs with the Core conductor numeric contract by rejecting bool values for segment length, initial temperature, axial conductivity, metallic area, segment state temperatures, RMS current and integration duration before float conversion. This prevents Python bool values from being silently accepted as physical engineering quantities. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 [2026-12-25] SLD-18 atomic earth-domain lifecycle follow-up rebased onto current PR #2022 head 2d40e8adba5748369889bfa2a978108b5bedb5a4 after upstream SH-11/SLD-14–18 reconciliation. The first tranche implements only the aggregate lifecycle operation against the existing project-scoped Network graph; the six section-8 design recommendations remain subject to engineering-owner approval. Added Core Network.replace_phase_domain_earth_domain to atomically validate and replace one local EARTH_NODE plus its complete dependent connection set; added reversible Application SetPhaseDomainEarthDomainCommand for create/update/delete with exact optimistic-concurrency snapshots and transaction compensation; exported the command; extended Application.execute_phase_domain_command's project/activation/topology-fenced allow-list. Existing bootstrap registers PhaseDomainConductorNetworkCommandHandlers, whose updated handler map exposes the aggregate command. Full candidate graph validation precedes mutation; no implicit cascade, inferred path, impedance default, evidence qualification or connectivity schema change. Preserved upstream SH-11/SLD-16/SLD-18 register changes by replacing only the SLD-18 row and appending this record to the latest Modification_Register. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+GridForge V2 — SH-11 FBD core contract foundation
+Branch: sh11/fbd-core-contracts
+- Added headless FBD document/page/node/connection and typed-variable
+  contracts, separate from the existing Ladder representation.
+- Added identity, scope, uniqueness, finite-layout-coordinate, page-local
+  connection and variable-reference validation.
+- Added dictionary serialization/deserialization at the Core contract level.
+- Exported the contracts through core.control.
+- core/control/fbd.py
+- core/control/__init__.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- 875a74ff1082b262ce010dd603f8734cc4da95bf
+- 06d0c9934e83fdfba436992c07153cd04ba7cec6
+- 8630c214997f1afcd0386414fcffb067e36b504a
+- 23a1fb4b362cd142f97cd2fc01bb38cade6a62e7
+- ea2dd7e8f2d716811ce1168ac25e7764fd6c7308
+- Source fetch-back and inspection only.
+- ControlConfiguration persistence, Application commands/read models,
+  function-block port type validation and runtime integration remain open.
+- SH-11 remains PARTIAL; no closeout is claimed.
+GridForge V2 — SH-11 FBD Control persistence integration
+Branch: sh11/fbd-core-contracts
+- Added optional FBDDocument ownership to ControlConfiguration after all
+  existing positional fields, preserving the existing positional constructor
+- Included the FBD document in ControlConfiguration serialization and
+  deserialization. Legacy Control payloads without fbd_document continue to
+  load with no FBD document.
+- Enforced FBD program identity against the active Control LadderProgram.
+- Exposed the FBD document through ControlProgramReadModel.
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- 3b9867d23c438620c7a394fa21e59469bcae8d7d
+- 5b90bab68890054730309bc925dc6f78365bc07b
+- aa2c3a4293a727e5663fa755c2c9a7c4345e76ac
+- ebdfb0a7a613b25bbd2d236318be675c545afd03
+- Source fetch-back and inspection only.
+- Application mutation commands, transaction/undo-redo, port type validation,
+  FBD UI and runtime binding remain open.
+- SH-11 remains PARTIAL; no closeout is claimed.
+GridForge V2 — SH-11 FBD Application command boundary
+Branch: sh11/fbd-core-contracts
+- Added canonical control.set_fbd_document command and SetFBDDocument contract.
+- Routed the command through ControlCommandHandlers, which are already
+  registered in the single Application CommandManager registry by bootstrap.
+- Added ControlApplicationService.set_fbd_document with Core contract
+  deserialization, active-program identity validation, aggregate validation,
+  atomic replacement and transaction-recorded undo.
+- FBD document changes therefore use the existing CommandManager history
+  boundary rather than a parallel FBD mutation/undo system.
+- Existing ControlProgramChanged semantic event publication handles this
+  control.* command through the canonical ApplicationEventBus.
+- core/application/commands/control_commands.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Source fetch-back and inspection only.
+- The command replaces the FBD aggregate atomically; dedicated fine-grained
+  command ergonomics, field-level conflict handling and runtime/editor
+  integration remain open.
+GridForge V2 — SH-11 FBD typed ports and canonical definition projection
+Branch: sh11/fbd-core-contracts
+- Added IEC 61131-3 data-type normalization/validation to FBD variables,
+  function-block port snapshots and connections.
+- FBD nodes now retain direction-separated input/output port contracts and
+  a definition version sourced from the existing Core Control component.
+- FBD pages reject unknown source/output or target/input ports, mismatched
+  declared/source/target data types, multiple drivers on one input, and
+  simultaneous variable-binding plus wire-driving of an input.
+- FBD document validation checks input/output variable bindings against the
+  corresponding port direction and IEC data type.
+- Added ControlApplicationService.describe_function_block and
+  Application.describe_control_function_block. These project port definitions
+  directly from existing Core Control component input_definition() and
+  output_definition() contracts; no parallel component registry or execution
+  engine is introduced.
+- Corrected timer alias resolution so TOF/TP definition requests retain their
+  intended timer mode.
+- Updated source audit and registers.
+- core/control/fbd.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Source fetch-back and inspection only.
+- UI construction of FBDNode port snapshots, definition-version migration,
+  variable scope ownership, and execution binding remain open.
+GridForge V2 — SH-11 fine-grained FBD Application mutations
+Branch: sh11/fbd-core-contracts
+- Added dedicated Application command contracts for FBD page add/remove,
+  node upsert/remove, port connect/disconnect, and variable upsert/remove.
+- Registered each command in the existing ControlCommandHandlers map.
+- Added ControlApplicationService mutation paths that construct immutable
+  candidate FBD aggregates, enforce all document/page/port/variable
+  invariants before assignment, and record one transaction undo snapshot.
+- Node removal also removes its incident FBD connections in the same atomic
+  edit. Variable removal is rejected while any node still binds that variable.
+- Page/node/connection/variable changes continue to publish through the
+  existing canonical ControlProgramChanged semantic event path.
+- No separate FBD command manager, undo stack, or execution engine was added.
+- core/application/commands/control_commands.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Source fetch-back and inspection only.
+- FBD node-definition source snapshots, variable scope ownership, editor
+  integration, archive migration and runtime binding remain open.
+GridForge V2 — SH-11 FBD variable scope ownership correction
+Branch: sh11/fbd-core-contracts
+- Added optional scope_owner_id at the end of FBDVariable fields to preserve
+  its existing positional constructor argument order.
+- Page-scoped variables must reference a real FBD page; local variables must
+  reference a real function-block instance.
+- Variable names are unique within (scope, scope_owner_id), allowing distinct
+  page/local scopes without false cross-page collisions.
+- Page/local variables cannot be bound outside their owning page/instance.
+- Enforced document-wide node identity and typed initial values for BOOL,
+  integer, REAL/LREAL and STRING/WSTRING variables.
+- Removing a page cascades its page-scoped variables and local variables
+  owned by nodes on that page. Removing a node cascades its local variables.
+- These changes remain immutable aggregate edits and are undoable through
+  the existing Application Transaction.
+- core/control/fbd.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Source fetch-back and inspection only.
+GridForge V2 — SH-11 FBD Application projections and authoring surface
+Branch: sh11/fbd-core-contracts
+- Added detached immutable FBD document/page/node/connection/variable
+  read-model records to ControlApplicationService and included the projection
+  in the canonical ControlProgramReadModel.
+- Exposed the canonical Control function-block capability list through
+  Application; the editor obtains node port contracts from
+  describe_control_function_block rather than maintaining a UI registry.
+- Added a dedicated FBD canvas projection with instance labels, typed input
+  and output ports, and directed connection lines.
+- Added a Variables pane showing identity, type, scope/owner, initial value
+  and retain/constant flags.
+- Integrated a separate Function Block Diagram tab beside Ladder in the
+  existing ControlWorkspace. ControlUpdateCoordinator refreshes both views
+  from the same Application Control snapshot.
+- Added Application-command-driven creation/removal of FBD pages and nodes,
+  typed port connections, program variables, and removal of connections.
+- Function-block configuration is entered as JSON and passed to the canonical
+  Application definition API; created nodes persist port snapshots and the
+  source definition version.
+- No UI-owned engineering state, second command manager, or runtime engine
+- ui/control/fbd/fbd_canvas.py
+- ui/control/fbd/fbd_workspace_view.py
+- ui/control/fbd/__init__.py
+- ui/control/__init__.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Edit/move existing nodes and their configuration/parameters.
+- Author input/output variable bindings and page/local scoped variables.
+- Add explicit definition-version migration and archive/save/reopen lifecycle
+  coverage; connect the FBD representation to canonical Control execution.
+- Complete expression-level scope resolution and strict recursive JSON checks.
+- Source fetch-back and inspection only.
+GridForge V2 — SH-11 FBD node editing and variable/port binding workflows
+Branch: sh11/fbd-core-contracts
+- Added existing function-block instance update controls for instance name,
+  x/y placement and JSON configuration; updated port snapshots are resolved
+  from canonical Application definitions and aggregate validation rejects
+  incompatible port/binding/connection changes.
+- Added Variables pane scope selection for global, program, page and local
+  variables, with required page/instance owner selection.
+- Added input/output port variable binding and unbinding controls. The UI
+  filters variables by visibility scope and checks exact IEC type before
+  submitting the Application command; Core aggregate validation remains the
+  final authority.
+- Node/page ownership and wire-vs-variable input exclusivity remain enforced
+  by FBDDocument/FBDPage when the command commits.
+- All edits continue through UpsertFBDNode/UpsertFBDVariable and the shared
+  Application transaction/undo history.
+- ui/control/fbd/fbd_workspace_view.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- FBD runtime compilation/binding, definition-version migration, project
+  archive lifecycle, expression-level visibility/resolution, strict recursive
+  JSON validation and concurrent-edit conflict semantics.
+- Source-only boundary retained: no tests/imports/compilation/CI/workflows/
+  startup/runtime/GUI/numerical checks were run.
+GridForge V2 — SH-11 recursive FBD JSON immutability
+Branch: sh11/fbd-core-contracts
+- Replaced shallow FBD node-parameter and variable-metadata wrapping with
+  recursive JSON validation, detachment and immutability.
+- Accepted values are JSON scalars, string-keyed objects and arrays; nested
+  objects are frozen as mapping proxies and arrays as tuples.
+- Rejects non-finite floats, non-string object keys, unsupported Python
+  objects and cyclic containers.
+- FBDNode.to_dict and FBDVariable.to_dict recursively thaw immutable
+  structures into ordinary JSON-compatible dictionaries/lists.
+- Extended typed variable initial-value validation to TIME, DATE, TOD and DT
+  string representations.
+- FBD variable binding UI now supports global/program/page/local scope,
+  explicit owner selection, and exact-type input/output port bind/unbind.
+- Existing FBD aggregate validation remains the final authority for scope,
+  ownership, wire/binding exclusivity and type invariants.
+- core/control/fbd.py
+- ui/control/fbd/fbd_workspace_view.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Source fetch-back and inspection only.
+GridForge V2 — SH-11 IEC typed initial-value bounds
+Branch: sh11/fbd-core-contracts
+- Enforced IEC signed/unsigned integer bounds for BYTE/WORD/DWORD/LWORD,
+  SINT/INT/DINT/LINT and USINT/UINT/UDINT/ULINT variable initial values.
+- Enforced finite numeric conversion for REAL/LREAL and the IEC single-
+  precision upper bound for REAL.
+- FBD Variables pane accepts TIME/DATE/TOD/DT initial values as strings.
+- Validation remains in Core; UI parsing is only an input adapter.
+- core/control/fbd.py
+- ui/control/fbd/fbd_workspace_view.py
+- Source fetch-back and inspection only; no tests/imports/compilation/CI/
+  workflows/startup/runtime/GUI/numerical checks were run.
+GridForge V2 — SH-11 FBD definition snapshot freshness and schema guard
+Branch: sh11/fbd-core-contracts
+- Application FBD node read models now compare each persisted definition
+  version and input/output port snapshot against the canonical current
+  Control component definition.
+- Nodes are classified CURRENT, UPDATE_AVAILABLE or UNAVAILABLE; diagnostics
+  are exposed without mutating the persisted document.
+- FBD canvas marks stale/unavailable snapshots. The explicit node
+  Update / Move command re-resolves the canonical definition and persists
+  the refreshed version/ports; Core aggregate validation rejects changes
+  that invalidate existing connections or variable bindings.
+- FBD document schema version is explicitly pinned to version 1; unsupported
+  versions fail closed instead of being accepted as if compatible.
+- core/control/fbd.py
+- ui/control/fbd/fbd_canvas.py
+- ui/control/fbd/fbd_workspace_view.py
+- Add a deliberate future-version migration mechanism and complete archive /
+  save/reopen compatibility. No silent port-snapshot migration is performed.
+- Source fetch-back and inspection only; no tests/imports/compilation/CI/
+  workflows/startup/runtime/GUI/numerical checks were run.
+GridForge V2 — SH-11 FBD execution integration through canonical LogicEngine
+Branch: sh11/fbd-core-contracts
+- Added FBD runtime compilation into the existing LadderProgram-owned
+  LogicEngine. FBD nodes use stable document/node-derived runtime identities;
+  no second execution engine or component registry was introduced.
+- FBD page connections compile to LogicEngine signal connections. Variable
+  output bindings become graph edges to every matching input binding, including
+  cross-page global/program variables. Core rejects multiple output drivers.
+- Un-driven input variables resolve from their initial values or caller-
+  supplied values under FBD_EXTERNAL_VARIABLE_INPUTS_KEY in ControlExecutionContext
+  external_inputs. Output variable values are returned in
+  ControlEvaluationResult.metadata["fbd_variable_outputs"].
+- Function-block runtime definitions are checked against saved version and
+  input/output port snapshots before registration. Stale/unavailable snapshots
+  leave the FBD editor accessible, disable the FBD runtime, and surface
+  diagnostics; Ladder runtime remains available unless a physical action
+  binding references a disabled FBD node.
+- Constant variables cannot be driven or externally overridden. RETAIN-bound
+  variables fail closed until retained-value persistence is implemented.
+- FBD runtime components/connections are excluded from Ladder persistence and
+  Ladder read projections; the FBD document remains their persistence source.
+- Runtime state is preserved across in-session FBD edits for unchanged nodes.
+  Runtime state persistence across project reopen remains open.
+- Centralized component factory definitions shared by Control persistence,
+  authoring and FBD runtime compilation.
+- core/control/fbd.py
+- core/control/__init__.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Retained-value semantics and persistence; expression-level variable
+  resolution; archive/save/reopen lifecycle and runtime-state persistence;
+  future definition/schema migration; concurrent-edit conflict semantics.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical
+  checks were run. Source fetch-back and inspection only.
+GridForge V2 — SH-11 FBD project package persistence path
+Branch: sh11/fbd-core-contracts
+- Confirmed the existing ProjectPersistenceService writes
+  ControlConfiguration.to_dict() under the canonical project "control"
+  payload and restores it through ControlConfiguration.from_dict().
+- The optional FBD document field is backward-compatible with older Control
+  payloads; the FBD document maintains its own schema_version=1 contract.
+- Project activation configures the existing ControlEngine from the loaded
+  configuration, compiling the FBD graph into the canonical LogicEngine.
+- Generated FBD runtime components/connections are not serialized as Ladder
+  components/connections; the FBD document remains the single persistence
+  source of truth.
+Files inspected:
+- core/persistence/project_persistence.py
+- Authorized save/reopen round-trip acceptance, retained-value lifecycle,
+  and function-block runtime-state persistence/provenance.
+  numerical checks were run; source fetch-back and inspection only.
+
+
+[2026-12-25] SH-11 FBD typed-value validation reconciliation — corrected the FBD core contract before integration: added the missing JSON-scalar validator referenced by FBDVariable; rejected Boolean coordinates and non-integer page/schema versions; required Boolean RETAIN/CONSTANT flags; removed permissive deserialization coercions for typed IDs/versions; and validated external FBD runtime inputs and produced outputs against declared IEC variable types. No tests/imports/compilation/CI/runtime/GUI checks were run.

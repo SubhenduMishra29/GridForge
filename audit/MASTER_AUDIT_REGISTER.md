@@ -2333,6 +2333,201 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 **Verification boundary:** source fetch-back only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
 
 
+ 
+## 2026-12-25 — SH-11 FBD core contract foundation
+
+**Disposition:** PARTIAL SOURCE IMPLEMENTATION — APPLICATION/PERSISTENCE/GUI INTEGRATION OPEN; VERIFICATION DEFERRED.
+
+- Added headless immutable FBD contracts for typed variables, function-block instances, directed typed connections, pages and documents in `core/control/fbd.py`.
+- Added uniqueness, identifier, finite-coordinate, page-local connection-reference and declared-variable-reference validation, plus contract-level dictionary serialization.
+- Exported FBD contracts through `core.control`. FBD remains a distinct authoring representation and does not reuse Ladder rung membership.
+- No Application command/read-model integration, ControlConfiguration persistence integration, function-block port-definition/type-compatibility catalog, FBD UI, or runtime binding is claimed.
+
+**Source:** `core/control/fbd.py`; `core/control/__init__.py`.
+
+**Supplementary audit:** `audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md`.
+
+**Implementation commits:** `875a74ff1082b262ce010dd603f8734cc4da95bf`; `06d0c9934e83fdfba436992c07153cd04ba7cec6`; `8630c214997f1afcd0386414fcffb067e36b504a`; `23a1fb4b362cd142f97cd2fc01bb38cade6a62e7`; `ea2dd7e8f2d716811ce1168ac25e7764fd6c7308`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — project Control persistence integration
+
+- `ControlConfiguration` now optionally owns an `FBDDocument`; the new field is appended after existing positional fields to preserve constructor compatibility.
+- Control configuration serialization writes the FBD document and deserialization accepts legacy payloads with no FBD field.
+- Configuration validation requires the FBD document's `program_id` to match the active Control program.
+- `ControlProgramReadModel` exposes the optional FBD document for UI projection.
+- Application mutation commands, transaction/undo-redo, function-block port contracts/type compatibility, FBD UI and runtime integration remain open.
+
+**Source:** `core/control/configuration.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — canonical FBD Application command boundary
+
+- Added `control.set_fbd_document` / `SetFBDDocument` as an atomic aggregate-replacement command.
+- Registered it through the existing `ControlCommandHandlers` mapping; bootstrap already composes that mapping into the single Application `CommandManager` registry.
+- Added Application service validation for FBD deserialization, active Control program identity and aggregate invariants. The previous document is restored locally if validation fails.
+- Recorded undo through the existing `Transaction`, so normal CommandManager history owns the mutation; no second FBD history mechanism was introduced.
+- Existing canonical `control.*` semantic event publication emits `ControlProgramChanged` for this mutation.
+- This is an aggregate-level command boundary, not yet a complete set of fine-grained page/node/variable/connection commands. Runtime/editor integration and focused conflict semantics remain open.
+
+**Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD typed ports and canonical definition projection
+
+- FBD variable, port and connection types are normalized against the supported IEC 61131-3 data-type vocabulary.
+- FBD nodes retain separate input/output port snapshots plus a definition version. FBD pages now enforce source-output to target-input direction, known port identity, exact type compatibility, one driver per input, and no simultaneous wire/variable driver on an input.
+- FBD document validation enforces that variable bindings refer to ports of the matching direction and matching data type.
+- Application exposes a function-block definition read model derived from the existing Core Control component's input/output signal definitions. This reuses the canonical component implementations and does not add a second component registry or execution engine.
+- Timer aliases preserve TON/TOF/TP semantics while describing their ports.
+- Remaining: UI must obtain definition read models before creating nodes; persisted definition snapshots need version migration; page/local variable scope ownership and FBD runtime binding remain open.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`; `core/application/application.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — fine-grained FBD Application mutations
+
+- Added dedicated command types for FBD page add/remove, node upsert/remove, typed-port connect/disconnect, and variable upsert/remove.
+- Registered each through the existing Control command-handler map and shared Application CommandManager.
+- Each operation constructs a candidate immutable FBD aggregate, validates it before commit, and records the previous aggregate in the existing Transaction undo history.
+- Node removal removes incident connections atomically; variable deletion is rejected while references remain.
+- All commands use the canonical Control semantic event path; no parallel history or execution authority was created.
+- Remaining: UI/editor command wiring, read-model page/node/variable projections, scope ownership, definition snapshot/version reconciliation, archive lifecycle and runtime binding.
+
+**Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD variable ownership and scoped lifecycle
+
+- Added page/local variable owner identities while preserving the existing FBDVariable positional constructor order.
+- Enforced valid page/node scope owners, owner-local name uniqueness, document-wide node identity, and owner-scope constraints when variables are bound to function-block ports.
+- Added typed initial-value validation for Boolean, integer, real and string families.
+- Page and node deletion cascade only their owned page/local variables in the same immutable Application transaction.
+- Remaining: recursive JSON validation, scope visibility/resolution rules for expressions, archive migration and FBD runtime binding.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD read models and engineer-facing authoring surface
+
+- Added detached Application read-model records for FBD document, page, node, connection and variable state; the canonical ControlProgramReadModel now exposes the projected FBD document alongside the retained Core contract.
+- Application exposes the supported Control function-block types and resolves each block's input/output contracts from existing Core Control component definitions.
+- Added a separate Function Block Diagram tab beside Ladder in ControlWorkspace. Both surfaces refresh through the existing ControlUpdateCoordinator and one Application Control snapshot.
+- FBD canvas projects page-local function-block instances, typed input/output ports and directed typed connections. Variables pane projects variable name, IEC type, scope/owner, initial value and flags.
+- UI mutations use the existing Application.execute command boundary: create/remove pages, create/remove nodes, connect/disconnect ports, and add/remove program variables. Function-block configuration is passed through the canonical Application definition API; node snapshots retain the resolved port types and definition version.
+- No second command registry, undo stack, component definition registry, or execution engine was added.
+
+**Source:** `core/application/services/control_service.py`; `core/application/application.py`; `ui/control/fbd/fbd_canvas.py`; `ui/control/fbd/fbd_workspace_view.py`; `ui/control/control_workspace.py`.
+
+**Still open:** edit/move existing nodes and configuration; variable-to-port binding authoring; page/local variable UI and expression scope resolution; definition-version migration; archive/save/reopen and FBD runtime binding; concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD node editing and variable/port binding
+
+- FBD UI can update existing function-block instance name, persisted coordinates and JSON parameters through the existing node upsert command. Port snapshots are re-resolved from canonical Application definitions; incompatible changes are rejected by the Core aggregate.
+- Variables pane supports global, program, page and local scope creation with explicit owner selection for page/local variables.
+- Input/output variable bindings can be authored and removed from the selected node. Available variables are filtered by scope visibility and exact IEC data type is checked before command submission; Core validation remains authoritative.
+- The existing aggregate enforces page/local owner boundaries and rejects an input that is simultaneously wire-connected and variable-bound.
+
+**Source:** `ui/control/fbd/fbd_workspace_view.py`; `core/control/fbd.py`; `core/application/services/control_service.py`.
+
+**Still open:** runtime compilation/binding, definition-version migration, project archive lifecycle, expression-level visibility/resolution, strict recursive JSON validation and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD recursive JSON and scoped binding integrity
+
+- FBD node parameters and variable metadata are now recursively detached and frozen. Only JSON-compatible scalars, string-keyed objects and arrays are accepted; cycles, non-finite floats, non-string keys and unsupported objects are rejected.
+- Serialization recursively thaws immutable nested values to ordinary JSON objects/lists.
+- FBD variable initial values now require string representations for TIME/DATE/TOD/DT in addition to the prior BOOL/numeric/string families.
+- Variables pane supports global/program/page/local scope, explicit page/instance owner selection, and input/output port variable binding/unbinding. Binding candidates are filtered by scope and checked against the exact port data type before the Application command is submitted.
+
+**Source:** `core/control/fbd.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Still open:** expression-level variable visibility/resolution semantics, definition-version migration, project archive/save/reopen lifecycle, runtime binding and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — IEC variable initial-value bounds
+
+- FBD integer initial values are range-checked against IEC signed/unsigned widths for BYTE/WORD/DWORD/LWORD, SINT/INT/DINT/LINT and USINT/UINT/UDINT/ULINT.
+- REAL/LREAL initial values must convert to finite numeric values; REAL is additionally bounded by the IEC single-precision range.
+- TIME/DATE/TOD/DT initial values use string representation in the Variables pane and Core contract.
+
+**Source:** `core/control/fbd.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD definition snapshot freshness and schema compatibility guard
+
+- Application read models compare each persisted FBD node definition version and input/output port snapshot against the current canonical Control component definition, classifying it as CURRENT, UPDATE_AVAILABLE or UNAVAILABLE.
+- The FBD canvas marks stale/unavailable definitions without silently changing persisted state. Explicit Update / Move re-resolves and persists the canonical port snapshot; Core validation rejects updates that invalidate live connections or variable bindings.
+- FBD document schema is pinned to version 1; unknown schema versions fail closed.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`; `ui/control/fbd/fbd_canvas.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Still open:** deliberate schema migration support for future versions, archive/save/reopen lifecycle coverage, FBD execution binding and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD execution compiled into the canonical Control LogicEngine
+
+- FBD nodes now compile into the same `LadderProgram.engine` / canonical `LogicEngine`; no second execution engine or parallel component registry is introduced. Runtime IDs are deterministic from the FBD document and node identities.
+- FBD page connections compile to LogicEngine signal edges. Variable output bindings become signal edges to all matching input bindings, including cross-page global/program variables. Multiple output drivers are rejected by the Core document contract.
+- Un-driven FBD input variables resolve from their initial value or caller-supplied value through the exported `FBD_EXTERNAL_VARIABLE_INPUTS_KEY` in `ControlExecutionContext.external_inputs`. Output-bound variable values are exposed in `ControlEvaluationResult.metadata["fbd_variable_outputs"]`.
+- The compiler verifies each saved function-block definition version and exact input/output port snapshot against the current canonical component. Stale/unavailable definitions, graph compilation failures and bound RETAIN variables disable the FBD runtime with diagnostics in the Control read model and FBD workspace while keeping authoring accessible; the Ladder runtime can continue unless a physical action binding references a disabled FBD node.
+- Constant variables cannot be driven or externally overridden. RETAIN-bound variables remain persistable as authored data but disable FBD runtime execution until retained-value persistence is implemented. Unchanged function-block runtime state is preserved across in-session FBD edits.
+- FBD runtime components and generated connections are excluded from Ladder persistence/read projections; the FBD document remains the persistence authority. Runtime state is not yet persisted across project reopen.
+
+**Source:** `core/control/configuration.py`; `core/control/engine.py`; `core/control/fbd.py`; `core/application/services/control_service.py`; `core/control/__init__.py`.
+
+**Still open:** RETAIN semantics/persistence, expression-level variable resolution, project archive/save/reopen lifecycle and runtime-state persistence, future schema/definition migration, concurrent-edit conflict semantics, and authorized tests/GUI acceptance.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD project-package save/load integration
+
+- Source inspection confirms `ProjectPersistenceService.save()` writes `ControlConfiguration.to_dict()` under the canonical project `control` payload. The FBD document is therefore stored in the existing `.gridforge` package, not in a parallel file.
+- `ProjectPersistenceService.load()` reconstructs `ControlConfiguration.from_dict()`, restoring and validating the versioned FBD document. Older Control payloads without the optional FBD field remain supported.
+- Project activation configures the existing `ControlEngine` from the loaded Control configuration; FBD nodes/edges are compiled into the canonical LogicEngine. Control service activation synchronizes the same runtime projection.
+- Generated FBD runtime components and connections are excluded from Ladder serialization; the FBD document is the persistence source of truth.
+
+**Source:** `core/persistence/project_persistence.py`; `core/control/configuration.py`; `core/application/bootstrap.py`; `core/control/engine.py`.
+
+**Still open:** authorized save/reopen round-trip acceptance, runtime-state persistence and RETAIN-value provenance. No tests or runtime checks were run.
+
+
 ## 2026-12-25 — PR #1696 baseline migration and balance continuation
 
 - Reconciled successor PR #2021 was merged into `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.
