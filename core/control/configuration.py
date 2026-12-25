@@ -342,7 +342,7 @@ class ControlConfiguration:
                         if driver is not None:
                             engine.connect(driver[0], driver[1], node_ids[node.node_id], port)
             self._fbd_runtime_component_ids = tuple(new_ids)
-        except Exception:
+        except Exception as exc:
             for connection in tuple(engine.connections()):
                 if connection.source_component in new_ids or connection.target_component in new_ids:
                     engine.disconnect(
@@ -352,21 +352,14 @@ class ControlConfiguration:
             for component_id in reversed(new_ids):
                 if engine.contains(component_id):
                     engine.unregister(component_id)
-            restored_ids = []
-            for component_id, (component, state, order, enabled) in old_records.items():
-                if not engine.contains(component_id):
-                    engine.register(component)
-                    engine.set_state(component_id, state)
-                    engine.set_component_enabled(component_id, enabled)
-                    restored_ids.append(component_id)
-            for connection in old_connections:
-                engine.connect(
-                    connection.source_component, connection.source_output,
-                    connection.target_component, connection.target_input,
-                )
-            self._fbd_runtime_component_ids = tuple(restored_ids)
-            self._fbd_runtime_diagnostics = old_diagnostics
-            raise
+            # The persisted FBD document remains editable. Do not retain a
+            # runtime compiled from a previous document after the candidate
+            # graph fails to compile; disable FBD execution and expose a
+            # diagnostic while leaving the independent Ladder graph intact.
+            self._fbd_runtime_component_ids = ()
+            self._fbd_runtime_diagnostics = (
+                f"FBD runtime compilation failed: {exc}",
+            )
 
     def fbd_external_inputs(self, variable_values: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
         """Resolve un-driven FBD input variables into LogicEngine external inputs."""
