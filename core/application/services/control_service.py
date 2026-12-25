@@ -132,6 +132,7 @@ class ControlGraphNodeReadModel:
     output_signal_types: Mapping[str, str]
     state: Mapping[str, Any]
     configuration: Mapping[str, Any]
+    enabled: bool
     x: float
     y: float
 
@@ -1192,6 +1193,7 @@ class ControlApplicationService:
                         },
                         state=graph.engine.states()[record.component_id],
                         configuration=self._component_configuration(record.component),
+                        enabled=graph.engine.component_enabled(record.component_id),
                         x=graph.placement(record.component_id).x,
                         y=graph.placement(record.component_id).y,
                     )
