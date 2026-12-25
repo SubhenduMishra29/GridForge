@@ -1939,3 +1939,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete IEC type promotion/overflow semantics, function-block instance-memory/RETAIN semantics, concurrent-editor conflict behavior, save/close/reopen and 57-image rendered acceptance.
 
 **Boundary:** expression parsing/evaluation is a bounded authoring primitive only; it is not connected to FBDNode persistence or LogicEngine scan execution. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — persisted FBD expression bindings (2026-12-25; source-only)
+
+- [x] Add stable expression binding identity, target variable ID, page/node lexical context and source expression.
+- [x] Upgrade FBD document schema to v2; migrate schema-v1 documents in memory with an empty expression-binding collection.
+- [x] Compile/type-check each binding during document validation; reject unknown references, duplicate expression IDs/targets, constant targets, duplicate output/expression drivers, scope-owner mismatches and result/target IEC type mismatches.
+- [x] Persist the FBD document separately from FBD layout in the project package with project identity provenance; preserve an existing same-project document when older Application save callers omit the aggregate.
+- [ ] Wire the aggregate into Application activation, command mutations, undo/redo, save snapshot fencing and rollback.
+- [ ] Implement driven-variable dependency ordering/cycle diagnostics and canonical LogicEngine scan execution.
+- [ ] Complete actual save/close/reopen, interrupted-save, concurrent-editor and 57-image GUI acceptance.
+
+**Boundary:** schema/persistence model only. Expression bindings are not yet wired into Application command lifecycle or LogicEngine scan execution. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
