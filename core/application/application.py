@@ -4659,6 +4659,7 @@ class Application:
         self._lifecycle_callbacks_attached = True
 
     def configure_project_presentation(self, *, presentation: Any, serializer: Any, deserializer: Any) -> None:
+        self._ensure_active()
         self.project_lifecycle.configure_presentation(presentation=presentation, serializer=serializer, deserializer=deserializer)
         if self._sld_service is not None:
             self.project_lifecycle.configure_presentation_activator(
@@ -4667,9 +4668,11 @@ class Application:
             )
 
     def configure_project_presentation_contract(self, *, factory: Any, serializer: Any, deserializer: Any) -> None:
+        self._ensure_active()
         self.project_lifecycle.configure_presentation_contract(factory=factory, serializer=serializer, deserializer=deserializer)
 
     def configure_presentation_activator(self, activator: Any) -> None:
+        self._ensure_active()
         if not callable(activator): raise TypeError("activator must be callable.")
         if self._sld_service is None:
             self.project_lifecycle.configure_presentation_activator(
@@ -5059,6 +5062,7 @@ class Application:
 
 
     def close_project(self, *, decision: ProjectTransitionDecision | str | None = None) -> ProjectContext | None:
+        self._ensure_active()
         self._study_service.ensure_no_active_studies()
         if not self._prepare_project_transition(decision, discard_before_transition=False):
             return self.project_lifecycle.context
