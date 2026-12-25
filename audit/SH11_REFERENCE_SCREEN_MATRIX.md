@@ -412,3 +412,12 @@ PR #2015 remains OPEN / DRAFT. The original patch's schema-version-only classifi
 | Protection measurement-binding form — ui/protection/protection_measurement_binding_editor.py | Added read-only selected-input identity summary for RelayInput key, channel ID/name, physical source instrument/family, signal type, unit and phase/sequence. Choice labels identify the configured channel and instrument. Missing-channel, unresolved-source and family/signal mismatch candidates remain visible with explicit diagnostics and cannot enable Create. | Presentation-only. Existing Application configuration, binding validation, commissioning, persistence and command semantics remain authoritative. Retains #2014 scroll workflow and #2015 validated commissioning provenance. | Compare Protection references; inspect long identity messages, invalid candidate selection, create-button gating, tooltip and keyboard access after GUI authorization. |
 
 PR #2016 remains OPEN / DRAFT. Reconciliation retained the earlier scroll/commissioning changes and made invalid RelayInputs selectable for diagnosis rather than hiding them. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### SH11-PROTECTION-SRC-06 — Function configuration navigation context (Madhuri PR #2017; 2026-12-25)
+
+| Source surface | Source correction integrated | Preserved authority / boundary | Remaining acceptance |
+|---|---|---|---|
+| Protection function navigator — ui/protection/protection_workspace.py | Labels include ANSI code, configured name and element ID; accessible tooltip/description summaries expose enabled/blocked state, RelayInput-to-MeasurementChannel IDs and typed setting labels/keys. Persistent context line follows selected function; Relay overview restores physical relay selection. | Uses existing canonical Protection selection identity and Application-owned read model. No configuration mutation, validation, evaluation, persistence or command routing change. Preserves scrollable settings host from #2012. | Compare Protection reference images; verify keyboard and screen-reader descriptions, long summaries, selection restoration and layout after GUI authorization. |
+
+PR #2017 remains OPEN / DRAFT. This integration preserves the already-integrated #2012–#2016 Protection workspace/editor changes. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
