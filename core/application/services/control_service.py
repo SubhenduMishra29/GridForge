@@ -13,6 +13,7 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from ...control.logic import LadderProgram
+from ...control.fbd import FBDDocument
 from ...control.logic.contacts import NormallyClosedContact, NormallyOpenContact
 from ...control.logic.comparators import UndervoltageComparator
 from ...control.logic.coils import LogicCoil, LogicResetCoil, LogicSetCoil
@@ -129,6 +130,7 @@ class ControlProgramReadModel:
     action_bindings: tuple[ControlActionBindingReadModel, ...] = ()
     interlocks: tuple[ControlInterlockReadModel, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociationReadModel, ...] = ()
+    fbd_document: FBDDocument | None = None
 
 
 class ControlApplicationService:
@@ -567,6 +569,7 @@ class ControlApplicationService:
             action_bindings=bindings,
             interlocks=interlocks,
             dynamic_control_associations=dynamic,
+            fbd_document=self._configuration.fbd_document,
         )
 
     def _create_component(self, component_id: str, component_type: str, configuration: Mapping[str, Any]):
