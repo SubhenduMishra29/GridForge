@@ -24123,3 +24123,36 @@ acceptance remains open.
 
 
 [2026-12-25] SH-11 / SH11-PROTECTION-SRC-20 — reused existing canonical #1696 MeasurementChannelConfigurationReadModel and MeasurementChannelReadService projections (source identity/family, source-terminal mapping, signal, phase, unit, nominal, scale, polarity, timestamp/stale and producer fields). Extended read-only Protection Inspector correlation for active RelayInput/channel, source identity/family, signal, phase, unit vs persisted secondary unit, and source-terminal equipment/family/role. Displays polarity multiplier and commissioned polarity convention without assuming an unvalidated semantic crosswalk; nominal and scale are displayed only. Full live qualification remains UNRESOLVED even when exposed fields agree. No new Core/Application model/API, duplicate authority, evidence mutation, unit inference, qualification/eligibility or protection execution change. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks; visual acceptance open.
+
+======================================================================
+GridForge V2 — SH-11 SRC-21 Application-owned commissioning qualification projection
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Implementation:
+- Reused the existing #1696 Application-owned MeasurementChannelReadService
+  qualification provider and Application._measurement_channel_commissioning_
+  qualification(). No duplicate validator, Core authority or persistence path.
+- The Application provider resolves active project/activation scope, persisted
+  Protection measurement bindings and the authoritative Core MeasurementChannel.
+  It delegates stored-record/channel agreement to
+  ProtectionInstrumentCommissioning.validate_binding(binding, channel).
+- Protection Measurement Binding Inspector now consumes
+  Application.read_measurement_channels() alongside detached channel
+  configuration and indexes immutable channel read models by channel identity.
+- Structurally valid schema-v2 evidence displays the Application-projected
+  qualification status and Core diagnostics. Removed UI-side
+  _commissioning_live_diagnostics so UI no longer reimplements live
+  qualification rules.
+- Projection is explicitly channel-scoped and aggregates all persisted
+  bindings sharing the channel; it is not misrepresented as a selected-binding
+  verdict when multiple bindings share one channel.
+- Statuses: QUALIFIED, INVALID, LEGACY-UNQUALIFIED, NOT COMMISSIONED and
+  NOT_REQUIRED. Schema-v1 remains LEGACY-UNQUALIFIED; no rating-unit basis
+  is inferred.
+- No commissioning eligibility, engineering, command, persistence or
+  protection execution semantics changed.
+
+Verification: static source fetch-back only. No tests, imports, compilation,
+lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual
+acceptance remains open.
