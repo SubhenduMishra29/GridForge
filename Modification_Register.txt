@@ -16110,3 +16110,38 @@ Verification boundary:
 - UI construction of FBDNode port snapshots, definition-version migration,
   variable scope ownership, and execution binding remain open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 fine-grained FBD Application mutations
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added dedicated Application command contracts for FBD page add/remove,
+  node upsert/remove, port connect/disconnect, and variable upsert/remove.
+- Registered each command in the existing ControlCommandHandlers map.
+- Added ControlApplicationService mutation paths that construct immutable
+  candidate FBD aggregates, enforce all document/page/port/variable
+  invariants before assignment, and record one transaction undo snapshot.
+- Node removal also removes its incident FBD connections in the same atomic
+  edit. Variable removal is rejected while any node still binds that variable.
+- Page/node/connection/variable changes continue to publish through the
+  existing canonical ControlProgramChanged semantic event path.
+- No separate FBD command manager, undo stack, or execution engine was added.
+
+Files:
+- core/application/commands/control_commands.py
+- core/application/control_command_handlers.py
+- core/application/services/control_service.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+- FBD node-definition source snapshots, variable scope ownership, editor
+  integration, archive migration and runtime binding remain open.
+======================================================================
