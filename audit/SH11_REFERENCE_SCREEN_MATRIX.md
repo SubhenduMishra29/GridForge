@@ -168,3 +168,43 @@ This pass compares each reference family with the current source composition. It
 ### Source-only acceptance boundary
 
 Protection and Reports source composition is already tokenized in the inspected regions; absence of another local spacing/height literal is not evidence of visual equivalence. The 57-image archive must still be opened per original at full resolution for label-level correspondence, and the corresponding GridForge screens cannot be visually accepted until a merged, authorized GUI build is available. SH-11 remains PARTIAL.
+
+
+## Full-resolution individual reference reconciliation — Protection / Studies / Reports (2026-12-25)
+
+The following classifications were checked against the individual full-resolution originals extracted from `57-images.zip`. Ordinals refer to the archive's image-entry order (folder entry excluded). These are reference classifications and source-surface mappings, not rendered GridForge comparisons.
+
+### Protection references
+
+| Ordinal | Original reference content | GridForge source surface to compare | Reconciliation / boundary |
+|---:|---|---|---|
+| 3 | Protection/transmission-system evaluation table over an SLD, with adjacent characteristic plots | `ui/protection/protection_workspace.py`; `ui/protection/protection_engineering_panels.py`; SLD workspace only for the underlying one-line | Hybrid Protection + SLD + results reference; do not treat as one Protection canvas. |
+| 5 | Feeder/relay one-line with time-current coordination curves and callouts | Protection coordination/TCC panels; SLD canvas for the feeder one-line | Protection coordination reference; feeder drawing remains SLD-owned. |
+| 12 | Motor protection evaluation table beside a time-current curve | Protection workspace and engineering evaluation/TCC panels | Strong Protection evaluation/coordination candidate. |
+| 16 | Transformer protection evaluation table and transformer relay coordination plot | Protection workspace, transformer protection evaluation panel and TCC/coordination plot | Strong Protection candidate; transformer electrical diagram is contextual, not a new Control screen. |
+| 17 | Feeder relay coordination curves, device manager and settings table over a one-line | Protection coordination/TCC panels and Protection Inspector; SLD for one-line | Hybrid Protection + SLD; device settings and curve are Protection-owned. |
+| 28 | Dark one-line beside relay settings / device table | Protection settings/Inspector and SLD canvas | Hybrid Protection + SLD; theme match cannot be inferred from the reference alone. |
+| 35 | Protection study authoring with faulted one-line, study inputs, diagnostics and TCC result | Protection workspace, scenario/function authoring, coordination plot and diagnostic surfaces | Strong integrated Protection workflow reference. |
+| 36 | Exact duplicate of ordinal 35 | Same surfaces as ordinal 35 | Duplicate; counted once for distinct-reference coverage. |
+| 54 | Breaker properties dialog with main, selectivity and ground-protection curve tabs | Protection equipment/function properties and TCC plot surfaces | Protection configuration reference; do not map the entire dialog to the generic SLD Inspector. |
+
+### Study and analysis references that must not be misclassified as Protection
+
+| Ordinal | Original reference content | GridForge source surface to compare | Reconciliation / boundary |
+|---:|---|---|---|
+| 7 | Transient-stability analysis configuration, signal/event tables and phasor plot | Study Case authoring, transient-stability result and signal/plot surfaces in `ui/panels/study_cases_panel.py`, `ui/panels/transient_result_view.py`, and `ui/workspace/engineering_workspace_tabs.py` | Study authoring/results, not Protection coordination. |
+| 9 | Project study report with results table and embedded protection/coordination plot | `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; Protection TCC only as an embedded result | Report/result composition with an embedded Protection plot; not a Protection workspace reference. |
+| 27 | Multi-panel study result environment: characteristic curves, transient traces and network/stability plot | Study results, comparison and transient result surfaces in workspace tabs and transient result view | Multi-study analysis/results; not a dedicated Protection screen. |
+| 31 | Transient stability result analysis with signal list, event window and polar plot | Study transient result and signal/plot surfaces | Study result view, not Protection device settings. |
+| 45 | Generator speed transient-stability response plot | Transient result plot and variable selector | Study result visualization, not Protection TCC. |
+| 21 | Tabular project/result inventory | Reports/result catalogue in `ReportsWorkspaceView` | Report/result catalogue candidate; not a relay settings view. |
+| 46 | Substation one-line with selected bus/equipment property grid | SLD canvas and generic Properties Inspector | SLD/Inspector candidate, not Protection coordination. |
+
+### Other explicit classification exclusions
+
+- Ordinal 41 is a large protection/control-logic or automation schematic with a symbol/device inventory; it belongs to Control/logic or specialist automation authoring, not the Protection TCC workspace.
+- Ordinals 35 and 36 are byte-identical duplicate references; ordinal 36 must not inflate distinct Protection reference coverage.
+- Ordinals 51 and 52 are also byte-identical duplicates (already recorded in the archive inventory); only one contributes to unique-reference coverage.
+- The source paths above identify the GridForge implementation surfaces to inspect. They do not prove the reference's vendor-specific features, labels, toolbar structure, data density or theme are implemented identically.
+
+**Protection / Studies / Reports disposition:** individual reference content and ownership boundaries are now mapped for the listed candidates. Source composition is reconciled to the corresponding GridForge workspace classes. Remaining work is per-control semantic correspondence where reference details are legible, then actual GUI comparison after PR #1696 is merged and the user authorizes runtime inspection. SH-11 remains PARTIAL.
