@@ -407,6 +407,7 @@ class FBDWorkspaceView(QWidget):
             self._node_selector.addItem(node.instance_name, node.node_id)
         self._node_selector.blockSignals(False)
         self._load_selected_node()
+        self._refresh_binding_choices()
 
     def _refresh_connection_choices(self) -> None:
         self._source_node.blockSignals(True)
