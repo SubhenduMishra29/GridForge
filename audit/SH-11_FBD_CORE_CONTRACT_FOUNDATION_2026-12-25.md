@@ -8,6 +8,8 @@ Branch: `sh11/fbd-core-contracts`
 
 - Added `core/control/fbd.py` with headless immutable contracts for typed FBD variables, function-block instances, directed signal connections, pages and project/program documents.
 - Added identity, finite-coordinate, uniqueness, serialization and declared-variable-reference validation.
+- Added page/local variable owner identities while preserving FBDVariable positional constructor compatibility. Page-scoped variables must belong to an existing page; local variables must belong to an existing function-block instance. Name uniqueness is evaluated within the owning scope.
+- Enforced document-wide node identity, owner-scope restrictions on variable bindings and typed initial values for Boolean, integer, real and string families.
 - Added direction-separated input/output port snapshots to FBD nodes, with a definition version.
 - Added IEC 61131-3 type normalization and validation for variables, ports and connections.
 - FBD page validation enforces same-page node references, known source output and target input ports, exact source/target/connection type compatibility, one driver per input and no simultaneous wire/variable driver on an input.
@@ -18,7 +20,7 @@ Branch: `sh11/fbd-core-contracts`
 - Added `control.set_fbd_document` / `SetFBDDocument`, routed through the existing Control handlers and bootstrap-registered CommandManager.
 - Added Application-owned aggregate replacement with deserialization, active-program identity and aggregate validation, local failure recovery and transaction-recorded undo. The canonical Control event path publishes `ControlProgramChanged`.
 - Added dedicated commands and handlers for page add/remove, node upsert/remove, typed-port connect/disconnect, and variable upsert/remove.
-- Each fine-grained operation builds and validates an immutable candidate aggregate before assignment, then records one prior-document snapshot in the existing Transaction. Node deletion removes incident connections atomically; variable deletion rejects live references.
+- Each fine-grained operation builds and validates an immutable candidate aggregate before assignment, then records one prior-document snapshot in the existing Transaction. Node deletion removes incident connections and its local variables atomically; page deletion removes its page-scoped and owned local variables. Variable deletion rejects live references.
 - Added Application function-block definition read models via `ControlApplicationService.describe_function_block` and `Application.describe_control_function_block`. Port contracts are projected from the existing Core Control component `input_definition()` and `output_definition()`; no parallel component registry or execution engine was introduced.
 - Corrected TON/TOF/TP timer alias handling while resolving definition contracts.
 
@@ -36,7 +38,7 @@ Branch: `sh11/fbd-core-contracts`
 2. Implement FBD page/node/connection/variable read-model projections and the FBD editor/variables pane.
 3. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority.
 4. Complete archive/save/reopen compatibility and migration handling across project lifecycle and study provenance.
-5. Complete page/local variable scope ownership and strict recursive JSON validation for parameters and metadata.
+5. Add strict recursive JSON validation for parameters and metadata, plus expression-level variable visibility/resolution rules.
 6. Add fine-grained command conflict/revision semantics for concurrent editor sessions.
 7. Perform tests and runtime/GUI acceptance only when explicitly authorized.
 
