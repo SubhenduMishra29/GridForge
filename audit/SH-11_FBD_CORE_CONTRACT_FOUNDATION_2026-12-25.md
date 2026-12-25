@@ -15,6 +15,8 @@ Branch: `sh11/fbd-core-contracts`
 - Added identity, finite-coordinate, uniqueness, same-page connection-reference and declared-variable-reference validation.
 - Added dictionary serialization/deserialization methods to the FBD contracts.
 - Exported the contracts through `core.control`.
+- Added an optional FBD document to the existing project-owned `ControlConfiguration`, preserving existing positional constructor argument order and accepting legacy serialized configurations without an FBD payload.
+- Included the FBD document in Control configuration serialization/deserialization and exposed it through the canonical `ControlProgramReadModel`.
 
 ## Architecture boundary
 
@@ -25,13 +27,12 @@ Branch: `sh11/fbd-core-contracts`
 
 ## Still open
 
-1. Integrate FBDDocument into the project-owned ControlConfiguration serialization lifecycle.
-2. Add Application commands, handlers, transactional undo/redo and read models for document/page/node/connection/variable changes.
-3. Add function-block definition/port contracts and enforce source/target port direction and data-type compatibility against those definitions.
-4. Add FBD editor and variables pane as UI projections of Application read models.
-5. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority.
-6. Add archive/save/reopen compatibility and migration handling.
-7. Perform tests and runtime/GUI acceptance only when explicitly authorized.
+1. Add Application commands, handlers, transactional undo/redo and focused read models for document/page/node/connection/variable changes.
+2. Add function-block definition/port contracts and enforce source/target port direction and data-type compatibility against those definitions.
+3. Add FBD editor and variables pane as UI projections of Application read models.
+4. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority.
+5. Complete archive/save/reopen compatibility and migration handling across project lifecycle and study provenance.
+6. Perform tests and runtime/GUI acceptance only when explicitly authorized.
 
 ## Verification boundary
 
