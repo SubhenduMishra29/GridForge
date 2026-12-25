@@ -24093,3 +24093,6 @@ Verification boundary:
   SH-12 is not declared closed.
 ======================================================================
 
+
+
+[2026-12-25] SH-11 SRC-22 canonical-main continuation: created `sh11/continuation-canonical-main-20261225` from Subhendu canonical main `e0c8456168ec28600606a7d069251be73bd42b10`. Selectively added immutable `MeasurementChannelBindingCommissioningReadModel`, exact binding-scoped Application read API, and optional binding filter to the existing Application-owned qualification provider. Retained channel-aggregate behavior; no parallel validator or synthetic Core channel. Static source fetch-back completed. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. PR #2018 remains open and Draft on its superseded #1696 base. Further Core/UI/register reconciliation remains open.
