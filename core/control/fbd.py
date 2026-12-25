@@ -20,6 +20,15 @@ _IEC_DATA_TYPES = frozenset({
     "REAL", "LREAL", "TIME", "DATE", "TOD", "DT", "STRING", "WSTRING",
 })
 
+_IEC_INTEGER_RANGES = {
+    "BYTE": (0, 2**8 - 1), "WORD": (0, 2**16 - 1),
+    "DWORD": (0, 2**32 - 1), "LWORD": (0, 2**64 - 1),
+    "SINT": (-(2**7), 2**7 - 1), "INT": (-(2**15), 2**15 - 1),
+    "DINT": (-(2**31), 2**31 - 1), "LINT": (-(2**63), 2**63 - 1),
+    "USINT": (0, 2**8 - 1), "UINT": (0, 2**16 - 1),
+    "UDINT": (0, 2**32 - 1), "ULINT": (0, 2**64 - 1),
+}
+
 
 def _data_type(value: Any, field_name: str = "data_type") -> str:
     result = _identity(value, field_name).upper()
@@ -139,10 +148,19 @@ class FBDVariable:
         if initial_value is not None:
             if self.data_type == "BOOL" and not isinstance(initial_value, bool):
                 raise FBDModelError("BOOL variables require a Boolean initial_value.")
-            if self.data_type in {"BYTE", "WORD", "DWORD", "LWORD", "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT"} and (not isinstance(initial_value, int) or isinstance(initial_value, bool)):
-                raise FBDModelError(f"{self.data_type} variables require an integer initial_value.")
-            if self.data_type in {"REAL", "LREAL"} and (not isinstance(initial_value, (int, float)) or isinstance(initial_value, bool)):
-                raise FBDModelError(f"{self.data_type} variables require a numeric initial_value.")
+            if self.data_type in _IEC_INTEGER_RANGES:
+                if not isinstance(initial_value, int) or isinstance(initial_value, bool):
+                    raise FBDModelError(f"{self.data_type} variables require an integer initial_value.")
+                lower, upper = _IEC_INTEGER_RANGES[self.data_type]
+                if not lower <= initial_value <= upper:
+                    raise FBDModelError(
+                        f"{self.data_type} initial_value must be between {lower} and {upper}."
+                    )
+            if self.data_type in {"REAL", "LREAL"}:
+                if not isinstance(initial_value, (int, float)) or isinstance(initial_value, bool):
+                    raise FBDModelError(f"{self.data_type} variables require a numeric initial_value.")
+                if self.data_type == "REAL" and abs(float(initial_value)) > 3.402823466e38:
+                    raise FBDModelError("REAL initial_value exceeds the IEC single-precision range.")
             if self.data_type in {"STRING", "WSTRING", "TIME", "DATE", "TOD", "DT"} and not isinstance(initial_value, str):
                 raise FBDModelError(f"{self.data_type} variables require a string initial_value.")
         object.__setattr__(self, "initial_value", initial_value)
