@@ -56,12 +56,14 @@ class GraphComponentSnapshot:
     component_instance_id: str
     order: int
     state: Mapping[str, Any]
+    enabled: bool
     placement: GraphNodePlacement
     connections: tuple[LogicConnection, ...]
     dependencies: tuple[LogicDependency, ...]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "state", MappingProxyType(dict(self.state)))
+        object.__setattr__(self, "enabled", bool(self.enabled))
         object.__setattr__(self, "connections", tuple(self.connections))
         object.__setattr__(self, "dependencies", tuple(self.dependencies))
 
@@ -115,6 +117,9 @@ class ControlGraphProgram:
         x: float,
         y: float,
         component_instance_id: str | None = None,
+        order: int | None = None,
+        initial_state: Mapping[str, Any] | None = None,
+        enabled: bool = True,
     ) -> GraphNodePlacement:
         """Register a graph component and its initial project placement."""
         if not isinstance(component, LogicControlComponent):
@@ -126,7 +131,13 @@ class ControlGraphProgram:
             x=x,
             y=y,
         )
-        self._engine.register(component, component_instance_id=component_instance_id)
+        self._engine.register(
+            component,
+            order=order,
+            initial_state=initial_state,
+            component_instance_id=component_instance_id,
+        )
+        self._engine.set_component_enabled(component.component_id, enabled)
         placement = GraphNodePlacement(
             component_id=candidate.component_id,
             component_instance_id=self._engine.component_instance_id(candidate.component_id),
@@ -177,7 +188,8 @@ class ControlGraphProgram:
             component_id=record.component_id,
             component_instance_id=record.component_instance_id,
             order=record.order,
-            state=self._engine.state(record.component_id),
+            state=self._engine.states()[record.component_id],
+            enabled=self._engine.component_enabled(record.component_id),
             placement=placement,
             connections=tuple(
                 item for item in self._engine.connections()
@@ -224,6 +236,7 @@ class ControlGraphProgram:
             initial_state=dict(snapshot.state),
             component_instance_id=snapshot.component_instance_id,
         )
+        self._engine.set_component_enabled(snapshot.component_id, snapshot.enabled)
         try:
             for connection in snapshot.connections:
                 self._engine.connect(
