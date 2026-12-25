@@ -16326,3 +16326,37 @@ Verification boundary:
 - Source fetch-back and inspection only; no tests/imports/compilation/CI/
   workflows/startup/runtime/GUI/numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD definition snapshot freshness and schema guard
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Application FBD node read models now compare each persisted definition
+  version and input/output port snapshot against the canonical current
+  Control component definition.
+- Nodes are classified CURRENT, UPDATE_AVAILABLE or UNAVAILABLE; diagnostics
+  are exposed without mutating the persisted document.
+- FBD canvas marks stale/unavailable snapshots. The explicit node
+  Update / Move command re-resolves the canonical definition and persists
+  the refreshed version/ports; Core aggregate validation rejects changes
+  that invalidate existing connections or variable bindings.
+- FBD document schema version is explicitly pinned to version 1; unsupported
+  versions fail closed instead of being accepted as if compatible.
+
+Files:
+- core/control/fbd.py
+- core/application/services/control_service.py
+- ui/control/fbd/fbd_canvas.py
+- ui/control/fbd/fbd_workspace_view.py
+
+Remaining:
+- Add a deliberate future-version migration mechanism and complete archive /
+  save/reopen compatibility. No silent port-snapshot migration is performed.
+
+Verification boundary:
+- Source fetch-back and inspection only; no tests/imports/compilation/CI/
+  workflows/startup/runtime/GUI/numerical checks were run.
+======================================================================
