@@ -182,8 +182,9 @@ class _Parser:
             return "BOOL"
         if op in {"=", "<>", "<", "<=", ">", ">="}:
             cls._require(
-                left == right or (left in _NUMERIC and right in _NUMERIC),
-                "Comparison operands must have compatible IEC types.",
+                (left == right and (left in _NUMERIC or op in {"=", "<>"}))
+                or (left in _NUMERIC and right in _NUMERIC),
+                "Comparison operands must have compatible IEC types; BOOL supports only = and <>.",
             )
             return "BOOL"
         cls._require(left in _NUMERIC and right in _NUMERIC, f"{op} requires numeric operands.")
@@ -266,6 +267,8 @@ def _validate_runtime_value(data_type: str, value: Any) -> None:
         valid = isinstance(value, bool)
     elif data_type in _INTEGER:
         valid = isinstance(value, int) and not isinstance(value, bool)
+        if valid and data_type == "LINT":
+            valid = -(2**63) <= value <= 2**63 - 1
     elif data_type in {"REAL", "LREAL"}:
         valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
     else:
