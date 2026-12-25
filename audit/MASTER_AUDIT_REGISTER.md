@@ -2276,3 +2276,6 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 
 
 - **GF-MASTER-0149 — Application Measurement callback ownership teardown — CORRECTED, verification deferred:** Application.shutdown() now releases only its own _on_measurement_sample_published callback from MeasurementChannelService before draining StudyService and solver resources. The service's new unbind_sample_published_handler(handler) clears the binding only when the currently installed callback matches the supplied owner; a replacement callback is preserved. This closes an Application-reference retention path for shared/external measurement services. Source fetch-back only; no tests or runtime checks. SH-12 remains PARTIAL.
+
+
+- **GF-MASTER-0150 — Measurement service Application binding teardown — CORRECTED, verification deferred:** bootstrap now retains the exact channel-usage validator closure and solver-instance authorizer bound into MeasurementChannelService. Application.shutdown conditionally unbinds both exact callbacks; service APIs preserve any replacement binding. This closes two additional retained-reference paths to Application / its solver orchestrator. Source fetch-back only; no tests or runtime checks. SH-12 remains PARTIAL.
