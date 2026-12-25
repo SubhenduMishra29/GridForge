@@ -212,6 +212,7 @@ class ControlEngine:
         )
         result_metadata = dict(context.metadata)
         result_metadata["fbd_variable_outputs"] = self._configuration.fbd_variable_outputs(logic_result)
+        result_metadata["fbd_runtime_diagnostics"] = self._configuration.fbd_runtime_diagnostics
         candidates: list[ControlDecision] = []
         blocked: list[ControlDecision] = []
         diagnostics: list[str] = []
