@@ -17,6 +17,28 @@ from typing import Any, Mapping
 from core.model import EndpointReference, EquipmentType
 
 
+def _freeze_metadata_value(value: Any) -> Any:
+    """Recursively detach and freeze nested commissioning/persistence metadata."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({
+            key: _freeze_metadata_value(item) for key, item in value.items()
+        })
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_metadata_value(item) for item in value)
+    return value
+
+
+def _thaw_metadata_value(value: Any) -> Any:
+    """Return detached JSON-compatible containers without changing evidence values."""
+    if isinstance(value, Mapping):
+        return {
+            key: _thaw_metadata_value(item) for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_thaw_metadata_value(item) for item in value]
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class ProtectionMeasurementBinding:
     """Immutable, correlation-complete protection measurement binding."""
@@ -87,7 +109,14 @@ class ProtectionMeasurementBinding:
                 raise ValueError("instrument_primary_component_fingerprint must use the canonical v1 SHA-256 form.")
         if not isinstance(self.metadata, Mapping):
             raise TypeError("metadata must be a mapping.")
-        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
+        history = self.metadata.get("instrument_commissioning_history", ())
+        if not isinstance(history, (list, tuple)):
+            raise TypeError("Persisted commissioning history must be a list or tuple of mappings.")
+        if any(not isinstance(item, Mapping) for item in history):
+            raise TypeError("Every persisted commissioning history entry must be a mapping.")
+        object.__setattr__(
+            self, "metadata", _freeze_metadata_value(self.metadata)
+        )
 
     @property
     def source_terminal_id(self) -> str:
@@ -195,7 +224,7 @@ class ProtectionMeasurementBinding:
             "instrument_ratio": self.instrument_ratio,
             "channel_id": self.channel_id,
             "relay_input_id": self.relay_input_id,
-            "metadata": dict(self.metadata),
+            "metadata": _thaw_metadata_value(self.metadata),
             "instrument_primary_side": self.instrument_primary_side,
             "instrument_primary_component_fingerprint": self.instrument_primary_component_fingerprint,
         }
@@ -256,7 +285,7 @@ class ProtectionMeasurementBinding:
             or record.ratio != self.instrument_ratio
         ):
             raise ValueError("Commissioning record identity/ratio does not match this measurement binding.")
-        metadata = dict(self.metadata)
+        metadata = _thaw_metadata_value(self.metadata)
         previous = metadata.get("instrument_commissioning")
         if previous is not None:
             if not isinstance(previous, Mapping):
@@ -266,8 +295,8 @@ class ProtectionMeasurementBinding:
                 raise TypeError("Persisted commissioning history must be a list or tuple of mappings.")
             if any(not isinstance(item, Mapping) for item in retained_history):
                 raise TypeError("Every persisted commissioning history entry must be a mapping.")
-            history = [dict(item) for item in retained_history]
-            history.append(dict(previous))
+            history = [_thaw_metadata_value(item) for item in retained_history]
+            history.append(_thaw_metadata_value(previous))
             metadata["instrument_commissioning_history"] = history
         metadata["instrument_commissioning"] = record.to_dict()
         metadata["instrument_commissioning_status"] = record.qualification_status
