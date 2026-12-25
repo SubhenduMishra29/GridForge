@@ -22,6 +22,8 @@ class ConductorThermalSegment:
     environment: ConductorThermalEnvironment
 
     def __post_init__(self) -> None:
+        if isinstance(self.length_m, bool) or isinstance(self.initial_temperature_c, bool):
+            raise TypeError("Thermal segment length and initial temperature must be numeric, not bool.")
         length = float(self.length_m)
         temperature = float(self.initial_temperature_c)
         if not math.isfinite(length) or length <= 0.0:
@@ -46,6 +48,8 @@ class DistributedConductorThermalProfile:
         segments = tuple(self.segments)
         if not segments or any(not isinstance(item, ConductorThermalSegment) for item in segments):
             raise TypeError("A distributed thermal profile requires one or more explicit segments.")
+        if isinstance(self.axial_thermal_conductivity_w_m_k, bool) or isinstance(self.metallic_cross_section_m2, bool):
+            raise TypeError("Thermal conductivity and metallic area must be numeric, not bool.")
         conductivity = float(self.axial_thermal_conductivity_w_m_k)
         area = float(self.metallic_cross_section_m2)
         if not math.isfinite(conductivity) or conductivity <= 0.0:
@@ -92,9 +96,14 @@ class DistributedConductorThermalModel:
             raise TypeError("parameters must be ConductorThermalParameters.")
         if not isinstance(profile, DistributedConductorThermalProfile):
             raise TypeError("profile must be DistributedConductorThermalProfile.")
-        temperatures = [float(value) for value in temperatures_c]
+        raw_temperatures = list(temperatures_c)
+        if any(isinstance(value, bool) for value in raw_temperatures):
+            raise TypeError("Segment temperatures must be numeric, not bool.")
+        temperatures = [float(value) for value in raw_temperatures]
         if len(temperatures) != len(profile.segments):
             raise ValueError("Temperature state must contain exactly one value per configured segment.")
+        if isinstance(current_rms_a, bool) or isinstance(duration_s, bool):
+            raise TypeError("RMS current and integration duration must be numeric, not bool.")
         current, duration = float(current_rms_a), float(duration_s)
         if not math.isfinite(current) or current < 0.0 or not math.isfinite(duration) or duration < 0.0:
             raise ValueError("RMS current and integration duration must be finite and non-negative.")
