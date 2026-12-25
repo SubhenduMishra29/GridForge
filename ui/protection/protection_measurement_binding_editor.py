@@ -940,6 +940,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             elif str(configured) != str(getattr(binding, "channel_id", "")):
                 issues.append("current RelayInput channel differs from persisted binding")
 
+            if str(getattr(channel, "channel_id", "")) != str(record.get("channel_id", "")):
+                issues.append("current channel identity differs from commissioning record")
             source_id = getattr(channel, "source_id", None)
             if str(source_id or "") != str(getattr(binding, "instrument_id", "")):
                 issues.append("current channel source identity differs from persisted instrument")
@@ -977,6 +979,9 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 terminal_role = str(terminal.get("terminal_role", "")).strip()
                 if terminal_equipment != str(getattr(binding, "instrument_id", "")):
                     issues.append("channel source terminal belongs to a different physical instrument")
+                commissioned_terminal_id = str(record.get("terminal_id", "")).strip()
+                if commissioned_terminal_id and terminal_equipment != commissioned_terminal_id:
+                    issues.append("channel source terminal owner differs from commissioning evidence")
                 if terminal_family and source_family and terminal_family != source_family:
                     issues.append("channel source terminal equipment family conflicts with channel source family")
                 commissioned_role = str(record.get("terminal_role", "")).strip()
@@ -988,9 +993,24 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 )
 
             channel_polarity = getattr(channel, "polarity", None)
+            polarity_convention = str(record.get("polarity_convention", "")).strip().upper()
+            expected_polarity = (
+                1.0 if polarity_convention in {"P1_TO_P2", "H1_TO_H2"}
+                else -1.0 if polarity_convention in {"P2_TO_P1", "H2_TO_H1"}
+                else None
+            )
+            try:
+                actual_polarity = float(channel_polarity)
+            except (TypeError, ValueError, OverflowError):
+                actual_polarity = None
+            if expected_polarity is None:
+                issues.append("commissioning polarity convention is unsupported or unavailable")
+            elif actual_polarity != expected_polarity:
+                issues.append("current channel polarity multiplier differs from the commissioned direction")
             observations.append(
                 f"channel polarity multiplier={channel_polarity if channel_polarity is not None else 'not exposed'}; "
-                f"commissioned polarity convention={record.get('polarity_convention', 'not recorded')}"
+                f"commissioned polarity convention={polarity_convention or 'not recorded'}; "
+                f"expected multiplier={expected_polarity if expected_polarity is not None else 'unresolved'}"
             )
             observations.append(
                 f"channel nominal={getattr(channel, 'nominal_value', 'not exposed')}; "
