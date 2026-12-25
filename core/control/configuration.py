@@ -20,7 +20,7 @@ from .interlock import (
     SUPPORTED_INTERLOCK_QUALITY_POLICIES,
 )
 from .logic import LadderProgram
-from .fbd import FBDDocument, FBDNode, FBD_EXTERNAL_VARIABLE_INPUTS_KEY
+from .fbd import FBDDocument, FBD_EXTERNAL_VARIABLE_INPUTS_KEY
 from .logic.contacts import NormallyClosedContact, NormallyOpenContact
 from .logic.comparators import UndervoltageComparator
 from .logic.coils import LogicCoil, LogicResetCoil, LogicSetCoil
