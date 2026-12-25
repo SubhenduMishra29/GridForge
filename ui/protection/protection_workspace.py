@@ -1059,6 +1059,27 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._locate_wiring_button.setEnabled(False)
         self._locate_wiring_status = QLabel("", self)
+        self._review_measurement_bindings_button = QPushButton(
+            "Review Measurement Bindings & Commissioning", self
+        )
+        self._review_measurement_bindings_button.setObjectName(
+            "ReviewProtectionMeasurementBindings"
+        )
+        self._review_measurement_bindings_button.setAccessibleName(
+            "Review selected Protection function measurement bindings and commissioning"
+        )
+        self._review_measurement_bindings_button.setAccessibleDescription(
+            "Open the Measurement Bindings Inspector for the selected Protection function, "
+            "including configured RelayInputs and commissioning evidence."
+        )
+        self._review_measurement_bindings_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._review_measurement_bindings_button.setEnabled(False)
+        self._measurement_binding_navigator: Any | None = None
+        self._measurement_binding_navigation_status = QLabel("", self)
+        self._measurement_binding_navigation_status.setWordWrap(True)
+        self._measurement_binding_navigation_status.setAccessibleName(
+            "Measurement binding navigation status"
+        )
         layout = QVBoxLayout(self)
         layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._element_navigator)
@@ -1069,6 +1090,8 @@ class ProtectionInspector(QGroupBox):
         layout.addWidget(self._dependency_baseline_status)
         layout.addWidget(self._locate_wiring_button)
         layout.addWidget(self._locate_wiring_status)
+        layout.addWidget(self._review_measurement_bindings_button)
+        layout.addWidget(self._measurement_binding_navigation_status)
         self._editor_scroll = QScrollArea(self)
         self._editor_scroll.setObjectName("ProtectionInspectorSettingsScroll")
         self._editor_scroll.setAccessibleName("Protection function settings")
@@ -1087,6 +1110,9 @@ class ProtectionInspector(QGroupBox):
         self._dependency_baseline_button.clicked.connect(self._capture_dependency_baseline)
         self._locate_wiring_button.clicked.connect(
             lambda _checked=False: self._locate_selected_wiring()
+        )
+        self._review_measurement_bindings_button.clicked.connect(
+            lambda _checked=False: self._review_selected_measurement_bindings()
         )
         self._selection_bound = False
         self.refresh()
@@ -1150,6 +1176,38 @@ class ProtectionInspector(QGroupBox):
             domain=self._selection_manager.PROTECTION,
         )
 
+    def bind_measurement_binding_navigator(self, navigator: Any | None) -> None:
+        """Bind the workspace-owned route to the Measurement Bindings Inspector."""
+        if navigator is not None and not callable(navigator):
+            raise TypeError("measurement binding navigator must be callable.")
+        self._measurement_binding_navigator = navigator
+        self._update_measurement_binding_navigation_state()
+
+    def _update_measurement_binding_navigation_state(self) -> None:
+        self._review_measurement_bindings_button.setEnabled(
+            self._measurement_binding_navigator is not None
+            and bool(self._active_element_id)
+        )
+
+    def _review_selected_measurement_bindings(self) -> None:
+        element_id = self._active_element_id
+        navigator = self._measurement_binding_navigator
+        if not element_id or navigator is None:
+            self._measurement_binding_navigation_status.setText(
+                "Select a configured Protection function before opening its measurement bindings."
+            )
+            return
+        try:
+            result = navigator(element_id)
+        except (RuntimeError, TypeError, ValueError) as exc:
+            self._measurement_binding_navigation_status.setText(
+                f"Measurement binding navigation unavailable: {type(exc).__name__}: {exc}"
+            )
+            return
+        self._measurement_binding_navigation_status.setText(
+            str(result or "Measurement Bindings Inspector opened.")
+        )
+
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned cross-canvas navigation service."""
         if navigator is not None and not callable(
@@ -1175,8 +1233,10 @@ class ProtectionInspector(QGroupBox):
 
     def dispose(self) -> None:
         self._instrumentation_navigator = None
+        self._measurement_binding_navigator = None
         self._visible_element_ids = ()
         self._update_locate_wiring_state()
+        self._update_measurement_binding_navigation_state()
         if self._selection_bound:
             try:
                 self._selection_manager.selection_state_changed.disconnect(self._on_selection_changed)
@@ -1194,6 +1254,7 @@ class ProtectionInspector(QGroupBox):
         self._active_element_id = None
         self._active_relay_id = None
         self._add_function_button.setEnabled(False)
+        self._update_measurement_binding_navigation_state()
         self._active_setting_snapshot = ()
         self._relay_setting_snapshot = {}
         self._apply_button.setEnabled(False)
@@ -1207,6 +1268,9 @@ class ProtectionInspector(QGroupBox):
 
     def _build_settings_editor(self, configuration: Any) -> None:
         self._clear_editor()
+        self._active_element_id = str(configuration.element_id)
+        self._active_relay_id = str(configuration.relay_id)
+        self._update_measurement_binding_navigation_state()
         is_ansi67 = str(configuration.function_code).strip().upper() == "67"
         if (not configuration.settings_editable and not is_ansi67) or (not configuration.settings and not is_ansi67):
             self._editor_status.setText(
@@ -1214,8 +1278,6 @@ class ProtectionInspector(QGroupBox):
             )
             return
 
-        self._active_element_id = str(configuration.element_id)
-        self._active_relay_id = str(configuration.relay_id)
         self._add_function_button.setEnabled(True)
         self._active_setting_snapshot = tuple(configuration.settings)
         editor_focus_widgets: list[QWidget] = []
@@ -1613,8 +1675,10 @@ class ProtectionInspector(QGroupBox):
     def refresh(self) -> None:
         self._clear_editor()
         self._locate_wiring_status.setText("")
+        self._measurement_binding_navigation_status.setText("")
         self._visible_element_ids = ()
         self._update_locate_wiring_state()
+        self._update_measurement_binding_navigation_state()
         selected = self._selection_manager.get_selected_ids(domain=self._selection_manager.PROTECTION)
         if not selected:
             self._label.setText("Select a relay or a specific Protection function element.")
@@ -2190,6 +2254,9 @@ class ProtectionWorkspace(QWidget):
             application=application, parent=self
         )
         self._inspector_tabs.addTab(self._binding_editor, "Measurement Bindings")
+        self._inspector.bind_measurement_binding_navigator(
+            self._navigate_to_measurement_bindings
+        )
         self._tcc_panel = ProtectionTCCPanel(
             application=application, selection_manager=selection_manager, parent=self
         )
@@ -2305,6 +2372,20 @@ class ProtectionWorkspace(QWidget):
     @property
     def editor_status(self) -> QWidget:
         return self._status
+
+    def _navigate_to_measurement_bindings(self, element_id: str) -> str:
+        """Open the binding Inspector for an exact canonical Protection function."""
+        selected_element_id = str(element_id).strip()
+        if not selected_element_id:
+            raise ValueError("A Protection element identity is required.")
+        self._binding_editor.refresh()
+        if not self._binding_editor.select_protection_element(selected_element_id):
+            return (
+                "The selected function has no currently eligible physical CT/PT/CVT input "
+                "in the active project; its configuration remains visible in Relay Details."
+            )
+        self._inspector_tabs.setCurrentWidget(self._binding_editor)
+        return f"Opened Measurement Bindings for Protection element {selected_element_id}."
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the shared Application-backed SLD wiring navigator."""
