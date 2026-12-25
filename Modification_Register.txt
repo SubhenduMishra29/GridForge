@@ -24120,3 +24120,6 @@ Correction:
 Verification: static source fetch-back only. No tests, imports, compilation,
 lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual
 acceptance remains open.
+
+
+[2026-12-25] SH-11 / SH11-PROTECTION-SRC-20 — reused existing canonical #1696 MeasurementChannelConfigurationReadModel and MeasurementChannelReadService projections (source identity/family, source-terminal mapping, signal, phase, unit, nominal, scale, polarity, timestamp/stale and producer fields). Extended read-only Protection Inspector correlation for active RelayInput/channel, source identity/family, signal, phase, unit vs persisted secondary unit, and source-terminal equipment/family/role. Displays polarity multiplier and commissioned polarity convention without assuming an unvalidated semantic crosswalk; nominal and scale are displayed only. Full live qualification remains UNRESOLVED even when exposed fields agree. No new Core/Application model/API, duplicate authority, evidence mutation, unit inference, qualification/eligibility or protection execution change. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks; visual acceptance open.
