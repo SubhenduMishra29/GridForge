@@ -120,6 +120,34 @@ class DynamicControlAssociationReadModel:
         object.__setattr__(self, "initialization_policy", str(self.initialization_policy))
 
 
+
+@dataclass(frozen=True, slots=True)
+class ControlGraphNodeReadModel:
+    component_id: str
+    component_instance_id: str
+    component_type: str
+    inputs: tuple[str, ...]
+    outputs: tuple[str, ...]
+    input_signal_types: Mapping[str, str]
+    output_signal_types: Mapping[str, str]
+    state: Mapping[str, Any]
+    configuration: Mapping[str, Any]
+    x: float
+    y: float
+
+    def __post_init__(self) -> None:
+        for name in ("input_signal_types", "output_signal_types", "state", "configuration"):
+            object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
+
+
+@dataclass(frozen=True, slots=True)
+class ControlGraphProgramReadModel:
+    program_id: str
+    nodes: tuple[ControlGraphNodeReadModel, ...]
+    connections: tuple[ControlConnectionReadModel, ...]
+    dependencies: tuple[LogicDependency, ...]
+
+
 @dataclass(frozen=True, slots=True)
 class ControlProgramReadModel:
     project_id: str
@@ -132,6 +160,7 @@ class ControlProgramReadModel:
     action_bindings: tuple[ControlActionBindingReadModel, ...] = ()
     interlocks: tuple[ControlInterlockReadModel, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociationReadModel, ...] = ()
+    graph_programs: tuple[ControlGraphProgramReadModel, ...] = ()
 
 
 class ControlApplicationService:
@@ -1009,6 +1038,24 @@ class ControlApplicationService:
         ):
             if engine.component_instance_id(component_id) != str(expected):
                 raise ValueError("Stale FBD connection: component incarnation identity has changed.")
+        existing = engine.connection_for_input(payload["target_component"], payload["target_input"])
+        if existing is not None and (
+            existing.source_component, existing.source_output,
+            existing.target_component, existing.target_input,
+        ) == (
+            payload["source_component"], payload["source_output"],
+            payload["target_component"], payload["target_input"],
+        ):
+            if (
+                existing.source_component_instance_id != str(payload["source_component_instance_id"])
+                or existing.target_component_instance_id != str(payload["target_component_instance_id"])
+            ):
+                raise ValueError("Stale FBD connection: component incarnation identity has changed.")
+            return ApplicationResult.success_result(
+                value=existing,
+                message="FBD signal connection already exists; no change made.",
+                metadata={"program_id": graph.program_id, "connection": existing, "already_exists": True},
+            )
         connection = engine.connect(
             payload["source_component"], payload["source_output"],
             payload["target_component"], payload["target_input"],
@@ -1125,6 +1172,43 @@ class ControlApplicationService:
             )
             for a in self.dynamic_control_associations
         )
+        graph_programs = tuple(
+            ControlGraphProgramReadModel(
+                program_id=graph.program_id,
+                nodes=tuple(
+                    ControlGraphNodeReadModel(
+                        component_id=record.component_id,
+                        component_instance_id=record.component_instance_id,
+                        component_type=record.component_type,
+                        inputs=tuple(signal.name for signal in record.component.input_definition()),
+                        outputs=tuple(signal.name for signal in record.component.output_definition()),
+                        input_signal_types={
+                            signal.name: signal.value_type.__name__
+                            for signal in record.component.input_definition()
+                        },
+                        output_signal_types={
+                            signal.name: signal.value_type.__name__
+                            for signal in record.component.output_definition()
+                        },
+                        state=graph.engine.states()[record.component_id],
+                        configuration=self._component_configuration(record.component),
+                        x=graph.placement(record.component_id).x,
+                        y=graph.placement(record.component_id).y,
+                    )
+                    for record in graph.engine.records()
+                ),
+                connections=tuple(
+                    ControlConnectionReadModel(
+                        item.source_component, item.source_output,
+                        item.target_component, item.target_input,
+                        item.source_component_instance_id, item.target_component_instance_id,
+                    )
+                    for item in graph.connections()
+                ),
+                dependencies=graph.dependencies(),
+            )
+            for graph in self._configuration.graph_programs
+        )
         return ControlProgramReadModel(
             project_id=self._configuration.project_id,
             program_id=self.program.program_id,
@@ -1136,6 +1220,7 @@ class ControlApplicationService:
             action_bindings=bindings,
             interlocks=interlocks,
             dynamic_control_associations=dynamic,
+            graph_programs=graph_programs,
         )
 
     def _create_component(self, component_id: str, component_type: str, configuration: Mapping[str, Any]):
@@ -1150,5 +1235,6 @@ class ControlApplicationService:
 __all__ = [
     "ControlComponentReadModel", "ControlConnectionReadModel", "LadderRungReadModel",
     "ControlActionBindingReadModel", "ControlInterlockReadModel",
-    "DynamicControlAssociationReadModel", "ControlProgramReadModel", "ControlApplicationService",
+    "DynamicControlAssociationReadModel", "ControlGraphNodeReadModel",
+    "ControlGraphProgramReadModel", "ControlProgramReadModel", "ControlApplicationService",
 ]
