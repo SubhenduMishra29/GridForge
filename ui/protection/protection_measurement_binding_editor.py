@@ -1003,6 +1003,35 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         current = metadata.get("instrument_commissioning")
         if isinstance(current, Mapping):
             snapshots.append(("Current persisted record", current))
+        lines.append("History integrity and continuity diagnostics (read-only):")
+        for field, label in (("commissioning_id", "record identity"), ("commissioning_revision", "revision identifier")):
+            occurrences: dict[str, list[str]] = {}
+            for snapshot_label, snapshot in snapshots:
+                raw_value = snapshot.get(field)
+                if raw_value is None or raw_value == "":
+                    lines.append(f"{snapshot_label}: {label} unavailable; no identity was inferred.")
+                    continue
+                value = str(raw_value)
+                occurrences.setdefault(value, []).append(snapshot_label)
+            duplicates = {value: labels for value, labels in occurrences.items() if len(labels) > 1}
+            if duplicates:
+                for value, labels in duplicates.items():
+                    lines.append(f"DUPLICATE {label}: {value!r} appears in " + ", ".join(labels) + ".")
+            elif occurrences:
+                lines.append(f"{label.capitalize()}: no duplicate values found among {len(occurrences)} distinct value(s).")
+        for field, label in (("instrument_id", "instrument"), ("binding_id", "binding"), ("channel_id", "channel")):
+            values = {str(snapshot[field]) for _, snapshot in snapshots if snapshot.get(field) not in (None, "")}
+            missing = sum(1 for _, snapshot in snapshots if snapshot.get(field) in (None, ""))
+            if len(values) > 1:
+                lines.append(f"LINEAGE CHANGE — {label} identity varies across retained snapshots: " + ", ".join(sorted(values)) + ". This is a persisted difference, not proof of invalidity or live drift.")
+            elif len(values) == 1 and missing:
+                lines.append(f"{label.capitalize()} lineage: one recorded identity plus {missing} snapshot(s) without that field; continuity cannot be established for all entries.")
+            elif len(values) == 1:
+                lines.append(f"{label.capitalize()} lineage: same recorded identity across available snapshots.")
+            else:
+                lines.append(f"{label.capitalize()} lineage: unavailable; no identity was inferred.")
+        if len(snapshots) < 2:
+            lines.append("Continuity assessment limited: fewer than two mapping snapshots are available.")
         comparison_fields = (
             "schema_version", "instrument_type", "instrument_id", "binding_id", "channel_id",
             "primary_rating", "primary_unit", "secondary_rating", "secondary_unit", "ratio",
