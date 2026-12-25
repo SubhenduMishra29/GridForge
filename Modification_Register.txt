@@ -24052,3 +24052,12 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+## SH-12 — owner-scoped lifecycle callback teardown (2026-12-25)
+
+- Added owner-identity registration and detachment for ProjectLifecycleService project-state, presentation, and post-network activators.
+- Added owner-scoped Protection, Protection Runtime, and Control snapshot-provider bindings; Application shutdown detaches only the callbacks/providers installed by that Application.
+- Preserved ownerless project-state composition semantics and reverse-order rollback; presentation transaction snapshots now preserve callback ownership ledgers.
+- Application and bootstrap registration sites now identify the Application as callback owner. Teardown restores base/other-owner callbacks rather than clearing the lifecycle service indiscriminately.
+- Status: SOURCE-CORRECTED — VERIFICATION DEFERRED. Full Application callback inventory, SLD service back-reference, shutdown idempotence, and lifecycle runtime acceptance remain OPEN. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run. PR #1696 remains unmerged.
