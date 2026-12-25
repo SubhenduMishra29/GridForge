@@ -2422,3 +2422,6 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Changed path: `core/application/application.py`.
+
+
+- **GF-MASTER-0156 — Recovery retention preview/deletion mismatch — CORRECTED, verification deferred:** destructive retention now accepts the exact reviewed `expected_paths` tuple and refuses to delete if the current eligible set differs; the operator dialog passes the preview snapshot into the destructive call. This closes the identified post-confirmation recomputation gap at the application boundary. Static source fetch-back only; tests and runtime checks were not run. Filesystem race hardening and operator acceptance remain open.
