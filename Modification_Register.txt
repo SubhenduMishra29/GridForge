@@ -24210,3 +24210,6 @@ Verification boundary:
 - This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Changed path: `core/application/application.py`.
+
+
+[2026-12-25] GF-MASTER-0156 — Recovery retention preview/deletion mismatch: RecoveryArtifactStore.prune now accepts the exact operator-reviewed expected_paths tuple and aborts without deletion if the current eligible artifact set differs. RecoveryArtifactManagerDialog passes its reviewed preview into the destructive operation, preserving the confirmation boundary even if the catalog changes after the final preview check. Also corrected retention-preview text rendering to use actual line breaks. Static source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Filesystem race hardening and operator acceptance remain open.
