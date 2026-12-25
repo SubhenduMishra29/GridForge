@@ -26,6 +26,11 @@ from .acquisition_adapter import (
 from .sampled_signal_conditioning_service import (
     ConditionedSignalResult, SampledSignalConditioningService,
 )
+from .waveform_producer_adapters import (
+    SampledWaveformBatch, WaveformSourceKind, WaveformAcquisitionAdapter,
+    WaveformConditioningResult, SolverWaveformProducerAdapter,
+    HardwareWaveformProducerAdapter, waveform_payload_digest,
+)
 from .acquisition_profile_registry import (
     AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
     RegisteredAcquisitionProfile,
