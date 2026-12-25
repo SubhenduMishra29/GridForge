@@ -2240,6 +2240,15 @@ def create_application(
             configuration = control_service.configuration
             if configuration.project_id != project_id:
                 raise RuntimeError("Control configuration project_id does not match the project being saved.")
+            runtime_configuration = application.control_engine.configuration
+            if (
+                runtime_configuration is None
+                or runtime_configuration.to_dict() != configuration.to_dict()
+                or application.control_engine.activation_generation != generation
+            ):
+                raise RuntimeError(
+                    "Control runtime configuration/generation does not match the active project save snapshot."
+                )
             _validate_control_feedback_channels(
                 configuration,
                 measurement_channel_service.serialize_definitions(),
