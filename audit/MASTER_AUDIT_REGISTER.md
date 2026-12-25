@@ -2301,3 +2301,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Static comparison covers the existing SLD, Ladder/Control, Protection, Studies/Results, Reports, Library and project/panel surfaces. Existing StyleTokens/layout corrections remain integrated; no new non-zero geometry literal defect was established in the reviewed active composition sources.
 - Explicit source-parity gaps are recorded: FBD authoring, general multi-page electrical CAD, 3D cabinet design, user/role administration, merge/synchronization UI, IED logical-node mapping, polar transient analysis and some integrated multi-workspace compositions.
 - **Status remains PARTIAL — source mapping/static comparison complete for this pass; visual and interactive acceptance deferred.** PR #1696 remains unmerged/Draft. No app launch, tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI or numerical checks were performed. No third-party branding or duplicate domain authority was introduced.
+
+
+## 2026-12-25 — GF-MASTER-0149 / SH-11 product-wide workbench completeness directive
+
+- User direction from 57-image analysis: implement all applicable reference functions across GridForge workbenches with homogeneous interaction patterns, ergonomic workflows and complete end-to-end functionality; this is not visual-only screenshot matching.
+- Recorded explicit backlog SH11-GAP-01..09: Control FBD; multi-page electrical CAD distinct from SLD; 3D cabinet/panel design; user/role administration; project merge/synchronization; IED/logical-node mapping; polar transient analysis; linked cross-workbench contexts; installation/cable analysis and traceable IEC report presentation.
+- Mandatory cross-workbench gates: shared interaction grammar; ergonomic/resizable/accessible layout; functional controls and complete lifecycle; Core/Application/UI boundary; canonical identity and cross-workbench navigation; provenance; dense-data usability; source-first verification.
+- Definition of done requires engineering semantics, state transitions, validation, commands, persistence, navigation, accessibility and end-to-end engineer journey. A visually similar static panel is insufficient.
+- SH-11 remains the umbrella requirements/reconciliation tracker; each gap is implemented by its owning workbench tranche. SH-12 remains paused pending SH-11 gap ownership/sequencing. No GUI acceptance is claimed before PR #1696 is merged and execution authorized.
