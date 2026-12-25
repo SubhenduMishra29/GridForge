@@ -940,8 +940,11 @@ def create_application(
         scope_provider=lambda: active_ct_transient_scope,
     )
     measurement_channel_service.bind_execution_lock(application._execution_lock)
-    measurement_channel_service.bind_solver_instance_authorizer(
+    application._measurement_solver_instance_authorizer = (
         application.multi_plugin_solver_orchestrator.authorizes_instance
+    )
+    measurement_channel_service.bind_solver_instance_authorizer(
+        application._measurement_solver_instance_authorizer
     )
     application.acquisition_health_service = (
         AcquisitionHealthService(measurement_channel_service, clock=measurement_clock)
@@ -968,8 +971,9 @@ def create_application(
             for mapping in mappings
         )
 
+    application._measurement_channel_usage_validator = measurement_channel_is_referenced
     measurement_channel_service.bind_channel_usage_validator(
-        measurement_channel_is_referenced
+        application._measurement_channel_usage_validator
     )
     # Study outputs are durable execution artifacts, stored outside the
     # canonical project package so ordinary project saves cannot discard them.
