@@ -33,7 +33,7 @@ from ui.core.qt import (
     QAction, QGraphicsLineItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem,
     QGraphicsView, QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
     QVBoxLayout, QWidget, QComboBox, QLineEdit, QPushButton, QFormLayout, QCheckBox, QDoubleValidator,
-    QDialog, QDialogButtonBox, QIntValidator, Qt, Signal,
+    QDialog, QDialogButtonBox, QIntValidator, QScrollArea, Qt, Signal,
 )
 from ui.core.selection_manager import SelectionManager
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
@@ -1058,7 +1058,16 @@ class ProtectionInspector(QGroupBox):
         layout.addWidget(self._dependency_baseline_status)
         layout.addWidget(self._locate_wiring_button)
         layout.addWidget(self._locate_wiring_status)
-        layout.addWidget(self._editor_host)
+        self._editor_scroll = QScrollArea(self)
+        self._editor_scroll.setObjectName("ProtectionInspectorSettingsScroll")
+        self._editor_scroll.setAccessibleName("Protection function settings")
+        self._editor_scroll.setAccessibleDescription(
+            "Scroll through the selected relay function's complete settings form. "
+            "Edits remain staged until Apply Function Settings is activated."
+        )
+        self._editor_scroll.setWidgetResizable(True)
+        self._editor_scroll.setWidget(self._editor_host)
+        layout.addWidget(self._editor_scroll, 1)
         layout.addWidget(self._apply_button)
         layout.addWidget(self._discard_button)
         layout.addWidget(self._editor_status)
