@@ -24358,3 +24358,31 @@ Verification boundary:
 - #1696 baseline remains 1f9f1f922e08bb10728c3a147a92701a2138a0d3;
   Madhuri branch comparison remains 78 ahead / 0 behind.
 - PR #2018 remains Draft/open; no merge or issue closure.
+
+
+======================================================================
+GridForge V2 — SH-11 VIS-GAP-01 Control FBD contract boundary
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+- Audited Core Ladder semantic model, immutable Control Application commands,
+  Control command handlers, Ladder projection/geometry/interaction, Control
+  Workspace, palette, Explorer and Inspector.
+- Confirmed the current canonical authoring model is rung-oriented:
+  LadderProgram / LadderRung / LadderElementRef, with LogicEngine owning
+  component signals, dependencies, state and evaluation.
+- Confirmed Application commands cover component mutation, signal wiring,
+  dependencies and rung/element ordering through Application transactions.
+- Did not find a dedicated FBD semantic document/network/layout model,
+  FBD read model/command family, typed-pin graph contract, or FBD-specific
+  persistence/revision lifecycle in the inspected #1696 source.
+- Decision: do not build a UI-only FBD canvas. It would have no canonical
+  semantic or Application lifecycle and would violate the frozen architecture.
+- Recorded the ownership-correct next design sequence: Core graph semantics
+  after LogicEngine contract audit; Application commands/read models/
+  transactions/persistence; then a UI-only FBD presentation alongside Ladder.
+- No source implementation change made because the necessary contract is
+  absent. This is an explicit architecture stop condition, not feature closure.
+
+Verification: static source inspection/fetch-back only. No tests, imports,
+compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
