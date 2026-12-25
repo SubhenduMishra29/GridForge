@@ -33,8 +33,10 @@ Branch: `sh11/fbd-core-contracts`
 - Both views refresh from the same ControlProgramReadModel through the existing ControlUpdateCoordinator.
 - Added a passive FBD canvas projection showing function-block instances, typed input/output ports and directed connections.
 - Added a Variables pane showing variable name, IEC data type, scope/owner, initial value and retain/constant flags.
-- Added Application-command-driven page creation/removal, function-block instance creation/removal, typed port connection/disconnection and program variable creation/removal.
+- Added Application-command-driven page creation/removal, function-block instance creation/removal/update, typed port connection/disconnection and variable creation/removal.
+- Existing nodes can be renamed, repositioned and reconfigured through node upsert. Port snapshots are re-resolved from Application/Core definitions; invalidated port connections or bindings are rejected by aggregate validation.
 - Function-block types and port definitions are resolved from Application/Core capability APIs. Configuration is supplied as JSON and node snapshots retain port definitions and definition version.
+- Variables pane supports global/program/page/local scope creation with explicit page/instance ownership and input/output variable binding/unbinding. Variable choices are filtered by scope visibility and exact type.
 - UI changes execute through `Application.execute()`; no UI-owned engineering authority, second command registry or second undo system was introduced.
 
 ## Architecture boundary
@@ -48,14 +50,12 @@ Branch: `sh11/fbd-core-contracts`
 
 ## Still open
 
-1. Add edit/move workflows for existing function-block nodes and their configuration/parameters.
-2. Add authoring of input/output variable bindings and page/local scoped variables in the Variables pane.
-3. Add expression-level variable visibility/resolution rules and strict recursive JSON validation for parameters and metadata.
-4. Add definition-version migration for persisted function-block port snapshots.
-5. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents.
-6. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority; do not introduce a second runtime.
-7. Add revision/conflict semantics for concurrent editor sessions.
-8. Perform tests and runtime/GUI acceptance only when explicitly authorized.
+1. Add expression-level variable visibility/resolution rules and strict recursive JSON validation for parameters and metadata.
+2. Add definition-version migration for persisted function-block port snapshots.
+3. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents.
+4. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority; do not introduce a second runtime.
+5. Add revision/conflict semantics for concurrent editor sessions.
+6. Perform tests and runtime/GUI acceptance only when explicitly authorized.
 
 ## Verification boundary
 
