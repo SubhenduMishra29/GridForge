@@ -3870,3 +3870,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Preserved SH-12's new CommandManager recovery-provider accessor and exact-owner shutdown unbinding while applying the artifact changes.
 - Authored source regressions for scope metadata, valid artifact inspection, snapshot/envelope tampering, legacy-v1 classification and no-replay behavior. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 - Operator-facing discovery/inspection, export/discard and retention/cleanup policy, restart durability acceptance, recovery shell GUI, undo/redo and save/reopen remain deferred. See `audit/SLD_RECOVERY_ARTIFACT_CONTRACT.md`.
+
+
+### SH-12 — Application lifecycle callback teardown (GF-MASTER-0155)
+- Application-installed project-state, presentation and post-network activators are registered under a stable owner token in ProjectLifecycleService. Shutdown removes only that token; base callbacks and other composition owners remain active.
+- Lifecycle callback order and reverse compensation order are preserved when owner chains are rebuilt. Presentation configuration snapshots retain the unowned base callback.
+- Application shutdown is idempotent and new command/project/study/Control scheduling work is rejected after disposal.
+- Source regressions cover other-owner preservation, exact detachment, compensation order and post-disposal rejection. Tests were not run; interactive project-transition and runtime acceptance remain deferred.
