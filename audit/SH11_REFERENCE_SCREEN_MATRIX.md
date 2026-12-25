@@ -269,3 +269,13 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## SH-11 SRC-22 selective reconciliation on canonical-main continuation — 2026-12-25
+
+- Continuation branch is based exactly on canonical Subhendu main commit `e0c8456168ec28600606a7d069251be73bd42b10`; no old #1696 branch history was merged.
+- Reconciled the binding-specific commissioning qualification contract into the canonical Application source without replacing the newer canonical file: added immutable `MeasurementChannelBindingCommissioningReadModel`, `Application.read_measurement_channel_binding_commissioning(channel_id, binding_id)`, and an optional exact `binding_id` filter in the existing Application-owned qualification provider. The pre-existing channel aggregate path is unchanged when no binding filter is supplied.
+- The exact-binding read resolves the active project's authoritative Core MeasurementChannel through the existing Application MeasurementChannelService, executes under the Application lock, checks channel identity and active project lifecycle, and delegates validation to the existing Core commissioning contract. No UI validator, synthetic channel, duplicate Core authority, or persistence mutation was added.
+- Static fetch-back confirms the read-model type and Application read API are present on this branch. No tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI or numerical checks were run.
+- PR #2018 remains open and Draft on its old #1696 base; it was not modified or closed. This continuation is not yet submitted as a replacement PR.
+- Remaining reconciliation: Core commissioning-history integrity hardening; Protection Inspector evidence rendering and function-to-binding navigation; SH-11 matrix and Modification Register history preservation; full source fetch-back.
