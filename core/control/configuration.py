@@ -128,8 +128,21 @@ def _component_configuration(component: Any) -> dict[str, Any]:
             values[name] = getattr(value, "value", value)
     return values
 
+_COMPONENT_FACTORIES: Mapping[str, Callable[..., Any]] = MappingProxyType({
+    "normally_open_contact": NormallyOpenContact,
+    "normally_closed_contact": NormallyClosedContact,
+    "and_gate": ANDGate, "or_gate": ORGate, "not_gate": NOTGate, "xor_gate": XORGate,
+    "coil": LogicCoil, "set_coil": LogicSetCoil, "reset_coil": LogicResetCoil,
+    "timer": LogicTONTimer, "ton_timer": LogicTONTimer,
+    "tof_timer": LogicTOFTimer, "tp_timer": LogicTPTimer,
+    "latch": LogicLatch, "sr_latch": LogicSRLatch, "rs_latch": LogicRSLatch,
+    "interlock": LogicInterlock, "undervoltage_comparator": UndervoltageComparator,
+})
+SUPPORTED_CONTROL_COMPONENT_TYPES = tuple(sorted(_COMPONENT_FACTORIES))
+
+
 def _component_factory(component_type: str) -> Callable[..., Any] | None:
-    return {"normally_open_contact": NormallyOpenContact, "normally_closed_contact": NormallyClosedContact, "and_gate": ANDGate, "or_gate": ORGate, "not_gate": NOTGate, "xor_gate": XORGate, "coil": LogicCoil, "set_coil": LogicSetCoil, "reset_coil": LogicResetCoil, "timer": LogicTONTimer, "ton_timer": LogicTONTimer, "tof_timer": LogicTOFTimer, "tp_timer": LogicTPTimer, "latch": LogicLatch, "sr_latch": LogicSRLatch, "rs_latch": LogicRSLatch, "interlock": LogicInterlock, "undervoltage_comparator": UndervoltageComparator}.get(component_type)
+    return _COMPONENT_FACTORIES.get(str(component_type).strip())
 
 def _create_logic_component(component_id: str, component_type: str, configuration: Mapping[str, Any]):
     normalized_type = str(component_type).strip()
@@ -454,28 +467,7 @@ class ControlConfiguration:
             component_id = str(item["component_id"])
             component_type = str(item["component_type"])
             configuration = dict(item.get("configuration") or {})
-            if component_type in {"timer", "ton_timer", "tof_timer", "tp_timer"}:
-                mode = str(configuration.get("mode", "ton")).lower()
-                timer_factory = {
-                    "ton": LogicTONTimer,
-                    "tof": LogicTOFTimer,
-                    "tp": LogicTPTimer,
-                }.get(mode)
-                if timer_factory is None:
-                    raise ValueError(f"Unsupported persisted timer mode {mode!r}.")
-                component = timer_factory(component_id, preset=float(configuration.get("preset", 1.0)))
-            else:
-                factory = _component_factory(component_type)
-                if factory is None:
-                    raise ValueError(f"Unsupported persisted Control component type {component_type!r}.")
-                if factory is LogicInterlock:
-                    component = factory(component_id, condition_count=int(configuration.get("condition_count", 1)))
-                elif factory is UndervoltageComparator:
-                    if "pickup" not in configuration or not str(configuration.get("pickup_unit", "")).strip():
-                        raise ValueError("Persisted undervoltage_comparator requires pickup and pickup_unit.")
-                    component = factory(component_id, pickup=float(configuration["pickup"]), pickup_unit=str(configuration["pickup_unit"]))
-                else:
-                    component = factory(component_id)
+            component = _create_logic_component(component_id, component_type, configuration)
             rung = next((r for r in rung_data if any(str(e["component_id"]) == component_id for e in r.get("elements", ()))), None)
             if rung is None:
                 raise ValueError(f"Persisted Control component {component_id!r} is not placed in a rung.")
@@ -492,4 +484,4 @@ class ControlConfiguration:
         fbd_document = FBDDocument.from_dict(fbd_data) if fbd_data else None
         return cls(project_id=project_id, program=program, fbd_document=fbd_document, action_bindings=bindings, interlocks=interlocks, dynamic_control_associations=associations, schema_version=int(data.get("schema_version", 1)))
 
-__all__ = ["ControlConfiguration", "InterlockConfiguration", "DynamicControlAssociation"]
+__all__ = ["ControlConfiguration", "InterlockConfiguration", "DynamicControlAssociation", "SUPPORTED_CONTROL_COMPONENT_TYPES"]
