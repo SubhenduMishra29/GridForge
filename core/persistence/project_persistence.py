@@ -853,6 +853,31 @@ class ProjectPersistenceService:
                 raise ValueError("history_parent_revision_ids must contain unique non-empty revision IDs.")
             if project_history_archive is None:
                 raise ProjectPersistenceError("A merge revision requires a complete project history archive.")
+        # Compare the caller's immutable history token with the package currently
+        # installed at the target. This is an optimistic concurrency guard against
+        # another process advancing the archive after this project was loaded.
+        if target.is_dir() and project_path(target).is_file():
+            try:
+                previous_raw = self._read_json(project_path(target))
+                previous_record_data = previous_raw.get("history")
+                previous_record = ProjectHistoryRecord.from_dict(previous_record_data) if previous_record_data is not None else None
+                previous_archive_data = previous_raw.get("history_archive")
+                previous_archive = ProjectHistoryArchive.from_dict(previous_archive_data) if previous_archive_data is not None else None
+                if previous_record is not None:
+                    previous_record.verify_snapshot(previous_raw)
+                if previous_archive is not None:
+                    if previous_record is None or previous_archive.head != previous_record:
+                        raise ValueError("Existing project history archive head is inconsistent.")
+                    previous_archive.head.verify_snapshot(previous_raw)
+                if previous_record != project_history or previous_archive != project_history_archive:
+                    raise ProjectPersistenceError("Project history changed since it was loaded; refusing a stale save.")
+                existing_metadata = previous_raw.get("project")
+                if not isinstance(existing_metadata, Mapping) or existing_metadata.get("project_id") != context.project_id:
+                    raise ProjectPersistenceError("Refusing to replace a package belonging to a different project identity.")
+            except (TypeError, ValueError, KeyError) as exc:
+                if isinstance(exc, ProjectPersistenceError):
+                    raise
+                raise ProjectPersistenceError(f"Existing project history cannot be verified before save: {exc}") from exc
         if project_history_archive is None:
             if project_history is not None:
                 raise ProjectPersistenceError("A loaded project history record requires its complete archive.")
