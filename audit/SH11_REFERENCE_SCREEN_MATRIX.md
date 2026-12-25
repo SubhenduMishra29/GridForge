@@ -300,3 +300,12 @@ SRC-08 follow-through: when the function-to-binding route opens the existing Mea
 The selected-binding evidence summary now distinguishes absent commissioning evidence from malformed persisted metadata. A missing `instrument_commissioning` key remains NOT COMMISSIONED; a non-mapping binding metadata value or a present non-mapping commissioning record is shown as INVALID, with no attempt to coerce or reinterpret the original value. The commissioning editor's schema-v2 display-unit metadata read now tolerates malformed nested metadata by using the explicit default display units rather than raising during presentation.
 
 This is a read-only diagnostic/presentation correction. It does not repair, rewrite, qualify, convert or discard persisted evidence, and does not change commissioning eligibility, validation, Application commands or persistence. CT A/A, PT/CVT V/V and schema-v1 LEGACY-UNQUALIFIED policy remain unchanged. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
+
+
+## SH11-PROTECTION-SRC-10 — Schema-v2 commissioning field integrity diagnostics (2026-12-25)
+
+**Status:** SOURCE UPDATED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The selected-binding evidence detail now performs a read-only structural inspection of schema-v2 commissioning fields before describing them as structurally valid. It checks required non-empty identities/revision, finite positive primary and secondary ratings and ratio, ratio consistency, CT=A/A or PT/CVT=V/V canonical unit fields, instrument-family-compatible polarity, supported phase/sequence, and mapping shape for record metadata and optional entry-display-unit metadata. Each detected issue is displayed explicitly and the record is labeled INVALID rather than commissioned. Structurally valid records are still described only as read-only persisted evidence; this display does not establish live binding/channel qualification.
+
+No persisted value is modified, normalized, inferred, repaired or converted. Schema-v1 remains LEGACY-UNQUALIFIED. No commissioning eligibility, engineering validation, protection execution, Application command or persistence semantics changed. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
