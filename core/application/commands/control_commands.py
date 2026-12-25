@@ -200,10 +200,28 @@ class SetControlSignalMapping(Command):
             command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
         ))
 
+
+SET_FBD_DOCUMENT = "control.set_fbd_document"
+
+
+class SetFBDDocument(Command):
+    """Atomically replace the project-owned FBD document as one undoable command."""
+
+    def __init__(self, *, document: Mapping[str, Any] | None,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        if document is not None and not isinstance(document, Mapping):
+            raise TypeError("document must be a serialized FBDDocument mapping or None.")
+        super().__init__(**_envelope(
+            SET_FBD_DOCUMENT, {"document": dict(document) if document is not None else None},
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
 __all__ = [name for name in globals() if name.isupper() or name in {
     "AddControlComponent", "RemoveControlComponent", "ConnectControlSignals",
     "DisconnectControlSignals", "AddLogicDependency", "RemoveLogicDependency",
     "AddLadderRung", "RemoveLadderRung", "MoveLadderElement",
     "UpdateControlComponent", "SetLadderRungEnabled", "MoveLadderRung",
-    "SetControlSignalMapping",
+    "SetControlSignalMapping", "SetFBDDocument",
 }]
