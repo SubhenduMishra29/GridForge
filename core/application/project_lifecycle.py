@@ -383,7 +383,27 @@ class ProjectLifecycleService:
         if not callable(activator):
             raise TypeError("activator must be callable.")
         if owner is None:
-            self._base_project_state_activator = activator
+            previous = self._base_project_state_activator
+
+            def composed(context, loaded, network, generation):
+                candidate_rollback = activator(context, loaded, network, generation)
+                try:
+                    previous_rollback = previous(context, loaded, network, generation) if previous is not None else None
+                except BaseException:
+                    if candidate_rollback is not None:
+                        candidate_rollback()
+                    raise
+
+                def rollback() -> None:
+                    try:
+                        if previous_rollback is not None:
+                            previous_rollback()
+                    finally:
+                        if candidate_rollback is not None:
+                            candidate_rollback()
+                return rollback
+
+            self._base_project_state_activator = composed
         else:
             self._owned_project_state_activators = [item for item in self._owned_project_state_activators if item[0] is not owner]
             self._owned_project_state_activators.append((owner, activator))
@@ -393,7 +413,10 @@ class ProjectLifecycleService:
         """Detach lifecycle callbacks registered by exactly this owner."""
         if owner is None:
             raise ValueError("owner is required.")
-        before = len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
+        before = (len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
+                  + int(self._owned_protection_snapshot_provider is not None)
+                  + int(self._owned_protection_runtime_snapshot_provider is not None)
+                  + int(self._owned_control_snapshot_provider is not None))
         self._owned_project_state_activators = [item for item in self._owned_project_state_activators if item[0] is not owner]
         self._owned_presentation_activators = [item for item in self._owned_presentation_activators if item[0] is not owner]
         self._owned_post_network_activators = [item for item in self._owned_post_network_activators if item[0] is not owner]
@@ -414,7 +437,11 @@ class ProjectLifecycleService:
         else:
             self._post_network_activator = self._base_post_network_activator
             self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
-        return before - (len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators))
+        after = (len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
+                 + int(self._owned_protection_snapshot_provider is not None)
+                 + int(self._owned_protection_runtime_snapshot_provider is not None)
+                 + int(self._owned_control_snapshot_provider is not None))
+        return before - after
 
     def configure_presentation_factory(self, factory: PresentationFactory) -> None:
         if not callable(factory):
