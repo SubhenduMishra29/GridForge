@@ -93,14 +93,14 @@ class StudyCasesPanelWidget(QWidget):
         self._protection_cti.setPlaceholderText("Required CTI (s)")
         self._protection_scenario_rows: list[tuple[str, str, str, str, str]] = []
         self._protection_scenario_list = QListWidget(self)
-        self._protection_scenario_list.setMaximumHeight(100)
+        self._protection_scenario_list.setMaximumHeight(tokens.study_protection_scenario_list_max_height_px)
         self._add_protection_scenario = QPushButton("Add Fault Scenario", self)
         self._remove_protection_scenario = QPushButton("Remove Selected Scenario", self)
         self._add_protection_scenario.clicked.connect(self._add_protection_fault_scenario)
         self._remove_protection_scenario.clicked.connect(self._remove_protection_fault_scenario)
         self._protection_coordination_rows: list[tuple[str, str, str, str, str, str, str]] = []
         self._protection_coordination_list = QListWidget(self)
-        self._protection_coordination_list.setMaximumHeight(100)
+        self._protection_coordination_list.setMaximumHeight(tokens.study_protection_coordination_list_max_height_px)
         self._add_protection_pair = QPushButton("Add Coordination Pair", self)
         self._remove_protection_pair = QPushButton("Remove Selected Pair", self)
         self._add_protection_pair.clicked.connect(self._add_protection_coordination_pair)
@@ -130,7 +130,7 @@ class StudyCasesPanelWidget(QWidget):
         self._phase_domain_fault_x = QLineEdit("0", self)
         self._phase_domain_fault_rows: list[tuple[str, str, str, str, str]] = []
         self._phase_domain_fault_list = QListWidget(self)
-        self._phase_domain_fault_list.setMaximumHeight(100)
+        self._phase_domain_fault_list.setMaximumHeight(tokens.study_phase_domain_fault_list_max_height_px)
         self._add_phase_domain_fault = QPushButton("Add Phase-Domain Fault Leg", self)
         self._remove_phase_domain_fault = QPushButton("Remove Selected Fault Leg", self)
         self._add_phase_domain_fault.clicked.connect(self._add_phase_domain_fault_leg)
@@ -146,7 +146,7 @@ class StudyCasesPanelWidget(QWidget):
             '{"event_id":"evt-2","type":"fault_clear","time":1.1}]'
         )
         self._transient_events.setPlainText("[]")
-        self._transient_events.setMinimumHeight(92)
+        self._transient_events.setMinimumHeight(tokens.study_transient_events_min_height_px)
         self._transient_events.setToolTip(
             "Optional JSON event array: breaker_open, breaker_close, equipment_state, "
             "fault_apply or fault_clear. Application owns scheduling and execution."
