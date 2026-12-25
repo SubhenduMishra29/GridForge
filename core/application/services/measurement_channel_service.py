@@ -399,6 +399,26 @@ class MeasurementChannelService:
             raise TypeError("instrumentation wiring provider must be callable or None.")
         self._instrumentation_wiring_provider = provider
 
+    def unbind_solver_instance_authorizer(
+        self, authorizer: Callable[[str, str, str, int], bool]
+    ) -> bool:
+        """Release only the exact solver authority installed by this owner."""
+        if not callable(authorizer):
+            raise TypeError("solver instance authorizer must be callable.")
+        if self._solver_instance_authorizer != authorizer:
+            return False
+        self._solver_instance_authorizer = None
+        return True
+
+    def unbind_channel_usage_validator(self, validator: Callable[[str], bool]) -> bool:
+        """Release only the exact channel-usage validator installed by this owner."""
+        if not callable(validator):
+            raise TypeError("channel usage validator must be callable.")
+        if self._channel_usage_validator != validator:
+            return False
+        self._channel_usage_validator = None
+        return True
+
     def _require_voltage_secondary_circuit(
         self,
         channel: MeasurementChannel,
