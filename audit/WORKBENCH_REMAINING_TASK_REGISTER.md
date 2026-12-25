@@ -1793,3 +1793,11 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - `LogicEngine` remains the sole signal/type/dependency/evaluation authority. The new aggregate has no Ladder rung semantics and no UI/Qt dependencies.
 - **Not yet end-to-end:** `ControlConfiguration` still persists only `LadderProgram`; Application commands/service/read models and project persistence migration do not yet own or serialize graph programs. Undo snapshots exist at Core model level but are not yet registered with Application command history. No FBD UI/Inspector has been added.
 - Next required sequence: ControlConfiguration schema v3 and graph-program serialization/fork identity handling; Application commands and service transactions; project persistence compatibility; then UI canvas/Inspector and full engineer journey. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — Control FBD configuration and project-persistence integration (implementation increment 2)
+- Extended `ControlConfiguration` with `graph_programs` and schema version 3. Schema v1/v2 payloads remain readable and are rehydrated into v3; existing Ladder serialization remains in its existing `program` object.
+- Added graph-program serialization/rehydration for component configuration, runtime state, enabled state, execution order, component incarnation identity, typed signal connections, explicit dependencies and project-owned finite node coordinates. Graph placement incarnation must match the component incarnation on load.
+- Extended independent project fork remapping so each FBD graph program receives a consistent new component-incarnation UUID map across component records, placements, connections and dependencies. Ordinary project clone preserves identities.
+- `ProjectPersistenceService` already serializes the canonical `ControlConfiguration.to_dict()` under `project.json` and reconstructs through `ControlConfiguration.from_dict()`; no parallel persistence path or package-format change was required.
+- **Remaining:** Application command/service/read-model lifecycle and undo/redo integration; graph-program mutation commands; UI canvas/Inspector; runtime scheduling of graph programs; full save/reopen engineer journey. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
