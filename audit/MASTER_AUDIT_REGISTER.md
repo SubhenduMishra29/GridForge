@@ -2347,3 +2347,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Existing `ProjectPersistenceService` already serializes/deserializes the canonical ControlConfiguration object, so this integration uses the established project.json path without package-format change.
 - **Remaining:** Application command/service/read models, command-history undo/redo, graph runtime composition/scheduling, FBD canvas/Inspector and engineer-journey acceptance.
 - **Status: PARTIAL — Core graph model and schema/persistence integrated; Application/UI/runtime integration open.** Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0158 — Control FBD Application editing boundary (2026-12-25)
+- **Implemented:** immutable Application commands and transactional service operations for FBD program create/remove; component add/remove/move; typed signal connect/disconnect; enable/disable; and explicit dependency add/remove. Existing `ControlCommandHandlers` and shared `CommandManager`/`Transaction` own dispatch and undo journals.
+- Node removal inverse restores the exact Core component object, state, enabled flag, order, incarnation, placement and incident graph references. Stale endpoint incarnation references fail closed; duplicate connect and unchanged enable operations are no-ops.
+- `Application.read_control()` now exposes graph programs, node ports/types/state/enabled/configuration/coordinates, connections and dependencies. Cross-program component IDs and incarnation UUIDs are validated globally across Ladder and FBD.
+- **Important limitation:** `ControlEngine.configure()` still binds only `ControlConfiguration.program.engine`; FBD graphs are persisted and editable but are not yet scheduled/evaluated by the Control runtime. Canvas/Inspector and end-to-end acceptance remain open.
+- **Status: PARTIAL — Application editing/read boundary implemented; runtime/UI integration open.** Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
