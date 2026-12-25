@@ -1736,3 +1736,9 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 ### SH-12 / GF-MASTER-0155 — lifecycle callback owner teardown
 **Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** ProjectLifecycleService now supports owner-scoped project-state, presentation and post-network activation registrations. Application attachment uses one stable owner token; shutdown detaches only that token, preserving constructor callbacks and all other owners. Application shutdown is idempotent and new work is rejected after disposal. Presentation configuration snapshots preserve the unowned base callback rather than capturing the composed owner chain. Source regressions were added but not run. Remaining acceptance: execute callback ordering/rollback and shared-owner replacement cases, verify full Application shutdown under active operations, and confirm project transitions continue for remaining callback owners. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+### SH-12 — Recovery artifact operator management (2026-12-25)
+- **Source implemented:** `RecoveryArtifactStore` provides managed catalog discovery, inspection through the canonical v1/v2 inspector, explicit export, confirmation-gated discard and preview-first retention cleanup.
+- Malformed/unreadable artifacts remain visible and are never automatically pruned. Export refuses overwrite and destinations inside the managed recovery directory.
+- Added `tests/application/test_recovery_artifact_store.py` and `audit/RECOVERY_ARTIFACT_OPERATOR_MANAGEMENT.md`; exported public service types from `core/application/__init__.py`.
+- **Still open:** Application-owned directory composition, recovery-required operator UI, restart discovery, filesystem failure feedback, and operator acceptance. Source regressions are authored but not run. No runtime/GUI/CI checks were performed.
