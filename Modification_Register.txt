@@ -24217,3 +24217,34 @@ Implementation:
 Verification: static source fetch-back only. No tests, imports, compilation,
 lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual
 acceptance remains open.
+
+
+======================================================================
+GridForge V2 — SH-11 SRC-24 commissioning-history transaction lifecycle
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Audit and implementation:
+- Audited ProtectionConfigurationService.commission_measurement_binding,
+  ProtectionMeasurementBinding.with_commissioning, the configuration
+  aggregate replacement API and Application Transaction undo journal.
+- New immutable replacement and previous-history validation occur before
+  aggregate mutation. Rejected commissioning or malformed retained history
+  cannot append a partial snapshot.
+- Successful recommissioning stores the previous current record in the
+  binding-owned history and installs the new current record atomically as
+  one immutable binding replacement.
+- Added immediate compensation if Transaction.record_undo rejects after
+  aggregate replacement: restore the exact previous binding before
+  propagating the journal-registration failure. This closes the failure
+  window where a replacement might otherwise exist without an inverse.
+- Normal pre-commit rollback and committed undo use the registered inverse
+  to restore the previous binding, including its prior commissioning history.
+- No parallel history store, synthetic chronology, legacy qualification or
+  unit inference. Schema-v1 remains LEGACY-UNQUALIFIED. No engineering,
+  eligibility, persistence schema, command routing or protection execution
+  semantics changed.
+
+Verification: static source inspection/fetch-back only. No tests, imports,
+compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+Visual acceptance remains open.
