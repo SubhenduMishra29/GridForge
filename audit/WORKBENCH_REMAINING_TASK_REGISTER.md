@@ -1809,3 +1809,13 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Changed path: `core/application/application.py`.
+
+
+## 2026-12-25 — PR #2022 authoritative continuation baseline (refreshed)
+
+- User-designated authoritative engineering continuation: SubhenduMishra29/GridForge PR #2022, branch `balance/engineering-workbench-continuation-2026-12-25`.
+- Latest refreshed PR #2022 head used for this continuation: `fc0d9536c123018fe2bf64e1c93e280bee4ceaa1`. It includes canonical-main merge `86cab84e5e0ccaf3c1fcd3cbb24bb2618b403665`, SH-12 shutdown cleanup failure isolation `b83cacbfa29a46a3f382b82de7dfa3dab420e481`, and its register correction.
+- Madhuri continuation branch `balance/pr2022-authoritative-fc0d-20261225` starts at that exact head. Build subsequent implementation from this branch; contribute as a dependent PR targeting the #2022 branch unless redirected.
+- Earlier continuation branches created from older PR #2022 heads are superseded and must not be used.
+- PR #2022 remains open and Draft. No merge, close, reset or force-push was performed.
+- Verification: GitHub PR/commit metadata and source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
