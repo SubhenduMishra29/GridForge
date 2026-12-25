@@ -1065,28 +1065,50 @@ def create_application(
             )
 
         def restore_candidate_manager_ownership() -> list[tuple[str, BaseException]]:
-            """Restore the candidate's exact pre-activation composition, best-effort."""
+            """Release only candidate bindings still owned by this Application."""
             if candidate_command_manager is None or candidate_original_registry is None:
                 return []
             errors: list[tuple[str, BaseException]] = []
-            restorations = (
-                ("handler registry", lambda: candidate_command_manager.restore_handler_registry(candidate_original_registry)),
-                ("pre-commit hook", lambda: candidate_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)),
-                ("history-scope provider", lambda: candidate_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)),
-                ("recovery configuration", lambda: candidate_command_manager.configure_recovery(
-                    snapshot_provider=candidate_original_recovery_snapshot_provider,
-                    recovery_directory=candidate_original_recovery_directory,
-                )),
-            )
-            for label, restore in restorations:
-                try:
-                    restore()
-                except BaseException as error:
-                    errors.append((label, error))
+            try:
+                current_registry = candidate_command_manager.handler_registry_snapshot()
+                application_registry = candidate_application_registry or {}
+                restored_registry = dict(current_registry)
+                # _replace_runtime only adds SLD/extension handlers to the
+                # candidate. Remove an addition only while its exact handler
+                # identity is still installed; retain later third-party
+                # replacements and unrelated registrations.
+                for command_type, handler in application_registry.items():
+                    if (
+                        command_type not in candidate_original_registry
+                        and current_registry.get(command_type) is handler
+                    ):
+                        restored_registry.pop(command_type, None)
+                candidate_command_manager.restore_handler_registry(restored_registry)
+            except BaseException as error:
+                errors.append(("handler registry", error))
+            try:
+                if candidate_command_manager.pre_commit_hook == application._coordinate_pre_commit:
+                    candidate_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)
+            except BaseException as error:
+                errors.append(("pre-commit hook", error))
+            try:
+                if candidate_command_manager.history_scope_provider == application._command_history_scope:
+                    candidate_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)
+            except BaseException as error:
+                errors.append(("history-scope provider", error))
+            try:
+                if candidate_command_manager.recovery_snapshot_provider == application._recovery_snapshot:
+                    candidate_command_manager.configure_recovery(
+                        snapshot_provider=candidate_original_recovery_snapshot_provider,
+                        recovery_directory=candidate_original_recovery_directory,
+                    )
+            except BaseException as error:
+                errors.append(("recovery configuration", error))
             return errors
 
         candidate_command_manager = None
         candidate_original_registry = None
+        candidate_application_registry = None
         candidate_original_pre_commit_hook = None
         candidate_original_history_scope_provider = None
         candidate_original_recovery_snapshot_provider = None
@@ -1103,6 +1125,7 @@ def create_application(
             candidate_original_recovery_snapshot_provider = next_command_manager.recovery_snapshot_provider
             candidate_original_recovery_directory = next_command_manager.recovery_directory
             application._replace_runtime(next_command_manager, next_read_service, next_validation_service)
+            candidate_application_registry = next_command_manager.handler_registry_snapshot()
             application._protection_read_service = ProtectionReadService(
                 active_network,
                 decision_provider=protection_decisions_for_relay,
