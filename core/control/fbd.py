@@ -195,8 +195,9 @@ class FBDConnection:
     data_type: str
 
     def __post_init__(self) -> None:
-        for name in ("source_node_id", "source_port", "target_node_id", "target_port", "data_type"):
+        for name in ("source_node_id", "source_port", "target_node_id", "target_port"):
             object.__setattr__(self, name, _identity(getattr(self, name), name))
+        object.__setattr__(self, "data_type", _data_type(self.data_type))
         if self.source_node_id == self.target_node_id and self.source_port == self.target_port:
             raise FBDModelError("An FBD connection cannot connect a port to itself.")
 
