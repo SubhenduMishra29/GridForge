@@ -1333,6 +1333,8 @@ def create_application(
             application._control_fbd_layout = previous_control_fbd_layout
 
         try:
+            if context is None:
+                application._control_fbd_layout = ControlFBDLayout()
             # CT transient model configurations are project-owned authored data.
             # Replace them atomically inside the same lifecycle compensation scope.
             candidate_ct_models = (
