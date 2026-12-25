@@ -905,6 +905,17 @@ def create_application(
             raise
 
         def rollback() -> None:
+            # The candidate manager is no longer authoritative after rollback.
+            # Remove its Application-bound callbacks before restoring the prior
+            # manager so an externally retained candidate cannot retain this
+            # Application or its project runtime.
+            next_command_manager.restore_handler_registry({})
+            next_command_manager.set_pre_commit_hook(None)
+            next_command_manager.set_history_scope_provider(None)
+            next_command_manager.configure_recovery(
+                snapshot_provider=None,
+                recovery_directory=None,
+            )
             restore_previous_manager_ownership()
             application._command_manager = previous_command_manager
             application._read_service = previous_read_service
