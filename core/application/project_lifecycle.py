@@ -223,6 +223,9 @@ class ProjectLifecycleService:
         self._network = None
         self._presentation = None
         self._protection_saved_snapshot = None
+        # A retained rollback exception can hold traceback frames and therefore
+        # references to the retired project/runtime composition.
+        self._rollback_error = None
         for attribute in (
             "_network_factory",
             "_activate_network",
