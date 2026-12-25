@@ -134,8 +134,12 @@ class ProjectLifecycleService:
         self._presentation_factory = presentation_factory
         self._serialize_presentation = serialize_presentation
         self._deserialize_presentation = deserialize_presentation
+        self._base_project_state_activator = project_state_activator
+        self._owned_project_state_activators: list[tuple[Any, ProjectStateActivator]] = []
         self._project_state_activator = project_state_activator
         self._project_state_validator = project_state_validator
+        self._base_presentation_activator = presentation_activator
+        self._owned_presentation_activators: list[tuple[Any, PresentationActivator]] = []
         self._presentation_activator = presentation_activator
         self._presentation_collection_serializer = presentation_collection_serializer
         self._presentation_collection_deserializer = presentation_collection_deserializer
@@ -145,6 +149,8 @@ class ProjectLifecycleService:
         self._protection_runtime_snapshot_provider = protection_runtime_snapshot_provider
         self._control_snapshot_provider: Callable[[str, int], Any] | None = None
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
+        self._base_post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
+        self._owned_post_network_activators: list[tuple[Any, Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str]] = []
         self._post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
         self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._activation_generation = 1 if context is not None else 0
