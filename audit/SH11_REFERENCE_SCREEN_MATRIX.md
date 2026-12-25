@@ -386,7 +386,7 @@ The earlier PR #2044 ownership checkpoint is superseded by the source integratio
 | Function-block port discovery through Application | Integrated by #2048 |
 | Separate project-persisted layout and read projection | Integrated by #2049; legacy `FBDNode.x/y` compatibility remains |
 | Layout edit authority | IMPLEMENTED — Application-owned undoable position command; FBD add/move use project layout coordinates; node/page removal reconciles layout in the same transaction. Core x/y remains legacy compatibility only. |
-| RETAIN lifecycle and expression-level variable resolution | OPEN — not claimed implemented |
+| RETAIN lifecycle and expression-level variable resolution | PARTIAL — in-memory scan-to-scan value retention, type validation, restore API and activation rollback are source-implemented; durable project persistence and expression resolution remain open |
 | Schema/definition migration, concurrent-editor conflict semantics, save/reopen and full engineer journeys | OPEN — acceptance deferred |
 | 57-image rendered comparison | OPEN — family/ordinal inventory is not visual acceptance |
 
@@ -410,3 +410,14 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Drag release reports the stable node ID and scene coordinates to `FBDWorkspaceView`. The workspace creates the existing immutable `SetFBDNodePosition` command using active document/page identity; the canvas does not mutate Core or layout state directly.
 - On successful Application execution, the workspace re-reads and reprojects the Control read model, which also redraws connections from the committed node positions. On command rejection, the existing command error path reports the failure; GUI rollback behavior remains unverified.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-11 remains PARTIAL; RETAIN, expression resolution, concurrency semantics, save/reopen acceptance and 57-image rendered comparison remain open.
+
+
+## SH-11 — FBD RETAIN scan-state implementation (2026-12-25; source-only)
+
+- The FBD compiler no longer rejects every graph containing a RETAIN-bound variable; existing graph, function-block definition/version, port-contract and LogicEngine validation remain in force.
+- Un-driven FBD input variables resolve in this order: explicit scan input → current runtime RETAIN value → authored initial value. The selected value is validated against its IEC type before projection to bound component inputs.
+- ControlEngine owns the in-memory RETAIN map and captures effective retained inputs and driven retained outputs. Authored initial values and the FBD engineering document are not rewritten. The detached read view and restore API validate the active retained/bound-variable contract and IEC value type.
+- Constant variables are excluded. Runtime configure/deactivate and incompatible document/variable contract changes clear or prune values. Project activation compensation restores the prior project's in-memory map if candidate activation fails.
+- Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
+
+**Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.

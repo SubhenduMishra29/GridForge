@@ -1854,7 +1854,7 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 ## 2026-12-25 — SH-11 Control Function Block Diagram authoring
 
 - [ ] Complete the FBD engineer journey and ergonomic authoring acceptance. **PARTIAL — SOURCE:** project-owned FBD document/page/node/typed-connection/IEC-variable contracts, reversible Application commands, canonical Control service/read models, compilation into the existing LogicEngine, variable input/output bindings, stale-definition diagnostics and a dedicated FBD tab alongside Ladder are present.
-- [ ] Complete remaining FBD authoring and acceptance gaps: drag/drop/direct canvas editing and ergonomic routing; broader IEC port type support beyond the existing BOOL/DINT/REAL Control component signals; RETAIN value persistence (RETAIN-bound execution remains fail-closed); save/reopen and undo/redo engineer journeys; diagnostics/navigation and full cross-workbench acceptance.
+- [ ] Complete remaining FBD authoring and acceptance gaps: drag/drop/direct canvas editing and ergonomic routing; broader IEC port type support beyond the existing BOOL/DINT/REAL Control component signals; durable RETAIN project-package persistence, provenance, load validation and activation restore (in-memory scan-to-scan semantics are source-implemented); save/reopen and undo/redo engineer journeys; diagnostics/navigation and full cross-workbench acceptance.
 - Verification boundary: source-level review/fetch-back only. The initial `_json_scalar` reference, Boolean coercions, permissive numeric/schema conversions and unvalidated runtime variable values were corrected before integration. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 ## 2026-12-25 — CAD-01 optional DWG export foundation
@@ -1887,3 +1887,16 @@ Current state is deliberately PARTIAL: the project-owned layout is now the edit/
 - [ ] Add undo/redo for engineer-authored sampling-profile changes and complete numerical reference, save/reopen, GUI, hardware and engineer-journey acceptance.
 
 Source corrections before integration: FIR and RMS processors validate whole batches before advancing state; RMS uses scaled sum-of-squares; shared profile revision updates rebuild every affected pipeline; schema type is strict integer. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-25 — SH-11 FBD RETAIN runtime-scan semantics (partial; source-only)
+
+- [x] Remove blanket compile-time rejection of RETAIN-bound FBD variables while preserving existing graph and function-block contract validation.
+- [x] Resolve un-driven input variables by explicit scan input → retained runtime value → authored initial value, with IEC type validation before port projection.
+- [x] Capture effective retained inputs and driven outputs in ControlEngine-owned in-memory state without rewriting authored initial values.
+- [x] Expose detached retained values and a contract-checked restore API; exclude constant variables and prune incompatible document/variable contracts.
+- [x] Preserve the prior in-memory retained map through failed candidate project activation rollback.
+- [ ] Add durable typed retained-value persistence with project/document/configuration provenance; validate on load and restore only after candidate Control runtime activation. Clone/fork must not carry state across project identity.
+- [ ] Complete save/reopen, concurrent scan/save consistency, full IEC RETAIN behavior, expression-level variable resolution, and all FBD engineer journeys.
+
+**Boundary:** retained state is in-memory only. It is committed after the full scan/interlock decision path; this tranche does not claim durable persistence or SH-11 acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
