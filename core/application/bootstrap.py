@@ -1293,6 +1293,7 @@ def create_application(
         previous_control_cycle = application._control_cycle
         previous_control_generation = application.control_engine.activation_generation
         previous_control_active = application.control_engine.configuration is not None
+        previous_control_retained_values = application.control_engine.fbd_retained_values
         previous_draft_collection = application.draft_network_collection
         previous_draft = application.draft_network
         previous_study_cases = dict(application._study_cases)
@@ -1305,6 +1306,9 @@ def create_application(
                 application.control_engine.configure(
                     previous_control_configuration,
                     activation_generation=previous_control_generation,
+                )
+                application.control_engine.restore_fbd_retained_values(
+                    previous_control_retained_values
                 )
             control_service.activate(previous_control_configuration)
             application._restore_control_signal_mapping_snapshot(
