@@ -331,6 +331,7 @@ class ControlEngine:
                 next_retained_values[variable_id] = value
         result_metadata["fbd_expression_values"] = dict(expression_values)
         result_metadata["fbd_variable_outputs"] = fbd_outputs
+        result_metadata["fbd_expression_values"] = expression_values
         result_metadata["fbd_runtime_diagnostics"] = self._configuration.fbd_runtime_diagnostics
         candidates: list[ControlDecision] = []
         blocked: list[ControlDecision] = []
