@@ -249,6 +249,10 @@ class Application:
         # Keep exact handler identities so teardown cannot remove a replacement
         # installed by another owner under a command type we originally owned.
         self._extension_handler_handlers: dict[str, dict[str, Any]] = {}
+        # Exact command-handler identities installed by the composition root
+        # and by this Application. Shutdown detaches only bindings still owned.
+        self._bootstrap_handler_bindings: dict[str, Any] = {}
+        self._sld_handler_bindings: dict[str, Any] = {}
         self._revision_service = RevisionService()
         self._configuration_reviews: dict[str, ConfigurationReviewRecord] = {}
         self._study_service = StudyService(self._event_bus)
@@ -4520,8 +4524,10 @@ class Application:
         return ProtectionExecutionResult(decisions=decisions)
 
     def _register_sld_handlers(self, service: SLDService) -> None:
-        for command_type, handler in SLDCommandHandlers(service).handlers().items():
+        handlers = dict(SLDCommandHandlers(service).handlers())
+        for command_type, handler in handlers.items():
             self._command_manager.register_handler(command_type, handler)
+        self._sld_handler_bindings.update(handlers)
 
     def attach_project_lifecycle(
         self,
@@ -5600,6 +5606,20 @@ class Application:
             # the callbacks still owned by this Application; a replacement
             # composition installed later must remain untouched.
             command_manager = self._command_manager
+            owned_handlers = dict(self._bootstrap_handler_bindings)
+            owned_handlers.update(self._sld_handler_bindings)
+            for extension_handlers in self._extension_handler_handlers.values():
+                owned_handlers.update(extension_handlers)
+            current_handlers = command_manager.handler_registry_snapshot()
+            retained_handlers = dict(current_handlers)
+            for command_type, handler in owned_handlers.items():
+                if current_handlers.get(command_type) is handler:
+                    retained_handlers.pop(command_type, None)
+            if retained_handlers.keys() != current_handlers.keys() or any(
+                current_handlers[key] is not retained_handlers[key]
+                for key in current_handlers.keys() & retained_handlers.keys()
+            ):
+                command_manager.restore_handler_registry(retained_handlers)
             if command_manager.pre_commit_hook == self._coordinate_pre_commit:
                 command_manager.set_pre_commit_hook(None)
             if command_manager.history_scope_provider == self._command_history_scope:
@@ -5963,8 +5983,10 @@ class Application:
         original_history_scope_provider = command_manager.history_scope_provider
         try:
             command_manager.set_history_scope_provider(self._command_history_scope)
+            next_sld_handlers: dict[str, Any] = {}
             if self._sld_service is not None:
-                for command_type, handler in SLDCommandHandlers(self._sld_service).handlers().items():
+                next_sld_handlers = dict(SLDCommandHandlers(self._sld_service).handlers())
+                for command_type, handler in next_sld_handlers.items():
                     command_manager.register_handler(command_type, handler)
 
             next_extension_types: dict[str, tuple[str, ...]] = {}
@@ -6023,6 +6045,10 @@ class Application:
         self._control_cycle = next_control_cycle
         self._extension_handler_command_types = next_extension_types
         self._extension_handler_handlers = next_extension_handlers
+        self._sld_handler_bindings = next_sld_handlers
+        # This candidate is created by the runtime factory for this
+        # Application; its base registrations are part of this composition.
+        self._bootstrap_handler_bindings = command_manager.handler_registry_snapshot()
 
     def _coordinate_pre_commit(self, command: Command, result: ApplicationResult, transaction: Any) -> None:
         """Coordinate Core and persistent SLD semantic reconciliation in one transaction.
