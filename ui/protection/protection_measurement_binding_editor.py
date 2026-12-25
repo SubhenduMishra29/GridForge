@@ -1104,22 +1104,37 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._commission_polarity.addItem(choice, choice)
         record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
         if isinstance(record, Mapping) and _commissioning_schema_version(record) == 2:
-            entry_units = (record.get("metadata", {}) or {}).get("entry_display_units", {})
-            primary_display = str(entry_units.get("primary", self._commission_primary_unit.currentText()))
-            secondary_display = str(entry_units.get("secondary", self._commission_secondary_unit.currentText()))
-            self._commission_primary_unit.setCurrentText(primary_display)
-            self._commission_secondary_unit.setCurrentText(secondary_display)
-            self._commission_primary.setText(
-                str(float(record.get("primary_rating", 0.0)) / self._display_unit_factor(self._commission_primary_unit))
-            )
-            self._commission_secondary.setText(
-                str(float(record.get("secondary_rating", 0.0)) / self._display_unit_factor(self._commission_secondary_unit))
-            )
-            self._commission_revision.setText(str(record.get("commissioning_revision", "")))
-            self._commission_polarity.setCurrentText(str(record.get("polarity_convention", "")))
-            self._commission_status.setText(
-                "Qualified schema-v2 evidence loaded. Ratings are stored canonically; display units are explicit."
-            )
+            try:
+                commissioning = ProtectionInstrumentCommissioning.from_dict(record)
+            except (TypeError, ValueError, KeyError, OverflowError):
+                self._commission_primary.clear()
+                self._commission_secondary.clear()
+                self._commission_revision.clear()
+                self._commission_status.setText(
+                    "INVALID schema-v2 commissioning evidence. Existing metadata is retained; "
+                    "enter and explicitly confirm a complete replacement record."
+                )
+            else:
+                record_metadata = record.get("metadata", {})
+                entry_units = (
+                    record_metadata.get("entry_display_units", {})
+                    if isinstance(record_metadata, Mapping) else {}
+                )
+                primary_display = str(entry_units.get("primary", self._commission_primary_unit.currentText()))
+                secondary_display = str(entry_units.get("secondary", self._commission_secondary_unit.currentText()))
+                self._commission_primary_unit.setCurrentText(primary_display)
+                self._commission_secondary_unit.setCurrentText(secondary_display)
+                self._commission_primary.setText(
+                    str(commissioning.primary_rating / self._display_unit_factor(self._commission_primary_unit))
+                )
+                self._commission_secondary.setText(
+                    str(commissioning.secondary_rating / self._display_unit_factor(self._commission_secondary_unit))
+                )
+                self._commission_revision.setText(commissioning.commissioning_revision)
+                self._commission_polarity.setCurrentText(commissioning.polarity_convention)
+                self._commission_status.setText(
+                    "Validated schema-v2 evidence loaded. Ratings are stored canonically; display units are explicit."
+                )
         elif isinstance(record, Mapping):
             self._commission_primary.clear()
             self._commission_secondary.clear()
