@@ -259,11 +259,11 @@ class ControlConfiguration:
                     if previous is not None and previous[0].component_type == component.component_type:
                         try:
                             engine.set_state(component_id, previous[1])
-                            engine.set_component_enabled(component_id, previous[3])
                         except Exception:
                             # A changed function-block definition may invalidate
                             # prior state; retain its canonical initial state.
                             pass
+                        engine.set_component_enabled(component_id, previous[3])
 
                 node_ids = {
                     node.node_id: self.fbd_runtime_component_id(document.document_id, node.node_id)
@@ -407,12 +407,20 @@ class ControlConfiguration:
         if len({item.association_id for item in self.dynamic_control_associations}) != len(self.dynamic_control_associations):
             raise ValueError("Dynamic Control association IDs must be unique.")
         component_ids = {record.component_id for record in self.program.engine.records()}
+        fbd_nodes = {
+            self.fbd_runtime_component_id(self.fbd_document.document_id, node.node_id): node
+            for page in self.fbd_document.pages for node in page.nodes
+        } if self.fbd_document is not None else {}
         interlock_ids = {item.interlock_id for item in self.interlocks}
         for binding in self.action_bindings:
-            if binding.source_component not in component_ids:
+            if binding.source_component in fbd_nodes:
+                available_outputs = set(fbd_nodes[binding.source_component].output_ports)
+            elif binding.source_component in component_ids:
+                source_component = self.program.engine.get(binding.source_component)
+                available_outputs = set(source_component.output_names)
+            else:
                 raise ValueError(f"Action binding {binding.control_id!r} references a missing source component.")
-            source_component = self.program.engine.get(binding.source_component)
-            if binding.source_output not in set(source_component.output_names):
+            if binding.source_output not in available_outputs:
                 raise ValueError(
                     f"Action binding {binding.control_id!r} references missing output "
                     f"{binding.source_component}.{binding.source_output}."
