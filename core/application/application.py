@@ -5712,7 +5712,7 @@ class Application:
                                 wait=wait,
                                 cancel_futures=not wait,
                             )
-                finally:
+            finally:
                 self._shutdown_complete = True
                 self._shutdown_in_progress = False
 
