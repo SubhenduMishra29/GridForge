@@ -1644,6 +1644,7 @@ def create_application(
         activate_network=activate_network,
         project_state_activator=activate_project_state,
         project_state_validator=validate_project_candidate,
+        callback_owner=application,
     )
     def protection_snapshot_for_project(project_id: str, generation: int):
         configuration = protection_configuration_service.configuration
