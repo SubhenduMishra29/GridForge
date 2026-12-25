@@ -20,7 +20,7 @@ from .interlock import (
     SUPPORTED_INTERLOCK_CONDITIONS,
     SUPPORTED_INTERLOCK_QUALITY_POLICIES,
 )
-from .logic import LadderProgram
+from .logic import ControlGraphProgram, LadderProgram
 from .component_capabilities import (
     control_component_capability,
     control_component_configuration,
@@ -166,6 +166,98 @@ def _component_factory(component_type: str) -> Callable[..., Any] | None:
     capability = control_component_capability(component_type)
     return capability.factory if capability is not None else None
 
+def _graph_program_to_dict(program: ControlGraphProgram) -> dict[str, Any]:
+    """Serialize graph membership, semantic state and project-owned placement."""
+    engine = program.engine
+    components = []
+    for record in engine.records():
+        placement = program.placement(record.component_id)
+        components.append({
+            "component_id": record.component_id,
+            "component_instance_id": record.component_instance_id,
+            "component_type": record.component_type,
+            "order": record.order,
+            "configuration": _component_configuration(record.component),
+            "state": dict(engine.states()[record.component_id]),
+            "enabled": engine.component_enabled(record.component_id),
+            "placement": {"x": placement.x, "y": placement.y},
+        })
+    return {
+        "program_id": program.program_id,
+        "components": components,
+        "connections": [{
+            "source_component": item.source_component,
+            "source_output": item.source_output,
+            "target_component": item.target_component,
+            "target_input": item.target_input,
+            "source_component_instance_id": item.source_component_instance_id,
+            "target_component_instance_id": item.target_component_instance_id,
+        } for item in program.connections()],
+        "dependencies": [{
+            "source_component": item.source_component,
+            "target_component": item.target_component,
+            "source_component_instance_id": item.source_component_instance_id,
+            "target_component_instance_id": item.target_component_instance_id,
+        } for item in program.engine.explicit_dependencies()],
+    }
+
+
+def _graph_program_from_dict(data: Mapping[str, Any]) -> ControlGraphProgram:
+    """Rehydrate one graph program through canonical component and LogicEngine contracts."""
+    if not isinstance(data, Mapping):
+        raise TypeError("Control graph program data must be a mapping.")
+    program_id = str(data.get("program_id", "")).strip()
+    if not program_id:
+        raise ValueError("Persisted Control graph program requires program_id.")
+    program = ControlGraphProgram(program_id)
+    component_data = tuple(data.get("components", ()))
+    seen_ids: set[str] = set()
+    seen_orders: set[int] = set()
+    for item in sorted(
+        component_data,
+        key=lambda value: (int(value.get("order", 0)), str(value.get("component_id", ""))),
+    ):
+        component_id = str(item["component_id"]).strip()
+        if not component_id or component_id in seen_ids:
+            raise ValueError("Control graph component IDs must be unique and non-empty.")
+        order = int(item.get("order", 0))
+        if order in seen_orders:
+            raise ValueError(f"Control graph component order {order} is duplicated.")
+        placement_data = item.get("placement")
+        if not isinstance(placement_data, Mapping):
+            raise ValueError(f"Control graph component {component_id!r} has no persisted placement.")
+        try:
+            instance_id = str(UUID(str(item["component_instance_id"])))
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            raise ValueError(
+                f"Persisted Control graph component {component_id!r} has an invalid component_instance_id."
+            ) from exc
+        component_type = str(item["component_type"])
+        capability = control_component_capability(component_type)
+        if capability is None or not capability.execution_supported or not capability.persistence_supported:
+            raise ValueError(
+                f"Control graph component {component_id!r} has no canonical executable/persistable capability."
+            )
+        component = create_control_component(
+            component_type, component_id, dict(item.get("configuration") or {})
+        )
+        program.add_component(
+            component,
+            x=placement_data["x"],
+            y=placement_data["y"],
+            component_instance_id=instance_id,
+            order=order,
+            initial_state=dict(item.get("state") or component.initial_state()),
+            enabled=bool(item.get("enabled", True)),
+        )
+        seen_ids.add(component_id)
+        seen_orders.add(order)
+    for item in data.get("connections", ()):
+        program.engine.connect(**dict(item))
+    for item in data.get("dependencies", ()):
+        program.engine.add_dependency(**dict(item))
+    return program
+
 @dataclass
 class ControlConfiguration:
     """Single project-owned Control aggregate."""
@@ -174,8 +266,9 @@ class ControlConfiguration:
     action_bindings: tuple[ControlActionBinding, ...] = ()
     interlocks: tuple[InterlockConfiguration, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociation, ...] = ()
-    schema_version: int = 2
+    schema_version: int = 3
     feedback_bindings: tuple[ControlFeedbackBinding, ...] = ()
+    graph_programs: tuple[ControlGraphProgram, ...] = ()
 
     def __post_init__(self) -> None:
         project_id = str(self.project_id).strip()
@@ -184,8 +277,10 @@ class ControlConfiguration:
         if not isinstance(self.program, LadderProgram):
             raise TypeError("program must be a LadderProgram.")
         self.project_id = project_id
-        if type(self.schema_version) is not int or self.schema_version != 2:
-            raise ValueError("New Control configurations must use schema_version 2.")
+        if type(self.schema_version) is not int or self.schema_version not in (2, 3):
+            raise ValueError("New Control configurations must use schema_version 3.")
+        if self.schema_version == 2 and self.graph_programs:
+            raise ValueError("Control graph programs require schema_version 3.")
         normalized_bindings = []
         for binding in self.action_bindings:
             if binding.source_component_instance_id is None:
@@ -195,6 +290,11 @@ class ControlConfiguration:
         self.interlocks = tuple(self.interlocks)
         self.dynamic_control_associations = tuple(self.dynamic_control_associations)
         self.feedback_bindings = tuple(self.feedback_bindings)
+        self.graph_programs = tuple(self.graph_programs)
+        if any(not isinstance(item, ControlGraphProgram) for item in self.graph_programs):
+            raise TypeError("graph_programs must contain ControlGraphProgram instances.")
+        if len({item.program_id for item in self.graph_programs}) != len(self.graph_programs):
+            raise ValueError("Control graph program IDs must be unique.")
         self.validate()
 
     @classmethod
@@ -333,6 +433,39 @@ class ControlConfiguration:
         for connection in self.program.connections():
             if connection.source_component_instance_id != self.program.engine.component_instance_id(connection.source_component) or connection.target_component_instance_id != self.program.engine.component_instance_id(connection.target_component):
                 raise ValueError("Control connection references a stale component incarnation.")
+        for graph_program in self.graph_programs:
+            graph_records = tuple(graph_program.engine.records())
+            graph_ids = {record.component_id for record in graph_records}
+            if len(graph_ids) != len(graph_records):
+                raise ValueError(f"Control graph program {graph_program.program_id!r} contains duplicate component IDs.")
+            for record in graph_records:
+                capability = control_component_capability(record.component_type)
+                if capability is None or not capability.execution_supported or not capability.persistence_supported:
+                    raise ValueError(
+                        f"Control graph component {record.component_id!r} has no canonical executable/persistable capability."
+                    )
+                control_component_configuration(record.component)
+                placement = graph_program.placement(record.component_id)
+                if placement.component_instance_id != record.component_instance_id:
+                    raise ValueError(
+                        f"Control graph component {record.component_id!r} has a stale placement incarnation."
+                    )
+            for connection in graph_program.connections():
+                if connection.source_component not in graph_ids or connection.target_component not in graph_ids:
+                    raise ValueError("Control graph connection references a missing component.")
+                if (
+                    connection.source_component_instance_id != graph_program.engine.component_instance_id(connection.source_component)
+                    or connection.target_component_instance_id != graph_program.engine.component_instance_id(connection.target_component)
+                ):
+                    raise ValueError("Control graph connection references a stale component incarnation.")
+            for dependency in graph_program.engine.explicit_dependencies():
+                if dependency.source_component not in graph_ids or dependency.target_component not in graph_ids:
+                    raise ValueError("Control graph dependency references a missing component.")
+                if (
+                    dependency.source_component_instance_id != graph_program.engine.component_instance_id(dependency.source_component)
+                    or dependency.target_component_instance_id != graph_program.engine.component_instance_id(dependency.target_component)
+                ):
+                    raise ValueError("Control graph dependency references a stale component incarnation.")
         for rung in self.program.rungs():
             for element in rung.elements:
                 if element.component_id not in component_ids:
@@ -344,15 +477,15 @@ class ControlConfiguration:
         self.validate()
         components = [{"component_id": record.component_id, "component_instance_id": record.component_instance_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records()]
         rungs = [{"rung_id": rung.rung_id, "order": rung.order, "enabled": rung.enabled, "elements": [{"component_id": e.component_id, "component_instance_id": self.program.engine.component_instance_id(e.component_id), "position": e.position} for e in rung.elements]} for rung in self.program.rungs()]
-        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input, "source_component_instance_id": c.source_component_instance_id, "target_component_instance_id": c.target_component_instance_id} for c in self.program.connections()], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component, "source_component_instance_id": d.source_component_instance_id, "target_component_instance_id": d.target_component_instance_id} for d in self.program.engine.explicit_dependencies()]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id, "source_component_instance_id": b.source_component_instance_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings]}
+        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input, "source_component_instance_id": c.source_component_instance_id, "target_component_instance_id": c.target_component_instance_id} for c in self.program.connections()], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component, "source_component_instance_id": d.source_component_instance_id, "target_component_instance_id": d.target_component_instance_id} for d in self.program.engine.explicit_dependencies()]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id, "source_component_instance_id": b.source_component_instance_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings], "graph_programs": [_graph_program_to_dict(item) for item in self.graph_programs]}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
         if not isinstance(data, Mapping):
             raise TypeError("Control configuration data must be a mapping.")
         schema_version = data.get("schema_version", 1)
-        if type(schema_version) is not int or schema_version not in (1, 2):
-            raise ValueError(f"Unsupported Control configuration schema_version {schema_version}; supported versions are 1 and 2.")
+        if type(schema_version) is not int or schema_version not in (1, 2, 3):
+            raise ValueError(f"Unsupported Control configuration schema_version {schema_version}; supported versions are 1, 2 and 3.")
         project_id = str(data["project_id"]).strip()
         program_data = dict(data.get("program") or {})
         program_id = str(program_data.get("program_id", "control"))
@@ -378,12 +511,12 @@ class ControlConfiguration:
             if rung is None:
                 raise ValueError(f"Persisted Control component {component_id!r} is not placed in a rung.")
             element = next(e for e in rung.get("elements", ()) if str(e["component_id"]) == component_id)
-            if schema_version == 2 and str(element.get("component_instance_id", "")) != component_instance_id:
+            if schema_version in (2, 3) and str(element.get("component_instance_id", "")) != component_instance_id:
                 raise ValueError(f"Ladder reference for {component_id!r} has a mismatched component_instance_id.")
             program.restore_component(component, rung_id=str(rung["rung_id"]), position=int(element["position"]), order=int(item.get("order", 0)), state=component.initial_state(), component_instance_id=component_instance_id)
         for connection in program_data.get("connections", ()):
             connection_data = dict(connection)
-            if schema_version == 2 and any(not connection_data.get(key) for key in ("source_component_instance_id", "target_component_instance_id")):
+            if schema_version in (2, 3) and any(not connection_data.get(key) for key in ("source_component_instance_id", "target_component_instance_id")):
                 raise ValueError("Schema v2 Control connection is missing component incarnation identity.")
             if schema_version == 1:
                 connection_data["source_component_instance_id"] = program.engine.component_instance_id(connection_data["source_component"])
@@ -391,19 +524,32 @@ class ControlConfiguration:
             program.engine.connect(**connection_data)
         for dependency in program_data.get("dependencies", ()):
             dependency_data = dict(dependency)
-            if schema_version == 2 and any(not dependency_data.get(key) for key in ("source_component_instance_id", "target_component_instance_id")):
+            if schema_version in (2, 3) and any(not dependency_data.get(key) for key in ("source_component_instance_id", "target_component_instance_id")):
                 raise ValueError("Schema v2 Control dependency is missing component incarnation identity.")
             if schema_version == 1:
                 dependency_data["source_component_instance_id"] = program.engine.component_instance_id(dependency_data["source_component"])
                 dependency_data["target_component_instance_id"] = program.engine.component_instance_id(dependency_data["target_component"])
             program.engine.add_dependency(**dependency_data)
         binding_data = tuple(data.get("action_bindings", ()))
-        if schema_version == 2 and any(not item.get("source_component_instance_id") for item in binding_data):
+        if schema_version in (2, 3) and any(not item.get("source_component_instance_id") for item in binding_data):
             raise ValueError("Schema v2 Control action binding is missing source component incarnation identity.")
         bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id"), source_component_instance_id=(program.engine.component_instance_id(str(item["source_component"])) if schema_version == 1 else item.get("source_component_instance_id"))) for item in binding_data)
         interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
         associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
         feedback_bindings = tuple(ControlFeedbackBinding.from_dict(item) for item in data.get("feedback_bindings", ()))
-        return cls(project_id=project_id, program=program, action_bindings=bindings, interlocks=interlocks, dynamic_control_associations=associations, feedback_bindings=feedback_bindings, schema_version=2)
+        graph_programs = tuple(
+            _graph_program_from_dict(item)
+            for item in data.get("graph_programs", ())
+        ) if schema_version == 3 else ()
+        return cls(
+            project_id=project_id,
+            program=program,
+            action_bindings=bindings,
+            interlocks=interlocks,
+            dynamic_control_associations=associations,
+            feedback_bindings=feedback_bindings,
+            graph_programs=graph_programs,
+            schema_version=3,
+        )
 
 __all__ = ["ControlConfiguration", "InterlockConfiguration", "DynamicControlAssociation", "ControlFeedbackBinding"]
