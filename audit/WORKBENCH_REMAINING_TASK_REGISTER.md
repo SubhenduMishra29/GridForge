@@ -1832,3 +1832,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Configured inputs with missing channels, unresolved/non-CT/PT/CVT source equipment or channel signal-family mismatch now remain visible as explicitly marked invalid choices instead of silently disappearing. Selecting them displays the specific diagnostic; the Create action remains disabled unless source/channel/family/signal/phase agree.
 - Reconciled into the previously integrated scrollable binding/commissioning editor and retained #2015's full commissioning-record validation/provenance summary and tooltip.
 - PR #2016 remains open/Draft. No engineering configuration, validation authority, persistence or command semantics changed. Visual/reference/keyboard acceptance open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — Madhuri SH-11 PR #2017: Protection function navigator context integrated
+- Function navigation labels now identify ANSI code, configured function name and element identity. Accessible tooltips/descriptions summarize enabled/blocked state, exact RelayInput-to-MeasurementChannel identities and typed setting labels/keys.
+- Added a persistent selected-function context line. Relay overview selection restores the physical relay through the existing canonical Protection selection manager.
+- Integrated into the existing Protection workspace while preserving #2012's scrollable long-form ANSI settings host and #2014–#2016 measurement-binding/commissioning/identity improvements.
+- Presentation and selection only; no configuration authority or command/persistence semantics changed. PR #2017 remains OPEN / DRAFT. Visual/reference and keyboard/screen-reader acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
