@@ -121,6 +121,13 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._ratio.setValidator(QDoubleValidator(0.000000001, 1.0e15, 9, self))
         self._ratio.setPlaceholderText("Enter the physical instrument ratio explicitly")
         self._ratio_reference = QLabel("Select a CT/PT/CVT to inspect its authoritative model ratio.", self)
+        self._input_channel_identity = QLabel(
+            "Configured RelayInput channel identity will appear after selecting a Protection element and input.",
+            self,
+        )
+        self._input_channel_identity.setObjectName("ProtectionBindingChannelIdentity")
+        self._input_channel_identity.setWordWrap(True)
+        self._input_channel_identity.setAccessibleName("Configured RelayInput channel identity and validation")
         self._status = QLabel("", self)
         self._status.setWordWrap(True)
         self._status.setAccessibleName("Protection measurement binding status")
@@ -234,6 +241,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         form.addRow("Result quantity key", self._result_quantity)
         form.addRow("Instrument ratio", self._ratio)
         form.addRow("Model ratio reference", self._ratio_reference)
+        form.addRow("Channel identity / validation", self._input_channel_identity)
         layout = QVBoxLayout(self)
         self._editor_scroll = QScrollArea(self)
         self._editor_scroll.setObjectName("ProtectionMeasurementBindingScroll")
@@ -489,24 +497,62 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._add_placeholder(self._channel)
             self._add_placeholder(self._instrument)
             self._add_placeholder(self._phase)
+            self._input_channel_identity.setText(
+                "Select a RelayInput to inspect its configured channel and physical source identity."
+            )
             element_id = self._element.currentData()
             configuration = self._functions.get(str(element_id)) if element_id else None
             if configuration is None:
                 return
+            rejected: list[str] = []
             for input_name, channel_id in sorted(configuration.input_channel_ids.items()):
                 channel = self._channels.get(str(channel_id))
-                instrument = self._instruments.get(str(getattr(channel, "source_id", ""))) if channel else None
-                if (
-                    channel is None
-                    or instrument is None
-                    or str(channel.signal_type).strip().lower() != (
-                        "current" if self._instrument_kind(instrument) == "CT" else "voltage"
+                if channel is None:
+                    rejected.append(f"{input_name}: configured channel {channel_id} is missing")
+                    self._relay_input.addItem(
+                        f"{input_name} | channel {channel_id} | MISSING",
+                        (str(input_name), str(channel_id)),
                     )
-                ):
                     continue
-                self._relay_input.addItem(str(input_name), (str(input_name), str(channel_id)))
+                instrument_id = str(getattr(channel, "source_id", "") or "")
+                instrument = self._instruments.get(instrument_id)
+                if instrument is None:
+                    rejected.append(
+                        f"{input_name}: channel {channel_id} source {instrument_id or 'unset'} "
+                        "is not a physical CT/PT/CVT in this project"
+                    )
+                    self._relay_input.addItem(
+                        f"{input_name} | channel {channel_id} | UNRESOLVED SOURCE",
+                        (str(input_name), str(channel_id)),
+                    )
+                    continue
+                instrument_kind = self._instrument_kind(instrument)
+                expected_signal = "current" if instrument_kind == "CT" else "voltage"
+                actual_signal = str(getattr(channel, "signal_type", "")).strip().lower()
+                if actual_signal != expected_signal:
+                    rejected.append(
+                        f"{input_name}: {instrument_kind} channel {channel_id} exposes "
+                        f"{actual_signal or 'no signal type'}, expected {expected_signal}"
+                    )
+                    self._relay_input.addItem(
+                        f"{input_name} | channel {channel_id} | INVALID SIGNAL",
+                        (str(input_name), str(channel_id)),
+                    )
+                    continue
+                self._relay_input.addItem(
+                    f"{input_name} | channel {channel_id} | {instrument_kind} {instrument_id}",
+                    (str(input_name), str(channel_id)),
+                )
             self._create.setEnabled(False)
-            self._status.setText("Select a RelayInput, its configured channel, and the physical CT/PT/CVT explicitly.")
+            if rejected:
+                self._status.setText(
+                    "Some configured RelayInputs are unavailable for physical CT/PT/CVT binding: "
+                    + " ; ".join(rejected)
+                )
+            else:
+                self._status.setText(
+                    "Select a RelayInput, its configured channel, and the physical CT/PT/CVT explicitly."
+                )
         finally:
             self._refreshing = False
 
@@ -521,30 +567,58 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             selection = self._relay_input.currentData()
             if not selection:
                 self._create.setEnabled(False)
+                self._input_channel_identity.setText("No RelayInput selected.")
                 return
-            _, channel_id = selection
+            input_name, channel_id = selection
             channel = self._channels.get(str(channel_id))
             if channel is None:
                 self._create.setEnabled(False)
+                self._input_channel_identity.setText(
+                    f"INVALID — RelayInput {input_name} references missing channel {channel_id}."
+                )
+                self._status.setText("Configured measurement channel is missing; refresh channel configuration before binding.")
                 return
+            instrument_id = str(getattr(channel, "source_id", "") or "")
+            instrument = self._instruments.get(instrument_id)
+            instrument_kind = self._instrument_kind(instrument) if instrument is not None else "UNRESOLVED"
+            signal_type = str(getattr(channel, "signal_type", "") or "")
+            unit = str(getattr(channel, "unit", "") or "")
+            phase = str(getattr(channel, "phase", "") or "")
             self._channel.addItem(
-                f"{channel.channel_id} | {channel.name} | {channel.signal_type} / {channel.unit}",
+                f"{channel.channel_id} | {channel.name} | {signal_type} / {unit}",
                 str(channel.channel_id),
             )
-            instrument_id = str(channel.source_id or "")
-            instrument = self._instruments.get(instrument_id)
             if instrument is not None:
                 self._instrument.addItem(
-                    f"{self._instrument_kind(instrument)} | {instrument_id}",
+                    f"{instrument_kind} | {instrument_id}",
                     instrument_id,
                 )
-            self._phase.addItem(str(channel.phase), str(channel.phase))
+            self._phase.addItem(phase, phase)
+            self._input_channel_identity.setText(
+                f"RelayInput: {input_name} · configured channel: {channel.channel_id} · "
+                f"channel name: {channel.name} · source instrument: {instrument_id or 'unset'} "
+                f"({instrument_kind}) · signal: {signal_type or 'unset'} · unit: {unit or 'unset'} "
+                f"· phase/sequence: {phase or 'unset'}"
+            )
             self._create.setEnabled(False)
             self._refresh_ratio_reference()
-            self._status.setText(
-                "Channel and physical instrument are identified from the configured source; "
-                "select each explicitly and enter the exact phase and instrument ratio."
-            )
+            if instrument is None:
+                self._status.setText(
+                    f"INVALID — channel {channel_id} source {instrument_id or 'unset'} does not resolve "
+                    "to a physical CT/PT/CVT in the active project."
+                )
+            else:
+                expected_signal = "current" if instrument_kind == "CT" else "voltage"
+                if signal_type.strip().lower() != expected_signal:
+                    self._status.setText(
+                        f"INVALID — {instrument_kind} channel exposes {signal_type or 'no signal type'}; "
+                        f"expected {expected_signal}."
+                    )
+                else:
+                    self._status.setText(
+                        "Channel identity resolved from the configured RelayInput. Confirm the physical "
+                        "instrument, source endpoint, phase/sequence and explicit instrument ratio."
+                    )
         finally:
             self._refreshing = False
 
@@ -589,7 +663,23 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._phase.currentData(), self._result_quantity.text().strip(),
             self._ratio.text().strip(),
         ))
-        self._create.setEnabled(bool(complete))
+        if not complete:
+            self._create.setEnabled(False)
+            return
+        channel = self._channels.get(str(self._channel.currentData()))
+        instrument = self._instruments.get(str(self._instrument.currentData()))
+        if channel is None or instrument is None:
+            self._create.setEnabled(False)
+            return
+        instrument_kind = self._instrument_kind(instrument)
+        expected_signal = "current" if instrument_kind == "CT" else "voltage"
+        self._create.setEnabled(
+            instrument_kind in {"CT", "PT", "CVT"}
+            and str(getattr(channel, "source_id", "")) == str(self._instrument.currentData())
+            and str(getattr(channel, "signal_type", "")).strip().lower() == expected_signal
+            and str(getattr(channel, "phase", "")).strip().upper()
+                == str(self._phase.currentData()).strip().upper()
+        )
 
     def _create_binding(self) -> None:
         scope = self._project_scope
