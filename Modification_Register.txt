@@ -24089,3 +24089,34 @@ SRC-08 follow-through: opening Measurement Bindings from a selected Protection f
 [2026-12-25] SH-11 / SH11-PROTECTION-SRC-18 — grouped commissioning history Inspector presentation into integrity/schema, identity, ratings/units, polarity/phase and terminal sections. Current persisted commissioning snapshot is shown separately from historical records with structural-status-only wording; missing/malformed current records are explicit. Preserved duplicate-ID/revision diagnostics, lineage findings and exact stored-field revision comparisons. No unit conversion, qualification inference, history mutation or synthetic provenance; schema-v1 remains LEGACY-UNQUALIFIED. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks; visual acceptance open.
 
 [2026-12-25] SH-11 / SH11-PROTECTION-SRC-19 — explicitly separated historical commissioning evidence, current persisted record status, current live configuration consistency and full live CT/PT/CVT qualification. Schema-v2 structural validity is expressly stored-field validation only, not live installation qualification. Current live consistency reports only exposed read-model fields and preserves unresolved complete MeasurementChannel contract/polarity limitation. Missing/invalid/legacy current records are explicitly not assessed for live qualification; schema-v1 remains LEGACY-UNQUALIFIED. No evidence mutation, unit inference, qualification decision or protection execution change. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks; visual acceptance open.
+
+======================================================================
+GridForge V2 — SH-11 SRC-20 Application-exposed MeasurementChannel correlation
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Correction:
+- Reconciled the Protection Inspector with the existing immutable
+  MeasurementChannelConfigurationReadModel and Application read service.
+  The #1696 baseline already exposes channel identity, source equipment
+  identity, source-terminal reference, signal type, phase/sequence,
+  canonical unit, nominal value, scale, polarity, timestamp domain,
+  stale-age limit and producer identity.
+- Expanded read-only live commissioning comparison to include instrument
+  family, channel/source/terminal identity, RelayInput association, signal
+  family, phase/sequence, canonical secondary unit and signed channel
+  polarity derived from the explicit commissioning polarity convention.
+- Corrected the previous diagnostic wording: polarity and terminal metadata
+  are exposed by the Application configuration read model.
+- EXPOSED CONFIGURATION CONSISTENT remains a DTO comparison only. Full live
+  qualification remains UNRESOLVED because the Inspector does not pass the
+  authoritative Core MeasurementChannel object through the Core
+  ProtectionInstrumentCommissioning.validate_binding contract. No synthetic
+  channel adapter is created.
+- Schema-v1 remains LEGACY-UNQUALIFIED; no rating-unit basis is inferred.
+  No evidence, channel, engineering calculation, eligibility, command or
+  persistence semantics changed.
+
+Verification: static source fetch-back only. No tests, imports, compilation,
+lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual
+acceptance remains open.
