@@ -194,15 +194,19 @@ The following classifications were checked against the individual full-resolutio
 |---:|---|---|---|
 | 7 | Transient-stability analysis configuration, signal/event tables and phasor plot | Study Case authoring, transient-stability result and signal/plot surfaces in `ui/panels/study_cases_panel.py`, `ui/panels/transient_result_view.py`, and `ui/workspace/engineering_workspace_tabs.py` | Study authoring/results, not Protection coordination. |
 | 9 | Project study report with results table and embedded protection/coordination plot | `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; Protection TCC only as an embedded result | Report/result composition with an embedded Protection plot; not a Protection workspace reference. |
-| 27 | Multi-panel study result environment: characteristic curves, transient traces and network/stability plot | Study results, comparison and transient result surfaces in workspace tabs and transient result view | Multi-study analysis/results; not a dedicated Protection screen. |
-| 31 | Transient stability result analysis with signal list, event window and polar plot | Study transient result and signal/plot surfaces | Study result view, not Protection device settings. |
-| 45 | Generator speed transient-stability response plot | Transient result plot and variable selector | Study result visualization, not Protection TCC. |
-| 21 | Tabular project/result inventory | Reports/result catalogue in `ReportsWorkspaceView` | Report/result catalogue candidate; not a relay settings view. |
-| 46 | Substation one-line with selected bus/equipment property grid | SLD canvas and generic Properties Inspector | SLD/Inspector candidate, not Protection coordination. |
+| 27 | Multi-panel study-analysis environment: PV curve, multiple transient response plots, voltage-stability scatter plot and network/voltage-stability overview | Study results, Power Flow/voltage-stability plot projections, transient result view and study navigation in `ui/workspace/engineering_workspace_tabs.py` / `ui/panels/transient_result_view.py` | Multi-discipline Studies dashboard reference. Includes distinct analysis panes; it is not a single Protection coordination view and does not prove GridForge has the same plot suite. |
+| 31 | Transient Stability Result Analysis Mode with time-window/contingency identity, signal result table and polar signal plot | `ui/panels/transient_result_view.py` and transient result projections in `ui/workspace/engineering_workspace_tabs.py` | Direct transient result-inspection reference; current GridForge source provides signal/event/provenance inspection, but exact polar plot and table parity is not established. |
+| 45 | Transient Stability time-step results column plot with selectable horizontal/vertical variables and generator speed trace | `ui/panels/transient_result_view.py` | Direct transient time-series plot reference. GridForge source has a signal selector and time-series chart; the reference's variable-axis/column-plot configuration parity is not established. |
+| 21 | NetPM Projects administration page with project GUID, path, lifecycle status (Active/Archived/Inactive), registration/upload timestamps, users and project-level Archive/Activate/Deactivate actions | Project management / project lifecycle administration surfaces; not `ReportsWorkspaceView` | Project administration reference, not a report or Study execution catalogue. Do not map project lifecycle actions to execution archive controls. |
+| 46 | Substation one-line editor with project/device hierarchy and right-side project/equipment properties and mapping table | SLD canvas, Project/Equipment Explorer and Properties Inspector | Direct SLD + Inspector candidate, not Reports or Study Results. |
+
+| 23 | Transient Stability Study View with network one-line, generator operating annotations, and separate generator electrical-power and impedance plots | `ui/workspace/engineering_workspace_tabs.py` and `ui/panels/transient_result_view.py`, with SLD projection for the network | Hybrid Studies + SLD reference; distinct plots are Study-owned and the network one-line remains SLD-owned. |
+| 43 | Protection coordination workspace showing a feeder one-line, multi-device TCC plot, fault-type results matrix and Protection Coordination Assistant | Protection coordination/TCC panels and SLD canvas for the feeder | Protection reference, not a general Studies/Reports dashboard. |
+| 56 | IEC 909 Short Circuit Report with faulted-bus duty tables, branch contributions and breaker interrupting-current columns | `ReportsWorkspaceView` and Application-published Short-Circuit report document/export projection | Direct report artifact reference. The report is a rendered/exported document, not an interactive Study workspace; exact PDF/page-layout parity remains unproven. |
 
 ### Other explicit classification exclusions
 
-- Ordinal 41 is a large protection/control-logic or automation schematic with a symbol/device inventory; it belongs to Control/logic or specialist automation authoring, not the Protection TCC workspace.
+- Ordinal 41 is a detailed protection coordination/evaluation screen with protection results and relay/device evidence; classify it under Protection rather than Control logic.
 - Ordinals 35 and 36 are byte-identical duplicate references; ordinal 36 must not inflate distinct Protection reference coverage.
 - Ordinals 51 and 52 are also byte-identical duplicates (already recorded in the archive inventory); only one contributes to unique-reference coverage.
 - The source paths above identify the GridForge implementation surfaces to inspect. They do not prove the reference's vendor-specific features, labels, toolbar structure, data density or theme are implemented identically.
@@ -249,3 +253,19 @@ The previous Control family candidate list included electrical one-lines, short-
 - 52 duplicates ordinal 51 and shows a short-circuit device-duty result over an electrical one-line; reassign to Studies/Short-Circuit and count once.
 
 **Control disposition:** direct Control reference candidates are 1, 11, 14, 44, 49 and 57. Source-level Control/Ladder composition is confirmed for the ladder workflow. Function-block, variables/code-pane and grouped automation/HMI parity are not established by the current LadderView source and remain explicit source-parity questions; no new editor has been invented from a reference screenshot. SH-11 remains PARTIAL.
+
+
+## Full-resolution Studies and Reports candidate correction (2026-12-25)
+
+Reopened the relevant originals individually at full resolution. The earlier mapping incorrectly assigned ordinal 9 to ReportsWorkspaceView and ordinal 21 to the Study execution catalogue. Their corrected ownership is electrical installation design and project administration respectively.
+
+- Studies: 7 (transient-stability authoring/configuration and signal/phasor analysis), 23 (transient-stability network view with separate generator power/impedance plots), 27 (multi-panel voltage-stability/transient/network analysis), 31 (transient result table and polar plot), 45 (transient time-step variable plot). These map to Study authoring/result surfaces; embedded SLD drawings remain SLD-owned.
+- Protection: 43 is a Protection coordination workbench with feeder one-line, TCC plot, fault-type result matrix and coordination assistant. It is not a generic Study dashboard.
+- Reports: 56 is an IEC 909 Short Circuit Report artifact with faulted-bus duty and branch-contribution tables. Map it to the published Short-Circuit report document/export surface in `ReportsWorkspaceView`; do not treat it as an interactive Study workspace.
+- Ordinal 9 is an electrical installation design workspace with schedules and cable/protection intersection graph, not a Study report.
+- Ordinal 21 is NetPM project administration (project identity, path, status and lifecycle actions), not the Reports execution catalogue.
+- Ordinal 46 is an SLD/project/device hierarchy and properties screen, not a Study/Report view.
+
+The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
+
+**SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
