@@ -149,6 +149,10 @@ class FBDVariableReadModel:
     unit: str | None
     retain: bool
     constant: bool
+    metadata: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -931,6 +935,7 @@ class ControlApplicationService:
                     unit=variable.unit,
                     retain=variable.retain,
                     constant=variable.constant,
+                    metadata=variable.metadata,
                 )
                 for variable in document.variables
             ),
