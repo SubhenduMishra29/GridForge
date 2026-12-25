@@ -848,11 +848,38 @@ def create_application(
         previous_protection_read_service = application._protection_read_service
         previous_control_execution = application._control_execution
         previous_control_cycle = application._control_cycle
+        previous_handler_registry = previous_command_manager.handler_registry_snapshot()
+        previous_pre_commit_hook = previous_command_manager.pre_commit_hook
+        previous_history_scope_provider = previous_command_manager.history_scope_provider
+        previous_recovery_snapshot_provider = previous_command_manager.recovery_snapshot_provider
+        previous_recovery_directory = previous_command_manager.recovery_directory
         previous_extension_handler_command_types = dict(application._extension_handler_command_types)
         previous_extension_handler_handlers = {
             extension_id: dict(handlers)
             for extension_id, handlers in application._extension_handler_handlers.items()
         }
+
+        def restore_previous_manager_ownership() -> None:
+            previous_command_manager.restore_handler_registry(previous_handler_registry)
+            previous_command_manager.set_pre_commit_hook(previous_pre_commit_hook)
+            previous_command_manager.set_history_scope_provider(previous_history_scope_provider)
+            previous_command_manager.configure_recovery(
+                snapshot_provider=previous_recovery_snapshot_provider,
+                recovery_directory=previous_recovery_directory,
+            )
+
+        def release_previous_manager_ownership() -> None:
+            # A superseded manager may remain externally referenced. Make it
+            # inert and remove callbacks that retain this Application or the
+            # previous project runtime. The rollback closure restores the exact
+            # original composition if a later lifecycle stage rejects activation.
+            previous_command_manager.restore_handler_registry({})
+            previous_command_manager.set_pre_commit_hook(None)
+            previous_command_manager.set_history_scope_provider(None)
+            previous_command_manager.configure_recovery(
+                snapshot_provider=None,
+                recovery_directory=None,
+            )
 
         try:
             next_command_manager, next_read_service, next_validation_service = build_runtime(active_network)
@@ -861,7 +888,9 @@ def create_application(
                 active_network,
                 decision_provider=protection_decisions_for_relay,
             )
+            release_previous_manager_ownership()
         except Exception:
+            restore_previous_manager_ownership()
             application._command_manager = previous_command_manager
             application._read_service = previous_read_service
             application._validation_service = previous_validation_service
@@ -876,6 +905,7 @@ def create_application(
             raise
 
         def rollback() -> None:
+            restore_previous_manager_ownership()
             application._command_manager = previous_command_manager
             application._read_service = previous_read_service
             application._validation_service = previous_validation_service
