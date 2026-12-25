@@ -733,9 +733,15 @@ class ODAFileConverterBackend:
 
     @staticmethod
     def _publish_atomically(generated: Path, destination: Path) -> None:
-        """Publish a completed DWG using unique same-directory staging."""
+        """Publish a completed DWG without ever replacing an existing user file."""
         staging_path: Path | None = None
+        destination_reserved = False
         try:
+            # Exclusive reservation closes the check/replace race and keeps
+            # direct backend callers as safe as DWGExportWorkflow callers.
+            with destination.open("xb"):
+                pass
+            destination_reserved = True
             with tempfile.NamedTemporaryFile(
                 mode="wb",
                 prefix=f".{destination.name}.gridforge-",
@@ -751,12 +757,15 @@ class ODAFileConverterBackend:
                 os.fsync(staging.fileno())
             os.replace(staging_path, destination)
             staging_path = None
+            destination_reserved = False
         finally:
             if staging_path is not None:
                 try:
                     staging_path.unlink()
                 except FileNotFoundError:
                     pass
+            if destination_reserved:
+                destination.unlink(missing_ok=True)
 
     def export(self, plan: DrawingPlan, destination: Path, *, target_version: str | None = None) -> ExportResult:
         # The backend is also a public callable implementation of the export
@@ -781,6 +790,8 @@ class ODAFileConverterBackend:
         destination = Path(destination)
         if destination.suffix.lower() != ".dwg":
             raise ValueError("ODA backend destination extension must be .dwg")
+        if destination.exists():
+            raise FileExistsError(f"Refusing to overwrite existing DWG output: {destination}")
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="gridforge-dwg-") as temp:
             root = Path(temp)
