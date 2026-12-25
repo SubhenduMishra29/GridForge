@@ -5594,15 +5594,16 @@ class Application:
         self._study_service.shutdown(wait=wait)
 
     def shutdown(self, *, wait: bool = True) -> None:
-        """Release all Application-owned background execution resources.
+        """Release Application-owned background resources exactly once.
 
-        Study scheduling, Control cycle execution and DraftNetwork commit
-        execution have independent executors. All are released during shutdown.
-        """        with self._shutdown_lock:
+        Calls are serialized. If teardown raises, a later call may retry the
+        idempotent detach and executor-shutdown operations.
+        """
+        with self._shutdown_lock:
             if self._shutdown_complete:
                 return
-            try:
-            # Fence any in-flight Control scheduler cycle before executor teardown.
+
+            # Fence in-flight Control work before detaching callbacks.
             self._control_scheduler_cancel.set()
             self._control_manual_cancel.set()
             try:
@@ -5612,9 +5613,8 @@ class Application:
                 sld_service = self._sld_service
                 if sld_service is not None:
                     sld_service.detach_application(self)
-                # CommandManager may be externally supplied or reused. Release only
-                # the callbacks still owned by this Application; a replacement
-                # composition installed later must remain untouched.
+
+                # Release only callbacks still owned by this Application.
                 command_manager = self._command_manager
                 if command_manager.pre_commit_hook == self._coordinate_pre_commit:
                     command_manager.set_pre_commit_hook(None)
@@ -5626,11 +5626,9 @@ class Application:
                         snapshot_provider=None,
                         recovery_directory=None,
                     )
+
                 measurement_service = self._measurement_channel_service
                 if measurement_service is not None:
-                    # The service may be externally supplied or shared. Release
-                    # only bindings owned by this Application; never clear a newer
-                    # owner's replacement binding during teardown.
                     measurement_service.unbind_sample_published_handler(
                         self._on_measurement_sample_published
                     )
@@ -5643,6 +5641,7 @@ class Application:
                     wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
                     if wiring_provider is not None:
                         measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
+
                 wiring_service = self._instrumentation_wiring_service
                 if wiring_service is not None:
                     inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
@@ -5651,6 +5650,7 @@ class Application:
                     receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
                     if receiver_validator is not None:
                         wiring_service.unbind_receiver_validator(receiver_validator)
+
                 temperature_service = self._temperature_instrument_service
                 if temperature_service is not None:
                     channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
@@ -5662,19 +5662,19 @@ class Application:
                 finally:
                     try:
                         self._multi_plugin_solver_orchestrator.close()
-                finally:
-                    try:
-                        self._control_scheduler_executor.shutdown(
-                            wait=wait,
-                            cancel_futures=not wait,
-                        )
                     finally:
-                        self._commit_executor.shutdown(
-                            wait=wait,
-                            cancel_futures=not wait,
-                        )
+                        try:
+                            self._control_scheduler_executor.shutdown(
+                                wait=wait,
+                                cancel_futures=not wait,
+                            )
+                        finally:
+                            self._commit_executor.shutdown(
+                                wait=wait,
+                                cancel_futures=not wait,
+                            )
 
-                self._shutdown_complete = True
+            self._shutdown_complete = True
 
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
