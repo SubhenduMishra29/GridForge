@@ -294,3 +294,6 @@ A change is accepted against the current authoritative `main`, not against a sta
 ---
 
 <p align="center"><b>One authoritative engineering truth. One controlled Application boundary. Multiple specialized engineering workflows and projections.</b></p>
+
+### Recovery artifact operator controls
+GridForge now has a source-level Application recovery-artifact store contract for catalog discovery, read-only inspection, explicit export, confirmed discard and preview-first retention cleanup. Artifacts are diagnostic evidence only and are never automatically replayed into Core or substituted for the canonical project package. Operator UI integration and acceptance remain in progress; see `audit/RECOVERY_ARTIFACT_OPERATOR_MANAGEMENT.md`.
