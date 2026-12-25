@@ -84,7 +84,12 @@ class FBDWorkspaceView(QWidget):
         self._variable_type.setPlaceholderText("IEC type, e.g. BOOL / REAL / DINT")
         self._variable_initial = QLineEdit(self)
         self._variable_initial.setPlaceholderText("Initial value (optional)")
-        self._add_variable = QPushButton("Add Program Variable", self)
+        self._variable_scope = QComboBox(self)
+        for scope in ("global", "program", "page", "local"):
+            self._variable_scope.addItem(scope.title(), scope)
+        self._variable_owner = QComboBox(self)
+        self._variable_owner.setObjectName("FBDVariableScopeOwner")
+        self._add_variable = QPushButton("Add Variable", self)
         self._remove_variable = QPushButton("Remove Selected Variable", self)
         self._status = QLabel("No active Control project.", self)
 
@@ -136,11 +141,29 @@ class FBDWorkspaceView(QWidget):
         variable_row.addWidget(self._variable_name)
         variable_row.addWidget(self._variable_type)
         variable_row.addWidget(self._variable_initial)
+        variable_row.addWidget(self._variable_scope)
+        variable_row.addWidget(self._variable_owner)
         side_layout.addLayout(variable_row)
         variable_actions = QHBoxLayout()
         variable_actions.addWidget(self._add_variable)
         variable_actions.addWidget(self._remove_variable)
         side_layout.addLayout(variable_actions)
+
+        binding_row = QHBoxLayout()
+        binding_row.addWidget(QLabel("Bind selected block port", side))
+        self._binding_direction = QComboBox(side)
+        self._binding_direction.addItem("Input", "input")
+        self._binding_direction.addItem("Output", "output")
+        self._binding_port = QComboBox(side)
+        self._binding_variable = QComboBox(side)
+        self._bind_variable = QPushButton("Bind Variable", side)
+        self._unbind_variable = QPushButton("Unbind Port", side)
+        binding_row.addWidget(self._binding_direction)
+        binding_row.addWidget(self._binding_port, 1)
+        binding_row.addWidget(self._binding_variable, 1)
+        binding_row.addWidget(self._bind_variable)
+        binding_row.addWidget(self._unbind_variable)
+        side_layout.addLayout(binding_row)
 
         split = QSplitter(Qt.Orientation.Horizontal, self)
         split.addWidget(self._view)
@@ -163,6 +186,11 @@ class FBDWorkspaceView(QWidget):
         self._disconnect.clicked.connect(self._disconnect_clicked)
         self._add_variable.clicked.connect(self._add_variable_clicked)
         self._remove_variable.clicked.connect(self._remove_variable_clicked)
+        self._variable_scope.currentIndexChanged.connect(self._refresh_variable_owners)
+        self._binding_direction.currentIndexChanged.connect(self._refresh_binding_ports)
+        self._node_selector.currentIndexChanged.connect(self._refresh_binding_choices)
+        self._bind_variable.clicked.connect(self._bind_variable_clicked)
+        self._unbind_variable.clicked.connect(self._unbind_variable_clicked)
 
         self._set_authoring_enabled(False)
 
@@ -225,11 +253,17 @@ class FBDWorkspaceView(QWidget):
                        self._node_configuration_edit, self._update_node,
                        self._source_node, self._source_port, self._target_node,
                        self._target_port, self._connect, self._connection_selector,
-                       self._disconnect, self._remove_variable):
+                       self._disconnect, self._remove_variable, self._variable_scope,
+                       self._variable_owner, self._binding_direction, self._binding_port,
+                       self._binding_variable, self._bind_variable, self._unbind_variable):
             widget.setEnabled(enabled and has_page)
         self._add_node.setEnabled(enabled and has_document and has_page)
         self._update_node.setEnabled(enabled and has_document and has_page)
         self._add_variable.setEnabled(enabled and has_document)
+        self._variable_scope.setEnabled(enabled and has_document)
+        self._variable_owner.setEnabled(enabled and has_document)
+        self._bind_variable.setEnabled(enabled and has_document and has_page)
+        self._unbind_variable.setEnabled(enabled and has_document and has_page)
         self._add_variable.setEnabled(enabled and has_document)
 
     def _current_page(self):
@@ -482,11 +516,16 @@ class FBDWorkspaceView(QWidget):
             self._status.setText("Enter both a variable name and IEC data type.")
             return
         try:
+            scope = str(self._variable_scope.currentData() or "program")
+            owner_id = self._variable_owner.currentData() if scope in {"page", "local"} else None
+            if scope in {"page", "local"} and not owner_id:
+                raise ValueError(f"Select an owner for the {scope}-scoped variable.")
             variable = FBDVariable(
                 variable_id=f"fbd-var-{uuid4().hex[:12]}",
                 name=name,
                 data_type=data_type,
-                scope="program",
+                scope=scope,
+                scope_owner_id=str(owner_id) if owner_id else None,
                 initial_value=self._parse_initial_value(data_type, self._variable_initial.text()),
             )
             self._execute(UpsertFBDVariable(variable=variable.to_dict()))
@@ -501,6 +540,117 @@ class FBDWorkspaceView(QWidget):
         variable_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if variable_id:
             self._execute(RemoveFBDVariable(variable_id=str(variable_id)))
+
+    def _refresh_variable_owners(self, *_args: Any) -> None:
+        scope = str(self._variable_scope.currentData() or "program")
+        self._variable_owner.clear()
+        if scope == "page":
+            for page in self._pages:
+                self._variable_owner.addItem(page.name, page.page_id)
+        elif scope == "local":
+            for page in self._pages:
+                for node in page.nodes:
+                    self._variable_owner.addItem(
+                        f"{page.name} / {node.instance_name}", node.node_id
+                    )
+        self._variable_owner.setEnabled(
+            scope in {"page", "local"} and self._control_read_model is not None
+        )
+
+    def _refresh_binding_ports(self, *_args: Any) -> None:
+        self._binding_port.clear()
+        page = self._current_page()
+        node_id = self._node_selector.currentData()
+        node = next((item for item in page.nodes if item.node_id == node_id), None) if page else None
+        direction = str(self._binding_direction.currentData() or "input")
+        ports = node.input_ports if node is not None and direction == "input" else (
+            node.output_ports if node is not None else {}
+        )
+        bindings = node.input_bindings if node is not None and direction == "input" else (
+            node.output_bindings if node is not None else {}
+        )
+        for name, data_type in ports.items():
+            variable_id = bindings.get(name)
+            suffix = f" [{data_type}; bound]" if variable_id else f" [{data_type}]"
+            self._binding_port.addItem(name + suffix, name)
+
+    def _refresh_binding_choices(self, *_args: Any) -> None:
+        self._refresh_binding_ports()
+        self._binding_variable.clear()
+        page = self._current_page()
+        node_id = self._node_selector.currentData()
+        node = next((item for item in page.nodes if item.node_id == node_id), None) if page else None
+        if self._read_model is None or node is None:
+            return
+        for variable in self._read_model.variables:
+            if variable.scope in {"global", "program"}:
+                visible = True
+            elif variable.scope == "page":
+                visible = variable.scope_owner_id == page.page_id
+            else:
+                visible = variable.scope_owner_id == node.node_id
+            if visible:
+                self._binding_variable.addItem(
+                    f"{variable.name} : {variable.data_type}", variable.variable_id
+                )
+
+    def _binding_update(self, *, bind: bool) -> None:
+        page = self._current_page()
+        node_id = self._node_selector.currentData()
+        node = next((item for item in page.nodes if item.node_id == node_id), None) if page else None
+        port = self._binding_port.currentData()
+        variable_id = self._binding_variable.currentData()
+        if page is None or node is None or not port:
+            self._status.setText("Select a function-block instance and declared port.")
+            return
+        direction = str(self._binding_direction.currentData() or "input")
+        binding_name = "input_bindings" if direction == "input" else "output_bindings"
+        bindings = dict(getattr(node, binding_name))
+        if bind:
+            variable = next(
+                (item for item in self._read_model.variables if item.variable_id == variable_id),
+                None,
+            ) if self._read_model is not None else None
+            if variable is None:
+                self._status.setText("Select a visible program/page/local variable.")
+                return
+            expected_type = (
+                node.input_ports.get(str(port)) if direction == "input"
+                else node.output_ports.get(str(port))
+            )
+            if variable.data_type != expected_type:
+                self._status.setText(
+                    f"Binding rejected: {variable.data_type} variable cannot bind to {expected_type} port."
+                )
+                return
+            bindings[str(port)] = variable.variable_id
+        else:
+            if str(port) not in bindings:
+                self._status.setText("Selected port has no variable binding.")
+                return
+            del bindings[str(port)]
+        input_bindings = bindings if direction == "input" else dict(node.input_bindings)
+        output_bindings = bindings if direction == "output" else dict(node.output_bindings)
+        updated = FBDNode(
+            node_id=node.node_id,
+            function_block_type=node.function_block_type,
+            instance_name=node.instance_name,
+            x=node.x,
+            y=node.y,
+            parameters=dict(node.parameters),
+            input_bindings=input_bindings,
+            output_bindings=output_bindings,
+            input_ports=dict(node.input_ports),
+            output_ports=dict(node.output_ports),
+            definition_version=node.definition_version,
+        )
+        self._execute(UpsertFBDNode(page_id=page.page_id, node=updated.to_dict()))
+
+    def _bind_variable_clicked(self) -> None:
+        self._binding_update(bind=True)
+
+    def _unbind_variable_clicked(self) -> None:
+        self._binding_update(bind=False)
 
     def _project_variables(self) -> None:
         variables = tuple(self._read_model.variables) if self._read_model is not None else ()
@@ -522,6 +672,8 @@ class FBDWorkspaceView(QWidget):
                     item.setData(Qt.ItemDataRole.UserRole, variable.variable_id)
                 self._variables.setItem(row, column, item)
         self._variables.resizeColumnsToContents()
+        self._refresh_variable_owners()
+        self._refresh_binding_choices()
 
     def _page_changed(self, index: int) -> None:
         if 0 <= index < len(self._pages):
