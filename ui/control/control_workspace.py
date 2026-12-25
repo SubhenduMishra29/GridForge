@@ -11,13 +11,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from ui.core.qt import QGraphicsView, QVBoxLayout, QWidget, Qt
+from ui.core.qt import QGraphicsView, QTabWidget, QVBoxLayout, QWidget, Qt
 from ui.canvas.control_canvas import ControlCanvas
 from .control_tool_palette import ControlToolDescriptor, ControlToolRegistry
 from .control_inspector import ControlInspector
 from .control_status_bar import ControlStatusBar
 from .ladder.ladder_interaction import LadderInteraction
 from ui.events.control_update_coordinator import ControlUpdateCoordinator
+from .fbd import FBDWorkspaceView
 from ui.core.selection_manager import SelectionManager
 
 
@@ -83,6 +84,11 @@ class ControlWorkspace(QWidget):
         )
         self._tool_registry = ControlToolRegistry.create_default(application=application)
         self._view = _LadderView(interaction=self._interaction, scene=self._canvas)
+        self._fbd_editor = FBDWorkspaceView()
+        self._workspace_tabs = QTabWidget(self)
+        self._workspace_tabs.setObjectName("ControlAuthoringTabs")
+        self._workspace_tabs.addTab(self._view, "Ladder")
+        self._workspace_tabs.addTab(self._fbd_editor, "Function Block Diagram")
         self._coordinator = ControlUpdateCoordinator(
             application=application,
             canvas=self._canvas,
@@ -94,7 +100,7 @@ class ControlWorkspace(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        root.addWidget(self._view, 1)
+        root.addWidget(self._workspace_tabs, 1)
         # ControlEditor owns the visible ToolShelf; this workspace retains only
         # registry metadata and activation, not a second tool-presentation widget.
 
@@ -120,7 +126,11 @@ class ControlWorkspace(QWidget):
 
     @property
     def editor_canvas(self) -> QWidget:
-        return self._view
+        return self._workspace_tabs
+
+    @property
+    def fbd_editor(self) -> FBDWorkspaceView:
+        return self._fbd_editor
 
     @property
     def editor_inspector(self) -> QWidget:
@@ -156,6 +166,7 @@ class ControlWorkspace(QWidget):
         try:
             model = self._application.read_control()
             self._reconcile_selection(model)
+            self._fbd_editor.project(model.fbd_read_model)
             self._inspector.refresh_wiring_provenance(self._interaction.selected_component_id)
             self._status.set_status(
                 f"Control: {len(model.rungs)} rung(s), {len(model.components)} component(s)"
@@ -163,6 +174,7 @@ class ControlWorkspace(QWidget):
         except RuntimeError:
             self._interaction.clear_project_state()
             self._canvas.reset_scene()
+            self._fbd_editor.project(None)
             self._inspector.show_rung(
                 type("_Empty", (), {"rungs": ()})(),
                 None,
