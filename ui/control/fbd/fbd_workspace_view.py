@@ -241,11 +241,17 @@ class FBDWorkspaceView(QWidget):
             nodes = tuple(node for page in self._pages for node in page.nodes)
             stale = sum(node.definition_status == "UPDATE_AVAILABLE" for node in nodes)
             unavailable = sum(node.definition_status == "UNAVAILABLE" for node in nodes)
+            runtime_diagnostics = self._read_model.runtime_diagnostics
+            runtime_status = (
+                "Runtime disabled: " + "; ".join(runtime_diagnostics)
+                if runtime_diagnostics else "Runtime ready."
+            )
             self._status.setText(
                 f"FBD: {len(self._pages)} page(s), {len(nodes)} function block(s), "
                 f"{sum(len(page.connections) for page in self._pages)} connection(s), "
                 f"{len(self._read_model.variables)} variable(s). "
-                f"Definition refresh required: {stale}; unavailable: {unavailable}."
+                f"Definition refresh required: {stale}; unavailable: {unavailable}. "
+                f"{runtime_status}"
             )
         else:
             self._canvas.project(self._read_model, None)
