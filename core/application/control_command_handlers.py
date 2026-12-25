@@ -195,7 +195,22 @@ class ControlCommandHandlers:
         return result
 
     def upsert_fbd_node(self, command, context, transaction):
-        return self._service.upsert_fbd_node(transaction, **dict(command.payload))
+        payload = dict(command.payload)
+        layout_position = payload.pop("layout_position", None)
+        result = self._service.upsert_fbd_node(transaction, **payload)
+        if getattr(result, "success", False) and layout_position is not None:
+            document = getattr(self._service.configuration, "fbd_document", None)
+            if document is None:
+                raise ValueError("FBD node placement requires an active FBD document.")
+            self._apply_fbd_node_position(
+                transaction,
+                document_id=document.document_id,
+                page_id=payload["page_id"],
+                node_id=payload["node"]["node_id"],
+                x=layout_position["x"],
+                y=layout_position["y"],
+            )
+        return result
 
     def remove_fbd_node(self, command, context, transaction):
         result = self._service.remove_fbd_node(transaction, **dict(command.payload))
@@ -206,29 +221,40 @@ class ControlCommandHandlers:
             self._replace_fbd_layout(transaction, current.without_node(page_id, node_id))
         return result
 
-    def set_fbd_node_position(self, command, context, transaction):
+    def _apply_fbd_node_position(
+        self, transaction: Transaction, *, document_id: str, page_id: str,
+        node_id: str, x: float, y: float,
+    ) -> ControlFBDLayout:
         if self._fbd_layout_getter is None or self._fbd_layout_setter is None:
             raise RuntimeError("Application FBD layout ownership is not configured.")
-        configuration = self._service.configuration
-        document = getattr(configuration, "fbd_document", None)
-        payload = command.payload
-        if document is None or document.document_id != payload.get("document_id"):
+        document = getattr(self._service.configuration, "fbd_document", None)
+        if document is None or document.document_id != document_id:
             raise ValueError("FBD layout command does not target the active document.")
-        page = next((item for item in document.pages if item.page_id == payload.get("page_id")), None)
-        if page is None or not any(item.node_id == payload.get("node_id") for item in page.nodes):
+        page = next((item for item in document.pages if item.page_id == page_id), None)
+        if page is None or not any(item.node_id == node_id for item in page.nodes):
             raise ValueError("FBD layout command references an unknown page or node.")
         current = self._fbd_layout_getter()
         if not isinstance(current, ControlFBDLayout) or current.document_id != document.document_id:
             raise ValueError("Active FBD layout identity does not match the engineering document.")
-        updated = current.with_position(
-            payload["page_id"], payload["node_id"], payload["x"], payload["y"]
-        )
+        updated = current.with_position(page_id, node_id, x, y)
         self._replace_fbd_layout(transaction, updated)
+        return updated
+
+    def set_fbd_node_position(self, command, context, transaction):
+        payload = command.payload
+        updated = self._apply_fbd_node_position(
+            transaction,
+            document_id=payload["document_id"],
+            page_id=payload["page_id"],
+            node_id=payload["node_id"],
+            x=payload["x"],
+            y=payload["y"],
+        )
         return ApplicationResult.success_result(
             value=updated,
             message="FBD node position updated.",
             metadata={
-                "document_id": document.document_id,
+                "document_id": payload["document_id"],
                 "page_id": payload["page_id"],
                 "node_id": payload["node_id"],
             },
