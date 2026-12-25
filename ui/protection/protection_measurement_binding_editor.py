@@ -412,6 +412,17 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         if has_eligible_elements:
             self._refresh_inputs()
 
+    def select_protection_element(self, element_id: str) -> bool:
+        """Select one existing eligible function by its canonical element identity."""
+        normalized = str(element_id).strip()
+        if not normalized:
+            return False
+        index = self._element.findData(normalized)
+        if index < 0:
+            return False
+        self._element.setCurrentIndex(index)
+        return str(self._element.currentData() or "") == normalized
+
     def _bus_attachment_count(self, bus_id: str) -> int:
         """Read the active SLD Bus presentation's configured attachment count."""
         from ui.sld.bus_presentation import DEFAULT_SLD_BUS_PRESENTATION
