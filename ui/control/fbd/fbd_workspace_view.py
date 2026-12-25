@@ -47,6 +47,15 @@ class FBDWorkspaceView(QWidget):
         self._block_configuration.setPlaceholderText("Function-block configuration JSON")
         self._add_node = QPushButton("Add Function Block", self)
         self._node_selector = QComboBox(self)
+        self._node_instance_edit = QLineEdit(self)
+        self._node_instance_edit.setPlaceholderText("Selected instance name")
+        self._node_x_edit = QLineEdit(self)
+        self._node_x_edit.setPlaceholderText("X")
+        self._node_y_edit = QLineEdit(self)
+        self._node_y_edit.setPlaceholderText("Y")
+        self._node_configuration_edit = QLineEdit("{}", self)
+        self._node_configuration_edit.setPlaceholderText("Selected block configuration JSON")
+        self._update_node = QPushButton("Update / Move Block", self)
         self._remove_node = QPushButton("Remove Selected Block", self)
 
         self._source_node = QComboBox(self)
@@ -95,6 +104,11 @@ class FBDWorkspaceView(QWidget):
         block_row.addWidget(self._block_configuration, 1)
         block_row.addWidget(self._add_node)
         block_row.addWidget(self._node_selector, 1)
+        block_row.addWidget(self._node_instance_edit, 1)
+        block_row.addWidget(self._node_x_edit)
+        block_row.addWidget(self._node_y_edit)
+        block_row.addWidget(self._node_configuration_edit, 1)
+        block_row.addWidget(self._update_node)
         block_row.addWidget(self._remove_node)
         root.addLayout(block_row)
 
@@ -141,6 +155,8 @@ class FBDWorkspaceView(QWidget):
         self._remove_page.clicked.connect(self._remove_page_clicked)
         self._add_node.clicked.connect(self._add_node_clicked)
         self._remove_node.clicked.connect(self._remove_node_clicked)
+        self._update_node.clicked.connect(self._update_node_clicked)
+        self._node_selector.currentIndexChanged.connect(self._load_selected_node)
         self._source_node.currentIndexChanged.connect(self._refresh_source_ports)
         self._target_node.currentIndexChanged.connect(self._refresh_target_ports)
         self._connect.clicked.connect(self._connect_clicked)
@@ -205,11 +221,14 @@ class FBDWorkspaceView(QWidget):
             widget.setEnabled(enabled)
         self._remove_page.setEnabled(enabled and has_page)
         for widget in (self._add_node, self._node_selector, self._remove_node,
+                       self._node_instance_edit, self._node_x_edit, self._node_y_edit,
+                       self._node_configuration_edit, self._update_node,
                        self._source_node, self._source_port, self._target_node,
                        self._target_port, self._connect, self._connection_selector,
                        self._disconnect, self._remove_variable):
             widget.setEnabled(enabled and has_page)
         self._add_node.setEnabled(enabled and has_document and has_page)
+        self._update_node.setEnabled(enabled and has_document and has_page)
         self._add_variable.setEnabled(enabled and has_document)
         self._add_variable.setEnabled(enabled and has_document)
 
@@ -294,10 +313,66 @@ class FBDWorkspaceView(QWidget):
         if page is not None and node_id:
             self._execute(RemoveFBDNode(page_id=page.page_id, node_id=str(node_id)))
 
+    def _load_selected_node(self, *_args: Any) -> None:
+        page = self._current_page()
+        node_id = self._node_selector.currentData()
+        node = next((item for item in page.nodes if item.node_id == node_id), None) if page else None
+        if node is None:
+            self._node_instance_edit.clear()
+            self._node_x_edit.clear()
+            self._node_y_edit.clear()
+            self._node_configuration_edit.setText("{}")
+            return
+        self._node_instance_edit.setText(node.instance_name)
+        self._node_x_edit.setText(str(node.x))
+        self._node_y_edit.setText(str(node.y))
+        self._node_configuration_edit.setText(json.dumps(dict(node.parameters), sort_keys=True))
+        index = self._block_type.findData(node.function_block_type)
+        if index >= 0:
+            self._block_type.setCurrentIndex(index)
+
+    def _update_node_clicked(self) -> None:
+        page = self._current_page()
+        node_id = self._node_selector.currentData()
+        node = next((item for item in page.nodes if item.node_id == node_id), None) if page else None
+        if page is None or node is None:
+            self._status.setText("Select a function-block instance to update.")
+            return
+        try:
+            instance_name = self._node_instance_edit.text().strip()
+            if not instance_name:
+                raise ValueError("Function-block instance name is required.")
+            x, y = float(self._node_x_edit.text()), float(self._node_y_edit.text())
+            configuration = json.loads(self._node_configuration_edit.text().strip() or "{}")
+            if not isinstance(configuration, dict):
+                raise ValueError("Function-block configuration must be a JSON object.")
+            definition = self._application.describe_control_function_block(
+                node.function_block_type, configuration
+            )
+            updated = FBDNode(
+                node_id=node.node_id,
+                function_block_type=node.function_block_type,
+                instance_name=instance_name,
+                x=x,
+                y=y,
+                parameters=configuration,
+                input_bindings=dict(node.input_bindings),
+                output_bindings=dict(node.output_bindings),
+                input_ports={port.name: port.data_type for port in definition.inputs},
+                output_ports={port.name: port.data_type for port in definition.outputs},
+                definition_version=definition.definition_version,
+            )
+            self._execute(UpsertFBDNode(page_id=page.page_id, node=updated.to_dict()))
+        except Exception as exc:
+            self._status.setText(f"Function-block update rejected: {exc}")
+
     def _refresh_node_choices(self) -> None:
+        self._node_selector.blockSignals(True)
         self._node_selector.clear()
         for node in (self._current_page().nodes if self._current_page() else ()):
             self._node_selector.addItem(node.instance_name, node.node_id)
+        self._node_selector.blockSignals(False)
+        self._load_selected_node()
 
     def _refresh_connection_choices(self) -> None:
         self._source_node.blockSignals(True)
