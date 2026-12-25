@@ -281,3 +281,11 @@ The route is a presentation-only callback owned by the Protection workspace and 
 
 
 Follow-through correction: the route remains available for selected functions even when they have no editable typed settings, because measurement provenance is independent of setting editability. The binding editor's eligibility projection now accepts either CT/current or PT/CVT/voltage channel pairs, rather than incorrectly limiting the function list to voltage channels. This aligns the existing editor's selectable-function filter with its CT/PT/CVT input matching behavior; it does not alter commissioning or protection decision eligibility.
+
+## SH11-PROTECTION-SRC-08 — Selected binding commissioning evidence detail (2026-12-25)
+
+**Status:** SOURCE UPDATED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The persisted CT/PT/CVT binding inventory now has a read-only evidence detail region driven by the selected inventory row. It displays the exact binding, Protection element/RelayInput, physical instrument/channel, signal/quantity/phase and commissioning record identity. Schema-v2 records expose stored primary/secondary ratings and canonical units, recorded ratio, polarity, commissioned phase/sequence, source endpoint identity/role, revision and recorded entry display units. Schema-v1 is explicitly identified as LEGACY-UNQUALIFIED and does not display inferred rating/unit values; unsupported/malformed schema metadata is identified as INVALID; missing records are NOT COMMISSIONED.
+
+This is a projection of existing persisted binding metadata only. It does not qualify evidence, convert stored values, rewrite legacy records, change commissioning eligibility, or alter Application commands/persistence. Visual acceptance remains open pending rendered reference comparison and authorized GUI inspection.
