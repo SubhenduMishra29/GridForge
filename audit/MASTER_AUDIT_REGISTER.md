@@ -2313,3 +2313,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 
 - Extended PresentationConfigurationSnapshot to retain the base post-network activation mode. Ownerless configuration, snapshot restoration, and owner detachment now restore the configured base mode instead of silently forcing READ_ONLY_ACTIVATION_AUDIT.
 - Source fetch-back confirms the bootstrap callback-owner parameter, owner ledger, exact-identity release path, and base-mode snapshot field are present. No runtime or test verification was performed.
+
+
+## SH-12 follow-on — serialized idempotent Application shutdown (2026-12-25)
+
+- Added an Application-owned re-entrant shutdown lock and completion flag. Concurrent shutdown calls are serialized; calls after successful completion return without repeating teardown.
+- Teardown completion is recorded only after callback detachment and all executor/orchestrator shutdown paths return. If a teardown operation raises, the completion flag remains unset so a later call can retry the idempotent detach/shutdown operations.
+- Source inspection confirmed the shutdown method now has a single correctly indented lock/guard boundary and preserves nested finally-based executor cleanup. No tests, imports, compilation, CI, startup, runtime, GUI, or numerical checks were run.
+- Status: SOURCE-CORRECTED — VERIFICATION DEFERRED. Confirm idempotence of every delegated service close/unbind operation and partial-failure retry behavior in a later source audit; SH-12 remains OPEN.
