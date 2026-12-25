@@ -17,7 +17,10 @@ from .interlock import ControlInterlock, InterlockResult
 from .measurement_input import ControlInput
 
 
-from .fbd import FBDConnection, FBDDocument, FBDModelError, FBDNode, FBDPage, FBDVariable
+from .fbd import (
+    FBDConnection, FBDDocument, FBDModelError, FBDNode, FBDPage, FBDVariable,
+    FBD_EXTERNAL_VARIABLE_INPUTS_KEY,
+)
 
 __all__ = [
     "ControlState",
@@ -35,6 +38,7 @@ __all__ = [
     "InterlockResult",
     "ControlInput",
     "FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument",
+    "FBD_EXTERNAL_VARIABLE_INPUTS_KEY",
 ]
 
 from .configuration import ControlConfiguration, InterlockConfiguration, DynamicControlAssociation
