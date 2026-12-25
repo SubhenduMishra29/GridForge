@@ -24316,3 +24316,45 @@ Verification boundary:
   runtime or numerical checks were run.
 - SH-11 remains PARTIAL. Full-resolution semantic review and authorized GUI
   comparison/acceptance remain open.
+
+
+======================================================================
+GridForge V2 — SH-11 VIS-02 reference-by-reference source parity
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Static source audit:
+- Mapped all 57 archive ordinals (54 unique payloads) to concrete GridForge
+  source surfaces and recorded PRESENT, PARTIAL, MISSING, DUPLICATE or N/A.
+- Confirmed SLD's four-region editor, splitters, region visibility, ToolShelf,
+  Explorer, Canvas, Inspector, Messages and presentation preferences.
+- Confirmed Control is a first-class Ladder workspace with capability palette,
+  project Explorer, Inspector, execution feedback and Application command
+  boundary. A dedicated FBD editor, PLC variables/code panes, grouped
+  automation and HMI-equivalent workflow were not established.
+- Confirmed Protection relay/function authoring, settings Inspector, ANSI
+  catalogue, eligible 51/51N TCC projection and Study-derived coordination
+  grading/plot. Do not generalize TCC coverage to every ANSI function.
+- Confirmed Study Case authoring for Power Flow, Short-Circuit, Transient
+  Stability, Contingency and Protection; Study Inspector lifecycle/provenance;
+  transient signal chart, playback, event/discontinuity and quality evidence.
+- Confirmed immutable Application report builders for SLD, Control,
+  Protection and Studies and the Engineering Reports catalogue, generation,
+  export and four-discipline package actions in Reports workspace.
+- Confirmed Library tabs for Equipment, Models, Simulation Providers and
+  Project Equipment. Identified no direct Project Merge & Sync Wizard,
+  User/Role Manager, 3D cabinet/panel authoring or specialist wiring CAD
+  equivalent in inspected workbench source.
+- Recorded eight priority gaps VIS-GAP-01..08. The matrix explicitly
+  separates source capability from vendor-specific layout and rendered
+  acceptance. No UI feature was added in this batch; implementation must
+  follow scope and canonical contract audit.
+
+Verification boundary:
+- Static GitHub source inspection/fetch-back only.
+- No tests, imports, compilation, lint, CI/workflows, startup, runtime,
+  GUI or numerical checks.
+- Rendered visual comparison of all 54 unique reference images remains open.
+- #1696 baseline remains 1f9f1f922e08bb10728c3a147a92701a2138a0d3;
+  Madhuri branch comparison remains 78 ahead / 0 behind.
+- PR #2018 remains Draft/open; no merge or issue closure.
