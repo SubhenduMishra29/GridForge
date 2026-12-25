@@ -3849,3 +3849,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Added current SLD and selected live/archive Study report generation, single-document JSON export and complete four-discipline package JSON export through the existing ControlSurfaceHost. Export uses same-directory temporary output and atomic replacement. The Application catalog remains session-scoped and retains prior activations only for explicit stale-inclusive reads.
 - Control/Protection report builders publish into the Application catalog; automatic UI refresh from every discipline execution surface and durable archive/persistence linkage remain open.
 - Static source review and exact fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Engineer acceptance remains pending.
+
+
+### SLD-14/15 — CT orientation and rollback compensation (2026-12-25)
+- Integrated the CT endpoint-A/B × existing-P1/P2 orientation resolver into ElectricalInsertionService. CT-to-CT insertion accepts complementary polarity pairs and rejects equal-polarity pairs during preflight; non-CT mappings are unchanged.
+- Hardened the SLD insertion inverse to attempt independent replacement-wire, inserted-node and original-connection cleanup operations after any individual BaseException. Original causes are retained in BaseExceptionGroup for CommandManager fail-closed degradation and interruption handling.
+- Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, recovery UI/artifact policy, undo/redo and save/reopen remain open.
