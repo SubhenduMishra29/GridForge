@@ -17,9 +17,9 @@
 | Family | Unique image ordinals | Visual evidence represented | GridForge source surface to compare | Current source inventory | Status |
 |---|---|---|---|---|---|
 | Electrical SLD / network modelling | 4, 6, 8, 13, 26, 46 | Single-line/network diagrams, electrical topology canvases, equipment/property sidebars, project tree and symbol/library areas | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
-| Protection settings / logic / TCC / coordination | 3, 5, 12, 16, 17, 28, 35, 36, 38, 51, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
-| Control / ladder / function-block logic | 1, 2, 11, 14, 15, 18, 20, 32, 35, 42, 44, 47, 49, 52 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
-| Studies / transient / analytical plots | 7, 23, 43 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
+| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 28, 35, 36, 38, 41, 42, 47, 50, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
+| Control / ladder / function-block logic | 1, 11, 14, 44, 49, 57 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
+| Studies / transient / analytical plots | 7, 20, 23, 27, 31, 43, 45, 51, 52 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
 | Project, library, result tables and reports | 10, 21, 25, 30, 33, 36, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
 
 
@@ -221,3 +221,31 @@ The 10 previously assigned SLD candidates were reopened individually at full res
 - Specialist PLC/function-block editors: 44 and 49.
 
 Consequently, ordinal 49 is not evidence for a Project Explorer + SLD + Equipment Library composition; ordinal 44 is not evidence for a dark SLD/result-table composition; ordinal 38 is not evidence for multi-window SLD/results; and ordinal 24 is not evidence for a compact/mobile SLD. The earlier source mappings for those four are superseded by this correction. No GridForge UI feature is inferred from a vendor reference alone. SH-11 remains PARTIAL pending detailed semantic control correspondence and eventual GUI acceptance.
+
+
+## Control reference-to-source reconciliation — full-resolution candidate correction (2026-12-25)
+
+The previous Control family candidate list included electrical one-lines, short-circuit analysis and Protection coordination screenshots. Reopened candidate images at full resolution and corrected the family assignment.
+
+| Ordinal | Original reference content | GridForge source surface | Source comparison and disposition |
+|---:|---|---|---|
+| 1 | PLC ladder program with contact/coil palette, rung canvas and program navigation | `ui/control/control_workspace.py`; `ui/canvas/control_canvas.py`; `ui/control/ladder/ladder_projection.py`; Control tool palette and Inspector | DIRECT CONTROL/LADDER REFERENCE. GridForge source has a first-class LadderView/ControlCanvas; individual component palette and rung interaction are source-owned. |
+| 11 | Logic Designer canvas with function blocks, signal lines, logic network and editing toolbar | Control workspace / ControlCanvas / LadderProjection | CONTROL LOGIC REFERENCE. Compare logic authoring semantics; do not claim function-block parity solely from a ladder projection. |
+| 14 | PLC programming environment with variables table, code/function-block editor and component catalogue | Control workspace, Inspector and palette | CONTROL PROGRAMMING REFERENCE. Variable/code panes are not assumed to exist in the current ladder workspace; record as source-parity gap until specific implementation is found. |
+| 44 | PLC function-block diagram with project tree, connected blocks and editor tabs | Control workspace and Control logic authoring surface | DIRECT CONTROL/FUNCTION-BLOCK REFERENCE. Source ownership maps to Control, but a dedicated function-block editor is not established by the inspected ControlCanvas source. |
+| 49 | PLC function-block programming canvas with block catalogue, signal connections and I/O endpoints | Control workspace and Control logic authoring surface | DIRECT CONTROL/FUNCTION-BLOCK REFERENCE. Function-block catalogue/editor parity remains unproven; do not map to SLD Explorer or Equipment Library. |
+| 57 | Automation engineering function-block diagram with solution explorer, grouped fault logic, signal links and HMI/project navigation | Control workspace, Control read models, Control Inspector and diagnostics | CONTROL/AUTOMATION REFERENCE. The grouped logic/HMI navigation is not assumed to be implemented by the ladder canvas; specific parity remains open. |
+
+### Removed from the former Control candidate list
+
+- 2 is an electrical wiring/terminal schematic CAD editor, not a Control ladder workspace.
+- 15 is a protection-function/SCL catalogue with protection scheme drawing; reassign to Protection.
+- 18 is an electrical one-line editor with system toolbar and symbol rail; reassign to SLD.
+- 20 is a short-circuit analysis diagram with remote voltage/current and fault-bus annotations; reassign to Studies/Short-Circuit.
+- 32 is a combined electrical one-line and 3D cabinet/panel design environment; reassign to SLD + specialist 3D panel design, not Control.
+- 35 and 36 are exact duplicate Protection study/TCC workbench screenshots; count once under Protection.
+- 42 is an annotated electrical protection one-line with relay/overcurrent indications; reassign to Protection/SLD hybrid.
+- 47 is a feeder one-line with TCC curves and protection study ribbon; reassign to Protection.
+- 52 duplicates ordinal 51 and shows a short-circuit device-duty result over an electrical one-line; reassign to Studies/Short-Circuit and count once.
+
+**Control disposition:** direct Control reference candidates are 1, 11, 14, 44, 49 and 57. Source-level Control/Ladder composition is confirmed for the ladder workflow. Function-block, variables/code-pane and grouped automation/HMI parity are not established by the current LadderView source and remain explicit source-parity questions; no new editor has been invented from a reference screenshot. SH-11 remains PARTIAL.
