@@ -1952,3 +1952,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete actual save/close/reopen, interrupted-save, concurrent-editor and 57-image GUI acceptance.
 
 **Boundary:** schema/persistence model only. Expression bindings are not yet wired into Application command lifecycle or LogicEngine scan execution. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression command and dependency-plan foundation (2026-12-25; source-only)
+
+- [x] Add dedicated upsert/remove FBD expression-binding commands and route them through the canonical Control command registry.
+- [x] Mutate expressions through the existing FBD aggregate transaction/undo boundary.
+- [x] Cascade expression bindings when their owning page/node is removed; reject variable deletion while expressions target or reference it.
+- [x] Compile a deterministic expression dependency order using stable variable IDs and reject cycles with an explicit cycle path during document validation.
+- [ ] Consume the dependency plan during the canonical LogicEngine scan and publish computed values atomically with the scan/interlock/RETAIN commit.
+- [ ] Complete type promotion/overflow, function-block instance memory, concurrent-editor conflicts, save/close/reopen and 57-image rendered acceptance.
+
+**Boundary:** authoring commands and cycle-safe dependency planning are integrated; expression results are not yet evaluated as part of the LogicEngine scan. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
