@@ -24657,3 +24657,16 @@ Integration: current #2022 continuation
 [2026-12-25] SH-11 FBD RETAIN runtime-scan support — removed the blanket compile-time rejection for RETAIN-bound FBD variables. ControlConfiguration resolves un-driven inputs by explicit scan value, current runtime retained value, then authored initial value, with IEC type validation. ControlEngine owns the in-memory retained-value map, captures effective retained inputs and driven outputs, exposes detached state and validates restoration against the active retained/bound-variable contract. Authored FBD initial values remain unchanged. This is in-memory scan-to-scan support only; project-package persistence, provenance, load validation, save/reopen and clone/fork invalidation remain open. Retained state is committed only after the full control evaluation/interlock decision path completes, so a rejected scan does not advance the retained map. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
 [2026-12-25] SH-11 RETAIN rollback and constant-variable guard — constant variables are excluded from the retained-value contract and cannot receive retained overrides. Project-activation compensation captures the previous ControlEngine retained-value map and restores it after rebuilding the prior runtime, preserving in-memory state when candidate activation fails. Durable project-package persistence and post-load restoration remain open.
+
+======================================================================
+GridForge V2 — Versioned heterogeneous dynamic-component contract (Issue #1433)
+Date: 2026-12-25 — transferred from Madhuri PR #1694
+
+- Added immutable versioned component identity, state descriptors, stage context, typed terminal outputs, initialization/equilibrium evidence, and exact Core terminal identity.
+- Added deterministic mixed component state layout and a classical-machine compatibility adapter.
+- Extended MultiMachineSystem and DAESolver with contract-backed component registration, initialization, derivative assembly, and per-stage contexts checked against the exact algebraic stage time and voltage mapping.
+- Application transient preparation resolves exact equipment identity and a uniquely owned canonical terminal, then captures project, activation-generation, Bus and topology-revision provenance in detached component-terminal bindings.
+- The production TransientNetworkSolver remains classical Norton-only and explicitly rejects heterogeneous registrations; no component current is silently omitted or injected without a coupled network solution.
+- Remaining: typed current/base conversion into network injection, same-stage DAE/network coupling and convergence criteria, independent generator/motor/load production dispatch, mixed reference cases and acceptance.
+- Source transfer only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
