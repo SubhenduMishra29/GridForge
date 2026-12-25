@@ -216,7 +216,6 @@ class ControlConfiguration:
         """Compile the FBD graph into the program's one canonical LogicEngine."""
         engine = self.program.engine
         old_ids = tuple(self._fbd_runtime_component_ids)
-        old_diagnostics = tuple(self._fbd_runtime_diagnostics)
         old_connections = tuple(
             connection for connection in engine.connections()
             if connection.source_component in old_ids or connection.target_component in old_ids
@@ -227,7 +226,7 @@ class ControlConfiguration:
                 record = next(item for item in engine.records() if item.component_id == component_id)
                 old_records[component_id] = (
                     record.component, dict(engine.state(component_id)),
-                    record.order, engine.component_enabled(component_id),
+                    engine.component_enabled(component_id),
                 )
 
         for connection in old_connections:
@@ -315,7 +314,7 @@ class ControlConfiguration:
                             # A changed function-block definition may invalidate
                             # prior state; retain its canonical initial state.
                             pass
-                        engine.set_component_enabled(component_id, previous[3])
+                        engine.set_component_enabled(component_id, previous[2])
 
                 node_ids = {
                     node.node_id: self.fbd_runtime_component_id(document.document_id, node.node_id)
