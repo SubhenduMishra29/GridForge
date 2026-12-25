@@ -208,6 +208,10 @@ class ControlConfiguration:
             for page in self.fbd_document.pages for node in page.nodes
         )
 
+    @property
+    def fbd_runtime_diagnostics(self) -> tuple[str, ...]:
+        return tuple(self._fbd_runtime_diagnostics)
+
     def compile_fbd_runtime(self) -> None:
         """Compile the FBD graph into the program's one canonical LogicEngine."""
         engine = self.program.engine
