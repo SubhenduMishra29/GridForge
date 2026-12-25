@@ -5174,6 +5174,8 @@ class Application:
             with self._commit_state_lock:
                 if self._save_in_progress:
                     raise RuntimeError("A project save is in progress; retry merge activation afterwards.")
+            if self.is_dirty or self._has_persistent_workspace_changes():
+                raise RuntimeError("Save or explicitly discard active project changes before applying a revision merge.")
             lifecycle = self.project_lifecycle
             context = self._run_project_transition(
                 lambda: lifecycle.activate_merge_candidate(validated_candidate),
