@@ -27,6 +27,7 @@ class ControlEvaluationResult:
     diagnostics: tuple[str, ...] = ()
     logic_result: LogicEngineResult | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    graph_logic_results: Mapping[str, LogicEngineResult] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         simulation_time = float(self.simulation_time)
@@ -50,6 +51,14 @@ class ControlEvaluationResult:
         object.__setattr__(self, "blocked_actions", blocked_actions)
         object.__setattr__(self, "diagnostics", tuple(str(item) for item in self.diagnostics))
         object.__setattr__(self, "metadata", dict(self.metadata))
+        graph_results = dict(self.graph_logic_results)
+        if any(not str(program_id).strip() for program_id in graph_results):
+            raise ValueError("graph_logic_results keys must be non-empty program IDs.")
+        if any(not isinstance(result, LogicEngineResult) for result in graph_results.values()):
+            raise TypeError("graph_logic_results values must be LogicEngineResult instances.")
+        if any(result.time != simulation_time for result in graph_results.values()):
+            raise ValueError("Every graph program result must belong to the Control cycle simulation_time.")
+        object.__setattr__(self, "graph_logic_results", graph_results)
 
 
 class ControlEngine:
@@ -65,6 +74,13 @@ class ControlEngine:
         if logic_engine is not None and not isinstance(logic_engine, LogicEngine):
             raise TypeError("logic_engine must be a LogicEngine or None.")
         self._logic_engine = logic_engine
+        self._graph_engines: dict[str, LogicEngine] = {}
+        self._component_engines: dict[str, LogicEngine] = {}
+        self._component_program_ids: dict[str, str | None] = {}
+        if logic_engine is not None:
+            for record in logic_engine.records():
+                self._component_engines[record.component_id] = logic_engine
+                self._component_program_ids[record.component_id] = None
         self._bindings: tuple[ControlActionBinding, ...] = ()
         self._interlocks: dict[str, ControlInterlock] = {}
         self._configuration = None
@@ -92,6 +108,22 @@ class ControlEngine:
             raise ValueError("activation_generation must be positive when provided.")
         configuration.validate()
         logic_engine = configuration.program.engine
+        graph_engines = {
+            item.program_id: item.engine for item in configuration.graph_programs
+        }
+        component_engines: dict[str, LogicEngine] = {}
+        component_program_ids: dict[str, str | None] = {}
+        for record in logic_engine.records():
+            if record.component_id in component_engines:
+                raise ValueError(f"Duplicate Control component ID {record.component_id!r}.")
+            component_engines[record.component_id] = logic_engine
+            component_program_ids[record.component_id] = None
+        for program_id, graph_engine in graph_engines.items():
+            for record in graph_engine.records():
+                if record.component_id in component_engines:
+                    raise ValueError(f"Duplicate Control component ID {record.component_id!r}.")
+                component_engines[record.component_id] = graph_engine
+                component_program_ids[record.component_id] = program_id
         bindings: list[ControlActionBinding] = []
         interlocks: dict[str, ControlInterlock] = {}
 
@@ -106,7 +138,12 @@ class ControlEngine:
                 raise TypeError("configuration action_bindings must contain ControlActionBinding values.")
             if binding in bindings:
                 continue
-            component = logic_engine.get(binding.source_component)
+            source_engine = component_engines.get(binding.source_component)
+            if source_engine is None:
+                raise ValueError(f"Unknown Control action source {binding.source_component!r}.")
+            component = source_engine.get(binding.source_component)
+            if binding.source_component_instance_id != source_engine.component_instance_id(binding.source_component):
+                raise ValueError("Stale Control action binding source: component incarnation identity has changed.")
             if binding.source_output not in set(component.output_names):
                 raise ValueError(
                     f"Unknown Control output '{binding.source_component}.{binding.source_output}'."
@@ -116,6 +153,9 @@ class ControlEngine:
             bindings.append(binding)
 
         self._logic_engine = logic_engine
+        self._graph_engines = graph_engines
+        self._component_engines = component_engines
+        self._component_program_ids = component_program_ids
         self._bindings = tuple(bindings)
         self._interlocks = interlocks
         self._configuration = configuration
@@ -125,6 +165,9 @@ class ControlEngine:
     def deactivate(self) -> None:
         """Clear the committed runtime so a closed project cannot execute it."""
         self._logic_engine = None
+        self._graph_engines = {}
+        self._component_engines = {}
+        self._component_program_ids = {}
         self._bindings = ()
         self._interlocks = {}
         self._configuration = None
@@ -153,8 +196,11 @@ class ControlEngine:
             raise TypeError("binding must be a ControlActionBinding.")
         if self._logic_engine is None:
             raise RuntimeError("Control runtime is inactive; no LogicEngine is configured.")
-        component = self._logic_engine.get(binding.source_component)
-        current_instance_id = self._logic_engine.component_instance_id(binding.source_component)
+        source_engine = self._component_engines.get(binding.source_component)
+        if source_engine is None:
+            raise ValueError(f"Unknown Control action source {binding.source_component!r}.")
+        component = source_engine.get(binding.source_component)
+        current_instance_id = source_engine.component_instance_id(binding.source_component)
         if binding.source_component_instance_id is None:
             binding = replace(binding, source_component_instance_id=current_instance_id)
         elif binding.source_component_instance_id != current_instance_id:
@@ -187,7 +233,15 @@ class ControlEngine:
         """
         if self._configuration is None or self._logic_engine is None:
             raise RuntimeError("Control runtime is inactive; no project Control configuration is committed.")
-        self._logic_engine.reset()
+        engines = (self._logic_engine, *self._graph_engines.values())
+        snapshots = [(engine, engine.capture_runtime_state()) for engine in engines]
+        try:
+            for engine in engines:
+                engine.reset()
+        except Exception:
+            for engine, snapshot in snapshots:
+                engine.restore_runtime_state(snapshot)
+            raise
 
     def evaluate(
         self,
@@ -209,18 +263,46 @@ class ControlEngine:
                 raise ValueError("simulation_time or context is required.")
             context = ControlExecutionContext(simulation_time=simulation_time, external_inputs=external_inputs or {})
 
-        logic_result = self._logic_engine.evaluate(
-            time=context.simulation_time,
-            external_inputs=context.external_inputs,
-            cancellation_event=cancellation_event,
-        )
+        engines = (self._logic_engine, *self._graph_engines.values())
+        external_by_engine: dict[LogicEngine, dict[str, Mapping[str, Any]]] = {
+            engine: {} for engine in engines
+        }
+        for component_id, values in context.external_inputs.items():
+            source_engine = self._component_engines.get(str(component_id))
+            if source_engine is None:
+                raise ValueError(f"External Control input references unknown component {component_id!r}.")
+            external_by_engine[source_engine][str(component_id)] = values
+        snapshots = [(engine, engine.capture_runtime_state()) for engine in engines]
+        try:
+            logic_result = self._logic_engine.evaluate(
+                time=context.simulation_time,
+                external_inputs=external_by_engine[self._logic_engine],
+                cancellation_event=cancellation_event,
+            )
+            graph_logic_results = {
+                program_id: graph_engine.evaluate(
+                    time=context.simulation_time,
+                    external_inputs=external_by_engine[graph_engine],
+                    cancellation_event=cancellation_event,
+                )
+                for program_id, graph_engine in self._graph_engines.items()
+            }
+        except Exception:
+            for engine, snapshot in snapshots:
+                engine.restore_runtime_state(snapshot)
+            raise
         candidates: list[ControlDecision] = []
         blocked: list[ControlDecision] = []
         diagnostics: list[str] = []
         supplied_interlocks = interlock_inputs
 
         for binding in self._bindings:
-            outputs = logic_result.signals.get(binding.source_component, {})
+            source_engine = self._component_engines[binding.source_component]
+            program_id = self._component_program_ids[binding.source_component]
+            source_result = (
+                logic_result if program_id is None else graph_logic_results[program_id]
+            )
+            outputs = source_result.signals.get(binding.source_component, {})
             if outputs.get(binding.source_output) is not True:
                 continue
             decision = binding.decision(simulation_time=context.simulation_time)
@@ -279,6 +361,7 @@ class ControlEngine:
             diagnostics=tuple(diagnostics),
             logic_result=logic_result,
             metadata=context.metadata,
+            graph_logic_results=graph_logic_results,
         )
 
 
