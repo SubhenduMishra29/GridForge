@@ -24064,3 +24064,6 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 
 
 SRC-08 follow-through: opening Measurement Bindings from a selected Protection function now selects the first persisted binding belonging to that exact function and immediately displays its commissioning evidence detail. When none exists, the Inspector states that no persisted binding exists and directs the engineer to create an explicit CT/PT/CVT binding; no binding is auto-created or commissioned.
+
+
+[2026-12-25] SH-11 / SH11-PROTECTION-SRC-09 — corrected selected-binding commissioning diagnostics so missing evidence is distinguished from malformed evidence. Missing instrument_commissioning remains NOT COMMISSIONED; non-mapping binding metadata and a present non-mapping commissioning record are INVALID and are not coerced or reinterpreted. Nested schema-v2 entry-display-unit metadata is guarded during read-only editor population. No persistence, qualification, conversion, commissioning eligibility, validation or command semantics changed. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks; visual acceptance remains open.
