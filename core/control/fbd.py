@@ -526,6 +526,11 @@ class FBDDocument:
         expression_targets = [item.target_variable_id for item in expression_bindings]
         if len(expression_targets) != len(set(expression_targets)):
             raise FBDModelError("An FBD variable may have only one expression driver.")
+        input_variable_ids = {
+            variable_id
+            for page in pages for node in page.nodes
+            for variable_id in node.input_bindings.values()
+        }
         for binding in expression_bindings:
             target = variables_by_id.get(binding.target_variable_id)
             if target is None:
@@ -544,6 +549,10 @@ class FBDDocument:
             if binding.target_variable_id in output_drivers:
                 raise FBDModelError(
                     f"FBD variable {binding.target_variable_id!r} cannot have both a function-block output and expression driver."
+                )
+            if binding.target_variable_id not in input_variable_ids:
+                raise FBDModelError(
+                    f"FBD expression {binding.expression_id!r} must drive a variable bound to a function-block input."
                 )
             if target.scope == "page" and target.scope_owner_id != binding.page_id:
                 raise FBDModelError(
@@ -602,6 +611,12 @@ class FBDDocument:
         for planned in compile_fbd_expression_plan(self):
             binding = planned.binding
             target = variables_by_id[binding.target_variable_id]
+            unavailable = set(planned.expression.referenced_variables).intersection(output_drivers)
+            if unavailable:
+                raise FBDModelError(
+                    f"FBD expression {binding.expression_id!r} reads function-block output "
+                    "variables before the LogicEngine scan: " + ", ".join(sorted(unavailable)) + "."
+                )
             if planned.expression.root.data_type != target.data_type:
                 raise FBDModelError(
                     f"FBD expression {binding.expression_id!r} returns "
