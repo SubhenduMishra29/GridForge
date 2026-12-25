@@ -320,5 +320,7 @@ __all__ = [name for name in globals() if name.isupper() or name in {
     "DisconnectControlSignals", "AddLogicDependency", "RemoveLogicDependency",
     "AddLadderRung", "RemoveLadderRung", "MoveLadderElement",
     "UpdateControlComponent", "SetLadderRungEnabled", "MoveLadderRung",
-    "SetControlSignalMapping", "SetFBDDocument", "AddFBDPage", "RemoveFBDPage",\n    "UpsertFBDNode", "RemoveFBDNode", "ConnectFBDPorts", "DisconnectFBDPorts",\n    "UpsertFBDVariable", "RemoveFBDVariable",
+    "SetControlSignalMapping", "SetFBDDocument", "AddFBDPage", "RemoveFBDPage",
+    "UpsertFBDNode", "RemoveFBDNode", "ConnectFBDPorts", "DisconnectFBDPorts",
+    "UpsertFBDVariable", "RemoveFBDVariable",
 }]
