@@ -950,59 +950,69 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         return ("EXPOSED CONFIGURATION CONSISTENT — instrument family, RelayInput/channel association, source, signal and phase agree. Full live qualification remains UNRESOLVED: this configuration read model does not expose the complete authoritative MeasurementChannel contract (including polarity).",)
 
     def _commissioning_history_timeline(self, metadata: Mapping[str, Any]) -> tuple[str, ...]:
-        """Render retained snapshots and exact-field revision deltas without qualification claims."""
-        if "instrument_commissioning_history" not in metadata:
-            history: Any = ()
-            history_state = "NOT RETAINED — no historical snapshots are present."
-        else:
-            history = metadata.get("instrument_commissioning_history")
-            history_state = ""
-        if history_state:
-            lines = [f"Commissioning history: {history_state}"]
+        """Present retained commissioning records in grouped, read-only sections."""
+        history_present = "instrument_commissioning_history" in metadata
+        history = metadata.get("instrument_commissioning_history") if history_present else ()
+        if not history_present:
+            lines = ["Commissioning history: NOT RETAINED — no historical snapshots are present."]
         elif not isinstance(history, (list, tuple)):
             return ("Commissioning history: INVALID — history metadata is not a list or tuple.",)
         elif not history:
             lines = ["Commissioning history: RETAINED — zero historical snapshots."]
         else:
-            lines = [f"Commissioning history timeline: {len(history)} retained snapshot(s), oldest first (read-only)."]
+            lines = [f"Commissioning history: {len(history)} retained snapshot(s), oldest first (read-only)."]
         snapshots: list[tuple[str, Mapping[str, Any]]] = []
+        records: list[tuple[str, Mapping[str, Any], bool]] = []
         for index, snapshot in enumerate(history if isinstance(history, (list, tuple)) else (), start=1):
-            prefix = f"Historical snapshot {index}/{len(history)}"
+            label = f"Historical snapshot {index}/{len(history)}"
             if not isinstance(snapshot, Mapping):
-                lines.append(f"{prefix}: INVALID — entry is not a mapping; original entry is retained.")
+                lines.append(f"{label}: INVALID — entry is not a mapping; original entry is retained.")
                 continue
-            snapshots.append((prefix, snapshot))
+            records.append((label, snapshot, True))
+        current = metadata.get("instrument_commissioning")
+        if isinstance(current, Mapping):
+            records.append(("Current persisted record", current, False))
+        for label, snapshot, historical in records:
+            snapshots.append((label, snapshot))
             schema_version = _commissioning_schema_version(snapshot)
             if schema_version == 1:
-                integrity = "LEGACY-UNQUALIFIED; original unit basis remains unknown"
+                integrity = "LEGACY-UNQUALIFIED — original unit basis remains unknown"
             elif schema_version == 2:
                 try:
                     from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
                     restored = ProtectionInstrumentCommissioning.from_dict(snapshot)
                     integrity = "schema-v2 record structurally accepted" if restored.is_qualified else "INVALID schema-v2 qualification state"
                 except (KeyError, TypeError, ValueError, OverflowError) as exc:
-                    integrity = f"INVALID historical schema-v2 record ({type(exc).__name__})"
+                    integrity = f"INVALID schema-v2 record ({type(exc).__name__})"
             else:
                 integrity = "INVALID or unsupported schema"
-            lines.append(
-                f"{prefix}: HISTORICAL SNAPSHOT — not current qualification; "
-                f"record={snapshot.get('commissioning_id', 'identity unavailable')}; "
-                f"revision={snapshot.get('commissioning_revision', 'unavailable')}; "
-                f"schema={schema_version if schema_version is not None else 'invalid'}; {integrity}."
-            )
-            lines.append(
-                "  instrument=" + str(snapshot.get("instrument_id", "unavailable"))
-                + "; binding=" + str(snapshot.get("binding_id", "unavailable"))
-                + "; channel=" + str(snapshot.get("channel_id", "unavailable"))
-                + "; family=" + str(snapshot.get("instrument_type", "unavailable"))
-                + "; stored ratings/units=" + str(snapshot.get("primary_rating", "unavailable"))
-                + "/" + str(snapshot.get("primary_unit", "unavailable"))
-                + " : " + str(snapshot.get("secondary_rating", "unavailable"))
-                + "/" + str(snapshot.get("secondary_unit", "unavailable"))
-            )
-        current = metadata.get("instrument_commissioning")
-        if isinstance(current, Mapping):
-            snapshots.append(("Current persisted record", current))
+            record_kind = "HISTORICAL SNAPSHOT — not current qualification" if historical else "CURRENT PERSISTED SNAPSHOT — structural status only"
+            lines.extend((
+                f"{label}: {record_kind}",
+                f"  Integrity: {integrity}; schema={schema_version if schema_version is not None else 'unrecognized'}",
+                "  Identity: "
+                + f"record={snapshot.get('commissioning_id', 'unavailable')}; "
+                + f"revision={snapshot.get('commissioning_revision', 'unavailable')}; "
+                + f"instrument={snapshot.get('instrument_id', 'unavailable')}; "
+                + f"family={snapshot.get('instrument_type', 'unavailable')}; "
+                + f"binding={snapshot.get('binding_id', 'unavailable')}; "
+                + f"channel={snapshot.get('channel_id', 'unavailable')}",
+                "  Ratings and units: "
+                + f"primary={snapshot.get('primary_rating', 'unavailable')} {snapshot.get('primary_unit', 'unit unavailable')}; "
+                + f"secondary={snapshot.get('secondary_rating', 'unavailable')} {snapshot.get('secondary_unit', 'unit unavailable')}; "
+                + f"ratio={snapshot.get('ratio', 'unavailable')}",
+                "  Polarity and phase: "
+                + f"polarity={snapshot.get('polarity_convention', 'unavailable')}; "
+                + f"phase/sequence={snapshot.get('phase_or_sequence', 'unavailable')}",
+                "  Terminals: "
+                + f"identity={snapshot.get('terminal_id', 'unavailable')}; role={snapshot.get('terminal_role', 'unavailable')}",
+            ))
+        if not records and not history_present:
+            lines.append("Current persisted commissioning record: not present.")
+        elif not isinstance(current, Mapping) and "instrument_commissioning" not in metadata:
+            lines.append("Current persisted commissioning record: NOT COMMISSIONED — no record is present.")
+        elif not isinstance(current, Mapping):
+            lines.append("Current persisted commissioning record: INVALID — record is not a mapping.")
         lines.append("History integrity and continuity diagnostics (read-only):")
         for field, label in (("commissioning_id", "record identity"), ("commissioning_revision", "revision identifier")):
             occurrences: dict[str, list[str]] = {}
@@ -1011,8 +1021,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 if raw_value is None or raw_value == "":
                     lines.append(f"{snapshot_label}: {label} unavailable; no identity was inferred.")
                     continue
-                value = str(raw_value)
-                occurrences.setdefault(value, []).append(snapshot_label)
+                occurrences.setdefault(str(raw_value), []).append(snapshot_label)
             duplicates = {value: labels for value, labels in occurrences.items() if len(labels) > 1}
             if duplicates:
                 for value, labels in duplicates.items():
@@ -1041,20 +1050,12 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         if len(snapshots) >= 2:
             lines.append("Revision comparison (exact persisted fields; no unit conversion or qualification inference):")
             for (older_label, older), (newer_label, newer) in zip(snapshots, snapshots[1:]):
-                changes = [
-                    field for field in comparison_fields
-                    if older.get(field, "<absent>") != newer.get(field, "<absent>")
-                ]
-                lines.append(
-                    f"{older_label} → {newer_label}: "
-                    + (
-                        "; ".join(
-                            f"{field}: {older.get(field, '<absent>')} → {newer.get(field, '<absent>')}"
-                            for field in changes
-                        )
-                        if changes else "no differences in compared persisted fields"
-                    )
-                )
+                changes = [field for field in comparison_fields if older.get(field, "<absent>") != newer.get(field, "<absent>")]
+                delta = "; ".join(
+                    f"{field}: {older.get(field, '<absent>')} → {newer.get(field, '<absent>')}"
+                    for field in changes
+                ) if changes else "no differences in compared persisted fields"
+                lines.append(f"{older_label} → {newer_label}: {delta}")
         else:
             lines.append("Revision comparison: unavailable — at least two mapping snapshots are required.")
         return tuple(lines)
