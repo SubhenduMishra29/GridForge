@@ -5596,6 +5596,20 @@ class Application:
         self._control_scheduler_cancel.set()
         self._control_manual_cancel.set()
         try:
+            # CommandManager may be externally supplied or reused. Release only
+            # the callbacks still owned by this Application; a replacement
+            # composition installed later must remain untouched.
+            command_manager = self._command_manager
+            if command_manager.pre_commit_hook == self._coordinate_pre_commit:
+                command_manager.set_pre_commit_hook(None)
+            if command_manager.history_scope_provider == self._command_history_scope:
+                command_manager.set_history_scope_provider(None)
+            recovery_provider = getattr(command_manager, "recovery_snapshot_provider", None)
+            if recovery_provider == self._recovery_snapshot:
+                command_manager.configure_recovery(
+                    snapshot_provider=None,
+                    recovery_directory=None,
+                )
             measurement_service = self._measurement_channel_service
             if measurement_service is not None:
                 # The service may be externally supplied or shared. Release
