@@ -14,6 +14,7 @@ from typing import Any, Mapping
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+FBD_DOCUMENT_SCHEMA_VERSION = 1
 _IEC_DATA_TYPES = frozenset({
     "BOOL", "BYTE", "WORD", "DWORD", "LWORD",
     "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT",
@@ -468,8 +469,11 @@ class FBDDocument:
                             f"Local variable {variable.name!r} is bound outside its owner instance."
                         )
         version = int(self.schema_version)
-        if version < 1:
-            raise FBDModelError("schema_version must be positive.")
+        if version != FBD_DOCUMENT_SCHEMA_VERSION:
+            raise FBDModelError(
+                f"Unsupported FBD document schema_version {version}; "
+                f"supported version is {FBD_DOCUMENT_SCHEMA_VERSION}."
+            )
         object.__setattr__(self, "pages", tuple(sorted(pages, key=lambda item: (item.order, item.page_id))))
         object.__setattr__(self, "variables", variables)
         object.__setattr__(self, "schema_version", version)
