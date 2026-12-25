@@ -152,6 +152,7 @@ class ProjectLifecycleService:
         self._post_network_activator_base: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
         self._post_network_activator_owned: dict[object, tuple[Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str]] = {}
         self._post_network_activator = None
+        self._post_network_activation_mode_base = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._activation_generation = 1 if context is not None else 0
         self._state = "ACTIVE" if context is not None else "NO_PROJECT"
@@ -363,20 +364,20 @@ class ProjectLifecycleService:
         return composed
 
     def _rebuild_project_state_activator(self) -> None:
-        callbacks = tuple(callback for _, callback in self._project_state_activator_owned)
+        callbacks = tuple(callback for _, callback in reversed(self._project_state_activator_owned))
         if self._project_state_activator_base is not None:
             callbacks += (self._project_state_activator_base,)
         self._project_state_activator = self._compose_activation_callbacks(callbacks)
 
     def _rebuild_presentation_activator(self) -> None:
-        callbacks = tuple(self._presentation_activator_owned.values())
+        callbacks = tuple(reversed(tuple(self._presentation_activator_owned.values())))
         if self._presentation_activator_base is not None:
             callbacks += (self._presentation_activator_base,)
         self._presentation_activator = self._compose_activation_callbacks(callbacks)
 
     def _rebuild_post_network_activator(self) -> None:
         callbacks = tuple(
-            callback for callback, _ in self._post_network_activator_owned.values()
+            callback for callback, _ in reversed(tuple(self._post_network_activator_owned.values()))
         )
         if self._post_network_activator_base is not None:
             callbacks += (self._post_network_activator_base,)
