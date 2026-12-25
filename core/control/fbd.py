@@ -14,7 +14,7 @@ from typing import Any, Mapping
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-FBD_DOCUMENT_SCHEMA_VERSION = 1
+FBD_DOCUMENT_SCHEMA_VERSION = 2
 FBD_EXTERNAL_VARIABLE_INPUTS_KEY = "__fbd_variables__"
 _IEC_DATA_TYPES = frozenset({
     "BOOL", "BYTE", "WORD", "DWORD", "LWORD",
@@ -408,6 +408,45 @@ class FBDPage:
 
 
 @dataclass(frozen=True, slots=True)
+class FBDExpressionBinding:
+    """Stable expression assignment from one FBD instance to a typed variable."""
+
+    expression_id: str
+    target_variable_id: str
+    page_id: str
+    node_id: str
+    source: str
+
+    def __post_init__(self) -> None:
+        for name in ("expression_id", "target_variable_id", "page_id", "node_id"):
+            object.__setattr__(self, name, _identity(getattr(self, name), name))
+        if not isinstance(self.source, str) or not self.source.strip():
+            raise FBDModelError("FBD expression source must be a non-empty string.")
+        if len(self.source) > 4096:
+            raise FBDModelError("FBD expression source exceeds the 4096-character limit.")
+        object.__setattr__(self, "source", self.source.strip())
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "expression_id": self.expression_id,
+            "target_variable_id": self.target_variable_id,
+            "page_id": self.page_id,
+            "node_id": self.node_id,
+            "source": self.source,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "FBDExpressionBinding":
+        return cls(
+            expression_id=data["expression_id"],
+            target_variable_id=data["target_variable_id"],
+            page_id=data["page_id"],
+            node_id=data["node_id"],
+            source=data["source"],
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class FBDDocument:
     """Project-owned FBD program with pages and one canonical variable registry."""
 
@@ -415,16 +454,20 @@ class FBDDocument:
     program_id: str
     pages: tuple[FBDPage, ...] = ()
     variables: tuple[FBDVariable, ...] = ()
-    schema_version: int = 1
+    expression_bindings: tuple[FBDExpressionBinding, ...] = ()
+    schema_version: int = FBD_DOCUMENT_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "document_id", _identity(self.document_id, "document_id"))
         object.__setattr__(self, "program_id", _identity(self.program_id, "program_id"))
         pages, variables = tuple(self.pages), tuple(self.variables)
+        expression_bindings = tuple(self.expression_bindings)
         if any(not isinstance(item, FBDPage) for item in pages):
             raise FBDModelError("pages must contain FBDPage instances.")
         if any(not isinstance(item, FBDVariable) for item in variables):
             raise FBDModelError("variables must contain FBDVariable instances.")
+        if any(not isinstance(item, FBDExpressionBinding) for item in expression_bindings):
+            raise FBDModelError("expression_bindings must contain FBDExpressionBinding instances.")
         page_ids = [item.page_id for item in pages]
         if len(page_ids) != len(set(page_ids)):
             raise FBDModelError("page IDs must be unique within an FBD document.")
@@ -477,6 +520,33 @@ class FBDDocument:
                             f"{previous_driver[0]}.{previous_driver[1]} and {node.instance_name}.{port}."
                         )
                     output_drivers[variable_id] = (node.instance_name, port)
+        expression_ids = [item.expression_id for item in expression_bindings]
+        if len(expression_ids) != len(set(expression_ids)):
+            raise FBDModelError("FBD expression IDs must be unique within a document.")
+        expression_targets = [item.target_variable_id for item in expression_bindings]
+        if len(expression_targets) != len(set(expression_targets)):
+            raise FBDModelError("An FBD variable may have only one expression driver.")
+        expression_driver_page_nodes = set()
+        for binding in expression_bindings:
+            target = variables_by_id.get(binding.target_variable_id)
+            if target is None:
+                raise FBDModelError(
+                    f"FBD expression {binding.expression_id!r} targets an undeclared variable."
+                )
+            if target.constant:
+                raise FBDModelError(
+                    f"FBD expression {binding.expression_id!r} cannot drive constant variable {target.name!r}."
+                )
+            page = next((item for item in pages if item.page_id == binding.page_id), None)
+            if page is None or not any(node.node_id == binding.node_id for node in page.nodes):
+                raise FBDModelError(
+                    f"FBD expression {binding.expression_id!r} references an unknown page/node pair."
+                )
+            if binding.target_variable_id in output_drivers:
+                raise FBDModelError(
+                    f"FBD variable {binding.target_variable_id!r} cannot have both a function-block output and expression driver."
+                )
+            expression_driver_page_nodes.add((binding.page_id, binding.node_id, binding.target_variable_id))
         for page in pages:
             for node in page.nodes:
                 references = (*node.input_bindings.values(), *node.output_bindings.values())
@@ -515,13 +585,27 @@ class FBDDocument:
         if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int):
             raise FBDModelError("schema_version must be an integer.")
         version = self.schema_version
-        if version != FBD_DOCUMENT_SCHEMA_VERSION:
+        if version not in {1, FBD_DOCUMENT_SCHEMA_VERSION}:
             raise FBDModelError(
                 f"Unsupported FBD document schema_version {version}; "
-                f"supported version is {FBD_DOCUMENT_SCHEMA_VERSION}."
+                f"supported versions are 1 and {FBD_DOCUMENT_SCHEMA_VERSION}."
             )
+        # Schema 1 documents migrate in memory: expression_bindings defaults empty.
+        version = FBD_DOCUMENT_SCHEMA_VERSION
+        from core.control.fbd_expression import compile_fbd_expression
+        for binding in expression_bindings:
+            target = variables_by_id[binding.target_variable_id]
+            compiled = compile_fbd_expression(
+                binding.source, self, page_id=binding.page_id, node_id=binding.node_id
+            )
+            if compiled.root.data_type != target.data_type:
+                raise FBDModelError(
+                    f"FBD expression {binding.expression_id!r} returns {compiled.root.data_type}, "
+                    f"but target {target.name!r} requires {target.data_type}."
+                )
         object.__setattr__(self, "pages", tuple(sorted(pages, key=lambda item: (item.order, item.page_id))))
         object.__setattr__(self, "variables", variables)
+        object.__setattr__(self, "expression_bindings", expression_bindings)
         object.__setattr__(self, "schema_version", version)
 
     def resolve_variable_reference(
@@ -568,14 +652,19 @@ class FBDDocument:
     def to_dict(self) -> dict[str, Any]:
         return {"schema_version": self.schema_version, "document_id": self.document_id,
             "program_id": self.program_id, "pages": [item.to_dict() for item in self.pages],
-            "variables": [item.to_dict() for item in self.variables]}
+            "variables": [item.to_dict() for item in self.variables],
+            "expression_bindings": [item.to_dict() for item in self.expression_bindings]}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "FBDDocument":
         return cls(document_id=data["document_id"], program_id=data["program_id"],
             pages=tuple(FBDPage.from_dict(item) for item in data.get("pages", ())),
             variables=tuple(FBDVariable.from_dict(item) for item in data.get("variables", ())),
+            expression_bindings=tuple(
+                FBDExpressionBinding.from_dict(item)
+                for item in data.get("expression_bindings", ())
+            ),
             schema_version=data.get("schema_version", 1))
 
 
-__all__ = ["FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument", "FBD_EXTERNAL_VARIABLE_INPUTS_KEY"]
+__all__ = ["FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDExpressionBinding", "FBDDocument", "FBD_EXTERNAL_VARIABLE_INPUTS_KEY"]
