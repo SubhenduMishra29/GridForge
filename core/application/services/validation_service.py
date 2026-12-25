@@ -107,6 +107,11 @@ class ValidationService:
                         severity=issue.severity,
                         element_id=issue.element_id,
                         element_type=issue.element_type,
+                        document_id=(
+                            document_id.strip()
+                            if isinstance(document_id, str) and document_id.strip()
+                            else None
+                        ),
                     ))
 
         for diagnostic in sld_connection_diagnostics:
@@ -169,6 +174,11 @@ class ValidationService:
                 severity=ValidationSeverity.ERROR,
                 element_id=str(connection_id or core_connection_id) if (connection_id or core_connection_id) else None,
                 element_type="SLD_CONNECTION" if connection_id is not None or core_connection_id is not None else "SLD_DOCUMENT",
+                document_id=(
+                    document_id.strip()
+                    if isinstance(document_id, str) and document_id.strip()
+                    else None
+                ),
             ))
 
         if self._network.topology_dirty:
