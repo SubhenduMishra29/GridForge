@@ -138,6 +138,66 @@ class DynamicControlAssociationReadModel:
 
 
 @dataclass(frozen=True, slots=True)
+class FBDVariableReadModel:
+    variable_id: str
+    name: str
+    data_type: str
+    scope: str
+    scope_owner_id: str | None
+    initial_value: Any
+    description: str
+    unit: str | None
+    retain: bool
+    constant: bool
+
+
+@dataclass(frozen=True, slots=True)
+class FBDNodeReadModel:
+    node_id: str
+    function_block_type: str
+    instance_name: str
+    x: float
+    y: float
+    parameters: Mapping[str, Any]
+    input_bindings: Mapping[str, str]
+    output_bindings: Mapping[str, str]
+    input_ports: Mapping[str, str]
+    output_ports: Mapping[str, str]
+    definition_version: str
+
+    def __post_init__(self) -> None:
+        for name in ("parameters", "input_bindings", "output_bindings", "input_ports", "output_ports"):
+            object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
+
+
+@dataclass(frozen=True, slots=True)
+class FBDConnectionReadModel:
+    source_node_id: str
+    source_port: str
+    target_node_id: str
+    target_port: str
+    data_type: str
+
+
+@dataclass(frozen=True, slots=True)
+class FBDPageReadModel:
+    page_id: str
+    name: str
+    order: int
+    nodes: tuple[FBDNodeReadModel, ...]
+    connections: tuple[FBDConnectionReadModel, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FBDDocumentReadModel:
+    document_id: str
+    program_id: str
+    schema_version: int
+    pages: tuple[FBDPageReadModel, ...]
+    variables: tuple[FBDVariableReadModel, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class ControlProgramReadModel:
     project_id: str
     program_id: str
@@ -150,6 +210,7 @@ class ControlProgramReadModel:
     interlocks: tuple[ControlInterlockReadModel, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociationReadModel, ...] = ()
     fbd_document: FBDDocument | None = None
+    fbd_read_model: FBDDocumentReadModel | None = None
 
 
 class ControlApplicationService:
@@ -816,6 +877,65 @@ class ControlApplicationService:
             metadata={"operation": "remove_variable", "variable_id": variable_id},
         )
 
+    @staticmethod
+    def _project_fbd_document(document: FBDDocument | None) -> FBDDocumentReadModel | None:
+        if document is None:
+            return None
+        return FBDDocumentReadModel(
+            document_id=document.document_id,
+            program_id=document.program_id,
+            schema_version=document.schema_version,
+            pages=tuple(
+                FBDPageReadModel(
+                    page_id=page.page_id,
+                    name=page.name,
+                    order=page.order,
+                    nodes=tuple(
+                        FBDNodeReadModel(
+                            node_id=node.node_id,
+                            function_block_type=node.function_block_type,
+                            instance_name=node.instance_name,
+                            x=node.x,
+                            y=node.y,
+                            parameters=node.parameters,
+                            input_bindings=node.input_bindings,
+                            output_bindings=node.output_bindings,
+                            input_ports=node.input_ports,
+                            output_ports=node.output_ports,
+                            definition_version=node.definition_version,
+                        )
+                        for node in page.nodes
+                    ),
+                    connections=tuple(
+                        FBDConnectionReadModel(
+                            source_node_id=connection.source_node_id,
+                            source_port=connection.source_port,
+                            target_node_id=connection.target_node_id,
+                            target_port=connection.target_port,
+                            data_type=connection.data_type,
+                        )
+                        for connection in page.connections
+                    ),
+                )
+                for page in document.pages
+            ),
+            variables=tuple(
+                FBDVariableReadModel(
+                    variable_id=variable.variable_id,
+                    name=variable.name,
+                    data_type=variable.data_type,
+                    scope=variable.scope,
+                    scope_owner_id=variable.scope_owner_id,
+                    initial_value=variable.initial_value,
+                    description=variable.description,
+                    unit=variable.unit,
+                    retain=variable.retain,
+                    constant=variable.constant,
+                )
+                for variable in document.variables
+            ),
+        )
+
     def read(self) -> ControlProgramReadModel:
         locations = {
             element.component_id: (rung.rung_id, element.position)
@@ -876,6 +996,7 @@ class ControlApplicationService:
             interlocks=interlocks,
             dynamic_control_associations=dynamic,
             fbd_document=self._configuration.fbd_document,
+            fbd_read_model=self._project_fbd_document(self._configuration.fbd_document),
         )
 
     def _create_component(self, component_id: str, component_type: str, configuration: Mapping[str, Any]):
@@ -918,6 +1039,8 @@ __all__ = [
     "ControlComponentReadModel", "ControlConnectionReadModel", "LadderRungReadModel",
     "ControlActionBindingReadModel", "ControlInterlockReadModel",
     "DynamicControlAssociationReadModel", "ControlFunctionBlockPortReadModel",
-    "ControlFunctionBlockDefinitionReadModel", "ControlProgramReadModel",
+    "ControlFunctionBlockDefinitionReadModel", "FBDVariableReadModel",
+    "FBDNodeReadModel", "FBDConnectionReadModel", "FBDPageReadModel",
+    "FBDDocumentReadModel", "ControlProgramReadModel",
     "ControlApplicationService",
 ]
