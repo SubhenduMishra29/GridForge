@@ -24110,3 +24110,12 @@ Verification boundary:
 - Follow-up balance PR: https://github.com/SubhenduMishra29/GridForge/pull/2022 (Draft; base `main`, branch `balance/engineering-workbench-continuation-2026-12-25`).
 - The PR carries forward the open work without treating source presence as acceptance. Priority remains common workbench interaction/ergonomics, SLD and Control gaps, Protection/IEC 61850, Studies/transient/Reports, Electrical CAD, Panel Design, Administration, then cross-workbench engineer journeys.
 - This opening commit synchronizes migration records only; production implementation is to be advanced in bounded commits on this same PR. The backlog tasks remain open unless separately supported by source and acceptance evidence.
+
+
+## 2026-12-25 — SH-12 Application lifecycle disposal source correction
+
+- Added idempotent terminal `ProjectLifecycleService.dispose()` to release the lifecycle's Application-owned activation, validation, persistence, presentation, snapshot and post-network callback references, plus active project/network/presentation references.
+- Added disposed-state guards to lifecycle mutation and configuration entry points so a disposed lifecycle cannot be reactivated or rebound.
+- `Application.shutdown()` now invokes lifecycle disposal in the final executor-teardown path, including when an earlier shutdown stage raises.
+- This is source-level correction only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending focused idempotence, shutdown-failure and lifecycle-ownership acceptance; no runtime/GUI acceptance is claimed.
+- Changed paths: `core/application/project_lifecycle.py`; `core/application/application.py`.
