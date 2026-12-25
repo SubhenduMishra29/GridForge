@@ -20,7 +20,7 @@ from .commands.control_commands import (
     SET_CONTROL_SIGNAL_MAPPING, SET_FBD_DOCUMENT,
     ADD_FBD_PAGE, REMOVE_FBD_PAGE, UPSERT_FBD_NODE, REMOVE_FBD_NODE,
     CONNECT_FBD_PORTS, DISCONNECT_FBD_PORTS, UPSERT_FBD_VARIABLE, REMOVE_FBD_VARIABLE,
-    SET_FBD_NODE_POSITION,
+    SET_FBD_NODE_POSITION, UPSERT_FBD_EXPRESSION_BINDING, REMOVE_FBD_EXPRESSION_BINDING,
 )
 from .control_fbd_layout import ControlFBDLayout
 from .control_signal_mapping import ControlSignalMapping
@@ -94,6 +94,8 @@ class ControlCommandHandlers:
             UPSERT_FBD_VARIABLE: self.upsert_fbd_variable,
             REMOVE_FBD_VARIABLE: self.remove_fbd_variable,
             SET_FBD_NODE_POSITION: self.set_fbd_node_position,
+            UPSERT_FBD_EXPRESSION_BINDING: self.upsert_fbd_expression_binding,
+            REMOVE_FBD_EXPRESSION_BINDING: self.remove_fbd_expression_binding,
         }
 
     def add_component(self, command, context, transaction):
@@ -271,6 +273,12 @@ class ControlCommandHandlers:
 
     def remove_fbd_variable(self, command, context, transaction):
         return self._service.remove_fbd_variable(transaction, **dict(command.payload))
+
+    def upsert_fbd_expression_binding(self, command, context, transaction):
+        return self._service.upsert_fbd_expression_binding(transaction, **dict(command.payload))
+
+    def remove_fbd_expression_binding(self, command, context, transaction):
+        return self._service.remove_fbd_expression_binding(transaction, **dict(command.payload))
 
     def set_signal_mapping(self, command, context, transaction):
         if self._signal_mapping_getter is None or self._signal_mapping_setter is None:
