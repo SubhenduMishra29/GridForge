@@ -1,0 +1,281 @@
+"""Headless Function Block Diagram (FBD) engineering contracts.
+
+FBD authoring is a distinct representation from Ladder. These contracts own
+stable engineering identities and typed variable references only; graphical
+layout remains a UI projection and execution remains owned by LogicEngine.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import math
+import re
+from types import MappingProxyType
+from typing import Any, Mapping
+
+
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class FBDModelError(ValueError):
+    """Invalid FBD document, page, node, connection, or variable."""
+
+
+def _identity(value: Any, field_name: str) -> str:
+    result = str(value).strip()
+    if not result:
+        raise FBDModelError(f"{field_name} must be non-empty.")
+    return result
+
+
+def _identifier(value: Any, field_name: str) -> str:
+    result = _identity(value, field_name)
+    if not _IDENTIFIER.fullmatch(result):
+        raise FBDModelError(f"{field_name} must be a valid IEC-style identifier.")
+    return result
+
+
+def _finite(value: Any, field_name: str) -> float:
+    try:
+        result = float(value)
+    except (TypeError, ValueError) as exc:
+        raise FBDModelError(f"{field_name} must be numeric.") from exc
+    if not math.isfinite(result):
+        raise FBDModelError(f"{field_name} must be finite.")
+    return result
+
+
+def _json_scalar(value: Any, field_name: str) -> Any:
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    raise FBDModelError(f"{field_name} must be a finite JSON scalar or None.")
+
+
+@dataclass(frozen=True, slots=True)
+class FBDVariable:
+    """Typed project/program/page variable declared independently of UI widgets."""
+
+    variable_id: str
+    name: str
+    data_type: str
+    scope: str = "program"
+    initial_value: Any = None
+    description: str = ""
+    unit: str | None = None
+    retain: bool = False
+    constant: bool = False
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "variable_id", _identity(self.variable_id, "variable_id"))
+        object.__setattr__(self, "name", _identifier(self.name, "variable name"))
+        object.__setattr__(self, "data_type", _identity(self.data_type, "data_type"))
+        scope = _identity(self.scope, "scope").lower()
+        if scope not in {"global", "program", "page", "local"}:
+            raise FBDModelError("scope must be global, program, page, or local.")
+        object.__setattr__(self, "scope", scope)
+        object.__setattr__(self, "initial_value", _json_scalar(self.initial_value, "initial_value"))
+        object.__setattr__(self, "description", str(self.description))
+        object.__setattr__(self, "unit", str(self.unit).strip() or None if self.unit is not None else None)
+        object.__setattr__(self, "retain", bool(self.retain))
+        object.__setattr__(self, "constant", bool(self.constant))
+        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "variable_id": self.variable_id, "name": self.name,
+            "data_type": self.data_type, "scope": self.scope,
+            "initial_value": self.initial_value, "description": self.description,
+            "unit": self.unit, "retain": self.retain, "constant": self.constant,
+            "metadata": dict(self.metadata),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "FBDVariable":
+        return cls(**{key: data[key] for key in (
+            "variable_id", "name", "data_type"
+        )}, scope=data.get("scope", "program"),
+            initial_value=data.get("initial_value"),
+            description=data.get("description", ""), unit=data.get("unit"),
+            retain=data.get("retain", False), constant=data.get("constant", False),
+            metadata=dict(data.get("metadata") or {}))
+
+
+@dataclass(frozen=True, slots=True)
+class FBDNode:
+    """Function-block instance placed on an FBD page; coordinates are UI layout data."""
+
+    node_id: str
+    function_block_type: str
+    instance_name: str
+    x: float = 0.0
+    y: float = 0.0
+    parameters: Mapping[str, Any] = field(default_factory=dict)
+    input_bindings: Mapping[str, str] = field(default_factory=dict)
+    output_bindings: Mapping[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "node_id", _identity(self.node_id, "node_id"))
+        object.__setattr__(self, "function_block_type", _identity(self.function_block_type, "function_block_type"))
+        object.__setattr__(self, "instance_name", _identifier(self.instance_name, "instance_name"))
+        object.__setattr__(self, "x", _finite(self.x, "x"))
+        object.__setattr__(self, "y", _finite(self.y, "y"))
+        object.__setattr__(self, "parameters", MappingProxyType(dict(self.parameters)))
+        inputs = {_identity(k, "input port"): _identity(v, "input variable_id") for k, v in self.input_bindings.items()}
+        outputs = {_identity(k, "output port"): _identity(v, "output variable_id") for k, v in self.output_bindings.items()}
+        if set(inputs) & set(outputs):
+            raise FBDModelError("A port cannot be both an input and output binding.")
+        object.__setattr__(self, "input_bindings", MappingProxyType(inputs))
+        object.__setattr__(self, "output_bindings", MappingProxyType(outputs))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "node_id": self.node_id, "function_block_type": self.function_block_type,
+            "instance_name": self.instance_name, "x": self.x, "y": self.y,
+            "parameters": dict(self.parameters), "input_bindings": dict(self.input_bindings),
+            "output_bindings": dict(self.output_bindings),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "FBDNode":
+        return cls(node_id=str(data["node_id"]),
+            function_block_type=str(data["function_block_type"]),
+            instance_name=str(data["instance_name"]), x=data.get("x", 0.0),
+            y=data.get("y", 0.0), parameters=dict(data.get("parameters") or {}),
+            input_bindings=dict(data.get("input_bindings") or {}),
+            output_bindings=dict(data.get("output_bindings") or {}))
+
+
+@dataclass(frozen=True, slots=True)
+class FBDConnection:
+    """Typed directed signal connection between two function-block instance ports."""
+
+    source_node_id: str
+    source_port: str
+    target_node_id: str
+    target_port: str
+    data_type: str
+
+    def __post_init__(self) -> None:
+        for name in ("source_node_id", "source_port", "target_node_id", "target_port", "data_type"):
+            object.__setattr__(self, name, _identity(getattr(self, name), name))
+        if self.source_node_id == self.target_node_id and self.source_port == self.target_port:
+            raise FBDModelError("An FBD connection cannot connect a port to itself.")
+
+    def to_dict(self) -> dict[str, str]:
+        return {name: getattr(self, name) for name in (
+            "source_node_id", "source_port", "target_node_id", "target_port", "data_type"
+        )}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "FBDConnection":
+        return cls(**{name: str(data[name]) for name in (
+            "source_node_id", "source_port", "target_node_id", "target_port", "data_type"
+        )})
+
+
+@dataclass(frozen=True, slots=True)
+class FBDPage:
+    """One independently addressable FBD sheet."""
+
+    page_id: str
+    name: str
+    order: int = 0
+    nodes: tuple[FBDNode, ...] = ()
+    connections: tuple[FBDConnection, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "page_id", _identity(self.page_id, "page_id"))
+        object.__setattr__(self, "name", _identity(self.name, "page name"))
+        order = int(self.order)
+        if order < 0:
+            raise FBDModelError("page order cannot be negative.")
+        object.__setattr__(self, "order", order)
+        nodes, connections = tuple(self.nodes), tuple(self.connections)
+        if any(not isinstance(item, FBDNode) for item in nodes):
+            raise FBDModelError("nodes must contain FBDNode instances.")
+        if any(not isinstance(item, FBDConnection) for item in connections):
+            raise FBDModelError("connections must contain FBDConnection instances.")
+        node_ids = [item.node_id for item in nodes]
+        if len(node_ids) != len(set(node_ids)):
+            raise FBDModelError("node IDs must be unique within an FBD page.")
+        identities = [(c.source_node_id, c.source_port, c.target_node_id, c.target_port) for c in connections]
+        if len(identities) != len(set(identities)):
+            raise FBDModelError("duplicate FBD signal connections are not allowed.")
+        known = set(node_ids)
+        for connection in connections:
+            if connection.source_node_id not in known or connection.target_node_id not in known:
+                raise FBDModelError("FBD connections must reference nodes on the same page.")
+        object.__setattr__(self, "nodes", nodes)
+        object.__setattr__(self, "connections", connections)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"page_id": self.page_id, "name": self.name, "order": self.order,
+            "nodes": [item.to_dict() for item in self.nodes],
+            "connections": [item.to_dict() for item in self.connections]}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "FBDPage":
+        return cls(page_id=str(data["page_id"]), name=str(data["name"]),
+            order=int(data.get("order", 0)),
+            nodes=tuple(FBDNode.from_dict(item) for item in data.get("nodes", ())),
+            connections=tuple(FBDConnection.from_dict(item) for item in data.get("connections", ())))
+
+
+@dataclass(frozen=True, slots=True)
+class FBDDocument:
+    """Project-owned FBD program with pages and one canonical variable registry."""
+
+    document_id: str
+    program_id: str
+    pages: tuple[FBDPage, ...] = ()
+    variables: tuple[FBDVariable, ...] = ()
+    schema_version: int = 1
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "document_id", _identity(self.document_id, "document_id"))
+        object.__setattr__(self, "program_id", _identity(self.program_id, "program_id"))
+        pages, variables = tuple(self.pages), tuple(self.variables)
+        if any(not isinstance(item, FBDPage) for item in pages):
+            raise FBDModelError("pages must contain FBDPage instances.")
+        if any(not isinstance(item, FBDVariable) for item in variables):
+            raise FBDModelError("variables must contain FBDVariable instances.")
+        page_ids = [item.page_id for item in pages]
+        if len(page_ids) != len(set(page_ids)):
+            raise FBDModelError("page IDs must be unique within an FBD document.")
+        if len({item.order for item in pages}) != len(pages):
+            raise FBDModelError("page order values must be unique within an FBD document.")
+        variable_ids = [item.variable_id for item in variables]
+        if len(variable_ids) != len(set(variable_ids)):
+            raise FBDModelError("variable IDs must be unique within an FBD document.")
+        scoped_names = [(item.scope, item.name.casefold()) for item in variables]
+        if len(scoped_names) != len(set(scoped_names)):
+            raise FBDModelError("variable names must be unique within each scope.")
+        known_variables = set(variable_ids)
+        for page in pages:
+            for node in page.nodes:
+                references = (*node.input_bindings.values(), *node.output_bindings.values())
+                if any(reference not in known_variables for reference in references):
+                    raise FBDModelError(f"FBD node {node.node_id!r} references an undeclared variable.")
+        version = int(self.schema_version)
+        if version < 1:
+            raise FBDModelError("schema_version must be positive.")
+        object.__setattr__(self, "pages", tuple(sorted(pages, key=lambda item: (item.order, item.page_id))))
+        object.__setattr__(self, "variables", variables)
+        object.__setattr__(self, "schema_version", version)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"schema_version": self.schema_version, "document_id": self.document_id,
+            "program_id": self.program_id, "pages": [item.to_dict() for item in self.pages],
+            "variables": [item.to_dict() for item in self.variables]}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "FBDDocument":
+        return cls(document_id=str(data["document_id"]), program_id=str(data["program_id"]),
+            pages=tuple(FBDPage.from_dict(item) for item in data.get("pages", ())),
+            variables=tuple(FBDVariable.from_dict(item) for item in data.get("variables", ())),
+            schema_version=int(data.get("schema_version", 1)))
+
+
+__all__ = ["FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument"]
