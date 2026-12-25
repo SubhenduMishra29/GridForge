@@ -81,6 +81,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from copy import deepcopy
 from enum import Enum
 import math
 from threading import Event
@@ -493,6 +494,19 @@ class LogicEngineResult:
         )
 
 
+
+@dataclass(frozen=True, slots=True)
+class LogicEngineRuntimeSnapshot:
+    """Opaque same-engine checkpoint for atomic multi-program Control cycles."""
+
+    owner_identity: object
+    states: Mapping[str, Mapping[str, Any]]
+    signals: Mapping[str, Mapping[str, Any]]
+    enabled: Mapping[str, bool]
+    last_evaluation_time: float | None
+
+
+
 # ============================================================================
 # ENGINE
 # ============================================================================
@@ -597,6 +611,7 @@ class LogicEngine:
 
         self._order_counter = 0
         self._last_evaluation_time: float | None = None
+        self._runtime_identity = object()
 
         if components is not None:
             for component in components:
@@ -2133,6 +2148,42 @@ class LogicEngine:
             for component_id, outputs
             in self._signals.items()
         }
+
+    def capture_runtime_state(self) -> LogicEngineRuntimeSnapshot:
+        """Capture mutable evaluation state for a coordinated Control cycle."""
+        return LogicEngineRuntimeSnapshot(
+            owner_identity=self._runtime_identity,
+            states=deepcopy(self._states),
+            signals=deepcopy(self._signals),
+            enabled=dict(self._enabled),
+            last_evaluation_time=self._last_evaluation_time,
+        )
+
+    def restore_runtime_state(self, snapshot: LogicEngineRuntimeSnapshot) -> None:
+        """Restore a checkpoint captured by this exact LogicEngine instance."""
+        if not isinstance(snapshot, LogicEngineRuntimeSnapshot):
+            raise TypeError("snapshot must be a LogicEngineRuntimeSnapshot.")
+        if snapshot.owner_identity is not self._runtime_identity:
+            raise ValueError("LogicEngine runtime snapshot belongs to a different engine.")
+        expected_ids = set(self._records)
+        if set(snapshot.states) != expected_ids or set(snapshot.signals) != expected_ids:
+            raise ValueError("LogicEngine runtime snapshot component identity set has changed.")
+        candidate_states: dict[str, dict[str, Any]] = {}
+        candidate_signals: dict[str, dict[str, Any]] = {}
+        for component_id in self._records:
+            component = self._records[component_id].component
+            candidate_states[component_id] = dict(
+                component.validate_state(deepcopy(snapshot.states[component_id]))
+            )
+            candidate_signals[component_id] = deepcopy(dict(snapshot.signals[component_id]))
+        candidate_enabled = {
+            component_id: bool(snapshot.enabled.get(component_id, True))
+            for component_id in self._records
+        }
+        self._states = candidate_states
+        self._signals = candidate_signals
+        self._enabled = candidate_enabled
+        self._last_evaluation_time = snapshot.last_evaluation_time
 
     # ========================================================================
     # EXTERNAL INPUTS
