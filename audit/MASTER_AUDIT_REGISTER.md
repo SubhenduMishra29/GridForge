@@ -2019,3 +2019,22 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Supplementary audit:** `audit/SH-12_RUNTIME_OWNERSHIP_AUDIT_2026-12-25.md`.
 
 **Verification boundary:** source fetch-back only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+## 2026-12-25 — SH-11 FBD core contract foundation
+
+**Disposition:** PARTIAL SOURCE IMPLEMENTATION — APPLICATION/PERSISTENCE/GUI INTEGRATION OPEN; VERIFICATION DEFERRED.
+
+- Added headless immutable FBD contracts for typed variables, function-block instances, directed typed connections, pages and documents in `core/control/fbd.py`.
+- Added uniqueness, identifier, finite-coordinate, page-local connection-reference and declared-variable-reference validation, plus contract-level dictionary serialization.
+- Exported FBD contracts through `core.control`. FBD remains a distinct authoring representation and does not reuse Ladder rung membership.
+- No Application command/read-model integration, ControlConfiguration persistence integration, function-block port-definition/type-compatibility catalog, FBD UI, or runtime binding is claimed.
+
+**Source:** `core/control/fbd.py`; `core/control/__init__.py`.
+
+**Supplementary audit:** `audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md`.
+
+**Implementation commits:** `875a74ff1082b262ce010dd603f8734cc4da95bf`; `06d0c9934e83fdfba436992c07153cd04ba7cec6`; `8630c214997f1afcd0386414fcffb067e36b504a`; `23a1fb4b362cd142f97cd2fc01bb38cade6a62e7`; `ea2dd7e8f2d716811ce1168ac25e7764fd6c7308`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
