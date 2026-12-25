@@ -386,7 +386,7 @@ The earlier PR #2044 ownership checkpoint is superseded by the source integratio
 | Function-block port discovery through Application | Integrated by #2048 |
 | Separate project-persisted layout and read projection | Integrated by #2049; legacy `FBDNode.x/y` compatibility remains |
 | Layout edit authority | IMPLEMENTED — Application-owned undoable position command; FBD add/move use project layout coordinates; node/page removal reconciles layout in the same transaction. Core x/y remains legacy compatibility only. |
-| RETAIN lifecycle and expression-level variable resolution | PARTIAL — in-memory scan-to-scan value retention, type validation, restore API and activation rollback are source-implemented; durable project persistence and expression resolution remain open |
+| RETAIN lifecycle and expression-level variable resolution | PARTIAL — typed project-package snapshot, provenance validation and post-activation restore are source-implemented for explicitly bound FBD variables; save/reopen acceptance, function-block instance-memory semantics and expression resolution remain open |
 | Schema/definition migration, concurrent-editor conflict semantics, save/reopen and full engineer journeys | OPEN — acceptance deferred |
 | 57-image rendered comparison | OPEN — family/ordinal inventory is not visual acceptance |
 
@@ -421,3 +421,13 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
 
 **Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## SH-11 — FBD RETAIN project-package persistence (2026-12-25; source-only)
+
+- Root PR #2056 is merged into #2022; FBD canvas drag source contribution is integrated. GUI drag feel, hit testing, connection redraw and rejection rollback remain unverified.
+- The FBD runtime resolves un-driven variable values by explicit scan input → current retained value → authored initial value. The root #2022 baseline already contains this scan-to-scan implementation; this contribution does not duplicate it.
+- New Application contract ControlRuntimeStateSnapshot persists only explicitly RETAIN-bound FBD variable values. Its provenance includes project ID, source activation generation, FBD document ID and canonical Control configuration digest. Package load/save rejects foreign-project, stale-configuration, wrong-document, non-RETAIN, constant, unbound or IEC-type-invalid values.
+- The optional control_runtime_state member is backward-compatible for existing schema-12 packages. Activation restores values only after the candidate Control runtime is configured; failed activation restores the prior runtime and its previous in-memory RETAIN values. Clone/fork deliberately drops the snapshot.
+- Save capture uses one Application execution-lock interval for the complete Control configuration/mapping/layout/runtime snapshot. The existing project-lifecycle post-write snapshot comparison prevents a concurrently changed Control runtime snapshot from being accepted as the saved baseline.
+
+**Still open:** actual save/close/reopen and interrupted-save acceptance; full IEC function-block instance-memory RETAIN semantics; expression-level variable resolution; concurrent-editor conflict semantics; 57-image rendered comparison and authorized GUI acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
