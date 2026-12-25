@@ -1854,7 +1854,7 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 ## 2026-12-25 — SH-11 Control Function Block Diagram authoring
 
 - [ ] Complete the FBD engineer journey and ergonomic authoring acceptance. **PARTIAL — SOURCE:** project-owned FBD document/page/node/typed-connection/IEC-variable contracts, reversible Application commands, canonical Control service/read models, compilation into the existing LogicEngine, variable input/output bindings, stale-definition diagnostics and a dedicated FBD tab alongside Ladder are present.
-- [ ] Complete remaining FBD authoring and acceptance gaps: drag/drop/direct canvas editing and ergonomic routing; broader IEC port type support beyond the existing BOOL/DINT/REAL Control component signals; durable RETAIN project-package persistence, provenance, load validation and activation restore (in-memory scan-to-scan semantics are source-implemented); save/reopen and undo/redo engineer journeys; diagnostics/navigation and full cross-workbench acceptance.
+- [ ] Complete remaining FBD authoring and acceptance gaps: GUI acceptance of direct canvas editing/ergonomic routing (source contribution integrated); broader IEC port type support beyond the existing BOOL/DINT/REAL Control component signals; full IEC RETAIN/function-block internal-state semantics; expression-level variable resolution; concurrent-editor conflict behavior; save/reopen and undo/redo engineer journeys; diagnostics/navigation and full cross-workbench acceptance.
 - Verification boundary: source-level review/fetch-back only. The initial `_json_scalar` reference, Boolean coercions, permissive numeric/schema conversions and unvalidated runtime variable values were corrected before integration. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 ## 2026-12-25 — CAD-01 optional DWG export foundation
@@ -1912,3 +1912,18 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add production generator, motor and load dispatch, mixed reference cases, archive/provenance and end-to-end transient engineer acceptance.
 
 **Boundary:** this contribution establishes contracts and mixed state/derivative assembly only. It does not implement production heterogeneous electrical network coupling or close Issue #1433. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-25 — SH-11 FBD RETAIN project-package persistence (source-only; acceptance open)
+
+- [x] Add a typed Application-owned Control runtime snapshot containing only FBD RETAIN variable values, source activation generation, project identity, FBD document identity and canonical Control-configuration SHA-256 digest. Runtime engine objects, function-block internals, timers and UI state are excluded.
+- [x] Capture the retained-value map at the project-save boundary under one Application execution-lock interval covering Control configuration, signal mapping, FBD layout and runtime values; the existing lifecycle save revalidation compares the detached snapshot after file I/O and refuses to advance the saved baseline if Control runtime state changed during the write.
+- [x] Require the active ControlEngine configuration payload and activation generation to match the Control service/project snapshot before capturing retained values; stale runtime/configuration pairs fail closed.
+- [x] Persist the optional control_runtime_state project.json member and load it through typed schema validation. Missing member remains backward-compatible for existing schema-12 projects.
+- [x] Validate project identity, exact Control configuration digest, FBD document identity, RETAIN/non-constant/bound-variable membership and each variable's IEC data type before restoring.
+- [x] Restore only after the candidate Control runtime has been configured; preserve the prior in-memory retained-value map during activation rollback.
+- [x] Exclude control_runtime_state from project clone/fork so a new project identity starts from authored initial values.
+- [ ] Complete actual save/close/reopen acceptance, interrupted-save recovery evidence, and project-activation/rollback acceptance.
+- [ ] Define and implement full IEC RETAIN semantics for function-block instance memory and any multi-scan expression/local variable contract; this batch persists only explicitly bound FBD variable values.
+- [ ] Complete expression-level variable resolution, concurrent-editor conflict semantics and the 57-image rendered comparison/GUI acceptance.
+
+**Boundary:** This source tranche implements durable FBD variable-value snapshots only. It does not persist generic LogicEngine state, timer internals, or arbitrary function-block instance memory. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
