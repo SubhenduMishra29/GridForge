@@ -2317,3 +2317,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - This mismatch made the shared workspace preference lifecycle incomplete for Libraries and could raise during preference load/save when activating or leaving that workspace.
 - Added `LIBRARY_WORKSPACE_ID` to the common preference store allow-list and its existing `body` splitter contract. No schema migration, second registry, project package state, Application revision or Core dependency was added.
 - **Status: CORRECTED — source/fetch-back only; tests and interactive acceptance deferred.** The common workspace foundation remains PARTIAL across the wider product.
+
+## 2026-12-25 — GF-MASTER-0155 / SLD and Control functional closure
+
+- Current #1696 source already contains CT series endpoint orientation, transactional insertion compensation and insertion lineage; these are not new gaps requiring duplicate production changes.
+- Core LogicEngine already enforces typed signal compatibility from authoritative Core signal definitions. The current #1978 contribution is test-only.
+- The dedicated Control FBD authoring workbench remains absent; existing Control authoring is ladder/rung-oriented.
+- SLD-14/15 engineer acceptance remains open for full orientation/endpoint matrix, failure injection, repeated insertion, undo/redo, deletion and save/reopen. Instrument solver assembly remains blocked until commissioned equivalents exist.
+- **Status: PARTIAL — source-present foundations with functional/acceptance gaps explicitly retained.**
