@@ -456,3 +456,5 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Expression source values resolve from external inputs, retained runtime values or authored initial values. Each result is checked against its target IEC data type and injected into the canonical LogicEngine input map.
 - Explicit external values cannot override expression-driven targets. Computed expression values are exposed in cycle metadata; retained values continue to commit only after successful Control evaluation.
 - Same-scan expression reads from function-block outputs and full LogicEngine rollback remain explicit gaps. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+- Numeric-to-numeric expression assignment is range-checked against the target variable before the canonical scan; non-numeric coercion is not permitted.
