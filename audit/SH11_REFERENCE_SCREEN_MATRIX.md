@@ -421,3 +421,12 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
 
 **Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD RETAIN project-package persistence (current #2022 selective integration; 2026-12-25)
+
+- Added an optional typed `control_runtime_state` package member tied to project identity, FBD document identity and the canonical Control configuration digest.
+- Runtime capture is serialized with the authored Control configuration, signal mapping and separate FBD layout under one Application execution-lock interval. Load validates provenance and IEC values; activation restores only after the candidate ControlEngine is configured.
+- Clone/fork invalidates source runtime values. The existing activation compensation path preserves and restores the previous project's exact RETAIN map. The ControlEngine read accessor now reconciles the active variable contract before exposing retained values.
+- Actual save/close/reopen, interrupted-save recovery, function-block internal-memory RETAIN, concurrent-editor semantics and rendered 57-image acceptance remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
