@@ -46,7 +46,9 @@ class FBDModelError(ValueError):
 
 
 def _identity(value: Any, field_name: str) -> str:
-    result = str(value).strip()
+    if not isinstance(value, str):
+        raise FBDModelError(f"{field_name} must be a string.")
+    result = value.strip()
     if not result:
         raise FBDModelError(f"{field_name} must be non-empty.")
     return result
@@ -60,6 +62,8 @@ def _identifier(value: Any, field_name: str) -> str:
 
 
 def _finite(value: Any, field_name: str) -> float:
+    if isinstance(value, bool):
+        raise FBDModelError(f"{field_name} must be numeric, not Boolean.")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
@@ -67,6 +71,17 @@ def _finite(value: Any, field_name: str) -> float:
     if not math.isfinite(result):
         raise FBDModelError(f"{field_name} must be finite.")
     return result
+
+
+def _json_scalar(value: Any, field_name: str) -> Any:
+    """Validate and preserve one JSON scalar without coercing its type."""
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise FBDModelError(f"{field_name} must be finite.")
+        return value
+    raise FBDModelError(f"{field_name} must be a JSON scalar.")
 
 
 def _freeze_json(value: Any, field_name: str, active: set[int] | None = None) -> Any:
@@ -146,42 +161,52 @@ class FBDVariable:
         if scope in {"global", "program"} and owner_id is not None:
             raise FBDModelError(f"{scope} scoped variables cannot specify scope_owner_id.")
         object.__setattr__(self, "scope_owner_id", owner_id)
-        initial_value = _json_scalar(self.initial_value, "initial_value")
-        if initial_value is not None:
-            if self.data_type == "BOOL" and not isinstance(initial_value, bool):
-                raise FBDModelError("BOOL variables require a Boolean initial_value.")
-            if self.data_type in _IEC_INTEGER_RANGES:
-                if not isinstance(initial_value, int) or isinstance(initial_value, bool):
-                    raise FBDModelError(f"{self.data_type} variables require an integer initial_value.")
-                lower, upper = _IEC_INTEGER_RANGES[self.data_type]
-                if not lower <= initial_value <= upper:
-                    raise FBDModelError(
-                        f"{self.data_type} initial_value must be between {lower} and {upper}."
-                    )
-            if self.data_type in {"REAL", "LREAL"}:
-                if not isinstance(initial_value, (int, float)) or isinstance(initial_value, bool):
-                    raise FBDModelError(f"{self.data_type} variables require a numeric initial_value.")
-                try:
-                    numeric_value = float(initial_value)
-                except OverflowError as exc:
-                    raise FBDModelError(
-                        f"{self.data_type} initial_value is outside the numeric range."
-                    ) from exc
-                if not math.isfinite(numeric_value):
-                    raise FBDModelError(f"{self.data_type} initial_value must be finite.")
-                if self.data_type == "REAL" and abs(numeric_value) > 3.402823466e38:
-                    raise FBDModelError("REAL initial_value exceeds the IEC single-precision range.")
-            if self.data_type in {"STRING", "WSTRING", "TIME", "DATE", "TOD", "DT"} and not isinstance(initial_value, str):
-                raise FBDModelError(f"{self.data_type} variables require a string initial_value.")
+        initial_value = self.validate_value(self.initial_value, field_name="initial_value")
         object.__setattr__(self, "initial_value", initial_value)
-        object.__setattr__(self, "description", str(self.description))
-        object.__setattr__(self, "unit", str(self.unit).strip() or None if self.unit is not None else None)
-        object.__setattr__(self, "retain", bool(self.retain))
-        object.__setattr__(self, "constant", bool(self.constant))
+        if not isinstance(self.description, str):
+            raise FBDModelError("description must be a string.")
+        if self.unit is not None and not isinstance(self.unit, str):
+            raise FBDModelError("unit must be a string or None.")
+        if not isinstance(self.retain, bool):
+            raise FBDModelError("retain must be a Boolean.")
+        if not isinstance(self.constant, bool):
+            raise FBDModelError("constant must be a Boolean.")
+        object.__setattr__(self, "description", self.description)
+        object.__setattr__(self, "unit", self.unit.strip() or None if self.unit is not None else None)
         frozen_metadata = _freeze_json(self.metadata, "metadata")
         if not isinstance(frozen_metadata, Mapping):
             raise FBDModelError("metadata must be a JSON object.")
         object.__setattr__(self, "metadata", frozen_metadata)
+
+    def validate_value(self, value: Any, *, field_name: str = "value") -> Any:
+        """Validate a runtime or initial value against this variable's IEC type."""
+        result = _json_scalar(value, field_name)
+        if result is None:
+            return None
+        if self.data_type == "BOOL":
+            if not isinstance(result, bool):
+                raise FBDModelError(f"{field_name} for BOOL variable {self.name!r} must be Boolean.")
+        elif self.data_type in _IEC_INTEGER_RANGES:
+            if not isinstance(result, int) or isinstance(result, bool):
+                raise FBDModelError(f"{field_name} for {self.data_type} variable {self.name!r} must be an integer.")
+            lower, upper = _IEC_INTEGER_RANGES[self.data_type]
+            if not lower <= result <= upper:
+                raise FBDModelError(f"{field_name} for {self.data_type} variable {self.name!r} is outside [{lower}, {upper}].")
+        elif self.data_type in {"REAL", "LREAL"}:
+            if not isinstance(result, (int, float)) or isinstance(result, bool):
+                raise FBDModelError(f"{field_name} for {self.data_type} variable {self.name!r} must be numeric.")
+            try:
+                numeric_value = float(result)
+            except OverflowError as exc:
+                raise FBDModelError(f"{field_name} for {self.data_type} variable {self.name!r} is outside the numeric range.") from exc
+            if not math.isfinite(numeric_value):
+                raise FBDModelError(f"{field_name} for {self.data_type} variable {self.name!r} must be finite.")
+            if self.data_type == "REAL" and abs(numeric_value) > 3.402823466e38:
+                raise FBDModelError(f"{field_name} for REAL variable {self.name!r} exceeds the IEC single-precision range.")
+        elif self.data_type in {"STRING", "WSTRING", "TIME", "DATE", "TOD", "DT"}:
+            if not isinstance(result, str):
+                raise FBDModelError(f"{field_name} for {self.data_type} variable {self.name!r} must be a string.")
+        return result
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -265,15 +290,15 @@ class FBDNode:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "FBDNode":
-        return cls(node_id=str(data["node_id"]),
-            function_block_type=str(data["function_block_type"]),
-            instance_name=str(data["instance_name"]), x=data.get("x", 0.0),
+        return cls(node_id=data["node_id"],
+            function_block_type=data["function_block_type"],
+            instance_name=data["instance_name"], x=data.get("x", 0.0),
             y=data.get("y", 0.0), parameters=dict(data.get("parameters") or {}),
             input_bindings=dict(data.get("input_bindings") or {}),
             output_bindings=dict(data.get("output_bindings") or {}),
             input_ports=dict(data.get("input_ports") or {}),
             output_ports=dict(data.get("output_ports") or {}),
-            definition_version=str(data.get("definition_version", "1")))
+            definition_version=data.get("definition_version", "1"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -300,7 +325,7 @@ class FBDConnection:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "FBDConnection":
-        return cls(**{name: str(data[name]) for name in (
+        return cls(**{name: data[name] for name in (
             "source_node_id", "source_port", "target_node_id", "target_port", "data_type"
         )})
 
@@ -318,7 +343,9 @@ class FBDPage:
     def __post_init__(self) -> None:
         object.__setattr__(self, "page_id", _identity(self.page_id, "page_id"))
         object.__setattr__(self, "name", _identity(self.name, "page name"))
-        order = int(self.order)
+        if isinstance(self.order, bool) or not isinstance(self.order, int):
+            raise FBDModelError("page order must be an integer.")
+        order = self.order
         if order < 0:
             raise FBDModelError("page order cannot be negative.")
         object.__setattr__(self, "order", order)
@@ -374,8 +401,8 @@ class FBDPage:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "FBDPage":
-        return cls(page_id=str(data["page_id"]), name=str(data["name"]),
-            order=int(data.get("order", 0)),
+        return cls(page_id=data["page_id"], name=data["name"],
+            order=data.get("order", 0),
             nodes=tuple(FBDNode.from_dict(item) for item in data.get("nodes", ())),
             connections=tuple(FBDConnection.from_dict(item) for item in data.get("connections", ())))
 
@@ -485,7 +512,9 @@ class FBDDocument:
                         raise FBDModelError(
                             f"Local variable {variable.name!r} is bound outside its owner instance."
                         )
-        version = int(self.schema_version)
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int):
+            raise FBDModelError("schema_version must be an integer.")
+        version = self.schema_version
         if version != FBD_DOCUMENT_SCHEMA_VERSION:
             raise FBDModelError(
                 f"Unsupported FBD document schema_version {version}; "
@@ -502,10 +531,10 @@ class FBDDocument:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "FBDDocument":
-        return cls(document_id=str(data["document_id"]), program_id=str(data["program_id"]),
+        return cls(document_id=data["document_id"], program_id=data["program_id"],
             pages=tuple(FBDPage.from_dict(item) for item in data.get("pages", ())),
             variables=tuple(FBDVariable.from_dict(item) for item in data.get("variables", ())),
-            schema_version=int(data.get("schema_version", 1)))
+            schema_version=data.get("schema_version", 1))
 
 
 __all__ = ["FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument", "FBD_EXTERNAL_VARIABLE_INPUTS_KEY"]
