@@ -465,11 +465,28 @@ class ControlConfiguration:
         for connection in self.program.connections():
             if connection.source_component_instance_id != self.program.engine.component_instance_id(connection.source_component) or connection.target_component_instance_id != self.program.engine.component_instance_id(connection.target_component):
                 raise ValueError("Control connection references a stale component incarnation.")
+        all_component_ids = set(component_ids)
+        all_instance_ids = set(instance_ids)
+        graph_program_ids = [item.program_id for item in self.graph_programs]
+        if len(graph_program_ids) != len(set(graph_program_ids)):
+            raise ValueError("Control graph program IDs must be unique.")
         for graph_program in self.graph_programs:
             graph_records = tuple(graph_program.engine.records())
             graph_ids = {record.component_id for record in graph_records}
+            graph_instance_ids = {record.component_instance_id for record in graph_records}
             if len(graph_ids) != len(graph_records):
                 raise ValueError(f"Control graph program {graph_program.program_id!r} contains duplicate component IDs.")
+            duplicate_component_ids = sorted(all_component_ids & graph_ids)
+            if duplicate_component_ids:
+                raise ValueError(
+                    "Control component IDs must be unique across Ladder and FBD programs: "
+                    + ", ".join(duplicate_component_ids)
+                )
+            duplicate_instance_ids = sorted(all_instance_ids & graph_instance_ids)
+            if duplicate_instance_ids or len(graph_instance_ids) != len(graph_records):
+                raise ValueError("Control component incarnation UUIDs must be unique across all programs.")
+            all_component_ids.update(graph_ids)
+            all_instance_ids.update(graph_instance_ids)
             for record in graph_records:
                 capability = control_component_capability(record.component_type)
                 if capability is None or not capability.execution_supported or not capability.persistence_supported:
