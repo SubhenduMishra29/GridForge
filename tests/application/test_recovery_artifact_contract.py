@@ -11,7 +11,7 @@ from core.network.network import Network
 
 
 def _manager_with_artifact(tmp_path):
-    manager = CommandManager(context=None)
+    manager = CommandManager(context=object())
     manager.configure_recovery(
         snapshot_provider=lambda: {
             "schema": "gridforge.application-draft-recovery.v1",
