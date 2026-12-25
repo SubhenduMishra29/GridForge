@@ -22,9 +22,9 @@ This contribution does not duplicate or replace that flow. It hardens the separa
 - The inspector returns a recursively read-only snapshot mapping and does not offer an apply/replay operation.
 - Integrity semantics: the SHA-256 values detect accidental corruption or edits that do not also recompute the checksums. Because the digests are stored in the same artifact, they are not a digital signature or protection against a deliberate editor who can rewrite both payload and digests.
 
-## Source regression coverage
+## Regression coverage deferred
 
-Authored source regressions for v2 artifact persistence and verification, project/document scope retention, snapshot tampering, envelope tampering, v1 legacy classification, and the no-replay boundary. Tests were not executed under the source-only instruction.
+Contributor regression-test sources for v2 artifact persistence and verification, project/document scope retention, snapshot tampering, envelope tampering, v1 legacy classification, and the no-replay boundary were reviewed but not copied under the tests-later instruction. Test authoring and execution are deferred.
 
 ## Acceptance still deferred
 
