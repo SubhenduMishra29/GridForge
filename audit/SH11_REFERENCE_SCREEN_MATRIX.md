@@ -8,24 +8,90 @@
 - Archive entries: 57.
 - Unique image payloads: 54 (SHA-256 deduplication).
 - Duplicate pairs by archive ordinal: 29/30, 35/36, 51/52.
-- Review method: five contact sheets, with all 54 unique images visually inspected at contact-sheet scale.
-- Archive filenames are opaque generated names; ordinal numbers below refer to the archive's stable sorted extraction order for this review, not original `chart-N` names.
-- Contact-sheet scale is sufficient to classify broad screen families, but not to verify small labels, detailed control states, typography, or exact interaction behavior.
+- Review method: three archive-order contact sheets plus individual full-resolution opens for ambiguous references; all 54 unique payloads were visually reviewed for broad family classification.
+- Archive filenames are opaque generated names; ordinal numbers below refer to the 1-based image-file order in the ZIP central directory, excluding the folder entry. Duplicate payload entries retain their own ordinals.
+- Contact-sheet review supports broad screen-family classification. Small labels, detailed control states, typography, and exact interaction behavior still require per-screen full-resolution review.
 
-## Preliminary reference families
+## Corrected reference families and complete archive-ordinal ledger
 
-| Family | Unique image ordinals | Visual evidence represented | GridForge source surface to compare | Current source inventory | Status |
-|---|---|---|---|---|---|
-| Electrical SLD / network modelling | 4, 6, 8, 13, 26, 46 | Single-line/network diagrams, electrical topology canvases, equipment/property sidebars, project tree and symbol/library areas | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
-| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 28, 35, 36, 38, 41, 42, 47, 50, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
-| Control / ladder / function-block logic | 1, 11, 14, 44, 49, 57 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
-| Studies / transient / analytical plots | 7, 20, 23, 27, 31, 43, 45, 51, 52 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
-| Project, library, result tables and reports | 10, 21, 25, 30, 33, 36, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
+The following ledger supersedes the earlier preliminary family table and any inconsistent ordinal examples in older notes. It classifies all 57 image entries in ZIP image-file order, including the three exact duplicate pairs. Hybrid references retain separate discipline ownership; an embedded one-line or protection plot does not make the entire screenshot a single-discipline workspace.
+
+| Ordinal | Visual content | Reference family / owner | GridForge comparison surface and boundary |
+|---:|---|---|---|
+| 1 | PLC ladder program with contact/coil palette, rung canvas and program navigation | Control / Ladder | `ui/control/control_workspace.py`, `ui/canvas/control_canvas.py`, `ui/control/ladder/ladder_projection.py`; direct ladder reference |
+| 2 | Electrical wiring/terminal schematic CAD editor | Specialist electrical wiring CAD | No direct GridForge Control/Ladder equivalence established; do not classify as ladder authoring |
+| 3 | Protection/transmission evaluation matrix over an SLD with adjacent characteristic plots | Protection + SLD hybrid | Protection evaluation/TCC panels own relay evidence; SLD canvas owns the network drawing |
+| 4 | Electrical one-line drawing with project/navigation pane and analytical inset | SLD + analytical-results hybrid | SLD canvas/Explorer plus separately owned study/result surface |
+| 5 | Feeder/relay one-line with time-current coordination curves and callouts | Protection + SLD hybrid | Protection TCC/coordination panels; SLD owns the feeder drawing |
+| 6 | Dense multi-section network topology with buses, sources and equipment labels | SLD / network modelling | SLD canvas, Project Explorer and Properties Inspector |
+| 7 | Transient-stability configuration, signal/event table and phasor plot | Studies / transient stability | Study Case authoring and transient result surfaces |
+| 8 | Network one-line with dense toolbar and symbol rails | SLD / network modelling | ToolShelf, SLD canvas and contextual toolbar |
+| 9 | Electrical installation design with schedules and cable/protection intersection graph | Specialist electrical installation design | Not a Study report or Protection workspace; no direct GridForge equivalent inferred |
+| 10 | ETAP Merge & Sync Wizard with element-by-element Add/Modify/Delete reconciliation | Project data reconciliation / administration | Project import/merge lifecycle surface; not the Study catalogue |
+| 11 | Logic Designer canvas with function blocks, signal lines and editing toolbar | Control / function-block logic | Control workspace and logic authoring; current LadderView does not establish full FBD parity |
+| 12 | Motor protection evaluation table beside a time-current curve | Protection / motor evaluation | Protection workspace and engineering evaluation/TCC panels |
+| 13 | Grid-based network schematic with measurement callouts and top command ribbon | SLD / network modelling | SLD projection, engineering annotations and Inspector |
+| 14 | PLC programming environment with variables table, code/function-block editor and component catalogue | Control / PLC programming | Control workspace, Inspector and palette; variables/code-pane parity remains open |
+| 15 | Protection Logic editor with function list, logic statements, edit pane and element lookup | Protection / logic authoring | Protection Logic authoring surface; not Control Ladder or SLD |
+| 16 | Transformer protection evaluation table and transformer relay coordination plot | Protection / transformer evaluation | Protection evaluation and TCC/coordination panels |
+| 17 | Feeder relay coordination curves, device manager and settings table over a one-line | Protection + SLD hybrid | Protection coordination/Inspector owns settings and curves; SLD owns the one-line |
+| 18 | Dark electrical one-line editor with symbol/tool rails | SLD / network modelling | SLD canvas, ToolShelf and contextual toolbar |
+| 19 | Breaker properties dialog on a one-line, including ANSI protection settings | Protection + SLD hybrid | Protection function/equipment properties with SLD context; not a 3D panel-design screen |
+| 20 | Short-circuit diagram with remote voltage/current annotations and a fault-bus marker | Studies / short-circuit analysis | Short-Circuit study authoring/results; underlying network drawing remains SLD-owned |
+| 21 | NetPM Projects administration with project identity, path, lifecycle status and archive/activate/deactivate actions | Project administration / lifecycle | Project management surface; do not map project lifecycle actions to Study execution archive controls |
+| 22 | CYME transmission network workspace with transient-stability control-block and time-response windows | Studies / transient stability | Study authoring/results and transient result view; network drawing remains SLD-owned |
+| 23 | Transient-stability network view with generator power and impedance plots | Studies + SLD hybrid | Study-owned plots and result identity; SLD owns the network projection |
+| 24 | 3D electrical cabinet/panel design with embedded electrical drawings and equipment panes | Specialist 3D panel design + embedded SLD content | No direct 3D cabinet workbench evidenced in the inspected GridForge SLD source |
+| 25 | EcoStruxure Power Design one-line, breaker properties and time-current coordination curves | Protection + SLD hybrid | Protection configuration/TCC panels and SLD canvas; not a generic project Inspector reference |
+| 26 | Annotated electrical network one-line with operating values and highlighted region, without application shell | Electrical network content / SLD semantics | SLD semantic projection only; no UI-shell comparison can be inferred |
+| 27 | Multi-panel study analysis: PV curve, transient responses, voltage-stability scatter and network overview | Studies / analytical dashboard | Study result panels and transient/voltage-stability projections; not a Protection coordination view |
+| 28 | Dark one-line beside relay settings/device table | Protection + SLD hybrid | Protection settings/Inspector and SLD canvas |
+| 29 | ETAP TCC plot beside a network one-line | Protection + SLD hybrid | Protection TCC/coordination and SLD canvas |
+| 30 | Exact duplicate of ordinal 29 | Duplicate of Protection + SLD reference | Excluded from unique-reference coverage; retain archive ordinal for traceability |
+| 31 | Transient-stability result analysis with signal table and polar plot | Studies / transient result inspection | `ui/panels/transient_result_view.py` and transient result projections |
+| 32 | Electrical one-line editor combined with 3D cabinet/panel view | SLD + specialist 3D panel design | SLD drawing is contextual; no direct GridForge 3D cabinet parity inferred |
+| 33 | Ladder diagram with project navigation and rung editor | Control / Ladder | ControlWorkspace, ControlCanvas and LadderProjection |
+| 34 | Single feeder/equipment diagram with right-side engineering property grid | SLD + Properties Inspector | SLD canvas and `PropertiesPanelWidget`; strong Inspector reference candidate |
+| 35 | Trimble protection interface with relay settings and time-current curves | Protection / coordination | Protection Inspector and TCC/coordination panels |
+| 36 | Exact duplicate of ordinal 35 | Duplicate of Protection reference | Excluded from unique-reference coverage; retain archive ordinal for traceability |
+| 37 | Dark AutoCAD Electrical schematic editor | Specialist electrical wiring CAD | Not direct evidence of GridForge SLD or Control Ladder parity |
+| 38 | SEL Grid Configurator Protection Logic editor with expression pane and element lookup | Protection / logic authoring | Protection Logic surface; not SLD or Control Ladder |
+| 39 | User Manager with role/permission matrix and account actions | Project administration / access management | User/role administration surface; not SLD or Study execution catalogue |
+| 40 | 3D electrical cabinet/panel environment with embedded drawings and device catalogue | Specialist 3D panel design + embedded SLD content | No direct 3D cabinet workbench evidenced by inspected GridForge source |
+| 41 | Power-system one-line with protection evaluation/results table | Protection + SLD hybrid | Protection evaluation and SLD network projection |
+| 42 | Feeder one-line with relay/protection annotations and coordination assistant | Protection + SLD hybrid | Protection coordination/TCC and SLD canvas |
+| 43 | Multi-device time-current coordination plot | Protection / coordination | Protection TCC/coordination panel |
+| 44 | PLC function-block diagram with project tree and connected logic blocks | Control / function-block logic | Control workspace and logic authoring; dedicated FBD editor parity remains unproven |
+| 45 | Transient-stability time-step results with selectable variables and generator-speed trace | Studies / transient time-series | `ui/panels/transient_result_view.py`; variable-axis/plot configuration parity remains open |
+| 46 | Single equipment/feeder diagram with right-side property grid | SLD + Properties Inspector | SLD canvas and PropertiesPanelWidget |
+| 47 | EasyPower TCC plot with feeder one-line and relay curves | Protection + SLD hybrid | Protection TCC/coordination and SLD canvas |
+| 48 | Feeder one-line, TCC view and sequence-of-operation event report | Protection + SLD hybrid | Protection coordination/evidence; SLD owns the network drawing |
+| 49 | PLC function-block programming canvas with block catalogue, signal connections and I/O endpoints | Control / function-block logic | Control workspace and logic authoring; FBD catalogue/editor parity remains open |
+| 50 | Electrical control/wiring schematic with contact/coil symbols and symbol/folder panes | Specialist electrical wiring CAD | Not a Protection TCC plot and not direct evidence of GridForge Ladder parity |
+| 51 | Main-bus short-circuit device-duty diagram with protection-device annotations | Studies / short-circuit analysis | Short-Circuit result/evidence surface; network diagram remains SLD-owned |
+| 52 | Exact duplicate of ordinal 51 | Duplicate of Studies / short-circuit reference | Excluded from unique-reference coverage; retain archive ordinal for traceability |
+| 53 | Compact SLD/network editor with right-side equipment property grid | SLD + Properties Inspector | SLD canvas and PropertiesPanelWidget; compact layout is a reference, not proof of responsive parity |
+| 54 | PLC/automation function-block logic diagram | Control / function-block logic | Control workspace and logic authoring; grouped automation/HMI parity remains open |
+| 55 | Compact SLD/network editor with right-side equipment property grid | SLD + Properties Inspector | SLD canvas and PropertiesPanelWidget; compare only after rendered GUI capture |
+| 56 | IEC 909 Short Circuit Report with faulted-bus duty and branch-contribution tables | Reports / Short-Circuit report artifact | `ReportsWorkspaceView` and Application-published Short-Circuit report document/export projection |
+| 57 | Automation function-block diagram with solution explorer, grouped fault logic, signal links and HMI/project navigation | Control / automation logic | Control workspace/read models/Inspector; grouped logic and HMI navigation parity remains open |
+
+### Family ownership summary
+
+- **SLD / network modelling:** 4, 6, 8, 13, 18, 19, 26, 32, 34, 40, 41, 46, 48, 53, 55 (several are hybrids or content-only references).
+- **Protection / relay configuration / TCC / coordination:** 3, 5, 12, 15, 16, 17, 19, 25, 28, 29/30, 35/36, 38, 41, 42, 43, 47, 48.
+- **Control / ladder / function-block automation:** 1, 11, 14, 33, 44, 49, 54, 57.
+- **Studies / transient / short-circuit analysis:** 7, 20, 22, 23, 27, 31, 45, 51/52.
+- **Project administration / data reconciliation:** 10, 21, 39.
+- **Reports:** 56.
+- **Specialist electrical installation/wiring CAD and 3D panel design:** 2, 9, 24, 32, 37, 40, 50.
+
+These groups intentionally overlap for hybrid references. The ledger classifies source material; it does not assert GridForge feature parity.
 
 
 ## SLD family — individual reference-to-surface mapping (source inventory, 2026-12-24)
 
-The earlier family assignment was too broad. The following 10 archive ordinals were individually reopened at full resolution. Only ordinals 4, 6, 8, 13 and 46 are direct SLD application-screen candidates; 26 is an electrical network diagram without an application shell, 24 is a 3D cabinet/panel design with embedded electrical drawings, and 38/44/49 belong to specialist Protection/Control logic editors. Ordinals are the stable sorted extraction order documented above, not chart-N filenames.
+The earlier family assignment was too broad. The following 10 archive ordinals were individually reopened at full resolution. Only ordinals 4, 6, 8, 13 and 46 are direct SLD application-screen candidates; 26 is an electrical network diagram without an application shell, 24 is a 3D cabinet/panel design with embedded electrical drawings, and 38/44/49 belong to specialist Protection/Control logic editors. Ordinals are the ZIP central-directory image-file order documented above, excluding the folder entry.
 
 | Ordinal | Observed reference content | GridForge surface to compare | Source evidence / current observation | Disposition |
 |---:|---|---|---|---|
@@ -40,12 +106,20 @@ The earlier family assignment was too broad. The following 10 archive ordinals w
 | 46 | Single equipment/feeder diagram with a right-side engineering property grid | SLD canvas + Properties Inspector | PropertiesPanelWidget provides scrollable engineering parameters and specialized editors | STRONG INSPECTOR MATCH CANDIDATE |
 | 49 | PLC/function-block programming canvas with block catalogue, signal connections and I/O endpoints | Control/automation logic editor and function catalogue | Control logic authoring surface, not Project/Equipment Explorer + SLD | RECLASSIFIED TO CONTROL LOGIC; NOT SLD |
 
-### Explicit exclusions and reassignment from the former SLD family row
+### Ordinal corrections and explicit exclusions
 
-- 2 and 18 are ladder/logic authoring screens; 32 is a function-block/logic screen; 35 is a control/logic canvas; 44 and 49 are PLC/function-block logic editors. These belong to Control, not SLD. Ordinal 52 duplicates ordinal 51 by the archive SHA-256 inventory and is counted only once.
-- 22 is user/role administration; 31 is a merge-elements/catalogue administration dialog; 29 is a short-circuit report; 40 is an analytical dashboard; 50 is a protection coordination/TCC comparison. These are not SLD editor references. Ordinal 38 is a Protection Logic editor, not a multi-window SLD; ordinal 24 is a 3D cabinet/panel design with embedded drawings, not a compact/mobile SLD screen.
-- 24 and 39 are 3D electrical cabinet/panel-wiring environments. They are related electrical design, but are not treated as direct SLD editor references.
-- 19 is a mixed 3D/electrical drawing and protection-plot workspace; retain as a hybrid electrical/protection reference, not a direct SLD screen.
+The following ordinal corrections supersede stale examples in earlier matrix notes; all ordinals use ZIP image-file order with the folder entry excluded:
+
+- 10 is the ETAP Merge & Sync Wizard; 31 is transient-stability result inspection. Do not swap project merge administration with Study results.
+- 27 is the multi-panel analytical dashboard; 40 is a 3D cabinet/panel-design environment.
+- 39 is User Manager / role administration; it is not a 3D cabinet workspace.
+- 56 is the IEC 909 Short Circuit Report artifact; 29/30 are the exact duplicate ETAP TCC + one-line reference.
+- 19 is a breaker-properties view over an SLD with ANSI protection settings; it is a Protection + SLD hybrid, not a 3D panel workspace.
+- 50 is an electrical control/wiring schematic with contact/coil symbols; it is not a TCC comparison.
+- 24, 32 and 40 are the 3D cabinet/panel-design references; embedded one-lines remain contextual SLD content.
+- Exact duplicate pairs are 29/30, 35/36 and 51/52. Each pair contributes one unique visual reference, while both archive ordinals remain in this ledger.
+- 2 and 37 are specialist electrical wiring CAD; 9 is electrical installation design. These are not direct evidence of GridForge Control/Ladder or SLD feature parity.
+- 15 and 38 are Protection Logic editors; 11, 14, 33, 44, 49, 54 and 57 are Control/PLC/automation logic references. Function-block and HMI parity must remain explicit gaps unless supported by GridForge source.
 
 ### Source-level surface findings (not yet GUI discrepancies)
 
