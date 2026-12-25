@@ -11,7 +11,7 @@
 **Baseline date:** 2026-12-25  
 **Authoritative implementation branch:** balance/engineering-workbench-continuation-2026-12-25  
 **Integrated foundation:** https://github.com/SubhenduMishra29/GridForge/pull/2021 (merged)  
-**Balance continuation:** balance/engineering-workbench-continuation-2026-12-25 (follow-up PR being prepared)  
+**Balance continuation:** https://github.com/SubhenduMishra29/GridForge/pull/2022 (Draft)  
 **Target:** main
 
 Purpose: master backlog for tranche-based completion of the agreed commercial engineering workbench. This register is the control list. Tasks may be marked complete only with source evidence and required acceptance evidence. Do not silently drop, merge away, or infer completion of an item.
@@ -1737,3 +1737,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Balance work continues from `balance/engineering-workbench-continuation-2026-12-25`, based on the merged mainline. The remaining backlog is not declared complete; source-only work continues and runtime/GUI/test acceptance remains deferred.
 - Integration evidence: PR #2021; merge commit `e0c8456168ec28600606a7d069251be73bd42b10`; staging snapshot `d954632e31ece704f3d04cbd71d5579caef31f3b`.
 - Verification boundary: Git tree reconciliation and source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-25 — Balance continuation PR opened
+
+- Follow-up balance PR: https://github.com/SubhenduMishra29/GridForge/pull/2022 (Draft; base `main`, branch `balance/engineering-workbench-continuation-2026-12-25`).
+- The PR carries forward the open work without treating source presence as acceptance. Priority remains common workbench interaction/ergonomics, SLD and Control gaps, Protection/IEC 61850, Studies/transient/Reports, Electrical CAD, Panel Design, Administration, then cross-workbench engineer journeys.
+- This opening commit synchronizes migration records only; production implementation is to be advanced in bounded commits on this same PR. The backlog tasks remain open unless separately supported by source and acceptance evidence.
