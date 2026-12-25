@@ -284,23 +284,42 @@ class ControlConfiguration:
         self.project_id = project_id
         if type(self.schema_version) is not int or self.schema_version not in (2, 3):
             raise ValueError("Control configuration schema_version must be 2 or 3.")
+        self.graph_programs = tuple(self.graph_programs)
         if self.schema_version == 2 and self.graph_programs:
             raise ValueError("Control graph programs require schema_version 3.")
+        if any(not isinstance(item, ControlGraphProgram) for item in self.graph_programs):
+            raise TypeError("graph_programs must contain ControlGraphProgram instances.")
+        if len({item.program_id for item in self.graph_programs}) != len(self.graph_programs):
+            raise ValueError("Control graph program IDs must be unique.")
         normalized_bindings = []
         for binding in self.action_bindings:
             if binding.source_component_instance_id is None:
-                binding = replace(binding, source_component_instance_id=self.program.engine.component_instance_id(binding.source_component))
+                source_engine = self._engine_for_component(binding.source_component)
+                binding = replace(
+                    binding,
+                    source_component_instance_id=source_engine.component_instance_id(binding.source_component),
+                )
             normalized_bindings.append(binding)
         self.action_bindings = tuple(normalized_bindings)
         self.interlocks = tuple(self.interlocks)
         self.dynamic_control_associations = tuple(self.dynamic_control_associations)
         self.feedback_bindings = tuple(self.feedback_bindings)
-        self.graph_programs = tuple(self.graph_programs)
-        if any(not isinstance(item, ControlGraphProgram) for item in self.graph_programs):
-            raise TypeError("graph_programs must contain ControlGraphProgram instances.")
-        if len({item.program_id for item in self.graph_programs}) != len(self.graph_programs):
-            raise ValueError("Control graph program IDs must be unique.")
         self.validate()
+
+    def _engine_for_component(self, component_id: str):
+        """Resolve a globally unique Control component ID to its owning engine."""
+        identity = str(component_id).strip()
+        engines = (self.program.engine, *(item.engine for item in self.graph_programs))
+        matches = [
+            engine for engine in engines
+            if any(record.component_id == identity for record in engine.records())
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"Control component {identity!r} resolves to {len(matches)} program engines; "
+                "component IDs must be globally unique."
+            )
+        return matches[0]
 
     @classmethod
     def empty(cls, project_id: str) -> "ControlConfiguration":
@@ -346,8 +365,6 @@ class ControlConfiguration:
         for dependency in program_data["dependencies"]:
             dependency["source_component_instance_id"] = incarnation_map[str(dependency["source_component_instance_id"])]
             dependency["target_component_instance_id"] = incarnation_map[str(dependency["target_component_instance_id"])]
-        for binding in payload["action_bindings"]:
-            binding["source_component_instance_id"] = incarnation_map[str(binding["source_component_instance_id"])]
         for graph_data in payload.get("graph_programs", ()):
             graph_components = tuple(graph_data.get("components", ()))
             graph_incarnation_map = {
@@ -375,6 +392,11 @@ class ControlConfiguration:
                 dependency["target_component_instance_id"] = graph_incarnation_map[
                     str(dependency["target_component_instance_id"])
                 ]
+            incarnation_map.update(graph_incarnation_map)
+        for binding in payload["action_bindings"]:
+            binding["source_component_instance_id"] = incarnation_map[
+                str(binding["source_component_instance_id"])
+            ]
         for interlock in payload["interlocks"]:
             metadata = dict(interlock.get("metadata") or {})
             source_component_id = metadata.get("source_component_id")
@@ -444,19 +466,6 @@ class ControlConfiguration:
                     raise ValueError(
                         f"Interlock {interlock.interlock_id!r} references a stale source component incarnation."
                     )
-        for binding in self.action_bindings:
-            if binding.source_component not in component_ids:
-                raise ValueError(f"Action binding {binding.control_id!r} references a missing source component.")
-            source_component = self.program.engine.get(binding.source_component)
-            if binding.source_output not in set(source_component.output_names):
-                raise ValueError(
-                    f"Action binding {binding.control_id!r} references missing output "
-                    f"{binding.source_component}.{binding.source_output}."
-                )
-            if binding.source_component_instance_id != self.program.engine.component_instance_id(binding.source_component):
-                raise ValueError(f"Action binding {binding.control_id!r} references a stale component incarnation.")
-            if binding.interlock_id is not None and binding.interlock_id not in interlock_ids:
-                raise ValueError(f"Action binding {binding.control_id!r} references missing interlock {binding.interlock_id!r}.")
         for dependency in self.program.engine.explicit_dependencies():
             if dependency.source_component not in component_ids or dependency.target_component not in component_ids:
                 raise ValueError("Control dependency references a missing component.")
@@ -515,6 +524,18 @@ class ControlConfiguration:
                     or dependency.target_component_instance_id != graph_program.engine.component_instance_id(dependency.target_component)
                 ):
                     raise ValueError("Control graph dependency references a stale component incarnation.")
+        for binding in self.action_bindings:
+            source_engine = self._engine_for_component(binding.source_component)
+            source_component = source_engine.get(binding.source_component)
+            if binding.source_output not in set(source_component.output_names):
+                raise ValueError(
+                    f"Action binding {binding.control_id!r} references missing output "
+                    f"{binding.source_component}.{binding.source_output}."
+                )
+            if binding.source_component_instance_id != source_engine.component_instance_id(binding.source_component):
+                raise ValueError(f"Action binding {binding.control_id!r} references a stale component incarnation.")
+            if binding.interlock_id is not None and binding.interlock_id not in interlock_ids:
+                raise ValueError(f"Action binding {binding.control_id!r} references missing interlock {binding.interlock_id!r}.")
         for rung in self.program.rungs():
             for element in rung.elements:
                 if element.component_id not in component_ids:
@@ -579,17 +600,46 @@ class ControlConfiguration:
                 dependency_data["source_component_instance_id"] = program.engine.component_instance_id(dependency_data["source_component"])
                 dependency_data["target_component_instance_id"] = program.engine.component_instance_id(dependency_data["target_component"])
             program.engine.add_dependency(**dependency_data)
-        binding_data = tuple(data.get("action_bindings", ()))
-        if schema_version in (2, 3) and any(not item.get("source_component_instance_id") for item in binding_data):
-            raise ValueError("Schema v2 Control action binding is missing source component incarnation identity.")
-        bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id"), source_component_instance_id=(program.engine.component_instance_id(str(item["source_component"])) if schema_version == 1 else item.get("source_component_instance_id"))) for item in binding_data)
-        interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
-        associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
-        feedback_bindings = tuple(ControlFeedbackBinding.from_dict(item) for item in data.get("feedback_bindings", ()))
         graph_programs = tuple(
             _graph_program_from_dict(item)
             for item in data.get("graph_programs", ())
         ) if schema_version == 3 else ()
+        binding_data = tuple(data.get("action_bindings", ()))
+        if schema_version in (2, 3) and any(not item.get("source_component_instance_id") for item in binding_data):
+            raise ValueError("Schema v2 Control action binding is missing source component incarnation identity.")
+        available_engines = (program.engine, *(item.engine for item in graph_programs))
+        bindings_list = []
+        for item in binding_data:
+            source_component_id = str(item["source_component"])
+            source_engine_matches = [
+                engine for engine in available_engines
+                if any(record.component_id == source_component_id for record in engine.records())
+            ]
+            if len(source_engine_matches) != 1:
+                raise ValueError(
+                    f"Action binding {item['control_id']!r} source component "
+                    f"{source_component_id!r} does not resolve to exactly one Control program."
+                )
+            source_engine = source_engine_matches[0]
+            source_instance_id = (
+                source_engine.component_instance_id(source_component_id)
+                if schema_version == 1 else item.get("source_component_instance_id")
+            )
+            bindings_list.append(ControlActionBinding(
+                control_id=str(item["control_id"]),
+                source_component=source_component_id,
+                source_output=str(item["source_output"]),
+                target_equipment_id=str(item["target_equipment_id"]),
+                action_type=ControlActionType(item["action_type"]),
+                reason=str(item.get("reason", "Control action")),
+                target_equipment_type=str(item.get("target_equipment_type", "breaker")),
+                interlock_id=item.get("interlock_id"),
+                source_component_instance_id=source_instance_id,
+            ))
+        bindings = tuple(bindings_list)
+        interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
+        associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
+        feedback_bindings = tuple(ControlFeedbackBinding.from_dict(item) for item in data.get("feedback_bindings", ()))
         return cls(
             project_id=project_id,
             program=program,
