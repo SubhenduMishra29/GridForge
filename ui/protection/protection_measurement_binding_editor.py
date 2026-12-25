@@ -438,7 +438,24 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         if index < 0:
             return False
         self._element.setCurrentIndex(index)
-        return str(self._element.currentData() or "") == normalized
+        if str(self._element.currentData() or "") != normalized:
+            return False
+        # Prefer an already-persisted binding for this exact function so the
+        # engineer lands on evidence, not merely on the function filter.
+        for row in range(self._existing_bindings.count()):
+            item = self._existing_bindings.item(row)
+            binding_id = str(item.data(Qt.ItemDataRole.UserRole) or "")
+            binding = self._persisted_bindings.get(binding_id)
+            if binding is not None and str(binding.protection_element_id) == normalized:
+                self._existing_bindings.setCurrentRow(row)
+                return True
+        self._existing_bindings.setCurrentRow(-1)
+        self._commissioning_evidence.setText(
+            "No persisted measurement binding exists for this Protection function yet. "
+            "Configured RelayInputs are shown above; create an explicit CT/PT/CVT binding "
+            "before commissioning evidence can be recorded."
+        )
+        return True
 
     def _bus_attachment_count(self, bus_id: str) -> int:
         """Read the active SLD Bus presentation's configured attachment count."""
