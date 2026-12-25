@@ -11,6 +11,7 @@ from .context import ControlExecutionContext
 from .decision import ControlActionType, ControlDecision
 from .interlock import ControlInterlock
 from .logic.engine import LogicEngine, LogicEngineResult
+from .fbd import FBD_EXTERNAL_VARIABLE_INPUTS_KEY
 
 
 _ACTION_PRIORITY = {ControlActionType.TRIP:900, ControlActionType.BLOW:850, ControlActionType.OPEN:800, ControlActionType.STOP:700, ControlActionType.CLOSE:600, ControlActionType.START:550, ControlActionType.TAKE_OUT_OF_SERVICE:500, ControlActionType.RESET:400, ControlActionType.PUT_IN_SERVICE:300}
@@ -191,7 +192,25 @@ class ControlEngine:
                 raise ValueError("simulation_time or context is required.")
             context = ControlExecutionContext(simulation_time=simulation_time, external_inputs=external_inputs or {})
 
-        logic_result = self._logic_engine.evaluate(time=context.simulation_time, external_inputs=context.external_inputs)
+        supplied_inputs = dict(context.external_inputs)
+        supplied_fbd_variables = supplied_inputs.pop(FBD_EXTERNAL_VARIABLE_INPUTS_KEY, {})
+        if not isinstance(supplied_fbd_variables, Mapping):
+            raise TypeError("FBD variable inputs must be a mapping of variable_id to value.")
+        fbd_inputs = self._configuration.fbd_external_inputs(supplied_fbd_variables)
+        for component_id, values in fbd_inputs.items():
+            target = supplied_inputs.setdefault(component_id, {})
+            conflicts = set(target) & set(values)
+            if conflicts:
+                raise ValueError(
+                    "FBD variable binding conflicts with explicitly supplied component input(s): "
+                    + ", ".join(sorted(conflicts)) + "."
+                )
+            target.update(values)
+        logic_result = self._logic_engine.evaluate(
+            time=context.simulation_time, external_inputs=supplied_inputs
+        )
+        result_metadata = dict(context.metadata)
+        result_metadata["fbd_variable_outputs"] = self._configuration.fbd_variable_outputs(logic_result)
         candidates: list[ControlDecision] = []
         blocked: list[ControlDecision] = []
         diagnostics: list[str] = []
@@ -252,7 +271,7 @@ class ControlEngine:
             blocked_actions=tuple(blocked),
             diagnostics=tuple(diagnostics),
             logic_result=logic_result,
-            metadata=context.metadata,
+            metadata=result_metadata,
         )
 
 
