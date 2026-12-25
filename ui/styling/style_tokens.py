@@ -112,6 +112,10 @@ class StyleTokens:
     control_inspector_min_width_px: int = 280
     control_inspector_max_width_px: int = 420
     control_canvas_min_width_px: int = 500
+    control_cycle_time_input_max_width_px: int = 120
+    control_cycle_period_input_max_width_px: int = 100
+    control_execution_report_max_height_px: int = 190
+    control_diagnostic_list_max_height_px: int = 110
     protection_canvas_min_height_px: int = 360
     protection_tcc_chart_min_height_px: int = 260
     protection_coordination_plot_min_height_px: int = 280
