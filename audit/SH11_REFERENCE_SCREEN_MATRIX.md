@@ -8,6 +8,15 @@
 - Archive entries: 57.
 - Unique image payloads: 54 (SHA-256 deduplication).
 - Duplicate pairs by archive ordinal: 29/30, 35/36, 51/52.
+- Canonical unique ordinals use the first occurrence in each exact-duplicate pair: 29, 35 and 51. Alias ordinals 30, 36 and 52 are retained only as archive traceability references and are not counted as additional screens.
+
+### Exact-duplicate alias disposition
+
+| Canonical image | Duplicate archive ordinal | Unique family assignment | Treatment |
+|---:|---:|---|---|
+| 29 | 30 | Project / reports (short-circuit report) | 30 is an alias of 29; do not classify it independently as a library/catalogue screen. |
+| 35 | 36 | Control / ladder / logic | 35 is the Control/logic canvas; 36 is the same payload and must not also inflate Protection or Project/Library counts. |
+| 51 | 52 | Studies / transient / analytical plots | 52 is an alias of 51; count one study-results reference. |
 - Review method: five contact sheets, with all 54 unique images visually inspected at contact-sheet scale.
 - Archive filenames are opaque generated names; ordinal numbers below refer to the archive's stable sorted extraction order for this review, not original `chart-N` names.
 - Contact-sheet scale is sufficient to classify broad screen families, but not to verify small labels, detailed control states, typography, or exact interaction behavior.
@@ -17,10 +26,10 @@
 | Family | Unique image ordinals | Visual evidence represented | GridForge source surface to compare | Current source inventory | Status |
 |---|---|---|---|---|---|
 | Electrical SLD / network modelling | 4, 6, 8, 13, 26, 46 | Single-line/network diagrams, electrical topology canvases, equipment/property sidebars, project tree and symbol/library areas | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
-| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 28, 35, 36, 38, 41, 42, 47, 50, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
-| Control / ladder / function-block logic | 1, 11, 14, 44, 49, 57 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
-| Studies / transient / analytical plots | 7, 20, 23, 27, 31, 43, 45, 51, 52 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
-| Project, library, result tables and reports | 10, 21, 25, 30, 33, 36, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
+| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 28, 38, 41, 42, 47, 50, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
+| Control / ladder / function-block logic | 1, 11, 14, 35, 44, 49, 57 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
+| Studies / transient / analytical plots | 7, 20, 23, 27, 31, 43, 45, 51 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
+| Project, library, result tables and reports | 10, 21, 25, 29, 33, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
 
 
 ## SLD family — individual reference-to-surface mapping (source inventory, 2026-12-24)
