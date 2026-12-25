@@ -269,3 +269,12 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## SH11-PROTECTION-SRC-06 — Function configuration navigation context (2026-12-25)
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+Expanded the existing Protection Inspector function navigator without creating a new selection or configuration authority. Function choices now identify the ANSI code, configured function name and element identity. Each choice exposes an accessible tooltip/context summary containing enabled/blocked state, exact RelayInput-to-MeasurementChannel IDs, and typed setting labels/keys. A persistent context line follows the selected function and explains the relay-overview state, giving keyboard and assistive-technology users a concise description of the configuration being opened.
+
+Selection continues to use the existing canonical Protection selection identity and the Application-owned read model. No configuration mutation, settings validation, protection evaluation, persistence or command-routing behavior changed. SH-11 visual acceptance remains open pending rendered reference comparison and authorized GUI inspection.
