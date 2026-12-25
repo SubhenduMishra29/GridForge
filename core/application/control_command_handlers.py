@@ -18,6 +18,10 @@ from .commands.control_commands import (
     ADD_CONTROL_ACTION_BINDING, REMOVE_CONTROL_ACTION_BINDING, UPDATE_CONTROL_ACTION_BINDING, ADD_CONTROL_INTERLOCK, REMOVE_CONTROL_INTERLOCK,
     ADD_DYNAMIC_CONTROL_ASSOCIATION, REMOVE_DYNAMIC_CONTROL_ASSOCIATION,
     SET_CONTROL_SIGNAL_MAPPING,
+    CREATE_CONTROL_GRAPH_PROGRAM, REMOVE_CONTROL_GRAPH_PROGRAM,
+    ADD_CONTROL_GRAPH_COMPONENT, REMOVE_CONTROL_GRAPH_COMPONENT,
+    MOVE_CONTROL_GRAPH_COMPONENT, CONNECT_CONTROL_GRAPH_SIGNALS,
+    DISCONNECT_CONTROL_GRAPH_SIGNALS,
 )
 from .control_signal_mapping import ControlSignalMapping
 from .results import ApplicationResult
@@ -80,6 +84,13 @@ class ControlCommandHandlers:
             ADD_DYNAMIC_CONTROL_ASSOCIATION: self._guard(self.add_dynamic_association),
             REMOVE_DYNAMIC_CONTROL_ASSOCIATION: self._guard(self.remove_dynamic_association),
             SET_CONTROL_SIGNAL_MAPPING: self._guard(self.set_signal_mapping),
+            CREATE_CONTROL_GRAPH_PROGRAM: self._guard(self.create_graph_program),
+            REMOVE_CONTROL_GRAPH_PROGRAM: self._guard(self.remove_graph_program),
+            ADD_CONTROL_GRAPH_COMPONENT: self._guard(self.add_graph_component),
+            REMOVE_CONTROL_GRAPH_COMPONENT: self._guard(self.remove_graph_component),
+            MOVE_CONTROL_GRAPH_COMPONENT: self._guard(self.move_graph_component),
+            CONNECT_CONTROL_GRAPH_SIGNALS: self._guard(self.connect_graph_signals),
+            DISCONNECT_CONTROL_GRAPH_SIGNALS: self._guard(self.disconnect_graph_signals),
         }
 
     def _guard(self, handler: Handler) -> Handler:
@@ -145,6 +156,27 @@ class ControlCommandHandlers:
     def remove_interlock(self, command, context, transaction): return self._service.remove_interlock(transaction, **dict(command.payload))
     def add_dynamic_association(self, command, context, transaction): return self._service.add_dynamic_association(transaction, **dict(command.payload))
     def remove_dynamic_association(self, command, context, transaction): return self._service.remove_dynamic_association(transaction, **dict(command.payload))
+
+    def create_graph_program(self, command, context, transaction):
+        return self._service.create_graph_program(transaction, **dict(command.payload))
+
+    def remove_graph_program(self, command, context, transaction):
+        return self._service.remove_graph_program(transaction, **dict(command.payload))
+
+    def add_graph_component(self, command, context, transaction):
+        return self._service.add_graph_component(transaction, **dict(command.payload))
+
+    def remove_graph_component(self, command, context, transaction):
+        return self._service.remove_graph_component(transaction, **dict(command.payload))
+
+    def move_graph_component(self, command, context, transaction):
+        return self._service.move_graph_component(transaction, **dict(command.payload))
+
+    def connect_graph_signals(self, command, context, transaction):
+        return self._service.connect_graph_signals(transaction, **dict(command.payload))
+
+    def disconnect_graph_signals(self, command, context, transaction):
+        return self._service.disconnect_graph_signals(transaction, **dict(command.payload))
 
     def set_signal_mapping(self, command, context, transaction):
         if self._signal_mapping_getter is None or self._signal_mapping_setter is None:
