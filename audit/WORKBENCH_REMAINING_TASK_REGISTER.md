@@ -1744,3 +1744,13 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Follow-up balance PR: https://github.com/SubhenduMishra29/GridForge/pull/2022 (Draft; base `main`, branch `balance/engineering-workbench-continuation-2026-12-25`).
 - The PR carries forward the open work without treating source presence as acceptance. Priority remains common workbench interaction/ergonomics, SLD and Control gaps, Protection/IEC 61850, Studies/transient/Reports, Electrical CAD, Panel Design, Administration, then cross-workbench engineer journeys.
 - This opening commit synchronizes migration records only; production implementation is to be advanced in bounded commits on this same PR. The backlog tasks remain open unless separately supported by source and acceptance evidence.
+
+
+## 2026-12-25 — SH-12 candidate CommandManager ownership rollback correction
+
+- Runtime replacement now snapshots the candidate CommandManager's pre-existing handler registry, pre-commit hook, history-scope provider, recovery snapshot provider and recovery directory before Application composition is installed.
+- If later project-state activation setup fails after the candidate was composed, the candidate is restored to its exact prior composition instead of being cleared wholesale. This preserves unrelated candidate-owner handlers/callbacks while releasing Application-installed bindings.
+- The lifecycle rollback closure applies the same candidate restoration before restoring the previous manager's captured ownership and Application runtime references.
+- ProjectLifecycleService.dispose() also clears the retained rollback exception reference so its traceback cannot keep retired activation frames and their object graphs alive.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending remaining callback/handler ownership review and authorized acceptance.
+- Changed paths: core/application/bootstrap.py; core/application/project_lifecycle.py.
