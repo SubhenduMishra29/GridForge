@@ -2279,3 +2279,6 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 
 
 - **GF-MASTER-0150 — Measurement service Application binding teardown — CORRECTED, verification deferred:** bootstrap now retains the exact channel-usage validator closure and solver-instance authorizer bound into MeasurementChannelService. Application.shutdown conditionally unbinds both exact callbacks; service APIs preserve any replacement binding. This closes two additional retained-reference paths to Application / its solver orchestrator. Source fetch-back only; no tests or runtime checks. SH-12 remains PARTIAL.
+
+
+- **GF-MASTER-0151 — Instrumentation and temperature service callback teardown — CORRECTED, verification deferred:** bootstrap retains the exact composition-owned inventory validator, receiver validator, measurement wiring inventory provider and temperature measurement-channel provider. Application.shutdown conditionally unbinds each through owner-safe service APIs, preserving replacement bindings. Project-transition activation order is unchanged. Source fetch-back only; no tests or runtime checks. SH-12 remains PARTIAL.
