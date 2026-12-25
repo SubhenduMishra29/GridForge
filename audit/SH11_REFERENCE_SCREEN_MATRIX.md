@@ -279,3 +279,11 @@ The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/
 - Static fetch-back confirms the read-model type and Application read API are present on this branch. No tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI or numerical checks were run.
 - PR #2018 remains open and Draft on its old #1696 base; it was not modified or closed. This continuation is not yet submitted as a replacement PR.
 - Remaining reconciliation: Core commissioning-history integrity hardening; Protection Inspector evidence rendering and function-to-binding navigation; SH-11 matrix and Modification Register history preservation; full source fetch-back.
+
+
+## SH-11 SRC-23 — commissioning-history integrity reconciliation
+
+- Canonical-main `ProtectionMeasurementBinding` now recursively freezes nested metadata and commissioning-history snapshots, validates that persisted history is a list/tuple of mappings, and recursively thaws detached persistence values.
+- Recommissioning retains previous snapshots oldest-first without aliasing caller-owned nested containers. Existing schema-v1 values remain unchanged; no unit basis is inferred.
+- `ProtectionConfigurationService.commission_measurement_binding` now restores the exact previous immutable binding if transaction undo-journal registration fails after aggregate replacement. This prevents a new commissioning snapshot from remaining without its rollback inverse.
+- Changes were applied selectively to canonical-main file contents; newer canonical behavior was retained. Static source fetch-back only; no execution or test validation.
