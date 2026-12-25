@@ -2176,9 +2176,11 @@ class LogicEngine:
                 component.validate_state(deepcopy(snapshot.states[component_id]))
             )
             candidate_signals[component_id] = deepcopy(dict(snapshot.signals[component_id]))
+        if not set(snapshot.enabled).issubset(expected_ids):
+            raise ValueError("LogicEngine runtime snapshot contains an unknown enabled-state component.")
         candidate_enabled = {
-            component_id: bool(snapshot.enabled.get(component_id, True))
-            for component_id in self._records
+            str(component_id): bool(enabled)
+            for component_id, enabled in snapshot.enabled.items()
         }
         self._states = candidate_states
         self._signals = candidate_signals
