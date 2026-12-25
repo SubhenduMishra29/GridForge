@@ -1117,9 +1117,15 @@ class ProtectionInspector(QGroupBox):
         if self._navigator_refreshing or index < 0:
             return
         element_id = self._element_navigator.itemData(index)
-        if not element_id or not self._navigator_relay_id:
+        if not self._navigator_relay_id:
+            return
+        if not element_id:
             self._element_navigation_context.setText(
                 "Relay overview selected. Choose a configured ANSI function to inspect its settings and input bindings."
+            )
+            self._selection_manager.select_single(
+                self._navigator_relay_id,
+                domain=self._selection_manager.PROTECTION,
             )
             return
         self._element_navigation_context.setText(
