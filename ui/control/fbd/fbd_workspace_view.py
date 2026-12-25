@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from core.application.commands.control_commands import (
     AddFBDPage, ConnectFBDPorts, DisconnectFBDPorts, RemoveFBDNode,
-    RemoveFBDPage, RemoveFBDVariable, SetFBDDocument, SetFBDNodePosition, UpsertFBDNode,
+    RemoveFBDPage, RemoveFBDVariable, SetFBDDocument, UpsertFBDNode,
     UpsertFBDVariable,
 )
 from core.control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
@@ -351,7 +351,6 @@ class FBDWorkspaceView(QWidget):
             index = len(page.nodes)
             x = 80.0 + (index % 3) * 300.0
             y = 80.0 + (index // 3) * 220.0
-            document_id = self._read_model.document_id
             node = FBDNode(
                 node_id=f"fbd-node-{uuid4().hex[:12]}",
                 function_block_type=str(component_type),
@@ -363,12 +362,11 @@ class FBDWorkspaceView(QWidget):
                 output_ports={port.name: port.data_type for port in definition.outputs},
                 definition_version=definition.definition_version,
             )
-            if self._execute(UpsertFBDNode(page_id=page.page_id, node=node.to_dict())):
-                self._execute(SetFBDNodePosition(
-                    document_id=document_id, page_id=page.page_id, node_id=node.node_id, x=x, y=y
-                ))
-            self._instance_name.clear()
-            self._block_configuration.setText("{}")
+            if self._execute(UpsertFBDNode(
+                page_id=page.page_id, node=node.to_dict(), layout_position=(x, y)
+            )):
+                self._instance_name.clear()
+                self._block_configuration.setText("{}")
         except Exception as exc:
             self._status.setText(f"Function block could not be created: {exc}")
 
@@ -432,14 +430,9 @@ class FBDWorkspaceView(QWidget):
                 output_ports={port.name: port.data_type for port in definition.outputs},
                 definition_version=definition.definition_version,
             )
-            if self._execute(UpsertFBDNode(page_id=page.page_id, node=updated.to_dict())):
-                self._execute(SetFBDNodePosition(
-                    document_id=self._read_model.document_id,
-                    page_id=page.page_id,
-                    node_id=node.node_id,
-                    x=x,
-                    y=y,
-                ))
+            self._execute(UpsertFBDNode(
+                page_id=page.page_id, node=updated.to_dict(), layout_position=(x, y)
+            ))
         except Exception as exc:
             self._status.setText(f"Function-block update rejected: {exc}")
 
