@@ -1704,3 +1704,6 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 
 - **SH-12 / GF-MASTER-0149 — Application measurement observer teardown:** corrected source ownership gap. Application.shutdown() releases its exact measurement sample-published callback using the service's conditional unbind operation; replacement owner callbacks are not cleared. Fetch-back verified. Test/runtime acceptance remains deferred. Continue auditing other Application-installed service callbacks and project-scoped references; do not clear externally owned services wholesale.
+
+
+- **SH-12 / GF-MASTER-0150 — Measurement service callback teardown:** corrected. Composition root retains the exact channel-usage validator and solver-instance authorizer installed in MeasurementChannelService; Application.shutdown conditionally unbinds them. Replacement bindings are preserved. Continue auditing remaining provider/validator references and project-scope cleanup; runtime acceptance remains deferred.
