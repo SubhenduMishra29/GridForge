@@ -2372,3 +2372,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Schema-v1 remains LEGACY-UNQUALIFIED with no rating-unit basis; valid schema-v2 exposes canonical ratings/units, polarity, phase/sequence, revision and record identity; absent evidence remains NOT COMMISSIONED.
 - No evidence qualification, unit inference, record mutation or Application command semantics changed. PR #2015 remains OPEN / DRAFT.
 - **Status: PARTIAL — source integrated; visual/reference and accessibility acceptance open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0161 — Protection RelayInput channel identity diagnostics (2026-12-25)
+- Integrated Madhuri PR #2016 into the existing scrollable Protection measurement-binding/commissioning editor.
+- Selected RelayInput now exposes exact configured key, MeasurementChannel ID/name, physical source instrument ID and resolved CT/PT/CVT family, signal type, unit and phase/sequence. Visible choice labels include channel and instrument identities.
+- Missing-channel, unresolved physical CT/PT/CVT source and signal-family mismatch candidates remain visible with explicit status labels and selected-input diagnostics; Create is disabled unless channel/source/family/signal/phase identities agree.
+- Preserved #2014 scroll navigation and #2015 canonical full-record commissioning validation/provenance display. No engineering configuration, eligibility, persistence or Application command semantics changed.
+- PR #2016 remains OPEN / DRAFT. **Status: PARTIAL — source integrated; visual/reference and accessibility acceptance open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
