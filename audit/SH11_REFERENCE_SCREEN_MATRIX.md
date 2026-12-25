@@ -432,3 +432,13 @@ PR #2017 remains OPEN / DRAFT. This integration preserves the already-integrated
 | Multi-program atomicity — `core/control/logic/engine.py` | Same-engine runtime checkpoints capture states, signals, enabled flags and evaluation clocks; a failed/cancelled program evaluation or failed coordinated reset restores all engines. | Checkpoint ownership and component-set checks prevent cross-engine/stale restoration. | Failure-injection acceptance deferred with tests; source-only implementation. |
 
 **Status:** FBD execution path is now source-integrated but is not end-to-end accepted. Dedicated FBD canvas/Inspector, action-binding authoring UI, worker/readback journeys and authorized GUI acceptance remain open.
+
+
+### SH11-PROTECTION-SRC-07 — Function-to-binding and commissioning navigation (Madhuri PR #2018; 2026-12-25)
+
+| Source surface | Source correction integrated | Preserved authority / boundary | Remaining acceptance |
+|---|---|---|---|
+| Protection function Inspector — ui/protection/protection_workspace.py | Added accessible Review Measurement Bindings & Commissioning action; exact canonical function ID routes to existing Measurement Bindings tab, selects that function and reports when no eligible physical CT/PT/CVT input exists. Callback detaches on dispose. | Presentation-only route into existing Application-read-model-backed editor; no new selection/configuration/evidence authority. Preserves #2017 function navigation context. | Verify exact function selection, no-eligible-input feedback, keyboard action and lifecycle detach after GUI authorization. |
+| Measurement Bindings Inspector — ui/protection/protection_measurement_binding_editor.py | Added exact function selection and selected-binding read-only commissioning detail. Eligibility now accepts CT/current for CT and PT/CVT/voltage for PT/CVT. Full schema-v2 record validated before COMMISSIONED; schema-v1 remains LEGACY-UNQUALIFIED; malformed evidence INVALID. | Preserves #2014 scroll, #2015 canonical inventory validation, #2016 channel identity diagnostics. No binding/commissioning mutation or decision eligibility change. | Verify persisted inventory detail, long evidence readability, tooltip and keyboard navigation after GUI authorization. |
+
+PR #2018 remains OPEN / DRAFT. Source reconciliation preserved the previously integrated #2014–#2017 behavior. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
