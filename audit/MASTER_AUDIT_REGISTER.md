@@ -2425,3 +2425,6 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 
 
 - **GF-MASTER-0156 — Recovery retention preview/deletion mismatch — CORRECTED, verification deferred:** destructive retention now accepts the exact reviewed `expected_paths` tuple and refuses to delete if the current eligible set differs; the operator dialog passes the preview snapshot into the destructive call. This closes the identified post-confirmation recomputation gap at the application boundary. Static source fetch-back only; tests and runtime checks were not run. Filesystem race hardening and operator acceptance remain open.
+
+
+- **GF-MASTER-0157 — Recovery artifact store composition — CORRECTED, verification deferred:** Application now owns a `RecoveryArtifactStore` constructed from the same recovery directory configured on CommandManager and exposes it through a read-only property used by the Help-menu operator dialog. Static source fetch-back only; tests and runtime checks were not run. Filesystem and operator acceptance remain open.
