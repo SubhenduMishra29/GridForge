@@ -1988,3 +1988,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Support expressions that depend on function-block output values within the same scan; current pre-scan design rejects those references.
 
 **Scan-phase boundary:** expression values are computed by ControlConfiguration before the canonical LogicEngine scan, then supplied as ordinary FBD input values. This is not a second logic engine. Function-block output-dependent expressions need a later graph-integrated or phased scan design; they are rejected rather than evaluated against stale values.
+
+
+### SH-11 — FBD RETAIN project-package persistence (selectively reconciled to current #2022; 2026-12-25)
+
+- [x] Add typed `ControlRuntimeStateSnapshot` with project ID, source activation generation, FBD document ID, canonical Control-configuration digest and explicitly RETAIN-bound variable values.
+- [x] Capture Control configuration, signal mapping, separate FBD layout and RETAIN values under one Application execution-lock interval; the existing lifecycle post-write snapshot comparison remains the save-consistency gate.
+- [x] Load and validate the optional `control_runtime_state` member; schema-12 projects without it remain compatible. Restore values only after the candidate ControlEngine is configured.
+- [x] Drop runtime snapshots during project clone/fork. Activation rollback restores the previous Control configuration and its exact prior RETAIN map.
+- [x] Reconcile the ControlEngine RETAIN contract before exposing the detached value snapshot.
+- [ ] Complete actual save/close/reopen and interrupted-save acceptance; function-block internal-memory RETAIN; concurrent-editor conflict semantics; and 57-image rendered comparison/GUI acceptance.
+
+**Boundary:** This persists only explicitly bound FBD variable RETAIN values, not generic LogicEngine state, timers or arbitrary function-block instance memory. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
