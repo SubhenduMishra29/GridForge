@@ -364,3 +364,33 @@ Subhendu-owned PR [#2019](https://github.com/SubhenduMishra29/GridForge/pull/201
 - Full-resolution image comparison and rendered GUI acceptance remain open. This is a source/branch ownership checkpoint, not a visual acceptance claim.
 
 Verification: current #2022 source and PR metadata fetched; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — PR #2019 file-by-file reconciliation checkpoint (2026-12-25)
+
+Compared the PR #2019 source branch `sh11/fbd-core-contracts` with the refreshed #2022 continuation head `de4ff9dfb59c20162911500d64dace7be3219ba3`. This is a path/content-identity audit, not a cherry-pick or integration.
+
+| PR #2019 path | Current #2022 path status | Reconciliation disposition |
+|---|---|---|
+| `core/control/fbd.py` | Absent | New Core FBD contract; candidate for selective adoption after API/identity review. |
+| `ui/control/fbd/__init__.py` | Absent | New FBD presentation package; depends on reconciled Application contracts. |
+| `ui/control/fbd/fbd_canvas.py` | Absent | New passive FBD projection; inspect against current GridScene/style/selection conventions before adoption. |
+| `ui/control/fbd/fbd_workspace_view.py` | Absent | New editor surface; must be reconciled to current workspace host, command facade and lifecycle before adoption. |
+| `core/control/configuration.py` | Present, different content | Shared authority/persistence file; merge only FBD-specific additions, preserve current configuration changes. |
+| `core/application/commands/control_commands.py` | Present, different content | Shared command module; merge FBD commands selectively and preserve current command contracts. |
+| `core/application/control_command_handlers.py` | Present, different content | Shared handler registry; register FBD handlers without replacing newer handlers. |
+| `core/application/services/control_service.py` | Present, different content | Shared service/read-model contract; reconcile API and projection changes, no wholesale replacement. |
+| `core/application/application.py` | Present, substantially different content | High-risk Application facade; PR branch is materially older. Rebuild the narrow FBD API against current Application, never copy the file. |
+| `core/control/__init__.py` | Present, different content | Selectively add exports only after Core contract review. |
+| `core/control/engine.py` | Present, different content | Preserve single LogicEngine ownership; reconcile FBD compilation as a narrow extension. |
+| `ui/control/control_workspace.py` | Present, substantially different content | High-risk workbench integration; add FBD tab through current workspace composition, not old-file replacement. |
+| `ui/control/__init__.py` | Present, different content | Selectively export FBD views after UI package integration. |
+| `audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md` | New in PR #2019 | Preserve as upstream design/evidence reference; reconcile its remaining-work claims with current implementation. |
+| `audit/MASTER_AUDIT_REGISTER.md` | Present, different content | Append/reconcile only SH-11 FBD entry; never replace register. |
+| `Modification_Register.txt` | Present, different content | Append/reconcile only; never import the stale full register. |
+
+**Dependency order for selective adoption:** (1) Core FBD immutable document/variable contracts and canonical definition/port authority; (2) project configuration persistence and detached read projections; (3) Application command/transaction handlers and read API; (4) LogicEngine compilation and runtime variable semantics; (5) FBD canvas/workspace composition; (6) SH-11 evidence and acceptance. RETAIN runtime-state persistence, expression-level variable visibility/resolution, schema/definition migration, concurrent-editor revision/conflict semantics and save/reopen acceptance remain explicit gaps from PR #2019. Do not enable RETAIN execution before its durable lifecycle exists.
+
+**Decision:** PR #2019 contains substantial unique FBD implementation and should be preserved, but its shared-file snapshots are not safe to transplant. The four FBD-only source files are candidates for selective reapplication; all shared files require narrow semantic reconciliation against current #2022. No code was copied in this checkpoint.
+
+Verification: exact path presence and blob SHA/size compared for all 16 PR #2019 changed paths. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
