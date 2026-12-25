@@ -101,7 +101,6 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._functions: dict[str, Any] = {}
         self._function_configurations: dict[str, Any] = {}
         self._channels: dict[str, Any] = {}
-        self._channel_qualifications: dict[str, Any] = {}
         self._instruments: dict[str, Any] = {}
         self._persisted_bindings: dict[str, Any] = {}
 
@@ -390,7 +389,6 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._functions = {}
             self._function_configurations = {}
             self._channels = {}
-            self._channel_qualifications = {}
             self._instruments = {}
             try:
                 lifecycle = self._application.project_lifecycle
@@ -401,7 +399,6 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 network = self._application.read_network()
                 functions = self._application.read_protection_function_configurations()
                 channel_configs = self._application.read_measurement_channel_configurations()
-                channel_read_models = self._application.read_measurement_channels()
                 current_lifecycle = self._application.project_lifecycle
                 current_context = current_lifecycle.context
                 current_scope = (
@@ -419,7 +416,6 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
             self._network_elements = {str(item.object_id): item for item in network.elements}
             self._channels = {str(item.channel_id): item for item in channel_configs}
-            self._channel_qualifications = {str(item.channel_id): item for item in channel_read_models}
             self._instruments = {
                 object_id: item for object_id, item in self._network_elements.items()
                 if self._instrument_kind(item) in {"CT", "PT", "CVT"}
@@ -1094,31 +1090,31 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             lines.append(
                 "Persisted evidence status: STRUCTURALLY VALID schema-v2 record — canonical Core record parser accepted stored fields only."
             )
-            qualification = self._channel_qualifications.get(str(getattr(binding, "channel_id", "")))
-            if qualification is None:
-                lines.append("Application live qualification projection: UNAVAILABLE — no current channel qualification read model was returned.")
-                lines.append("Full live CT/PT/CVT qualification: UNRESOLVED.")
+            try:
+                qualification = self._application.read_measurement_channel_binding_commissioning(
+                    str(getattr(binding, "channel_id", "")),
+                    str(getattr(binding, "binding_id", "")),
+                )
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+                lines.append(f"Binding-specific Application qualification: UNAVAILABLE — {exc}.")
+                lines.append("Binding-specific live CT/PT/CVT qualification: UNRESOLVED.")
             else:
-                status = str(getattr(qualification, "commissioning_status", "INVALID")).strip().upper()
-                diagnostics = tuple(getattr(qualification, "commissioning_diagnostics", ()))
-                lines.append(f"Application live qualification projection (channel aggregate): {status}.")
-                lines.extend(f"Application/Core diagnostic: {item}" for item in diagnostics)
+                status = str(qualification.status).strip().upper()
+                diagnostics = tuple(qualification.diagnostics)
+                lines.append(f"Binding-specific Application/Core qualification: {status}.")
+                lines.extend(f"Binding-specific Core diagnostic: {item}" for item in diagnostics)
                 if status == "QUALIFIED":
                     lines.append(
-                        "Full live CT/PT/CVT qualification: QUALIFIED by the Application-owned projection using the authoritative Core MeasurementChannel and canonical Core commissioning validator."
+                        "Binding-specific live CT/PT/CVT qualification: QUALIFIED by the Application-owned projection using this persisted binding and the authoritative Core MeasurementChannel."
                     )
                 elif status == "LEGACY-UNQUALIFIED":
-                    lines.append("Full live CT/PT/CVT qualification: LEGACY-UNQUALIFIED — schema-v1 evidence is retained without inferring a rating-unit basis.")
+                    lines.append("Binding-specific live CT/PT/CVT qualification: LEGACY-UNQUALIFIED — schema-v1 evidence is retained without inferring a rating-unit basis.")
                 elif status == "NOT COMMISSIONED":
-                    lines.append("Full live CT/PT/CVT qualification: NOT COMMISSIONED.")
+                    lines.append("Binding-specific live CT/PT/CVT qualification: NOT COMMISSIONED.")
                 elif status == "NOT_REQUIRED":
-                    lines.append("Full live CT/PT/CVT qualification: NOT REQUIRED for this channel source classification.")
+                    lines.append("Binding-specific live CT/PT/CVT qualification: NOT REQUIRED for this channel source classification.")
                 else:
-                    lines.append("Full live CT/PT/CVT qualification: INVALID / UNRESOLVED — see Application/Core diagnostics above.")
-            lines.append(
-                "The projection is channel-scoped and aggregates all persisted bindings for this MeasurementChannel; "
-                "it is not a binding-specific verdict when multiple bindings share the channel."
-            )
+                    lines.append("Binding-specific live CT/PT/CVT qualification: INVALID — see authoritative Core diagnostics above.")
         for field, label in (
             ("instrument_type", "Instrument family"),
             ("instrument_id", "Instrument identity"),
