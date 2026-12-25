@@ -20,6 +20,7 @@ from .interlock import (
     SUPPORTED_INTERLOCK_QUALITY_POLICIES,
 )
 from .logic import LadderProgram
+from .fbd import FBDDocument
 from .logic.contacts import NormallyClosedContact, NormallyOpenContact
 from .logic.comparators import UndervoltageComparator
 from .logic.coils import LogicCoil, LogicResetCoil, LogicSetCoil
@@ -135,6 +136,7 @@ class ControlConfiguration:
     """Single project-owned Control aggregate."""
     project_id: str
     program: LadderProgram
+    fbd_document: FBDDocument | None = None
     action_bindings: tuple[ControlActionBinding, ...] = ()
     interlocks: tuple[InterlockConfiguration, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociation, ...] = ()
@@ -147,6 +149,8 @@ class ControlConfiguration:
         if not isinstance(self.program, LadderProgram):
             raise TypeError("program must be a LadderProgram.")
         self.project_id = project_id
+        if self.fbd_document is not None and not isinstance(self.fbd_document, FBDDocument):
+            raise TypeError("fbd_document must be an FBDDocument or None.")
         self.action_bindings = tuple(self.action_bindings)
         self.interlocks = tuple(self.interlocks)
         self.dynamic_control_associations = tuple(self.dynamic_control_associations)
@@ -157,6 +161,8 @@ class ControlConfiguration:
         return cls(project_id=project_id, program=LadderProgram("control"))
 
     def validate(self) -> None:
+        if self.fbd_document is not None and self.fbd_document.program_id != self.program.program_id:
+            raise ValueError("FBD document program_id must match the active Control program.")
         if len({item.control_id for item in self.action_bindings}) != len(self.action_bindings):
             raise ValueError("Control binding IDs must be unique.")
         if len({item.interlock_id for item in self.interlocks}) != len(self.interlocks):
@@ -185,7 +191,7 @@ class ControlConfiguration:
         self.validate()
         components = [{"component_id": record.component_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records()]
         rungs = [{"rung_id": rung.rung_id, "order": rung.order, "enabled": rung.enabled, "elements": [{"component_id": e.component_id, "position": e.position} for e in rung.elements]} for rung in self.program.rungs()]
-        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections()], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies()]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations]}
+        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections()], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies()]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "fbd_document": self.fbd_document.to_dict() if self.fbd_document is not None else None}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
@@ -233,6 +239,8 @@ class ControlConfiguration:
         bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id")) for item in data.get("action_bindings", ()))
         interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
         associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
-        return cls(project_id=project_id, program=program, action_bindings=bindings, interlocks=interlocks, dynamic_control_associations=associations, schema_version=int(data.get("schema_version", 1)))
+        fbd_data = data.get("fbd_document")
+        fbd_document = FBDDocument.from_dict(fbd_data) if fbd_data else None
+        return cls(project_id=project_id, program=program, fbd_document=fbd_document, action_bindings=bindings, interlocks=interlocks, dynamic_control_associations=associations, schema_version=int(data.get("schema_version", 1)))
 
 __all__ = ["ControlConfiguration", "InterlockConfiguration", "DynamicControlAssociation"]
