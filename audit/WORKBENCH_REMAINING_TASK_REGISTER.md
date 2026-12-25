@@ -1762,3 +1762,12 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 **Definition of done:** screenshot similarity or a static panel is insufficient. A reference capability is complete only when its engineering model, state transitions, validation, commands, persistence, navigation, accessibility and end-to-end engineer journey are implemented and later accepted.
 
 **Priority rule:** preserve SH-11 as the umbrella requirements/reconciliation tracker. Implement each gap in its owning workbench tranche; do not turn SH-11 into a monolithic implementation branch or duplicate the Core/Application domain authority. SH-12 remains paused until SH-11 gap ownership and tranche sequencing are reconciled.
+
+## Common workbench foundation — Library preference lifecycle correction (2026-12-25)
+- [x] Reconcile the canonical `libraries` workspace definition with `WorkspacePreferenceStore`.
+- [x] Add the Libraries workspace to preference identity validation and register its actual `body` splitter contract.
+- [x] Preserve preference schema version 1 and the UI-owned preference boundary; no project package, Application revision, or Core engineering data is affected.
+- **Source correction:** `ui/workspace/workspace_preference_store.py`.
+- **Finding:** `LibraryEditor` already exposes visibility capture, splitter capture, preference application and reset, but the shared store rejected `libraries` during both load and save. This could break activation and/or preference persistence when switching away from Libraries.
+- **Contribution reconciliation:** #2008/#2009 production CT orientation and SLD insertion-compensation behavior are already present on the current #1696 source branch; no duplicate production patch is needed. #1978 is test-only in its current patch and is deferred under the no-tests instruction. #2007 contains a substantive durable report-lineage/persistence delta not present in the current #1696 project-persistence source; reserve it for the Studies/Reports tranche after full schema/migration/lifecycle reconciliation. #2010/#1973 remain separate SH-12 work.
+- **Disposition:** source correction applied on `work/common-workbench-foundation-20261225`. Tests, imports, compilation, CI/workflows, startup, runtime and GUI checks were not run. Library visual/interaction acceptance remains open.
