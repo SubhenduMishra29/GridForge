@@ -5643,17 +5643,14 @@ class Application:
                 return
             self._shutdown_in_progress = True
             try:
-                # Fence any in-flight Control scheduler cycle before executor teardown.
                 self._control_scheduler_cancel.set()
                 self._control_manual_cancel.set()
                 try:
-                    # CommandManager may be externally supplied or reused. Release only
-                    # the callbacks still owned by this Application; a replacement
-                    # composition installed later must remain untouched.
                     lifecycle = self._project_lifecycle
                     if lifecycle is not None and self._lifecycle_callbacks_attached:
                         lifecycle.detach_application_callbacks(self._lifecycle_callback_owner)
                         self._lifecycle_callbacks_attached = False
+
                     command_manager = self._command_manager
                     if command_manager.pre_commit_hook == self._coordinate_pre_commit:
                         command_manager.set_pre_commit_hook(None)
@@ -5665,11 +5662,9 @@ class Application:
                             snapshot_provider=None,
                             recovery_directory=None,
                         )
+
                     measurement_service = self._measurement_channel_service
                     if measurement_service is not None:
-                        # The service may be externally supplied or shared. Release
-                        # only bindings owned by this Application; never clear a newer
-                        # owner's replacement binding during teardown.
                         measurement_service.unbind_sample_published_handler(
                             self._on_measurement_sample_published
                         )
@@ -5682,6 +5677,7 @@ class Application:
                         wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
                         if wiring_provider is not None:
                             measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
+
                     wiring_service = self._instrumentation_wiring_service
                     if wiring_service is not None:
                         inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
@@ -5690,6 +5686,7 @@ class Application:
                         receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
                         if receiver_validator is not None:
                             wiring_service.unbind_receiver_validator(receiver_validator)
+
                     temperature_service = self._temperature_instrument_service
                     if temperature_service is not None:
                         channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
@@ -5701,17 +5698,17 @@ class Application:
                     finally:
                         try:
                             self._multi_plugin_solver_orchestrator.close()
-                    finally:
-                        try:
-                            self._control_scheduler_executor.shutdown(
-                                wait=wait,
-                                cancel_futures=not wait,
-                            )
                         finally:
-                            self._commit_executor.shutdown(
-                                wait=wait,
-                                cancel_futures=not wait,
-                            )
+                            try:
+                                self._control_scheduler_executor.shutdown(
+                                    wait=wait,
+                                    cancel_futures=not wait,
+                                )
+                            finally:
+                                self._commit_executor.shutdown(
+                                    wait=wait,
+                                    cancel_futures=not wait,
+                                )
             finally:
                 self._shutdown_complete = True
                 self._shutdown_in_progress = False
