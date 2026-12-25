@@ -526,7 +526,6 @@ class FBDDocument:
         expression_targets = [item.target_variable_id for item in expression_bindings]
         if len(expression_targets) != len(set(expression_targets)):
             raise FBDModelError("An FBD variable may have only one expression driver.")
-        expression_driver_page_nodes = set()
         for binding in expression_bindings:
             target = variables_by_id.get(binding.target_variable_id)
             if target is None:
@@ -546,7 +545,14 @@ class FBDDocument:
                 raise FBDModelError(
                     f"FBD variable {binding.target_variable_id!r} cannot have both a function-block output and expression driver."
                 )
-            expression_driver_page_nodes.add((binding.page_id, binding.node_id, binding.target_variable_id))
+            if target.scope == "page" and target.scope_owner_id != binding.page_id:
+                raise FBDModelError(
+                    f"Page-scoped expression target {target.name!r} is assigned outside its owner page."
+                )
+            if target.scope == "local" and target.scope_owner_id != binding.node_id:
+                raise FBDModelError(
+                    f"Local expression target {target.name!r} is assigned outside its owner instance."
+                )
         for page in pages:
             for node in page.nodes:
                 references = (*node.input_bindings.values(), *node.output_bindings.values())
