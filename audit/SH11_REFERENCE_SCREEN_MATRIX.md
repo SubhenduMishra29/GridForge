@@ -348,3 +348,19 @@ Selectively reconciled the unique presentation improvements from Draft PRs #2012
 - **SRC-06 — Function navigation context:** function navigator shows configured input-channel and typed-setting summaries, enabled/blocked state and accessible tooltip text; Relay overview selection restores canonical relay identity. Existing function-to-binding navigation is preserved.
 
 These are UI presentation/read-only improvements only. No Core/Application authority was duplicated, no measurement basis or qualification was inferred, and no CT/PT/CVT engineering-unit policy was changed. SH-11 remains PARTIAL pending rendered reference comparison and authorized GUI acceptance. Static source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## SH-11 — FBD source ownership and upstream dependency checkpoint (2026-12-25)
+
+The current #2022 continuation head is `de4ff9dfb59c20162911500d64dace7be3219ba3`. Its Control presentation source confirms a first-class Ladder workflow (`ControlWorkspace`, `ControlCanvas`, `LadderProjection`, capability-driven Control tool palette and type-specific Ladder symbols). It does not contain the dedicated FBD editor surface in `ui/control/fbd/`; the current `ui/canvas/control_canvas.py` projects Ladder read models and rung geometry.
+
+Subhendu-owned PR [#2019](https://github.com/SubhenduMishra29/GridForge/pull/2019) is the separate FBD implementation candidate. Its declared scope includes a headless FBD document, typed ports/connections, variable registry, Application commands and transactions, project persistence, LogicEngine compilation, and a dedicated FBD tab/canvas. It remains OPEN/DRAFT and is not part of the current #2022 head. The PR branch `sh11/fbd-core-contracts` is currently **113 commits ahead / 103 behind** the refreshed #2022 continuation head; it is therefore not safe to describe as integrated or to wholesale merge.
+
+**SH-11 disposition:**
+- Ordinals 1 remain mapped to the current Ladder workflow.
+- Ordinals 11, 14, 44, 49 and 57 remain FBD / variable / grouped-automation reference requirements. Their current #2022 parity is **not established** by the Ladder editor alone.
+- Do not create a duplicate FBD model, editor, command path or execution engine. Reconcile the owner-authored PR #2019 file-by-file against current #2022 before any adoption.
+- PR #2019 itself records remaining RETAIN-value lifecycle, expression-level variable visibility/resolution, schema/definition migration, concurrent-editor revision/conflict semantics, save/reopen acceptance and authorized GUI/runtime acceptance.
+- Full-resolution image comparison and rendered GUI acceptance remain open. This is a source/branch ownership checkpoint, not a visual acceptance claim.
+
+Verification: current #2022 source and PR metadata fetched; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
