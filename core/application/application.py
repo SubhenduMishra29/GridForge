@@ -4922,9 +4922,14 @@ class Application:
         self._study_service.ensure_no_active_studies()
         return self._run_project_transition(self.project_lifecycle.discard_project_changes)
 
-    def new_project(self, name: str = "Untitled Project", *, project_id: str | None = None,
+    def new_project(
+        self,
+        name: str = "Untitled Project",
+        *,
+        project_id: str | None = None,
+        decision: ProjectTransitionDecision | str | None = None,
+    ) -> ProjectContext:
         self._ensure_active()
-                    decision: ProjectTransitionDecision | str | None = None) -> ProjectContext:
         self._study_service.ensure_no_active_studies()
         if not self._prepare_project_transition(decision, discard_before_transition=False):
             current = self.project_lifecycle.context
@@ -5638,76 +5643,76 @@ class Application:
                 return
             self._shutdown_in_progress = True
             try:
-            # Fence any in-flight Control scheduler cycle before executor teardown.
-            self._control_scheduler_cancel.set()
-            self._control_manual_cancel.set()
-            try:
-                # CommandManager may be externally supplied or reused. Release only
-                # the callbacks still owned by this Application; a replacement
-                # composition installed later must remain untouched.
-                lifecycle = self._project_lifecycle
-                if lifecycle is not None and self._lifecycle_callbacks_attached:
-                    lifecycle.detach_application_callbacks(self._lifecycle_callback_owner)
-                    self._lifecycle_callbacks_attached = False
-                command_manager = self._command_manager
-                if command_manager.pre_commit_hook == self._coordinate_pre_commit:
-                    command_manager.set_pre_commit_hook(None)
-                if command_manager.history_scope_provider == self._command_history_scope:
-                    command_manager.set_history_scope_provider(None)
-                recovery_provider = getattr(command_manager, "recovery_snapshot_provider", None)
-                if recovery_provider == self._recovery_snapshot:
-                    command_manager.configure_recovery(
-                        snapshot_provider=None,
-                        recovery_directory=None,
-                    )
-                measurement_service = self._measurement_channel_service
-                if measurement_service is not None:
-                    # The service may be externally supplied or shared. Release
-                    # only bindings owned by this Application; never clear a newer
-                    # owner's replacement binding during teardown.
-                    measurement_service.unbind_sample_published_handler(
-                        self._on_measurement_sample_published
-                    )
-                    usage_validator = getattr(self, "_measurement_channel_usage_validator", None)
-                    if usage_validator is not None:
-                        measurement_service.unbind_channel_usage_validator(usage_validator)
-                    solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
-                    if solver_authorizer is not None:
-                        measurement_service.unbind_solver_instance_authorizer(solver_authorizer)
-                    wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
-                    if wiring_provider is not None:
-                        measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
-                wiring_service = self._instrumentation_wiring_service
-                if wiring_service is not None:
-                    inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
-                    if inventory_validator is not None:
-                        wiring_service.unbind_inventory_validator(inventory_validator)
-                    receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
-                    if receiver_validator is not None:
-                        wiring_service.unbind_receiver_validator(receiver_validator)
-                temperature_service = self._temperature_instrument_service
-                if temperature_service is not None:
-                    channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
-                    if channels_provider is not None:
-                        temperature_service.unbind_measurement_channels_provider(channels_provider)
-            finally:
+                # Fence any in-flight Control scheduler cycle before executor teardown.
+                self._control_scheduler_cancel.set()
+                self._control_manual_cancel.set()
                 try:
-                    self.shutdown_studies(wait=wait)
-                finally:
-                    try:
-                        self._multi_plugin_solver_orchestrator.close()
-                finally:
-                    try:
-                        self._control_scheduler_executor.shutdown(
-                            wait=wait,
-                            cancel_futures=not wait,
+                    # CommandManager may be externally supplied or reused. Release only
+                    # the callbacks still owned by this Application; a replacement
+                    # composition installed later must remain untouched.
+                    lifecycle = self._project_lifecycle
+                    if lifecycle is not None and self._lifecycle_callbacks_attached:
+                        lifecycle.detach_application_callbacks(self._lifecycle_callback_owner)
+                        self._lifecycle_callbacks_attached = False
+                    command_manager = self._command_manager
+                    if command_manager.pre_commit_hook == self._coordinate_pre_commit:
+                        command_manager.set_pre_commit_hook(None)
+                    if command_manager.history_scope_provider == self._command_history_scope:
+                        command_manager.set_history_scope_provider(None)
+                    recovery_provider = getattr(command_manager, "recovery_snapshot_provider", None)
+                    if recovery_provider == self._recovery_snapshot:
+                        command_manager.configure_recovery(
+                            snapshot_provider=None,
+                            recovery_directory=None,
                         )
+                    measurement_service = self._measurement_channel_service
+                    if measurement_service is not None:
+                        # The service may be externally supplied or shared. Release
+                        # only bindings owned by this Application; never clear a newer
+                        # owner's replacement binding during teardown.
+                        measurement_service.unbind_sample_published_handler(
+                            self._on_measurement_sample_published
+                        )
+                        usage_validator = getattr(self, "_measurement_channel_usage_validator", None)
+                        if usage_validator is not None:
+                            measurement_service.unbind_channel_usage_validator(usage_validator)
+                        solver_authorizer = getattr(self, "_measurement_solver_instance_authorizer", None)
+                        if solver_authorizer is not None:
+                            measurement_service.unbind_solver_instance_authorizer(solver_authorizer)
+                        wiring_provider = getattr(self, "_measurement_wiring_inventory_provider", None)
+                        if wiring_provider is not None:
+                            measurement_service.unbind_instrumentation_wiring_provider(wiring_provider)
+                    wiring_service = self._instrumentation_wiring_service
+                    if wiring_service is not None:
+                        inventory_validator = getattr(self, "_instrumentation_inventory_validator", None)
+                        if inventory_validator is not None:
+                            wiring_service.unbind_inventory_validator(inventory_validator)
+                        receiver_validator = getattr(self, "_instrumentation_receiver_validator", None)
+                        if receiver_validator is not None:
+                            wiring_service.unbind_receiver_validator(receiver_validator)
+                    temperature_service = self._temperature_instrument_service
+                    if temperature_service is not None:
+                        channels_provider = getattr(self, "_temperature_measurement_channels_provider", None)
+                        if channels_provider is not None:
+                            temperature_service.unbind_measurement_channels_provider(channels_provider)
+                finally:
+                    try:
+                        self.shutdown_studies(wait=wait)
                     finally:
-                        self._commit_executor.shutdown(
-                            wait=wait,
-                            cancel_futures=not wait,
-                        )
-            finally:
+                        try:
+                            self._multi_plugin_solver_orchestrator.close()
+                    finally:
+                        try:
+                            self._control_scheduler_executor.shutdown(
+                                wait=wait,
+                                cancel_futures=not wait,
+                            )
+                        finally:
+                            self._commit_executor.shutdown(
+                                wait=wait,
+                                cancel_futures=not wait,
+                            )
+                finally:
                 self._shutdown_complete = True
                 self._shutdown_in_progress = False
 
