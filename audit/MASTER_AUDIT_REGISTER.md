@@ -2294,3 +2294,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 
 
 - **GF-MASTER-0154 — Durable recovery artifact integrity — CORRECTED, acceptance deferred:** CommandManager persists v2 recovery artifacts with canonical-JSON SHA-256 for snapshot and full envelope. Application snapshots carry project ID/path, activation generation and active SLD document identity. The exported inspector verifies v2, classifies v1 as LEGACY_UNVERIFIED and never replays volatile draft data. Existing #1696 staged replacement-shell recovery was retained, including SH-12 exact-owner teardown. Operator-facing discovery, export/discard, retention/cleanup and restart durability acceptance remain open. See `audit/SLD_RECOVERY_ARTIFACT_CONTRACT.md`.
+
+
+### GF-MASTER-0155 — Application-owned ProjectLifecycleService callback retention
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Application.attach_project_lifecycle() installed project-state activators and SLD presentation/post-network callbacks into an externally retainable ProjectLifecycleService. Those closures could retain the Application after shutdown.
+
+**Correction:** ProjectLifecycleService now maintains owner-scoped registrations for project-state, presentation and post-network activation callback chains. Application uses one stable opaque owner token for all registrations and shutdown detaches only that exact owner. Constructor/base callbacks and callbacks belonging to other owners are retained and the chains are rebuilt in their established activation/compensation order. Presentation configuration snapshots preserve the unowned base callback. Application shutdown is idempotent and post-disposal work entry points fail closed.
+
+**Regression source:** exact-owner detachment, base/other-owner preservation, callback order and compensation order, idempotent shutdown and post-disposal command rejection. Tests were authored but not run. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
