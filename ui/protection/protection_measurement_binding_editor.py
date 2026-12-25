@@ -129,6 +129,19 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._existing_bindings.setAccessibleDescription("Select a persisted CT PT CVT measurement binding to inspect or commission it.")
         self._existing_bindings.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._existing_bindings.currentItemChanged.connect(self._select_binding_for_commissioning)
+        self._commissioning_evidence = QLabel(
+            "Select a persisted binding to inspect its commissioning record and qualification evidence.",
+            self,
+        )
+        self._commissioning_evidence.setObjectName("ProtectionCommissioningEvidenceDetail")
+        self._commissioning_evidence.setWordWrap(True)
+        self._commissioning_evidence.setAccessibleName(
+            "Selected binding commissioning evidence detail"
+        )
+        self._commissioning_evidence.setAccessibleDescription(
+            "Read-only commissioning record identity, canonical ratings and units, polarity, "
+            "phase, endpoint and revision. Legacy schema-v1 evidence is shown without inferred units."
+        )
         self._commission_primary = QLineEdit(self)
         self._commission_primary.setAccessibleName("Commissioning primary rating")
         self._commission_primary.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -238,6 +251,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         layout.addWidget(self._create)
         layout.addWidget(QLabel("Persisted physical measurement bindings", self))
         layout.addWidget(self._existing_bindings)
+        layout.addWidget(self._commissioning_evidence)
         commissioning_form = QFormLayout()
         commissioning_form.addRow("Primary rating", self._commission_primary)
         commissioning_form.addRow("Primary display unit", self._commission_primary_unit)
@@ -862,6 +876,64 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             raise ValueError("Select an explicit commissioning display unit.")
         return float(data[1])
 
+    @staticmethod
+    def _commissioning_evidence_summary(binding: Any) -> str:
+        """Describe persisted commissioning provenance without qualifying or converting it."""
+        metadata = getattr(binding, "metadata", {}) or {}
+        record = metadata.get("instrument_commissioning") if isinstance(metadata, Mapping) else None
+        lines = [
+            f"Binding: {getattr(binding, 'binding_id', 'unavailable')}",
+            f"Protection element / RelayInput: {getattr(binding, 'protection_element_id', 'unavailable')} / {getattr(binding, 'relay_input_id', 'unavailable')}",
+            f"Physical instrument / channel: {getattr(binding, 'instrument_id', 'unavailable')} / {getattr(binding, 'channel_id', 'unavailable')}",
+            f"Signal / quantity / phase: {getattr(binding, 'measurement_type', 'unavailable')} / {getattr(binding, 'result_quantity', 'unavailable')} / {getattr(binding, 'phase_or_sequence', 'unavailable')}",
+        ]
+        if not isinstance(record, Mapping):
+            lines.append("Commissioning evidence: NOT COMMISSIONED — no persisted instrument_commissioning record.")
+            return "\n".join(lines)
+
+        schema_version = _commissioning_schema_version(record)
+        lines.append(f"Commissioning record: {record.get('commissioning_id', 'identity unavailable')}")
+        lines.append(f"Schema version: {schema_version if schema_version is not None else 'INVALID / unrecognized'}")
+        if schema_version == 1:
+            lines.append(
+                "Qualification: LEGACY-UNQUALIFIED — original evidence retained; primary/secondary "
+                "unit basis is not inferred and these values are not presented as validated ratings."
+            )
+            lines.append("Stored legacy keys: " + ", ".join(sorted(str(key) for key in record.keys())))
+            return "\n".join(lines)
+        if schema_version != 2:
+            lines.append(
+                "Qualification: INVALID — schema version is malformed or unsupported; original metadata is retained."
+            )
+            return "\n".join(lines)
+
+        lines.append("Qualification: schema-v2 commissioning record; values below are read-only persisted evidence.")
+        for field, label in (
+            ("instrument_type", "Instrument family"),
+            ("instrument_id", "Instrument identity"),
+            ("binding_id", "Binding identity"),
+            ("channel_id", "Measurement channel"),
+            ("primary_rating", "Stored primary rating"),
+            ("primary_unit", "Stored primary unit"),
+            ("secondary_rating", "Stored secondary rating"),
+            ("secondary_unit", "Stored secondary unit"),
+            ("ratio", "Recorded ratio"),
+            ("polarity_convention", "Polarity convention"),
+            ("phase_or_sequence", "Commissioned phase / sequence"),
+            ("terminal_id", "Source endpoint identity"),
+            ("terminal_role", "Source endpoint role"),
+            ("commissioning_revision", "Commissioning revision"),
+        ):
+            value = record.get(field)
+            lines.append(f"{label}: {value if value not in (None, '') else 'not present in record'}")
+        entry_units = (record.get("metadata", {}) or {}).get("entry_display_units", {})
+        if isinstance(entry_units, Mapping) and entry_units:
+            lines.append(
+                "Entry display units (metadata): "
+                + ", ".join(f"{key}={value}" for key, value in sorted(entry_units.items()))
+            )
+        return "\n".join(lines)
+
     def _select_binding_for_commissioning(self, *_: Any) -> None:
         if self._refreshing:
             return
@@ -871,7 +943,13 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         if binding is None:
             self._commission.setEnabled(False)
             self._commission_status.setText("Select a persisted binding.")
+            self._commissioning_evidence.setText(
+                "No persisted binding is selected. Select an inventory row to inspect its commissioning evidence."
+            )
             return
+        self._commissioning_evidence.setText(
+            self._commissioning_evidence_summary(binding)
+        )
         endpoint = binding.source_endpoint_reference
         endpoint_kind = str(endpoint.get("kind", "")).strip().lower()
         if endpoint_kind not in {"terminal", "bus"}:
