@@ -31,6 +31,13 @@ REMOVE_CONTROL_INTERLOCK = "control.remove_interlock"
 ADD_DYNAMIC_CONTROL_ASSOCIATION = "control.add_dynamic_association"
 REMOVE_DYNAMIC_CONTROL_ASSOCIATION = "control.remove_dynamic_association"
 SET_CONTROL_SIGNAL_MAPPING = "control.set_signal_mapping"
+CREATE_CONTROL_GRAPH_PROGRAM = "control.create_graph_program"
+REMOVE_CONTROL_GRAPH_PROGRAM = "control.remove_graph_program"
+ADD_CONTROL_GRAPH_COMPONENT = "control.add_graph_component"
+REMOVE_CONTROL_GRAPH_COMPONENT = "control.remove_graph_component"
+MOVE_CONTROL_GRAPH_COMPONENT = "control.move_graph_component"
+CONNECT_CONTROL_GRAPH_SIGNALS = "control.connect_graph_signals"
+DISCONNECT_CONTROL_GRAPH_SIGNALS = "control.disconnect_graph_signals"
 
 
 def _envelope(command_type: str, payload: Mapping[str, Any], *, command_id: UUID | None,
@@ -43,6 +50,141 @@ def _envelope(command_type: str, payload: Mapping[str, Any], *, command_id: UUID
         "causation_id": causation_id,
     }
 
+
+
+class CreateControlGraphProgram(Command):
+    def __init__(self, *, program_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        identity = str(program_id).strip()
+        if not identity:
+            raise ValueError("program_id must be a non-empty string.")
+        super().__init__(**_envelope(
+            CREATE_CONTROL_GRAPH_PROGRAM, {"program_id": identity},
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class RemoveControlGraphProgram(Command):
+    def __init__(self, *, program_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        identity = str(program_id).strip()
+        if not identity:
+            raise ValueError("program_id must be a non-empty string.")
+        super().__init__(**_envelope(
+            REMOVE_CONTROL_GRAPH_PROGRAM, {"program_id": identity},
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class AddControlGraphComponent(Command):
+    def __init__(self, *, program_id: str, component_id: str, component_type: str,
+                 x: float, y: float, configuration: Mapping[str, Any] | None = None,
+                 component_instance_id: UUID | None = None,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        if not str(program_id).strip() or not str(component_id).strip() or not str(component_type).strip():
+            raise ValueError("program_id, component_id and component_type are required.")
+        import math
+        if not math.isfinite(float(x)) or not math.isfinite(float(y)):
+            raise ValueError("Graph component coordinates must be finite.")
+        payload = {
+            "program_id": str(program_id).strip(),
+            "component_id": str(component_id).strip(),
+            "component_type": str(component_type).strip(),
+            "component_instance_id": str(component_instance_id or uuid4()),
+            "configuration": dict(configuration or {}),
+            "x": float(x), "y": float(y),
+        }
+        payload["component_instance_id"] = str(UUID(payload["component_instance_id"]))
+        super().__init__(**_envelope(
+            ADD_CONTROL_GRAPH_COMPONENT, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class RemoveControlGraphComponent(Command):
+    def __init__(self, *, program_id: str, component_id: str,
+                 component_instance_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        payload = {
+            "program_id": str(program_id).strip(),
+            "component_id": str(component_id).strip(),
+            "component_instance_id": str(UUID(str(component_instance_id))),
+        }
+        if not payload["program_id"] or not payload["component_id"]:
+            raise ValueError("program_id and component_id are required.")
+        super().__init__(**_envelope(
+            REMOVE_CONTROL_GRAPH_COMPONENT, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class MoveControlGraphComponent(Command):
+    def __init__(self, *, program_id: str, component_id: str,
+                 component_instance_id: str, x: float, y: float,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        import math
+        if not math.isfinite(float(x)) or not math.isfinite(float(y)):
+            raise ValueError("Graph component coordinates must be finite.")
+        payload = {
+            "program_id": str(program_id).strip(),
+            "component_id": str(component_id).strip(),
+            "component_instance_id": str(UUID(str(component_instance_id))),
+            "x": float(x), "y": float(y),
+        }
+        if not payload["program_id"] or not payload["component_id"]:
+            raise ValueError("program_id and component_id are required.")
+        super().__init__(**_envelope(
+            MOVE_CONTROL_GRAPH_COMPONENT, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class ConnectControlGraphSignals(Command):
+    def __init__(self, *, program_id: str, source_component: str, source_output: str,
+                 target_component: str, target_input: str,
+                 source_component_instance_id: str, target_component_instance_id: str,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        payload = {
+            "program_id": str(program_id).strip(),
+            "source_component": str(source_component).strip(),
+            "source_output": str(source_output).strip(),
+            "target_component": str(target_component).strip(),
+            "target_input": str(target_input).strip(),
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
+        if any(not payload[key] for key in ("program_id", "source_component", "source_output", "target_component", "target_input")):
+            raise ValueError("Graph connection requires program, endpoint and port identities.")
+        super().__init__(**_envelope(
+            CONNECT_CONTROL_GRAPH_SIGNALS, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class DisconnectControlGraphSignals(Command):
+    def __init__(self, *, program_id: str, source_component: str, source_output: str,
+                 target_component: str, target_input: str,
+                 source_component_instance_id: str, target_component_instance_id: str,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        payload = {
+            "program_id": str(program_id).strip(),
+            "source_component": str(source_component).strip(),
+            "source_output": str(source_output).strip(),
+            "target_component": str(target_component).strip(),
+            "target_input": str(target_input).strip(),
+            "source_component_instance_id": str(UUID(str(source_component_instance_id))),
+            "target_component_instance_id": str(UUID(str(target_component_instance_id))),
+        }
+        if any(not payload[key] for key in ("program_id", "source_component", "source_output", "target_component", "target_input")):
+            raise ValueError("Graph disconnection requires program, endpoint and port identities.")
+        super().__init__(**_envelope(
+            DISCONNECT_CONTROL_GRAPH_SIGNALS, payload,
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id,
+        ))
 
 class AddControlComponent(Command):
     def __init__(self, *, component_id: str, component_type: str, rung_id: str,
@@ -329,5 +471,8 @@ __all__ = [name for name in globals() if name.isupper() or name in {
     "DisconnectControlSignals", "AddLogicDependency", "RemoveLogicDependency",
     "AddLadderRung", "InsertLadderRung", "RemoveLadderRung", "MoveLadderElement",
     "UpdateControlComponent", "SetLadderRungEnabled", "MoveLadderRung",
+    "CreateControlGraphProgram", "RemoveControlGraphProgram", "AddControlGraphComponent",
+    "RemoveControlGraphComponent", "MoveControlGraphComponent",
+    "ConnectControlGraphSignals", "DisconnectControlGraphSignals",
     "UpdateControlActionBinding", "SetControlSignalMapping",
 }]
