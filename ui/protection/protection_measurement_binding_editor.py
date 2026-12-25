@@ -949,6 +949,51 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             return tuple(f"CURRENT CONFIGURATION DRIFT / UNRESOLVED — {issue}." for issue in issues)
         return ("EXPOSED CONFIGURATION CONSISTENT — instrument family, RelayInput/channel association, source, signal and phase agree. Full live qualification remains UNRESOLVED: this configuration read model does not expose the complete authoritative MeasurementChannel contract (including polarity).",)
 
+    def _commissioning_history_timeline(self, metadata: Mapping[str, Any]) -> tuple[str, ...]:
+        """Render retained commissioning snapshots without treating them as current evidence."""
+        if "instrument_commissioning_history" not in metadata:
+            return ("Commissioning history: NOT RETAINED — no historical snapshots are present.",)
+        history = metadata.get("instrument_commissioning_history")
+        if not isinstance(history, (list, tuple)):
+            return ("Commissioning history: INVALID — history metadata is not a list or tuple.",)
+        if not history:
+            return ("Commissioning history: RETAINED — zero historical snapshots.",)
+        lines = [f"Commissioning history timeline: {len(history)} retained snapshot(s), oldest first (read-only)."]
+        for index, snapshot in enumerate(history, start=1):
+            prefix = f"Historical snapshot {index}/{len(history)}"
+            if not isinstance(snapshot, Mapping):
+                lines.append(f"{prefix}: INVALID — entry is not a mapping; original entry is retained.")
+                continue
+            schema_version = _commissioning_schema_version(snapshot)
+            if schema_version == 1:
+                integrity = "LEGACY-UNQUALIFIED; original unit basis remains unknown"
+            elif schema_version == 2:
+                try:
+                    from core.protection.instrument_commissioning import ProtectionInstrumentCommissioning
+                    restored = ProtectionInstrumentCommissioning.from_dict(snapshot)
+                    integrity = "schema-v2 record structurally accepted" if restored.is_qualified else "INVALID schema-v2 qualification state"
+                except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                    integrity = f"INVALID historical schema-v2 record ({type(exc).__name__})"
+            else:
+                integrity = "INVALID or unsupported schema"
+            lines.append(
+                f"{prefix}: HISTORICAL SNAPSHOT — not current qualification; "
+                f"record={snapshot.get('commissioning_id', 'identity unavailable')}; "
+                f"revision={snapshot.get('commissioning_revision', 'unavailable')}; "
+                f"schema={schema_version if schema_version is not None else 'invalid'}; {integrity}."
+            )
+            lines.append(
+                "  instrument=" + str(snapshot.get("instrument_id", "unavailable"))
+                + "; binding=" + str(snapshot.get("binding_id", "unavailable"))
+                + "; channel=" + str(snapshot.get("channel_id", "unavailable"))
+                + "; family=" + str(snapshot.get("instrument_type", "unavailable"))
+                + "; stored ratings/units=" + str(snapshot.get("primary_rating", "unavailable"))
+                + "/" + str(snapshot.get("primary_unit", "unavailable"))
+                + " : " + str(snapshot.get("secondary_rating", "unavailable"))
+                + "/" + str(snapshot.get("secondary_unit", "unavailable"))
+            )
+        return tuple(lines)
+
     def _commissioning_evidence_summary(self, binding: Any) -> str:
         """Describe persisted commissioning provenance without qualifying or converting it."""
         raw_metadata = getattr(binding, "metadata", {})
@@ -961,6 +1006,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             f"Physical instrument / channel: {getattr(binding, 'instrument_id', 'unavailable')} / {getattr(binding, 'channel_id', 'unavailable')}",
             f"Signal / quantity / phase: {getattr(binding, 'measurement_type', 'unavailable')} / {getattr(binding, 'result_quantity', 'unavailable')} / {getattr(binding, 'phase_or_sequence', 'unavailable')}",
         ]
+        if metadata is not None:
+            lines.extend(self._commissioning_history_timeline(metadata))
         if metadata is None:
             lines.append(
                 "Commissioning evidence: INVALID — binding metadata is not a mapping; "
@@ -980,13 +1027,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         schema_version = _commissioning_schema_version(record)
         lines.append(f"Commissioning record: {record.get('commissioning_id', 'identity unavailable')}")
         lines.append(f"Recorded commissioning revision: {record.get('commissioning_revision', 'unavailable')}")
-        history = metadata.get("instrument_commissioning_history")
-        if isinstance(history, (list, tuple)):
-            lines.append(f"Retained commissioning history entries: {len(history)} (read-only)")
-        elif history is not None:
-            lines.append("Commissioning history: INVALID — history metadata is not a sequence.")
-        else:
-            lines.append("Commissioning history: NOT RETAINED — the current binding snapshot contains one commissioning record; prior revisions cannot be reconstructed.")
+        # Full read-only historical timeline was added before current-record validation.
         lines.append(f"Schema version: {schema_version if schema_version is not None else 'INVALID / unrecognized'}")
         if schema_version == 1:
             lines.append(
