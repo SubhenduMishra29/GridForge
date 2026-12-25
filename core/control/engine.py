@@ -111,6 +111,9 @@ class ControlEngine:
         graph_engines = {
             item.program_id: item.engine for item in configuration.graph_programs
         }
+        all_program_engines = (logic_engine, *graph_engines.values())
+        if len({id(engine) for engine in all_program_engines}) != len(all_program_engines):
+            raise ValueError("Each Ladder/FBD Control program must own a distinct LogicEngine instance.")
         component_engines: dict[str, LogicEngine] = {}
         component_program_ids: dict[str, str | None] = {}
         for record in logic_engine.records():
