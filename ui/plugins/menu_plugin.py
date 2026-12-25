@@ -386,7 +386,8 @@ def default_menus() -> tuple[MenuSpec, ...]:
         MenuSpec("help", "Help", (
             a("help.command_palette", "Command Palette", "Ctrl+K"),
             a("help.getting_started", "Getting Started"),
-            a("help.about", "About GridForge", separator_before=True),
+            a("help.recovery_artifacts", "Recovery Artifact Evidence…", separator_before=True),
+            a("help.about", "About GridForge"),
         )),
     )
 

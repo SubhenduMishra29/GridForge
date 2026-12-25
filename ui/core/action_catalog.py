@@ -76,6 +76,7 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("help.command_palette", "Command Palette", "Search and run canonical GridForge actions.", shortcut="Ctrl+K", category="help"),
     ActionDefinition("help.getting_started", "Getting Started", "Open the guided electrical engineering workflow.", category="help"),
     ActionDefinition("help.about", "About GridForge", "About GridForge V2.", category="help"),
+    ActionDefinition("help.recovery_artifacts", "Recovery Artifact Evidence…", "Inspect and manage volatile recovery evidence without applying it.", category="help"),
 )
 
 
