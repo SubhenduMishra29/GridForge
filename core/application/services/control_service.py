@@ -13,7 +13,7 @@ from uuid import UUID
 from types import MappingProxyType
 from typing import Any, Mapping
 
-from ...control.logic import LadderProgram
+from ...control.logic import ControlGraphProgram, LadderProgram
 from ...control.logic.engine import LogicConnection, LogicDependency
 from ...control.component_capabilities import (
     CONTROL_COMPONENT_CAPABILITIES,
@@ -875,6 +875,197 @@ class ControlApplicationService:
             value=updated,
             message=f"Ladder rung '{rung_id}' moved.",
             metadata={"rung_id": rung_id, "order": updated.order},
+        )
+
+
+    def _graph_program(self, program_id: str) -> ControlGraphProgram:
+        identity = str(program_id).strip()
+        program = next(
+            (item for item in self._configuration.graph_programs if item.program_id == identity),
+            None,
+        )
+        if program is None:
+            raise ValueError(f"Unknown Control graph program '{identity}'.")
+        return program
+
+    def _require_unique_graph_component_id(self, component_id: str) -> None:
+        identity = str(component_id).strip()
+        if not identity:
+            raise ValueError("Graph component ID must be non-empty.")
+        if self.program.engine.contains(identity) or any(
+            graph.engine.contains(identity) for graph in self._configuration.graph_programs
+        ):
+            raise ValueError(f"Control component ID '{identity}' is already in use.")
+
+    def create_graph_program(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        program_id = str(payload["program_id"]).strip()
+        if not program_id:
+            raise ValueError("Graph program ID must be non-empty.")
+        if any(item.program_id == program_id for item in self._configuration.graph_programs):
+            raise ValueError(f"Control graph program '{program_id}' already exists.")
+        graph = ControlGraphProgram(program_id)
+        self._configuration.graph_programs = (*self._configuration.graph_programs, graph)
+
+        def undo() -> None:
+            self._configuration.graph_programs = tuple(
+                item for item in self._configuration.graph_programs if item is not graph
+            )
+
+        transaction.record_undo(undo)
+        return ApplicationResult.success_result(
+            value=graph,
+            message=f"Control graph program '{program_id}' created.",
+            metadata={"program_id": program_id},
+        )
+
+    def remove_graph_program(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        previous = self._configuration.graph_programs
+        self._configuration.graph_programs = tuple(item for item in previous if item is not graph)
+        transaction.record_undo(lambda: setattr(self._configuration, "graph_programs", previous))
+        return ApplicationResult.success_result(
+            value=graph,
+            message=f"Control graph program '{graph.program_id}' removed.",
+            metadata={"program_id": graph.program_id},
+        )
+
+    def add_graph_component(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        component_id = str(payload["component_id"]).strip()
+        self._require_unique_graph_component_id(component_id)
+        component = self._create_component(
+            component_id, str(payload["component_type"]).strip(),
+            dict(payload.get("configuration") or {}),
+        )
+        placement = graph.add_component(
+            component,
+            x=payload["x"],
+            y=payload["y"],
+            component_instance_id=payload["component_instance_id"],
+        )
+        transaction.record_undo(
+            lambda: graph.remove_component(
+                component_id,
+                expected_component_instance_id=placement.component_instance_id,
+            )
+        )
+        return ApplicationResult.success_result(
+            value=component,
+            message=f"FBD component '{component_id}' created.",
+            metadata={
+                "program_id": graph.program_id,
+                "component_id": component_id,
+                "component_type": component.component_type,
+                "component_instance_id": placement.component_instance_id,
+                "placement": placement,
+            },
+        )
+
+    def remove_graph_component(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        snapshot = graph.remove_component(
+            payload["component_id"],
+            expected_component_instance_id=payload["component_instance_id"],
+        )
+        transaction.record_undo(lambda: graph.restore_component(snapshot))
+        return ApplicationResult.success_result(
+            value=snapshot.component,
+            message=f"FBD component '{snapshot.component_id}' removed.",
+            metadata={
+                "program_id": graph.program_id,
+                "component_id": snapshot.component_id,
+                "component_instance_id": snapshot.component_instance_id,
+            },
+        )
+
+    def move_graph_component(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        component_id = str(payload["component_id"]).strip()
+        previous = graph.placement(component_id)
+        updated = graph.move_component(
+            component_id,
+            x=payload["x"],
+            y=payload["y"],
+            expected_component_instance_id=payload["component_instance_id"],
+        )
+        transaction.record_undo(lambda: graph.move_component(
+            component_id,
+            x=previous.x,
+            y=previous.y,
+            expected_component_instance_id=previous.component_instance_id,
+        ))
+        return ApplicationResult.success_result(
+            value=updated,
+            message=f"FBD component '{component_id}' moved.",
+            metadata={"program_id": graph.program_id, "component_id": component_id, "placement": updated},
+        )
+
+    def connect_graph_signals(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        engine = graph.engine
+        for component_id, expected in (
+            (payload["source_component"], payload["source_component_instance_id"]),
+            (payload["target_component"], payload["target_component_instance_id"]),
+        ):
+            if engine.component_instance_id(component_id) != str(expected):
+                raise ValueError("Stale FBD connection: component incarnation identity has changed.")
+        connection = engine.connect(
+            payload["source_component"], payload["source_output"],
+            payload["target_component"], payload["target_input"],
+            source_component_instance_id=payload["source_component_instance_id"],
+            target_component_instance_id=payload["target_component_instance_id"],
+        )
+        transaction.record_undo(lambda: engine.disconnect(
+            connection.source_component, connection.source_output,
+            connection.target_component, connection.target_input,
+            source_component_instance_id=connection.source_component_instance_id,
+            target_component_instance_id=connection.target_component_instance_id,
+        ))
+        return ApplicationResult.success_result(
+            value=connection,
+            message="FBD signal connection created.",
+            metadata={"program_id": graph.program_id, "connection": connection},
+        )
+
+    def disconnect_graph_signals(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
+        graph = self._graph_program(payload["program_id"])
+        engine = graph.engine
+        for component_id, expected in (
+            (payload["source_component"], payload["source_component_instance_id"]),
+            (payload["target_component"], payload["target_component_instance_id"]),
+        ):
+            if engine.component_instance_id(component_id) != str(expected):
+                raise ValueError("Stale FBD disconnection: component incarnation identity has changed.")
+        existing = engine.connection_for_input(payload["target_component"], payload["target_input"])
+        if existing is None or (
+            existing.source_component, existing.source_output,
+            existing.target_component, existing.target_input,
+        ) != (
+            payload["source_component"], payload["source_output"],
+            payload["target_component"], payload["target_input"],
+        ):
+            raise ValueError("FBD signal connection does not exist.")
+        if (
+            existing.source_component_instance_id != str(payload["source_component_instance_id"])
+            or existing.target_component_instance_id != str(payload["target_component_instance_id"])
+        ):
+            raise ValueError("Stale FBD disconnection: component incarnation identity has changed.")
+        engine.disconnect(
+            existing.source_component, existing.source_output,
+            existing.target_component, existing.target_input,
+            source_component_instance_id=existing.source_component_instance_id,
+            target_component_instance_id=existing.target_component_instance_id,
+        )
+        transaction.record_undo(lambda: engine.connect(
+            existing.source_component, existing.source_output,
+            existing.target_component, existing.target_input,
+            source_component_instance_id=existing.source_component_instance_id,
+            target_component_instance_id=existing.target_component_instance_id,
+        ))
+        return ApplicationResult.success_result(
+            value=existing,
+            message="FBD signal connection removed.",
+            metadata={"program_id": graph.program_id, "connection": existing},
         )
 
     def read(self) -> ControlProgramReadModel:
