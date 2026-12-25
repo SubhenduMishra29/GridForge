@@ -1977,3 +1977,5 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete LogicEngine failure rollback guarantees, save/close/reopen, interrupted-save and concurrent-editor acceptance; actual tests/GUI acceptance remain pending.
 
 **Boundary:** expression bindings drive pre-scan function-block inputs only. Function-block outputs are unavailable as expression sources in the same scan. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Numeric expression assignment permits numeric-to-numeric results only; target IEC range/type validation is applied before scan admission.
