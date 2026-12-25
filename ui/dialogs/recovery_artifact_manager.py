@@ -185,6 +185,20 @@ class RecoveryArtifactManagerDialog(QDialog):
     def apply_retention(self) -> None:
         if self._retention_preview is None or not self._retention_preview:
             return
+        try:
+            current_preview = tuple(self._store.prune(dry_run=True).affected_paths)
+        except Exception as exc:
+            self._status.setText(f"Retention recheck failed: {type(exc).__name__}: {exc}")
+            return
+        if current_preview != self._retention_preview:
+            self._retention_preview = current_preview
+            self._details.setPlainText(
+                "The catalog changed since the previous preview. Review this refreshed preview before applying.\\n\\n"
+                + ("\\n".join(current_preview) if current_preview else "No artifacts are eligible.")
+            )
+            self._apply_button.setEnabled(bool(current_preview))
+            self._status.setText("Retention preview changed; review the updated list and confirm again.")
+            return
         answer = QMessageBox.question(
             self, "Apply Recovery Retention",
             f"Delete {len(self._retention_preview)} inspected artifact(s) from the preview?",
