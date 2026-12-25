@@ -1899,3 +1899,5 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete expression-level variable resolution, migration/conflict semantics and the 57-image rendered comparison/engineer acceptance.
 
 **Boundary:** this batch implements in-memory scan-to-scan RETAIN semantics only. It does not claim durable persistence across application restart or project reopen. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Follow-up source correction: constant variables are excluded from the retained-value contract and cannot receive a retained override. Project-activation compensation now captures the prior ControlEngine retained-value map and restores it after rebuilding the previous runtime, so a failed candidate activation does not erase the previously active project's in-memory RETAIN state.
