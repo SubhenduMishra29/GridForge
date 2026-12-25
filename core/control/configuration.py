@@ -284,6 +284,19 @@ class ControlConfiguration:
                         definition_diagnostics.append(
                             f"{node.instance_name}: function-block definition is unavailable: {exc}"
                         )
+                variables = {item.variable_id: item for item in document.variables}
+                bound_variable_ids = {
+                    variable_id
+                    for node in nodes
+                    for variable_id in (*node.input_bindings.values(), *node.output_bindings.values())
+                }
+                for variable_id in bound_variable_ids:
+                    variable = variables[variable_id]
+                    if variable.retain:
+                        definition_diagnostics.append(
+                            f"{variable.name}: RETAIN execution is unavailable until retained-value "
+                            "persistence is implemented."
+                        )
                 if definition_diagnostics:
                     self._fbd_runtime_component_ids = ()
                     self._fbd_runtime_diagnostics = tuple(definition_diagnostics)
@@ -315,19 +328,6 @@ class ControlConfiguration:
                             node_ids[connection.target_node_id], connection.target_port,
                         )
 
-                variables = {item.variable_id: item for item in document.variables}
-                bound_variable_ids = {
-                    variable_id
-                    for node in nodes
-                    for variable_id in (*node.input_bindings.values(), *node.output_bindings.values())
-                }
-                for variable_id in bound_variable_ids:
-                    variable = variables[variable_id]
-                    if variable.retain:
-                        raise ValueError(
-                            f"RETAIN variable {variable.name!r} is not executable until retained-value "
-                            "persistence is implemented."
-                        )
                 variable_drivers: dict[str, tuple[str, str]] = {}
                 for node in nodes:
                     for port, variable_id in node.output_bindings.items():
