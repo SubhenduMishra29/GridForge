@@ -2052,3 +2052,18 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Source:** `core/control/configuration.py`; `core/application/services/control_service.py`.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — canonical FBD Application command boundary
+
+- Added `control.set_fbd_document` / `SetFBDDocument` as an atomic aggregate-replacement command.
+- Registered it through the existing `ControlCommandHandlers` mapping; bootstrap already composes that mapping into the single Application `CommandManager` registry.
+- Added Application service validation for FBD deserialization, active Control program identity and aggregate invariants. The previous document is restored locally if validation fails.
+- Recorded undo through the existing `Transaction`, so normal CommandManager history owns the mutation; no second FBD history mechanism was introduced.
+- Existing canonical `control.*` semantic event publication emits `ControlProgramChanged` for this mutation.
+- This is an aggregate-level command boundary, not yet a complete set of fine-grained page/node/variable/connection commands. Runtime/editor integration and focused conflict semantics remain open.
+
+**Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
