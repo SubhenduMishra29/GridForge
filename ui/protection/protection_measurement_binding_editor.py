@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+from types import SimpleNamespace
 from typing import Any, Mapping
 from uuid import uuid4
 
@@ -911,8 +912,49 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             raise ValueError("Select an explicit commissioning display unit.")
         return float(data[1])
 
-    @staticmethod
-    def _commissioning_evidence_summary(binding: Any) -> str:
+    def _commissioning_live_diagnostics(self, binding: Any, record: Mapping[str, Any]) -> tuple[str, ...]:
+        """Correlate persisted commissioning evidence with the active project read models."""
+        if self._project_scope is None or _active_project_scope(self._application) != self._project_scope:
+            return ("LIVE CORRELATION WITHHELD — project activation changed; refresh before reviewing current links.",)
+        try:
+            commissioning = ProtectionInstrumentCommissioning.from_dict(record)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            return (f"LIVE CORRELATION NOT RUN — commissioning record is structurally invalid ({exc}).",)
+
+        diagnostics: list[str] = []
+        instrument = self._instruments.get(str(getattr(binding, "instrument_id", "")))
+        if instrument is None:
+            diagnostics.append("Physical instrument is not present in the active project's instrument read model.")
+        else:
+            current_kind = self._instrument_kind(instrument)
+            if current_kind != commissioning.instrument_type:
+                diagnostics.append(
+                    f"Instrument family mismatch: record={commissioning.instrument_type}, active model={current_kind or 'unsupported'}."
+                )
+        channel = self._channels.get(str(getattr(binding, "channel_id", "")))
+        if channel is None:
+            diagnostics.append("MeasurementChannel is not present in the active project's channel read model.")
+        else:
+            # Channel configuration read models expose channel_id; the canonical
+            # commissioning contract consumes the equivalent MeasurementChannel.id.
+            channel_view = SimpleNamespace(
+                id=getattr(channel, "channel_id", getattr(channel, "id", None)),
+                source_id=getattr(channel, "source_id", None),
+                phase=getattr(channel, "phase", None),
+                signal_type=getattr(channel, "signal_type", None),
+                unit=getattr(channel, "unit", None),
+                polarity=getattr(channel, "polarity", None),
+            )
+            diagnostics.extend(commissioning.validate_binding(binding, channel_view))
+        if diagnostics:
+            return tuple(f"LIVE MISMATCH — {item}" for item in diagnostics)
+        return (
+            "LIVE CORRELATION CONSISTENT — commissioning identities, instrument family, "
+            "endpoint, ratio, phase, signal type, canonical channel unit and polarity agree "
+            "with the active project read models.",
+        )
+
+    def _commissioning_evidence_summary(self, binding: Any) -> str:
         """Describe persisted commissioning provenance without qualifying or converting it."""
         raw_metadata = getattr(binding, "metadata", {})
         metadata = raw_metadata if isinstance(raw_metadata, Mapping) else None
@@ -1016,7 +1058,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             lines.append("Qualification: INVALID — schema-v2 field validation failed; record is not presented as commissioned.")
             lines.extend(f"Validation issue: {issue}" for issue in validation_issues)
         else:
-            lines.append("Qualification: schema-v2 fields structurally valid; persisted evidence is shown read-only. This display alone does not establish live binding/channel qualification.")
+            lines.append("Qualification: schema-v2 fields structurally valid; persisted evidence is shown read-only.")
+            lines.extend(self._commissioning_live_diagnostics(binding, record))
         for field, label in (
             ("instrument_type", "Instrument family"),
             ("instrument_id", "Instrument identity"),
