@@ -1927,3 +1927,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete save/close/reopen and interrupted-save acceptance for merge ancestry, plus merge-specific undo/redo, archive compaction/retention and cross-process atomic compare-and-swap.
 
 **Boundary:** the core source APIs and package-history persistence are integrated in this tranche; UI and cross-package incoming-history import are not. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD lexical references and typed expression authoring (source-only)
+
+- [x] Resolve identifiers by stable page/node identity with instance-local → page → program → global precedence.
+- [x] Add bounded typed numeric/BOOL expression AST/compiler/evaluator; references compile to stable variable IDs; unsupported syntax fails closed.
+- [ ] Add persisted FBDNode expression bindings, driven-variable dependency ordering and cycle diagnostics, then integrate through the existing canonical LogicEngine path.
+- [ ] Complete full IEC type promotion/overflow and instance-memory semantics, save/reopen acceptance, concurrent-editor conflict semantics and 57-image rendered comparison.
+
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
