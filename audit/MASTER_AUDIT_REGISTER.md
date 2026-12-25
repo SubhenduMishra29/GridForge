@@ -2403,3 +2403,9 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Eligibility projection now recognizes CT/current and PT/CVT/voltage pairs with a resolved physical CT/PT/CVT instrument. Added selected persisted-binding evidence detail; schema-v2 is labeled COMMISSIONED only after canonical `ProtectionInstrumentCommissioning.from_dict()` validation, schema-v1 remains LEGACY-UNQUALIFIED without inferred units, and malformed records remain INVALID.
 - Preserved #2014 scroll, #2015 provenance, #2016 RelayInput identity diagnostics and #2017 function navigator. No configuration/binding/commissioning mutation, protection decision eligibility, persistence or command semantics changed.
 - PR #2018 remains OPEN / DRAFT. **Status: PARTIAL — source integrated; visual/reference and accessibility acceptance open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0165 — Protection commissioning invalid-record load hardening (2026-12-25)
+- Hardened the existing commissioning editor's persisted schema-v2 load path: canonical `ProtectionInstrumentCommissioning.from_dict()` validation now precedes rating/unit/polarity/revision field population.
+- Malformed persisted values remain retained and visibly INVALID; raw numeric conversion is not attempted. Valid values load from the validated model and explicit display-unit metadata. Any replacement remains an explicit user action.
+- This aligns editable-form loading with the already-integrated fail-closed provenance summary. No automatic recommissioning or evidence mutation. **Status: SOURCE CORRECTED; tests and GUI acceptance open.**
