@@ -671,16 +671,26 @@ class SLDService:
         """Attach the Application whose presentation state is authoritative."""
         if application is None:
             raise TypeError("application must not be None")
-        self._application = application
+        if self._application is not None and self._application is not application:
+            raise RuntimeError("SLD service is already attached to another Application.")
         if self._document is not None:
             presentation = getattr(application, "presentation", None)
-            # Permit composition before the project-lifecycle presentation
-            # contract is wired. Once an Application presentation exists, the
-            # service remains bound to that exact authoritative document.
+            # Validate before changing ownership so a rejected attachment is atomic.
             if presentation is not None and presentation is not self._document:
                 raise RuntimeError(
                     "Existing SLD document does not match the Application presentation."
                 )
+        self._application = application
+
+    def detach_application(self, application: Any) -> bool:
+        """Release the Application back-reference only when identity still matches."""
+        if application is None:
+            raise TypeError("application must not be None")
+        if self._application is not application:
+            return False
+        self.detach_document()
+        self._application = None
+        return True
 
     @property
     def application(self) -> Any:
