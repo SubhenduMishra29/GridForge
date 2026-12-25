@@ -380,3 +380,17 @@ No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical
 
 
 FBD layout persistence was further hardened: `ControlFBDLayout.validate_for_control_data()` now checks the layout's document identity and rejects page/node position keys that do not belong to the persisted FBD document. Both load and save enforce this ownership check, preventing orphaned/stale coordinates from being silently retained.
+
+
+## SH-11 — FBD project activation and read-projection wiring (2026-12-25)
+
+The separate layout payload is now connected to the active project lifecycle and Control read projection:
+
+- Bootstrap initializes an Application-owned `ControlFBDLayout`, installs the loaded layout inside the project-state activation transaction, validates document/page/node identity against the candidate Control configuration, and restores the previous layout on activation rollback. Closing/deactivating a project clears the active layout.
+- Control save snapshots now capture the detached layout alongside the Control configuration and signal mapping, validate its identity ownership, revalidate the same snapshot after persistence, and pass it to project package save. This makes FBD layout part of the same activation-generation/save consistency boundary as Control configuration.
+- `Application.read_control()` passes the active layout into `ControlApplicationService.read()`. The FBD read projection obtains displayed coordinates from the separate layout value; legacy Core coordinates are used only as a compatibility fallback for nodes without a layout entry. The FBD canvas therefore receives the Application-projected placement rather than independently reading Core coordinates.
+- On project close, the layout authority is reset; failed activation restores the exact previous layout snapshot.
+
+**Remaining architecture work:** FBDNode still retains x/y for compatibility and the existing Inspector's move/update flow still writes them. There is not yet an Application-owned reversible/undoable layout-position command, so editing/moving nodes must be migrated before Core x/y can be removed. Do not claim the final separation complete. SH-11 remains PARTIAL; 57-image rendered comparison/GUI acceptance is still outstanding.
+
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
