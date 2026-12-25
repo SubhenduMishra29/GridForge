@@ -795,6 +795,8 @@ class PropertiesPanelWidget(QWidget):
 
         for editor in (
             self._ct_secondary_channel_editor,
+            self._ct_secondary_circuit_panel,
+            self._instrumentation_schedule_export_panel,
             self._voltage_transformer_secondary_circuit_panel,
         ):
             try:
