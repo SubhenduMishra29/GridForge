@@ -89,6 +89,11 @@ from .services.measurement_channel_service import (
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
 from .services.acquisition_adapter import AcquisitionHealthService, AcquisitionRuntimeService
 from .services.analog_acquisition_service import AnalogAcquisitionService
+from .services.sampled_signal_conditioning_service import SampledSignalConditioningService
+from .services.waveform_producer_adapters import (
+    HardwareWaveformProducerAdapter, SolverWaveformProducerAdapter,
+)
+from core.measurement.sampling_filter import SamplingFilterConfiguration
 from .services.temperature_acquisition_service import TemperatureAcquisitionService
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
 from .services.instrumentation_receiver_compatibility import validate_inventory_receiver_bindings
@@ -230,12 +235,15 @@ def create_application(
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
     synchronism_bypass_provider: Callable[[Breaker], BypassAuthorization | None] | None = None,
+    waveform_source_verifier: Callable[[Any, Any, str], bool] | None = None,
 ) -> Application:
     """Construct the fully configured headless GridForge Application facade."""
     if network is None:
         raise ValueError("network is required.")
     if synchronism_bypass_provider is not None and not callable(synchronism_bypass_provider):
         raise TypeError("synchronism_bypass_provider must be callable when supplied.")
+    if waveform_source_verifier is not None and not callable(waveform_source_verifier):
+        raise TypeError("waveform_source_verifier must be callable when supplied.")
     if protection_runtime_disposition_verifier is not None and not callable(protection_runtime_disposition_verifier):
         raise TypeError("protection_runtime_disposition_verifier must be callable when supplied.")
     if protection_operator_authorization_provider is not None and any(
@@ -1229,6 +1237,10 @@ def create_application(
     acquisition_profile_registry = AcquisitionProfileRegistry()
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
+    sampled_signal_conditioning_service = SampledSignalConditioningService()
+    sampled_signal_conditioning_service.activate_project(
+        initial_context.project_id, activation_generation=1
+    )
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_model_manager = CTTransientModelManager()
     ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
@@ -1253,6 +1265,7 @@ def create_application(
         previous_ct_commissioning_evidence = ct_commissioning_evidence_manager.export_records()
         previous_ct_transient_scope = active_ct_transient_scope
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
+        previous_sampled_signal_state = sampled_signal_conditioning_service.snapshot_state()
         previous_configuration = protection_configuration_service.configuration
         previous_synchronism_guard = synchronism_guard
         previous_measurement_state = measurement_channel_service.snapshot_state()
@@ -1311,6 +1324,7 @@ def create_application(
             )
             active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
+            sampled_signal_conditioning_service.restore_state(previous_sampled_signal_state)
             synchronism_guard = previous_synchronism_guard
             measurement_channel_service.restore_state(previous_measurement_state)
             instrumentation_wiring_service.restore_state(previous_wiring_state)
@@ -1379,6 +1393,15 @@ def create_application(
                 generation=generation,
             )
             temperature_instrument_service.validate_measurement_channels()
+            if context is None:
+                sampled_signal_conditioning_service.deactivate_project()
+            else:
+                sampled_signal_conditioning_service.activate_project(
+                    context.project_id, activation_generation=generation
+                )
+                sampled_signal_conditioning_service.restore_project_configuration(
+                    loaded.sampling_filter_profiles if loaded is not None else ()
+                )
             if context is None:
                 acquisition_profile_registry.deactivate()
             else:
@@ -1752,6 +1775,7 @@ def create_application(
             temperature_instruments=temperature_instrument_service.inventory,
             configuration_reviews=application.configuration_reviews,
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
+            sampling_filter_profiles=sampled_signal_conditioning_service.snapshot_project_configuration(),
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
             protection_runtime_state=protection_runtime_snapshot or (),
@@ -1787,12 +1811,81 @@ def create_application(
             channels=measurement_channel_service.channels,
         )
 
+    def upsert_sampling_filter_profile(binding: Mapping[str, Any]):
+        context = application.project_lifecycle.context
+        if context is None or sampled_signal_conditioning_service.project_id != context.project_id:
+            raise RuntimeError("Sampling-filter profile authoring requires the active project's manager.")
+        if not isinstance(binding, Mapping):
+            raise TypeError("sampling-filter binding must be a mapping.")
+        channel_id = binding.get("channel_id")
+        if not isinstance(channel_id, str) or channel_id not in measurement_channel_service.channels:
+            raise ValueError(f"Sampling-filter binding references unknown MeasurementChannel {channel_id!r}.")
+        profile_data = binding.get("profile")
+        if not isinstance(profile_data, Mapping):
+            raise TypeError("sampling-filter profile data must be a mapping.")
+        profile_id = profile_data.get("profile_id")
+        if not isinstance(profile_id, str) or not profile_id.strip():
+            raise ValueError("profile_id must be a non-empty string.")
+        existing_channels = sampled_signal_conditioning_service.channels_for_profile(profile_id)
+        if any(item != channel_id for item in existing_channels):
+            raise ValueError(
+                f"Profile {profile_id!r} is shared by another channel; use a distinct profile identity."
+            )
+        try:
+            previous = sampled_signal_conditioning_service.binding_for_channel(channel_id)
+            previous_profile = previous["profile"]
+        except KeyError:
+            previous = None
+            previous_profile = None
+        revision = 1
+        if previous_profile is not None and previous_profile.profile_id == profile_id:
+            candidate_values = dict(profile_data)
+            candidate_values["revision"] = previous_profile.revision
+            candidate = SamplingFilterConfiguration(**candidate_values)
+            unchanged = (
+                candidate == previous_profile
+                and float(binding["window_cycles"]) == previous["window_cycles"]
+                and float(binding["nominal_frequency_hz"]) == previous["nominal_frequency_hz"]
+            )
+            revision = previous_profile.revision if unchanged else previous_profile.revision + 1
+        candidate = SamplingFilterConfiguration(
+            profile_id=profile_id,
+            sampling_frequency_hz=profile_data["sampling_frequency_hz"],
+            cutoff_frequency_hz=profile_data["cutoff_frequency_hz"],
+            tap_count=profile_data["tap_count"],
+            decimation_factor=profile_data["decimation_factor"],
+            revision=revision,
+        )
+        sampled_signal_conditioning_service.configure_channel(
+            channel_id=channel_id,
+            profile=candidate,
+            window_cycles=binding["window_cycles"],
+            nominal_frequency_hz=binding["nominal_frequency_hz"],
+        )
+        return sampled_signal_conditioning_service.binding_for_channel(channel_id)
+
+    def remove_sampling_filter_profile(channel_id: str) -> None:
+        context = application.project_lifecycle.context
+        if context is None or sampled_signal_conditioning_service.project_id != context.project_id:
+            raise RuntimeError("Sampling-filter profile editing requires the active project's manager.")
+        sampled_signal_conditioning_service.remove_channel(channel_id)
+
     application.dynamic_models = dynamic_models
     # The mutable manager remains private to the composition root; consumers
     # author changes through ct_transient_model_service and its command history.
     application.upsert_acquisition_profile = upsert_acquisition_profile
     application.remove_acquisition_profile = remove_acquisition_profile
     application.acquisition_profile_registry = acquisition_profile_registry
+    application.sampled_signal_conditioning_service = sampled_signal_conditioning_service
+    application.solver_waveform_adapter = SolverWaveformProducerAdapter(
+        sampled_signal_conditioning_service, measurement_channel_service.require,
+    )
+    application.hardware_waveform_adapter = HardwareWaveformProducerAdapter(
+        sampled_signal_conditioning_service, measurement_channel_service.require,
+        attestation_verifier=waveform_source_verifier,
+    )
+    application.upsert_sampling_filter_profile = upsert_sampling_filter_profile
+    application.remove_sampling_filter_profile = remove_sampling_filter_profile
     application.analog_acquisition_service = analog_acquisition_service
     application.temperature_acquisition_service = temperature_acquisition_service
     application.acquisition_runtime_service = (

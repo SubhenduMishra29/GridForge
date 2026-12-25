@@ -2625,3 +2625,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **GF-MASTER-0157 — Recovery artifact store composition — CORRECTED, verification deferred:** Application now owns a `RecoveryArtifactStore` constructed from the same recovery directory configured on CommandManager and exposes it through a read-only property used by the Help-menu operator dialog. Static source fetch-back only; tests and runtime checks were not run. Filesystem and operator acceptance remain open.
 
 2026-12-25 GF-MASTER-0159 — CAD/DWG export foundation is source-integrated as an optional plugin using detached SLD/Control snapshots, explicit coordinate and symbol provenance, and guarded ODA-based DWG publication. Scope is export-only: multi-page CAD editing/import, production symbol governance, operator recovery and Panel Design integration remain open. Source-only verification; no tests/runtime/GUI checks.
+
+## GF-MASTER-0160 — Sampled-signal conditioning — PARTIAL
+
+- Integrated engineer-authored FIR low-pass/decimation profiles, sliding RMS windows, project-scoped Application lifecycle, solver/hardware waveform adapters, schema-12 project persistence and SLD Inspector authoring.
+- Hardware frames require a configured attestation verifier and exact frame digest; solver frames require study/solver/source provenance. The service returns conditioned samples/windows but does not mutate MeasurementChannels or synthesize trusted measurement attestations.
+- Source corrections make FIR/RMS batch state transactional, use overflow-stable RMS accumulation, keep shared profile revisions consistent and reject non-integer profile schema values.
+- Compatibility: project schema remains 12 because its 11-to-12 migration already owns engineering-report inventory. Existing schema-12 packages without sampling_filter_profiles load with an empty inventory.
+- Verification is source fetch-back only. Tests, numerical references, CI, startup, runtime, GUI, DAQ/hardware and relay integration were not run.
+- Remaining: authenticated publication into MeasurementChannel/relay snapshots, analog anti-alias/ADC response, solver trace extraction/resampling, hardware DAQ integration, undo/redo and engineer acceptance.

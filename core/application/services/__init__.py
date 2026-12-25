@@ -23,6 +23,14 @@ from .acquisition_adapter import (
     MeasurementChannelHealth, AcquisitionHealthService,
     AcquisitionCycleResult, AcquisitionRuntimeService, acquisition_payload_digest,
 )
+from .sampled_signal_conditioning_service import (
+    ConditionedSignalResult, SampledSignalConditioningService,
+)
+from .waveform_producer_adapters import (
+    SampledWaveformBatch, WaveformSourceKind, WaveformAcquisitionAdapter,
+    WaveformConditioningResult, SolverWaveformProducerAdapter,
+    HardwareWaveformProducerAdapter, waveform_payload_digest,
+)
 from .acquisition_profile_registry import (
     AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
     RegisteredAcquisitionProfile,
@@ -66,6 +74,15 @@ __all__ = [
     "AcquisitionCycleResult",
     "AcquisitionRuntimeService",
     "acquisition_payload_digest",
+    "ConditionedSignalResult",
+    "SampledSignalConditioningService",
+    "SampledWaveformBatch",
+    "WaveformSourceKind",
+    "WaveformAcquisitionAdapter",
+    "WaveformConditioningResult",
+    "SolverWaveformProducerAdapter",
+    "HardwareWaveformProducerAdapter",
+    "waveform_payload_digest",
     "AcquisitionProfileRegistry",
     "AcquisitionProfileRegistryError",
     "RegisteredAcquisitionProfile",
