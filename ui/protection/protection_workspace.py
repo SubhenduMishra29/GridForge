@@ -1216,6 +1216,7 @@ class ProtectionInspector(QGroupBox):
         self._active_element_id = None
         self._active_relay_id = None
         self._add_function_button.setEnabled(False)
+        self._update_measurement_binding_navigation_state()
         self._active_setting_snapshot = ()
         self._relay_setting_snapshot = {}
         self._apply_button.setEnabled(False)
@@ -1229,6 +1230,9 @@ class ProtectionInspector(QGroupBox):
 
     def _build_settings_editor(self, configuration: Any) -> None:
         self._clear_editor()
+        self._active_element_id = str(configuration.element_id)
+        self._active_relay_id = str(configuration.relay_id)
+        self._update_measurement_binding_navigation_state()
         is_ansi67 = str(configuration.function_code).strip().upper() == "67"
         if (not configuration.settings_editable and not is_ansi67) or (not configuration.settings and not is_ansi67):
             self._editor_status.setText(
@@ -1236,8 +1240,6 @@ class ProtectionInspector(QGroupBox):
             )
             return
 
-        self._active_element_id = str(configuration.element_id)
-        self._active_relay_id = str(configuration.relay_id)
         self._add_function_button.setEnabled(True)
         self._active_setting_snapshot = tuple(configuration.settings)
         editor_focus_widgets: list[QWidget] = []
