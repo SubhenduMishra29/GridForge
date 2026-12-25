@@ -297,3 +297,16 @@ The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/
 - Existing Protection function Inspector now offers navigation to the Measurement Bindings tab. The route selects the existing Protection element identity and an existing persisted binding; it does not create duplicate function/binding state or a second workspace.
 - CT-backed current-channel and PT/CVT-backed voltage-channel eligibility is recognized when listing functions with physical instrument-backed RelayInputs.
 - Visual/rendered acceptance remains pending; source-level reconciliation only. No GUI, runtime, tests, imports, compilation, lint or CI were run.
+
+## SH-11 Protection overlap reconciliation — SRC-01 through SRC-06 (2026-12-25)
+
+Selectively reconciled the unique presentation improvements from Draft PRs #2012–#2017 onto the canonical-main continuation:
+
+- **SRC-01 — Function settings access:** scroll viewport around the existing dynamically generated settings form. Relay navigation, physical-wiring navigation, function-to-binding navigation, Apply/Discard and status remain fixed and visible.
+- **SRC-02 — TCC/coordination analysis:** independent, non-collapsible vertical splitters for each plot and evidence table. Existing TCC/Study read models, curve samples, CTI/timing evidence and refresh paths remain unchanged.
+- **SRC-03 — Binding editor access:** one accessible scroll viewport contains the explicit CT/PT/CVT binding form, inventory, commissioning evidence and commissioning controls; project and command status remain outside and visible.
+- **SRC-04 — Commissioning provenance:** inventory rows and tooltips expose schema-v1 LEGACY-UNQUALIFIED without inferred unit basis, and schema-v2 stored ratings/units, polarity, phase, revision and record identity. The detailed selected-binding timeline remains the authoritative read-only evidence view.
+- **SRC-05 — RelayInput identity diagnostics:** reports missing configured channels, unresolved/non-physical instrument sources and CT/current or PT/CVT/voltage incompatibility; selected input shows exact channel, source instrument, signal, unit and phase identity. It does not silently substitute another channel or physical instrument.
+- **SRC-06 — Function navigation context:** function navigator shows configured input-channel and typed-setting summaries, enabled/blocked state and accessible tooltip text; Relay overview selection restores canonical relay identity. Existing function-to-binding navigation is preserved.
+
+These are UI presentation/read-only improvements only. No Core/Application authority was duplicated, no measurement basis or qualification was inferred, and no CT/PT/CVT engineering-unit policy was changed. SH-11 remains PARTIAL pending rendered reference comparison and authorized GUI acceptance. Static source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
