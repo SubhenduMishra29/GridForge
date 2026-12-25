@@ -12,6 +12,33 @@ from ..reversible import ReversibleCommand
 SET_INSTRUMENTATION_WIRING_INVENTORY = "instrumentation_wiring.set_inventory"
 
 
+SET_CONTROL_SIGNAL_ENDPOINT_BINDING = "instrumentation_wiring.bind_control_signal_endpoint"
+
+
+class SetControlSignalEndpointBindingCommand(Command):
+    """Commit the Control measurement mapping and physical endpoint as one transaction."""
+
+    def __init__(
+        self, *, mapping_command: Command, endpoint_command: Command,
+        command_id: UUID | None = None, correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        if not isinstance(mapping_command, Command) or mapping_command.command_type != "control.set_signal_mapping":
+            raise TypeError("mapping_command must be the canonical Control signal mapping command.")
+        if (
+            not isinstance(endpoint_command, Command)
+            or endpoint_command.command_type != SET_INSTRUMENTATION_WIRING_INVENTORY
+        ):
+            raise TypeError("endpoint_command must be the canonical instrumentation inventory command.")
+        super().__init__(
+            command_type=SET_CONTROL_SIGNAL_ENDPOINT_BINDING,
+            payload={"commands": (mapping_command, endpoint_command)},
+            command_id=command_id or uuid4(),
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
 class SetInstrumentationWiringInventoryCommand(ReversibleCommand):
     """Install one complete validated inventory snapshot as one undoable change."""
 
@@ -58,4 +85,6 @@ class SetInstrumentationWiringInventoryCommand(ReversibleCommand):
 __all__ = [
     "SET_INSTRUMENTATION_WIRING_INVENTORY",
     "SetInstrumentationWiringInventoryCommand",
+    "SET_CONTROL_SIGNAL_ENDPOINT_BINDING",
+    "SetControlSignalEndpointBindingCommand",
 ]
