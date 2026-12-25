@@ -56,6 +56,24 @@ class InstrumentationWiringService:
             raise TypeError("receiver validator must be callable or None.")
         self._receiver_validator = validator
 
+    def unbind_inventory_validator(self, validator: Any) -> bool:
+        """Release only the matching cross-domain validator owner."""
+        if not callable(validator):
+            raise TypeError("inventory validator must be callable.")
+        if self._inventory_validator != validator:
+            return False
+        self._inventory_validator = None
+        return True
+
+    def unbind_receiver_validator(self, validator: Any) -> bool:
+        """Release only the matching receiver validator owner."""
+        if not callable(validator):
+            raise TypeError("receiver validator must be callable.")
+        if self._receiver_validator != validator:
+            return False
+        self._receiver_validator = None
+        return True
+
     def validate_receiver_bindings(
         self, inventory: InstrumentationWiringInventory | None = None
     ) -> None:
