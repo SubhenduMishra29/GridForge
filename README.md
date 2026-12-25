@@ -297,3 +297,5 @@ A change is accepted against the current authoritative `main`, not against a sta
 
 ### Recovery artifact operator controls
 GridForge now has a source-level Application recovery-artifact store contract for catalog discovery, read-only inspection, explicit export, confirmed discard and preview-first retention cleanup. Artifacts are diagnostic evidence only and are never automatically replayed into Core or substituted for the canonical project package. Operator UI integration and acceptance remain in progress; see `audit/RECOVERY_ARTIFACT_OPERATOR_MANAGEMENT.md`.
+
+The Application exposes its owned recovery-artifact catalog/maintenance service through `Application.recovery_artifact_store`. It shares the exact directory used for degraded-command snapshot persistence; the store is lazy and does not touch the filesystem during Application construction. Operator UI integration and acceptance remain in progress.
