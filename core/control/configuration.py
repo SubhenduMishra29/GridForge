@@ -347,6 +347,69 @@ class ControlConfiguration:
                 f"FBD runtime compilation failed: {exc}",
             )
 
+    def fbd_expression_inputs(
+        self,
+        effective_input_values: Mapping[str, Any] | None = None,
+        *,
+        retained_values: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Evaluate expression-driven input variables in deterministic dependency order.
+
+        Expressions execute before the LogicEngine scan. Their targets must be
+        bound to function-block inputs; references to function-block outputs
+        are rejected during FBD document validation because those values do not
+        exist until after the current scan.
+        """
+        document = self.fbd_document
+        if document is None or not document.expression_bindings:
+            return {}
+        from .fbd_expression import (
+            compile_fbd_expression_plan,
+            evaluate_fbd_expression,
+        )
+
+        variables = {item.variable_id: item for item in document.variables}
+        values: dict[str, Any] = {}
+        retained = dict(retained_values or {})
+        for variable in document.variables:
+            if variable.retain and not variable.constant and variable.variable_id in retained:
+                candidate = retained[variable.variable_id]
+            else:
+                candidate = variable.initial_value
+            if candidate is not None:
+                values[variable.variable_id] = variable.validate_value(
+                    candidate, field_name=f"expression input for {variable.name}"
+                )
+        for variable_id, value in dict(effective_input_values or {}).items():
+            variable = variables.get(variable_id)
+            if variable is None:
+                raise ValueError(f"Unknown FBD expression input variable {variable_id!r}.")
+            values[variable_id] = variable.validate_value(
+                value, field_name=f"expression input for {variable.name}"
+            )
+
+        computed: dict[str, Any] = {}
+        for planned in compile_fbd_expression_plan(document):
+            binding = planned.binding
+            missing = set(planned.expression.referenced_variables) - set(values)
+            if missing:
+                names = [
+                    variables[item].name if item in variables else item
+                    for item in sorted(missing)
+                ]
+                raise ValueError(
+                    f"FBD expression {binding.expression_id!r} has no current value for: "
+                    + ", ".join(names) + "."
+                )
+            target = variables[binding.target_variable_id]
+            result = evaluate_fbd_expression(planned.expression, values)
+            validated = target.validate_value(
+                result, field_name=f"expression result for {target.name}"
+            )
+            values[target.variable_id] = validated
+            computed[target.variable_id] = validated
+        return computed
+
     def fbd_external_inputs_with_values(
         self,
         variable_values: Mapping[str, Any] | None = None,
