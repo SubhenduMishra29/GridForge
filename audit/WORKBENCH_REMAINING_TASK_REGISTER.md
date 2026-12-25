@@ -1940,3 +1940,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Define dependencies for references to function-block-driven variables, cycle diagnostics and expression evaluation order; retain full IEC function-block local-state semantics as separate work.
 
 **Boundary:** identifier lookup is source-implemented only; no expression parser/evaluator, runtime integration, tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+### SH-11 — typed FBD expression subset (2026-12-25)
+
+- [x] Source-offset-aware immutable AST and restricted IEC expression parser.
+- [x] Lexical variable resolution to stable variable IDs using page/node context.
+- [x] Static Boolean/numeric operand validation and explicit AST evaluation from variable-ID values.
+- [ ] FBD expression binding schema, persistence and LogicEngine scan integration.
+- [ ] Dependency graph ordering/cycle diagnostics and complete IEC type/operator semantics.
+- [ ] Function-block instance state/RETAIN semantics and engineer save/reopen/GUI acceptance.
+
+The parser is deliberately fail-closed for unsupported syntax; no Python `eval`, function calls, assignments, member access or implicit Boolean coercion. The implementation is not represented as full IEC compliance.
