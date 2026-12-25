@@ -333,6 +333,7 @@ def default_menus() -> tuple[MenuSpec, ...]:
             a("project.open", "Open Project…", "Ctrl+O"),
             a("project.save", "Save Project", "Ctrl+S"),
             a("project.save_as", "Save Project As…", "Ctrl+Shift+S"),
+            a("project.merge_preview", "Compare / Merge Revisions…", separator_before=True),
             a("project.close", "Close Project", "Ctrl+W", True),
             a("application.exit", "Exit", "Alt+F4", True),
         )),
@@ -386,7 +387,8 @@ def default_menus() -> tuple[MenuSpec, ...]:
         MenuSpec("help", "Help", (
             a("help.command_palette", "Command Palette", "Ctrl+K"),
             a("help.getting_started", "Getting Started"),
-            a("help.about", "About GridForge", separator_before=True),
+            a("help.recovery_artifacts", "Recovery Artifact Evidence…", separator_before=True),
+            a("help.about", "About GridForge"),
         )),
     )
 

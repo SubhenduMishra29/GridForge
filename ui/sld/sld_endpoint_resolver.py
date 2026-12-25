@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping
 
 from ui.core.qt import QPointF
@@ -49,9 +50,22 @@ class SLDEndpointResolver:
                 f"SLD endpoint {endpoint.to_dict()!r} resolved to {len(matches)} candidates"
             )
         position = matches[0].get("position")
-        if position is None:
-            raise ValueError("Resolved SLD endpoint has no scene position")
-        return QPointF(float(position.x()), float(position.y()))
+        if position is None or not callable(getattr(position, "x", None)) or not callable(getattr(position, "y", None)):
+            raise ValueError("Resolved SLD endpoint has no valid scene position")
+        x, y = position.x(), position.y()
+        if (
+            isinstance(x, bool)
+            or isinstance(y, bool)
+            or not isinstance(x, (int, float))
+            or not isinstance(y, (int, float))
+            or not math.isfinite(float(x))
+            or not math.isfinite(float(y))
+        ):
+            raise ValueError("Resolved SLD endpoint scene coordinates must be finite numbers")
+        # snap_points() are expressed in document/scene coordinates. Never
+        # apply viewport zoom or device-pixel scaling here: doing so would
+        # make electrical attachment move as the engineer zooms the canvas.
+        return QPointF(float(x), float(y))
 
 
 __all__ = ["SLDEndpointResolver"]

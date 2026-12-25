@@ -2284,13 +2284,35 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **GF-MASTER-0151 — Instrumentation and temperature service callback teardown — CORRECTED, verification deferred:** bootstrap retains the exact composition-owned inventory validator, receiver validator, measurement wiring inventory provider and temperature measurement-channel provider. Application.shutdown conditionally unbinds each through owner-safe service APIs, preserving replacement bindings. Project-transition activation order is unchanged. Source fetch-back only; no tests or runtime checks. SH-12 remains PARTIAL.
 
 
-- **GF-MASTER-0152 — CT primary orientation and SLD insertion compensation — CORRECTED, acceptance deferred:** ElectricalInsertionService resolves inserted CT P1/P2 roles from ordered endpoint A/B constraints, accepts complementary CT-to-CT polarity and rejects equal-polarity leads during preflight; non-CT mappings are preserved. SLD insertion rollback attempts each independent inverse after BaseException and retains original causes in BaseExceptionGroup. Contributor regression tests were not integrated or run. Source fetch-back only; full engineer journey, recovery UI/artifact policy, undo/redo and save/reopen acceptance remain open.
+- **GF-MASTER-0152 — CT primary orientation and SLD insertion compensation — CORRECTED, acceptance deferred:** ElectricalInsertionService resolves inserted CT P1/P2 roles from ordered endpoint A/B constraints, accepts complementary CT-to-CT polarity and rejects equal-polarity leads during preflight; non-CT mappings are preserved. SLD insertion rollback attempts each independent inverse after BaseException and retains original causes in BaseExceptionGroup. Contributor regression tests were not integrated or run. Source fetch-back only; full engineer journey, operator-facing artifact discovery/inspection and retention policy, undo/redo and save/reopen acceptance remain open.
 
 
 ### SH-12 / GF-MASTER-0153 — CommandManager callback teardown (2026-12-25)
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+- **GF-MASTER-0154 — Durable recovery artifact integrity — CORRECTED, acceptance deferred:** CommandManager persists v2 recovery artifacts with canonical-JSON SHA-256 for snapshot and full envelope. Application snapshots carry project ID/path, activation generation and active SLD document identity. The exported inspector verifies v2, classifies v1 as LEGACY_UNVERIFIED and never replays volatile draft data. Existing #1696 staged replacement-shell recovery was retained, including SH-12 exact-owner teardown. Operator-facing discovery, export/discard, retention/cleanup and restart durability acceptance remain open. See `audit/SLD_RECOVERY_ARTIFACT_CONTRACT.md`.
+
+
+### GF-MASTER-0155 — Application-owned ProjectLifecycleService callback retention
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Application.attach_project_lifecycle() installed project-state activators and SLD presentation/post-network callbacks into an externally retainable ProjectLifecycleService. Those closures could retain the Application after shutdown.
+
+**Correction:** ProjectLifecycleService now maintains owner-scoped registrations for project-state, presentation and post-network activation callback chains. Application uses one stable opaque owner token for all registrations and shutdown detaches only that exact owner. Constructor/base callbacks and callbacks belonging to other owners are retained and the chains are rebuilt in their established activation/compensation order. Presentation configuration snapshots preserve the unowned base callback. Application shutdown is idempotent and post-disposal work entry points fail closed.
+
+**Regression source:** exact-owner detachment, base/other-owner preservation, callback order and compensation order, idempotent shutdown and post-disposal command rejection. Tests were authored but not run. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## SH-12 follow-up — lifecycle owner identity and recovery artifact operator store (2026-12-25)
+
+- Integrated the contributor's owner-scoped project-state, presentation, and post-network lifecycle callbacks with the Application callback-owner token and shutdown detachment.
+- Corrected presentation/post-network owner storage to compare exact object identity, avoiding dictionary equality collisions between distinct owner objects.
+- Added SHA-256-verified v2 recovery artifacts with explicit v1 legacy-unverified status, detached read-only inspection, catalog, export, confirmed discard, and dry-run-first retention pruning.
+- Recovery artifacts remain diagnostic snapshots; they are not replayed into Core and do not replace canonical project packages.
+- Contributor regression-test sources were reviewed but not copied under the tests-later instruction; test authoring and execution are deferred. No imports, compilation, CI/workflows, startup, runtime, GUI, or numerical checks were performed.
+- SH-12 remains PARTIAL pending authorized lifecycle-owner, compensation, shutdown, artifact-management, and project-transition acceptance.
 
 ## 2026-12-25 — SH-12 runtime ownership and callback retention
 
@@ -2309,3 +2331,306 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 **Supplementary audit:** `audit/SH-12_RUNTIME_OWNERSHIP_AUDIT_2026-12-25.md`.
 
 **Verification boundary:** source fetch-back only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+## 2026-12-25 — SH-11 FBD core contract foundation
+
+**Disposition:** PARTIAL SOURCE IMPLEMENTATION — APPLICATION/PERSISTENCE/GUI INTEGRATION OPEN; VERIFICATION DEFERRED.
+
+- Added headless immutable FBD contracts for typed variables, function-block instances, directed typed connections, pages and documents in `core/control/fbd.py`.
+- Added uniqueness, identifier, finite-coordinate, page-local connection-reference and declared-variable-reference validation, plus contract-level dictionary serialization.
+- Exported FBD contracts through `core.control`. FBD remains a distinct authoring representation and does not reuse Ladder rung membership.
+- No Application command/read-model integration, ControlConfiguration persistence integration, function-block port-definition/type-compatibility catalog, FBD UI, or runtime binding is claimed.
+
+**Source:** `core/control/fbd.py`; `core/control/__init__.py`.
+
+**Supplementary audit:** `audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md`.
+
+**Implementation commits:** `875a74ff1082b262ce010dd603f8734cc4da95bf`; `06d0c9934e83fdfba436992c07153cd04ba7cec6`; `8630c214997f1afcd0386414fcffb067e36b504a`; `23a1fb4b362cd142f97cd2fc01bb38cade6a62e7`; `ea2dd7e8f2d716811ce1168ac25e7764fd6c7308`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — project Control persistence integration
+
+- `ControlConfiguration` now optionally owns an `FBDDocument`; the new field is appended after existing positional fields to preserve constructor compatibility.
+- Control configuration serialization writes the FBD document and deserialization accepts legacy payloads with no FBD field.
+- Configuration validation requires the FBD document's `program_id` to match the active Control program.
+- `ControlProgramReadModel` exposes the optional FBD document for UI projection.
+- Application mutation commands, transaction/undo-redo, function-block port contracts/type compatibility, FBD UI and runtime integration remain open.
+
+**Source:** `core/control/configuration.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — canonical FBD Application command boundary
+
+- Added `control.set_fbd_document` / `SetFBDDocument` as an atomic aggregate-replacement command.
+- Registered it through the existing `ControlCommandHandlers` mapping; bootstrap already composes that mapping into the single Application `CommandManager` registry.
+- Added Application service validation for FBD deserialization, active Control program identity and aggregate invariants. The previous document is restored locally if validation fails.
+- Recorded undo through the existing `Transaction`, so normal CommandManager history owns the mutation; no second FBD history mechanism was introduced.
+- Existing canonical `control.*` semantic event publication emits `ControlProgramChanged` for this mutation.
+- This is an aggregate-level command boundary, not yet a complete set of fine-grained page/node/variable/connection commands. Runtime/editor integration and focused conflict semantics remain open.
+
+**Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD typed ports and canonical definition projection
+
+- FBD variable, port and connection types are normalized against the supported IEC 61131-3 data-type vocabulary.
+- FBD nodes retain separate input/output port snapshots plus a definition version. FBD pages now enforce source-output to target-input direction, known port identity, exact type compatibility, one driver per input, and no simultaneous wire/variable driver on an input.
+- FBD document validation enforces that variable bindings refer to ports of the matching direction and matching data type.
+- Application exposes a function-block definition read model derived from the existing Core Control component's input/output signal definitions. This reuses the canonical component implementations and does not add a second component registry or execution engine.
+- Timer aliases preserve TON/TOF/TP semantics while describing their ports.
+- Remaining: UI must obtain definition read models before creating nodes; persisted definition snapshots need version migration; page/local variable scope ownership and FBD runtime binding remain open.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`; `core/application/application.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — fine-grained FBD Application mutations
+
+- Added dedicated command types for FBD page add/remove, node upsert/remove, typed-port connect/disconnect, and variable upsert/remove.
+- Registered each through the existing Control command-handler map and shared Application CommandManager.
+- Each operation constructs a candidate immutable FBD aggregate, validates it before commit, and records the previous aggregate in the existing Transaction undo history.
+- Node removal removes incident connections atomically; variable deletion is rejected while references remain.
+- All commands use the canonical Control semantic event path; no parallel history or execution authority was created.
+- Remaining: UI/editor command wiring, read-model page/node/variable projections, scope ownership, definition snapshot/version reconciliation, archive lifecycle and runtime binding.
+
+**Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD variable ownership and scoped lifecycle
+
+- Added page/local variable owner identities while preserving the existing FBDVariable positional constructor order.
+- Enforced valid page/node scope owners, owner-local name uniqueness, document-wide node identity, and owner-scope constraints when variables are bound to function-block ports.
+- Added typed initial-value validation for Boolean, integer, real and string families.
+- Page and node deletion cascade only their owned page/local variables in the same immutable Application transaction.
+- Remaining: recursive JSON validation, scope visibility/resolution rules for expressions, archive migration and FBD runtime binding.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD read models and engineer-facing authoring surface
+
+- Added detached Application read-model records for FBD document, page, node, connection and variable state; the canonical ControlProgramReadModel now exposes the projected FBD document alongside the retained Core contract.
+- Application exposes the supported Control function-block types and resolves each block's input/output contracts from existing Core Control component definitions.
+- Added a separate Function Block Diagram tab beside Ladder in ControlWorkspace. Both surfaces refresh through the existing ControlUpdateCoordinator and one Application Control snapshot.
+- FBD canvas projects page-local function-block instances, typed input/output ports and directed typed connections. Variables pane projects variable name, IEC type, scope/owner, initial value and flags.
+- UI mutations use the existing Application.execute command boundary: create/remove pages, create/remove nodes, connect/disconnect ports, and add/remove program variables. Function-block configuration is passed through the canonical Application definition API; node snapshots retain the resolved port types and definition version.
+- No second command registry, undo stack, component definition registry, or execution engine was added.
+
+**Source:** `core/application/services/control_service.py`; `core/application/application.py`; `ui/control/fbd/fbd_canvas.py`; `ui/control/fbd/fbd_workspace_view.py`; `ui/control/control_workspace.py`.
+
+**Still open:** edit/move existing nodes and configuration; variable-to-port binding authoring; page/local variable UI and expression scope resolution; definition-version migration; archive/save/reopen and FBD runtime binding; concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD node editing and variable/port binding
+
+- FBD UI can update existing function-block instance name, persisted coordinates and JSON parameters through the existing node upsert command. Port snapshots are re-resolved from canonical Application definitions; incompatible changes are rejected by the Core aggregate.
+- Variables pane supports global, program, page and local scope creation with explicit owner selection for page/local variables.
+- Input/output variable bindings can be authored and removed from the selected node. Available variables are filtered by scope visibility and exact IEC data type is checked before command submission; Core validation remains authoritative.
+- The existing aggregate enforces page/local owner boundaries and rejects an input that is simultaneously wire-connected and variable-bound.
+
+**Source:** `ui/control/fbd/fbd_workspace_view.py`; `core/control/fbd.py`; `core/application/services/control_service.py`.
+
+**Still open:** runtime compilation/binding, definition-version migration, project archive lifecycle, expression-level visibility/resolution, strict recursive JSON validation and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD recursive JSON and scoped binding integrity
+
+- FBD node parameters and variable metadata are now recursively detached and frozen. Only JSON-compatible scalars, string-keyed objects and arrays are accepted; cycles, non-finite floats, non-string keys and unsupported objects are rejected.
+- Serialization recursively thaws immutable nested values to ordinary JSON objects/lists.
+- FBD variable initial values now require string representations for TIME/DATE/TOD/DT in addition to the prior BOOL/numeric/string families.
+- Variables pane supports global/program/page/local scope, explicit page/instance owner selection, and input/output port variable binding/unbinding. Binding candidates are filtered by scope and checked against the exact port data type before the Application command is submitted.
+
+**Source:** `core/control/fbd.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Still open:** expression-level variable visibility/resolution semantics, definition-version migration, project archive/save/reopen lifecycle, runtime binding and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — IEC variable initial-value bounds
+
+- FBD integer initial values are range-checked against IEC signed/unsigned widths for BYTE/WORD/DWORD/LWORD, SINT/INT/DINT/LINT and USINT/UINT/UDINT/ULINT.
+- REAL/LREAL initial values must convert to finite numeric values; REAL is additionally bounded by the IEC single-precision range.
+- TIME/DATE/TOD/DT initial values use string representation in the Variables pane and Core contract.
+
+**Source:** `core/control/fbd.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD definition snapshot freshness and schema compatibility guard
+
+- Application read models compare each persisted FBD node definition version and input/output port snapshot against the current canonical Control component definition, classifying it as CURRENT, UPDATE_AVAILABLE or UNAVAILABLE.
+- The FBD canvas marks stale/unavailable definitions without silently changing persisted state. Explicit Update / Move re-resolves and persists the canonical port snapshot; Core validation rejects updates that invalidate live connections or variable bindings.
+- FBD document schema is pinned to version 1; unknown schema versions fail closed.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`; `ui/control/fbd/fbd_canvas.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Still open:** deliberate schema migration support for future versions, archive/save/reopen lifecycle coverage, FBD execution binding and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD execution compiled into the canonical Control LogicEngine
+
+- FBD nodes now compile into the same `LadderProgram.engine` / canonical `LogicEngine`; no second execution engine or parallel component registry is introduced. Runtime IDs are deterministic from the FBD document and node identities.
+- FBD page connections compile to LogicEngine signal edges. Variable output bindings become signal edges to all matching input bindings, including cross-page global/program variables. Multiple output drivers are rejected by the Core document contract.
+- Un-driven FBD input variables resolve from their initial value or caller-supplied value through the exported `FBD_EXTERNAL_VARIABLE_INPUTS_KEY` in `ControlExecutionContext.external_inputs`. Output-bound variable values are exposed in `ControlEvaluationResult.metadata["fbd_variable_outputs"]`.
+- The compiler verifies each saved function-block definition version and exact input/output port snapshot against the current canonical component. Stale/unavailable definitions, graph compilation failures and bound RETAIN variables disable the FBD runtime with diagnostics in the Control read model and FBD workspace while keeping authoring accessible; the Ladder runtime can continue unless a physical action binding references a disabled FBD node.
+- Constant variables cannot be driven or externally overridden. RETAIN-bound variables remain persistable as authored data but disable FBD runtime execution until retained-value persistence is implemented. Unchanged function-block runtime state is preserved across in-session FBD edits.
+- FBD runtime components and generated connections are excluded from Ladder persistence/read projections; the FBD document remains the persistence authority. Runtime state is not yet persisted across project reopen.
+
+**Source:** `core/control/configuration.py`; `core/control/engine.py`; `core/control/fbd.py`; `core/application/services/control_service.py`; `core/control/__init__.py`.
+
+**Still open:** RETAIN semantics/persistence, expression-level variable resolution, project archive/save/reopen lifecycle and runtime-state persistence, future schema/definition migration, concurrent-edit conflict semantics, and authorized tests/GUI acceptance.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD project-package save/load integration
+
+- Source inspection confirms `ProjectPersistenceService.save()` writes `ControlConfiguration.to_dict()` under the canonical project `control` payload. The FBD document is therefore stored in the existing `.gridforge` package, not in a parallel file.
+- `ProjectPersistenceService.load()` reconstructs `ControlConfiguration.from_dict()`, restoring and validating the versioned FBD document. Older Control payloads without the optional FBD field remain supported.
+- Project activation configures the existing `ControlEngine` from the loaded Control configuration; FBD nodes/edges are compiled into the canonical LogicEngine. Control service activation synchronizes the same runtime projection.
+- Generated FBD runtime components and connections are excluded from Ladder serialization; the FBD document is the persistence source of truth.
+
+**Source:** `core/persistence/project_persistence.py`; `core/control/configuration.py`; `core/application/bootstrap.py`; `core/control/engine.py`.
+
+**Still open:** authorized save/reopen round-trip acceptance, runtime-state persistence and RETAIN-value provenance. No tests or runtime checks were run.
+
+
+## 2026-12-25 — PR #1696 baseline migration and balance continuation
+
+- Reconciled successor PR #2021 was merged into `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.
+- All 339 changed paths from PR #1696 were carried forward: 115 added and 224 modified; no file deletions. The newer seven-commit `main` history was retained, including SH-11/SH-12 audit records and both register histories.
+- Original PR #1696 is closed as superseded, not represented as a GitHub merge. Its exact head `1f9f1f922e08bb10728c3a147a92701a2138a0d3` is preserved at `archive/pr-1696-pre-split-2026-12-25`.
+- Balance work continues from `balance/engineering-workbench-continuation-2026-12-25`, based on the merged mainline. The remaining backlog is not declared complete; source-only work continues and runtime/GUI/test acceptance remains deferred.
+- Integration evidence: PR #2021; merge commit `e0c8456168ec28600606a7d069251be73bd42b10`; staging snapshot `d954632e31ece704f3d04cbd71d5579caef31f3b`.
+- Verification boundary: Git tree reconciliation and source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-25 — Balance continuation PR opened
+
+- Follow-up balance PR: https://github.com/SubhenduMishra29/GridForge/pull/2022 (Draft; base `main`, branch `balance/engineering-workbench-continuation-2026-12-25`).
+- The PR carries forward the open work without treating source presence as acceptance. Priority remains common workbench interaction/ergonomics, SLD and Control gaps, Protection/IEC 61850, Studies/transient/Reports, Electrical CAD, Panel Design, Administration, then cross-workbench engineer journeys.
+- This opening commit synchronizes migration records only; production implementation is to be advanced in bounded commits on this same PR. The backlog tasks remain open unless separately supported by source and acceptance evidence.
+
+
+## 2026-12-25 — SH-12 Application lifecycle disposal source correction
+
+- Added idempotent terminal `ProjectLifecycleService.dispose()` to release the lifecycle's Application-owned activation, validation, persistence, presentation, snapshot and post-network callback references, plus active project/network/presentation references.
+- Added disposed-state guards to lifecycle mutation and configuration entry points so a disposed lifecycle cannot be reactivated or rebound.
+- `Application.shutdown()` now invokes lifecycle disposal in the final executor-teardown path, including when an earlier shutdown stage raises.
+- This is source-level correction only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending focused idempotence, shutdown-failure and lifecycle-ownership acceptance; no runtime/GUI acceptance is claimed.
+- Changed paths: `core/application/project_lifecycle.py`; `core/application/application.py`.
+
+
+## 2026-12-25 — SH-12 candidate CommandManager ownership rollback correction
+
+- Runtime replacement now snapshots the candidate CommandManager's pre-existing handler registry, pre-commit hook, history-scope provider, recovery snapshot provider and recovery directory before Application composition is installed.
+- If later project-state activation setup fails after the candidate was composed, the candidate is restored to its exact prior composition instead of being cleared wholesale. This preserves unrelated candidate-owner handlers/callbacks while releasing Application-installed bindings.
+- The lifecycle rollback closure applies the same candidate restoration before restoring the previous manager's captured ownership and Application runtime references.
+- ProjectLifecycleService.dispose() also clears the retained rollback exception reference so its traceback cannot keep retired activation frames and their object graphs alive.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending remaining callback/handler ownership review and authorized acceptance.
+- Changed paths: core/application/bootstrap.py; core/application/project_lifecycle.py.
+
+
+## 2026-12-25 — SH-12 exhaustive runtime ownership compensation
+
+- Candidate-manager restoration now attempts every owned composition component independently and records failures instead of stopping after the first failed cleanup operation.
+- Failed activation and later lifecycle rollback both restore Application runtime references in a finally path, even when candidate or previous-manager ownership restoration reports an error. Incomplete compensation is surfaced as an explicit RuntimeError with the failed ownership components; it is not silently swallowed.
+- This closes the identified candidate cleanup gap for failures after runtime replacement but before activation returns its rollback callback, while preserving the candidate's unrelated pre-existing registry and callback state.
+- Source-only inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending full ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 owner-aware candidate cleanup refinement
+
+- Candidate rollback no longer restores its entire prior handler registry unconditionally. It removes only SLD/extension handler additions whose exact installed identities are still present, preserving later third-party registrations and replacements.
+- Pre-commit, history-scope and recovery callbacks are restored only when the currently installed callback is still the exact Application-owned binding. A newer owner's replacement is left untouched.
+- Compensation continues to attempt all independent cleanup operations and restores the previous Application runtime references in a finally path; incomplete cleanup is surfaced explicitly.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 Application-owned CommandManager handler teardown
+
+- Application now retains exact handler identities for SLD handlers, extension handlers and the initial composition-root handler registry. Runtime replacement refreshes the ownership ledger for the newly composed manager; lifecycle rollback restores the prior ledger together with the prior runtime references.
+- Application.shutdown removes only handlers whose current registry values still match the recorded Application-owned identities. Later third-party registrations or replacements remain installed; externally supplied CommandManagers are not wholesale-cleared.
+- This closes the source-identified handler-retention path in which bootstrap-created closures and SLD/extension adapters could remain reachable through an externally retained CommandManager after Application shutdown.
+- Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete lifecycle/handler ownership inventory and authorized acceptance.
+- Changed paths: core/application/application.py; core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 owner-aware previous-manager restoration
+
+- Runtime handoff rollback now restores prior CommandManager handlers only into vacant command types. Later third-party registrations or replacements on the retired manager are preserved.
+- Previous pre-commit, history-scope and recovery callbacks are restored only when the corresponding slot remains vacant after handoff. This prevents rollback from overwriting a newer owner installed while the candidate runtime was active.
+- Restoration attempts all independent components and returns explicit ownership errors to the caller; Application runtime references and handler-ownership ledgers are restored in the surrounding finally path.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending full ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 SLDService Application back-reference release
+
+- Source inspection confirmed SLDService retained a strong _application reference and active presentation document. Added identity-checked detach_application(application), which clears both only when the supplied Application is still the attached owner.
+- Application.shutdown now detaches the SLD service's Application/document references even if CommandManager handler-registry teardown raises, while preserving the service if another Application has since taken ownership.
+- Combined with exact-identity handler removal, this closes the identified externally-retained SLDService → Application reference path at shutdown.
+- Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete callback/reference inventory and authorized acceptance.
+- Changed paths: core/application/application.py; core/application/services/sld_service.py.
+
+
+## 2026-12-25 — SH-12 independent shutdown cleanup failure isolation
+
+- Refactored `Application.shutdown()` so each independent teardown operation is attempted separately: Control cancellation; exact-identity CommandManager handler removal; pre-commit, history-scope and recovery callback detachment; SLDService back-reference release; MeasurementChannel sample/usage/solver/wiring callback detachment; instrumentation validators; temperature measurement-channel provider; StudyService; multi-plugin solver orchestrator; Control scheduler executor; DraftNetwork commit executor; and ProjectLifecycleService disposal.
+- A failure in one callback or service teardown no longer skips later independent cleanup operations. Failures are retained with operation labels and surfaced together as a `BaseExceptionGroup` after all cleanup attempts.
+- Existing ownership checks remain in force: handlers and callbacks are detached only when the currently installed binding is still owned by this Application. Replacement bindings from other owners are preserved.
+- This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
+- Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Changed path: `core/application/application.py`.
+
+
+- **GF-MASTER-0156 — Recovery retention preview/deletion mismatch — CORRECTED, verification deferred:** destructive retention now accepts the exact reviewed `expected_paths` tuple and refuses to delete if the current eligible set differs; the operator dialog passes the preview snapshot into the destructive call. This closes the identified post-confirmation recomputation gap at the application boundary. Static source fetch-back only; tests and runtime checks were not run. Filesystem race hardening and operator acceptance remain open.
+
+
+- **GF-MASTER-0157 — Recovery artifact store composition — CORRECTED, verification deferred:** Application now owns a `RecoveryArtifactStore` constructed from the same recovery directory configured on CommandManager and exposes it through a read-only property used by the Help-menu operator dialog. Static source fetch-back only; tests and runtime checks were not run. Filesystem and operator acceptance remain open.
+
+2026-12-25 GF-MASTER-0159 — CAD/DWG export foundation is source-integrated as an optional plugin using detached SLD/Control snapshots, explicit coordinate and symbol provenance, and guarded ODA-based DWG publication. Scope is export-only: multi-page CAD editing/import, production symbol governance, operator recovery and Panel Design integration remain open. Source-only verification; no tests/runtime/GUI checks.
+
+## GF-MASTER-0160 — Sampled-signal conditioning — PARTIAL
+
+- Integrated engineer-authored FIR low-pass/decimation profiles, sliding RMS windows, project-scoped Application lifecycle, solver/hardware waveform adapters, schema-12 project persistence and SLD Inspector authoring.
+- Hardware frames require a configured attestation verifier and exact frame digest; solver frames require study/solver/source provenance. The service returns conditioned samples/windows but does not mutate MeasurementChannels or synthesize trusted measurement attestations.
+- Source corrections make FIR/RMS batch state transactional, use overflow-stable RMS accumulation, keep shared profile revisions consistent and reject non-integer profile schema values.
+- Compatibility: project schema remains 12 because its 11-to-12 migration already owns engineering-report inventory. Existing schema-12 packages without sampling_filter_profiles load with an empty inventory.
+- Verification is source fetch-back only. Tests, numerical references, CI, startup, runtime, GUI, DAQ/hardware and relay integration were not run.
+- Remaining: authenticated publication into MeasurementChannel/relay snapshots, analog anti-alias/ADC response, solver trace extraction/resampling, hardware DAQ integration, undo/redo and engineer acceptance.

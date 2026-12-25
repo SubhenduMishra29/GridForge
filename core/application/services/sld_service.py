@@ -686,6 +686,14 @@ class SLDService:
     def application(self) -> Any:
         return self._application
 
+    def detach_application(self, application: Any) -> bool:
+        """Release the Application back-reference and active document when still owned."""
+        if self._application is not application:
+            return False
+        self._application = None
+        self.detach_document()
+        return True
+
     def detach_document(self) -> Any:
         """Detach the active document so closed projects cannot be mutated."""
         document = self._document

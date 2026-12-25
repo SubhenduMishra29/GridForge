@@ -8,6 +8,15 @@
 - Archive entries: 57.
 - Unique image payloads: 54 (SHA-256 deduplication).
 - Duplicate pairs by archive ordinal: 29/30, 35/36, 51/52.
+- Canonical unique ordinals use the first occurrence in each exact-duplicate pair: 29, 35 and 51. Alias ordinals 30, 36 and 52 are retained only as archive traceability references and are not counted as additional screens.
+
+### Exact-duplicate alias disposition
+
+| Canonical image | Duplicate archive ordinal | Unique family assignment | Treatment |
+|---:|---:|---|---|
+| 29 | 30 | Project / reports (short-circuit report) | 30 is an alias of 29; do not classify it independently as a library/catalogue screen. |
+| 35 | 36 | Control / ladder / logic | 35 is the Control/logic canvas; 36 is the same payload and must not also inflate Protection or Project/Library counts. |
+| 51 | 52 | Studies / transient / analytical plots | 52 is an alias of 51; count one study-results reference. |
 - Review method: five contact sheets, with all 54 unique images visually inspected at contact-sheet scale.
 - Archive filenames are opaque generated names; ordinal numbers below refer to the archive's stable sorted extraction order for this review, not original `chart-N` names.
 - Contact-sheet scale is sufficient to classify broad screen families, but not to verify small labels, detailed control states, typography, or exact interaction behavior.
@@ -17,10 +26,10 @@
 | Family | Unique image ordinals | Visual evidence represented | GridForge source surface to compare | Current source inventory | Status |
 |---|---|---|---|---|---|
 | Electrical SLD / network modelling | 4, 6, 8, 13, 26, 46 | Single-line/network diagrams, electrical topology canvases, equipment/property sidebars, project tree and symbol/library areas | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
-| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 28, 35, 36, 38, 41, 42, 47, 50, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
-| Control / ladder / function-block logic | 1, 11, 14, 44, 49, 57 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
-| Studies / transient / analytical plots | 7, 20, 23, 27, 31, 43, 45, 51, 52 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
-| Project, library, result tables and reports | 10, 21, 25, 30, 33, 36, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
+| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 28, 38, 41, 42, 47, 50, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
+| Control / ladder / function-block logic | 1, 11, 14, 35, 44, 49, 57 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
+| Studies / transient / analytical plots | 7, 20, 23, 27, 31, 43, 45, 51 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
+| Project, library, result tables and reports | 10, 21, 25, 29, 33, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
 
 
 ## SLD family — individual reference-to-surface mapping (source inventory, 2026-12-24)
@@ -271,6 +280,35 @@ The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
 
 
+## Control family — source-level symbol presentation correction (2026-12-25)
+
+| Surface | Source finding | Correction | Boundary / remaining acceptance |
+|---|---|---|---|
+| Control/Ladder canvas symbols | `ui/items/control_items.py::ControlLogicItem.paint` rendered every component as the same generic rectangle with the raw component type and object ID as text. This obscured the distinction between ladder contacts, coils and function blocks even though dedicated item subclasses and canonical component capabilities already existed. | Replaced the generic text-box rendering with a type-specific graphical grammar: normally-open/closed contacts with conductor and blade geometry; NC diagonal; coil arcs with set/reset markers; distinct NOT outline; rounded Boolean/function blocks with compact mnemonics for AND/OR/XOR, timers, latches, interlocks and undervoltage comparison. Port markers remain tied to the existing read-model-derived port positions. Energized state uses the existing semantic `VisualState.CONNECTED` treatment when no stronger interaction state is active. | Presentation-only. No Core logic, component identity, read-model projection, port geometry, command routing or persistence changed. Source fetch-back is required. Tests and Qt/GUI acceptance have not been run. Detailed per-image comparison remains open. |
+
+### SH11-CONTROL-SRC-01 — generic Control symbol rendering
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The existing Control canvas already had dedicated presentation item subclasses for contacts, coils, gates, timers, latches and interlocks, but their shared paint implementation erased those distinctions by drawing a generic rectangle and raw type/identity text. The correction makes the item paint path honor the existing component-type distinction without creating a second symbol registry or moving engineering state into the UI.
+
+The reference pack's Control family (ordinals 1, 11, 14, 44, 49 and 57) still requires individual full-resolution comparison. This source correction does not establish parity for the entire Control editor, function-block authoring, variables panes, toolbar grouping or live interaction.
+
+## Control Inspector — information architecture correction (2026-12-25)
+
+| Surface | Source finding | Correction | Boundary / remaining acceptance |
+|---|---|---|---|
+| Control Inspector | `ControlInspector.__init__` placed component identity/configuration, logic outputs, action targets, action bindings, interlocks, engineering signal mappings and wiring provenance in one uninterrupted vertical layout. This produced a long, difficult-to-scan panel and made diagnostics compete with configuration for space. | Reorganized the existing controls into five scrollable engineering sections: **Component**, **Logic**, **Actions**, **Signals**, and **Diagnostics**. Existing widgets, callbacks, validation, read-model refresh and immutable Application command paths are retained. | Presentation/layout only. No new state authority, command behavior, signal contract or persistence path. Static source fetch-back only; Qt/GUI sizing, keyboard navigation and reference-image parity remain unverified. |
+
+### SH11-CONTROL-SRC-02 — Inspector sectioning
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK CONFIRMED; VISUAL ACCEPTANCE OPEN.
+
+The Inspector now groups component identity/configuration separately from logic outputs, equipment action bindings/interlocks, engineering signal mapping, and physical wiring provenance/navigation. Each section is independently scrollable to keep the panel usable at constrained workbench widths. The sectioning reuses existing controls and does not alter their event handlers or Application-facing operations.
+
+Reference ordinals 1, 11, 14, 44, 49 and 57 still require direct comparison against the original images. This correction does not claim full Control workspace parity.
+
+
 ## SH-11 SRC-22 selective reconciliation on canonical-main continuation — 2026-12-25
 
 - Continuation branch is based exactly on canonical Subhendu main commit `e0c8456168ec28600606a7d069251be73bd42b10`; no old #1696 branch history was merged.
@@ -310,3 +348,76 @@ Selectively reconciled the unique presentation improvements from Draft PRs #2012
 - **SRC-06 — Function navigation context:** function navigator shows configured input-channel and typed-setting summaries, enabled/blocked state and accessible tooltip text; Relay overview selection restores canonical relay identity. Existing function-to-binding navigation is preserved.
 
 These are UI presentation/read-only improvements only. No Core/Application authority was duplicated, no measurement basis or qualification was inferred, and no CT/PT/CVT engineering-unit policy was changed. SH-11 remains PARTIAL pending rendered reference comparison and authorized GUI acceptance. Static source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## SH-11 — FBD implementation landed; Core/layout separation remains open (2026-12-25)
+**Baseline refresh:** PR #2022 is the authoritative continuation. Current head reviewed: `7703e062c4f65ae93a74cd852f299ba81ffb63f5`. Subhendu PR #2019 is now **closed without merge**, but its FBD implementation is present in current #2022. Blob identity comparison confirms these four representative paths are byte-identical to the closed PR #2019 head: `core/control/fbd.py` (468385a), `ui/control/fbd/fbd_canvas.py` (18a493c), `ui/control/fbd/fbd_workspace_view.py` (8877e39), and `core/application/services/control_service.py` (87fb369). This means the code is already in the authoritative continuation; do not reimplement or re-import it. The closed PR status does not mean the implementation is absent.
+**Remaining architecture defect confirmed on current #2022:** `FBDNode` in `core/control/fbd.py` still stores and serializes `x/y`; `FBDNodeReadModel` projects those values; `FBDCanvas` renders them; and `FBDWorkspaceView` edits them through node coordinate fields and UpsertFBDNode. The Core module itself calls these values UI layout data. This couples presentation geometry to the engineering aggregate and its Control configuration persistence.
+**Correct next implementation boundary:** introduce a separate project-persisted Control/FBD presentation payload, independent of `ControlConfiguration.fbd_document`. The existing canonical project package already separates project presentation documents from engineering state, and SLDDocument persists presentation-only layout metadata separately from Network/Core. Reuse that ownership pattern for FBD layout: stable keys `document_id/page_id/node_id`, finite coordinate validation, immutable detached read projection, Application-owned transactional layout update/read path, and UI-only canvas consumption. Keep FBD document identity, typed ports, connections, variables, scopes, schema and runtime compilation in Core/Application engineering contracts. Do not put FBD coordinates into Core metadata, ControlConfiguration, or global QSettings workspace preferences.
+**Compatibility requirement:** existing project packages contain `x/y` inside FBD node records. Migration must extract those coordinates into the new presentation payload before constructing the coordinate-free Core FBDNode; absent coordinates receive deterministic defaults. Preserve project identity and all node/port/variable data. Save/reopen and old-package migration acceptance remain pending and are not claimed.
+**Scope for next tranche:** project-persisted FBD layout data contract + migration/serialization + Application-owned layout projection/update command + FBD canvas/workspace adapter. No new FBD model/editor/runtime implementation. SH-11 remains PARTIAL until reference-to-rendered-screen review and authorized acceptance.
+Verification: refreshed #2022 and compared exact blob SHAs for four representative FBD implementation files against closed #2019 head; inspected Core node, Application read model, FBD canvas and workspace coordinate flows, plus canonical project presentation persistence and SLDDocument layout metadata. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+## SH-11 — FBD layout persistence foundation (2026-12-25)
+Implemented the first persistence tranche on the #2022 continuation:
+- Added `core/application/control_fbd_layout.py` with immutable `ControlFBDLayout`, stable (page_id, node_id) keys, finite coordinate validation, detached serialization, and explicit position add/remove value operations.
+- Added optional top-level project package field `control_fbd_layout` with schema v1, strict shape/duplicate/unknown-field validation, and a typed `LoadedProject.control_fbd_layout` snapshot.
+- Existing project packages without the new field are upgraded additively by extracting FBD node coordinates from the legacy `control.fbd_document` payload. Missing legacy coordinates preserve the old Core model's 0.0 default. Engineering FBD node/port/variable data is not rewritten by this extraction.
+- Save writes a canonical separate layout payload. When callers have not yet supplied an explicit layout snapshot, it derives the transitional payload from the current Control configuration so the layout is not lost during save.
+**Important boundary:** this is the persistence/value-object foundation only. Current FBDNode, ControlApplicationService read projection, and FBDWorkspaceView still consume/edit legacy x/y fields. The new layout payload is not yet the active UI/Application authority; there is temporarily a compatibility duplicate until the next integration tranche wires activation, snapshot/save, Application transactional layout commands and canvas consumption, then removes x/y from Core. Do not mark the architecture separation complete.
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-11 remains PARTIAL; visual comparison of the 57 reference entries remains open.
+FBD layout persistence was further hardened: `ControlFBDLayout.validate_for_control_data()` now checks the layout's document identity and rejects page/node position keys that do not belong to the persisted FBD document. Both load and save enforce this ownership check, preventing orphaned/stale coordinates from being silently retained.
+## SH-11 — FBD project activation and read-projection wiring (2026-12-25)
+The separate layout payload is now connected to the active project lifecycle and Control read projection:
+- Bootstrap initializes an Application-owned `ControlFBDLayout`, installs the loaded layout inside the project-state activation transaction, validates document/page/node identity against the candidate Control configuration, and restores the previous layout on activation rollback. Closing/deactivating a project clears the active layout.
+- Control save snapshots now capture the detached layout alongside the Control configuration and signal mapping, validate its identity ownership, revalidate the same snapshot after persistence, and pass it to project package save. This makes FBD layout part of the same activation-generation/save consistency boundary as Control configuration.
+- `Application.read_control()` passes the active layout into `ControlApplicationService.read()`. The FBD read projection obtains displayed coordinates from the separate layout value; legacy Core coordinates are used only as a compatibility fallback for nodes without a layout entry. The FBD canvas therefore receives the Application-projected placement rather than independently reading Core coordinates.
+- On project close, the layout authority is reset; failed activation restores the exact previous layout snapshot.
+**Remaining architecture work:** FBDNode still retains x/y for legacy package/consumer compatibility. The workspace add/update path now writes neutral Core coordinates and uses the Application-owned layout-position command; node/page removal reconciles layout in the same transaction. Direct canvas drag editing and eventual Core x/y removal remain open until all package, clone, recovery and external consumers are reconciled. Do not claim the final separation complete. SH-11 remains PARTIAL; 57-image rendered comparison/GUI acceptance is still outstanding.
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## SH-11 — current FBD ownership and layout disposition (2026-12-25)
+
+The earlier PR #2044 ownership checkpoint is superseded by the source integrations now present on the #2022 continuation. PR #2019 was closed without merge, but its FBD source contribution is present on the continuation; the FBD-specific Core contract, command/handler, Control service, LogicEngine bridge and dedicated UI files were not re-imported as duplicates. PR #2048 completed the missing Application port-contract read boundary. PR #2049 added the separate project-persisted `ControlFBDLayout`, legacy-coordinate extraction, project activation/rollback, detached save snapshot and layout-based read projection.
+
+| SH-11 surface | Current disposition |
+|---|---|
+| Core FBD document, page, node, connection and typed-variable contracts | Present; typed-value validation corrections integrated |
+| Application FBD lifecycle commands and canonical Control/LogicEngine bridge | Present; no second execution engine introduced |
+| FBD canvas/workspace surface | Present in source; rendered reference/GUI acceptance not performed |
+| Function-block port discovery through Application | Integrated by #2048 |
+| Separate project-persisted layout and read projection | Integrated by #2049; legacy `FBDNode.x/y` compatibility remains |
+| Layout edit authority | IMPLEMENTED — Application-owned undoable position command; FBD add/move use project layout coordinates; node/page removal reconciles layout in the same transaction. Core x/y remains legacy compatibility only. |
+| RETAIN lifecycle and expression-level variable resolution | PARTIAL — in-memory scan-to-scan value retention, type validation, restore API and activation rollback are source-implemented; durable project persistence and expression resolution remain open |
+| Schema/definition migration, concurrent-editor conflict semantics, save/reopen and full engineer journeys | OPEN — acceptance deferred |
+| 57-image rendered comparison | OPEN — family/ordinal inventory is not visual acceptance |
+
+This corrected disposition supersedes any earlier same-day statement that the #2019 FBD source was absent from the continuation. The separate layout is an intermediate persistence/read-projection boundary, not completed Core/UI separation. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — FBD layout editing authority (2026-12-25; #2022 head 9b67b703)
+
+- Added `control.set_fbd_node_position` / `SetFBDNodePosition` to the existing immutable Application command contract. The handler validates active document, page and node identity against the authoritative Control aggregate, applies finite coordinates to the project-owned `ControlFBDLayout`, and registers the exact previous layout in the same Transaction undo journal before replacement.
+- Extended the existing `ControlCommandHandlers` composition with optional paired FBD-layout getter/setter callbacks. The canonical bootstrap binds those callbacks to Application-owned active-project state; alternate handler compositions without layout callbacks retain their existing FBD document/page/node command behavior, while position commands fail closed if layout ownership is absent.
+- FBD document replacement resets or reconciles the layout against the replacement document. FBD page/node removal removes corresponding layout positions in the same command transaction, so undo restores both the engineering object and its presentation state.
+- FBD workspace add/update now sends neutral Core coordinates (0,0) and carries the actual canvas position as `layout_position` on `UpsertFBDNode`; the existing handler applies the Core upsert and layout update in one Transaction. The separate `SetFBDNodePosition` command remains available for position-only edits. The UI no longer writes displayed x/y values into Core FBDNode. Existing read projection continues to supply displayed coordinates from `ControlFBDLayout`.
+- The existing Control signal-mapping validator parameter supplied by canonical bootstrap was missing from `ControlCommandHandlers`; the constructor now accepts and invokes that configured validator before applying a mapping. This restores the already-composed validation boundary required by the same handler.
+
+**Remaining:** Core `FBDNode.x/y` fields and serialization remain for legacy package migration/compatibility and must only be removed after all project-package, clone, recovery and external consumers are reconciled. The UI add/update sequence uses an engineering upsert followed by a separate layout command; a failed position command leaves the node at its neutral fallback position and reports the failure. Direct canvas drag now emits a position intent and routes it through `SetFBDNodePosition`; the canvas is reprojected from the Application read model after command completion. This is source-only and remains unverified in GUI. RETAIN persistence, expression-level variable resolution, concurrent-editor conflict semantics, save/reopen acceptance and 57-image visual acceptance remain open. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — FBD canvas drag source follow-through (2026-12-25)
+
+- FBD node body graphics are movable as one parent item; heading, port labels and port markers are children, so they follow the node rather than remaining behind.
+- Drag release reports the stable node ID and scene coordinates to `FBDWorkspaceView`. The workspace creates the existing immutable `SetFBDNodePosition` command using active document/page identity; the canvas does not mutate Core or layout state directly.
+- On successful Application execution, the workspace re-reads and reprojects the Control read model, which also redraws connections from the committed node positions. On command rejection, the existing command error path reports the failure; GUI rollback behavior remains unverified.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-11 remains PARTIAL; RETAIN, expression resolution, concurrency semantics, save/reopen acceptance and 57-image rendered comparison remain open.
+
+
+## SH-11 — FBD RETAIN scan-state implementation (2026-12-25; source-only)
+
+- The FBD compiler no longer rejects every graph containing a RETAIN-bound variable; existing graph, function-block definition/version, port-contract and LogicEngine validation remain in force.
+- Un-driven FBD input variables resolve in this order: explicit scan input → current runtime RETAIN value → authored initial value. The selected value is validated against its IEC type before projection to bound component inputs.
+- ControlEngine owns the in-memory RETAIN map and captures effective retained inputs and driven retained outputs. Authored initial values and the FBD engineering document are not rewritten. The detached read view and restore API validate the active retained/bound-variable contract and IEC value type.
+- Constant variables are excluded. Runtime configure/deactivate and incompatible document/variable contract changes clear or prune values. Project activation compensation restores the prior project's in-memory map if candidate activation fails.
+- Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
+
+**Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.

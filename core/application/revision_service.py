@@ -524,6 +524,17 @@ class RevisionService:
         self._undo.clear()
         self._redo.clear()
 
+    def initialize_after_project_merge(self, *, topology_revision: int) -> ProjectRevision:
+        """Mark a newly activated merge dirty until the two-parent revision is saved."""
+        if not isinstance(topology_revision, int) or isinstance(topology_revision, bool) or topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        self._persisted_state = ProjectRevision()
+        self._current = ProjectRevision(model_revision=1, topology_revision=topology_revision, presentation_revision=1)
+        self._undo.clear()
+        self._redo.clear()
+        self._persisted_generation = 0
+        return self._current
+
     def reset_for_project(self) -> ProjectRevision:
         """Reset revision/history state only after successful project activation."""
         self._current = ProjectRevision()

@@ -14,10 +14,11 @@
 
 # GridForge V2 — Engineer Journey Functional Traceability Register
 
-Scope: PR #1696 — SLD Engineering Workbench only.
+Scope: Reconciled PR #1696 baseline now integrated into `main`; remaining SLD engineer journeys and separate Control, Protection, Studies, Reports and cross-workbench balance work continue from `balance/engineering-workbench-continuation-2026-12-25`.
 Baseline: Additional Implementation Specification supplied 2026-12-11 and the 58-entry ZIP package (57 visual references plus folder entry).
 Authoritative repository: `SubhenduMishra29/GridForge`.
-Working branch: `ui-rebuild/engineering-workbench-foundation`.
+Integrated baseline: PR #2021 merged to `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.  
+Balance branch: `balance/engineering-workbench-continuation-2026-12-25`.
 
 ## Status vocabulary
 
@@ -3361,7 +3362,7 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - The catalog presents execution status, live freshness or archived state, archive integrity, engineering evidence eligibility, project ID, source revision and execution identity as separate fields. Eligibility refusal reasons and archive integrity diagnostics remain distinct and are available in provenance tooltips.
 - Double-clicking a catalog row selects the exact live Study Case result or archive record in its existing detail view. The implementation reuses Application read models and comparison/export services; it does not introduce a duplicate result registry or UI-side engineering arithmetic.
 - Live and archive inventory is published only after the active project ID and activation generation remain stable across both reads. No active project clears the catalog.
-- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Catalog filtering, export-from-catalog, complete report generation across SLD/Control/Protection/Studies, end-to-end equipment navigation, persistence/reproducibility and interactive GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Four-discipline report builders and deterministic packages are present; the session-scoped Engineering Reports catalog supports individual and package export; SLD and selected live/archive Study generation are exposed; successful Control and Protection Application cycles now publish reports automatically with explicit failure events. Catalog filtering/navigation refinement, durable report retention/archive lineage, end-to-end equipment navigation and interactive GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 - Reports engineer entry: the persistent Reports navigation item and `view.reports` action now open the Execution Catalog in the existing Study editor after refreshing Application-owned live/archive read models. Catalog rows double-click into the exact existing live or archive detail projection. This is source-only; navigation, selection and project-switch behavior remain unaccepted pending authorized interactive verification.
 
@@ -3854,10 +3855,117 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SLD-14/15 — CT orientation and rollback compensation (2026-12-25)
 - Integrated the CT endpoint-A/B × existing-P1/P2 orientation resolver into ElectricalInsertionService. CT-to-CT insertion accepts complementary polarity pairs and rejects equal-polarity pairs during preflight; non-CT mappings are unchanged.
 - Hardened the SLD insertion inverse to attempt independent replacement-wire, inserted-node and original-connection cleanup operations after any individual BaseException. Original causes are retained in BaseExceptionGroup for CommandManager fail-closed degradation and interruption handling.
-- Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, recovery UI/artifact policy, undo/redo and save/reopen remain open.
+- Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, operator-facing artifact discovery/inspection and retention policy, undo/redo and save/reopen remain open.
 
 
 ### SH-12 / GF-MASTER-0153 — CommandManager callback teardown (2026-12-25)
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+### SLD recovery artifact integrity — 2026-12-25
+- Retained the canonical #1696 staged replacement-Application workflow; it restores the canonical project package into a hidden candidate and validates project, presentation collection, SLD views/canvas and workspace identity before shell publication.
+- Added checksummed v2 recovery artifacts: stable snapshot and envelope SHA-256 digests, plus project ID, project path, activation generation, active SLD document ID and draft-network provenance.
+- Exported a detached `inspect_recovery_artifact(path)` API. It verifies v2 artifacts, rejects malformed/tampered records, and classifies v1 artifacts as `LEGACY_UNVERIFIED`. Inspection never applies draft data or mutates Core.
+- Preserved SH-12's new CommandManager recovery-provider accessor and exact-owner shutdown unbinding while applying the artifact changes.
+- Authored source regressions for scope metadata, valid artifact inspection, snapshot/envelope tampering, legacy-v1 classification and no-replay behavior. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- Operator-facing discovery/inspection, export/discard and retention/cleanup policy, restart durability acceptance, recovery shell GUI, undo/redo and save/reopen remain deferred. See `audit/SLD_RECOVERY_ARTIFACT_CONTRACT.md`.
+
+
+### SH-12 — Application lifecycle callback teardown (GF-MASTER-0155)
+- Application-installed project-state, presentation and post-network activators are registered under a stable owner token in ProjectLifecycleService. Shutdown removes only that token; base callbacks and other composition owners remain active.
+- Lifecycle callback order and reverse compensation order are preserved when owner chains are rebuilt. Presentation configuration snapshots retain the unowned base callback.
+- Application shutdown is idempotent and new command/project/study/Control scheduling work is rejected after disposal.
+- Source regressions cover other-owner preservation, exact detachment, compensation order and post-disposal rejection. Tests were not run; interactive project-transition and runtime acceptance remain deferred.
+
+
+## 2026-12-25 — PR #1696 baseline migration and balance continuation
+
+- Reconciled successor PR #2021 was merged into `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.
+- All 339 changed paths from PR #1696 were carried forward: 115 added and 224 modified; no file deletions. The newer seven-commit `main` history was retained, including SH-11/SH-12 audit records and both register histories.
+- Original PR #1696 is closed as superseded, not represented as a GitHub merge. Its exact head `1f9f1f922e08bb10728c3a147a92701a2138a0d3` is preserved at `archive/pr-1696-pre-split-2026-12-25`.
+- Balance work continues from `balance/engineering-workbench-continuation-2026-12-25`, based on the merged mainline. The remaining backlog is not declared complete; source-only work continues and runtime/GUI/test acceptance remains deferred.
+- Integration evidence: PR #2021; merge commit `e0c8456168ec28600606a7d069251be73bd42b10`; staging snapshot `d954632e31ece704f3d04cbd71d5579caef31f3b`.
+- Verification boundary: Git tree reconciliation and source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-25 — Balance continuation PR opened
+
+- Follow-up balance PR: https://github.com/SubhenduMishra29/GridForge/pull/2022 (Draft; base `main`, branch `balance/engineering-workbench-continuation-2026-12-25`).
+- The PR carries forward the open work without treating source presence as acceptance. Priority remains common workbench interaction/ergonomics, SLD and Control gaps, Protection/IEC 61850, Studies/transient/Reports, Electrical CAD, Panel Design, Administration, then cross-workbench engineer journeys.
+- This opening commit synchronizes migration records only; production implementation is to be advanced in bounded commits on this same PR. The backlog tasks remain open unless separately supported by source and acceptance evidence.
+
+
+## 2026-12-25 — SH-12 Application lifecycle disposal source correction
+
+- Added idempotent terminal `ProjectLifecycleService.dispose()` to release the lifecycle's Application-owned activation, validation, persistence, presentation, snapshot and post-network callback references, plus active project/network/presentation references.
+- Added disposed-state guards to lifecycle mutation and configuration entry points so a disposed lifecycle cannot be reactivated or rebound.
+- `Application.shutdown()` now invokes lifecycle disposal in the final executor-teardown path, including when an earlier shutdown stage raises.
+- This is source-level correction only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending focused idempotence, shutdown-failure and lifecycle-ownership acceptance; no runtime/GUI acceptance is claimed.
+- Changed paths: `core/application/project_lifecycle.py`; `core/application/application.py`.
+
+
+## 2026-12-25 — SH-12 candidate CommandManager ownership rollback correction
+
+- Runtime replacement now snapshots the candidate CommandManager's pre-existing handler registry, pre-commit hook, history-scope provider, recovery snapshot provider and recovery directory before Application composition is installed.
+- If later project-state activation setup fails after the candidate was composed, the candidate is restored to its exact prior composition instead of being cleared wholesale. This preserves unrelated candidate-owner handlers/callbacks while releasing Application-installed bindings.
+- The lifecycle rollback closure applies the same candidate restoration before restoring the previous manager's captured ownership and Application runtime references.
+- ProjectLifecycleService.dispose() also clears the retained rollback exception reference so its traceback cannot keep retired activation frames and their object graphs alive.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending remaining callback/handler ownership review and authorized acceptance.
+- Changed paths: core/application/bootstrap.py; core/application/project_lifecycle.py.
+
+
+## 2026-12-25 — SH-12 exhaustive runtime ownership compensation
+
+- Candidate-manager restoration now attempts every owned composition component independently and records failures instead of stopping after the first failed cleanup operation.
+- Failed activation and later lifecycle rollback both restore Application runtime references in a finally path, even when candidate or previous-manager ownership restoration reports an error. Incomplete compensation is surfaced as an explicit RuntimeError with the failed ownership components; it is not silently swallowed.
+- This closes the identified candidate cleanup gap for failures after runtime replacement but before activation returns its rollback callback, while preserving the candidate's unrelated pre-existing registry and callback state.
+- Source-only inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending full ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 owner-aware candidate cleanup refinement
+
+- Candidate rollback no longer restores its entire prior handler registry unconditionally. It removes only SLD/extension handler additions whose exact installed identities are still present, preserving later third-party registrations and replacements.
+- Pre-commit, history-scope and recovery callbacks are restored only when the currently installed callback is still the exact Application-owned binding. A newer owner's replacement is left untouched.
+- Compensation continues to attempt all independent cleanup operations and restores the previous Application runtime references in a finally path; incomplete cleanup is surfaced explicitly.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 Application-owned CommandManager handler teardown
+
+- Application now retains exact handler identities for SLD handlers, extension handlers and the initial composition-root handler registry. Runtime replacement refreshes the ownership ledger for the newly composed manager; lifecycle rollback restores the prior ledger together with the prior runtime references.
+- Application.shutdown removes only handlers whose current registry values still match the recorded Application-owned identities. Later third-party registrations or replacements remain installed; externally supplied CommandManagers are not wholesale-cleared.
+- This closes the source-identified handler-retention path in which bootstrap-created closures and SLD/extension adapters could remain reachable through an externally retained CommandManager after Application shutdown.
+- Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete lifecycle/handler ownership inventory and authorized acceptance.
+- Changed paths: core/application/application.py; core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 owner-aware previous-manager restoration
+
+- Runtime handoff rollback now restores prior CommandManager handlers only into vacant command types. Later third-party registrations or replacements on the retired manager are preserved.
+- Previous pre-commit, history-scope and recovery callbacks are restored only when the corresponding slot remains vacant after handoff. This prevents rollback from overwriting a newer owner installed while the candidate runtime was active.
+- Restoration attempts all independent components and returns explicit ownership errors to the caller; Application runtime references and handler-ownership ledgers are restored in the surrounding finally path.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending full ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 SLDService Application back-reference release
+
+- Source inspection confirmed SLDService retained a strong _application reference and active presentation document. Added identity-checked detach_application(application), which clears both only when the supplied Application is still the attached owner.
+- Application.shutdown now detaches the SLD service's Application/document references even if CommandManager handler-registry teardown raises, while preserving the service if another Application has since taken ownership.
+- Combined with exact-identity handler removal, this closes the identified externally-retained SLDService → Application reference path at shutdown.
+- Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete callback/reference inventory and authorized acceptance.
+- Changed paths: core/application/application.py; core/application/services/sld_service.py.
+
+
+## 2026-12-25 — SH-12 independent shutdown cleanup failure isolation
+
+- Refactored `Application.shutdown()` so each independent teardown operation is attempted separately: Control cancellation; exact-identity CommandManager handler removal; pre-commit, history-scope and recovery callback detachment; SLDService back-reference release; MeasurementChannel sample/usage/solver/wiring callback detachment; instrumentation validators; temperature measurement-channel provider; StudyService; multi-plugin solver orchestrator; Control scheduler executor; DraftNetwork commit executor; and ProjectLifecycleService disposal.
+- A failure in one callback or service teardown no longer skips later independent cleanup operations. Failures are retained with operation labels and surfaced together as a `BaseExceptionGroup` after all cleanup attempts.
+- Existing ownership checks remain in force: handlers and callbacks are detached only when the currently installed binding is still owned by this Application. Replacement bindings from other owners are preserved.
+- This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
+- Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Changed path: `core/application/application.py`.

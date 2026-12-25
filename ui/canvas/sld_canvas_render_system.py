@@ -205,6 +205,7 @@ class SLDCanvasRenderSystem:
         self._instrumentation_connection_metadata: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {}
         self._connection_label_signal_ids: dict[str, tuple[str, ...]] = {}
         self._highlighted_instrumentation_ids: set[str] = set()
+        self._highlighted_merge_conflict_ids: set[str] = set()
         self._instrumentation_highlight_overlays: dict[int, Any] = {}
         self._selection_outline_overlays: dict[int, Any] = {}
         self._signal_provenance_provider: Callable[[], dict[str, tuple[dict[str, Any], ...]]] | None = None
@@ -581,6 +582,53 @@ class SLDCanvasRenderSystem:
         overlay.setZValue(1.0)
         return overlay
 
+    def clear_merge_conflict_highlight(self) -> None:
+        """Remove transient merge-conflict styling from the comparison scene."""
+        for entity_id in tuple(self._highlighted_merge_conflict_ids):
+            for item in self._items.get(entity_id, ()):
+                setter = getattr(item, "set_visual_state", None)
+                if not callable(setter):
+                    continue
+                try:
+                    setter(VisualState.NORMAL)
+                except (RuntimeError, TypeError, ValueError):
+                    _LOGGER.debug("Unable to clear merge-conflict highlight for %s", entity_id)
+        self._highlighted_merge_conflict_ids.clear()
+
+    def highlight_merge_conflicts(self, entity_ids: Any) -> tuple[str, ...]:
+        """Apply conflict state to exact realized SLD node/connection identities."""
+        if isinstance(entity_ids, str):
+            raise TypeError("entity_ids must be an iterable of IDs, not a string.")
+        try:
+            supplied = tuple(entity_ids)
+        except TypeError as exc:
+            raise TypeError("entity_ids must be an iterable of non-empty strings.") from exc
+        if any(not isinstance(value, str) or not value.strip() for value in supplied):
+            raise ValueError("entity_ids must contain only non-empty strings.")
+        requested = tuple(sorted({value.strip() for value in supplied}))
+        self.clear_merge_conflict_highlight()
+        matched: list[str] = []
+        for entity_id in requested:
+            visible = False
+            for item in self._items.get(entity_id, ()):
+                if item is None:
+                    continue
+                is_visible = getattr(item, "isVisible", None)
+                if callable(is_visible) and not is_visible():
+                    continue
+                setter = getattr(item, "set_visual_state", None)
+                if not callable(setter):
+                    continue
+                try:
+                    setter(VisualState.CONFLICT)
+                except (RuntimeError, TypeError, ValueError):
+                    continue
+                visible = True
+            if visible:
+                self._highlighted_merge_conflict_ids.add(entity_id)
+                matched.append(entity_id)
+        return tuple(matched)
+
     def clear_instrumentation_highlight(self) -> None:
         """Remove only the transient highlight applied to projected physical routes."""
         for overlay in tuple(self._instrumentation_highlight_overlays.values()):
@@ -640,6 +688,7 @@ class SLDCanvasRenderSystem:
             except TypeError:
                 pairs = frozenset()
         terminals = normalized(terminal_point_ids)
+        self.clear_merge_conflict_highlight()
         self.clear_instrumentation_highlight()
         if not pairs:
             return (), None

@@ -23,6 +23,7 @@ class VisualState(str, Enum):
     PREVIEW = "preview"
     INVALID = "invalid"
     WARNING = "warning"
+    CONFLICT = "conflict"
     DISABLED = "disabled"
     CONNECTED = "connected"
     DISCONNECTED = "disconnected"
@@ -102,6 +103,7 @@ def visual_pen(
         VisualState.PREVIEW: "symbol_preview",
         VisualState.INVALID: "state_invalid",
         VisualState.WARNING: "state_warning",
+        VisualState.CONFLICT: "state_conflict",
         VisualState.DISABLED: "symbol_disabled",
         VisualState.CONNECTED: role_token,
         VisualState.DISCONNECTED: "text_muted",
@@ -152,6 +154,8 @@ def visual_brush(
         return QBrush(token_color("state_invalid", tokens))
     if state == VisualState.WARNING:
         return QBrush(token_color("state_warning", tokens))
+    if state == VisualState.CONFLICT:
+        return QBrush(token_color("state_conflict", tokens))
     if state == VisualState.PREVIEW:
         brush = QBrush(token_color("symbol_preview", tokens))
         setter = getattr(brush, "setStyle", None)

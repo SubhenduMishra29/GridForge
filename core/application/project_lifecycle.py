@@ -10,19 +10,20 @@ from __future__ import annotations
 
 from pathlib import Path
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping
 from uuid import uuid4
 
 from core.persistence.project_package import normalize_package_path
 from core.persistence.project_persistence import LoadedProject
+from core.persistence.project_history import ProjectHistoryArchive, ProjectHistoryRecord
 from core.protection.project_configuration import ProtectionProjectConfigurationSnapshot
 
 from .project import ProjectContext
 from .project_presentation import ProjectPresentationCollection
 
 ProjectLoader = Callable[[Path], LoadedProject]
-ProjectSaver = Callable[..., None]
+ProjectSaver = Callable[..., ProjectHistoryArchive | None]
 ProjectDuplicator = Callable[..., ProjectContext]
 
 
@@ -127,6 +128,8 @@ class ProjectLifecycleService:
         self._network_factory = network_factory
         self._activate_network = activate_network
         self._context = context
+        self._project_history: ProjectHistoryRecord | None = None
+        self._project_history_archive: ProjectHistoryArchive | None = None
         self._loader = loader
         self._saver = saver
         self._project_duplicator = project_duplicator
@@ -134,8 +137,12 @@ class ProjectLifecycleService:
         self._presentation_factory = presentation_factory
         self._serialize_presentation = serialize_presentation
         self._deserialize_presentation = deserialize_presentation
+        self._project_state_activator_base = project_state_activator
+        self._project_state_activator_owned: list[tuple[object, ProjectStateActivator]] = []
         self._project_state_activator = project_state_activator
         self._project_state_validator = project_state_validator
+        self._presentation_activator_base = presentation_activator
+        self._presentation_activator_owned: list[tuple[object, PresentationActivator]] = []
         self._presentation_activator = presentation_activator
         self._presentation_collection_serializer = presentation_collection_serializer
         self._presentation_collection_deserializer = presentation_collection_deserializer
@@ -145,10 +152,14 @@ class ProjectLifecycleService:
         self._protection_runtime_snapshot_provider = protection_runtime_snapshot_provider
         self._control_snapshot_provider: Callable[[str, int], Any] | None = None
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
-        self._post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
+        self._post_network_activator_base: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
+        self._post_network_activator_owned: list[tuple[object, Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str]] = []
+        self._post_network_activator = None
+        self._post_network_activation_mode_base = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._activation_generation = 1 if context is not None else 0
         self._state = "ACTIVE" if context is not None else "NO_PROJECT"
+        self._disposed = False
         self._rollback_error: Exception | None = None
         if self._protection_snapshot_provider is not None and context is not None:
             initial_protection_snapshot = self._protection_snapshot_provider(
@@ -162,11 +173,28 @@ class ProjectLifecycleService:
     @property
     def context(self) -> ProjectContext | None: return self._context
     @property
+    def project_history_archive(self) -> ProjectHistoryArchive | None:
+        return self._project_history_archive
+
+    def preview_merge_heads(self, baseline_revision_id: str, incoming_revision_id: str):
+        if self._state != "ACTIVE" or self._context is None:
+            raise RuntimeError("A merge preview requires an active project.")
+        archive = self._project_history_archive
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise RuntimeError("Active project has no complete persisted revision archive.")
+        from core.application.project_merge_history import ProjectMergeRevisionGraph
+        parented = {parent for item in archive.revisions for parent in item.record.parent_revision_ids}
+        tips = {item.record.revision_id for item in archive.revisions if item.record.revision_id not in parented}
+        if baseline_revision_id not in tips or incoming_revision_id not in tips:
+            raise ValueError("Merge preview requires two current branch tips, not an ancestor revision.")
+        return ProjectMergeRevisionGraph.from_archive(archive).compare_heads(baseline_revision_id, incoming_revision_id)
+    @property
     def network(self) -> Any: return self._network
     @property
     def presentation(self) -> Any: return self._presentation
     def activate_presentation(self, presentation: Any | None) -> Any | None:
         """Switch the active in-project presentation without changing project identity."""
+        self._ensure_not_disposed()
         if presentation is not None:
             if self._context is None:
                 raise RuntimeError("Cannot activate a presentation without an active project.")
@@ -199,6 +227,63 @@ class ProjectLifecycleService:
     def rollback_error(self) -> Exception | None: return self._rollback_error
 
     @property
+    def disposed(self) -> bool:
+        """Return whether this lifecycle has released its Application composition."""
+        return self._disposed
+
+    def _ensure_not_disposed(self) -> None:
+        if self._disposed:
+            raise RuntimeError("ProjectLifecycleService has been disposed.")
+
+    def dispose(self) -> None:
+        """Idempotently detach Application callbacks and release project-owned references.
+
+        Disposal is terminal. It does not save, activate, or invoke callbacks; the
+        Application must stop its owned executors before calling this method.
+        """
+        if self._disposed:
+            return
+        self._disposed = True
+        self._state = "DISPOSED"
+        self._context = None
+        self._project_history = None
+        self._project_history_archive = None
+        self._network = None
+        self._presentation = None
+        self._protection_saved_snapshot = None
+        # A retained rollback exception can hold traceback frames and therefore
+        # references to the retired project/runtime composition.
+        self._rollback_error = None
+        self._project_state_activator_owned.clear()
+        self._presentation_activator_owned.clear()
+        self._post_network_activator_owned.clear()
+        self._project_state_activator_base = None
+        self._presentation_activator_base = None
+        self._post_network_activator_base = None
+        for attribute in (
+            "_network_factory",
+            "_activate_network",
+            "_loader",
+            "_saver",
+            "_project_duplicator",
+            "_presentation_factory",
+            "_serialize_presentation",
+            "_deserialize_presentation",
+            "_project_state_activator",
+            "_project_state_validator",
+            "_presentation_activator",
+            "_presentation_collection_serializer",
+            "_presentation_collection_deserializer",
+            "_presentation_collection_activator",
+            "_presentation_collection_snapshot_provider",
+            "_protection_snapshot_provider",
+            "_protection_runtime_snapshot_provider",
+            "_control_snapshot_provider",
+            "_post_network_activator",
+        ):
+            setattr(self, attribute, None)
+
+    @property
     def presentation_configured(self) -> bool:
         """Return whether this lifecycle has an explicit presentation contract."""
         return (
@@ -209,11 +294,12 @@ class ProjectLifecycleService:
 
     def capture_presentation_configuration(self) -> PresentationConfigurationSnapshot:
         """Capture the exact presentation contract for transactional transition setup."""
+        self._ensure_not_disposed()
         return PresentationConfigurationSnapshot(
             factory=self._presentation_factory,
             serializer=self._serialize_presentation,
             deserializer=self._deserialize_presentation,
-            activator=self._presentation_activator,
+            activator=self._presentation_activator_base,
             collection_serializer=self._presentation_collection_serializer,
             collection_deserializer=self._presentation_collection_deserializer,
             collection_activator=self._presentation_collection_activator,
@@ -222,12 +308,14 @@ class ProjectLifecycleService:
 
     def restore_presentation_configuration(self, snapshot: PresentationConfigurationSnapshot) -> None:
         """Restore a previously captured presentation contract without side effects."""
+        self._ensure_not_disposed()
         if not isinstance(snapshot, PresentationConfigurationSnapshot):
             raise TypeError("snapshot must be a PresentationConfigurationSnapshot.")
         self._presentation_factory = snapshot.factory
         self._serialize_presentation = snapshot.serializer
         self._deserialize_presentation = snapshot.deserializer
-        self._presentation_activator = snapshot.activator
+        self._presentation_activator_base = snapshot.activator
+        self._rebuild_presentation_activator()
         self._presentation_collection_serializer = snapshot.collection_serializer
         self._presentation_collection_deserializer = snapshot.collection_deserializer
         self._presentation_collection_activator = snapshot.collection_activator
@@ -235,18 +323,21 @@ class ProjectLifecycleService:
 
     def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any]) -> None:
         """Configure the detached Control aggregate snapshot captured at save entry."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("control snapshot provider must be callable.")
         self._control_snapshot_provider = provider
 
     def configure_protection_runtime_snapshot_provider(self, provider: ProtectionRuntimeSnapshotProvider) -> None:
         """Configure the typed ANSI 24/32 runtime-state save boundary."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("protection runtime snapshot provider must be callable.")
         self._protection_runtime_snapshot_provider = provider
 
     def configure_protection_snapshot_provider(self, provider: ProtectionSnapshotProvider) -> None:
         """Configure the Application-owned immutable Protection save boundary."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("protection snapshot provider must be callable.")
         self._protection_snapshot_provider = provider
@@ -272,6 +363,7 @@ class ProjectLifecycleService:
 
     def configure_project_duplicator(self, duplicator: ProjectDuplicator) -> None:
         """Configure the persistence-owned whole-project clone/fork boundary."""
+        self._ensure_not_disposed()
         if not callable(duplicator):
             raise TypeError("project duplicator must be callable.")
         self._project_duplicator = duplicator
@@ -286,6 +378,7 @@ class ProjectLifecycleService:
         project_id: str | None = None,
     ) -> ProjectContext:
         """Duplicate a saved project package without activating or mutating either project."""
+        self._ensure_not_disposed()
         if self._project_duplicator is None:
             raise RuntimeError("Project duplication is not configured.")
         if mode not in {"clone", "fork"}:
@@ -300,51 +393,135 @@ class ProjectLifecycleService:
         return result
 
     def configure_persistence(self, *, loader: ProjectLoader, saver: ProjectSaver) -> None:
+        self._ensure_not_disposed()
         if not callable(loader) or not callable(saver):
             raise TypeError("loader and saver must be callable.")
         self._loader = loader
         self._saver = saver
 
     def configure_project_state_validator(self, validator: ProjectStateValidator) -> None:
+        self._ensure_not_disposed()
         if not callable(validator):
             raise TypeError("validator must be callable.")
         self._project_state_validator = validator
 
-    def compose_project_state_activator(self, activator: ProjectStateActivator) -> None:
-        """Compose an Application-owned state activation before existing state consumers.
+    @staticmethod
+    def _compose_activation_callbacks(
+        callbacks: tuple[Callable[..., Callable[[], None] | None], ...]
+    ) -> Callable[..., Callable[[], None] | None] | None:
+        """Compose activation callbacks with reverse-order, best-effort compensation."""
+        if not callbacks:
+            return None
 
-        The new activator publishes its candidate authority first so existing
-        project-state composition (including ProtectionRuntime) consumes the
-        candidate registry. Compensation runs in reverse order. If the existing
-        activator fails before returning its rollback callback, this method
-        immediately compensates the newly activated authority.
-        """
-        if not callable(activator):
-            raise TypeError("activator must be callable.")
-        previous = self._project_state_activator
-
-        def composed(context: ProjectContext | None, loaded: LoadedProject | None, network: Any, generation: int):
-            candidate_rollback = activator(context, loaded, network, generation)
+        def composed(*args: Any):
+            rollbacks: list[Callable[[], None]] = []
             try:
-                previous_rollback = previous(context, loaded, network, generation) if previous is not None else None
-            except BaseException:
-                if candidate_rollback is not None:
-                    candidate_rollback()
+                for callback in callbacks:
+                    rollback = callback(*args)
+                    if rollback is not None:
+                        if not callable(rollback):
+                            raise TypeError("Activation callback rollback must be callable or None.")
+                        rollbacks.append(rollback)
+            except BaseException as original:
+                failures: list[BaseException] = []
+                for rollback in reversed(rollbacks):
+                    try:
+                        rollback()
+                    except BaseException as rollback_error:
+                        failures.append(rollback_error)
+                if failures:
+                    raise BaseExceptionGroup(
+                        "Activation callback failed and one or more compensations also failed.",
+                        [original, *failures],
+                    ) from original
                 raise
 
-            def rollback() -> None:
-                try:
-                    if previous_rollback is not None:
-                        previous_rollback()
-                finally:
-                    if candidate_rollback is not None:
-                        candidate_rollback()
+            def rollback_all() -> None:
+                failures: list[BaseException] = []
+                for rollback in reversed(rollbacks):
+                    try:
+                        rollback()
+                    except BaseException as rollback_error:
+                        failures.append(rollback_error)
+                if failures:
+                    raise BaseExceptionGroup(
+                        "One or more activation callback compensations failed.",
+                        failures,
+                    )
 
-            return rollback
+            return rollback_all
 
-        self._project_state_activator = composed
+        return composed
+
+    def _rebuild_project_state_activator(self) -> None:
+        callbacks = tuple(callback for _, callback in reversed(self._project_state_activator_owned))
+        if self._project_state_activator_base is not None:
+            callbacks += (self._project_state_activator_base,)
+        self._project_state_activator = self._compose_activation_callbacks(callbacks)
+
+    def _rebuild_presentation_activator(self) -> None:
+        callbacks = tuple(callback for _, callback in reversed(self._presentation_activator_owned))
+        if self._presentation_activator_base is not None:
+            callbacks += (self._presentation_activator_base,)
+        self._presentation_activator = self._compose_activation_callbacks(callbacks)
+
+    def _rebuild_post_network_activator(self) -> None:
+        callbacks = tuple(
+            callback for _, callback, _ in reversed(self._post_network_activator_owned)
+        )
+        if self._post_network_activator_base is not None:
+            callbacks += (self._post_network_activator_base,)
+        self._post_network_activator = self._compose_activation_callbacks(callbacks)
+        modes = [mode for _, _, mode in self._post_network_activator_owned]
+        if self._post_network_activator_base is not None:
+            modes.append(self._post_network_activation_mode_base)
+        self._post_network_activation_mode = (
+            PERSISTENT_RECONCILIATION_TRANSACTION
+            if PERSISTENT_RECONCILIATION_TRANSACTION in modes
+            else POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
+        )
+
+    def compose_project_state_activator(
+        self, activator: ProjectStateActivator, *, owner: object | None = None
+    ) -> None:
+        """Register a project-state activator under an optional identity-scoped owner."""
+        self._ensure_not_disposed()
+        if not callable(activator):
+            raise TypeError("activator must be callable.")
+        self._project_state_activator_owned.append((owner, activator))
+        self._rebuild_project_state_activator()
+
+    def detach_application_callbacks(self, owner: object) -> bool:
+        """Detach only lifecycle callbacks registered by the exact supplied owner."""
+        self._ensure_not_disposed()
+        if owner is None:
+            raise ValueError("A non-null callback owner is required.")
+        before = (
+            len(self._project_state_activator_owned)
+            + len(self._presentation_activator_owned)
+            + len(self._post_network_activator_owned)
+        )
+        self._project_state_activator_owned = [
+            entry for entry in self._project_state_activator_owned if entry[0] is not owner
+        ]
+        self._presentation_activator_owned = [
+            entry for entry in self._presentation_activator_owned if entry[0] is not owner
+        ]
+        self._post_network_activator_owned = [
+            entry for entry in self._post_network_activator_owned if entry[0] is not owner
+        ]
+        self._rebuild_project_state_activator()
+        self._rebuild_presentation_activator()
+        self._rebuild_post_network_activator()
+        after = (
+            len(self._project_state_activator_owned)
+            + len(self._presentation_activator_owned)
+            + len(self._post_network_activator_owned)
+        )
+        return before != after
 
     def configure_presentation_factory(self, factory: PresentationFactory) -> None:
+        self._ensure_not_disposed()
         if not callable(factory):
             raise TypeError("factory must be callable.")
         self._presentation_factory = factory
@@ -356,6 +533,7 @@ class ProjectLifecycleService:
         serializer: PresentationSerializer,
         deserializer: PresentationDeserializer,
     ) -> None:
+        self._ensure_not_disposed()
         if not callable(factory):
             raise TypeError("factory must be callable.")
         if not callable(serializer) or not callable(deserializer):
@@ -369,13 +547,10 @@ class ProjectLifecycleService:
         activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None],
         *,
         mode: str = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT,
+        owner: object | None = None,
     ) -> None:
-        """Register the explicit post-network activation contract.
-
-        Normal project opening is strictly READ_ONLY_ACTIVATION_AUDIT. A
-        persistent reconciliation transaction must be explicitly selected by
-        an Application-controlled operation and is never implied by activation.
-        """
+        """Register an owner-scoped post-network activation callback."""
+        self._ensure_not_disposed()
         if not callable(activator):
             raise TypeError("activator must be callable.")
         if mode not in {
@@ -383,26 +558,45 @@ class ProjectLifecycleService:
             PERSISTENT_RECONCILIATION_TRANSACTION,
         }:
             raise ValueError(f"Unsupported post-network activation mode: {mode!r}")
-        self._post_network_activator = activator
-        self._post_network_activation_mode = mode
+        if owner is None:
+            self._post_network_activator_base = activator
+            self._post_network_activation_mode_base = mode
+        else:
+            self._post_network_activator_owned = [
+                entry for entry in self._post_network_activator_owned if entry[0] is not owner
+            ]
+            self._post_network_activator_owned.append((owner, activator, mode))
+        self._rebuild_post_network_activator()
 
     def configure_presentation_collection_snapshot_provider(self, provider: PresentationCollectionSnapshotProvider) -> None:
         """Configure the canonical live-document snapshot boundary used by save."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("presentation collection snapshot provider must be callable.")
         self._presentation_collection_snapshot_provider = provider
 
     def configure_presentation_collection_contract(self, *, serializer: PresentationCollectionSerializer, deserializer: PresentationCollectionDeserializer, activator: PresentationCollectionActivator) -> None:
+        self._ensure_not_disposed()
         if not callable(serializer) or not callable(deserializer) or not callable(activator):
             raise TypeError("presentation collection serializer, deserializer, and activator must be callable.")
         self._presentation_collection_serializer = serializer
         self._presentation_collection_deserializer = deserializer
         self._presentation_collection_activator = activator
 
-    def configure_presentation_activator(self, activator: PresentationActivator) -> None:
+    def configure_presentation_activator(
+        self, activator: PresentationActivator, *, owner: object | None = None
+    ) -> None:
+        self._ensure_not_disposed()
         if not callable(activator):
             raise TypeError("activator must be callable.")
-        self._presentation_activator = activator
+        if owner is None:
+            self._presentation_activator_base = activator
+        else:
+            self._presentation_activator_owned = [
+                entry for entry in self._presentation_activator_owned if entry[0] is not owner
+            ]
+            self._presentation_activator_owned.append((owner, activator))
+        self._rebuild_presentation_activator()
 
     def configure_presentation(
         self,
@@ -411,6 +605,7 @@ class ProjectLifecycleService:
         serializer: PresentationSerializer,
         deserializer: PresentationDeserializer,
     ) -> None:
+        self._ensure_not_disposed()
         if presentation is None:
             raise ValueError("presentation is required.")
         if not callable(serializer) or not callable(deserializer):
@@ -420,6 +615,7 @@ class ProjectLifecycleService:
         self._deserialize_presentation = deserializer
 
     def new_project(self, name: str = "Untitled Project", *, project_id: str | None = None) -> ProjectContext:
+        self._ensure_not_disposed()
         context = ProjectContext(project_id=project_id or str(uuid4()), name=name, path=None)
         network = self._network_factory()
         presentation = self._create_presentation(context)
@@ -427,13 +623,106 @@ class ProjectLifecycleService:
         return self._activate_candidate(context, None, network, presentation, presentation_collection=collection)
 
     def open_project(self, path: str | Path) -> ProjectContext:
+        self._ensure_not_disposed()
         target = self._normalize_path(path)
         loaded = self._load_project(target)
         presentation, collection = self._presentation_for_loaded(loaded)
         return self._activate_candidate(loaded.context, loaded, loaded.network, presentation, presentation_collection=collection)
 
+    def activate_merge_candidate(
+        self,
+        validated_candidate: Any,
+    ) -> ProjectContext:
+        """Activate a validated three-way merge as a two-parent history revision.
+
+        The candidate is fully detached before entry. Revision-head checks and
+        archive append occur before the existing rollback-capable activation
+        transaction; no active state is changed if either check fails.
+        """
+        from core.application.project_merge_validation import ValidatedProjectMergeCandidate
+
+        if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
+            raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
+        baseline_revision_id = validated_candidate.baseline_revision_id
+        incoming_revision_id = validated_candidate.incoming_revision_id
+        if baseline_revision_id == incoming_revision_id:
+            raise ValueError("A merge requires two distinct parent revisions.")
+        if self._state != "ACTIVE" or self._context is None:
+            raise RuntimeError("A merge can only activate while a project is ACTIVE.")
+        archive = self._project_history_archive
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise RuntimeError("Active project has no complete persisted revision archive.")
+        parented_ids = {
+            parent_id
+            for item in archive.revisions
+            for parent_id in item.record.parent_revision_ids
+        }
+        branch_tip_ids = {
+            item.record.revision_id
+            for item in archive.revisions
+            if item.record.revision_id not in parented_ids
+        }
+        if baseline_revision_id not in branch_tip_ids or incoming_revision_id not in branch_tip_ids:
+            raise RuntimeError(
+                "Merge activation requires the exact current branch tips; an ancestor or stale "
+                "revision cannot be selected as a merge parent."
+            )
+        if archive.head_revision_id not in {baseline_revision_id, incoming_revision_id}:
+            raise RuntimeError(
+                "Active project history head changed; reload and recompute the merge before activation."
+            )
+        from core.application.project_merge import ProjectMergeComparison
+        from core.application.project_merge_history import ProjectMergeRevisionGraph
+
+        graph = ProjectMergeRevisionGraph.from_archive(archive)
+        head_preview = graph.compare_heads(baseline_revision_id, incoming_revision_id)
+        if head_preview.merge_base_revision_id != validated_candidate.merge_base_revision_id:
+            raise RuntimeError(
+                "Validated merge base does not match the active project's revision archive; "
+                "recompute the merge preview."
+            )
+        recomputed = ProjectMergeComparison.resolve(
+            head_preview.comparison,
+            validated_candidate.decisions,
+        )
+        if recomputed.candidate != validated_candidate.snapshot:
+            raise RuntimeError(
+                "Validated merge payload does not match the selected heads in the active "
+                "revision archive; recompute and revalidate the merge."
+            )
+        if validated_candidate.project_id != self._context.project_id:
+            raise ValueError("Validated merge candidate belongs to a different project.")
+        active_snapshot = archive.snapshot_for(archive.head_revision_id)
+        active_schema = active_snapshot.get("schema")
+        if (
+            validated_candidate.schema_version != active_schema
+            or validated_candidate.snapshot.get("schema") != active_schema
+        ):
+            raise ValueError(
+                "Validated merge candidate schema does not match the active project's canonical schema."
+            )
+
+        merged_archive = archive.append(
+            validated_candidate.snapshot,
+            (baseline_revision_id, incoming_revision_id),
+        )
+        loaded = replace(
+            validated_candidate.loaded_project,
+            context=ProjectContext(
+                project_id=self._context.project_id,
+                name=validated_candidate.loaded_project.context.name,
+                path=self._context.path,
+            ),
+            project_history=merged_archive.head,
+            project_history_archive=merged_archive,
+        )
+        presentation, collection = self._presentation_for_loaded(loaded)
+        activated = self._activate_candidate(
+            loaded.context,
+            loaded
     def discard_project_changes(self) -> ProjectContext:
         """Restore the persisted project state without manipulating command history."""
+        self._ensure_not_disposed()
         context = self._require_context()
         if context.path is None:
             return context
@@ -444,7 +733,8 @@ class ProjectLifecycleService:
         presentation, collection = self._presentation_for_loaded(loaded)
         return self._activate_candidate(loaded.context, loaded, loaded.network, presentation, presentation_collection=collection)
 
-    def save_project(self, path: str | Path | None = None) -> ProjectContext:
+    def save_project(self, path: str | Path | None = None, *, history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectContext:
+        self._ensure_not_disposed()
         context = self._require_context()
         starting_generation = self._activation_generation
         starting_network = self._network
@@ -518,7 +808,10 @@ class ProjectLifecycleService:
             saver_snapshot_arguments["control_snapshot"] = control_snapshot
         if self._protection_runtime_snapshot_provider is not None:
             saver_snapshot_arguments["protection_runtime_snapshot"] = protection_runtime_snapshot
-        self._saver(*saver_arguments, **saver_snapshot_arguments)
+        saver_snapshot_arguments["project_history"] = self._project_history
+        saver_snapshot_arguments["project_history_archive"] = self._project_history_archive
+        saver_snapshot_arguments["history_parent_revision_ids"] = history_parent_revision_ids
+        saved_history = self._saver(*saver_arguments, **saver_snapshot_arguments)
         # A saver/serializer may call back into Application and activate another
         # project synchronously. Never let this save clean documents or rewrite
         # the path on that newly activated project.
@@ -532,6 +825,11 @@ class ProjectLifecycleService:
                 "Project activation changed during save; the saved snapshot was not "
                 "applied to the active project's baseline."
             )
+        if saved_history is not None:
+            if not isinstance(saved_history, ProjectHistoryArchive):
+                raise TypeError("Project saver must return ProjectHistoryArchive or None.")
+            self._project_history_archive = saved_history
+            self._project_history = saved_history.head
         if self._control_snapshot_provider is not None:
             try:
                 current_control_snapshot = self._control_snapshot_provider(
@@ -622,10 +920,12 @@ class ProjectLifecycleService:
             self._context = context
         return context
 
-    def save_project_as(self, path: str | Path) -> ProjectContext:
-        return self.save_project(path)
+    def save_project_as(self, path: str | Path, *, history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectContext:
+        self._ensure_not_disposed()
+        return self.save_project(path, history_parent_revision_ids=history_parent_revision_ids)
 
     def close_project(self) -> ProjectContext | None:
+        self._ensure_not_disposed()
         previous = self._context
         network = self._network_factory()
         return self._activate_candidate(None, None, network, None, previous_context=previous)
@@ -665,6 +965,7 @@ class ProjectLifecycleService:
         presentation_collection: ProjectPresentationCollection | None = None,
         previous_context: ProjectContext | None = None,
     ) -> ProjectContext | None:
+        self._ensure_not_disposed()
         if self._state == "ROLLBACK_FAILED":
             raise RuntimeError(
                 "Project lifecycle is in ROLLBACK_FAILED state and requires recovery before another transition."
@@ -681,6 +982,8 @@ class ProjectLifecycleService:
             raise ValueError("An empty activation cannot carry loaded project data.")
 
         old_context = self._context
+        old_project_history = self._project_history
+        old_project_history_archive = self._project_history_archive
         old_network = self._network
         old_presentation = self._presentation
         old_generation = self._activation_generation
@@ -739,6 +1042,8 @@ class ProjectLifecycleService:
 
             self._network = network
             self._context = context
+            self._project_history = loaded.project_history if loaded is not None else None
+            self._project_history_archive = loaded.project_history_archive if loaded is not None else None
             self._activation_generation = next_generation
             self._protection_saved_snapshot = candidate_protection_snapshot
             self._state = "ACTIVE" if context is not None else "NO_PROJECT"
@@ -760,6 +1065,8 @@ class ProjectLifecycleService:
 
             self._network = old_network
             self._context = old_context
+            self._project_history = old_project_history
+            self._project_history_archive = old_project_history_archive
             self._activation_generation = old_generation
             self._protection_saved_snapshot = old_protection_saved_snapshot
 

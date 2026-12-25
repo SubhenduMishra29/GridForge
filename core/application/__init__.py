@@ -123,8 +123,25 @@ from .protection_dependency import (
     build_protection_dependency_registry,
 )
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
-from .recovery import ApplicationRecoveryStatus, ApplicationRecoveryComposition
+from .recovery_artifacts import (
+    RecoveryArtifactCatalogEntry,
+    RecoveryArtifactMaintenanceResult,
+    RecoveryArtifactStore,
+)
+from .recovery import (
+    ApplicationRecoveryStatus,
+    ApplicationRecoveryComposition,
+    RecoveryArtifactInspection,
+    inspect_recovery_artifact,
+)
 from .project_presentation import ProjectPresentationCollection
+from .project_merge import (
+    ProjectMergeChange, ProjectMergeChangeKind, ProjectMergeComparison,
+    ProjectMergeConflict, ProjectMergeConflictKind, ProjectMergePreview,
+    ProjectMergeResolutionChoice, ProjectMergeResolutionDecision, ProjectMergeResolvedCandidate,
+)
+from .project_merge_history import ProjectMergeHeadPreview, ProjectMergeRevisionGraph, ProjectMergeRevisionNode
+from .project_merge_validation import ProjectMergeCandidateValidator, ValidatedProjectMergeCandidate
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .instrumentation_wiring_schedules import build_instrumentation_wiring_schedules
 from .read_models import (
@@ -194,6 +211,11 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "ProjectMergeChange", "ProjectMergeChangeKind", "ProjectMergeComparison",
+    "ProjectMergeConflict", "ProjectMergeConflictKind", "ProjectMergePreview",
+    "ProjectMergeResolutionChoice", "ProjectMergeResolutionDecision", "ProjectMergeResolvedCandidate",
+    "ProjectMergeHeadPreview", "ProjectMergeRevisionGraph", "ProjectMergeRevisionNode",
+    "ProjectMergeCandidateValidator", "ValidatedProjectMergeCandidate",
     "CTTransientModelApplicationService",
     "SimulationSessionError",
     "SimulationSessionState",
@@ -283,6 +305,11 @@ __all__ = [
     "build_protection_dependency_registry",
     "ApplicationRecoveryStatus",
     "ApplicationRecoveryComposition",
+    "RecoveryArtifactCatalogEntry",
+    "RecoveryArtifactMaintenanceResult",
+    "RecoveryArtifactStore",
+    "RecoveryArtifactInspection",
+    "inspect_recovery_artifact",
     "ProjectTransitionDecision",
     "ProjectTransitionRequired",
     "ProjectPresentationCollection",

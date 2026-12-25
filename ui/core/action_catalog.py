@@ -39,6 +39,7 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("project.open", "Open Project…", "Open an existing project.", shortcut="Ctrl+O", category="file"),
     ActionDefinition("project.save", "Save Project", "Save the active project.", shortcut="Ctrl+S", category="file"),
     ActionDefinition("project.save_as", "Save Project As…", "Save the active project to a new path.", shortcut="Ctrl+Shift+S", category="file"),
+    ActionDefinition("project.merge_preview", "Compare / Merge Revisions…", "Compare persisted revision heads in a detached three-way merge preview.", category="file"),
     ActionDefinition("project.close", "Close Project", "Close the active project.", shortcut="Ctrl+W", category="file"),
     ActionDefinition("project.clone", "Clone Project…", "Create a detached copy preserving Control component incarnation identity.", category="file"),
     ActionDefinition("project.fork", "Fork Project…", "Create an independent project with remapped Control component incarnation identities.", category="file"),
@@ -76,6 +77,7 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("help.command_palette", "Command Palette", "Search and run canonical GridForge actions.", shortcut="Ctrl+K", category="help"),
     ActionDefinition("help.getting_started", "Getting Started", "Open the guided electrical engineering workflow.", category="help"),
     ActionDefinition("help.about", "About GridForge", "About GridForge V2.", category="help"),
+    ActionDefinition("help.recovery_artifacts", "Recovery Artifact Evidence…", "Inspect and manage volatile recovery evidence without applying it.", category="help"),
 )
 
 
