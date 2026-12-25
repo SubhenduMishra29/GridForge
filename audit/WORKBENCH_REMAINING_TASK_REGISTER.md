@@ -1927,3 +1927,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete save/close/reopen and interrupted-save acceptance for merge ancestry, plus merge-specific undo/redo, archive compaction/retention and cross-process atomic compare-and-swap.
 
 **Boundary:** the core source APIs and package-history persistence are integrated in this tranche; UI and cross-package incoming-history import are not. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD scoped references and bounded expression authoring (2026-12-25; source-only)
+
+- [x] Integrate stable page/node-scoped variable resolution with instance-local → page → program → global precedence.
+- [x] Integrate the immutable typed numeric/BOOL expression AST/compiler/evaluator; identifiers resolve to stable variable IDs and unsupported syntax fails closed.
+- [x] Bound authoring/evaluation resource use: 4096 source characters, 512 tokens/evaluated AST nodes and 64 nested expression levels; validate integer values against IEC integer ranges and reject malformed AST shapes/operators.
+- [ ] Add persisted expression bindings to the FBD engineering document with schema migration and project save/load provenance.
+- [ ] Build driven-variable dependency ordering and cycle diagnostics; integrate expression evaluation through the existing canonical LogicEngine path without introducing a second engine or changing scan/interlock/RETAIN commit semantics.
+- [ ] Complete IEC type promotion/overflow semantics, function-block instance-memory/RETAIN semantics, concurrent-editor conflict behavior, save/close/reopen and 57-image rendered acceptance.
+
+**Boundary:** expression parsing/evaluation is a bounded authoring primitive only; it is not connected to FBDNode persistence or LogicEngine scan execution. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
