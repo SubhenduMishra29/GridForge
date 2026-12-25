@@ -195,6 +195,7 @@ class FBDDocumentReadModel:
     schema_version: int
     pages: tuple[FBDPageReadModel, ...]
     variables: tuple[FBDVariableReadModel, ...]
+    runtime_diagnostics: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -962,6 +963,7 @@ class ControlApplicationService:
                 )
                 for variable in document.variables
             ),
+            runtime_diagnostics=self._configuration.fbd_runtime_diagnostics,
         )
 
     def read(self) -> ControlProgramReadModel:
