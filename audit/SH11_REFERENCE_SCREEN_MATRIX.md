@@ -269,3 +269,16 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## SH11-PROTECTION-SRC-03 — measurement binding and commissioning navigation (2026-12-25)
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The explicit CT/PT/CVT-to-RelayInput editor contained binding authoring, persisted binding inventory and instrument commissioning fields in one unbounded vertical layout. On constrained workbench heights, later commissioning controls and the binding inventory could be pushed outside the visible editor.
+
+Wrapped the existing binding form, create action, persisted binding list and commissioning form/action in one accessible, widget-resizing `QScrollArea`. Project/commissioning status feedback remains fixed and visible outside the scroll viewport. The existing controls, keyboard tab order, active-project scope guards, Application read-model refresh, explicit instrument/channel/endpoint selection, ratio validation, commissioning unit conversion, polarity/revision evidence and immutable Application commands are unchanged.
+
+No CT/PT/CVT identity, commissioning eligibility, measurement basis, validation, persistence or protection execution semantics changed. CT remains A/A and PT/CVT V/V under the canonical unit policy; display conversion remains explicit. Schema-v1 legacy-unqualified evidence is not upgraded or reinterpreted by this presentation change.
+
+SH-11 acceptance remains open pending rendered comparison of the original Protection references and authorized GUI inspection.
