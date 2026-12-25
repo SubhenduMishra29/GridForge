@@ -24125,3 +24125,9 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Added diagnostics for missing configured channels, source instruments that do not resolve to a physical CT/PT/CVT, and signal-family mismatches. Unlike the incoming patch, invalid configured RelayInputs remain selectable with explicit MISSING / UNRESOLVED SOURCE / INVALID SIGNAL labels, allowing the identity line to explain the selected defect. The create action remains disabled unless channel/source/family/signal/phase identities agree.
 - Merged into the already-integrated scrollable commissioning editor and retained the schema-aware commissioning provenance/tooltips from #2015. No channel configuration, binding/commissioning eligibility, persistence or Application command semantics changed.
 - PR #2016 remains open/Draft. Source-only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+2026-12-25 — Madhuri SH-11 PR #2017 selectively reconciled: Protection function configuration navigation
+- Integrated the richer Protection function navigator into ui/protection/protection_workspace.py while preserving the earlier scrollable ANSI settings host from #2012 and the measurement/commissioning improvements from #2014–#2016.
+- Function choices identify ANSI code, configured function name and element ID. Accessible tooltip/description summaries include enabled/blocked state, exact RelayInput-to-MeasurementChannel IDs and typed setting labels/keys. A persistent context line follows selected function; Relay overview reselects the physical relay through the existing canonical Protection selection manager.
+- No configuration mutation, validation, evaluation, persistence, command routing or new selection authority added. PR #2017 remains OPEN / DRAFT. Source-only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
