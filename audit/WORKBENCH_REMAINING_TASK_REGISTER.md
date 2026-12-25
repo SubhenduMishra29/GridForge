@@ -1918,6 +1918,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 
 - [x] Add a typed Application-owned Control runtime snapshot containing only FBD RETAIN variable values, source activation generation, project identity, FBD document identity and canonical Control-configuration SHA-256 digest. Runtime engine objects, function-block internals, timers and UI state are excluded.
 - [x] Capture the retained-value map at the project-save boundary under one Application execution-lock interval covering Control configuration, signal mapping, FBD layout and runtime values; the existing lifecycle save revalidation compares the detached snapshot after file I/O and refuses to advance the saved baseline if Control runtime state changed during the write.
+- [x] Require the active ControlEngine configuration payload and activation generation to match the Control service/project snapshot before capturing retained values; stale runtime/configuration pairs fail closed.
 - [x] Persist the optional control_runtime_state project.json member and load it through typed schema validation. Missing member remains backward-compatible for existing schema-12 projects.
 - [x] Validate project identity, exact Control configuration digest, FBD document identity, RETAIN/non-constant/bound-variable membership and each variable's IEC data type before restoring.
 - [x] Restore only after the candidate Control runtime has been configured; preserve the prior in-memory retained-value map during activation rollback.
