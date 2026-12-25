@@ -2284,10 +2284,32 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **GF-MASTER-0151 — Instrumentation and temperature service callback teardown — CORRECTED, verification deferred:** bootstrap retains the exact composition-owned inventory validator, receiver validator, measurement wiring inventory provider and temperature measurement-channel provider. Application.shutdown conditionally unbinds each through owner-safe service APIs, preserving replacement bindings. Project-transition activation order is unchanged. Source fetch-back only; no tests or runtime checks. SH-12 remains PARTIAL.
 
 
-- **GF-MASTER-0152 — CT primary orientation and SLD insertion compensation — CORRECTED, acceptance deferred:** ElectricalInsertionService resolves inserted CT P1/P2 roles from ordered endpoint A/B constraints, accepts complementary CT-to-CT polarity and rejects equal-polarity leads during preflight; non-CT mappings are preserved. SLD insertion rollback attempts each independent inverse after BaseException and retains original causes in BaseExceptionGroup. Contributor regression tests were not integrated or run. Source fetch-back only; full engineer journey, recovery UI/artifact policy, undo/redo and save/reopen acceptance remain open.
+- **GF-MASTER-0152 — CT primary orientation and SLD insertion compensation — CORRECTED, acceptance deferred:** ElectricalInsertionService resolves inserted CT P1/P2 roles from ordered endpoint A/B constraints, accepts complementary CT-to-CT polarity and rejects equal-polarity leads during preflight; non-CT mappings are preserved. SLD insertion rollback attempts each independent inverse after BaseException and retains original causes in BaseExceptionGroup. Contributor regression tests were not integrated or run. Source fetch-back only; full engineer journey, operator-facing artifact discovery/inspection and retention policy, undo/redo and save/reopen acceptance remain open.
 
 
 ### SH-12 / GF-MASTER-0153 — CommandManager callback teardown (2026-12-25)
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+- **GF-MASTER-0154 — Durable recovery artifact integrity — CORRECTED, acceptance deferred:** CommandManager persists v2 recovery artifacts with canonical-JSON SHA-256 for snapshot and full envelope. Application snapshots carry project ID/path, activation generation and active SLD document identity. The exported inspector verifies v2, classifies v1 as LEGACY_UNVERIFIED and never replays volatile draft data. Existing #1696 staged replacement-shell recovery was retained, including SH-12 exact-owner teardown. Operator-facing discovery, export/discard, retention/cleanup and restart durability acceptance remain open. See `audit/SLD_RECOVERY_ARTIFACT_CONTRACT.md`.
+
+
+### GF-MASTER-0155 — Application-owned ProjectLifecycleService callback retention
+
+**Status: CORRECTED — VERIFICATION DEFERRED.** Application.attach_project_lifecycle() installed project-state activators and SLD presentation/post-network callbacks into an externally retainable ProjectLifecycleService. Those closures could retain the Application after shutdown.
+
+**Correction:** ProjectLifecycleService now maintains owner-scoped registrations for project-state, presentation and post-network activation callback chains. Application uses one stable opaque owner token for all registrations and shutdown detaches only that exact owner. Constructor/base callbacks and callbacks belonging to other owners are retained and the chains are rebuilt in their established activation/compensation order. Presentation configuration snapshots preserve the unowned base callback. Application shutdown is idempotent and post-disposal work entry points fail closed.
+
+**Regression source:** exact-owner detachment, base/other-owner preservation, callback order and compensation order, idempotent shutdown and post-disposal command rejection. Tests were authored but not run. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## SH-12 follow-up — lifecycle owner identity and recovery artifact operator store (2026-12-25)
+
+- Integrated the contributor's owner-scoped project-state, presentation, and post-network lifecycle callbacks with the Application callback-owner token and shutdown detachment.
+- Corrected presentation/post-network owner storage to compare exact object identity, avoiding dictionary equality collisions between distinct owner objects.
+- Added SHA-256-verified v2 recovery artifacts with explicit v1 legacy-unverified status, detached read-only inspection, catalog, export, confirmed discard, and dry-run-first retention pruning.
+- Recovery artifacts remain diagnostic snapshots; they are not replayed into Core and do not replace canonical project packages.
+- Added regression source files. They have not been executed; no imports, compilation, CI/workflows, startup, runtime, GUI, or numerical checks were performed.
+- SH-12 remains PARTIAL pending authorized lifecycle-owner, compensation, shutdown, artifact-management, and project-transition acceptance.
