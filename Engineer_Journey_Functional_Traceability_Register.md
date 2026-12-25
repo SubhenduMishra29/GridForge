@@ -14,10 +14,11 @@
 
 # GridForge V2 — Engineer Journey Functional Traceability Register
 
-Scope: PR #1696 — SLD Engineering Workbench only.
+Scope: Reconciled PR #1696 baseline now integrated into `main`; remaining SLD engineer journeys and separate Control, Protection, Studies, Reports and cross-workbench balance work continue from `balance/engineering-workbench-continuation-2026-12-25`.
 Baseline: Additional Implementation Specification supplied 2026-12-11 and the 58-entry ZIP package (57 visual references plus folder entry).
 Authoritative repository: `SubhenduMishra29/GridForge`.
-Working branch: `ui-rebuild/engineering-workbench-foundation`.
+Integrated baseline: PR #2021 merged to `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.  
+Balance branch: `balance/engineering-workbench-continuation-2026-12-25`.
 
 ## Status vocabulary
 
@@ -3861,3 +3862,13 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+## 2026-12-25 — PR #1696 baseline migration and balance continuation
+
+- Reconciled successor PR #2021 was merged into `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.
+- All 339 changed paths from PR #1696 were carried forward: 115 added and 224 modified; no file deletions. The newer seven-commit `main` history was retained, including SH-11/SH-12 audit records and both register histories.
+- Original PR #1696 is closed as superseded, not represented as a GitHub merge. Its exact head `1f9f1f922e08bb10728c3a147a92701a2138a0d3` is preserved at `archive/pr-1696-pre-split-2026-12-25`.
+- Balance work continues from `balance/engineering-workbench-continuation-2026-12-25`, based on the merged mainline. The remaining backlog is not declared complete; source-only work continues and runtime/GUI/test acceptance remains deferred.
+- Integration evidence: PR #2021; merge commit `e0c8456168ec28600606a7d069251be73bd42b10`; staging snapshot `d954632e31ece704f3d04cbd71d5579caef31f3b`.
+- Verification boundary: Git tree reconciliation and source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
