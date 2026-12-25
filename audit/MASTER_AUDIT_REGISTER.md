@@ -2143,3 +2143,18 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Still open:** runtime compilation/binding, definition-version migration, project archive lifecycle, expression-level visibility/resolution, strict recursive JSON validation and concurrent-edit conflict semantics.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD recursive JSON and scoped binding integrity
+
+- FBD node parameters and variable metadata are now recursively detached and frozen. Only JSON-compatible scalars, string-keyed objects and arrays are accepted; cycles, non-finite floats, non-string keys and unsupported objects are rejected.
+- Serialization recursively thaws immutable nested values to ordinary JSON objects/lists.
+- FBD variable initial values now require string representations for TIME/DATE/TOD/DT in addition to the prior BOOL/numeric/string families.
+- Variables pane supports global/program/page/local scope, explicit page/instance owner selection, and input/output port variable binding/unbinding. Binding candidates are filtered by scope and checked against the exact port data type before the Application command is submitted.
+
+**Source:** `core/control/fbd.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Still open:** expression-level variable visibility/resolution semantics, definition-version migration, project archive/save/reopen lifecycle, runtime binding and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
