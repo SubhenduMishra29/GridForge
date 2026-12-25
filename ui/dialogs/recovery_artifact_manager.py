@@ -193,8 +193,8 @@ class RecoveryArtifactManagerDialog(QDialog):
         if current_preview != self._retention_preview:
             self._retention_preview = current_preview
             self._details.setPlainText(
-                "The catalog changed since the previous preview. Review this refreshed preview before applying.\\n\\n"
-                + ("\\n".join(current_preview) if current_preview else "No artifacts are eligible.")
+                "The catalog changed since the previous preview. Review this refreshed preview before applying.\n\n"
+                + ("\n".join(current_preview) if current_preview else "No artifacts are eligible.")
             )
             self._apply_button.setEnabled(bool(current_preview))
             self._status.setText("Retention preview changed; review the updated list and confirm again.")
