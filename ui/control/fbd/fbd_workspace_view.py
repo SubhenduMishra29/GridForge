@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import Any
 from uuid import uuid4
 
@@ -17,6 +18,15 @@ from ui.core.qt import (
     QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Qt,
 )
 from .fbd_canvas import FBDCanvas
+
+
+def _plain_json(value: Any) -> Any:
+    """Convert recursively immutable Application mappings to JSON containers."""
+    if isinstance(value, Mapping):
+        return {key: _plain_json(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_plain_json(item) for item in value]
+    return value
 
 
 class FBDWorkspaceView(QWidget):
@@ -364,7 +374,7 @@ class FBDWorkspaceView(QWidget):
         self._node_instance_edit.setText(node.instance_name)
         self._node_x_edit.setText(str(node.x))
         self._node_y_edit.setText(str(node.y))
-        self._node_configuration_edit.setText(json.dumps(dict(node.parameters), sort_keys=True))
+        self._node_configuration_edit.setText(json.dumps(_plain_json(node.parameters), sort_keys=True))
         index = self._block_type.findData(node.function_block_type)
         if index >= 0:
             self._block_type.setCurrentIndex(index)
