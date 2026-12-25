@@ -2300,3 +2300,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Preserved ownerless project-state composition semantics and reverse-order rollback; presentation transaction snapshots now preserve callback ownership ledgers.
 - Application and bootstrap registration sites now identify the Application as callback owner. Teardown restores base/other-owner callbacks rather than clearing the lifecycle service indiscriminately.
 - Status: SOURCE-CORRECTED — VERIFICATION DEFERRED. Full Application callback inventory, SLD service back-reference, shutdown idempotence, and lifecycle runtime acceptance remain OPEN. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run. PR #1696 remains unmerged.
+
+
+## SH-12 follow-on — bootstrap callback and SLD owner detachment (2026-12-25)
+
+- Extended ProjectLifecycleService ownership tracking to the bootstrap-created network activation, loader, saver, project duplicator, project-state activator, and candidate validator callbacks. create_application now supplies callback_owner=application; teardown releases only exact owner-bound callback references and preserves later replacement callbacks.
+- SLDService attachment now validates before mutating ownership and rejects a second distinct Application owner. Added identity-guarded detach_application(application), which detaches the active document and clears the back-reference only for the current owner. Application.shutdown invokes this detachment.
+- Status: SOURCE-CORRECTED — VERIFICATION DEFERRED. Remaining callback inventory and shutdown idempotence remain OPEN. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run; PR #1696 remains unmerged.
