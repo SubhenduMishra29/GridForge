@@ -288,8 +288,9 @@ def create_application(
     control_service = ControlApplicationService(ControlConfiguration.empty(initial_context.project_id))
     instrumentation_wiring_service = InstrumentationWiringService()
     temperature_instrument_service = TemperatureInstrumentService(instrumentation_wiring_service)
+    measurement_wiring_inventory_provider = lambda: instrumentation_wiring_service.inventory
     measurement_channel_service.bind_instrumentation_wiring_provider(
-        lambda: instrumentation_wiring_service.inventory
+        measurement_wiring_inventory_provider
     )
 
     def validate_instrumentation_inventory(candidate_inventory: Any) -> None:
@@ -300,8 +301,9 @@ def create_application(
     instrumentation_wiring_service.bind_inventory_validator(
         validate_instrumentation_inventory
     )
+    temperature_measurement_channels_provider = lambda: measurement_channel_service.channels
     temperature_instrument_service.bind_measurement_channels_provider(
-        lambda: measurement_channel_service.channels
+        temperature_measurement_channels_provider
     )
     application: Application | None = None
     synchronism_guard: Any = None
@@ -924,6 +926,12 @@ def create_application(
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
     )
+    # Retain exact composition-owned callbacks so shutdown can unbind them
+    # without disturbing replacement owners on shared service instances.
+    application._measurement_wiring_inventory_provider = measurement_wiring_inventory_provider
+    application._temperature_measurement_channels_provider = temperature_measurement_channels_provider
+    application._instrumentation_inventory_validator = validate_instrumentation_inventory
+    application._instrumentation_receiver_validator = validate_instrumentation_receivers
     # CT model mutations use the canonical Application command journal. The
     # factory is re-applied whenever ProjectLifecycleService replaces the
     # project-bound CommandManager; it never captures a previous manager.
