@@ -2067,3 +2067,18 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD typed ports and canonical definition projection
+
+- FBD variable, port and connection types are normalized against the supported IEC 61131-3 data-type vocabulary.
+- FBD nodes retain separate input/output port snapshots plus a definition version. FBD pages now enforce source-output to target-input direction, known port identity, exact type compatibility, one driver per input, and no simultaneous wire/variable driver on an input.
+- FBD document validation enforces that variable bindings refer to ports of the matching direction and matching data type.
+- Application exposes a function-block definition read model derived from the existing Core Control component's input/output signal definitions. This reuses the canonical component implementations and does not add a second component registry or execution engine.
+- Timer aliases preserve TON/TOF/TP semantics while describing their ports.
+- Remaining: UI must obtain definition read models before creating nodes; persisted definition snapshots need version migration; page/local variable scope ownership and FBD runtime binding remain open.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`; `core/application/application.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
