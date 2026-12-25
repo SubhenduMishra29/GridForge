@@ -24162,3 +24162,33 @@ acceptance remains open.
 - Refreshed Subhendu canonical `main` at `6e57b035f3a593304cdaa8afeb2c2190fc2ff94f` and authoritative #1696 at `1f9f1f922e08bb10728c3a147a92701a2138a0d3`.
 - Canonical `main` and #1696 remain diverged: main is 7 commits ahead and 3,806 commits behind #1696. Main-only additions include SH-11 FBD Core contract foundation and SH-12 runtime ownership corrections; these are separate scopes and were not wholesale merged or cherry-picked into this Protection contribution.
 - SRC-21 reuses the Application qualification provider already present in #1696. No duplicate Application provider or validator was added.
+
+
+======================================================================
+GridForge V2 — SH-11 SRC-22 binding-specific commissioning qualification
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Implementation:
+- Added immutable MeasurementChannelBindingCommissioningReadModel with
+  exact channel ID, binding ID, status and Core diagnostics.
+- Added Application.read_measurement_channel_binding_commissioning(channel_id,
+  binding_id), requiring an active project and resolving the authoritative
+  Core MeasurementChannel through the Application-owned service.
+- Extended the existing Application commissioning provider with an optional
+  exact binding ID filter. Existing aggregate channel qualification remains
+  unchanged when the filter is omitted.
+- The selected binding is validated by the existing canonical
+  ProtectionInstrumentCommissioning.validate_binding(binding, channel)
+  against the real Core MeasurementChannel. Project activation scope checks
+  remain in force. No synthetic object or duplicate validator.
+- Protection Inspector now displays the exact selected binding's Application
+  qualification status and Core diagnostics, rather than channel-wide
+  aggregate status. Missing exact binding is NOT COMMISSIONED.
+- Schema-v1 remains LEGACY-UNQUALIFIED; no unit basis is inferred. No
+  commissioning eligibility, engineering, command, persistence or execution
+  semantics changed.
+
+Verification: static source fetch-back only. No tests, imports, compilation,
+lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual
+acceptance remains open.
