@@ -408,7 +408,7 @@ class ControlConfiguration:
                 )
             if variable_id in supplied:
                 value = supplied[variable_id]
-            elif variable.retain and variable_id in retained:
+            elif variable.retain and not variable.constant and variable_id in retained:
                 value = retained[variable_id]
             else:
                 value = variable.initial_value
