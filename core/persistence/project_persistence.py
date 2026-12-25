@@ -865,6 +865,14 @@ class ProjectPersistenceService:
                 previous_archive = ProjectHistoryArchive.from_dict(previous_archive_data) if previous_archive_data is not None else None
                 if previous_record is not None:
                     previous_record.verify_snapshot(previous_raw)
+                if previous_archive is None and previous_record is not None:
+                    if previous_record.parent_revision_ids:
+                        raise ValueError("Existing project history references unavailable ancestor snapshots.")
+                    legacy_snapshot = {key: value for key, value in previous_raw.items() if key not in {"history", "history_archive"}}
+                    previous_archive = ProjectHistoryArchive(
+                        head_revision_id=previous_record.revision_id,
+                        revisions=(ProjectHistorySnapshot(previous_record, legacy_snapshot),),
+                    )
                 if previous_archive is not None:
                     if previous_record is None or previous_archive.head != previous_record:
                         raise ValueError("Existing project history archive head is inconsistent.")
