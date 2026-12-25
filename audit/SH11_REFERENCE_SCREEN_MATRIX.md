@@ -394,3 +394,12 @@ Every workbench (Project, SLD, Control, Protection, Studies, Libraries, Reports 
 | Protection measurement binding — ui/protection/protection_measurement_binding_editor.py | Wrapped explicit CT/PT/CVT RelayInput binding, persisted inventory and commissioning form in one accessible scroll viewport; status remains fixed. | Existing project guards, explicit channel/endpoint selection, ratio validation, unit conversion, polarity/revision evidence and Application commands retained. | Verify constrained-height workflow and compare relevant Protection reference controls. |
 
 The four Madhuri PRs remain OPEN / DRAFT; changes were selectively reconciled onto the dedicated feature branch after confirming each production file matched the canonical #1696 base before the focused patch. This is source integration, not PR merge or GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH11-PROTECTION-SRC-04 — commissioning provenance visibility (Madhuri PR #2015; 2026-12-25)
+
+| Source surface | Source correction integrated | Preserved authority / boundary | Remaining acceptance |
+|---|---|---|---|
+| Persisted CT/PT/CVT measurement-binding inventory and tooltip — ui/protection/protection_measurement_binding_editor.py | Each inventory row and tooltip now expose validated commissioning provenance. Schema-v1 explicitly remains LEGACY-UNQUALIFIED without assigning a unit basis; schema-v2 shows validated primary/secondary ratings and canonical units, polarity, phase/sequence, revision and commissioning-record identity; malformed records show INVALID; absent evidence shows NOT COMMISSIONED. | Read-only projection. Uses canonical ProtectionInstrumentCommissioning.from_dict() to validate the complete record before classifying schema-v2 as commissioned. No qualification, unit inference, record mutation or command-routing change. | Compare relevant Protection reference images; verify long-row readability, tooltip access and constrained-height behavior after GUI authorization. |
+
+PR #2015 remains OPEN / DRAFT. The original patch's schema-version-only classification was strengthened during reconciliation so malformed schema-v2 fields cannot be presented as commissioned. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
