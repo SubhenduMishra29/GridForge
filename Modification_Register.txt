@@ -24203,3 +24203,6 @@ Verification boundary:
 - Earlier continuation branches created from older PR #2022 heads are superseded and must not be used.
 - PR #2022 remains open and Draft. No merge, close, reset or force-push was performed.
 - Verification: GitHub PR/commit metadata and source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+[2026-12-25] SH-11 / GF-MASTER-0148 — 57-image duplicate-alias reconciliation: corrected the reference-family index to count only the first occurrence of each exact duplicate pair (29/30, 35/36, 51/52). Canonical ordinals 29, 35 and 51 remain in their evidence-supported families (short-circuit report, Control/logic canvas, and Studies/transient results respectively); aliases 30, 36 and 52 are retained as archive traceability only and are no longer double-classified as separate library/Protection/Studies screens. The matrix now explicitly records the alias disposition. This corrects the unique-screen accounting only; it does not claim pixel-level comparison or GUI acceptance. Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
