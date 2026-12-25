@@ -24687,3 +24687,6 @@ Date: 2026-12-25 — selectively transferred from PR #1620 onto current #2022
 - Remaining: cross-package incoming-history import and guided branch-creation UI, explicit save/close/reopen acceptance, archive compaction/retention policy, cross-process filesystem CAS and merge-specific undo/redo.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+[2026-12-25] SH-11 FBD lexical resolution and typed expression authoring — selectively re-applied on a fresh branch from canonical #2022 head 437ef2b773ea8c48d3799fb2d4de31e4a73035e9, excluding stale #2062 Application/persistence changes. Added stable page/node lexical lookup and the bounded immutable typed expression compiler/evaluator; documented that it is not yet connected to FBDNode persistence or LogicEngine scan execution. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
