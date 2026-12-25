@@ -661,7 +661,19 @@ class ControlApplicationService:
         page = next((item for item in document.pages if item.page_id == page_id), None)
         if page is None:
             raise ValueError(f"Unknown FBD page '{page_id}'.")
-        updated = replace(document, pages=tuple(item for item in document.pages if item.page_id != page_id))
+        removed_node_ids = {node.node_id for node in page.nodes}
+        remaining_variables = tuple(
+            variable for variable in document.variables
+            if not (
+                (variable.scope == "page" and variable.scope_owner_id == page_id)
+                or (variable.scope == "local" and variable.scope_owner_id in removed_node_ids)
+            )
+        )
+        updated = replace(
+            document,
+            pages=tuple(item for item in document.pages if item.page_id != page_id),
+            variables=remaining_variables,
+        )
         return self._commit_fbd_edit(
             transaction, updated, message=f"FBD page '{page.name}' removed.",
             metadata={"operation": "remove_page", "page_id": page_id},
@@ -704,9 +716,16 @@ class ControlApplicationService:
                 if item.source_node_id != node_id and item.target_node_id != node_id
             ),
         )
-        updated = replace(document, pages=tuple(
-            updated_page if item.page_id == page_id else item for item in document.pages
-        ))
+        updated = replace(
+            document,
+            pages=tuple(
+                updated_page if item.page_id == page_id else item for item in document.pages
+            ),
+            variables=tuple(
+                variable for variable in document.variables
+                if not (variable.scope == "local" and variable.scope_owner_id == node_id)
+            ),
+        )
         return self._commit_fbd_edit(
             transaction, updated, message=f"FBD node '{node.instance_name}' removed.",
             metadata={"operation": "remove_node", "page_id": page_id, "node_id": node_id},
