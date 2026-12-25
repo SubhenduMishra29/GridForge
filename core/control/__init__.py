@@ -17,6 +17,8 @@ from .interlock import ControlInterlock, InterlockResult
 from .measurement_input import ControlInput
 
 
+from .fbd import FBDConnection, FBDDocument, FBDModelError, FBDNode, FBDPage, FBDVariable
+
 __all__ = [
     "ControlState",
     "ControlSignal",
@@ -37,4 +39,3 @@ __all__ = [
 
 from .configuration import ControlConfiguration, InterlockConfiguration, DynamicControlAssociation
 
-from .fbd import FBDConnection, FBDDocument, FBDModelError, FBDNode, FBDPage, FBDVariable
