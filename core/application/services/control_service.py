@@ -237,6 +237,8 @@ class ControlApplicationService:
     def __init__(self, configuration: ControlConfiguration) -> None:
         if not isinstance(configuration, ControlConfiguration):
             raise TypeError("configuration must be a ControlConfiguration.")
+        configuration.compile_fbd_runtime()
+        configuration.validate()
         self._configuration = configuration
 
     @property
@@ -266,6 +268,8 @@ class ControlApplicationService:
     def activate(self, configuration: ControlConfiguration) -> None:
         if not isinstance(configuration, ControlConfiguration):
             raise TypeError("configuration must be a ControlConfiguration.")
+        configuration.compile_fbd_runtime()
+        configuration.validate()
         self._configuration = configuration
 
     def describe_function_block(
@@ -1007,6 +1011,7 @@ class ControlApplicationService:
         connections = tuple(
             ControlConnectionReadModel(c.source_component, c.source_output, c.target_component, c.target_input)
             for c in self.program.connections()
+            if c.source_component not in fbd_runtime_ids and c.target_component not in fbd_runtime_ids
         )
         bindings = tuple(
             ControlActionBindingReadModel(
@@ -1030,7 +1035,11 @@ class ControlApplicationService:
             rungs=rungs,
             components=components,
             connections=connections,
-            dependencies=self.program.dependencies(),
+            dependencies=tuple(
+                dependency for dependency in self.program.dependencies()
+                if dependency.source_component not in fbd_runtime_ids
+                and dependency.target_component not in fbd_runtime_ids
+            ),
             action_bindings=bindings,
             interlocks=interlocks,
             dynamic_control_associations=dynamic,
