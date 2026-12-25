@@ -10,19 +10,20 @@ from __future__ import annotations
 
 from pathlib import Path
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping
 from uuid import uuid4
 
 from core.persistence.project_package import normalize_package_path
 from core.persistence.project_persistence import LoadedProject
+from core.persistence.project_history import ProjectHistoryArchive, ProjectHistoryRecord
 from core.protection.project_configuration import ProtectionProjectConfigurationSnapshot
 
 from .project import ProjectContext
 from .project_presentation import ProjectPresentationCollection
 
 ProjectLoader = Callable[[Path], LoadedProject]
-ProjectSaver = Callable[..., None]
+ProjectSaver = Callable[..., ProjectHistoryArchive | None]
 ProjectDuplicator = Callable[..., ProjectContext]
 
 
@@ -127,6 +128,8 @@ class ProjectLifecycleService:
         self._network_factory = network_factory
         self._activate_network = activate_network
         self._context = context
+        self._project_history: ProjectHistoryRecord | None = None
+        self._project_history_archive: ProjectHistoryArchive | None = None
         self._loader = loader
         self._saver = saver
         self._project_duplicator = project_duplicator
@@ -169,6 +172,22 @@ class ProjectLifecycleService:
 
     @property
     def context(self) -> ProjectContext | None: return self._context
+    @property
+    def project_history_archive(self) -> ProjectHistoryArchive | None:
+        return self._project_history_archive
+
+    def preview_merge_heads(self, baseline_revision_id: str, incoming_revision_id: str):
+        if self._state != "ACTIVE" or self._context is None:
+            raise RuntimeError("A merge preview requires an active project.")
+        archive = self._project_history_archive
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise RuntimeError("Active project has no complete persisted revision archive.")
+        from core.application.project_merge_history import ProjectMergeRevisionGraph
+        parented = {parent for item in archive.revisions for parent in item.record.parent_revision_ids}
+        tips = {item.record.revision_id for item in archive.revisions if item.record.revision_id not in parented}
+        if baseline_revision_id not in tips or incoming_revision_id not in tips:
+            raise ValueError("Merge preview requires two current branch tips, not an ancestor revision.")
+        return ProjectMergeRevisionGraph.from_archive(archive).compare_heads(baseline_revision_id, incoming_revision_id)
     @property
     def network(self) -> Any: return self._network
     @property
@@ -227,6 +246,8 @@ class ProjectLifecycleService:
         self._disposed = True
         self._state = "DISPOSED"
         self._context = None
+        self._project_history = None
+        self._project_history_archive = None
         self._network = None
         self._presentation = None
         self._protection_saved_snapshot = None
@@ -621,7 +642,7 @@ class ProjectLifecycleService:
         presentation, collection = self._presentation_for_loaded(loaded)
         return self._activate_candidate(loaded.context, loaded, loaded.network, presentation, presentation_collection=collection)
 
-    def save_project(self, path: str | Path | None = None) -> ProjectContext:
+    def save_project(self, path: str | Path | None = None, *, history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectContext:
         self._ensure_not_disposed()
         context = self._require_context()
         starting_generation = self._activation_generation
@@ -696,7 +717,10 @@ class ProjectLifecycleService:
             saver_snapshot_arguments["control_snapshot"] = control_snapshot
         if self._protection_runtime_snapshot_provider is not None:
             saver_snapshot_arguments["protection_runtime_snapshot"] = protection_runtime_snapshot
-        self._saver(*saver_arguments, **saver_snapshot_arguments)
+        saver_snapshot_arguments["project_history"] = self._project_history
+        saver_snapshot_arguments["project_history_archive"] = self._project_history_archive
+        saver_snapshot_arguments["history_parent_revision_ids"] = history_parent_revision_ids
+        saved_history = self._saver(*saver_arguments, **saver_snapshot_arguments)
         # A saver/serializer may call back into Application and activate another
         # project synchronously. Never let this save clean documents or rewrite
         # the path on that newly activated project.
@@ -710,6 +734,11 @@ class ProjectLifecycleService:
                 "Project activation changed during save; the saved snapshot was not "
                 "applied to the active project's baseline."
             )
+        if saved_history is not None:
+            if not isinstance(saved_history, ProjectHistoryArchive):
+                raise TypeError("Project saver must return ProjectHistoryArchive or None.")
+            self._project_history_archive = saved_history
+            self._project_history = saved_history.head
         if self._control_snapshot_provider is not None:
             try:
                 current_control_snapshot = self._control_snapshot_provider(
@@ -862,6 +891,8 @@ class ProjectLifecycleService:
             raise ValueError("An empty activation cannot carry loaded project data.")
 
         old_context = self._context
+        old_project_history = self._project_history
+        old_project_history_archive = self._project_history_archive
         old_network = self._network
         old_presentation = self._presentation
         old_generation = self._activation_generation
@@ -920,6 +951,8 @@ class ProjectLifecycleService:
 
             self._network = network
             self._context = context
+            self._project_history = loaded.project_history if loaded is not None else None
+            self._project_history_archive = loaded.project_history_archive if loaded is not None else None
             self._activation_generation = next_generation
             self._protection_saved_snapshot = candidate_protection_snapshot
             self._state = "ACTIVE" if context is not None else "NO_PROJECT"
@@ -941,6 +974,8 @@ class ProjectLifecycleService:
 
             self._network = old_network
             self._context = old_context
+            self._project_history = old_project_history
+            self._project_history_archive = old_project_history_archive
             self._activation_generation = old_generation
             self._protection_saved_snapshot = old_protection_saved_snapshot
 
