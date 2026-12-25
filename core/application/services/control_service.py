@@ -676,7 +676,8 @@ class ControlApplicationService:
     def _create_component(self, component_id: str, component_type: str, configuration: Mapping[str, Any]):
         normalized_type = str(component_type).strip()
         if normalized_type in {"timer", "ton_timer", "tof_timer", "tp_timer"}:
-            mode = str(configuration.get("mode", "ton")).lower()
+            default_mode = {"tof_timer": "tof", "tp_timer": "tp"}.get(normalized_type, "ton")
+            mode = str(configuration.get("mode", default_mode)).lower()
             timer_factory = {
                 "ton": LogicTONTimer,
                 "tof": LogicTOFTimer,
