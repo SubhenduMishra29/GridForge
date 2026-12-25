@@ -269,3 +269,18 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## Control family — source-level symbol presentation correction (2026-12-25)
+
+| Surface | Source finding | Correction | Boundary / remaining acceptance |
+|---|---|---|---|
+| Control/Ladder canvas symbols | `ui/items/control_items.py::ControlLogicItem.paint` rendered every component as the same generic rectangle with the raw component type and object ID as text. This obscured the distinction between ladder contacts, coils and function blocks even though dedicated item subclasses and canonical component capabilities already existed. | Replaced the generic text-box rendering with a type-specific graphical grammar: normally-open/closed contacts with conductor and blade geometry; NC diagonal; coil arcs with set/reset markers; distinct NOT outline; rounded Boolean/function blocks with compact mnemonics for AND/OR/XOR, timers, latches, interlocks and undervoltage comparison. Port markers remain tied to the existing read-model-derived port positions. Energized state uses the existing semantic `VisualState.CONNECTED` treatment when no stronger interaction state is active. | Presentation-only. No Core logic, component identity, read-model projection, port geometry, command routing or persistence changed. Source fetch-back is required. Tests and Qt/GUI acceptance have not been run. Detailed per-image comparison remains open. |
+
+### SH11-CONTROL-SRC-01 — generic Control symbol rendering
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The existing Control canvas already had dedicated presentation item subclasses for contacts, coils, gates, timers, latches and interlocks, but their shared paint implementation erased those distinctions by drawing a generic rectangle and raw type/identity text. The correction makes the item paint path honor the existing component-type distinction without creating a second symbol registry or moving engineering state into the UI.
+
+The reference pack's Control family (ordinals 1, 11, 14, 44, 49 and 57) still requires individual full-resolution comparison. This source correction does not establish parity for the entire Control editor, function-block authoring, variables panes, toolbar grouping or live interaction.
