@@ -21,3 +21,11 @@
 ## Verification boundary
 
 Focused source regression tests are authored but not executed. No imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## Application composition update — 2026-12-25
+
+`Application` now creates one `RecoveryArtifactStore` for its own `~/.gridforge/recovery` directory and passes that exact directory to `CommandManager.configure_recovery()`. The read-only `Application.recovery_artifact_store` property exposes the store to the presentation composition boundary. This avoids a second directory setting and keeps artifact persistence and operator discovery aligned.
+
+The store is lazy: constructing an Application does not create the recovery directory. Filesystem access occurs only when catalog/maintenance operations are invoked. No Qt/UI imports were added to Core/Application.
+
+Still open: connect this Application-owned property to the existing recovery-required presentation/workbench flow, then implement the operator surface and acceptance. Do not create a parallel recovery shell or auto-replay artifacts.
