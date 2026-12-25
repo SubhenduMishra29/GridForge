@@ -13,9 +13,9 @@
 
 ## Integration still required
 
-- Compose the store from the Application-owned recovery directory and expose it through the existing recovery status/workbench boundary.
-- Add recovery-required operator UI for catalog, inspection, export, discard confirmation and retention preview.
-- Define filesystem permission/failure feedback and process-restart acceptance.
+- **Source-composed:** Application constructs and exposes one `RecoveryArtifactStore` using the same `~/.gridforge/recovery` directory configured on CommandManager; the Help menu launches the operator dialog.
+- **Source-composed:** the dialog provides catalog discovery, read-only inspection, explicit export, confirmed discard, retention preview and confirmation-bound cleanup.
+- **Still required:** define filesystem permission/failure feedback and process-restart acceptance.
 - Do not mark operator discovery, maintenance, or recovery-shell acceptance complete until the UI journey and persistence behavior are verified.
 
 ## Verification boundary
