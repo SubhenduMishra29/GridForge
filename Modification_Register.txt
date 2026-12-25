@@ -24079,3 +24079,10 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - A UI-only FBD canvas would therefore create non-persistent or synthetic-rung engineering state. The correct implementation requires a first-class graph-program/diagram aggregate, Application commands/read models, schema migration, persistence and undo/redo before UI authoring. Reuse the canonical LogicEngine; do not add a second signal engine or registry.
 - Reconciled #2008/#2009 against current #1696 head `1f9f1f9`: CT endpoint orientation and independent BaseException-safe insertion compensation/`BaseExceptionGroup` are already source-present. Their added regression permutations remain test-only and are deferred until tests are authorized. No production duplicate patch was applied.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+2026-12-25 — Control FBD Core model implementation increment 1
+- Added `core/control/logic/graph.py`: `ControlGraphProgram`, `GraphNodePlacement`, `GraphComponentSnapshot`, and `GraphProgramError`. The graph program wraps the existing `LogicEngine`; it does not introduce another signal engine or ladder-rung dependency.
+- Implemented finite coordinate validation, stable component-incarnation checks, graph component add/move/remove, and a removal snapshot containing state, execution order, connections, and explicit dependencies for restoration. Exported the contracts from `core/control/logic/__init__.py`.
+- This increment is not yet persisted or Application-command integrated. `ControlConfiguration` remains ladder-only, and project save/reopen, schema migration, command history, FBD canvas and Inspector remain open. Do not describe this as completed FBD authoring.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
