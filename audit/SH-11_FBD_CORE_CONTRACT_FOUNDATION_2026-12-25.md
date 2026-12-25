@@ -42,6 +42,15 @@ Branch: `sh11/fbd-core-contracts`
 - FBD node parameters and variable metadata are recursively detached/frozen; unsupported objects, cycles, non-string mapping keys and non-finite floats are rejected. Serialization recursively thaws immutable nested structures.
 - UI changes execute through `Application.execute()`; no UI-owned engineering authority, second command registry or second undo system was introduced.
 
+## FBD runtime integration
+
+- Compiles FBD nodes into the existing `LadderProgram.engine` / canonical `LogicEngine`; no second execution engine is created. Runtime component identities are deterministic from document and node IDs.
+- Compiles page connections to LogicEngine signal edges and variable output-to-input bindings to generated signal edges, including cross-page global/program variables. The Core document rejects multiple output drivers.
+- Un-driven input variables resolve from initial values or caller-supplied values under the exported `FBD_EXTERNAL_VARIABLE_INPUTS_KEY` in `ControlExecutionContext.external_inputs`. Output-bound variable values are returned in `ControlEvaluationResult.metadata["fbd_variable_outputs"]`.
+- The compiler validates saved function-block version and exact input/output port snapshots against canonical component definitions. Stale/unavailable definitions disable the FBD runtime and expose diagnostics without preventing the authoring view from opening; Ladder execution remains available unless a physical action binding references a disabled FBD node.
+- Constant variables cannot be output-driven or externally overridden. RETAIN-bound variables fail closed until retained-value persistence is implemented. Unchanged FBD component state is preserved across in-session document edits.
+- Runtime FBD components and generated connections are excluded from Ladder persistence/read projections. The FBD document remains the persisted source; runtime state is not yet persisted across project reopen.
+
 ## Architecture boundary
 
 - FBD is a distinct authoring representation; it does not reuse Ladder rung membership.
@@ -56,9 +65,10 @@ Branch: `sh11/fbd-core-contracts`
 1. Add expression-level variable visibility/resolution rules.
 2. Add explicit schema/definition migration for future persisted FBD document and function-block definition versions; current stale snapshots are detected and require explicit refresh.
 3. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents.
-4. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority; do not introduce a second runtime.
-5. Add revision/conflict semantics for concurrent editor sessions.
-6. Perform tests and runtime/GUI acceptance only when explicitly authorized.
+4. Complete RETAIN semantics, runtime-state persistence and archive/save/reopen provenance for FBD.
+5. Complete expression-level variable resolution and future schema/definition migration.
+6. Add revision/conflict semantics for concurrent editor sessions.
+7. Perform tests and runtime/GUI acceptance only when explicitly authorized.
 
 ## Verification boundary
 
