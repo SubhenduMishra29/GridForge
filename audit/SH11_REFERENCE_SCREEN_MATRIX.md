@@ -435,6 +435,6 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 
 - FBD document schema v2 stores expression bindings by stable expression ID, target variable ID, page/node context and source text. Deserialization recompiles and type-checks each expression using the bounded compiler and stable lexical variable resolution.
 - Schema-v1 documents are migrated in memory to schema v2 with no expression bindings.
-- Project packages persist the document in a separate `control_fbd_document` member, carrying project identity separately from UI layout. Existing documents are preserved during saves from legacy callers that omit the new aggregate.
+- Project persistence already carries the FBD document inside `ControlConfiguration.fbd_document` through the canonical Control `to_dict/from_dict` path. No duplicate project-root key is introduced.
 - Application lifecycle wiring, undo/redo, dependency scheduling/cycle diagnostics, LogicEngine scan execution and rendered acceptance remain open.
 - Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
