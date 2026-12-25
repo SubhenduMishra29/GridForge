@@ -24052,3 +24052,10 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+2026-12-25 — Common workbench preference lifecycle correction
+- Updated `ui/workspace/workspace_preference_store.py` to recognize the already-defined canonical `libraries` workspace.
+- Added the Library editor's existing `body` splitter to the validated splitter contract and allowed its preference identity through the common store.
+- This closes a concrete cross-workspace preference persistence mismatch without introducing another workspace registry or changing preference schema version 1.
+- Branch: `work/common-workbench-preferences-20261225`; commit: `067d57314c43425222a012f998782449dc33bf10`.
+- Verification boundary: source update only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. No PR merged and no issue closed.
