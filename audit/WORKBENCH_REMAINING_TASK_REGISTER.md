@@ -1937,3 +1937,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete physical multi-hop route commissioning, cross-canvas trace/highlight, CT/PT/CVT journeys, schedules/export and save/close/reopen acceptance.
 
 **Boundary:** only source authoring controls were transferred in this slice. Existing #2022 Inspector/lifecycle/route controls were retained. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
+
+- [x] Add a dedicated CT physical secondary circuit editor for S1/S2 carrier routes, declared state, shorting-link identity and optional test-disconnect terminal mapping.
+- [x] Bind the editor to the existing Application inventory and stable CT identity; integrate Properties selection, event teardown and accessibility descriptions.
+- [ ] Complete CT route/accessory commissioning, save/close/reopen, CT schedule export and engineer-journey acceptance.
