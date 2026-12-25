@@ -55,6 +55,7 @@ from ui.main_window import MainWindow
 from ui.panels.panel_presentation_bridge import PanelPresentationBridge
 from ui.panels.messages_panel import MessagesPanelWidget
 from ui.plugins.plugin_context import PluginContext
+from ui.dialogs.recovery_artifact_manager import RecoveryArtifactManagerDialog
 from ui.styling.style_manager import StyleManager
 from ui.plugins.plugin_manager import PluginManager
 from ui.projection.element_list_projection import ElementListProjection
@@ -1824,6 +1825,18 @@ def _build_application_impl(
         """Rotate only a complete, preflighted active SLD selection."""
         return bool(canvas_composition.view.apply_selection_rotation(rotation_degrees))
 
+    def _open_recovery_artifacts() -> None:
+        """Open the operator catalog; never apply or replay a recovery artifact."""
+        dialog = resources.get("recovery_artifact_dialog")
+        if not isinstance(dialog, RecoveryArtifactManagerDialog):
+            dialog = RecoveryArtifactManagerDialog(
+                gridforge_application.recovery_artifact_store,
+                parent=window,
+            )
+            resources["recovery_artifact_dialog"] = dialog
+        dialog.refresh()
+        dialog.exec()
+
     action_router.register_many({
         "project.new": _new_project,
         "project.open": _open_project,
@@ -1865,6 +1878,7 @@ def _build_application_impl(
         "control.panel": lambda: _activate_workspace(CONTROL_WORKSPACE_ID, "control"),
         "help.command_palette": _open_command_palette,
         "help.getting_started": lambda: GettingStartedDialog(action_router, parent=window).exec(),
+        "help.recovery_artifacts": _open_recovery_artifacts,
         "help.about": lambda: QMessageBox.information(window, "About GridForge", "GridForge V2 — power-system engineering platform."),
     })
 
@@ -2557,7 +2571,7 @@ def _build_application_impl(
     )
     workspace_surface_host.refresh_sld_document_tabs()
     sld_canvas_snapshot = sld_canvas_projection.project(sld_document.model)
-    context = PluginContext(main_window=window, parent=window, application=gridforge_application, root_widget=root_widget, controller=controller, action_router=action_router, equipment_registry=equipment_registry, symbol_registry=presentation_bootstrap.symbol_registry, sld_document=sld_document, sld_canvas_projection=sld_canvas_projection, sld_canvas_render_system=sld_canvas_render_system, tool_manager=tool_manager, services={"motor_dynamics_composition": getattr(gridforge_application, "motor_dynamics_composition", None)}, metadata={"sld_canvas_snapshot": sld_canvas_snapshot, "engineering_context_store": engineering_context, "project_id": project_context.project_id, "project_workspace_adapter": project_workspace_adapter, "panel_presentation_bridge": panel_presentation_bridge, "workspace_controller": workspace_controller, "selection_manager": canvas_composition.selection_manager, "graphics_view": canvas_composition.view})
+    context = PluginContext(main_window=window, parent=window, application=gridforge_application, root_widget=root_widget, controller=controller, action_router=action_router, equipment_registry=equipment_registry, symbol_registry=presentation_bootstrap.symbol_registry, sld_document=sld_document, sld_canvas_projection=sld_canvas_projection, sld_canvas_render_system=sld_canvas_render_system, tool_manager=tool_manager, services={"motor_dynamics_composition": getattr(gridforge_application, "motor_dynamics_composition", None), "recovery_artifact_store": gridforge_application.recovery_artifact_store}, metadata={"sld_canvas_snapshot": sld_canvas_snapshot, "engineering_context_store": engineering_context, "project_id": project_context.project_id, "project_workspace_adapter": project_workspace_adapter, "panel_presentation_bridge": panel_presentation_bridge, "workspace_controller": workspace_controller, "selection_manager": canvas_composition.selection_manager, "graphics_view": canvas_composition.view})
     contexts = {plugin_id: context for plugin_id in plugin_manager.plugin_ids}; plugin_manager.set_contexts(contexts); plugin_manager.initialize_all()
     # Menu and toolbar enabled states are projections of the canonical action
     # router. Refresh them whenever selection, workspace, project, or tool
