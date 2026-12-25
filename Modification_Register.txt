@@ -15917,3 +15917,45 @@ Verification boundary:
   dependency cases, repeated compensation failures, retry/unload, shutdown
   ordering, and state/event snapshots. Issues #1587 and #1588 remain open.
 ======================================================================
+
+======================================================================
+GridForge V2 — SH-12 runtime ownership and callback-retention correction
+Date: 2026-12-25
+Branch: main
+
+Corrections:
+- Exposed CommandManager recovery snapshot callback and recovery directory
+  as read-only composition metadata so runtime handoff can preserve exact
+  callback ownership.
+- During successful project runtime replacement, the superseded
+  CommandManager is made inert: its handler registry, Application-bound
+  pre-commit hook, history-scope provider and recovery snapshot provider are
+  released.
+- The previous manager's complete handler/callback composition is restored
+  if a later lifecycle activation stage rolls back.
+- A rejected candidate manager is stripped of its handler registry and
+  Application-bound callbacks before the previous manager is restored.
+- Added a supplementary SH-12 audit record and master-audit disposition.
+
+Files:
+- core/application/command_manager.py
+- core/application/bootstrap.py
+- audit/SH-12_RUNTIME_OWNERSHIP_AUDIT_2026-12-25.md
+- audit/MASTER_AUDIT_REGISTER.md
+- Modification_Register.txt
+
+Implementation commits:
+- 6c91c0cd4a527096994037e39bdb0f66d968b850
+- f649e425e331d976bd6f759e57c56215d3cabb52
+- bac257083818c3eab5783268be03505b680b72a8
+- 007d66902c14753ae1dca9d115bcd30cbd057470
+- 87e759f10e2f0aff923a9f71b3e224a06118d999
+
+Verification boundary:
+- Source fetch-back and static inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+- ProjectLifecycleService/Application disposal ownership remains open;
+  SH-12 is not declared closed.
+======================================================================
+
