@@ -551,7 +551,7 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 | 8 | SLD with toolbars and symbol rails | PRESENT — core workflow | SLDEditor header, ToolShelf and canvas are present; detailed icon/ribbon parity remains open. |
 | 9 | Electrical installation schedules/design graph | N/A — specialist design | No direct GridForge scope equivalence inferred. |
 | 10 | Project Merge & Sync Wizard | MISSING — dedicated workflow | Project lifecycle and import-related surfaces do not establish element-by-element Add/Modify/Delete merge reconciliation UI. |
-| 11 | Function-block Logic Designer | PARTIAL — major gap | Control source implements Ladder; no dedicated graphical FBD editor with connected function-block canvas was located. |
+| 11 | Function-block Logic Designer | PARTIAL — canonical contribution in progress | Root PR #2019 adds a separate FBD document/editor and typed connections; integration against #1696 and direct-manipulation visual acceptance remain open. |
 | 12 | Motor protection evaluation and curve | PARTIAL | Protection settings and TCC exist; motor-specific evaluation matrix and full reference plot composition are not established. |
 | 13 | SLD with measurements and command ribbon | PARTIAL | SLD annotations and editor header exist; vendor-style ribbon and exact measurement-callout behavior require comparison. |
 | 14 | PLC variables, code and block editor | PARTIAL — major gap | Control Inspector/palette and Ladder are present; PLC variables table and textual code/function-block editor are not established. |
@@ -584,20 +584,20 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 | 41 | Network SLD with Protection evaluation | PARTIAL | SLD and Protection result panels exist; same-screen evaluation table is not established. |
 | 42 | Feeder relay coordination assistant | PARTIAL | Coordination grading, CTI/timing evidence and TCC exist; vendor-specific assistant workflow remains unverified. |
 | 43 | Multi-device TCC coordination plot | PARTIAL | TCC panel renders eligible 51/51N curves; generic multi-device curve comparison is not established as equivalent. |
-| 44 | PLC function-block diagram | PARTIAL — major gap | Ladder workspace exists; dedicated FBD authoring canvas and block wiring are not established. |
+| 44 | PLC function-block diagram | PARTIAL — canonical contribution in progress | Root PR #2019 adds FBD canvas and typed wiring authoring; #1696 reconciliation and rendered acceptance remain open. |
 | 45 | Transient time-step variable selector and speed trace | PARTIAL | Transient signal selector, time-series chart and playback exist; reference-specific variable table/trace composition remains unverified. |
 | 46 | Equipment SLD with property grid | PRESENT — core workflow | SLD canvas and PropertiesPanel are present; exact visual hierarchy and field coverage need GUI comparison. |
 | 47 | TCC with feeder one-line and relay curves | PARTIAL | TCC and SLD capabilities exist; exact integrated curve/one-line view remains unverified. |
 | 48 | Feeder SLD, TCC and sequence-of-operation report | PARTIAL | SLD, Protection coordination and report documents exist; a combined sequence-of-operation page matching the reference is not established. |
-| 49 | PLC FBD canvas with block catalogue and I/O | PARTIAL — major gap | Control palette/Ladder exist; dedicated FBD block catalogue, connected block canvas and I/O endpoint authoring are not established. |
+| 49 | PLC FBD canvas with block catalogue and I/O | PARTIAL — canonical contribution in progress | Root PR #2019 adds function-block types, port definitions and typed connections; direct canvas manipulation and #1696 integration remain open. |
 | 50 | Electrical control/wiring schematic CAD | N/A — specialist CAD | Not direct evidence of GridForge Ladder or Protection TCC parity. |
 | 51 | Short-circuit device-duty network diagram | PARTIAL | Short-Circuit Study and contribution/equipment result tables exist; exact device-duty diagram and annotations are not established. |
 | 52 | Duplicate of ordinal 51 | DUPLICATE | Same image payload as 51; no additional unique feature coverage. |
 | 53 | Compact SLD and equipment properties | PRESENT — functional surface | SLD and Properties Inspector exist; compact/responsive behavior and exact density remain unverified. |
-| 54 | PLC/automation FBD logic | PARTIAL — major gap | Control Ladder authoring exists; full function-block/automation diagram editor is not established. |
+| 54 | PLC/automation FBD logic | PARTIAL — canonical contribution in progress | Root PR #2019 supplies a separate FBD authoring surface; visual parity and workbench integration are pending. |
 | 55 | Compact SLD and equipment properties | PRESENT — functional surface | SLD and Properties Inspector exist; responsive/compact visual acceptance remains open. |
 | 56 | IEC 909 Short Circuit Report | PARTIAL — report content | Study result export and immutable Studies report documents exist; an IEC 909 formatted report template/page layout is not established. |
-| 57 | Automation FBD with grouped fault logic and HMI navigation | PARTIAL — major gap | Control Ladder, project Explorer and diagnostics exist; grouped automation/FBD authoring and HMI/project navigation equivalent is not established. |
+| 57 | Automation FBD with grouped fault logic and HMI navigation | PARTIAL — canonical contribution in progress | Root PR #2019 adds FBD pages/nodes/typed wiring; grouped automation logic and HMI navigation are still not established. |
 
 ### Cross-family source findings
 
