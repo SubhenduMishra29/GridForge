@@ -2285,3 +2285,9 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 
 
 - **GF-MASTER-0152 — CT primary orientation and SLD insertion compensation — CORRECTED, acceptance deferred:** ElectricalInsertionService resolves inserted CT P1/P2 roles from ordered endpoint A/B constraints, accepts complementary CT-to-CT polarity and rejects equal-polarity leads during preflight; non-CT mappings are preserved. SLD insertion rollback attempts each independent inverse after BaseException and retains original causes in BaseExceptionGroup. Contributor regression tests were not integrated or run. Source fetch-back only; full engineer journey, recovery UI/artifact policy, undo/redo and save/reopen acceptance remain open.
+
+
+### SH-12 / GF-MASTER-0153 — CommandManager callback teardown (2026-12-25)
+- Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
+- CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
+- Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
