@@ -1847,3 +1847,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - ControlEvaluationResult preserves the legacy Ladder `logic_result` and adds `graph_logic_results` keyed by graph program ID.
 - Added same-engine LogicEngine checkpoints so a failure/cancellation in any Ladder/FBD engine restores every program's states, signal snapshots, enabled flags and evaluation clock; reset is coordinated similarly. Program engines must be distinct instances.
 - **Still open:** FBD graph canvas and Inspector editing, UI for FBD output-to-action binding, end-to-end worker/readback lifecycle acceptance, cross-workspace navigation/diagnostics, save/reopen and GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-25 — Madhuri SH-11 PR #2018: Protection function-to-binding navigation integrated
+- Added accessible navigation from the selected Protection function to the existing Measurement Bindings Inspector. Exact canonical element identity is passed; the destination refreshes its Application read model, selects the matching eligible function and opens the existing tab. Missing eligible CT/PT/CVT input is reported explicitly. Callback is detached during Inspector disposal.
+- Corrected function eligibility projection: CT/current pairs are accepted for CTs; PT/CVT/voltage pairs are accepted for PT/CVTs. A resolved physical CT/PT/CVT instrument is required. This removes the earlier voltage-only selector gap.
+- Added read-only commissioning evidence detail for the selected persisted binding. Full schema-v2 records are validated with canonical ProtectionInstrumentCommissioning.from_dict() before COMMISSIONED display; malformed data remains INVALID; schema-v1 remains LEGACY-UNQUALIFIED with no inferred units.
+- Preserved prior scroll, provenance, RelayInput identity diagnostics and function navigation context from #2014–#2017. No binding/commissioning mutation or protection decision eligibility changed. PR #2018 remains OPEN / DRAFT. Visual/reference, keyboard/screen-reader and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
