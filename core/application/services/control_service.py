@@ -53,6 +53,25 @@ class ControlComponentReadModel:
 
 
 @dataclass(frozen=True, slots=True)
+class ControlFunctionBlockPortReadModel:
+    name: str
+    direction: str
+    data_type: str
+    required: bool
+    role: str
+    unit: str
+    description: str
+
+
+@dataclass(frozen=True, slots=True)
+class ControlFunctionBlockDefinitionReadModel:
+    function_block_type: str
+    definition_version: str
+    inputs: tuple[ControlFunctionBlockPortReadModel, ...]
+    outputs: tuple[ControlFunctionBlockPortReadModel, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class ControlConnectionReadModel:
     source_component: str
     source_output: str
@@ -180,6 +199,54 @@ class ControlApplicationService:
         if not isinstance(configuration, ControlConfiguration):
             raise TypeError("configuration must be a ControlConfiguration.")
         self._configuration = configuration
+
+    def describe_function_block(
+        self, component_type: str, configuration: Mapping[str, Any] | None = None
+    ) -> ControlFunctionBlockDefinitionReadModel:
+        """Project canonical component signal contracts for FBD authoring.
+
+        Port definitions come from the existing Core Control component
+        implementations; this does not maintain a parallel symbol/type
+        registry or create a second execution engine.
+        """
+        normalized_type = str(component_type).strip()
+        if not normalized_type:
+            raise ValueError("component_type must be non-empty.")
+        component = self._create_component(
+            "__fbd_definition__", normalized_type, dict(configuration or {})
+        )
+
+        def ports(items, direction: str):
+            result = []
+            for signal in items:
+                value_type = signal.value_type
+                data_type = {
+                    bool: "BOOL",
+                    int: "DINT",
+                    float: "REAL",
+                }.get(value_type)
+                if data_type is None:
+                    raise ValueError(
+                        f"Unsupported Control signal value type for "
+                        f"{normalized_type}.{signal.name}: {value_type!r}."
+                    )
+                result.append(ControlFunctionBlockPortReadModel(
+                    name=signal.name,
+                    direction=direction,
+                    data_type=data_type,
+                    required=bool(signal.required),
+                    role=signal.role.value,
+                    unit=str(signal.unit or ""),
+                    description=str(signal.description or ""),
+                ))
+            return tuple(result)
+
+        return ControlFunctionBlockDefinitionReadModel(
+            function_block_type=normalized_type,
+            definition_version=str(getattr(component, "version", "1")),
+            inputs=ports(component.input_definition(), "input"),
+            outputs=ports(component.output_definition(), "output"),
+        )
 
     def add_component(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         component_id = str(payload["component_id"]).strip()
@@ -644,5 +711,7 @@ class ControlApplicationService:
 __all__ = [
     "ControlComponentReadModel", "ControlConnectionReadModel", "LadderRungReadModel",
     "ControlActionBindingReadModel", "ControlInterlockReadModel",
-    "DynamicControlAssociationReadModel", "ControlProgramReadModel", "ControlApplicationService",
+    "DynamicControlAssociationReadModel", "ControlFunctionBlockPortReadModel",
+    "ControlFunctionBlockDefinitionReadModel", "ControlProgramReadModel",
+    "ControlApplicationService",
 ]
