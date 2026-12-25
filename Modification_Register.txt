@@ -24670,3 +24670,19 @@ Date: 2026-12-25 — transferred from Madhuri PR #1694
 - Remaining: typed current/base conversion into network injection, same-stage DAE/network coupling and convergence criteria, independent generator/motor/load production dispatch, mixed reference cases and acceptance.
 - Source transfer only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Project revision DAG and detached three-way merge foundation (Issue #835)
+Date: 2026-12-25 — selectively transferred from PR #1620 onto current #2022
+
+- Added immutable canonical project-history records, content-addressed snapshots, SHA-256 integrity verification, explicit parent revision IDs and a self-contained revision DAG in project.json. The package manifest remains package/schema/version metadata only.
+- Project load validates history identity/digest and complete ancestry; legacy schema-12 packages without history remain loadable. First subsequent save creates a root history archive.
+- Project save appends immutable revisions and uses an optimistic history-token/archive comparison to reject stale external package writes. A validated in-memory two-parent merge descendant can be persisted only when the on-disk archive is an exact ancestor/subset; divergent external updates are rejected.
+- Project clone/fork strips source history metadata so a new project identity cannot inherit another project's revision DAG.
+- Added detached three-way canonical snapshot comparison, identity-aware collections for Core equipment/connectivity and SLD documents/nodes/connections/annotations/layers, explicit BASELINE/INCOMING conflict choices and a unique-common-ancestor DAG resolver. Numeric blending and positional merging of unknown arrays remain unsupported.
+- Added detached candidate validation through canonical persistence checks, Core Network reconstruction/validation and typed configuration reconstruction.
+- Added lifecycle APIs for persisted branch-tip preview and two-parent merge activation with active-head, merge-base, payload and project/schema provenance revalidation. Application guards merge preview/activation against active studies, asynchronous commits, concurrent saves and unsaved live project/workspace changes; activation uses the existing transactional lifecycle and clears incompatible command history.
+- A successful in-memory merge is marked dirty and requires normal project save to make the two-parent revision durable.
+- Remaining: import/attach an incoming branch archive from another package, UI selector/conflict sandbox and side-by-side SLD comparison, explicit save/close/reopen acceptance, archive compaction/retention policy, cross-process filesystem CAS and merge-specific undo/redo.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
