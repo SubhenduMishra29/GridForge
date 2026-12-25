@@ -164,7 +164,7 @@ class ControlEngine:
                 variable.data_type, variable.scope, variable.scope_owner_id
             )
             for variable in document.variables
-            if variable.retain and variable.variable_id in bound_ids
+            if variable.retain and not variable.constant and variable.variable_id in bound_ids
         }
         return document.document_id, contracts
 
@@ -301,7 +301,7 @@ class ControlEngine:
         retained_variables = {
             item.variable_id: item
             for item in (self._configuration.fbd_document.variables if self._configuration.fbd_document is not None else ())
-            if item.retain
+            if item.retain and not item.constant
         }
         next_retained_values = {
             variable_id: value
