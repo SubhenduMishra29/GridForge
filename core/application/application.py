@@ -4598,7 +4598,7 @@ class Application:
 
             return rollback
 
-        service.compose_project_state_activator(activate_configuration_reviews)
+        service.compose_project_state_activator(activate_configuration_reviews, owner=self)
 
         if self._measurement_lifecycle_service is not service and self._measurement_channel_service is not None:
             measurement_service = self._measurement_channel_service
@@ -4607,25 +4607,28 @@ class Application:
                     definitions = loaded.measurement_definitions if context is not None and loaded is not None else ()
                     return measurement_service.activate(context, network, definitions, generation)
 
-                service.compose_project_state_activator(activate_measurement_channels)
+                service.compose_project_state_activator(activate_measurement_channels, owner=self)
             measurement_service.bind_sample_published_handler(
                 self._on_measurement_sample_published
             )
             self._measurement_lifecycle_service = service
         if self._sld_service is not None:
             service.configure_presentation_activator(
-                lambda context, presentation: self._bind_sld_transactionally(self._sld_service, presentation, context)
+                lambda context, presentation: self._bind_sld_transactionally(self._sld_service, presentation, context),
+                owner=self,
             )
             service.configure_post_network_activator(
                 lambda context, loaded, network, generation: self._reconcile_sld_after_network_activation(network),
                 mode=self.POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT,
+                owner=self,
             )
 
     def configure_project_presentation(self, *, presentation: Any, serializer: Any, deserializer: Any) -> None:
         self.project_lifecycle.configure_presentation(presentation=presentation, serializer=serializer, deserializer=deserializer)
         if self._sld_service is not None:
             self.project_lifecycle.configure_presentation_activator(
-                lambda context, value: self._bind_sld_transactionally(self._sld_service, value, context)
+                lambda context, value: self._bind_sld_transactionally(self._sld_service, value, context),
+                owner=self,
             )
 
     def configure_project_presentation_contract(self, *, factory: Any, serializer: Any, deserializer: Any) -> None:
@@ -4634,7 +4637,7 @@ class Application:
     def configure_presentation_activator(self, activator: Any) -> None:
         if not callable(activator): raise TypeError("activator must be callable.")
         if self._sld_service is None:
-            self.project_lifecycle.configure_presentation_activator(activator)
+            self.project_lifecycle.configure_presentation_activator(activator, owner=self)
             return
         sld_service = self._sld_service
 
@@ -4655,7 +4658,7 @@ class Application:
 
             return rollback
 
-        self.project_lifecycle.configure_presentation_activator(composite)
+        self.project_lifecycle.configure_presentation_activator(composite, owner=self)
 
     @property
     def sld_activation_diagnostics(self) -> tuple[dict[str, Any], ...]:
@@ -4704,11 +4707,13 @@ class Application:
         self._command_manager.set_pre_commit_hook(self._coordinate_pre_commit)
         if self._project_lifecycle is not None:
             self._project_lifecycle.configure_presentation_activator(
-                lambda context, value: self._bind_sld_transactionally(service, value, context)
+                lambda context, value: self._bind_sld_transactionally(service, value, context),
+                owner=self,
             )
             self._project_lifecycle.configure_post_network_activator(
                 lambda context, loaded, network, generation: self._reconcile_sld_after_network_activation(network),
                 mode=self.POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT,
+                owner=self,
             )
         self._register_sld_handlers(service)
         presentation = self.presentation if self._project_lifecycle is not None else None
@@ -5596,6 +5601,9 @@ class Application:
         self._control_scheduler_cancel.set()
         self._control_manual_cancel.set()
         try:
+            lifecycle = self._project_lifecycle
+            if lifecycle is not None:
+                lifecycle.detach_callbacks(self)
             # CommandManager may be externally supplied or reused. Release only
             # the callbacks still owned by this Application; a replacement
             # composition installed later must remain untouched.
