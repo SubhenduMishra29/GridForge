@@ -16034,3 +16034,38 @@ Verification boundary:
   FBD UI and runtime binding remain open.
 - SH-11 remains PARTIAL; no closeout is claimed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD Application command boundary
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added canonical control.set_fbd_document command and SetFBDDocument contract.
+- Routed the command through ControlCommandHandlers, which are already
+  registered in the single Application CommandManager registry by bootstrap.
+- Added ControlApplicationService.set_fbd_document with Core contract
+  deserialization, active-program identity validation, aggregate validation,
+  atomic replacement and transaction-recorded undo.
+- FBD document changes therefore use the existing CommandManager history
+  boundary rather than a parallel FBD mutation/undo system.
+- Existing ControlProgramChanged semantic event publication handles this
+  control.* command through the canonical ApplicationEventBus.
+
+Files:
+- core/application/commands/control_commands.py
+- core/application/control_command_handlers.py
+- core/application/services/control_service.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+- The command replaces the FBD aggregate atomically; dedicated fine-grained
+  command ergonomics, field-level conflict handling and runtime/editor
+  integration remain open.
+======================================================================
