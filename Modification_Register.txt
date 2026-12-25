@@ -24046,3 +24046,9 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 
 
 [2026-12-25] SLD-14/15 — integrated the CT primary orientation matrix from Madhuri PR #2009 into core/application/services/electrical_insertion_service.py. The resolver preserves selected endpoint A/B order, maps each stacked CT connection to the opposite P1/P2 role, accepts complementary CT-to-CT polarity and rejects equal-polarity pairs before Core mutation; ordinary non-CT mappings remain unchanged. Added audit/SLD_CT_PRIMARY_ORIENTATION_MATRIX.md. Hardened core/application/services/sld_service.py insertion compensation to continue independent cleanup after BaseException and retain original causes in BaseExceptionGroup. Regression tests in the contributor PR were not integrated or run under the tests-later/source-only restriction. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SLD-14/15 source implementation only; engineering acceptance remains deferred.
+
+
+### SH-12 / GF-MASTER-0153 — CommandManager callback teardown (2026-12-25)
+- Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
+- CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
+- Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
