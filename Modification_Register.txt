@@ -24210,3 +24210,10 @@ Verification boundary:
 
 [2026-12-24 — REP-03A automatic Control/Protection report publication]
 - Connected successful Application.execute_control_cycle completion to the existing Application Control report builder and session catalog. Connected successful active-project Application.evaluate_protection_cycle completion to the existing Protection report builder, which captures exact-cycle audit evidence and integrity status. Report capture failures are emitted as explicit discipline events and do not suppress/rollback Control or Protection execution outcomes. Publication remains Application-owned; the catalog remains session-scoped. Static source review/fetch-back only; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+[2026-12-24 — REP-03C deterministic package lineage and Reports catalog refinement]
+- Engineering report package schema v2 emits a deterministic lineage manifest with per-source-document SHA-256 digests, exact Study execution identities and exact archived Study record IDs, saved_at timestamps, archive integrity status and evidence-eligibility decisions.
+- Study report source_identity includes the exact execution record UUID for both live and archived results; live reports explicitly retain execution_record_id so source navigation is unambiguous across repeated runs of the same Study Case.
+- Reports catalog adds discipline/source filters and free-text search, plus Open Study Source navigation to the exact live or archived execution through the existing Execution Catalog and archive read path.
+- No second archive or package persistence authority was introduced: project report documents remain owned by ProjectPersistenceService and Study execution history remains owned by StudyResultArchive. Package lineage is a reproducible export manifest referencing those authorities.
+- Static source and register review only; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.

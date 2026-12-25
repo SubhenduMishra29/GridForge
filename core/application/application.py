@@ -936,6 +936,7 @@ class Application:
                     record=record,
                     source=normalized_source,
                     export_payload=payload,
+                    execution_record_id=record_id,
                 )
             )
 
@@ -1040,10 +1041,57 @@ class Application:
             self._engineering_report_documents[identity] = document
             return document
 
+    def snapshot_engineering_report_catalog(self) -> tuple[EngineeringReportDocument, ...]:
+        """Capture the complete immutable report catalog for lifecycle compensation."""
+        with self._execution_lock:
+            return tuple(self._engineering_report_documents.values())
+
+    def restore_project_engineering_reports(
+        self, project_id: str, documents: tuple[EngineeringReportDocument, ...] = ()
+    ) -> None:
+        """Replace one project's persisted report snapshots without rebinding provenance."""
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if not isinstance(documents, (tuple, list)):
+            raise TypeError("documents must be a sequence of EngineeringReportDocument values.")
+        if any(not isinstance(item, EngineeringReportDocument) for item in documents):
+            raise TypeError("documents contains an invalid EngineeringReportDocument.")
+        if any(item.project_id != project_id for item in documents):
+            raise ValueError("Every restored report must belong to the requested project.")
+        identities = [item.to_json() for item in documents]
+        if len(identities) != len(set(identities)):
+            raise ValueError("Restored report catalog contains duplicate report identities.")
+        with self._execution_lock:
+            self._engineering_report_documents = {
+                identity: item
+                for identity, item in self._engineering_report_documents.items()
+                if item.project_id != project_id
+            }
+            self._engineering_report_documents.update(
+                (item.to_json(), item) for item in documents
+            )
+
+    def restore_engineering_report_catalog(
+        self, documents: tuple[EngineeringReportDocument, ...]
+    ) -> None:
+        """Restore an exact catalog snapshot after a failed project transition."""
+        if not isinstance(documents, (tuple, list)):
+            raise TypeError("documents must be a sequence of EngineeringReportDocument values.")
+        if any(not isinstance(item, EngineeringReportDocument) for item in documents):
+            raise TypeError("documents contains an invalid EngineeringReportDocument.")
+        identities = [item.to_json() for item in documents]
+        if len(identities) != len(set(identities)):
+            raise ValueError("Report catalog snapshot contains duplicate identities.")
+        with self._execution_lock:
+            self._engineering_report_documents = dict(zip(identities, documents))
     def read_engineering_report_catalog(
         self, *, include_stale: bool = False
     ) -> tuple[EngineeringReportDocument, ...]:
-        """Return immutable session report snapshots, optionally including prior activations."""
+        """Return active-project reports, including historical activation snapshots.
+
+        ``include_stale`` additionally exposes reports retained for other projects
+        in this Application session.
+        """
         if not isinstance(include_stale, bool):
             raise TypeError("include_stale must be a boolean.")
         with self._execution_lock:
@@ -1063,7 +1111,6 @@ class Application:
                 selected = tuple(
                     item for item in documents
                     if item.project_id == context.project_id
-                    and item.activation_generation == lifecycle.activation_generation
                 )
             return tuple(sorted(
                 selected,
