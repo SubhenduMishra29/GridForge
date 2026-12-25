@@ -24213,3 +24213,6 @@ Verification boundary:
 
 
 [2026-12-25] GF-MASTER-0156 — Recovery retention preview/deletion mismatch: RecoveryArtifactStore.prune now accepts the exact operator-reviewed expected_paths tuple and aborts without deletion if the current eligible artifact set differs. RecoveryArtifactManagerDialog passes its reviewed preview into the destructive operation, preserving the confirmation boundary even if the catalog changes after the final preview check. Also corrected retention-preview text rendering to use actual line breaks. Static source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Filesystem race hardening and operator acceptance remain open.
+
+
+[2026-12-25] GF-MASTER-0157 — Recovery artifact operator composition: source reconciliation found the Help-menu launcher accessed `Application.recovery_artifact_store` without Application constructing or exposing that service. Application now constructs `RecoveryArtifactStore` from the same `~/.gridforge/recovery` directory configured on CommandManager and exposes a read-only property for the operator dialog. This is source-level composition only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Filesystem and operator acceptance remain open.
