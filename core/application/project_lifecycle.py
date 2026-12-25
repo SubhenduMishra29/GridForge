@@ -80,6 +80,7 @@ class PresentationConfigurationSnapshot:
     base_activator: PresentationActivator | None
     owned_activators: tuple[tuple[Any, PresentationActivator], ...]
     base_post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None
+    base_post_network_activation_mode: str
     owned_post_network_activators: tuple[tuple[Any, Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str], ...]
 
 
@@ -176,6 +177,7 @@ class ProjectLifecycleService:
         self._base_post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
         self._owned_post_network_activators: list[tuple[Any, Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str]] = []
         self._post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
+        self._base_post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._activation_generation = 1 if context is not None else 0
         self._state = "ACTIVE" if context is not None else "NO_PROJECT"
@@ -251,6 +253,7 @@ class ProjectLifecycleService:
             base_activator=self._base_presentation_activator,
             owned_activators=tuple(self._owned_presentation_activators),
             base_post_network_activator=self._base_post_network_activator,
+            base_post_network_activation_mode=self._base_post_network_activation_mode,
             owned_post_network_activators=tuple(self._owned_post_network_activators),
         )
 
@@ -269,13 +272,14 @@ class ProjectLifecycleService:
         self._base_presentation_activator = snapshot.base_activator
         self._owned_presentation_activators = list(snapshot.owned_activators)
         self._base_post_network_activator = snapshot.base_post_network_activator
+        self._base_post_network_activation_mode = snapshot.base_post_network_activation_mode
         self._owned_post_network_activators = list(snapshot.owned_post_network_activators)
         self._presentation_activator = self._owned_presentation_activators[-1][1] if self._owned_presentation_activators else self._base_presentation_activator
         if self._owned_post_network_activators:
             _owner, self._post_network_activator, self._post_network_activation_mode = self._owned_post_network_activators[-1]
         else:
             self._post_network_activator = self._base_post_network_activator
-            self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
+            self._post_network_activation_mode = self._base_post_network_activation_mode
 
     def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any], *, owner: Any = None) -> None:
         """Configure the detached Control aggregate snapshot captured at save entry."""
@@ -455,7 +459,7 @@ class ProjectLifecycleService:
             _owner, self._post_network_activator, self._post_network_activation_mode = self._owned_post_network_activators[-1]
         else:
             self._post_network_activator = self._base_post_network_activator
-            self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
+            self._post_network_activation_mode = self._base_post_network_activation_mode
         after = (len(self._owned_bootstrap_callbacks) + len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
                  + int(self._owned_protection_snapshot_provider is not None)
                  + int(self._owned_protection_runtime_snapshot_provider is not None)
@@ -504,6 +508,7 @@ class ProjectLifecycleService:
             raise ValueError(f"Unsupported post-network activation mode: {mode!r}")
         if owner is None:
             self._base_post_network_activator = activator
+            self._base_post_network_activation_mode = mode
         else:
             self._owned_post_network_activators = [item for item in self._owned_post_network_activators if item[0] is not owner]
             self._owned_post_network_activators.append((owner, activator, mode))
@@ -511,7 +516,7 @@ class ProjectLifecycleService:
             _owner, self._post_network_activator, self._post_network_activation_mode = self._owned_post_network_activators[-1]
         else:
             self._post_network_activator = self._base_post_network_activator
-            self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
+            self._post_network_activation_mode = self._base_post_network_activation_mode
 
     def configure_presentation_collection_snapshot_provider(self, provider: PresentationCollectionSnapshotProvider) -> None:
         """Configure the canonical live-document snapshot boundary used by save."""
