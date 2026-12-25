@@ -159,7 +159,15 @@ class FBDVariable:
             if self.data_type in {"REAL", "LREAL"}:
                 if not isinstance(initial_value, (int, float)) or isinstance(initial_value, bool):
                     raise FBDModelError(f"{self.data_type} variables require a numeric initial_value.")
-                if self.data_type == "REAL" and abs(float(initial_value)) > 3.402823466e38:
+                try:
+                    numeric_value = float(initial_value)
+                except OverflowError as exc:
+                    raise FBDModelError(
+                        f"{self.data_type} initial_value is outside the numeric range."
+                    ) from exc
+                if not math.isfinite(numeric_value):
+                    raise FBDModelError(f"{self.data_type} initial_value must be finite.")
+                if self.data_type == "REAL" and abs(numeric_value) > 3.402823466e38:
                     raise FBDModelError("REAL initial_value exceeds the IEC single-precision range.")
             if self.data_type in {"STRING", "WSTRING", "TIME", "DATE", "TOD", "DT"} and not isinstance(initial_value, str):
                 raise FBDModelError(f"{self.data_type} variables require a string initial_value.")
