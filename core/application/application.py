@@ -1752,8 +1752,8 @@ class Application:
         )
         return self.execute_study(request)
     def submit_study_case(self, study_id: UUID):
-        self._ensure_active()
         """Prepare a Study Case synchronously and queue numerical work asynchronously."""
+        self._ensure_active()
         case = self.study_case(study_id)
         lifecycle = self.project_lifecycle
         context = lifecycle.context
@@ -1779,8 +1779,8 @@ class Application:
         return self.submit_study(request)
 
     def submit_draft_study_case(self, study_id: UUID):
-        self._ensure_active()
         """Queue Power Flow/Short-Circuit against one atomic active-document draft capture."""
+        self._ensure_active()
         case = self.study_case(study_id)
         with self._execution_lock:
             lifecycle = self.project_lifecycle
@@ -7840,13 +7840,13 @@ class Application:
         )
 
     def commit_draft_network(self) -> ApplicationResult:
-        self._ensure_active()
         """Commit one lock-consistent snapshot of the Application-owned DraftNetwork.
 
         Capture the draft payload while holding the same execution lock used by
         all Application commands. This prevents a concurrent authoring command
         from changing the live draft between snapshot capture and commit.
         """
+        self._ensure_active()
         with self._execution_lock:
             self._reject_during_async_commit()
             lifecycle = self.project_lifecycle
@@ -7872,7 +7872,6 @@ class Application:
             return self.execute(command)
 
     def commit_draft_network_async(self) -> Future[ApplicationResult]:
-        self._ensure_active()
         """Execute one lock-consistent DraftNetwork snapshot off-thread.
 
         Capture the active document, project generation, revision, and complete
@@ -7881,6 +7880,7 @@ class Application:
         releasing that lock so no command can slip between snapshot capture and
         the asynchronous commit guard.
         """
+        self._ensure_active()
         with self._execution_lock:
             self._reject_during_async_commit()
             lifecycle = self.project_lifecycle
