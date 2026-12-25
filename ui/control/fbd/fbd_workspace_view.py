@@ -507,7 +507,7 @@ class FBDWorkspaceView(QWidget):
             return int(value, 0)
         if data_type in {"REAL", "LREAL"}:
             return float(value)
-        if data_type in {"STRING", "WSTRING"}:
+        if data_type in {"STRING", "WSTRING", "TIME", "DATE", "TOD", "DT"}:
             return value
         raise ValueError(f"Initial values for {data_type} are not supported by this editor.")
 
