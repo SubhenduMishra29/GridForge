@@ -2158,3 +2158,15 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Still open:** expression-level variable visibility/resolution semantics, definition-version migration, project archive/save/reopen lifecycle, runtime binding and concurrent-edit conflict semantics.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — IEC variable initial-value bounds
+
+- FBD integer initial values are range-checked against IEC signed/unsigned widths for BYTE/WORD/DWORD/LWORD, SINT/INT/DINT/LINT and USINT/UINT/UDINT/ULINT.
+- REAL/LREAL initial values must convert to finite numeric values; REAL is additionally bounded by the IEC single-precision range.
+- TIME/DATE/TOD/DT initial values use string representation in the Variables pane and Core contract.
+
+**Source:** `core/control/fbd.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
