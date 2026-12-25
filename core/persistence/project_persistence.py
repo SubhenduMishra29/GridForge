@@ -869,7 +869,28 @@ class ProjectPersistenceService:
                     if previous_record is None or previous_archive.head != previous_record:
                         raise ValueError("Existing project history archive head is inconsistent.")
                     previous_archive.head.verify_snapshot(previous_raw)
-                if previous_record != project_history or previous_archive != project_history_archive:
+                archive_extension = False
+                if previous_archive is not None and project_history_archive is not None:
+                    current_by_id = {item.record.revision_id: item for item in project_history_archive.revisions}
+                    archive_extension = all(
+                        current_by_id.get(item.record.revision_id) == item
+                        for item in previous_archive.revisions
+                    )
+                    if archive_extension:
+                        ancestors: set[str] = set()
+                        pending = [project_history_archive.head_revision_id]
+                        current_records = {item.record.revision_id: item.record for item in project_history_archive.revisions}
+                        while pending:
+                            revision_id = pending.pop()
+                            if revision_id in ancestors:
+                                continue
+                            ancestors.add(revision_id)
+                            record = current_records.get(revision_id)
+                            if record is not None:
+                                pending.extend(record.parent_revision_ids)
+                        archive_extension = previous_archive.head_revision_id in ancestors
+                same_archive = previous_record == project_history and previous_archive == project_history_archive
+                if not same_archive and not archive_extension:
                     raise ProjectPersistenceError("Project history changed since it was loaded; refusing a stale save.")
                 existing_metadata = previous_raw.get("project")
                 if not isinstance(existing_metadata, Mapping) or existing_metadata.get("project_id") != context.project_id:
