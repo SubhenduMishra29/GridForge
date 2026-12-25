@@ -1064,6 +1064,27 @@ def create_application(
                 recovery_directory=None,
             )
 
+        def restore_candidate_manager_ownership() -> list[tuple[str, BaseException]]:
+            """Restore the candidate's exact pre-activation composition, best-effort."""
+            if candidate_command_manager is None or candidate_original_registry is None:
+                return []
+            errors: list[tuple[str, BaseException]] = []
+            restorations = (
+                ("handler registry", lambda: candidate_command_manager.restore_handler_registry(candidate_original_registry)),
+                ("pre-commit hook", lambda: candidate_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)),
+                ("history-scope provider", lambda: candidate_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)),
+                ("recovery configuration", lambda: candidate_command_manager.configure_recovery(
+                    snapshot_provider=candidate_original_recovery_snapshot_provider,
+                    recovery_directory=candidate_original_recovery_directory,
+                )),
+            )
+            for label, restore in restorations:
+                try:
+                    restore()
+                except BaseException as error:
+                    errors.append((label, error))
+            return errors
+
         candidate_command_manager = None
         candidate_original_registry = None
         candidate_original_pre_commit_hook = None
@@ -1087,31 +1108,34 @@ def create_application(
                 decision_provider=protection_decisions_for_relay,
             )
             release_previous_manager_ownership()
-        except BaseException:
+        except BaseException as activation_error:
             # _replace_runtime restores its candidate snapshot for setup
             # failures. This second restoration also covers failures after a
-            # successful replacement but before the lifecycle activator
-            # returns its rollback callback (for example, read-service setup).
-            if candidate_command_manager is not None and candidate_original_registry is not None:
-                candidate_command_manager.restore_handler_registry(candidate_original_registry)
-                candidate_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)
-                candidate_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)
-                candidate_command_manager.configure_recovery(
-                    snapshot_provider=candidate_original_recovery_snapshot_provider,
-                    recovery_directory=candidate_original_recovery_directory,
-                )
-            restore_previous_manager_ownership()
-            application._command_manager = previous_command_manager
-            application._read_service = previous_read_service
-            application._validation_service = previous_validation_service
-            application._protection_read_service = previous_protection_read_service
-            application._control_execution = previous_control_execution
-            application._control_cycle = previous_control_cycle
-            application._extension_handler_command_types = previous_extension_handler_command_types
-            application._extension_handler_handlers = {
-                extension_id: dict(handlers)
-                for extension_id, handlers in previous_extension_handler_handlers.items()
-            }
+            # successful replacement but before this activator returns its
+            # rollback callback. Attempt every compensation even if one fails.
+            rollback_errors = restore_candidate_manager_ownership()
+            try:
+                restore_previous_manager_ownership()
+            except BaseException as error:
+                rollback_errors.append(("previous manager ownership", error))
+            finally:
+                application._command_manager = previous_command_manager
+                application._read_service = previous_read_service
+                application._validation_service = previous_validation_service
+                application._protection_read_service = previous_protection_read_service
+                application._control_execution = previous_control_execution
+                application._control_cycle = previous_control_cycle
+                application._extension_handler_command_types = previous_extension_handler_command_types
+                application._extension_handler_handlers = {
+                    extension_id: dict(handlers)
+                    for extension_id, handlers in previous_extension_handler_handlers.items()
+                }
+            if rollback_errors:
+                details = "; ".join(f"{label}: {error!r}" for label, error in rollback_errors)
+                raise RuntimeError(
+                    f"Project runtime activation failed ({activation_error!r}) and "
+                    f"ownership rollback was incomplete: {details}"
+                ) from rollback_errors[0][1]
             raise
 
         def rollback() -> None:
@@ -1119,25 +1143,28 @@ def create_application(
             # Remove its Application-bound callbacks before restoring the prior
             # manager so an externally retained candidate cannot retain this
             # Application or its project runtime.
-            next_command_manager.restore_handler_registry(candidate_original_registry)
-            next_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)
-            next_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)
-            next_command_manager.configure_recovery(
-                snapshot_provider=candidate_original_recovery_snapshot_provider,
-                recovery_directory=candidate_original_recovery_directory,
-            )
-            restore_previous_manager_ownership()
-            application._command_manager = previous_command_manager
-            application._read_service = previous_read_service
-            application._validation_service = previous_validation_service
-            application._protection_read_service = previous_protection_read_service
-            application._control_execution = previous_control_execution
-            application._control_cycle = previous_control_cycle
-            application._extension_handler_command_types = previous_extension_handler_command_types
-            application._extension_handler_handlers = {
-                extension_id: dict(handlers)
-                for extension_id, handlers in previous_extension_handler_handlers.items()
-            }
+            rollback_errors = restore_candidate_manager_ownership()
+            try:
+                restore_previous_manager_ownership()
+            except BaseException as error:
+                rollback_errors.append(("previous manager ownership", error))
+            finally:
+                application._command_manager = previous_command_manager
+                application._read_service = previous_read_service
+                application._validation_service = previous_validation_service
+                application._protection_read_service = previous_protection_read_service
+                application._control_execution = previous_control_execution
+                application._control_cycle = previous_control_cycle
+                application._extension_handler_command_types = previous_extension_handler_command_types
+                application._extension_handler_handlers = {
+                    extension_id: dict(handlers)
+                    for extension_id, handlers in previous_extension_handler_handlers.items()
+                }
+            if rollback_errors:
+                details = "; ".join(f"{label}: {error!r}" for label, error in rollback_errors)
+                raise RuntimeError(
+                    f"Project runtime rollback could not restore all manager ownership: {details}"
+                ) from rollback_errors[0][1]
 
         return rollback
 
