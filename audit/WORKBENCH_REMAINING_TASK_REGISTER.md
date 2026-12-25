@@ -1854,3 +1854,8 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Corrected function eligibility projection: CT/current pairs are accepted for CTs; PT/CVT/voltage pairs are accepted for PT/CVTs. A resolved physical CT/PT/CVT instrument is required. This removes the earlier voltage-only selector gap.
 - Added read-only commissioning evidence detail for the selected persisted binding. Full schema-v2 records are validated with canonical ProtectionInstrumentCommissioning.from_dict() before COMMISSIONED display; malformed data remains INVALID; schema-v1 remains LEGACY-UNQUALIFIED with no inferred units.
 - Preserved prior scroll, provenance, RelayInput identity diagnostics and function navigation context from #2014–#2017. No binding/commissioning mutation or protection decision eligibility changed. PR #2018 remains OPEN / DRAFT. Visual/reference, keyboard/screen-reader and GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### Protection commissioning invalid-record form-load hardening — 2026-12-25
+- The persisted schema-v2 record is now validated through `ProtectionInstrumentCommissioning.from_dict()` before its values populate commissioning controls. Malformed fields no longer trigger raw numeric conversion in the UI; the evidence remains retained, the editor reports INVALID and requires an explicit replacement entry. Valid records load canonical ratings and explicit display-unit metadata from the validated model.
+- This aligns the editable form with the fail-closed evidence summary; no automatic recommissioning or evidence mutation is performed. Source-only; tests and GUI acceptance remain deferred.
