@@ -21,3 +21,10 @@
 ## Verification boundary
 
 Focused regression-test sources remain on the contributor branch and were not copied under the tests-later instruction. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Retention confirmation integrity
+
+- The operator dialog passes the exact artifact-path tuple shown in the reviewed preview to the destructive retention call.
+- The store recomputes eligibility and compares it with that tuple immediately before deletion; if the set differs, the operation aborts without deleting files and requires a refreshed preview.
+- This prevents a changed catalog from silently expanding the deletion set after confirmation. It does not claim protection against every concurrent filesystem mutation; process-restart and filesystem-permission acceptance remain open.
