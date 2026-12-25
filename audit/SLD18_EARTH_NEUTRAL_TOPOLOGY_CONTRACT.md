@@ -133,5 +133,20 @@ The current canonical project context carries `project_id`, name and path; the p
 | Composite lifecycle | Add one Application-level aggregate command/service for create/update/delete of a local-earth domain plus its declared dependent connection set. Validate the full replacement graph before commit; preserve complete before/after snapshots for undo/redo and transaction compensation. | Existing per-node/per-edge reversible commands are insufficient as a public multi-object lifecycle guarantee. Deletion must not cascade silently; caller supplies the exact dependent set and stale-snapshot mismatch fails closed. |
 | Connectivity schema | Introduce a new connectivity schema only with the typed evidence payload and explicit migrations. Preserve schema-3 source_reference and impedance byte-for-byte/semantically; map old references to an unqualified legacy reference only, never to accepted evidence. | Schema 1/2 already migrate to graph-empty schema 3; schema-3 exact connection fields cannot be widened safely without a version boundary. |
 
-### Approval boundary
-These are the recommended defaults for Subhendu/owner review, not approved engineering decisions. No production type, schema, impedance default, grounding path, solver behavior or PT/CVT phase-to-earth path is authorized by this proposal. If accepted, implement the composite topology lifecycle first, then the evidence/schema tranche, then connect the SLD-16 consumer. If any decision is rejected, update this contract before source implementation.
+### Implementation scope and approval boundary
+This follow-up contributes only the aggregate local-earth lifecycle tranche described in section 9. It does not record or imply approval of the six recommended owner decisions in section 8. The existing project-scoped Network graph and PhaseDomainConnection impedance fields are reused; no new site/installation identity authority, commissioning-evidence authority, connectivity schema, or solver behavior is approved by this tranche.
+
+The atomic lifecycle operation validates and replaces an existing local EARTH_NODE plus its exact dependent connection set. Typed earth-connection evidence and connectivity schema migration remain separate, unimplemented work. No evidence qualification is claimed. The SLD-16 PT/CVT primary phase-to-earth consumer remains fail-closed until its endpoint/provider contracts are explicitly reviewed and implemented.
+
+### 9. First production tranche — atomic local-earth domain lifecycle
+- Core `Network.replace_phase_domain_earth_domain` replaces one local `EARTH_NODE` and its complete dependent connection set as one validated aggregate operation. It requires the exact prior node and every prior incident connection as an optimistic-concurrency snapshot.
+- The candidate graph is reconstructed and validated in full before authoritative node/connection collections are replaced. Replacement connections must explicitly reference the local earth node; a retained/created node must have at least one explicit connection.
+- Removal requires the caller to provide the complete dependent connection snapshot. There is no implicit cascade, guessed endpoint, generated earth-return path or impedance default.
+- Application `SetPhaseDomainEarthDomainCommand` is reversible across create/update/delete. Its handler records transaction compensation using the exact before/after node and connection snapshots. The command is exported through the public Application command package.
+- The command is scoped to the active project's Network aggregate; no parallel site/installation registry is introduced. The existing one-`EARTH_REFERENCE`-per-snapshot rule remains a numerical reference rule only.
+- This tranche does not add commissioning evidence, alter connectivity schema 3, reinterpret `source_reference`, change solver qualification or enable PT/CVT phase-to-earth insertion. Those remain explicit follow-up work.
+
+
+### Continuation reconciliation — 2026-12-25
+
+The integration branch is based on the current #2022 continuation after SH-12/SH-13, REP and SH-11/SLD-14–18 reconciliations. The aggregate lifecycle code does not enable PT/CVT phase-to-earth insertion or any solver equivalent. The six owner decisions in section 8 remain review items, not approved design requirements.
