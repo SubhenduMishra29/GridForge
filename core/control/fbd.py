@@ -524,6 +524,47 @@ class FBDDocument:
         object.__setattr__(self, "variables", variables)
         object.__setattr__(self, "schema_version", version)
 
+    def resolve_variable_reference(
+        self, name: str, *, page_id: str, node_id: str
+    ) -> FBDVariable:
+        """Resolve an IEC identifier using stable FBD lexical scope.
+
+        Lookup precedence is instance-local, page, program, then global.
+        Display names and collection positions are never used as identity.
+        """
+        identifier = _identifier(name, "variable reference")
+        page_key = _identity(page_id, "page_id")
+        node_key = _identity(node_id, "node_id")
+        page = next((item for item in self.pages if item.page_id == page_key), None)
+        if page is None:
+            raise FBDModelError(f"Unknown FBD page {page_key!r} for variable resolution.")
+        if not any(item.node_id == node_key for item in page.nodes):
+            raise FBDModelError(
+                f"FBD node {node_key!r} does not belong to page {page_key!r}."
+            )
+        target_name = identifier.casefold()
+        scope_chain = (
+            ("local", node_key), ("page", page_key),
+            ("program", None), ("global", None),
+        )
+        for scope, owner_id in scope_chain:
+            matches = tuple(
+                variable for variable in self.variables
+                if variable.name.casefold() == target_name
+                and variable.scope == scope
+                and variable.scope_owner_id == owner_id
+            )
+            if len(matches) == 1:
+                return matches[0]
+            if len(matches) > 1:
+                raise FBDModelError(
+                    f"Variable reference {identifier!r} is ambiguous in {scope} scope."
+                )
+        raise FBDModelError(
+            f"Unknown FBD variable reference {identifier!r} from "
+            f"page {page_key!r}, node {node_key!r}."
+        )
+
     def to_dict(self) -> dict[str, Any]:
         return {"schema_version": self.schema_version, "document_id": self.document_id,
             "program_id": self.program_id, "pages": [item.to_dict() for item in self.pages],
