@@ -440,3 +440,17 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Source audit found that `FBDNode` currently supports only input/output bindings from port IDs to declared variable IDs. It has no expression-binding field or expression AST, and the current FBD runtime only resolves bound variable inputs. The new method is therefore a lexical resolution primitive, not an expression evaluator.
 
 **Still open:** typed IEC expression grammar and AST, expression evaluation/type inference, dependencies on function-block-driven variables and cycle diagnostics, save/reopen acceptance, concurrent-editor conflict semantics, full IEC local/function-block state semantics and 57-image rendered GUI acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 typed FBD expression tranche (2026-12-25)
+
+- [x] Add immutable expression AST and source-offset-bearing nodes for a bounded IEC-style grammar.
+- [x] Compile numeric/BOOL literals, scoped identifiers, parentheses, unary arithmetic/NOT, arithmetic operators, comparisons and Boolean AND/OR/XOR.
+- [x] Resolve identifiers through the stable page/node lexical resolver and retain variable IDs in the compiled expression.
+- [x] Reject unsupported tokens, unknown identifiers and incompatible operand types; evaluate only the compiled AST with explicit variable-ID values.
+- [ ] Integrate expression bindings into FBD authoring/persistence and the canonical LogicEngine scan contract.
+- [ ] Define complete IEC numeric promotion, integer overflow, temporal/string operations and function invocation semantics.
+- [ ] Build driven-variable dependency ordering and cycle diagnostics; preserve deterministic scan/interlock/RETAIN commit behavior.
+- [ ] Complete function-block instance-memory/local-state semantics, save/reopen and 57-image rendered acceptance.
+
+**Boundary:** This is a standalone parser/compiler/evaluator subset, not a complete IEC 61131-3 implementation and not yet wired into the FBD runtime. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
