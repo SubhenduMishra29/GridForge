@@ -218,10 +218,107 @@ class SetFBDDocument(Command):
         ))
 
 
+ADD_FBD_PAGE = "control.add_fbd_page"
+REMOVE_FBD_PAGE = "control.remove_fbd_page"
+UPSERT_FBD_NODE = "control.upsert_fbd_node"
+REMOVE_FBD_NODE = "control.remove_fbd_node"
+CONNECT_FBD_PORTS = "control.connect_fbd_ports"
+DISCONNECT_FBD_PORTS = "control.disconnect_fbd_ports"
+UPSERT_FBD_VARIABLE = "control.upsert_fbd_variable"
+REMOVE_FBD_VARIABLE = "control.remove_fbd_variable"
+
+
+class _FBDCommand(Command):
+    def __init__(self, command_type: str, payload: Mapping[str, Any], *,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        super().__init__(**_envelope(
+            command_type, payload, command_id=command_id,
+            correlation_id=correlation_id, causation_id=causation_id,
+        ))
+
+
+class AddFBDPage(_FBDCommand):
+    def __init__(self, *, page: Mapping[str, Any], command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        if not isinstance(page, Mapping):
+            raise TypeError("page must be a serialized FBDPage mapping.")
+        super().__init__(ADD_FBD_PAGE, {"page": dict(page)}, command_id=command_id,
+                         correlation_id=correlation_id, causation_id=causation_id)
+
+
+class RemoveFBDPage(_FBDCommand):
+    def __init__(self, *, page_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        super().__init__(REMOVE_FBD_PAGE, {"page_id": str(page_id)}, command_id=command_id,
+                         correlation_id=correlation_id, causation_id=causation_id)
+
+
+class UpsertFBDNode(_FBDCommand):
+    def __init__(self, *, page_id: str, node: Mapping[str, Any],
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        if not isinstance(node, Mapping):
+            raise TypeError("node must be a serialized FBDNode mapping.")
+        super().__init__(UPSERT_FBD_NODE, {"page_id": str(page_id), "node": dict(node)},
+                         command_id=command_id, correlation_id=correlation_id,
+                         causation_id=causation_id)
+
+
+class RemoveFBDNode(_FBDCommand):
+    def __init__(self, *, page_id: str, node_id: str,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        super().__init__(REMOVE_FBD_NODE, {"page_id": str(page_id), "node_id": str(node_id)},
+                         command_id=command_id, correlation_id=correlation_id,
+                         causation_id=causation_id)
+
+
+class ConnectFBDPorts(_FBDCommand):
+    def __init__(self, *, page_id: str, connection: Mapping[str, Any],
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        if not isinstance(connection, Mapping):
+            raise TypeError("connection must be a serialized FBDConnection mapping.")
+        super().__init__(CONNECT_FBD_PORTS, {"page_id": str(page_id), "connection": dict(connection)},
+                         command_id=command_id, correlation_id=correlation_id,
+                         causation_id=causation_id)
+
+
+class DisconnectFBDPorts(_FBDCommand):
+    def __init__(self, *, page_id: str, source_node_id: str, source_port: str,
+                 target_node_id: str, target_port: str,
+                 command_id: UUID | None = None, correlation_id: UUID | None = None,
+                 causation_id: UUID | None = None) -> None:
+        payload = {"page_id": str(page_id), "source_node_id": str(source_node_id),
+                   "source_port": str(source_port), "target_node_id": str(target_node_id),
+                   "target_port": str(target_port)}
+        super().__init__(DISCONNECT_FBD_PORTS, payload, command_id=command_id,
+                         correlation_id=correlation_id, causation_id=causation_id)
+
+
+class UpsertFBDVariable(_FBDCommand):
+    def __init__(self, *, variable: Mapping[str, Any], command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        if not isinstance(variable, Mapping):
+            raise TypeError("variable must be a serialized FBDVariable mapping.")
+        super().__init__(UPSERT_FBD_VARIABLE, {"variable": dict(variable)},
+                         command_id=command_id, correlation_id=correlation_id,
+                         causation_id=causation_id)
+
+
+class RemoveFBDVariable(_FBDCommand):
+    def __init__(self, *, variable_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        super().__init__(REMOVE_FBD_VARIABLE, {"variable_id": str(variable_id)},
+                         command_id=command_id, correlation_id=correlation_id,
+                         causation_id=causation_id)
+
+
 __all__ = [name for name in globals() if name.isupper() or name in {
     "AddControlComponent", "RemoveControlComponent", "ConnectControlSignals",
     "DisconnectControlSignals", "AddLogicDependency", "RemoveLogicDependency",
     "AddLadderRung", "RemoveLadderRung", "MoveLadderElement",
     "UpdateControlComponent", "SetLadderRungEnabled", "MoveLadderRung",
-    "SetControlSignalMapping", "SetFBDDocument",
+    "SetControlSignalMapping", "SetFBDDocument", "AddFBDPage", "RemoveFBDPage",\n    "UpsertFBDNode", "RemoveFBDNode", "ConnectFBDPorts", "DisconnectFBDPorts",\n    "UpsertFBDVariable", "RemoveFBDVariable",
 }]
