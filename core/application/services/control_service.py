@@ -700,13 +700,18 @@ class ControlApplicationService:
             )
         self._configuration.fbd_document = document
         try:
+            self._configuration.compile_fbd_runtime()
             self._configuration.validate()
         except Exception:
             self._configuration.fbd_document = previous
+            self._configuration.compile_fbd_runtime()
             raise
-        transaction.record_undo(
-            lambda: setattr(self._configuration, "fbd_document", previous)
-        )
+
+        def undo_fbd_edit() -> None:
+            self._configuration.fbd_document = previous
+            self._configuration.compile_fbd_runtime()
+
+        transaction.record_undo(undo_fbd_edit)
         return ApplicationResult.success_result(
             value=document, message=message,
             metadata={**dict(metadata), "document_id": document.document_id,
