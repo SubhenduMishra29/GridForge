@@ -429,3 +429,12 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - The bounded immutable numeric/BOOL expression AST/compiler/evaluator is integrated as a Core authoring primitive. Source length, token count, nesting depth and evaluation-node count are explicitly bounded; integer values are checked against IEC ranges.
 - **Not yet integrated:** persisted expression bindings, driven-variable dependency ordering/cycle diagnostics, expression evaluation in the canonical LogicEngine scan, full IEC promotion/overflow, instance-memory RETAIN and save/reopen acceptance.
 - Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression binding persistence (2026-12-25; source-only)
+
+- FBD document schema v2 stores expression bindings by stable expression ID, target variable ID, page/node context and source text. Deserialization recompiles and type-checks each expression using the bounded compiler and stable lexical variable resolution.
+- Schema-v1 documents are migrated in memory to schema v2 with no expression bindings.
+- Project packages persist the document in a separate `control_fbd_document` member, carrying project identity separately from UI layout. Existing documents are preserved during saves from legacy callers that omit the new aggregate.
+- Application lifecycle wiring, undo/redo, dependency scheduling/cycle diagnostics, LogicEngine scan execution and rendered acceptance remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
