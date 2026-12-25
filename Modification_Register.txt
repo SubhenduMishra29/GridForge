@@ -24618,30 +24618,4 @@ Files inspected:
 [2026-12-25] SH-11 current FBD integration disposition after #2048/#2049: #2019 FBD Core/command/service/LogicEngine/UI source is already present on the #2022 continuation and was not duplicated. #2048 completed Application function-block port discovery; #2049 integrated project-persisted ControlFBDLayout, legacy coordinate extraction, activation/rollback, save snapshot and layout-based read projection. This supersedes the earlier #2044 checkpoint stating the FBD implementation was absent. Remaining: Application-owned undoable layout-position command, UI add/move/remove migration away from Core FBDNode.x/y, eventual Core coordinate removal, RETAIN persistence, expression-level variable resolution, migration/conflict/save-reopen and 57-image rendered acceptance. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
 
 
-======================================================================
-GridForge V2 — Sampled-signal conditioning, anti-alias FIR and RMS
-Date: 2026-12-25
-Issue: #843
-Integration: current #2022 continuation
-- Added explicit sampled-signal FIR configuration, Blackman-windowed sinc
-  low-pass design, pre-decimation processing, uniform-grid validation,
-  warm-up suppression, group-delay timestamp reporting and sliding RMS windows.
-- Added Application-owned per-project/per-channel pipeline lifecycle and
-  solver/hardware producer adapters. Hardware conditioning fails closed without
-  an injected frame-attestation verifier; the adapters do not mutate
-  MeasurementChannels or manufacture measurement trust.
-- Added project-owned filter profile serialization, channel-reference
-  validation, save/load and activation/rollback wiring, plus an SLD Inspector
-  profile editor. Older schema-12 projects default to an empty filter inventory.
-  No project schema migration was added because the existing schema-11-to-12
-  migration is already assigned to engineering-report inventory.
-- Source corrections: FIR/RMS batch state advances only after the complete
-  incoming batch is validated; RMS uses scaled sum-of-squares to avoid
-  intermediate overflow; shared profile revision updates rebuild all pipelines
-  bound to that revision; sampling-filter schema must be an integer.
-- Remaining: authenticated RMS publication into MeasurementChannel/relay
-  snapshots, analog anti-alias/ADC response, solver trace extraction and
-  resampling, deployment DAQ integration, undo/redo, numerical reference and
-  hardware acceptance. No tests, imports, compilation, CI/workflows, startup,
-  runtime, GUI or numerical checks were run.
-======================================================================
+[2026-12-25] SH-11 FBD layout edit authority — based on current #2022 head `9b67b703c9f25af398f5aa76859da82c78ef64bc`. Added immutable `SetFBDNodePosition` Application command and handler, validating active FBD document/page/node identity and updating Application-owned `ControlFBDLayout` with exact inverse registered in the existing Transaction undo journal. FBD document replacement resets/reconciles layout; node/page removal prunes layout positions in the same transaction. FBD workspace add/update now writes neutral Core x/y and uses the layout command for actual position; removal uses the transaction-aware handler. The Control handler now accepts/invokes the signal-mapping validator already supplied by bootstrap (previously an unmatched composition argument). Core FBDNode x/y remains for legacy migration/compatibility; direct canvas drag, full consumer migration, RETAIN, expression resolution, concurrent-edit conflict, save/reopen and 57-image rendered acceptance remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
