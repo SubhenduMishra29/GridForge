@@ -16232,3 +16232,39 @@ Verification boundary:
 - No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
   numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD node editing and variable/port binding workflows
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added existing function-block instance update controls for instance name,
+  x/y placement and JSON configuration; updated port snapshots are resolved
+  from canonical Application definitions and aggregate validation rejects
+  incompatible port/binding/connection changes.
+- Added Variables pane scope selection for global, program, page and local
+  variables, with required page/instance owner selection.
+- Added input/output port variable binding and unbinding controls. The UI
+  filters variables by visibility scope and checks exact IEC type before
+  submitting the Application command; Core aggregate validation remains the
+  final authority.
+- Node/page ownership and wire-vs-variable input exclusivity remain enforced
+  by FBDDocument/FBDPage when the command commits.
+- All edits continue through UpsertFBDNode/UpsertFBDVariable and the shared
+  Application transaction/undo history.
+
+Files:
+- ui/control/fbd/fbd_workspace_view.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Remaining:
+- FBD runtime compilation/binding, definition-version migration, project
+  archive lifecycle, expression-level visibility/resolution, strict recursive
+  JSON validation and concurrent-edit conflict semantics.
+- Source-only boundary retained: no tests/imports/compilation/CI/workflows/
+  startup/runtime/GUI/numerical checks were run.
+======================================================================
