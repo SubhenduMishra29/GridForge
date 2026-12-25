@@ -2380,3 +2380,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Missing-channel, unresolved physical CT/PT/CVT source and signal-family mismatch candidates remain visible with explicit status labels and selected-input diagnostics; Create is disabled unless channel/source/family/signal/phase identities agree.
 - Preserved #2014 scroll navigation and #2015 canonical full-record commissioning validation/provenance display. No engineering configuration, eligibility, persistence or Application command semantics changed.
 - PR #2016 remains OPEN / DRAFT. **Status: PARTIAL — source integrated; visual/reference and accessibility acceptance open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0162 — Protection function configuration navigation context (2026-12-25)
+- Integrated Madhuri PR #2017's enhanced function navigator into the current Protection workspace without replacing prior SH-11 work.
+- Navigator labels identify ANSI code, configured name and element ID; accessible tooltip/description summaries include enabled/blocked state, exact RelayInput-to-MeasurementChannel IDs and typed setting labels/keys. Persistent context follows selection; Relay overview restores physical relay selection through the existing canonical selection manager.
+- Preserved #2012 scrollable ANSI settings and #2014–#2016 measurement binding, commissioning provenance and channel diagnostics. No configuration authority, mutation, validation, evaluation, persistence or command route added.
+- PR #2017 remains OPEN / DRAFT. **Status: PARTIAL — source integrated; visual/reference and accessibility acceptance open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
