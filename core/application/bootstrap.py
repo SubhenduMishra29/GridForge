@@ -1966,9 +1966,9 @@ def create_application(
             mapping_owner,
         )
 
-    lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
-    lifecycle.configure_protection_runtime_snapshot_provider(protection_runtime_snapshot_for_project)
-    lifecycle.configure_control_snapshot_provider(control_snapshot_for_project)
+    lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project, owner=application)
+    lifecycle.configure_protection_runtime_snapshot_provider(protection_runtime_snapshot_for_project, owner=application)
+    lifecycle.configure_control_snapshot_provider(control_snapshot_for_project, owner=application)
     application.attach_project_lifecycle(
         lifecycle,
         measurement_activation_managed_by_project_state=True,
