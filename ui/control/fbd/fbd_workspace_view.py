@@ -238,11 +238,14 @@ class FBDWorkspaceView(QWidget):
         self._set_authoring_enabled(control_read_model is not None)
         if self._pages:
             self._project_page(0)
+            nodes = tuple(node for page in self._pages for node in page.nodes)
+            stale = sum(node.definition_status == "UPDATE_AVAILABLE" for node in nodes)
+            unavailable = sum(node.definition_status == "UNAVAILABLE" for node in nodes)
             self._status.setText(
-                f"FBD: {len(self._pages)} page(s), "
-                f"{sum(len(page.nodes) for page in self._pages)} function block(s), "
+                f"FBD: {len(self._pages)} page(s), {len(nodes)} function block(s), "
                 f"{sum(len(page.connections) for page in self._pages)} connection(s), "
-                f"{len(self._read_model.variables)} variable(s)."
+                f"{len(self._read_model.variables)} variable(s). "
+                f"Definition refresh required: {stale}; unavailable: {unavailable}."
             )
         else:
             self._canvas.project(self._read_model, None)
@@ -375,6 +378,11 @@ class FBDWorkspaceView(QWidget):
         self._node_x_edit.setText(str(node.x))
         self._node_y_edit.setText(str(node.y))
         self._node_configuration_edit.setText(json.dumps(_plain_json(node.parameters), sort_keys=True))
+        if node.definition_status != "CURRENT":
+            self._status.setText(
+                f"{node.instance_name}: definition status {node.definition_status}; "
+                "Update / Move Block will refresh the saved port snapshot."
+            )
         index = self._block_type.findData(node.function_block_type)
         if index >= 0:
             self._block_type.setCurrentIndex(index)
