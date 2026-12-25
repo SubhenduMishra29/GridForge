@@ -2321,3 +2321,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Teardown completion is recorded only after callback detachment and all executor/orchestrator shutdown paths return. If a teardown operation raises, the completion flag remains unset so a later call can retry the idempotent detach/shutdown operations.
 - Source inspection confirmed the shutdown method now has a single correctly indented lock/guard boundary and preserves nested finally-based executor cleanup. No tests, imports, compilation, CI, startup, runtime, GUI, or numerical checks were run.
 - Status: SOURCE-CORRECTED — VERIFICATION DEFERRED. Confirm idempotence of every delegated service close/unbind operation and partial-failure retry behavior in a later source audit; SH-12 remains OPEN.
+
+
+## SH-12 shutdown retry semantics — wait escalation (2026-12-25)
+
+- Refined the completion guard so `shutdown(wait=False)` does not mark teardown fully complete. A later `shutdown(wait=True)` is allowed to re-enter the serialized, owner-checked cleanup path and wait for worker termination. Calls after a successful waiting shutdown remain no-ops.
+- Source review of the owner-checked unbind methods in MeasurementChannelService, InstrumentationWiringService and TemperatureInstrumentService found them repeat-safe: they clear only a matching callback and return false when it is already absent or has been replaced. Executor and orchestrator close retry behavior remains a source-review item; no execution checks were run.
+- Status: SOURCE-CORRECTED — VERIFICATION DEFERRED. Confirm delegated close semantics and partial-failure retries before SH-12 closure.
