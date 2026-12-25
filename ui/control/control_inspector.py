@@ -12,7 +12,7 @@ from typing import Any
 
 from ui.core.qt import (
     QComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QPushButton,
-    QVBoxLayout, QWidget, Qt, QLineEdit,
+    QVBoxLayout, QWidget, Qt, QLineEdit, QScrollArea, QTabWidget, QFrame,
 )
 from core.application.errors import ApplicationError
 from core.control.component_capabilities import control_component_capability
@@ -145,44 +145,82 @@ class ControlInspector(QWidget):
         heading.setAccessibleName("Control Inspector heading")
         heading.setAccessibleDescription("Inspector for the currently selected Control component.")
         root.addWidget(heading)
-        root.addWidget(self._component_label)
-        root.addWidget(self._configuration_label)
-        root.addWidget(self._rung_label)
-        root.addWidget(self._mode_label)
-        root.addWidget(self._configuration_editor)
-        root.addWidget(self._apply)
-        root.addWidget(QLabel("Logic output", self))
-        root.addWidget(self._outputs)
-        root.addWidget(QLabel("Action target", self))
-        root.addWidget(self._targets)
-        root.addWidget(QLabel("Action", self))
-        root.addWidget(self._actions)
-        root.addWidget(self._bind_button)
-        root.addWidget(QLabel("Action interlock (optional)", self))
-        root.addWidget(self._interlocks)
-        root.addWidget(self._interlock_button)
-        root.addWidget(self._remove_interlock_button)
-        root.addWidget(QLabel("Engineering signal source", self))
-        root.addWidget(self._signal_sources)
-        root.addWidget(QLabel("Selected Control component input", self))
-        root.addWidget(self._signal_inputs)
-        root.addWidget(QLabel("Control action / interlock destination", self))
-        root.addWidget(self._signal_actions)
-        root.addWidget(self._remove_action_binding_button)
-        root.addWidget(self._update_action_binding_button)
-        root.addWidget(QLabel(
-            "To edit: select an action binding, then choose its output, target, action and optional interlock above.",
+
+        self._sections = QTabWidget(self)
+        self._sections.setObjectName("ControlInspectorSections")
+        self._sections.setAccessibleName("Control Inspector engineering sections")
+        self._sections.setAccessibleDescription(
+            "Organized component configuration, logic, actions, signal mappings and diagnostics."
+        )
+
+        def add_section(title: str, accessible_name: str) -> QVBoxLayout:
+            page = QWidget(self._sections)
+            page.setObjectName(f"ControlInspector{accessible_name}")
+            page_layout = QVBoxLayout(page)
+            page_layout.setContentsMargins(8, 8, 8, 8)
+            page_layout.setSpacing(6)
+            scroll = QScrollArea(self._sections)
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setWidget(page)
+            scroll.setAccessibleName(f"{title} section")
+            self._sections.addTab(scroll, title)
+            return page_layout
+
+        component_section = add_section("Component", "ComponentSection")
+        component_section.addWidget(self._component_label)
+        component_section.addWidget(self._configuration_label)
+        component_section.addWidget(self._rung_label)
+        component_section.addWidget(self._mode_label)
+        component_section.addWidget(self._configuration_editor)
+        component_section.addWidget(self._apply)
+        component_section.addStretch(1)
+
+        logic_section = add_section("Logic", "LogicSection")
+        logic_section.addWidget(QLabel("Projected logic outputs", self))
+        logic_section.addWidget(self._outputs)
+        logic_section.addStretch(1)
+
+        actions_section = add_section("Actions", "ActionsSection")
+        actions_section.addWidget(QLabel("Canonical action target", self))
+        actions_section.addWidget(self._targets)
+        actions_section.addWidget(QLabel("Available action", self))
+        actions_section.addWidget(self._actions)
+        actions_section.addWidget(self._bind_button)
+        actions_section.addWidget(QLabel("Action interlocks", self))
+        actions_section.addWidget(self._interlocks)
+        actions_section.addWidget(self._interlock_button)
+        actions_section.addWidget(self._remove_interlock_button)
+        actions_section.addStretch(1)
+
+        signals_section = add_section("Signals", "SignalsSection")
+        signals_section.addWidget(QLabel("Engineering signal source", self))
+        signals_section.addWidget(self._signal_sources)
+        signals_section.addWidget(QLabel("Selected Control component input", self))
+        signals_section.addWidget(self._signal_inputs)
+        signals_section.addWidget(QLabel("Control action / interlock destination", self))
+        signals_section.addWidget(self._signal_actions)
+        signals_section.addWidget(self._remove_action_binding_button)
+        signals_section.addWidget(self._update_action_binding_button)
+        signals_section.addWidget(QLabel(
+            "To edit: select an action binding, then choose its output, target, action and optional interlock.",
             self,
         ))
-        root.addWidget(QLabel("Project engineering signal bindings", self))
-        root.addWidget(self._signal_bindings)
-        root.addWidget(self._add_signal_binding_button)
-        root.addWidget(self._remove_signal_binding_button)
-        root.addWidget(self._signal_status)
-        root.addWidget(QLabel("Selected component physical wiring provenance", self))
-        root.addWidget(self._wiring_provenance)
-        root.addWidget(self._locate_wiring_button)
-        root.addWidget(self._locate_wiring_status)
+        signals_section.addWidget(QLabel("Project engineering signal bindings", self))
+        signals_section.addWidget(self._signal_bindings)
+        signals_section.addWidget(self._add_signal_binding_button)
+        signals_section.addWidget(self._remove_signal_binding_button)
+        signals_section.addWidget(self._signal_status)
+        signals_section.addStretch(1)
+
+        diagnostics_section = add_section("Diagnostics", "DiagnosticsSection")
+        diagnostics_section.addWidget(QLabel("Selected component physical wiring provenance", self))
+        diagnostics_section.addWidget(self._wiring_provenance)
+        diagnostics_section.addWidget(self._locate_wiring_button)
+        diagnostics_section.addWidget(self._locate_wiring_status)
+        diagnostics_section.addStretch(1)
+
+        root.addWidget(self._sections, 1)
         self._set_enabled(False)
 
     def reset_project_context(self) -> None:
