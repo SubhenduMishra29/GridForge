@@ -2364,3 +2364,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Reviewed against canonical #1696 base SHA 1f9f1f922e08bb10728c3a147a92701a2138a0d3; the five target production files were unchanged from that baseline before selective integration. No competing edits were overwritten.
 - The four source PRs remain OPEN / DRAFT; no PR merge, issue closure, #1696 update or main update was performed.
 - Status: PARTIAL — source integration complete; visual/reference and accessibility acceptance open. This does not complete Control FBD authoring/runtime. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0160 — Protection commissioning provenance visibility (2026-12-25)
+- Integrated Madhuri PR #2015's read-only commissioning provenance in persisted CT/PT/CVT measurement-binding inventory rows and tooltips.
+- Reconciliation hardening: the incoming patch classified schema-v2 from the version field alone. The integrated path now reconstructs through canonical ProtectionInstrumentCommissioning.from_dict() before displaying COMMISSIONED, ensuring complete field/unit/polarity/ratio/identity validation. Malformed records fail closed as INVALID.
+- Schema-v1 remains LEGACY-UNQUALIFIED with no rating-unit basis; valid schema-v2 exposes canonical ratings/units, polarity, phase/sequence, revision and record identity; absent evidence remains NOT COMMISSIONED.
+- No evidence qualification, unit inference, record mutation or Application command semantics changed. PR #2015 remains OPEN / DRAFT.
+- **Status: PARTIAL — source integrated; visual/reference and accessibility acceptance open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
