@@ -17,7 +17,7 @@ from .commands.control_commands import (
     UPDATE_CONTROL_COMPONENT, SET_LADDER_RUNG_ENABLED, MOVE_LADDER_RUNG,
     ADD_CONTROL_ACTION_BINDING, REMOVE_CONTROL_ACTION_BINDING, ADD_CONTROL_INTERLOCK, REMOVE_CONTROL_INTERLOCK,
     ADD_DYNAMIC_CONTROL_ASSOCIATION, REMOVE_DYNAMIC_CONTROL_ASSOCIATION,
-    SET_CONTROL_SIGNAL_MAPPING,
+    SET_CONTROL_SIGNAL_MAPPING, SET_FBD_DOCUMENT,
 )
 from .control_signal_mapping import ControlSignalMapping
 from .results import ApplicationResult
@@ -66,6 +66,7 @@ class ControlCommandHandlers:
             ADD_CONTROL_INTERLOCK: self.add_interlock, REMOVE_CONTROL_INTERLOCK: self.remove_interlock,
             ADD_DYNAMIC_CONTROL_ASSOCIATION: self.add_dynamic_association, REMOVE_DYNAMIC_CONTROL_ASSOCIATION: self.remove_dynamic_association,
             SET_CONTROL_SIGNAL_MAPPING: self.set_signal_mapping,
+            SET_FBD_DOCUMENT: self.set_fbd_document,
         }
 
     def add_component(self, command, context, transaction):
@@ -110,6 +111,9 @@ class ControlCommandHandlers:
     def remove_interlock(self, command, context, transaction): return self._service.remove_interlock(transaction, **dict(command.payload))
     def add_dynamic_association(self, command, context, transaction): return self._service.add_dynamic_association(transaction, **dict(command.payload))
     def remove_dynamic_association(self, command, context, transaction): return self._service.remove_dynamic_association(transaction, **dict(command.payload))
+
+    def set_fbd_document(self, command, context, transaction):
+        return self._service.set_fbd_document(transaction, **dict(command.payload))
 
     def set_signal_mapping(self, command, context, transaction):
         if self._signal_mapping_getter is None or self._signal_mapping_setter is None:
