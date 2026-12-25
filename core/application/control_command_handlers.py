@@ -18,6 +18,8 @@ from .commands.control_commands import (
     ADD_CONTROL_ACTION_BINDING, REMOVE_CONTROL_ACTION_BINDING, ADD_CONTROL_INTERLOCK, REMOVE_CONTROL_INTERLOCK,
     ADD_DYNAMIC_CONTROL_ASSOCIATION, REMOVE_DYNAMIC_CONTROL_ASSOCIATION,
     SET_CONTROL_SIGNAL_MAPPING, SET_FBD_DOCUMENT,
+    ADD_FBD_PAGE, REMOVE_FBD_PAGE, UPSERT_FBD_NODE, REMOVE_FBD_NODE,
+    CONNECT_FBD_PORTS, DISCONNECT_FBD_PORTS, UPSERT_FBD_VARIABLE, REMOVE_FBD_VARIABLE,
 )
 from .control_signal_mapping import ControlSignalMapping
 from .results import ApplicationResult
@@ -67,6 +69,14 @@ class ControlCommandHandlers:
             ADD_DYNAMIC_CONTROL_ASSOCIATION: self.add_dynamic_association, REMOVE_DYNAMIC_CONTROL_ASSOCIATION: self.remove_dynamic_association,
             SET_CONTROL_SIGNAL_MAPPING: self.set_signal_mapping,
             SET_FBD_DOCUMENT: self.set_fbd_document,
+            ADD_FBD_PAGE: self.add_fbd_page,
+            REMOVE_FBD_PAGE: self.remove_fbd_page,
+            UPSERT_FBD_NODE: self.upsert_fbd_node,
+            REMOVE_FBD_NODE: self.remove_fbd_node,
+            CONNECT_FBD_PORTS: self.connect_fbd_ports,
+            DISCONNECT_FBD_PORTS: self.disconnect_fbd_ports,
+            UPSERT_FBD_VARIABLE: self.upsert_fbd_variable,
+            REMOVE_FBD_VARIABLE: self.remove_fbd_variable,
         }
 
     def add_component(self, command, context, transaction):
@@ -114,6 +124,30 @@ class ControlCommandHandlers:
 
     def set_fbd_document(self, command, context, transaction):
         return self._service.set_fbd_document(transaction, **dict(command.payload))
+
+    def add_fbd_page(self, command, context, transaction):
+        return self._service.add_fbd_page(transaction, **dict(command.payload))
+
+    def remove_fbd_page(self, command, context, transaction):
+        return self._service.remove_fbd_page(transaction, **dict(command.payload))
+
+    def upsert_fbd_node(self, command, context, transaction):
+        return self._service.upsert_fbd_node(transaction, **dict(command.payload))
+
+    def remove_fbd_node(self, command, context, transaction):
+        return self._service.remove_fbd_node(transaction, **dict(command.payload))
+
+    def connect_fbd_ports(self, command, context, transaction):
+        return self._service.connect_fbd_ports(transaction, **dict(command.payload))
+
+    def disconnect_fbd_ports(self, command, context, transaction):
+        return self._service.disconnect_fbd_ports(transaction, **dict(command.payload))
+
+    def upsert_fbd_variable(self, command, context, transaction):
+        return self._service.upsert_fbd_variable(transaction, **dict(command.payload))
+
+    def remove_fbd_variable(self, command, context, transaction):
+        return self._service.remove_fbd_variable(transaction, **dict(command.payload))
 
     def set_signal_mapping(self, command, context, transaction):
         if self._signal_mapping_getter is None or self._signal_mapping_setter is None:
