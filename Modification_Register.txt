@@ -16268,3 +16268,38 @@ Remaining:
 - Source-only boundary retained: no tests/imports/compilation/CI/workflows/
   startup/runtime/GUI/numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 recursive FBD JSON immutability
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Replaced shallow FBD node-parameter and variable-metadata wrapping with
+  recursive JSON validation, detachment and immutability.
+- Accepted values are JSON scalars, string-keyed objects and arrays; nested
+  objects are frozen as mapping proxies and arrays as tuples.
+- Rejects non-finite floats, non-string object keys, unsupported Python
+  objects and cyclic containers.
+- FBDNode.to_dict and FBDVariable.to_dict recursively thaw immutable
+  structures into ordinary JSON-compatible dictionaries/lists.
+- Extended typed variable initial-value validation to TIME, DATE, TOD and DT
+  string representations.
+- FBD variable binding UI now supports global/program/page/local scope,
+  explicit owner selection, and exact-type input/output port bind/unbind.
+- Existing FBD aggregate validation remains the final authority for scope,
+  ownership, wire/binding exclusivity and type invariants.
+
+Files:
+- core/control/fbd.py
+- ui/control/fbd/fbd_workspace_view.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+======================================================================
