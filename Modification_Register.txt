@@ -24192,3 +24192,28 @@ Implementation:
 Verification: static source fetch-back only. No tests, imports, compilation,
 lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual
 acceptance remains open.
+
+
+======================================================================
+GridForge V2 — SH-11 SRC-23 selected-binding history scope integrity
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Implementation:
+- Commissioning history timeline now receives the exact selected persisted
+  Protection measurement binding as its identity context.
+- Every historical snapshot and current persisted record is checked against
+  the selected binding ID, MeasurementChannel ID and physical instrument ID.
+- Missing/mismatched identities are reported as BINDING-SCOPE MISMATCH /
+  UNRESOLVED. Such retained source evidence remains visible but is excluded
+  from this selected binding's revision/continuity comparison.
+- No retained history is mutated, deleted, repaired or reassigned. Current
+  qualification remains delegated to the SRC-22 Application API and canonical
+  Core validator; mismatched current evidence cannot be reported qualified.
+- Matching snapshots retain exact persisted-field comparisons, duplicate
+  record/revision checks, lineage diagnostics and schema-v1
+  LEGACY-UNQUALIFIED treatment.
+
+Verification: static source fetch-back only. No tests, imports, compilation,
+lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual
+acceptance remains open.
