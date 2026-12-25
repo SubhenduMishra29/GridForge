@@ -292,3 +292,11 @@ This is a projection of existing persisted binding metadata only. It does not qu
 
 
 SRC-08 follow-through: when the function-to-binding route opens the existing Measurement Bindings Inspector, it now selects the first persisted binding belonging to that exact Protection element, causing its commissioning evidence detail to appear immediately. If no persisted binding exists for the selected function, the detail region explicitly says so and directs the engineer to create an explicit CT/PT/CVT binding first. The inventory remains selectable for other RelayInputs/bindings; no automatic binding creation or commissioning occurs.
+
+## SH11-PROTECTION-SRC-09 — Malformed commissioning metadata diagnostics (2026-12-25)
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The selected-binding evidence summary now distinguishes absent commissioning evidence from malformed persisted metadata. A missing `instrument_commissioning` key remains NOT COMMISSIONED; a non-mapping binding metadata value or a present non-mapping commissioning record is shown as INVALID, with no attempt to coerce or reinterpret the original value. The commissioning editor's schema-v2 display-unit metadata read now tolerates malformed nested metadata by using the explicit default display units rather than raising during presentation.
+
+This is a read-only diagnostic/presentation correction. It does not repair, rewrite, qualify, convert or discard persisted evidence, and does not change commissioning eligibility, validation, Application commands or persistence. CT A/A, PT/CVT V/V and schema-v1 LEGACY-UNQUALIFIED policy remain unchanged. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
