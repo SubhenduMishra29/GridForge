@@ -2097,3 +2097,17 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Source:** `core/application/commands/control_commands.py`; `core/application/control_command_handlers.py`; `core/application/services/control_service.py`.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD variable ownership and scoped lifecycle
+
+- Added page/local variable owner identities while preserving the existing FBDVariable positional constructor order.
+- Enforced valid page/node scope owners, owner-local name uniqueness, document-wide node identity, and owner-scope constraints when variables are bound to function-block ports.
+- Added typed initial-value validation for Boolean, integer, real and string families.
+- Page and node deletion cascade only their owned page/local variables in the same immutable Application transaction.
+- Remaining: recursive JSON validation, scope visibility/resolution rules for expressions, archive migration and FBD runtime binding.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
