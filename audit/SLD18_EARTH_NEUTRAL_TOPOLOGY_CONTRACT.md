@@ -68,3 +68,28 @@ The dedicated PT/CVT primary binding and its impedance/evidence must be explicit
 - Connectivity schema evolution and migration behavior.
 
 Until these decisions are approved and implemented, retain existing fail-closed behavior for unsupported arrangements. This proposal does not authorize new grounding paths, impedance defaults or solver behavior.
+
+
+## 6. Exact source limits verified against PR #2022
+
+The following details narrow the open work and prevent this proposal from duplicating the separate SLD-16 blocker recorded in PR #2027.
+
+### Connection evidence is currently a reference string, not a commissioning record
+- `PhaseDomainConnection` is immutable and stores `connection_id`, typed `kind`, endpoint node IDs, complex `impedance_ohm`, `in_service` and optional `source_reference`.
+- `source_reference` is validated only as a non-empty string. It does not itself carry a source type, owner, equipment/winding scope, evidence document identity, commissioning state, validity interval or revision binding.
+- `PhaseDomainConductorNetwork` carries project ID, activation generation and topology revision at graph-snapshot level. Those fields do not qualify the individual connection's physical evidence or establish that its impedance is commissioned.
+- Therefore a present source_reference must not be described as complete provenance or commissioning qualification.
+
+### Persistence contract
+- Connectivity schema 3 serializes phase-domain node and connection arrays. Connection impedance is stored as real/imaginary ohmic components; source_reference is stored as a scalar string/null.
+- `PhaseDomainConnection.from_dict` requires the exact current field set. Connectivity schemas 1 and 2 reject phase-domain graph arrays; schema 3 reconstructs the typed graph and validates the complete Network.
+- The serializer provides deterministic current-schema round-trip structure, but no schema-4 evidence object or migration policy exists for richer per-connection provenance. Do not retrofit new fields into schema 3 without an explicit version/migration decision.
+
+### Lifecycle boundary
+- Application exposes separate create/update/remove node and connection commands with immutable inverse snapshots and transaction rollback for individual operations.
+- The source inspected here does not establish one composite command that atomically creates/removes a local-earth domain together with all dependent electrode/return/bond connections and updates every dependent read model. That coordinated lifecycle remains open; individual reversible graph commands are not proof of complete multi-object deletion/history behavior.
+
+### Scope relationship to PR #2027
+- PR #2027 is the SLD-16 consumer-side blocker: a PT/CVT primary terminal needs a typed earth-domain endpoint that can be selected, resolved and projected without masquerading as a Bus or equipment Terminal.
+- This PR #2035 is the SLD-18 provider-side grounding contract: ownership/scope of local earth, typed physical connection semantics, impedance/evidence authority and lifecycle of earth/neutral return topology.
+- These are related but not interchangeable. PR #2035 does not define the PT/CVT endpoint attachment or authorize phase-to-earth insertion; PR #2027 must consume only an approved SLD-18 physical contract. Keep the existing phase-to-earth rejection until both contracts and their cross-layer implementation are complete.
