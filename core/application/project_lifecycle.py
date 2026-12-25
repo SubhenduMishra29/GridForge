@@ -629,6 +629,97 @@ class ProjectLifecycleService:
         presentation, collection = self._presentation_for_loaded(loaded)
         return self._activate_candidate(loaded.context, loaded, loaded.network, presentation, presentation_collection=collection)
 
+    def activate_merge_candidate(
+        self,
+        validated_candidate: Any,
+    ) -> ProjectContext:
+        """Activate a validated three-way merge as a two-parent history revision.
+
+        The candidate is fully detached before entry. Revision-head checks and
+        archive append occur before the existing rollback-capable activation
+        transaction; no active state is changed if either check fails.
+        """
+        from core.application.project_merge_validation import ValidatedProjectMergeCandidate
+
+        if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
+            raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
+        baseline_revision_id = validated_candidate.baseline_revision_id
+        incoming_revision_id = validated_candidate.incoming_revision_id
+        if baseline_revision_id == incoming_revision_id:
+            raise ValueError("A merge requires two distinct parent revisions.")
+        if self._state != "ACTIVE" or self._context is None:
+            raise RuntimeError("A merge can only activate while a project is ACTIVE.")
+        archive = self._project_history_archive
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise RuntimeError("Active project has no complete persisted revision archive.")
+        parented_ids = {
+            parent_id
+            for item in archive.revisions
+            for parent_id in item.record.parent_revision_ids
+        }
+        branch_tip_ids = {
+            item.record.revision_id
+            for item in archive.revisions
+            if item.record.revision_id not in parented_ids
+        }
+        if baseline_revision_id not in branch_tip_ids or incoming_revision_id not in branch_tip_ids:
+            raise RuntimeError(
+                "Merge activation requires the exact current branch tips; an ancestor or stale "
+                "revision cannot be selected as a merge parent."
+            )
+        if archive.head_revision_id not in {baseline_revision_id, incoming_revision_id}:
+            raise RuntimeError(
+                "Active project history head changed; reload and recompute the merge before activation."
+            )
+        from core.application.project_merge import ProjectMergeComparison
+        from core.application.project_merge_history import ProjectMergeRevisionGraph
+
+        graph = ProjectMergeRevisionGraph.from_archive(archive)
+        head_preview = graph.compare_heads(baseline_revision_id, incoming_revision_id)
+        if head_preview.merge_base_revision_id != validated_candidate.merge_base_revision_id:
+            raise RuntimeError(
+                "Validated merge base does not match the active project's revision archive; "
+                "recompute the merge preview."
+            )
+        recomputed = ProjectMergeComparison.resolve(
+            head_preview.comparison,
+            validated_candidate.decisions,
+        )
+        if recomputed.candidate != validated_candidate.snapshot:
+            raise RuntimeError(
+                "Validated merge payload does not match the selected heads in the active "
+                "revision archive; recompute and revalidate the merge."
+            )
+        if validated_candidate.project_id != self._context.project_id:
+            raise ValueError("Validated merge candidate belongs to a different project.")
+        active_snapshot = archive.snapshot_for(archive.head_revision_id)
+        active_schema = active_snapshot.get("schema")
+        if (
+            validated_candidate.schema_version != active_schema
+            or validated_candidate.snapshot.get("schema") != active_schema
+        ):
+            raise ValueError(
+                "Validated merge candidate schema does not match the active project's canonical schema."
+            )
+
+        merged_archive = archive.append(
+            validated_candidate.snapshot,
+            (baseline_revision_id, incoming_revision_id),
+        )
+        loaded = replace(
+            validated_candidate.loaded_project,
+            context=ProjectContext(
+                project_id=self._context.project_id,
+                name=validated_candidate.loaded_project.context.name,
+                path=self._context.path,
+            ),
+            project_history=merged_archive.head,
+            project_history_archive=merged_archive,
+        )
+        presentation, collection = self._presentation_for_loaded(loaded)
+        activated = self._activate_candidate(
+            loaded.context,
+            loaded
     def discard_project_changes(self) -> ProjectContext:
         """Restore the persisted project state without manipulating command history."""
         self._ensure_not_disposed()
