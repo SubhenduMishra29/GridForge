@@ -329,3 +329,15 @@ The selected binding's read-only commissioning detail now correlates structurall
 A missing active-project instrument or channel, or any mismatch, is displayed as a live mismatch rather than being conflated with persisted-record structural validity. If project activation changed, live correlation is withheld until refresh. Schema-v1 remains legacy-unqualified; malformed schema-v2 remains invalid; neither is upgraded by this presentation.
 
 The implementation is read-only and uses the canonical `ProtectionInstrumentCommissioning.validate_binding` contract. It does not change persisted evidence, commissioning eligibility, channel configuration, unit conversion, protection calculations, validation authority, Application commands or lifecycle state. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
+
+## SH11-PROTECTION-SRC-13 — Commissioning revision traceability (2026-12-25)
+
+**Status:** SOURCE UPDATED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The selected binding evidence detail now exposes the retained commissioning record identity and commissioning revision. It inspects an optional instrument_commissioning_history sequence only when that field is already present in persisted metadata, labels entries historical/read-only, and rejects malformed history containers or entries as INVALID. It does not manufacture or append history.
+
+The current binding contract stores a single instrument_commissioning record. Where no history field exists, the UI explicitly reports NOT RETAINED and does not claim prior revisions can be reconstructed. The current active-project configuration comparison is intentionally limited to fields actually exposed by Application read models: instrument family, RelayInput-to-channel association, channel source, signal family and available phase. Missing or changed values are shown as drift/unresolved. Full live MeasurementChannel qualification remains UNRESOLVED because the configuration read model does not expose the complete authoritative channel contract, including polarity.
+
+**Correction to SRC-12 wording:** this is a bounded configuration-drift comparison, not full live commissioning qualification. The earlier synthesized channel adapter and claim of canonical polarity validation have been removed. Structural validity of the persisted record remains a separate status from current configuration consistency.
+
+No historical evidence is created, deleted, rewritten or inferred. No engineering state, commissioning eligibility, channel configuration, unit conversion, protection calculation, Application command or lifecycle behavior changed. CT A/A, PT/CVT V/V and schema-v1 LEGACY-UNQUALIFIED behavior remain unchanged. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
