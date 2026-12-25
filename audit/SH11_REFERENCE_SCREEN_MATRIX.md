@@ -441,3 +441,12 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 - Valid matching snapshots retain the existing oldest-first exact-field comparison, duplicate record/revision diagnostics, lineage findings, schema-v1 LEGACY-UNQUALIFIED handling and structural validation. No chronology, units, identity or qualification is inferred.
 - Presentation-only history scoping; no commissioning, engineering, persistence, command or protection execution semantics changed.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual acceptance remains open.
+
+
+### SRC-24 — Transactional commissioning-history lifecycle hardening
+- Audited the canonical commissioning write path end-to-end: Core creates a detached immutable replacement via `ProtectionMeasurementBinding.with_commissioning`; the Protection configuration aggregate replaces exactly that binding; the Application transaction journal owns the inverse; CommandManager rollback and committed undo execute the inverse through the same aggregate API.
+- Confirmed replacement construction, canonical commissioning/channel validation and history-shape validation all occur before aggregate mutation. A rejected record or malformed prior history therefore cannot append a partial historical snapshot.
+- Hardened the narrow failure window after aggregate replacement: if registering the inverse with the active Transaction fails, the service immediately restores the exact previous immutable binding before propagating the error. A commissioning replacement can no longer remain applied without its undo/rollback entry.
+- Successful recommissioning retains the prior current record in the binding-owned history before installing the new current record. Failed pre-commit execution and committed undo restore the prior binding snapshot through the registered inverse; the replacement history is therefore rolled back with the current record.
+- No separate history store, UI-owned mutation, chronology synthesis, legacy qualification or unit inference introduced. Schema-v1 remains LEGACY-UNQUALIFIED. No commissioning eligibility, engineering calculations, persistence schema, command routing or protection execution semantics changed.
+- Static source inspection/fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. Visual acceptance remains open.
