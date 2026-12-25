@@ -51,6 +51,17 @@ Branch: `sh11/fbd-core-contracts`
 - Constant variables cannot be output-driven or externally overridden. RETAIN-bound variables persist as authored data but disable FBD runtime execution until retained-value persistence is implemented. Unchanged FBD component state is preserved across in-session document edits.
 - Runtime FBD components and generated connections are excluded from Ladder persistence/read projections. The FBD document remains the persisted source; runtime state is not yet persisted across project reopen.
 
+## Project-package persistence integration
+
+- Confirmed the canonical `.gridforge` save path writes `ControlConfiguration.to_dict()` under the project `control` payload; the FBD document is therefore persisted with the project-owned Control aggregate.
+- The load path reconstructs `ControlConfiguration.from_dict()`, which restores the versioned FBD document and validates project/program identity. The optional FBD field preserves compatibility with older Control payloads that do not contain it.
+- During project activation, the existing bootstrap configures `ControlEngine` from the loaded Control configuration; this compiles the FBD document into the canonical LogicEngine. The Control service activation also synchronizes the same runtime projection.
+- Generated FBD runtime components and connections are not serialized as Ladder components/connections. The FBD document remains their source of truth.
+
+**Source:** `core/persistence/project_persistence.py`; `core/control/configuration.py`; `core/application/bootstrap.py`; `core/control/engine.py`.
+
+**Not yet accepted:** no save/reopen round-trip tests or runtime/GUI checks were run. Function-block runtime state and RETAIN variable values are not persisted across project reopen.
+
 ## Architecture boundary
 
 - FBD is a distinct authoring representation; it does not reuse Ladder rung membership.
