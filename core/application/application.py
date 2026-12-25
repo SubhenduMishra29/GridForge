@@ -5674,7 +5674,10 @@ class Application:
                                 cancel_futures=not wait,
                             )
 
-            self._shutdown_complete = True
+            # A non-waiting shutdown has requested cancellation/release but has
+            # not guaranteed worker termination. Permit a later wait=True call
+            # to re-enter the idempotent teardown path and join those workers.
+            self._shutdown_complete = bool(wait)
 
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
