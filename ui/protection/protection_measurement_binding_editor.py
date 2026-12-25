@@ -913,72 +913,103 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         return float(data[1])
 
     def _commissioning_live_diagnostics(self, binding: Any, record: Mapping[str, Any]) -> tuple[str, ...]:
-        """Compare persisted evidence with exposed active-project read models only."""
+        """Compare persisted evidence with the exposed active-project channel contract only."""
         if self._project_scope is None or _active_project_scope(self._application) != self._project_scope:
             return ("CURRENT CORRELATION WITHHELD — project activation changed; refresh before review.",)
         try:
-            commissioning = ProtectionInstrumentCommissioning.from_dict(record)
+            ProtectionInstrumentCommissioning.from_dict(record)
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
             return (f"CURRENT CORRELATION NOT RUN — structurally invalid record ({exc}).",)
-        if not commissioning.is_qualified:
-            return ("CURRENT CORRELATION NOT RUN — schema-v1 evidence remains LEGACY-UNQUALIFIED; no rating-unit basis is inferred.",)
 
         issues: list[str] = []
-        instrument_id = str(getattr(binding, "instrument_id", ""))
-        channel_id = str(getattr(binding, "channel_id", ""))
-        instrument = self._instruments.get(instrument_id)
+        observations: list[str] = []
+        instrument = self._instruments.get(str(getattr(binding, "instrument_id", "")))
         if instrument is None:
             issues.append("physical instrument is missing from the active network read model")
-        elif self._instrument_kind(instrument) != commissioning.instrument_type:
+        elif self._instrument_kind(instrument) != record.get("instrument_type"):
             issues.append("physical instrument family differs from commissioning record")
 
-        channel = self._channels.get(channel_id)
+        channel = self._channels.get(str(getattr(binding, "channel_id", "")))
         if channel is None:
             issues.append("MeasurementChannel configuration is missing")
         else:
-            if str(getattr(channel, "channel_id", "")) != commissioning.channel_id:
-                issues.append("configuration read-model channel identity differs from commissioning record")
-            if str(getattr(channel, "source_id", "") or "") != commissioning.instrument_id:
-                issues.append("current channel source differs from commissioned instrument")
-            expected_signal = "current" if commissioning.instrument_type == "CT" else "voltage"
-            if str(getattr(channel, "signal_type", "")).strip().lower() != expected_signal:
-                issues.append(f"current channel signal type is not {expected_signal.upper()}")
-            if str(getattr(channel, "phase", "")).strip().upper() != commissioning.phase_or_sequence:
-                issues.append("current channel phase/sequence differs from commissioning record")
-            if str(getattr(channel, "unit", "")).strip() != str(commissioning.secondary_unit or ""):
-                issues.append("current channel unit differs from the canonical commissioned secondary unit")
-            expected_polarity = 1.0 if commissioning.polarity_convention in {"P1_TO_P2", "H1_TO_H2"} else -1.0
-            try:
-                actual_polarity = float(getattr(channel, "polarity"))
-            except (TypeError, ValueError, OverflowError):
-                actual_polarity = None
-            if actual_polarity != expected_polarity:
-                issues.append("current channel polarity differs from the commissioned primary/secondary direction")
-
-            terminal = getattr(channel, "source_terminal_reference", None)
-            if not isinstance(terminal, Mapping):
-                issues.append("current channel source-terminal reference is unavailable")
-            else:
-                if str(terminal.get("object_id", "")) != commissioning.terminal_id:
-                    issues.append("current channel source-terminal owner differs from commissioning record")
-                if str(terminal.get("terminal_role", "")) != commissioning.terminal_role:
-                    issues.append("current channel terminal role differs from commissioning record")
-
             config = self._function_configurations.get(str(getattr(binding, "protection_element_id", "")))
             configured = config.input_channel_ids.get(str(getattr(binding, "relay_input_id", ""))) if config else None
             if configured is None:
                 issues.append("current RelayInput configuration is unresolved")
-            elif str(configured) != channel_id:
+            elif str(configured) != str(getattr(binding, "channel_id", "")):
                 issues.append("current RelayInput channel differs from persisted binding")
 
+            source_id = getattr(channel, "source_id", None)
+            if str(source_id or "") != str(getattr(binding, "instrument_id", "")):
+                issues.append("current channel source identity differs from persisted instrument")
+
+            source_family = str(getattr(channel, "source_equipment_type", "") or "").strip().upper()
+            if not source_family:
+                issues.append("channel configuration does not expose its physical source equipment family")
+            elif source_family != str(record.get("instrument_type", "")).strip().upper():
+                issues.append("channel source equipment family differs from commissioning record")
+
+            signal_type = str(getattr(channel, "signal_type", "")).strip().upper()
+            binding_type = str(getattr(binding, "measurement_type", "")).strip().upper()
+            if signal_type != binding_type:
+                issues.append("current channel signal family differs from persisted binding")
+
+            phase = str(getattr(channel, "phase", "")).strip().upper()
+            if phase and phase != str(getattr(binding, "phase_or_sequence", "")).strip().upper():
+                issues.append("current channel phase/sequence differs from persisted binding")
+            if not phase:
+                issues.append("channel configuration does not expose phase/sequence")
+
+            channel_unit = str(getattr(channel, "unit", "")).strip()
+            commissioned_secondary_unit = str(record.get("secondary_unit", "")).strip()
+            if not channel_unit:
+                issues.append("channel configuration does not expose its engineering unit")
+            elif commissioned_secondary_unit and channel_unit.casefold() != commissioned_secondary_unit.casefold():
+                issues.append("channel engineering unit differs from the persisted commissioning secondary unit")
+
+            terminal = getattr(channel, "source_terminal_reference", None)
+            if not isinstance(terminal, Mapping):
+                issues.append("channel configuration does not expose a canonical source terminal reference")
+            else:
+                terminal_equipment = str(terminal.get("object_id", "")).strip()
+                terminal_family = str(terminal.get("equipment_type", "")).strip().upper()
+                terminal_role = str(terminal.get("terminal_role", "")).strip()
+                if terminal_equipment != str(getattr(binding, "instrument_id", "")):
+                    issues.append("channel source terminal belongs to a different physical instrument")
+                if terminal_family and source_family and terminal_family != source_family:
+                    issues.append("channel source terminal equipment family conflicts with channel source family")
+                commissioned_role = str(record.get("terminal_role", "")).strip()
+                if commissioned_role and terminal_role != commissioned_role:
+                    issues.append("channel source terminal role differs from commissioning evidence")
+                observations.append(
+                    "channel source terminal="
+                    f"{terminal_family or 'family unavailable'}:{terminal_equipment or 'identity unavailable'}:{terminal_role or 'role unavailable'}"
+                )
+
+            channel_polarity = getattr(channel, "polarity", None)
+            observations.append(
+                f"channel polarity multiplier={channel_polarity if channel_polarity is not None else 'not exposed'}; "
+                f"commissioned polarity convention={record.get('polarity_convention', 'not recorded')}"
+            )
+            observations.append(
+                f"channel nominal={getattr(channel, 'nominal_value', 'not exposed')}; "
+                f"scale={getattr(channel, 'scale', 'not exposed')}; "
+                f"unit={channel_unit or 'not exposed'}"
+            )
+
         if issues:
-            return tuple(f"CURRENT CONFIGURATION DRIFT / UNRESOLVED — {issue}." for issue in issues)
+            return tuple(
+                [*(f"CURRENT CONFIGURATION DRIFT / UNRESOLVED — {issue}." for issue in issues), *observations]
+            )
         return (
-            "EXPOSED CONFIGURATION CONSISTENT — instrument family, channel/source/terminal identity, "
-            "RelayInput association, signal type, phase/sequence, canonical unit and channel polarity agree. "
-            "This is a read-model comparison only, not a Core qualification decision. "
-            "Full live qualification remains UNRESOLVED because the detached Application configuration "
-            "read model is not the authoritative MeasurementChannel object supplied to the Core validator."
+            "EXPOSED CONFIGURATION CONSISTENT — active instrument, RelayInput/channel association, source family, "
+            "signal, phase, unit and exposed source-terminal identity/role agree with the persisted binding/evidence.",
+            *observations,
+            "Polarity multiplier and commissioning polarity convention are both displayed but are not equated: "
+            "their semantic crosswalk is not established by this read-model comparison.",
+            "Full live qualification remains UNRESOLVED — this is a bounded read-model consistency check, not "
+            "authoritative commissioning validation of the complete physical MeasurementChannel contract.",
         )
 
     def _commissioning_history_timeline(self, metadata: Mapping[str, Any]) -> tuple[str, ...]:
