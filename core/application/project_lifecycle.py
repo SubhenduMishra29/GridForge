@@ -134,8 +134,12 @@ class ProjectLifecycleService:
         self._presentation_factory = presentation_factory
         self._serialize_presentation = serialize_presentation
         self._deserialize_presentation = deserialize_presentation
+        self._project_state_activator_base = project_state_activator
+        self._project_state_activator_owned: list[tuple[object, ProjectStateActivator]] = []
         self._project_state_activator = project_state_activator
         self._project_state_validator = project_state_validator
+        self._presentation_activator_base = presentation_activator
+        self._presentation_activator_owned: dict[object, PresentationActivator] = {}
         self._presentation_activator = presentation_activator
         self._presentation_collection_serializer = presentation_collection_serializer
         self._presentation_collection_deserializer = presentation_collection_deserializer
@@ -145,7 +149,9 @@ class ProjectLifecycleService:
         self._protection_runtime_snapshot_provider = protection_runtime_snapshot_provider
         self._control_snapshot_provider: Callable[[str, int], Any] | None = None
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
-        self._post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
+        self._post_network_activator_base: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
+        self._post_network_activator_owned: dict[object, tuple[Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str]] = {}
+        self._post_network_activator = None
         self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._activation_generation = 1 if context is not None else 0
         self._state = "ACTIVE" if context is not None else "NO_PROJECT"
@@ -310,39 +316,123 @@ class ProjectLifecycleService:
             raise TypeError("validator must be callable.")
         self._project_state_validator = validator
 
-    def compose_project_state_activator(self, activator: ProjectStateActivator) -> None:
-        """Compose an Application-owned state activation before existing state consumers.
+    @staticmethod
+    def _compose_activation_callbacks(callbacks: tuple[Callable[..., Callable[[], None] | None], ...]):
+        """Compose activation callbacks with reverse-order, best-effort compensation."""
+        if not callbacks:
+            return None
 
-        The new activator publishes its candidate authority first so existing
-        project-state composition (including ProtectionRuntime) consumes the
-        candidate registry. Compensation runs in reverse order. If the existing
-        activator fails before returning its rollback callback, this method
-        immediately compensates the newly activated authority.
+        def composed(*args: Any):
+            rollbacks: list[Callable[[], None]] = []
+            try:
+                for callback in callbacks:
+                    rollback = callback(*args)
+                    if rollback is not None:
+                        if not callable(rollback):
+                            raise TypeError("Activation callback rollback must be callable or None.")
+                        rollbacks.append(rollback)
+            except BaseException as original:
+                failures: list[BaseException] = []
+                for rollback in reversed(rollbacks):
+                    try:
+                        rollback()
+                    except BaseException as rollback_error:
+                        failures.append(rollback_error)
+                if failures:
+                    raise BaseExceptionGroup(
+                        "Activation callback failed and one or more compensations also failed.",
+                        [original, *failures],
+                    ) from original
+                raise
+
+            def rollback_all() -> None:
+                failures: list[BaseException] = []
+                for rollback in reversed(rollbacks):
+                    try:
+                        rollback()
+                    except BaseException as rollback_error:
+                        failures.append(rollback_error)
+                if failures:
+                    raise BaseExceptionGroup(
+                        "One or more activation callback compensations failed.",
+                        failures,
+                    )
+
+            return rollback_all
+
+        return composed
+
+    def _rebuild_project_state_activator(self) -> None:
+        callbacks = tuple(callback for _, callback in self._project_state_activator_owned)
+        if self._project_state_activator_base is not None:
+            callbacks += (self._project_state_activator_base,)
+        self._project_state_activator = self._compose_activation_callbacks(callbacks)
+
+    def _rebuild_presentation_activator(self) -> None:
+        callbacks = tuple(self._presentation_activator_owned.values())
+        if self._presentation_activator_base is not None:
+            callbacks += (self._presentation_activator_base,)
+        self._presentation_activator = self._compose_activation_callbacks(callbacks)
+
+    def _rebuild_post_network_activator(self) -> None:
+        callbacks = tuple(
+            callback for callback, _ in self._post_network_activator_owned.values()
+        )
+        if self._post_network_activator_base is not None:
+            callbacks += (self._post_network_activator_base,)
+        self._post_network_activator = self._compose_activation_callbacks(callbacks)
+        modes = [mode for _, mode in self._post_network_activator_owned.values()]
+        if self._post_network_activator_base is not None:
+            modes.append(self._post_network_activation_mode_base)
+        self._post_network_activation_mode = (
+            PERSISTENT_RECONCILIATION_TRANSACTION
+            if PERSISTENT_RECONCILIATION_TRANSACTION in modes
+            else POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
+        )
+
+    def compose_project_state_activator(
+        self, activator: ProjectStateActivator, *, owner: object | None = None
+    ) -> None:
+        """Register a project-state activator, optionally under an explicit owner.
+
+        Owner-scoped entries can be detached without disturbing the constructor
+        callback or registrations belonging to other compositions.
         """
         if not callable(activator):
             raise TypeError("activator must be callable.")
-        previous = self._project_state_activator
+        self._project_state_activator_owned.append((owner, activator))
+        self._rebuild_project_state_activator()
 
-        def composed(context: ProjectContext | None, loaded: LoadedProject | None, network: Any, generation: int):
-            candidate_rollback = activator(context, loaded, network, generation)
-            try:
-                previous_rollback = previous(context, loaded, network, generation) if previous is not None else None
-            except BaseException:
-                if candidate_rollback is not None:
-                    candidate_rollback()
-                raise
-
-            def rollback() -> None:
-                try:
-                    if previous_rollback is not None:
-                        previous_rollback()
-                finally:
-                    if candidate_rollback is not None:
-                        candidate_rollback()
-
-            return rollback
-
-        self._project_state_activator = composed
+    def detach_application_callbacks(self, owner: object) -> bool:
+        """Detach only lifecycle callbacks registered by the exact supplied owner."""
+        if owner is None:
+            raise ValueError("A non-null callback owner is required.")
+        before = (
+            len(self._project_state_activator_owned)
+            + len(self._presentation_activator_owned)
+            + len(self._post_network_activator_owned)
+        )
+        self._project_state_activator_owned = [
+            entry for entry in self._project_state_activator_owned
+            if entry[0] is not owner
+        ]
+        self._presentation_activator_owned = {
+            key: callback for key, callback in self._presentation_activator_owned.items()
+            if key is not owner
+        }
+        self._post_network_activator_owned = {
+            key: entry for key, entry in self._post_network_activator_owned.items()
+            if key is not owner
+        }
+        self._rebuild_project_state_activator()
+        self._rebuild_presentation_activator()
+        self._rebuild_post_network_activator()
+        after = (
+            len(self._project_state_activator_owned)
+            + len(self._presentation_activator_owned)
+            + len(self._post_network_activator_owned)
+        )
+        return before != after
 
     def configure_presentation_factory(self, factory: PresentationFactory) -> None:
         if not callable(factory):
@@ -369,6 +459,7 @@ class ProjectLifecycleService:
         activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None],
         *,
         mode: str = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT,
+        owner: object | None = None,
     ) -> None:
         """Register the explicit post-network activation contract.
 
@@ -383,8 +474,14 @@ class ProjectLifecycleService:
             PERSISTENT_RECONCILIATION_TRANSACTION,
         }:
             raise ValueError(f"Unsupported post-network activation mode: {mode!r}")
-        self._post_network_activator = activator
-        self._post_network_activation_mode = mode
+        if owner is None:
+            self._post_network_activator_base = activator
+            self._post_network_activation_mode_base = mode
+        else:
+            self._post_network_activator_owned[owner] = (activator, mode)
+        if not hasattr(self, "_post_network_activation_mode_base"):
+            self._post_network_activation_mode_base = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
+        self._rebuild_post_network_activator()
 
     def configure_presentation_collection_snapshot_provider(self, provider: PresentationCollectionSnapshotProvider) -> None:
         """Configure the canonical live-document snapshot boundary used by save."""
@@ -399,10 +496,16 @@ class ProjectLifecycleService:
         self._presentation_collection_deserializer = deserializer
         self._presentation_collection_activator = activator
 
-    def configure_presentation_activator(self, activator: PresentationActivator) -> None:
+    def configure_presentation_activator(
+        self, activator: PresentationActivator, *, owner: object | None = None
+    ) -> None:
         if not callable(activator):
             raise TypeError("activator must be callable.")
-        self._presentation_activator = activator
+        if owner is None:
+            self._presentation_activator_base = activator
+        else:
+            self._presentation_activator_owned[owner] = activator
+        self._rebuild_presentation_activator()
 
     def configure_presentation(
         self,
