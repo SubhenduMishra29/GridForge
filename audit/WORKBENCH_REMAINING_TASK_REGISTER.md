@@ -1733,3 +1733,32 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [x] Reconcile the existing source corrections and StyleTokens migration; no further non-zero literal geometry setter was found in the reviewed active composition surfaces. Intentional zero-margin roots remain unchanged.
 - **Status:** source mapping and static comparison complete for this pass; SH-11 remains **PARTIAL**. The matrix distinguishes source-present, partial and not-present capabilities. Dedicated FBD, general multi-page E-CAD, 3D cabinet design, user/role administration, merge/synchronization, IED logical-node mapping and polar transient analysis remain explicit product gaps rather than being presented as implemented.
 - **Acceptance deferred:** PR #1696 is still open/Draft. No app launch, GUI screenshot, tests, imports, compilation, lint, CI/workflows, startup/runtime or numerical checks were run. Rendered comparison and interactive acceptance require a merged/authorized build.
+
+
+## SH-11 — product-wide workbench completion directive (2026-12-25)
+
+**User decision:** after analysis of the 57-image reference pack, GridForge workbenches must implement all applicable functions represented by the references with homogeneous interaction patterns, ergonomic workflows and complete end-to-end functionality. This is a product requirement, not a visual-only styling request.
+
+### Recorded implementation backlog
+- [ ] **SH11-GAP-01 Control FBD:** dedicated function-block editor, typed terminals/signals, block catalogue, validated links, Inspector, persistence, undo/redo and execution/monitoring integration.
+- [ ] **SH11-GAP-02 Electrical CAD:** multi-page drawing/page navigation, symbols, wires, terminals, cross-references and schedules; maintain a deliberate boundary from power-system SLD.
+- [ ] **SH11-GAP-03 Panel/installation design:** 3D cabinet/panel design, equipment placement, terminal schedules and synchronized drawing references.
+- [ ] **SH11-GAP-04 Administration/security:** user/role lifecycle, permission matrix and auditable access changes.
+- [ ] **SH11-GAP-05 Project merge/synchronization:** source/target comparison, Same/Modified/Add/Delete classification, conflict decisions, transactional commit/rollback and audit trail.
+- [ ] **SH11-GAP-06 Protection/IEC 61850:** IED/logical-node mapping, data/service association and validation diagnostics.
+- [ ] **SH11-GAP-07 Transient analysis:** polar result plot, contingency/time selection, magnitude/rank sort, top-N and provenance/export.
+- [ ] **SH11-GAP-08 Cross-workbench composition:** linked SLD, Protection, Studies and Reports contexts without duplicate domain state or monolithic UI ownership.
+- [ ] **SH11-GAP-09 Installation/reporting:** cable/installation intersection analysis, schedules and traceable IEC short-circuit report/print layouts.
+
+### Mandatory acceptance gates for every workbench
+- [ ] Shared interaction grammar for shell/navigation, commands, toolbars, selection, Inspector, dialogs, tables, keyboard shortcuts, diagnostics and undo/redo.
+- [ ] Ergonomic layout: user-resizable/collapsible/restorable panes, preserved splitter state, keyboard accessibility, visible focus, searchable catalogues, clear units, sensible defaults and safe destructive-action confirmation.
+- [ ] Complete behaviour: every control works; no dead/decorative controls; real domain data; validated commands; persistence/save-reopen; recovery; undo/redo and provenance where applicable.
+- [ ] Frozen architecture respected: Core engineering semantics; Application commands/services/events/read models; UI interaction/projection only.
+- [ ] Cross-workbench object identity, selection, diagnostic deep links and project/study/revision provenance preserved.
+- [ ] Dense tables/curves/diagrams remain usable under resizing/scaling and large data volumes.
+- [ ] Source-level reconciliation precedes any tests or GUI acceptance; no runtime/GUI claim before PR #1696 is merged and execution is authorized.
+
+**Definition of done:** screenshot similarity or a static panel is insufficient. A reference capability is complete only when its engineering model, state transitions, validation, commands, persistence, navigation, accessibility and end-to-end engineer journey are implemented and later accepted.
+
+**Priority rule:** preserve SH-11 as the umbrella requirements/reconciliation tracker. Implement each gap in its owning workbench tranche; do not turn SH-11 into a monolithic implementation branch or duplicate the Core/Application domain authority. SH-12 remains paused until SH-11 gap ownership and tranche sequencing are reconciled.
