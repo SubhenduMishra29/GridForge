@@ -1698,3 +1698,6 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 
 - **SH-11 Control full-resolution reference correction (2026-12-25):** Corrected direct Control reference set to ordinals 1, 11, 14, 44, 49 and 57. Confirmed GridForge LadderView/ControlCanvas/LadderProjection source ownership. Function-block, variables/code-pane and grouped automation/HMI parity remain unproven in current source; they are tracked as source-parity questions, not treated as completed. Reclassified false positives 2, 15, 18, 20, 32, 35/36, 42, 47 and 52 to electrical wiring, Protection, SLD or Short-Circuit families. See `audit/SH11_REFERENCE_SCREEN_MATRIX.md`.
+
+
+- **SH-11 Studies / Reports full-resolution correction (2026-12-25):** Study reference set corrected to 7, 23, 27, 31, 45; Protection coordination ordinal 43 separated; report artifact ordinal 56 mapped to Short-Circuit report/export. Corrected prior false mappings: 9 electrical installation design, 21 project administration, 46 SLD/device hierarchy. GridForge ReportsWorkspaceView and Study report document builder are source-confirmed; exact PDF/page-layout parity remains open. See `audit/SH11_REFERENCE_SCREEN_MATRIX.md`.
