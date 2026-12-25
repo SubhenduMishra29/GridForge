@@ -2325,3 +2325,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - The dedicated Control FBD authoring workbench remains absent; existing Control authoring is ladder/rung-oriented.
 - SLD-14/15 engineer acceptance remains open for full orientation/endpoint matrix, failure injection, repeated insertion, undo/redo, deletion and save/reopen. Instrument solver assembly remains blocked until commissioned equivalents exist.
 - **Status: PARTIAL — source-present foundations with functional/acceptance gaps explicitly retained.**
+
+
+### GF-MASTER-0155 — Control FBD architecture prerequisite clarification (2026-12-25)
+- Refined source evidence: `LogicEngine` already owns typed signal-graph semantics, but persisted `ControlConfiguration` is currently a `LadderProgram` aggregate. Component placement and persistence require rung membership; `AddControlComponent` and `ControlApplicationService.add_component` also require `rung_id`.
+- A dedicated FBD editor cannot safely be implemented as a second canvas over the current ladder-only aggregate. Required sequence: first-class graph-program/diagram model and stable layout semantics; Application command/read-model lifecycle; Control schema migration and project persistence; undo/redo; then graph-specific UI/Inspector and end-to-end journey.
+- No synthetic rung workaround, UI-owned engineering topology, duplicate LogicEngine or action registry is authorized. #2008/#2009 CT orientation and BaseException-safe SLD compensation are already present in current #1696 source; test-only permutations remain deferred.
+- **Status remains PARTIAL — FBD model/persistence implementation open; SLD acceptance deferred.**
