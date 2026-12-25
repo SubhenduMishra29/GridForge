@@ -93,3 +93,28 @@ The following details narrow the open work and prevent this proposal from duplic
 - PR #2027 is the SLD-16 consumer-side blocker: a PT/CVT primary terminal needs a typed earth-domain endpoint that can be selected, resolved and projected without masquerading as a Bus or equipment Terminal.
 - This PR #2035 is the SLD-18 provider-side grounding contract: ownership/scope of local earth, typed physical connection semantics, impedance/evidence authority and lifecycle of earth/neutral return topology.
 - These are related but not interchangeable. PR #2035 does not define the PT/CVT endpoint attachment or authorize phase-to-earth insertion; PR #2027 must consume only an approved SLD-18 physical contract. Keep the existing phase-to-earth rejection until both contracts and their cross-layer implementation are complete.
+
+
+## 7. Reuse existing commissioning and migration patterns — without conflating their scope
+
+### Existing evidence patterns
+- `core/application/ct_commissioning.py` defines immutable `CTCommissioningEvidence`: project/equipment identity, test type, observed value and unit, acceptance criteria, test instrument and calibration reference, performed timestamp, operator, recorded/accepted/rejected disposition, reviewer and project revision. Its Application manager uses immutable record snapshots and stale-update protection; its command handler scopes writes to the active project activation and records transaction undo.
+- `core/protection/instrument_commissioning.py` defines versioned `ProtectionInstrumentCommissioning` for CT/PT/CVT measurement bindings. Schema v1 remains `legacy-unqualified` and preserves its original payload without retrospective unit assignment; schema v2 requires canonical A/A for CT and V/V for PT/CVT, explicit polarity/phase/terminal identity and commissioning revision.
+- These are useful design precedents for typed evidence, explicit identity, qualification status, revision binding and non-destructive legacy handling. They are not a substitute for an earth-connection evidence model: CT commissioning evidence qualifies a CT test; protection commissioning qualifies an instrument-to-channel binding. Neither asserts that an electrode, bond or earth-return path was installed, measured or accepted.
+- The source inspected does not establish that the CT evidence manager's records are serialized as part of the canonical Network connectivity payload. Do not assume that adding a record type automatically makes it durable across project save/reopen.
+
+### Connectivity migration constraints
+- `ProjectMigrationService._migrate_network_connectivity` upgrades connectivity schema 1 and 2 by adding empty phase-domain node/connection arrays; schema 3 validates and preserves the arrays; the current serializer requires exact node/connection field sets.
+- Adding typed connection-evidence fields or changing the shape of connection provenance is therefore a connectivity schema evolution, not a harmless optional-field edit. It requires a new connectivity schema version, explicit migration step, serializer/deserializer update, and preservation rules for pre-existing schema-3 records.
+- Migration must not fabricate evidence IDs, commissioning status, installer/operator, calibration reference, measured impedance, earth-domain ownership or a terminal identity. Existing schema-3 `source_reference` values remain opaque legacy references until separately resolved and recommissioned; they must not be promoted to qualified evidence by migration.
+- The exact migration must preserve old payload semantics and round-trip all existing impedance values. If evidence is absent, qualification remains unqualified and any solver consumer requiring commissioned evidence must fail closed.
+
+### Recommended implementation sequence (pending owner approval)
+1. Agree the canonical local-earth identity scope and the permitted physical endpoint matrix for each connection kind.
+2. Define a typed, immutable earth-connection evidence record and ownership/reference policy. Reuse the CT/protection commissioning patterns for explicit identity, revision, review and legacy status, but do not reuse their domain types.
+3. Define whether the evidence record is authoritative for measured/declared impedance or merely supports an independently authoritative configuration/connection value; specify agreement checks and evidence invalidation when endpoints, equipment, configuration or project revision changes.
+4. Version connectivity schema and implement non-inferential migration before persisting the richer record.
+5. Add one Application transaction boundary for local-earth domain plus dependent connection lifecycle, then update projections/read models and solver qualification gates.
+6. Only after the shared provider contract is accepted should SLD-16 implement its PT/CVT consumer binding and revisit the existing fail-closed guard.
+
+This sequence is a recommendation for owner review, not approval to create schema 4 or introduce a new production model in this tranche.
