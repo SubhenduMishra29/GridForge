@@ -2184,3 +2184,20 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Still open:** deliberate schema migration support for future versions, archive/save/reopen lifecycle coverage, FBD execution binding and concurrent-edit conflict semantics.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD execution compiled into the canonical Control LogicEngine
+
+- FBD nodes now compile into the same `LadderProgram.engine` / canonical `LogicEngine`; no second execution engine or parallel component registry is introduced. Runtime IDs are deterministic from the FBD document and node identities.
+- FBD page connections compile to LogicEngine signal edges. Variable output bindings become signal edges to all matching input bindings, including cross-page global/program variables. Multiple output drivers are rejected by the Core document contract.
+- Un-driven FBD input variables resolve from their initial value or caller-supplied value through the exported `FBD_EXTERNAL_VARIABLE_INPUTS_KEY` in `ControlExecutionContext.external_inputs`. Output-bound variable values are exposed in `ControlEvaluationResult.metadata["fbd_variable_outputs"]`.
+- The compiler verifies each saved function-block definition version and exact input/output port snapshot against the current canonical component. Stale/unavailable nodes disable the FBD runtime with diagnostics while keeping the FBD authoring view accessible; the Ladder runtime can continue unless a physical action binding references a disabled FBD node.
+- Constant variables cannot be driven or externally overridden. RETAIN-bound variables fail closed until retained-value persistence is implemented. Unchanged function-block runtime state is preserved across in-session FBD edits.
+- FBD runtime components and generated connections are excluded from Ladder persistence/read projections; the FBD document remains the persistence authority. Runtime state is not yet persisted across project reopen.
+
+**Source:** `core/control/configuration.py`; `core/control/engine.py`; `core/control/fbd.py`; `core/application/services/control_service.py`; `core/control/__init__.py`.
+
+**Still open:** RETAIN semantics/persistence, expression-level variable resolution, project archive/save/reopen lifecycle and runtime-state persistence, future schema/definition migration, concurrent-edit conflict semantics, and authorized tests/GUI acceptance.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
