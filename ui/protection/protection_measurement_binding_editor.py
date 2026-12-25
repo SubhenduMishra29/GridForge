@@ -912,8 +912,10 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             raise ValueError("Select an explicit commissioning display unit.")
         return float(data[1])
 
-    def _commissioning_history_timeline(self, metadata: Mapping[str, Any]) -> tuple[str, ...]:
-        """Present retained commissioning records in grouped, read-only sections."""
+    def _commissioning_history_timeline(
+        self, metadata: Mapping[str, Any], *, binding: Any
+    ) -> tuple[str, ...]:
+        """Present only this binding's retained commissioning records and deltas."""
         history_present = "instrument_commissioning_history" in metadata
         history = metadata.get("instrument_commissioning_history") if history_present else ()
         if not history_present:
@@ -926,6 +928,11 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             lines = [f"Commissioning history: {len(history)} retained snapshot(s), oldest first (read-only)."]
         snapshots: list[tuple[str, Mapping[str, Any]]] = []
         records: list[tuple[str, Mapping[str, Any], bool]] = []
+        expected_identity = {
+            "binding_id": str(getattr(binding, "binding_id", "")).strip(),
+            "channel_id": str(getattr(binding, "channel_id", "")).strip(),
+            "instrument_id": str(getattr(binding, "instrument_id", "")).strip(),
+        }
         for index, snapshot in enumerate(history if isinstance(history, (list, tuple)) else (), start=1):
             label = f"Historical snapshot {index}/{len(history)}"
             if not isinstance(snapshot, Mapping):
@@ -936,6 +943,24 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         if isinstance(current, Mapping):
             records.append(("Current persisted record", current, False))
         for label, snapshot, historical in records:
+            identity_issues = []
+            for field, expected in expected_identity.items():
+                actual = snapshot.get(field)
+                if not expected:
+                    identity_issues.append(f"selected binding {field} is unavailable")
+                elif actual in (None, ""):
+                    identity_issues.append(f"persisted {field} is unavailable")
+                elif str(actual).strip() != expected:
+                    identity_issues.append(
+                        f"persisted {field}={actual!r} does not match selected binding {expected!r}"
+                    )
+            if identity_issues:
+                lines.append(
+                    f"{label}: BINDING-SCOPE MISMATCH / UNRESOLVED — "
+                    + "; ".join(identity_issues)
+                    + ". Snapshot is displayed as retained source evidence but excluded from this binding's revision comparison."
+                )
+                continue
             snapshots.append((label, snapshot))
             schema_version = _commissioning_schema_version(snapshot)
             if schema_version == 1:
@@ -1035,7 +1060,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             f"Signal / quantity / phase: {getattr(binding, 'measurement_type', 'unavailable')} / {getattr(binding, 'result_quantity', 'unavailable')} / {getattr(binding, 'phase_or_sequence', 'unavailable')}",
         ]
         if metadata is not None:
-            lines.extend(self._commissioning_history_timeline(metadata))
+            lines.extend(self._commissioning_history_timeline(metadata, binding=binding))
         if metadata is None:
             lines.append("Evidence category: CURRENT PERSISTED COMMISSIONING RECORD — INVALID; binding metadata is not a mapping.")
             lines.append("Historical commissioning evidence: unavailable because binding metadata cannot be interpreted.")
