@@ -178,6 +178,16 @@ class CommandManager:
         return self._history_scope_provider
 
     @property
+    def recovery_snapshot_provider(self) -> RecoverySnapshotProvider | None:
+        """Return the configured recovery snapshot callback for ownership handoff."""
+        return self._recovery_snapshot_provider
+
+    @property
+    def recovery_directory(self) -> Path | None:
+        """Return the configured recovery artifact directory for ownership handoff."""
+        return self._recovery_directory
+
+    @property
     def integrity_state(self) -> str:
         """Return CLEAN or DEGRADED for the command/Core synchronization boundary."""
         return self._integrity_state
