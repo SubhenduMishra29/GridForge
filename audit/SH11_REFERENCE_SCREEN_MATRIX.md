@@ -627,3 +627,37 @@ No Core/Application read model changes, no duplicate authority, no evidence muta
 **Implementation guard:** do not begin new feature work solely because a vendor screenshot depicts it. First establish product scope, canonical Core/Application contracts and ownership in #1696. Specialist CAD/3D references are not authorization to create duplicate or UI-owned engineering authority.
 
 **Verification:** static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks. #1696 remains authoritative; the Madhuri branch remains 78 ahead / 0 behind the recorded #1696 baseline. PR #2018 remains Draft/open.
+
+
+## VIS-GAP-01 — Control FBD contract boundary audit (2026-12-25)
+
+**Decision: do not implement a presentation-only FBD canvas on the current #1696 contract.** The source audit does not establish a first-class semantic FBD document/model or an Application-owned FBD authoring lifecycle.
+
+### Confirmed canonical source
+
+- `core/control/logic/ladder.py` defines `LadderProgram`, `LadderRung` and `LadderElementRef`; its module contract explicitly describes program/rung membership while LogicEngine owns signals, dependencies, state and evaluation.
+- `core/application/commands/control_commands.py` exposes immutable Control component, signal connection/disconnection, dependency and Ladder rung commands. The available layout commands are rung/element-oriented.
+- `core/application/control_command_handlers.py` routes these commands to the Application-owned Control service and preserves the Application transaction boundary.
+- `ui/control/control_workspace.py` constructs `ControlCanvas`, `LadderInteraction`, `ControlToolPalette`, `ControlExplorer` and `ControlInspector`; the view is explicitly named `ControlLadderView`.
+- `ui/control/ladder/ladder_projection.py` projects the immutable `ControlProgramReadModel` to the existing ControlCanvas. `ladder_geometry.py` encodes rung rows and component positions.
+- `ControlInspector` supports capability-driven configuration, action bindings, interlocks and engineering signal mappings. These are valuable reusable contracts, but they do not establish FBD document layout, block grouping, typed pin geometry or FBD-specific execution semantics.
+
+### Contract gap — required before UI implementation
+
+1. No dedicated Core FBD program/document, network, node, group or layout contract was located.
+2. No explicit FBD read model or Application command family for create/move/group/ungroup/connect/disconnect FBD nodes was located.
+3. No canonical typed-pin contract covering FBD input/output direction, data type, cardinality, fan-out and compatibility was established by the inspected Ladder surface.
+4. No FBD-specific persistence, revision, undo/redo, copy/paste or migration contract was established.
+5. Existing generic LogicEngine components/connections must not be assumed to imply a complete graphical FBD authoring model.
+
+### Required ownership-correct next design step
+
+- Define the FBD semantic contract in Core only after auditing existing LogicEngine component/port/dependency types and deciding whether they can safely represent a graph without Ladder rung membership.
+- Define Application-owned immutable commands, transactions, read models, persistence and revision semantics for graph authoring; preserve the current Control Application boundary.
+- Keep FBD geometry, block grouping, routing, selection and rendering in UI presentation adapters. Do not place execution semantics, graph authority or persisted layout truth solely in Qt widgets.
+- Reuse canonical Control component identities and signal semantics where valid; do not create duplicate component, signal, execution or project identity authorities.
+- Only then implement a dedicated FBD editor as a separate Control view alongside Ladder, not as a replacement for the existing Ladder workspace.
+
+**No code change made for VIS-GAP-01:** the required semantic/Application contract is not established, so a UI-only implementation would create disposable graphics with no canonical lifecycle and violate the frozen architecture. This is an intentional stop condition, not a completed feature.
+
+Verification: static source inspection/fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
