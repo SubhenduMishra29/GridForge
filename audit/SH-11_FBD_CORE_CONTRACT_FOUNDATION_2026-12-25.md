@@ -1,11 +1,12 @@
-# SH-11 — FBD Core Contract Foundation
+# SH-11 — FBD Core, Application and Editor Foundation
 
 Date: 2026-12-25
-Status: PARTIAL — CORE CONTRACTS, PERSISTENCE, APPLICATION AGGREGATE COMMAND AND TYPED PORT VALIDATION IMPLEMENTED; EDITOR/RUNTIME INTEGRATION OPEN
+Status: PARTIAL — CORE CONTRACTS, TRANSACTIONAL COMMANDS, APPLICATION READ MODELS AND INITIAL FBD AUTHORING SURFACE IMPLEMENTED; EXECUTION/LIFECYCLE ACCEPTANCE OPEN
 Branch: `sh11/fbd-core-contracts`
 
 ## Scope implemented
 
+### Core model and persistence
 - Added `core/control/fbd.py` with headless immutable contracts for typed FBD variables, function-block instances, directed signal connections, pages and project/program documents.
 - Added identity, finite-coordinate, uniqueness, serialization and declared-variable-reference validation.
 - Added page/local variable owner identities while preserving FBDVariable positional constructor compatibility. Page-scoped variables must belong to an existing page; local variables must belong to an existing function-block instance. Name uniqueness is evaluated within the owning scope.
@@ -16,32 +17,46 @@ Branch: `sh11/fbd-core-contracts`
 - FBD document validation checks input/output variable bindings against the corresponding port direction and data type.
 - Exported the FBD contracts through `core.control`.
 - Added optional FBD persistence to the existing project-owned `ControlConfiguration`, preserving positional constructor compatibility and legacy configurations without an FBD payload.
+
+### Application commands and read models
 - Exposed the FBD document through the canonical `ControlProgramReadModel`.
 - Added `control.set_fbd_document` / `SetFBDDocument`, routed through the existing Control handlers and bootstrap-registered CommandManager.
-- Added Application-owned aggregate replacement with deserialization, active-program identity and aggregate validation, local failure recovery and transaction-recorded undo. The canonical Control event path publishes `ControlProgramChanged`.
 - Added dedicated commands and handlers for page add/remove, node upsert/remove, typed-port connect/disconnect, and variable upsert/remove.
 - Each fine-grained operation builds and validates an immutable candidate aggregate before assignment, then records one prior-document snapshot in the existing Transaction. Node deletion removes incident connections and its local variables atomically; page deletion removes its page-scoped and owned local variables. Variable deletion rejects live references.
-- Added Application function-block definition read models via `ControlApplicationService.describe_function_block` and `Application.describe_control_function_block`. Port contracts are projected from the existing Core Control component `input_definition()` and `output_definition()`; no parallel component registry or execution engine was introduced.
+- Added Application function-block definition read models via `ControlApplicationService.describe_function_block` and `Application.describe_control_function_block`. Port contracts are projected from existing Core Control component `input_definition()` and `output_definition()`; no parallel component registry or execution engine was introduced.
+- Added detached Application read models for FBD document, page, node, connection and variable state. The ControlProgramReadModel now exposes this projection alongside the Core document.
+- Exposed the canonical Control component capability list through Application for FBD authoring.
 - Corrected TON/TOF/TP timer alias handling while resolving definition contracts.
+
+### FBD editor and Variables pane
+- Added a dedicated Function Block Diagram tab beside Ladder in the existing ControlWorkspace.
+- Both views refresh from the same ControlProgramReadModel through the existing ControlUpdateCoordinator.
+- Added a passive FBD canvas projection showing function-block instances, typed input/output ports and directed connections.
+- Added a Variables pane showing variable name, IEC data type, scope/owner, initial value and retain/constant flags.
+- Added Application-command-driven page creation/removal, function-block instance creation/removal, typed port connection/disconnection and program variable creation/removal.
+- Function-block types and port definitions are resolved from Application/Core capability APIs. Configuration is supplied as JSON and node snapshots retain port definitions and definition version.
+- UI changes execute through `Application.execute()`; no UI-owned engineering authority, second command registry or second undo system was introduced.
 
 ## Architecture boundary
 
 - FBD is a distinct authoring representation; it does not reuse Ladder rung membership.
-- The contracts contain no Qt, graphics-scene, UI or plugin imports.
+- Core contracts contain no Qt, graphics-scene, UI or plugin imports.
 - Function-block port contracts originate from canonical Core Control component definitions.
 - Coordinates are persisted presentation metadata; execution semantics remain outside the FBD UI and must be reconciled with the canonical Control execution model.
-- Aggregate replacement uses the existing Application CommandManager and Transaction history authority. No second execution or undo engine was introduced.
+- All persistent FBD changes use the existing Application CommandManager and Transaction history authority.
+- The FBD canvas is a projection; it does not evaluate logic or execute Control cycles.
 
 ## Still open
 
-1. Connect the FBD editor to `Application.describe_control_function_block` and persist canonical definition snapshots with version migration handling.
-2. Implement FBD page/node/connection/variable read-model projections and the FBD editor/variables pane.
-3. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority.
-4. Complete archive/save/reopen compatibility and migration handling across project lifecycle and study provenance.
-5. Add strict recursive JSON validation for parameters and metadata, plus expression-level variable visibility/resolution rules.
-6. Add fine-grained command conflict/revision semantics for concurrent editor sessions.
-7. Perform tests and runtime/GUI acceptance only when explicitly authorized.
+1. Add edit/move workflows for existing function-block nodes and their configuration/parameters.
+2. Add authoring of input/output variable bindings and page/local scoped variables in the Variables pane.
+3. Add expression-level variable visibility/resolution rules and strict recursive JSON validation for parameters and metadata.
+4. Add definition-version migration for persisted function-block port snapshots.
+5. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents.
+6. Define and implement FBD-to-runtime compilation/binding through the existing Control execution authority; do not introduce a second runtime.
+7. Add revision/conflict semantics for concurrent editor sessions.
+8. Perform tests and runtime/GUI acceptance only when explicitly authorized.
 
 ## Verification boundary
 
-Source fetch-back and source inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were run. This is not an FBD implementation closeout.
+Source fetch-back and source inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were run. This is not an SH-11 or FBD implementation closeout.
