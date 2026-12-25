@@ -168,6 +168,9 @@ class FBDNodeReadModel:
     input_ports: Mapping[str, str]
     output_ports: Mapping[str, str]
     definition_version: str
+    current_definition_version: str | None
+    definition_status: str
+    definition_diagnostic: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("parameters", "input_bindings", "output_bindings", "input_ports", "output_ports"):
@@ -881,10 +884,44 @@ class ControlApplicationService:
             metadata={"operation": "remove_variable", "variable_id": variable_id},
         )
 
-    @staticmethod
-    def _project_fbd_document(document: FBDDocument | None) -> FBDDocumentReadModel | None:
+    def _project_fbd_document(self, document: FBDDocument | None) -> FBDDocumentReadModel | None:
         if document is None:
             return None
+
+        def project_node(node: FBDNode) -> FBDNodeReadModel:
+            try:
+                current_definition = self.describe_function_block(
+                    node.function_block_type, node.parameters
+                )
+                current_version = current_definition.definition_version
+                status = (
+                    "CURRENT" if current_version == node.definition_version
+                    and dict(current_definition.inputs_by_name) == dict(node.input_ports)
+                    and dict(current_definition.outputs_by_name) == dict(node.output_ports)
+                    else "UPDATE_AVAILABLE"
+                )
+                diagnostic = None
+            except Exception as exc:
+                current_version = None
+                status = "UNAVAILABLE"
+                diagnostic = str(exc)
+            return FBDNodeReadModel(
+                node_id=node.node_id,
+                function_block_type=node.function_block_type,
+                instance_name=node.instance_name,
+                x=node.x,
+                y=node.y,
+                parameters=node.parameters,
+                input_bindings=node.input_bindings,
+                output_bindings=node.output_bindings,
+                input_ports=node.input_ports,
+                output_ports=node.output_ports,
+                definition_version=node.definition_version,
+                current_definition_version=current_version,
+                definition_status=status,
+                definition_diagnostic=diagnostic,
+            )
+
         return FBDDocumentReadModel(
             document_id=document.document_id,
             program_id=document.program_id,
@@ -894,22 +931,7 @@ class ControlApplicationService:
                     page_id=page.page_id,
                     name=page.name,
                     order=page.order,
-                    nodes=tuple(
-                        FBDNodeReadModel(
-                            node_id=node.node_id,
-                            function_block_type=node.function_block_type,
-                            instance_name=node.instance_name,
-                            x=node.x,
-                            y=node.y,
-                            parameters=node.parameters,
-                            input_bindings=node.input_bindings,
-                            output_bindings=node.output_bindings,
-                            input_ports=node.input_ports,
-                            output_ports=node.output_ports,
-                            definition_version=node.definition_version,
-                        )
-                        for node in page.nodes
-                    ),
+                    nodes=tuple(project_node(node) for node in page.nodes),
                     connections=tuple(
                         FBDConnectionReadModel(
                             source_node_id=connection.source_node_id,
