@@ -2355,3 +2355,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - `Application.read_control()` now exposes graph programs, node ports/types/state/enabled/configuration/coordinates, connections and dependencies. Cross-program component IDs and incarnation UUIDs are validated globally across Ladder and FBD.
 - **Important limitation:** `ControlEngine.configure()` still binds only `ControlConfiguration.program.engine`; FBD graphs are persisted and editable but are not yet scheduled/evaluated by the Control runtime. Canvas/Inspector and end-to-end acceptance remain open.
 - **Status: PARTIAL — Application editing/read boundary implemented; runtime/UI integration open.** Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0159 — Madhuri SH-11 source contribution reconciliation (2026-12-25)
+- Integrated five production UI files from root PRs #2011–#2014 on the dedicated Control FBD/workbench reconciliation branch.
+- Control presentation: type-specific contact/coil/NOT/Boolean/function/timer/latch/interlock/undervoltage symbols; five scrollable Inspector tabs. Existing read-model, projected state, port identity and Application command boundary preserved.
+- Protection ergonomics: scrollable ANSI function settings; resizable TCC and coordination plot/evidence splitters; scrollable CT/PT/CVT measurement binding, persisted inventory and commissioning form with fixed status.
+- Reviewed against canonical #1696 base SHA 1f9f1f922e08bb10728c3a147a92701a2138a0d3; the five target production files were unchanged from that baseline before selective integration. No competing edits were overwritten.
+- The four source PRs remain OPEN / DRAFT; no PR merge, issue closure, #1696 update or main update was performed.
+- Status: PARTIAL — source integration complete; visual/reference and accessibility acceptance open. This does not complete Control FBD authoring/runtime. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
