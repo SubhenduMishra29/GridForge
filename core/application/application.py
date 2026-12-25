@@ -5594,10 +5594,11 @@ class Application:
         self._study_service.shutdown(wait=wait)
 
     def shutdown(self, *, wait: bool = True) -> None:
-        """Release Application-owned background resources exactly once.
+        """Release Application-owned background resources safely across calls.
 
         Calls are serialized. If teardown raises, a later call may retry the
-        idempotent detach and executor-shutdown operations.
+        idempotent detach and executor-shutdown operations. A later wait=True
+        call may also join resources first shut down with wait=False.
         """
         with self._shutdown_lock:
             if self._shutdown_complete:
