@@ -90,6 +90,7 @@ class ControlEngine:
             raise TypeError("configuration must be a ControlConfiguration.")
         if activation_generation is not None and int(activation_generation) < 1:
             raise ValueError("activation_generation must be positive when provided.")
+        configuration.compile_fbd_runtime()
         configuration.validate()
         logic_engine = configuration.program.engine
         bindings: list[ControlActionBinding] = []
