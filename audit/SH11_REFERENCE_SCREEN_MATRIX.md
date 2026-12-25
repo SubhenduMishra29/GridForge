@@ -373,3 +373,21 @@ The separate layout payload is now connected to the active project lifecycle and
 - On project close, the layout authority is reset; failed activation restores the exact previous layout snapshot.
 **Remaining architecture work:** FBDNode still retains x/y for compatibility and the existing Inspector's move/update flow still writes them. There is not yet an Application-owned reversible/undoable layout-position command, so editing/moving nodes must be migrated before Core x/y can be removed. Do not claim the final separation complete. SH-11 remains PARTIAL; 57-image rendered comparison/GUI acceptance is still outstanding.
 No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## SH-11 — current FBD ownership and layout disposition (2026-12-25)
+
+The earlier PR #2044 ownership checkpoint is superseded by the source integrations now present on the #2022 continuation. PR #2019 was closed without merge, but its FBD source contribution is present on the continuation; the FBD-specific Core contract, command/handler, Control service, LogicEngine bridge and dedicated UI files were not re-imported as duplicates. PR #2048 completed the missing Application port-contract read boundary. PR #2049 added the separate project-persisted `ControlFBDLayout`, legacy-coordinate extraction, project activation/rollback, detached save snapshot and layout-based read projection.
+
+| SH-11 surface | Current disposition |
+|---|---|
+| Core FBD document, page, node, connection and typed-variable contracts | Present; typed-value validation corrections integrated |
+| Application FBD lifecycle commands and canonical Control/LogicEngine bridge | Present; no second execution engine introduced |
+| FBD canvas/workspace surface | Present in source; rendered reference/GUI acceptance not performed |
+| Function-block port discovery through Application | Integrated by #2048 |
+| Separate project-persisted layout and read projection | Integrated by #2049; legacy `FBDNode.x/y` compatibility remains |
+| Layout edit authority | OPEN — no Application-owned undoable position command; current workspace still edits Core node coordinates |
+| RETAIN lifecycle and expression-level variable resolution | OPEN — not claimed implemented |
+| Schema/definition migration, concurrent-editor conflict semantics, save/reopen and full engineer journeys | OPEN — acceptance deferred |
+| 57-image rendered comparison | OPEN — family/ordinal inventory is not visual acceptance |
+
+This corrected disposition supersedes any earlier same-day statement that the #2019 FBD source was absent from the continuation. The separate layout is an intermediate persistence/read-projection boundary, not completed Core/UI separation. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
