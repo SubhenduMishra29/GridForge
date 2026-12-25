@@ -2395,3 +2395,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Added same-engine LogicEngine runtime checkpoints and coordinated reset/evaluation rollback so failure/cancellation in one program restores all program states, signals, enabled flags and evaluation clocks. No competing evaluator, scheduler, command manager or registry introduced.
 - Preserved legacy Ladder `logic_result` field and added `graph_logic_results` to ControlEvaluationResult.
 - **Status: PARTIAL — source runtime integrated; FBD canvas/Inspector, output-binding authoring UI, worker/readback, project lifecycle and GUI acceptance remain open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### GF-MASTER-0164 — Protection function-to-binding and commissioning navigation (2026-12-25)
+- Integrated Madhuri PR #2018 across the existing Protection Inspector and measurement-binding editor.
+- Accessible action routes exact canonical function identity into the existing Measurement Bindings tab, refreshes Application read models, selects the exact eligible function and reports missing physical CT/PT/CVT input. Callback is detached during Inspector disposal.
+- Eligibility projection now recognizes CT/current and PT/CVT/voltage pairs with a resolved physical CT/PT/CVT instrument. Added selected persisted-binding evidence detail; schema-v2 is labeled COMMISSIONED only after canonical `ProtectionInstrumentCommissioning.from_dict()` validation, schema-v1 remains LEGACY-UNQUALIFIED without inferred units, and malformed records remain INVALID.
+- Preserved #2014 scroll, #2015 provenance, #2016 RelayInput identity diagnostics and #2017 function navigator. No configuration/binding/commissioning mutation, protection decision eligibility, persistence or command semantics changed.
+- PR #2018 remains OPEN / DRAFT. **Status: PARTIAL — source integrated; visual/reference and accessibility acceptance open.** No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
