@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from uuid import uuid4
 
@@ -42,6 +43,8 @@ class FBDWorkspaceView(QWidget):
         self._block_type.setObjectName("FBDFunctionBlockType")
         self._instance_name = QLineEdit(self)
         self._instance_name.setPlaceholderText("Function-block instance name")
+        self._block_configuration = QLineEdit("{}", self)
+        self._block_configuration.setPlaceholderText("Function-block configuration JSON")
         self._add_node = QPushButton("Add Function Block", self)
         self._node_selector = QComboBox(self)
         self._remove_node = QPushButton("Remove Selected Block", self)
@@ -89,6 +92,7 @@ class FBDWorkspaceView(QWidget):
         block_row.addWidget(QLabel("Function block", self))
         block_row.addWidget(self._block_type, 1)
         block_row.addWidget(self._instance_name, 1)
+        block_row.addWidget(self._block_configuration, 1)
         block_row.addWidget(self._add_node)
         block_row.addWidget(self._node_selector, 1)
         block_row.addWidget(self._remove_node)
@@ -197,7 +201,7 @@ class FBDWorkspaceView(QWidget):
         has_document = self._read_model is not None
         has_page = bool(self._pages)
         for widget in (self._page_name, self._add_page, self._block_type,
-                       self._instance_name, self._add_variable):
+                       self._instance_name, self._block_configuration):
             widget.setEnabled(enabled)
         self._remove_page.setEnabled(enabled and has_page)
         for widget in (self._add_node, self._node_selector, self._remove_node,
@@ -206,6 +210,7 @@ class FBDWorkspaceView(QWidget):
                        self._disconnect, self._remove_variable):
             widget.setEnabled(enabled and has_page)
         self._add_node.setEnabled(enabled and has_document and has_page)
+        self._add_variable.setEnabled(enabled and has_document)
         self._add_variable.setEnabled(enabled and has_document)
 
     def _current_page(self):
@@ -259,7 +264,12 @@ class FBDWorkspaceView(QWidget):
             self._status.setText("Select a page and function-block type, then enter an instance name.")
             return
         try:
-            definition = self._application.describe_control_function_block(str(component_type))
+            configuration = json.loads(self._block_configuration.text().strip() or "{}")
+            if not isinstance(configuration, dict):
+                raise ValueError("Function-block configuration must be a JSON object.")
+            definition = self._application.describe_control_function_block(
+                str(component_type), configuration
+            )
             index = len(page.nodes)
             node = FBDNode(
                 node_id=f"fbd-node-{uuid4().hex[:12]}",
@@ -267,12 +277,14 @@ class FBDWorkspaceView(QWidget):
                 instance_name=instance_name,
                 x=80.0 + (index % 3) * 300.0,
                 y=80.0 + (index // 3) * 220.0,
+                parameters=configuration,
                 input_ports={port.name: port.data_type for port in definition.inputs},
                 output_ports={port.name: port.data_type for port in definition.outputs},
                 definition_version=definition.definition_version,
             )
             self._execute(UpsertFBDNode(page_id=page.page_id, node=node.to_dict()))
             self._instance_name.clear()
+            self._block_configuration.setText("{}")
         except Exception as exc:
             self._status.setText(f"Function block could not be created: {exc}")
 
