@@ -2310,3 +2310,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Mandatory cross-workbench gates: shared interaction grammar; ergonomic/resizable/accessible layout; functional controls and complete lifecycle; Core/Application/UI boundary; canonical identity and cross-workbench navigation; provenance; dense-data usability; source-first verification.
 - Definition of done requires engineering semantics, state transitions, validation, commands, persistence, navigation, accessibility and end-to-end engineer journey. A visually similar static panel is insufficient.
 - SH-11 remains the umbrella requirements/reconciliation tracker; each gap is implemented by its owning workbench tranche. SH-12 remains paused pending SH-11 gap ownership/sequencing. No GUI acceptance is claimed before PR #1696 is merged and execution authorized.
+
+## 2026-12-25 — GF-MASTER-0154 / Common workbench: Library preference lifecycle
+
+- The canonical `libraries` workspace was registered in `workspace_defaults.py` and `LibraryEditor` already implemented visibility and splitter preference capture/application, but `WorkspacePreferenceStore` rejected the `libraries` workspace ID.
+- This mismatch made the shared workspace preference lifecycle incomplete for Libraries and could raise during preference load/save when activating or leaving that workspace.
+- Added `LIBRARY_WORKSPACE_ID` to the common preference store allow-list and its existing `body` splitter contract. No schema migration, second registry, project package state, Application revision or Core dependency was added.
+- **Status: CORRECTED — source/fetch-back only; tests and interactive acceptance deferred.** The common workspace foundation remains PARTIAL across the wider product.
