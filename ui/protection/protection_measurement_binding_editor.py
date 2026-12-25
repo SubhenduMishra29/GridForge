@@ -899,16 +899,30 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
     @staticmethod
     def _commissioning_evidence_summary(binding: Any) -> str:
         """Describe persisted commissioning provenance without qualifying or converting it."""
-        metadata = getattr(binding, "metadata", {}) or {}
-        record = metadata.get("instrument_commissioning") if isinstance(metadata, Mapping) else None
+        raw_metadata = getattr(binding, "metadata", {})
+        metadata = raw_metadata if isinstance(raw_metadata, Mapping) else None
+        record_present = metadata is not None and "instrument_commissioning" in metadata
+        record = metadata.get("instrument_commissioning") if metadata is not None else None
         lines = [
             f"Binding: {getattr(binding, 'binding_id', 'unavailable')}",
             f"Protection element / RelayInput: {getattr(binding, 'protection_element_id', 'unavailable')} / {getattr(binding, 'relay_input_id', 'unavailable')}",
             f"Physical instrument / channel: {getattr(binding, 'instrument_id', 'unavailable')} / {getattr(binding, 'channel_id', 'unavailable')}",
             f"Signal / quantity / phase: {getattr(binding, 'measurement_type', 'unavailable')} / {getattr(binding, 'result_quantity', 'unavailable')} / {getattr(binding, 'phase_or_sequence', 'unavailable')}",
         ]
-        if not isinstance(record, Mapping):
+        if metadata is None:
+            lines.append(
+                "Commissioning evidence: INVALID — binding metadata is not a mapping; "
+                "the original persisted value is retained and has not been interpreted."
+            )
+            return "\n".join(lines)
+        if not record_present:
             lines.append("Commissioning evidence: NOT COMMISSIONED — no persisted instrument_commissioning record.")
+            return "\n".join(lines)
+        if not isinstance(record, Mapping):
+            lines.append(
+                "Commissioning evidence: INVALID — instrument_commissioning metadata is not a mapping; "
+                "the original persisted value is retained."
+            )
             return "\n".join(lines)
 
         schema_version = _commissioning_schema_version(record)
@@ -996,9 +1010,17 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._commission_polarity.addItem("Select explicitly…", None)
         for choice in choices:
             self._commission_polarity.addItem(choice, choice)
-        record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
+        binding_metadata = getattr(binding, "metadata", {})
+        record = (
+            binding_metadata.get("instrument_commissioning")
+            if isinstance(binding_metadata, Mapping)
+            else None
+        )
         if isinstance(record, Mapping) and _commissioning_schema_version(record) == 2:
-            entry_units = (record.get("metadata", {}) or {}).get("entry_display_units", {})
+            raw_record_metadata = record.get("metadata", {})
+            record_metadata = raw_record_metadata if isinstance(raw_record_metadata, Mapping) else {}
+            raw_entry_units = record_metadata.get("entry_display_units", {})
+            entry_units = raw_entry_units if isinstance(raw_entry_units, Mapping) else {}
             primary_display = str(entry_units.get("primary", self._commission_primary_unit.currentText()))
             secondary_display = str(entry_units.get("secondary", self._commission_secondary_unit.currentText()))
             self._commission_primary_unit.setCurrentText(primary_display)
