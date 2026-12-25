@@ -149,6 +149,7 @@ class ProjectLifecycleService:
         self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
         self._activation_generation = 1 if context is not None else 0
         self._state = "ACTIVE" if context is not None else "NO_PROJECT"
+        self._disposed = False
         self._rollback_error: Exception | None = None
         if self._protection_snapshot_provider is not None and context is not None:
             initial_protection_snapshot = self._protection_snapshot_provider(
@@ -167,6 +168,7 @@ class ProjectLifecycleService:
     def presentation(self) -> Any: return self._presentation
     def activate_presentation(self, presentation: Any | None) -> Any | None:
         """Switch the active in-project presentation without changing project identity."""
+        self._ensure_not_disposed()
         if presentation is not None:
             if self._context is None:
                 raise RuntimeError("Cannot activate a presentation without an active project.")
@@ -199,6 +201,52 @@ class ProjectLifecycleService:
     def rollback_error(self) -> Exception | None: return self._rollback_error
 
     @property
+    def disposed(self) -> bool:
+        """Return whether this lifecycle has released its Application composition."""
+        return self._disposed
+
+    def _ensure_not_disposed(self) -> None:
+        if self._disposed:
+            raise RuntimeError("ProjectLifecycleService has been disposed.")
+
+    def dispose(self) -> None:
+        """Idempotently detach Application callbacks and release project-owned references.
+
+        Disposal is terminal. It does not save, activate, or invoke callbacks; the
+        Application must stop its owned executors before calling this method.
+        """
+        if self._disposed:
+            return
+        self._disposed = True
+        self._state = "DISPOSED"
+        self._context = None
+        self._network = None
+        self._presentation = None
+        self._protection_saved_snapshot = None
+        for attribute in (
+            "_network_factory",
+            "_activate_network",
+            "_loader",
+            "_saver",
+            "_project_duplicator",
+            "_presentation_factory",
+            "_serialize_presentation",
+            "_deserialize_presentation",
+            "_project_state_activator",
+            "_project_state_validator",
+            "_presentation_activator",
+            "_presentation_collection_serializer",
+            "_presentation_collection_deserializer",
+            "_presentation_collection_activator",
+            "_presentation_collection_snapshot_provider",
+            "_protection_snapshot_provider",
+            "_protection_runtime_snapshot_provider",
+            "_control_snapshot_provider",
+            "_post_network_activator",
+        ):
+            setattr(self, attribute, None)
+
+    @property
     def presentation_configured(self) -> bool:
         """Return whether this lifecycle has an explicit presentation contract."""
         return (
@@ -209,6 +257,7 @@ class ProjectLifecycleService:
 
     def capture_presentation_configuration(self) -> PresentationConfigurationSnapshot:
         """Capture the exact presentation contract for transactional transition setup."""
+        self._ensure_not_disposed()
         return PresentationConfigurationSnapshot(
             factory=self._presentation_factory,
             serializer=self._serialize_presentation,
@@ -222,6 +271,7 @@ class ProjectLifecycleService:
 
     def restore_presentation_configuration(self, snapshot: PresentationConfigurationSnapshot) -> None:
         """Restore a previously captured presentation contract without side effects."""
+        self._ensure_not_disposed()
         if not isinstance(snapshot, PresentationConfigurationSnapshot):
             raise TypeError("snapshot must be a PresentationConfigurationSnapshot.")
         self._presentation_factory = snapshot.factory
@@ -235,18 +285,21 @@ class ProjectLifecycleService:
 
     def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any]) -> None:
         """Configure the detached Control aggregate snapshot captured at save entry."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("control snapshot provider must be callable.")
         self._control_snapshot_provider = provider
 
     def configure_protection_runtime_snapshot_provider(self, provider: ProtectionRuntimeSnapshotProvider) -> None:
         """Configure the typed ANSI 24/32 runtime-state save boundary."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("protection runtime snapshot provider must be callable.")
         self._protection_runtime_snapshot_provider = provider
 
     def configure_protection_snapshot_provider(self, provider: ProtectionSnapshotProvider) -> None:
         """Configure the Application-owned immutable Protection save boundary."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("protection snapshot provider must be callable.")
         self._protection_snapshot_provider = provider
@@ -272,6 +325,7 @@ class ProjectLifecycleService:
 
     def configure_project_duplicator(self, duplicator: ProjectDuplicator) -> None:
         """Configure the persistence-owned whole-project clone/fork boundary."""
+        self._ensure_not_disposed()
         if not callable(duplicator):
             raise TypeError("project duplicator must be callable.")
         self._project_duplicator = duplicator
@@ -286,6 +340,7 @@ class ProjectLifecycleService:
         project_id: str | None = None,
     ) -> ProjectContext:
         """Duplicate a saved project package without activating or mutating either project."""
+        self._ensure_not_disposed()
         if self._project_duplicator is None:
             raise RuntimeError("Project duplication is not configured.")
         if mode not in {"clone", "fork"}:
@@ -300,12 +355,14 @@ class ProjectLifecycleService:
         return result
 
     def configure_persistence(self, *, loader: ProjectLoader, saver: ProjectSaver) -> None:
+        self._ensure_not_disposed()
         if not callable(loader) or not callable(saver):
             raise TypeError("loader and saver must be callable.")
         self._loader = loader
         self._saver = saver
 
     def configure_project_state_validator(self, validator: ProjectStateValidator) -> None:
+        self._ensure_not_disposed()
         if not callable(validator):
             raise TypeError("validator must be callable.")
         self._project_state_validator = validator
@@ -319,6 +376,7 @@ class ProjectLifecycleService:
         activator fails before returning its rollback callback, this method
         immediately compensates the newly activated authority.
         """
+        self._ensure_not_disposed()
         if not callable(activator):
             raise TypeError("activator must be callable.")
         previous = self._project_state_activator
@@ -345,6 +403,7 @@ class ProjectLifecycleService:
         self._project_state_activator = composed
 
     def configure_presentation_factory(self, factory: PresentationFactory) -> None:
+        self._ensure_not_disposed()
         if not callable(factory):
             raise TypeError("factory must be callable.")
         self._presentation_factory = factory
@@ -356,6 +415,7 @@ class ProjectLifecycleService:
         serializer: PresentationSerializer,
         deserializer: PresentationDeserializer,
     ) -> None:
+        self._ensure_not_disposed()
         if not callable(factory):
             raise TypeError("factory must be callable.")
         if not callable(serializer) or not callable(deserializer):
@@ -376,6 +436,7 @@ class ProjectLifecycleService:
         persistent reconciliation transaction must be explicitly selected by
         an Application-controlled operation and is never implied by activation.
         """
+        self._ensure_not_disposed()
         if not callable(activator):
             raise TypeError("activator must be callable.")
         if mode not in {
@@ -388,11 +449,13 @@ class ProjectLifecycleService:
 
     def configure_presentation_collection_snapshot_provider(self, provider: PresentationCollectionSnapshotProvider) -> None:
         """Configure the canonical live-document snapshot boundary used by save."""
+        self._ensure_not_disposed()
         if not callable(provider):
             raise TypeError("presentation collection snapshot provider must be callable.")
         self._presentation_collection_snapshot_provider = provider
 
     def configure_presentation_collection_contract(self, *, serializer: PresentationCollectionSerializer, deserializer: PresentationCollectionDeserializer, activator: PresentationCollectionActivator) -> None:
+        self._ensure_not_disposed()
         if not callable(serializer) or not callable(deserializer) or not callable(activator):
             raise TypeError("presentation collection serializer, deserializer, and activator must be callable.")
         self._presentation_collection_serializer = serializer
@@ -400,6 +463,7 @@ class ProjectLifecycleService:
         self._presentation_collection_activator = activator
 
     def configure_presentation_activator(self, activator: PresentationActivator) -> None:
+        self._ensure_not_disposed()
         if not callable(activator):
             raise TypeError("activator must be callable.")
         self._presentation_activator = activator
@@ -411,6 +475,7 @@ class ProjectLifecycleService:
         serializer: PresentationSerializer,
         deserializer: PresentationDeserializer,
     ) -> None:
+        self._ensure_not_disposed()
         if presentation is None:
             raise ValueError("presentation is required.")
         if not callable(serializer) or not callable(deserializer):
@@ -420,6 +485,7 @@ class ProjectLifecycleService:
         self._deserialize_presentation = deserializer
 
     def new_project(self, name: str = "Untitled Project", *, project_id: str | None = None) -> ProjectContext:
+        self._ensure_not_disposed()
         context = ProjectContext(project_id=project_id or str(uuid4()), name=name, path=None)
         network = self._network_factory()
         presentation = self._create_presentation(context)
@@ -427,6 +493,7 @@ class ProjectLifecycleService:
         return self._activate_candidate(context, None, network, presentation, presentation_collection=collection)
 
     def open_project(self, path: str | Path) -> ProjectContext:
+        self._ensure_not_disposed()
         target = self._normalize_path(path)
         loaded = self._load_project(target)
         presentation, collection = self._presentation_for_loaded(loaded)
@@ -434,6 +501,7 @@ class ProjectLifecycleService:
 
     def discard_project_changes(self) -> ProjectContext:
         """Restore the persisted project state without manipulating command history."""
+        self._ensure_not_disposed()
         context = self._require_context()
         if context.path is None:
             return context
@@ -445,6 +513,7 @@ class ProjectLifecycleService:
         return self._activate_candidate(loaded.context, loaded, loaded.network, presentation, presentation_collection=collection)
 
     def save_project(self, path: str | Path | None = None) -> ProjectContext:
+        self._ensure_not_disposed()
         context = self._require_context()
         starting_generation = self._activation_generation
         starting_network = self._network
@@ -623,9 +692,11 @@ class ProjectLifecycleService:
         return context
 
     def save_project_as(self, path: str | Path) -> ProjectContext:
+        self._ensure_not_disposed()
         return self.save_project(path)
 
     def close_project(self) -> ProjectContext | None:
+        self._ensure_not_disposed()
         previous = self._context
         network = self._network_factory()
         return self._activate_candidate(None, None, network, None, previous_context=previous)
@@ -665,6 +736,7 @@ class ProjectLifecycleService:
         presentation_collection: ProjectPresentationCollection | None = None,
         previous_context: ProjectContext | None = None,
     ) -> ProjectContext | None:
+        self._ensure_not_disposed()
         if self._state == "ROLLBACK_FAILED":
             raise RuntimeError(
                 "Project lifecycle is in ROLLBACK_FAILED state and requires recovery before another transition."
