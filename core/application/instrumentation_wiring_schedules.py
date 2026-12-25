@@ -318,6 +318,73 @@ def build_instrumentation_wiring_schedules(
         })
 
     accessories = {str(item["id"]): item for item in wiring.terminal_accessories}
+
+    def carrier_route(carrier_ids: Any) -> tuple[dict[str, Any], ...]:
+        route = []
+        for carrier_id in carrier_ids:
+            kind = "CABLE_CORE" if str(carrier_id) in cores else "PANEL_WIRE"
+            route.append(carrier_summary(kind, str(carrier_id)))
+        return tuple(route)
+
+    def point_payload(point_id: Any) -> dict[str, Any] | None:
+        point = terminal_points.get(str(point_id)) if point_id is not None else None
+        if point is None:
+            return None
+        block = terminal_blocks.get(str(point.get("terminal_block_id")))
+        return {
+            "terminal_point_id": point.get("id"),
+            "terminal_block_id": point.get("terminal_block_id"),
+            "terminal_block_tag": block.get("tag") if block is not None else None,
+            "terminal_number": point.get("terminal_number"),
+            "designation": point.get("designation"),
+            "function": point.get("function"),
+            "lifecycle_status": point.get("lifecycle_status"),
+        }
+
+    def accessory_payload(item: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if item is None:
+            return None
+        return {
+            "accessory_id": item.get("id"),
+            "tag": item.get("tag"),
+            "kind": item.get("kind"),
+            "state": item.get("state"),
+            "conductive": str(item.get("state")) == "CLOSED",
+            "conductive_pairs": tuple(tuple(pair) for pair in item.get("conductive_pairs", ())),
+            "terminal_point_ids": tuple(item.get("terminal_point_ids", ())),
+            "manufacturer": item.get("manufacturer"),
+            "part_number": item.get("part_number"),
+            "rated_voltage_v": item.get("rated_voltage_v"),
+            "rated_current_a": item.get("rated_current_a"),
+        }
+
+
+    ct_secondary_circuit_schedule = []
+    for circuit in sorted(
+        wiring.ct_secondary_circuits,
+        key=lambda item: (str(item.get("ct_id")), str(item.get("phase")), str(item.get("id"))),
+    ):
+        shorting = accessories.get(str(circuit.get("shorting_accessory_id")))
+        test_disconnect = accessories.get(str(circuit.get("test_disconnect_accessory_id")))
+        ct_secondary_circuit_schedule.append({
+            "circuit_id": circuit.get("id"),
+            "ct_id": circuit.get("ct_id"),
+            "phase": circuit.get("phase"),
+            "secondary_state": circuit.get("secondary_state"),
+            "s1_terminal": _terminal_payload(circuit.get("s1_terminal", {})),
+            "s2_terminal": _terminal_payload(circuit.get("s2_terminal", {})),
+            "s1_route": carrier_route(circuit.get("s1_carrier_ids", ())),
+            "s2_route": carrier_route(circuit.get("s2_carrier_ids", ())),
+            "shorting_link": accessory_payload(shorting),
+            "shorting_s1_terminal": point_payload(circuit.get("shorting_s1_terminal_point_id")),
+            "shorting_s2_terminal": point_payload(circuit.get("shorting_s2_terminal_point_id")),
+            "test_disconnect": accessory_payload(test_disconnect),
+            "test_disconnect_ct_s1": point_payload(circuit.get("test_disconnect_ct_s1_terminal_point_id")),
+            "test_disconnect_ct_s2": point_payload(circuit.get("test_disconnect_ct_s2_terminal_point_id")),
+            "test_disconnect_burden_s1": point_payload(circuit.get("test_disconnect_burden_s1_terminal_point_id")),
+            "test_disconnect_burden_s2": point_payload(circuit.get("test_disconnect_burden_s2_terminal_point_id")),
+        })
+
     voltage_transformer_secondary_schedule = []
     for circuit in sorted(
         wiring.voltage_transformer_secondary_circuits,
@@ -338,38 +405,6 @@ def build_instrumentation_wiring_schedules(
             )
             for carrier_id in circuit.get("b_carrier_ids", ())
         )
-
-        def point_payload(point_id: Any) -> dict[str, Any] | None:
-            point = terminal_points.get(str(point_id)) if point_id is not None else None
-            if point is None:
-                return None
-            block = terminal_blocks.get(str(point.get("terminal_block_id")))
-            return {
-                "terminal_point_id": point.get("id"),
-                "terminal_block_id": point.get("terminal_block_id"),
-                "terminal_block_tag": block.get("tag") if block is not None else None,
-                "terminal_number": point.get("terminal_number"),
-                "designation": point.get("designation"),
-                "function": point.get("function"),
-                "lifecycle_status": point.get("lifecycle_status"),
-            }
-
-        def accessory_payload(item: Mapping[str, Any] | None) -> dict[str, Any] | None:
-            if item is None:
-                return None
-            return {
-                "accessory_id": item.get("id"),
-                "tag": item.get("tag"),
-                "kind": item.get("kind"),
-                "state": item.get("state"),
-                "conductive": str(item.get("state")) == "CLOSED",
-                "conductive_pairs": tuple(tuple(pair) for pair in item.get("conductive_pairs", ())),
-                "terminal_point_ids": tuple(item.get("terminal_point_ids", ())),
-                "manufacturer": item.get("manufacturer"),
-                "part_number": item.get("part_number"),
-                "rated_voltage_v": item.get("rated_voltage_v"),
-                "rated_current_a": item.get("rated_current_a"),
-            }
 
         voltage_transformer_secondary_schedule.append({
             "circuit_id": circuit.get("id"),
@@ -455,6 +490,28 @@ def build_instrumentation_wiring_schedules(
             ),
         })
 
+    endpoint_reconciliation_schedule = tuple(
+        {
+            "binding_id": item.binding_id,
+            "signal_id": item.signal_id,
+            "endpoint_kind": item.endpoint_kind,
+            "endpoint_id": item.endpoint_id,
+            "owner_id": item.owner_id,
+            "port": item.port,
+            "channel_id": item.channel_id,
+            "direction": item.direction,
+            "status": item.status,
+            "diagnostics": tuple(item.diagnostics),
+            "carrier_ids": tuple(item.carrier_ids),
+            "physical_sink_terminal": item.physical_sink_terminal,
+            "physical_route": tuple(item.physical_route),
+        }
+        for item in sorted(
+            endpoint_resolutions,
+            key=lambda value: (value.endpoint_kind, value.owner_id, value.endpoint_id, value.binding_id),
+        )
+    )
+
     return InstrumentationWiringSchedulesReadModel(
         project_id=wiring.project_id,
         activation_generation=wiring.activation_generation,
@@ -470,6 +527,8 @@ def build_instrumentation_wiring_schedules(
             point_to_point_list,
             key=lambda item: (item["carrier_kind"], item["carrier_id"]),
         )),
+        endpoint_reconciliation_schedule=endpoint_reconciliation_schedule,
+        ct_secondary_circuit_schedule=tuple(ct_secondary_circuit_schedule),
         voltage_transformer_secondary_schedule=tuple(voltage_transformer_secondary_schedule),
     )
 
