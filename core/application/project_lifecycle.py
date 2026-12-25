@@ -109,6 +109,7 @@ class ProjectLifecycleService:
         presentation_collection_snapshot_provider: PresentationCollectionSnapshotProvider | None = None,
         protection_snapshot_provider: ProtectionSnapshotProvider | None = None,
         protection_runtime_snapshot_provider: ProtectionRuntimeSnapshotProvider | None = None,
+        callback_owner: Any = None,
     ) -> None:
         if network is None:
             raise ValueError("network is required.")
@@ -129,19 +130,32 @@ class ProjectLifecycleService:
 
         self._network = network
         self._network_factory = network_factory
-        self._activate_network = activate_network
+        self._owned_bootstrap_callbacks: dict[str, tuple[Any, Any]] = {}
+        for callback_name, callback in (
+            ("_activate_network", activate_network),
+            ("_loader", loader),
+            ("_saver", saver),
+            ("_project_duplicator", project_duplicator),
+            ("_project_state_validator", project_state_validator),
+        ):
+            if callback_owner is not None and callback is not None:
+                self._owned_bootstrap_callbacks[callback_name] = (callback_owner, callback)
+        self._activate_network = None if callback_owner is not None else activate_network
         self._context = context
-        self._loader = loader
-        self._saver = saver
-        self._project_duplicator = project_duplicator
+        self._loader = None if callback_owner is not None else loader
+        self._saver = None if callback_owner is not None else saver
+        self._project_duplicator = None if callback_owner is not None else project_duplicator
         self._presentation = presentation
         self._presentation_factory = presentation_factory
         self._serialize_presentation = serialize_presentation
         self._deserialize_presentation = deserialize_presentation
-        self._base_project_state_activator = project_state_activator
-        self._owned_project_state_activators: list[tuple[Any, ProjectStateActivator]] = []
+        self._base_project_state_activator = None if callback_owner is not None else project_state_activator
+        self._owned_project_state_activators: list[tuple[Any, ProjectStateActivator]] = (
+            [(callback_owner, project_state_activator)]
+            if callback_owner is not None and project_state_activator is not None else []
+        )
         self._project_state_activator = project_state_activator
-        self._project_state_validator = project_state_validator
+        self._project_state_validator = None if callback_owner is not None else project_state_validator
         self._base_presentation_activator = presentation_activator
         self._owned_presentation_activators: list[tuple[Any, PresentationActivator]] = []
         self._presentation_activator = presentation_activator
@@ -413,13 +427,18 @@ class ProjectLifecycleService:
         """Detach lifecycle callbacks registered by exactly this owner."""
         if owner is None:
             raise ValueError("owner is required.")
-        before = (len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
+        before = (len(self._owned_bootstrap_callbacks) + len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
                   + int(self._owned_protection_snapshot_provider is not None)
                   + int(self._owned_protection_runtime_snapshot_provider is not None)
                   + int(self._owned_control_snapshot_provider is not None))
         self._owned_project_state_activators = [item for item in self._owned_project_state_activators if item[0] is not owner]
         self._owned_presentation_activators = [item for item in self._owned_presentation_activators if item[0] is not owner]
         self._owned_post_network_activators = [item for item in self._owned_post_network_activators if item[0] is not owner]
+        for callback_name, (callback_owner, callback) in tuple(self._owned_bootstrap_callbacks.items()):
+            if callback_owner is owner:
+                if getattr(self, callback_name) is callback:
+                    setattr(self, callback_name, None)
+                self._owned_bootstrap_callbacks.pop(callback_name, None)
         if self._owned_protection_snapshot_provider is not None and self._owned_protection_snapshot_provider[0] is owner:
             self._owned_protection_snapshot_provider = None
             self._protection_snapshot_provider = self._base_protection_snapshot_provider
@@ -437,7 +456,7 @@ class ProjectLifecycleService:
         else:
             self._post_network_activator = self._base_post_network_activator
             self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
-        after = (len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
+        after = (len(self._owned_bootstrap_callbacks) + len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
                  + int(self._owned_protection_snapshot_provider is not None)
                  + int(self._owned_protection_runtime_snapshot_provider is not None)
                  + int(self._owned_control_snapshot_provider is not None))
