@@ -1683,3 +1683,6 @@ A further source pass aligned additional active UI surfaces with the canonical S
 This completes the identified source-level token migration for these surfaces. It does not prove responsive behavior or visual equivalence. The 57-image archive remains a reference inventory; the three exact duplicate pairs remain excluded from unique-screen counts. SH-11 remains PARTIAL pending actual GridForge screenshot capture, individual reference-to-screen comparison and authorized GUI acceptance.
 
 Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI or numerical checks were run.
+
+
+- **SH-11 Control source reconciliation (2026-12-25):** Source-level Control workspace inventory and mapping recorded in `audit/SH11_REFERENCE_SCREEN_MATRIX.md`. Migrated four remaining fixed ControlWorkspace dimensions to canonical StyleTokens (120 px cycle-time input, 100 px scheduler-period input, 190 px execution-report maximum height, 110 px diagnostic-list maximum height), preserving exact defaults and all engineering behavior. Toolbar, palette, Inspector/canvas bounds and scheduler/navigation spacing were already tokenized. **Remaining:** full-resolution per-reference correspondence and actual GUI acceptance; no visual equivalence claimed. Source-only restriction remains in force.
