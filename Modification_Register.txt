@@ -24065,3 +24065,10 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Contribution dispositions: #2008/#2009 CT orientation and insertion-compensation production behavior already exists in current #1696 source; no duplicate source integration. #1978 is a test-only patch and is deferred under the no-tests instruction. #2007 durable report lineage/persistence is not yet present in current #1696 project-persistence source and is reserved for the Studies/Reports tranche. #2010 and #1973 remain separate SH-12 lifecycle work.
 - Branch: `work/common-workbench-foundation-20261225`.
 - Verification boundary: source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. No PR merged and no issue closed.
+
+2026-12-25 — SLD and Control functional tranche reconciliation
+- Reconciled SLD-14/15 against current #1696 source: CT P1/P2 endpoint orientation, series-target resolution, transactional insertion compensation, and deterministic insertion lineage are already present. Earlier #1968 source snapshot predates the latest orientation/rollback refinements. #2008/#2009 therefore require no duplicate production patch.
+- SLD remains unaccepted until complete endpoint/orientation transaction matrix, child-command failure injection, repeated first/middle/last insertion, deletion, undo/redo, save/reopen and interactive engineer journeys are verified. CT/PT/CVT solver assembly remains fail-closed until commissioned electrical equivalents exist.
+- Core Control LogicEngine already enforces typed port compatibility from component signal definitions and rejects Boolean/numeric mismatches. #1978 is test-only; deferred, not integrated.
+- Identified genuine Control gap: current Control UI is ladder/rung-oriented and does not provide dedicated FBD authoring. FBD canvas/layout persistence, graph-specific interaction/Inspector, typed port routing and lifecycle journeys remain open.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
