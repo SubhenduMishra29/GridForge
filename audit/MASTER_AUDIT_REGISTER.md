@@ -2311,5 +2311,5 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Corrected presentation/post-network owner storage to compare exact object identity, avoiding dictionary equality collisions between distinct owner objects.
 - Added SHA-256-verified v2 recovery artifacts with explicit v1 legacy-unverified status, detached read-only inspection, catalog, export, confirmed discard, and dry-run-first retention pruning.
 - Recovery artifacts remain diagnostic snapshots; they are not replayed into Core and do not replace canonical project packages.
-- Added regression source files. They have not been executed; no imports, compilation, CI/workflows, startup, runtime, GUI, or numerical checks were performed.
+- Contributor regression-test sources were reviewed but not copied under the tests-later instruction; test authoring and execution are deferred. No imports, compilation, CI/workflows, startup, runtime, GUI, or numerical checks were performed.
 - SH-12 remains PARTIAL pending authorized lifecycle-owner, compensation, shutdown, artifact-management, and project-transition acceptance.
