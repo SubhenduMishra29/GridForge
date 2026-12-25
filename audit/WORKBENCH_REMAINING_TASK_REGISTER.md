@@ -1964,3 +1964,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete type promotion/overflow, function-block instance memory, concurrent-editor conflicts, save/close/reopen and 57-image rendered acceptance.
 
 **Boundary:** authoring commands and cycle-safe dependency planning are integrated; expression results are not yet evaluated as part of the LogicEngine scan. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression scan integration (2026-12-25; source-only)
+
+- [x] Require expression targets to be bound to FBD function-block input ports and reject function-block output variables as pre-scan expression dependencies.
+- [x] Evaluate expression bindings using the bounded deterministic dependency plan; report cyclic dependency paths and missing source values.
+- [x] Resolve source values from explicit FBD inputs, project RETAIN state or authored initial values, then type-check each computed target.
+- [x] Inject computed values through the existing FBD-to-LogicEngine input mapping; reject external overrides of expression-driven targets.
+- [x] Include computed expression values in Control cycle metadata. RETAIN values remain committed only after the complete Control evaluation reaches its existing commit point.
+- [ ] Support deliberate same-scan expressions driven by LogicEngine outputs through a staged multi-pass graph executor (not implemented; current boundary rejects this dependency).
+- [ ] Complete LogicEngine failure rollback guarantees, save/close/reopen, interrupted-save and concurrent-editor acceptance; actual tests/GUI acceptance remain pending.
+
+**Boundary:** expression bindings drive pre-scan function-block inputs only. Function-block outputs are unavailable as expression sources in the same scan. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
