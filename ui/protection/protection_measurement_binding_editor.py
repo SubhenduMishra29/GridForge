@@ -423,11 +423,10 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 for channel_id in configuration.input_channel_ids.values():
                     channel = self._channels.get(str(channel_id))
                     instrument = self._instruments.get(str(getattr(channel, "source_id", ""))) if channel else None
-                    if (
-                        channel is not None
-                        and str(channel.signal_type).strip().lower() == "voltage"
-                        and instrument is not None
-                    ):
+                    if channel is None or instrument is None:
+                        continue
+                    expected_signal = "current" if self._instrument_kind(instrument) == "CT" else "voltage"
+                    if str(channel.signal_type).strip().lower() == expected_signal:
                         eligible = True
                         break
                 if eligible:
@@ -449,6 +448,32 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._refreshing = False
         if has_eligible_elements:
             self._refresh_inputs()
+
+    def select_protection_element(self, element_id: str) -> bool:
+        """Select an existing eligible function by canonical Protection element identity."""
+        normalized = str(element_id).strip()
+        if not normalized:
+            return False
+        index = self._element.findData(normalized)
+        if index < 0:
+            return False
+        self._element.setCurrentIndex(index)
+        if str(self._element.currentData() or "") != normalized:
+            return False
+        for row in range(self._existing_bindings.count()):
+            item = self._existing_bindings.item(row)
+            binding_id = str(item.data(Qt.ItemDataRole.UserRole) or "")
+            binding = self._persisted_bindings.get(binding_id)
+            if binding is not None and str(binding.protection_element_id) == normalized:
+                self._existing_bindings.setCurrentRow(row)
+                return True
+        self._existing_bindings.setCurrentRow(-1)
+        self._commissioning_evidence.setText(
+            "No persisted measurement binding exists for this Protection function yet. "
+            "Configured RelayInputs are shown above; create an explicit CT/PT/CVT binding "
+            "before commissioning evidence can be recorded."
+        )
+        return True
 
     def _bus_attachment_count(self, bus_id: str) -> int:
         """Read the active SLD Bus presentation's configured attachment count."""
@@ -819,16 +844,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 state = "CONSISTENT"
                 detail = "Current project links and explicit instrument ratio agree."
 
-            commissioning_record = (getattr(binding, "metadata", {}) or {}).get("instrument_commissioning")
-            schema_version = (
-                _commissioning_schema_version(commissioning_record)
-                if isinstance(commissioning_record, Mapping) else None
-            )
-            commissioning_state = (
-                "LEGACY-UNQUALIFIED" if schema_version == 1
-                else "COMMISSIONED" if schema_version == 2
-                else "INVALID" if isinstance(commissioning_record, Mapping)
-                else "NOT COMMISSIONED"
+            commissioning_state = _commissioning_display_state(
+                getattr(binding, "metadata", None)
             )
             endpoint_label = (
                 f"{endpoint_kind}:{endpoint_id}:{endpoint_role}"
