@@ -19,7 +19,8 @@ This contribution does not duplicate or replace that flow. It hardens the separa
 - The Application snapshot carries its own schema and the active project ID, canonical project path when available, activation generation, active SLD document ID, and document-scoped draft network state.
 - `inspect_recovery_artifact(path)` reads a detached inspection record without mutating the Application. It rejects malformed JSON, unsupported schema, non-DEGRADED records, malformed scope identity, snapshot tampering and envelope tampering.
 - Existing v1 artifacts remain inspectable as `LEGACY_UNVERIFIED`; they are not falsely promoted to verified evidence.
-- The inspector returns a read-only snapshot mapping and does not offer an apply/replay operation.
+- The inspector returns a recursively read-only snapshot mapping and does not offer an apply/replay operation.
+- Integrity semantics: the SHA-256 values detect accidental corruption or edits that do not also recompute the checksums. Because the digests are stored in the same artifact, they are not a digital signature or protection against a deliberate editor who can rewrite both payload and digests.
 
 ## Source regression coverage
 
