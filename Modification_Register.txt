@@ -15996,3 +15996,41 @@ Verification boundary:
   function-block port type validation and runtime integration remain open.
 - SH-11 remains PARTIAL; no closeout is claimed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD Control persistence integration
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added optional FBDDocument ownership to ControlConfiguration after all
+  existing positional fields, preserving the existing positional constructor
+  contract.
+- Included the FBD document in ControlConfiguration serialization and
+  deserialization. Legacy Control payloads without fbd_document continue to
+  load with no FBD document.
+- Enforced FBD program identity against the active Control LadderProgram.
+- Exposed the FBD document through ControlProgramReadModel.
+
+Files:
+- core/control/configuration.py
+- core/application/services/control_service.py
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+
+Implementation commits:
+- 3b9867d23c438620c7a394fa21e59469bcae8d7d
+- 5b90bab68890054730309bc925dc6f78365bc07b
+- aa2c3a4293a727e5663fa755c2c9a7c4345e76ac
+- ebdfb0a7a613b25bbd2d236318be675c545afd03
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+- Application mutation commands, transaction/undo-redo, port type validation,
+  FBD UI and runtime binding remain open.
+- SH-11 remains PARTIAL; no closeout is claimed.
+======================================================================
