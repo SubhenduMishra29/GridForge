@@ -14,3 +14,8 @@ FBD document schema v2 adds stable expression bindings (`expression_id`, target 
 
 
 FBD expression bindings are edited through dedicated Application commands (`control.upsert_fbd_expression_binding` and `control.remove_fbd_expression_binding`). They share the existing FBD aggregate transaction/undo path. Page/node deletion removes expression bindings owned by the removed scope; variable deletion is rejected while an expression targets or references that variable. The document validation boundary compiles a deterministic expression dependency plan and rejects cycles with a stable variable-ID cycle path. The plan is not yet consumed by the LogicEngine scan; runtime execution and scan-atomic value publication remain separate work.
+
+
+### FBD expression execution boundary
+
+FBD expression bindings are evaluated before the canonical LogicEngine scan. The bounded expression planner resolves stable variable IDs, orders expression-driven inputs by dependency, and rejects dependency cycles. Expression targets must be bound to function-block input ports; expressions cannot read function-block output variables in the same scan because those outputs are produced only after LogicEngine evaluation. Explicit external values cannot override expression-driven inputs. Expression results are type-validated and enter the same FBD input-resolution path as authored initial/RETAIN values. RETAIN values are committed only after the complete Control evaluation has reached its commit point; failed expression or LogicEngine evaluation does not update the retained-value map.
