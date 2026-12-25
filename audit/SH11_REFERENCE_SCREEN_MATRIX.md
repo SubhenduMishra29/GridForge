@@ -269,3 +269,14 @@ Reopened the relevant originals individually at full resolution. The earlier map
 The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/engineering_workspace_tabs.py`; its report catalogue, document selection and export action are source-confirmed. The report document builder `core/application/report_document.py` includes a Study-result report wrapper that retains source revision and execution identity and wraps an existing lossless Study export without rerunning/recalculating it. The IEC 909 reference's exact page layout, table pagination and printable export parity are not established by these source facts. No visual equivalence is claimed.
 
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
+
+
+## SH11-PROTECTION-SRC-05 — RelayInput channel identity and diagnostics (2026-12-25)
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+Added a dedicated read-only channel identity/validation line to the existing Protection measurement-binding form. Selecting a RelayInput now exposes the exact configured RelayInput key, MeasurementChannel ID/name, physical source instrument ID and resolved CT/PT/CVT family, signal type, unit and phase/sequence. RelayInput choices also carry channel and instrument identity in their visible label.
+
+Previously hidden configured inputs are now explained in the status feedback when their channel is missing, their source does not resolve to a physical CT/PT/CVT in the active project, or the channel signal type does not match its instrument family. Selecting an individual input repeats the precise unresolved-source or signal-family diagnostic beside the identity summary. These diagnostics are presentation-only and do not alter channel configuration, eligibility, binding validation, commissioning, persistence or Application command behavior.
+
+Canonical CT A/A and PT/CVT V/V storage, explicit display conversion, and schema-v1 LEGACY-UNQUALIFIED evidence handling remain unchanged. SH-11 acceptance remains open pending rendered reference comparison and authorized GUI inspection.
