@@ -1044,14 +1044,43 @@ def create_application(
         previous_bootstrap_handler_bindings = dict(application._bootstrap_handler_bindings)
         previous_sld_handler_bindings = dict(application._sld_handler_bindings)
 
-        def restore_previous_manager_ownership() -> None:
-            previous_command_manager.restore_handler_registry(previous_handler_registry)
-            previous_command_manager.set_pre_commit_hook(previous_pre_commit_hook)
-            previous_command_manager.set_history_scope_provider(previous_history_scope_provider)
-            previous_command_manager.configure_recovery(
-                snapshot_provider=previous_recovery_snapshot_provider,
-                recovery_directory=previous_recovery_directory,
-            )
+        def restore_previous_manager_ownership() -> list[tuple[str, BaseException]]:
+            """Restore retired bindings only where no newer owner has replaced them."""
+            errors: list[tuple[str, BaseException]] = []
+            try:
+                current_registry = previous_command_manager.handler_registry_snapshot()
+                restored_registry = dict(current_registry)
+                # The previous manager was made inert during handoff. Restore
+                # its former handlers only into vacant command types; retain
+                # any later registrations or replacements by another owner.
+                for command_type, handler in previous_handler_registry.items():
+                    if command_type not in restored_registry:
+                        restored_registry[command_type] = handler
+                previous_command_manager.restore_handler_registry(restored_registry)
+            except BaseException as error:
+                errors.append(("handler registry", error))
+            try:
+                if previous_command_manager.pre_commit_hook is None:
+                    previous_command_manager.set_pre_commit_hook(previous_pre_commit_hook)
+            except BaseException as error:
+                errors.append(("pre-commit hook", error))
+            try:
+                if previous_command_manager.history_scope_provider is None:
+                    previous_command_manager.set_history_scope_provider(previous_history_scope_provider)
+            except BaseException as error:
+                errors.append(("history-scope provider", error))
+            try:
+                if (
+                    previous_command_manager.recovery_snapshot_provider is None
+                    and previous_command_manager.recovery_directory is None
+                ):
+                    previous_command_manager.configure_recovery(
+                        snapshot_provider=previous_recovery_snapshot_provider,
+                        recovery_directory=previous_recovery_directory,
+                    )
+            except BaseException as error:
+                errors.append(("recovery configuration", error))
+            return errors
 
         def release_previous_manager_ownership() -> None:
             # A superseded manager may remain externally referenced. Make it
@@ -1139,10 +1168,7 @@ def create_application(
             # successful replacement but before this activator returns its
             # rollback callback. Attempt every compensation even if one fails.
             rollback_errors = restore_candidate_manager_ownership()
-            try:
-                restore_previous_manager_ownership()
-            except BaseException as error:
-                rollback_errors.append(("previous manager ownership", error))
+            rollback_errors.extend(restore_previous_manager_ownership())
             finally:
                 application._command_manager = previous_command_manager
                 application._read_service = previous_read_service
@@ -1171,10 +1197,7 @@ def create_application(
             # manager so an externally retained candidate cannot retain this
             # Application or its project runtime.
             rollback_errors = restore_candidate_manager_ownership()
-            try:
-                restore_previous_manager_ownership()
-            except BaseException as error:
-                rollback_errors.append(("previous manager ownership", error))
+            rollback_errors.extend(restore_previous_manager_ownership())
             finally:
                 application._command_manager = previous_command_manager
                 application._read_service = previous_read_service
