@@ -1276,6 +1276,7 @@ def create_application(
         previous_draft_collection = application.draft_network_collection
         previous_draft = application.draft_network
         previous_study_cases = dict(application._study_cases)
+        previous_engineering_report_catalog = application.snapshot_engineering_report_catalog()
 
         def restore_control_runtime() -> None:
             if not previous_control_active:
@@ -1321,6 +1322,7 @@ def create_application(
             if previous_draft_collection is None:
                 application.set_draft_network(previous_draft)
             application._study_cases = dict(previous_study_cases)
+            application.restore_engineering_report_catalog(previous_engineering_report_catalog)
             dynamic_models.replace(previous_dynamic_models)
             restore_control_runtime()
 
@@ -1512,6 +1514,10 @@ def create_application(
                     )
                     for case in (getattr(loaded, "study_cases", ()) if loaded is not None else ())
                 }
+                application.restore_project_engineering_reports(
+                    context.project_id,
+                    tuple(getattr(loaded, "engineering_report_documents", ())) if loaded is not None else (),
+                )
 
         except Exception as transition_error:
             try:
@@ -1732,6 +1738,10 @@ def create_application(
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
             protection_runtime_state=protection_runtime_snapshot or (),
+            engineering_report_documents=tuple(
+                item for item in application.read_engineering_report_catalog(include_stale=True)
+                if item.project_id == context.project_id
+            ),
             protection_presentation=(
                 application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
