@@ -16,6 +16,7 @@ from .engine import ControlEngine, ControlEvaluationResult
 from .interlock import ControlInterlock, InterlockResult
 from .measurement_input import ControlInput
 
+
 __all__ = [
     "ControlState",
     "ControlSignal",
@@ -31,6 +32,7 @@ __all__ = [
     "ControlInterlock",
     "InterlockResult",
     "ControlInput",
+    "FBDModelError", "FBDVariable", "FBDNode", "FBDConnection", "FBDPage", "FBDDocument",
 ]
 
 from .configuration import ControlConfiguration, InterlockConfiguration, DynamicControlAssociation
