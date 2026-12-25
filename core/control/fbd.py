@@ -58,12 +58,51 @@ def _finite(value: Any, field_name: str) -> float:
     return result
 
 
-def _json_scalar(value: Any, field_name: str) -> Any:
+def _freeze_json(value: Any, field_name: str, active: set[int] | None = None) -> Any:
+    """Detach and recursively freeze JSON-compatible values."""
     if value is None or isinstance(value, (str, bool, int)):
         return value
-    if isinstance(value, float) and math.isfinite(value):
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise FBDModelError(f"{field_name} cannot contain NaN or infinity.")
         return value
-    raise FBDModelError(f"{field_name} must be a finite JSON scalar or None.")
+    active = active if active is not None else set()
+    if isinstance(value, Mapping):
+        identity = id(value)
+        if identity in active:
+            raise FBDModelError(f"{field_name} cannot contain cyclic references.")
+        active.add(identity)
+        try:
+            detached = {}
+            for key, item in value.items():
+                if not isinstance(key, str):
+                    raise FBDModelError(f"{field_name} object keys must be strings.")
+                detached[key] = _freeze_json(item, f"{field_name}.{key}", active)
+            return MappingProxyType(detached)
+        finally:
+            active.remove(identity)
+    if isinstance(value, (list, tuple)):
+        identity = id(value)
+        if identity in active:
+            raise FBDModelError(f"{field_name} cannot contain cyclic references.")
+        active.add(identity)
+        try:
+            return tuple(
+                _freeze_json(item, f"{field_name}[{index}]", active)
+                for index, item in enumerate(value)
+            )
+        finally:
+            active.remove(identity)
+    raise FBDModelError(f"{field_name} must contain only JSON-compatible values.")
+
+
+def _thaw_json(value: Any) -> Any:
+    """Return ordinary detached dictionaries/lists for JSON serialization."""
+    if isinstance(value, Mapping):
+        return {key: _thaw_json(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw_json(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,14 +143,17 @@ class FBDVariable:
                 raise FBDModelError(f"{self.data_type} variables require an integer initial_value.")
             if self.data_type in {"REAL", "LREAL"} and (not isinstance(initial_value, (int, float)) or isinstance(initial_value, bool)):
                 raise FBDModelError(f"{self.data_type} variables require a numeric initial_value.")
-            if self.data_type in {"STRING", "WSTRING"} and not isinstance(initial_value, str):
+            if self.data_type in {"STRING", "WSTRING", "TIME", "DATE", "TOD", "DT"} and not isinstance(initial_value, str):
                 raise FBDModelError(f"{self.data_type} variables require a string initial_value.")
         object.__setattr__(self, "initial_value", initial_value)
         object.__setattr__(self, "description", str(self.description))
         object.__setattr__(self, "unit", str(self.unit).strip() or None if self.unit is not None else None)
         object.__setattr__(self, "retain", bool(self.retain))
         object.__setattr__(self, "constant", bool(self.constant))
-        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
+        frozen_metadata = _freeze_json(self.metadata, "metadata")
+        if not isinstance(frozen_metadata, Mapping):
+            raise FBDModelError("metadata must be a JSON object.")
+        object.__setattr__(self, "metadata", frozen_metadata)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -120,7 +162,7 @@ class FBDVariable:
             "scope_owner_id": self.scope_owner_id,
             "initial_value": self.initial_value, "description": self.description,
             "unit": self.unit, "retain": self.retain, "constant": self.constant,
-            "metadata": dict(self.metadata),
+            "metadata": _thaw_json(self.metadata),
         }
 
     @classmethod
@@ -157,7 +199,10 @@ class FBDNode:
         object.__setattr__(self, "instance_name", _identifier(self.instance_name, "instance_name"))
         object.__setattr__(self, "x", _finite(self.x, "x"))
         object.__setattr__(self, "y", _finite(self.y, "y"))
-        object.__setattr__(self, "parameters", MappingProxyType(dict(self.parameters)))
+        frozen_parameters = _freeze_json(self.parameters, "parameters")
+        if not isinstance(frozen_parameters, Mapping):
+            raise FBDModelError("parameters must be a JSON object.")
+        object.__setattr__(self, "parameters", frozen_parameters)
         inputs = {_identity(k, "input port"): _identity(v, "input variable_id") for k, v in self.input_bindings.items()}
         outputs = {_identity(k, "output port"): _identity(v, "output variable_id") for k, v in self.output_bindings.items()}
         if set(inputs) & set(outputs):
@@ -184,7 +229,7 @@ class FBDNode:
         return {
             "node_id": self.node_id, "function_block_type": self.function_block_type,
             "instance_name": self.instance_name, "x": self.x, "y": self.y,
-            "parameters": dict(self.parameters), "input_bindings": dict(self.input_bindings),
+            "parameters": _thaw_json(self.parameters), "input_bindings": dict(self.input_bindings),
             "output_bindings": dict(self.output_bindings),
             "input_ports": dict(self.input_ports), "output_ports": dict(self.output_ports),
             "definition_version": self.definition_version,
