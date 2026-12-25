@@ -24061,3 +24061,6 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 
 
 [2026-12-25] SH-11 / SH11-PROTECTION-SRC-08 — added a read-only selected-binding commissioning evidence detail region to the Protection Measurement Binding Inspector. Shows binding/function/RelayInput/instrument/channel identity and signal/quantity/phase; schema-v2 stored ratings and canonical units, ratio, polarity, phase, endpoint, revision and recorded entry display units; schema-v1 as LEGACY-UNQUALIFIED without inferred ratings or units; malformed/unsupported schema as INVALID; missing record as NOT COMMISSIONED. Presentation-only persisted metadata projection; no evidence qualification, conversion, legacy rewrite, commissioning eligibility, command or persistence semantics changed. Static fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks. Visual acceptance remains open.
+
+
+SRC-08 follow-through: opening Measurement Bindings from a selected Protection function now selects the first persisted binding belonging to that exact function and immediately displays its commissioning evidence detail. When none exists, the Inspector states that no persisted binding exists and directs the engineer to create an explicit CT/PT/CVT binding; no binding is auto-created or commissioned.
