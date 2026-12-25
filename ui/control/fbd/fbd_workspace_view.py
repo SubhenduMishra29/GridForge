@@ -9,13 +9,13 @@ from uuid import uuid4
 
 from core.application.commands.control_commands import (
     AddFBDPage, ConnectFBDPorts, DisconnectFBDPorts, RemoveFBDNode,
-    RemoveFBDPage, RemoveFBDVariable, SetFBDDocument, UpsertFBDNode,
-    UpsertFBDVariable,
+    RemoveFBDPage, RemoveFBDVariable, SetFBDDocument, SetFBDNodePosition,
+    UpsertFBDNode, UpsertFBDVariable,
 )
 from core.control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
 from ui.core.qt import (
     QComboBox, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Qt,
+    QSplitter, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget, Qt,
 )
 from .fbd_canvas import FBDCanvas
 
@@ -77,6 +77,7 @@ class FBDWorkspaceView(QWidget):
         self._disconnect = QPushButton("Disconnect Selected", self)
 
         self._canvas = FBDCanvas()
+        self._canvas.set_position_committed_handler(self._canvas_node_position_committed)
         self._view = QGraphicsView(self._canvas, self)
         self._view.setObjectName("FBDCanvasView")
         self._view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
@@ -293,13 +294,14 @@ class FBDWorkspaceView(QWidget):
         page_id = self._page_selector.currentData()
         return next((page for page in self._pages if page.page_id == page_id), None)
 
-    def _execute(self, command: Any) -> bool:
+    def _execute(self, command: Any, *, refresh: bool = True) -> bool:
         try:
             result = self._application.execute(command)
             if not getattr(result, "success", True):
                 self._status.setText(str(getattr(result, "message", "FBD command failed.")))
                 return False
-            self.project(self._application.read_control())
+            if refresh:
+                self.project(self._application.read_control())
             self._status.setText(str(getattr(result, "message", "FBD change committed.")))
             return True
         except Exception as exc:
@@ -711,6 +713,36 @@ class FBDWorkspaceView(QWidget):
         self._variables.resizeColumnsToContents()
         self._refresh_variable_owners()
         self._refresh_binding_choices()
+
+    def _canvas_node_position_committed(
+        self, node_id: str, x: float, y: float
+    ) -> None:
+        """Persist a completed canvas drag through the Application command boundary."""
+        read_model = self._read_model
+        page_id = self._canvas.page_id
+        document_id = getattr(read_model, "document_id", None)
+        if not document_id or not page_id:
+            self._status.setText("FBD node movement rejected: active document identity is unavailable.")
+            if read_model is not None and page_id:
+                self._canvas.project(read_model, page_id)
+            return
+        self._execute(SetFBDNodePosition(
+            document_id=str(document_id),
+            page_id=str(page_id),
+            node_id=str(node_id),
+            x=x,
+            y=y,
+        ), refresh=False)
+        # Do not clear the scene while Qt is dispatching the item's mouse-release
+        # event. Reproject on the next event-loop turn, whether commit succeeded or
+        # failed, so geometry and connection routes return to Application truth.
+        QTimer.singleShot(0, self._refresh_after_canvas_drag)
+
+    def _refresh_after_canvas_drag(self) -> None:
+        try:
+            self.project(self._application.read_control())
+        except Exception as exc:
+            self._status.setText(f"FBD canvas refresh failed: {exc}")
 
     def _page_changed(self, index: int) -> None:
         if 0 <= index < len(self._pages):
