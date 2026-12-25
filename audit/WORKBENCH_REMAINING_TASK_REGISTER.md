@@ -1698,3 +1698,13 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 
 - **SH-11 Control full-resolution reference correction (2026-12-25):** Corrected direct Control reference set to ordinals 1, 11, 14, 44, 49 and 57. Confirmed GridForge LadderView/ControlCanvas/LadderProjection source ownership. Function-block, variables/code-pane and grouped automation/HMI parity remain unproven in current source; they are tracked as source-parity questions, not treated as completed. Reclassified false positives 2, 15, 18, 20, 32, 35/36, 42, 47 and 52 to electrical wiring, Protection, SLD or Short-Circuit families. See `audit/SH11_REFERENCE_SCREEN_MATRIX.md`.
+
+
+### 2026-12-25 — SLD-14/15 CT primary orientation matrix source implementation
+
+- Implemented polarity-aware effective terminal mapping in `ElectricalInsertionService._resolve_ct_insertion_terminal_mapping`.
+- Closed all four single-existing-CT combinations: P1/P2 at selected Simple Wire endpoint A/B. The inserted CT now presents the opposite primary terminal at the stacked connection.
+- Added two-ended CT-to-CT constraints: P1-at-A/P2-at-B and P2-at-A/P1-at-B are accepted with the corresponding reversed mapping; equal-polarity endpoint pairs are rejected before Core mutation with `INSERTION_CT_PRIMARY_ORIENTATION_CONFLICT`.
+- Effective P1/P2 endpoint identities are rebuilt before child commands and flow into the existing Application result/SLD projection path. Ordinary non-CT insertion mappings are preserved.
+- Added source regressions for the complete 4-case endpoint/polarity matrix, both valid two-CT pairings, both equal-polarity rejection cases, and non-CT mapping preservation. See `audit/SLD_CT_PRIMARY_ORIENTATION_MATRIX.md`.
+- **Disposition:** orientation mapping and source regression matrix IMPLEMENTED; Application/SLD interaction, route rendering, undo/redo, persistence round-trip and functional acceptance remain UNVERIFIED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
