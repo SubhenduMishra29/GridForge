@@ -24094,3 +24094,11 @@ Expanded the partial-projection rollback assertion to verify the SLD document's 
 - Extended `fork_for_project()` to remap graph component incarnation UUIDs consistently across graph components, placements, connections and explicit dependencies. `clone_for_project()` continues preserving identities.
 - Confirmed source path: `ProjectPersistenceService` already writes `ControlConfiguration.to_dict()` to the project payload and reads via `ControlConfiguration.from_dict()`, so no second persistence path or package version change is introduced.
 - Application command/service/read-model lifecycle, command-history undo/redo, graph runtime scheduling and FBD UI remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+2026-12-25 — Control FBD Application editing boundary (implementation increment 3)
+- Added immutable Control graph commands for graph-program creation/removal; FBD node add/remove/move; typed signal connect/disconnect; node enable/disable; and explicit execution dependency add/remove.
+- Reused `ControlCommandHandlers` and the existing `ControlApplicationService` / shared `Transaction` / `CommandManager` pipeline. The composition root already registers the canonical handler family, so no second registry or bootstrap dispatcher was added.
+- All mutations record transactional inverses. Removed-node snapshots retain component object/state/enabled/order/incarnation, placement, incident connections and dependencies. Stale component references reject. Exact duplicate connection and unchanged enable requests do not create destructive undo entries.
+- Extended `ControlProgramReadModel` returned by `Application.read_control()` with FBD program/node/port/type/state/enabled/configuration/placement/connection/dependency data. Configuration validation now enforces component IDs and incarnation UUID uniqueness across Ladder and all FBD programs.
+- Runtime scheduling remains Ladder-only: `ControlEngine.configure()` still binds `configuration.program.engine`; FBD graph execution is not claimed. FBD canvas/Inspector, graph runtime composition, save/reopen journey and acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
