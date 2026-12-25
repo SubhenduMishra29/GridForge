@@ -1552,6 +1552,7 @@ class Application:
         display_name: str = "",
     ) -> StudyCaseDefinition:
         """Register a validated Study Case without executing its solver."""
+        self._ensure_active()
         with self._execution_lock:
             lifecycle = self.project_lifecycle
             context = lifecycle.context
@@ -1616,6 +1617,7 @@ class Application:
         authored for. Historical executions remain immutable and independently
         addressable through the Study result/archive services.
         """
+        self._ensure_active()
         if not isinstance(study_id, UUID):
             try:
                 study_id = UUID(str(study_id))
@@ -5049,6 +5051,7 @@ class Application:
         project_id: str | None = None,
     ) -> ProjectContext:
         """Create a detached whole-project clone or independent fork package."""
+        self._ensure_active()
         self._study_service.ensure_no_active_studies()
         return self.project_lifecycle.duplicate_project(
             source_path, target_path, mode=mode, name=name, project_id=project_id
@@ -5714,6 +5717,7 @@ class Application:
                 self._shutdown_in_progress = False
 
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
+        self._ensure_active()
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
 
     @staticmethod
@@ -7421,6 +7425,7 @@ class Application:
         self, *, time_step: float, period_seconds: float
     ) -> Mapping[str, Any]:
         """Start periodic Control stepping; the caller only supplies policy values."""
+        self._ensure_active()
         for name, value in (("time_step", time_step), ("period_seconds", period_seconds)):
             if (
                 isinstance(value, bool) or not isinstance(value, (int, float))
@@ -10355,6 +10360,7 @@ class Application:
         boundary, so queued manual and periodic cycles cannot start against the
         reset runtime.
         """
+        self._ensure_active()
         self._control_scheduler_cancel.set()
         self._control_manual_cancel.set()
         self._control_scheduler_pause_requested.clear()
