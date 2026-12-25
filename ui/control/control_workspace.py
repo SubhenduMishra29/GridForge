@@ -147,7 +147,7 @@ class ControlWorkspace(QWidget):
         self._cycle_time_input = QLineEdit(self)
         self._cycle_time_input.setObjectName("ControlCycleTimeStep")
         self._cycle_time_input.setText("0.01")
-        self._cycle_time_input.setMaximumWidth(120)
+        self._cycle_time_input.setMaximumWidth(tokens.control_cycle_time_input_max_width_px)
         self._cycle_time_input.setAccessibleName("Control cycle time step")
         self._cycle_time_input.setAccessibleDescription("Control execution cycle integration step in seconds; minimum one nanosecond.")
         self._cycle_time_input.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -157,7 +157,7 @@ class ControlWorkspace(QWidget):
         self._cycle_period_input = QLineEdit(self)
         self._cycle_period_input.setObjectName("ControlCyclePeriod")
         self._cycle_period_input.setText("0.1")
-        self._cycle_period_input.setMaximumWidth(100)
+        self._cycle_period_input.setMaximumWidth(tokens.control_cycle_period_input_max_width_px)
         self._cycle_period_input.setAccessibleName("Control scheduler period")
         self._cycle_period_input.setAccessibleDescription("Requested interval between scheduled Control execution cycles in seconds.")
         self._cycle_period_input.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -182,10 +182,10 @@ class ControlWorkspace(QWidget):
         self._execution_report.setPlaceholderText(
             "Control execution results and diagnostics will appear here."
         )
-        self._execution_report.setMaximumHeight(190)
+        self._execution_report.setMaximumHeight(tokens.control_execution_report_max_height_px)
         self._diagnostic_list = QListWidget(self)
         self._diagnostic_list.setObjectName("ControlDiagnosticNavigationList")
-        self._diagnostic_list.setMaximumHeight(110)
+        self._diagnostic_list.setMaximumHeight(tokens.control_diagnostic_list_max_height_px)
         self._diagnostic_list.setToolTip(
             "Select a structured execution diagnostic to locate its exact Control component."
         )
