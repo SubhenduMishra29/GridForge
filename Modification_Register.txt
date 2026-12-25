@@ -16360,3 +16360,52 @@ Verification boundary:
 - Source fetch-back and inspection only; no tests/imports/compilation/CI/
   workflows/startup/runtime/GUI/numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD execution integration through canonical LogicEngine
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added FBD runtime compilation into the existing LadderProgram-owned
+  LogicEngine. FBD nodes use stable document/node-derived runtime identities;
+  no second execution engine or component registry was introduced.
+- FBD page connections compile to LogicEngine signal connections. Variable
+  output bindings become graph edges to every matching input binding, including
+  cross-page global/program variables. Core rejects multiple output drivers.
+- Un-driven input variables resolve from their initial values or caller-
+  supplied values under FBD_EXTERNAL_VARIABLE_INPUTS_KEY in ControlExecutionContext
+  external_inputs. Output variable values are returned in
+  ControlEvaluationResult.metadata["fbd_variable_outputs"].
+- Function-block runtime definitions are checked against saved version and
+  input/output port snapshots before registration. Stale/unavailable snapshots
+  leave the FBD editor accessible, disable the FBD runtime, and surface
+  diagnostics; Ladder runtime remains available unless a physical action
+  binding references a disabled FBD node.
+- Constant variables cannot be driven or externally overridden. RETAIN-bound
+  variables fail closed until retained-value persistence is implemented.
+- FBD runtime components/connections are excluded from Ladder persistence and
+  Ladder read projections; the FBD document remains their persistence source.
+- Runtime state is preserved across in-session FBD edits for unchanged nodes.
+  Runtime state persistence across project reopen remains open.
+- Centralized component factory definitions shared by Control persistence,
+  authoring and FBD runtime compilation.
+
+Files:
+- core/control/configuration.py
+- core/control/engine.py
+- core/control/fbd.py
+- core/control/__init__.py
+- core/application/services/control_service.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Remaining:
+- Retained-value semantics and persistence; expression-level variable
+  resolution; archive/save/reopen lifecycle and runtime-state persistence;
+  future definition/schema migration; concurrent-edit conflict semantics.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical
+  checks were run. Source fetch-back and inspection only.
+======================================================================
