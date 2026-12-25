@@ -394,3 +394,16 @@ Compared the PR #2019 source branch `sh11/fbd-core-contracts` with the refreshed
 **Decision:** PR #2019 contains substantial unique FBD implementation and should be preserved, but its shared-file snapshots are not safe to transplant. The four FBD-only source files are candidates for selective reapplication; all shared files require narrow semantic reconciliation against current #2022. No code was copied in this checkpoint.
 
 Verification: exact path presence and blob SHA/size compared for all 16 PR #2019 changed paths. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — Core FBD architecture gate (2026-12-25)
+
+A deeper read of the complete 540-line `core/control/fbd.py` found one architecture blocker that prevents copying it unchanged: `FBDNode` stores `x` and `y` coordinates and serializes them as part of the Core aggregate. The file's own module contract says graphical layout remains a UI projection, and the established GridForge boundary keeps Core free of presentation geometry. Persisting canvas coordinates in Core would make engineering document identity and UI layout share an authority.
+
+**Required correction before Core adoption:** remove `x/y` from the Core `FBDNode` contract and its serializer; introduce a separately owned FBD layout projection keyed by stable `document_id/page_id/node_id` identities, persisted through the Application/workbench document-layout lifecycle. The FBD canvas must consume that layout projection and never mutate Core. Keep page/node/connection/variable identities, typed ports, scope ownership and schema validation in Core. Do not solve this by moving coordinates into Core metadata.
+
+Other model checks from the source review: the model is standard-library-only and uses frozen dataclasses, detached/frozen JSON metadata, IEC type/range checks, unique node/page/variable identities, single-driver inputs, typed connection direction, and fail-closed schema-v1 validation. Its own contract explicitly does not yet supply expression-level variable visibility/resolution or RETAIN runtime-state persistence; these remain separate blockers for execution acceptance.
+
+**Disposition:** the four unique FBD source paths remain adoption candidates, but `core/control/fbd.py` is **not yet safe to transplant unchanged**. First prepare an architecture-aligned Core/layout split, then reconcile Application persistence and canvas adapters against that split. No code copied in this checkpoint.
+
+Verification: full Core FBD source reviewed in line ranges; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
