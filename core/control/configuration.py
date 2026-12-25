@@ -189,6 +189,7 @@ class ControlConfiguration:
         self.dynamic_control_associations = tuple(self.dynamic_control_associations)
         self.validate()
         self._fbd_runtime_component_ids: tuple[str, ...] = ()
+        self._fbd_runtime_diagnostics: tuple[str, ...] = ()
 
     @classmethod
     def empty(cls, project_id: str) -> "ControlConfiguration":
@@ -211,6 +212,7 @@ class ControlConfiguration:
         """Compile the FBD graph into the program's one canonical LogicEngine."""
         engine = self.program.engine
         old_ids = tuple(self._fbd_runtime_component_ids)
+        old_diagnostics = tuple(self._fbd_runtime_diagnostics)
         old_connections = tuple(
             connection for connection in engine.connections()
             if connection.source_component in old_ids or connection.target_component in old_ids
@@ -236,36 +238,56 @@ class ControlConfiguration:
         new_ids: list[str] = []
         try:
             document = self.fbd_document
+            self._fbd_runtime_diagnostics = ()
             if document is not None:
                 nodes = tuple(node for page in document.pages for node in page.nodes)
+                components_by_node: dict[str, Any] = {}
+                definition_diagnostics: list[str] = []
+
+                def port_types(signals):
+                    type_names = {bool: "BOOL", int: "DINT", float: "REAL"}
+                    return {
+                        signal.name: type_names[signal.value_type]
+                        for signal in signals
+                        if signal.value_type in type_names
+                    }
+
                 for node in nodes:
                     component_id = self.fbd_runtime_component_id(document.document_id, node.node_id)
                     if engine.contains(component_id):
                         raise ValueError(
                             f"FBD runtime identity {component_id!r} collides with an existing Control component."
                         )
-                    component = _create_logic_component(
-                        component_id, node.function_block_type, node.parameters
-                    )
-                    def port_types(signals):
-                        type_names = {bool: "BOOL", int: "DINT", float: "REAL"}
-                        return {
-                            signal.name: type_names[signal.value_type]
-                            for signal in signals
-                            if signal.value_type in type_names
-                        }
-                    actual_inputs = port_types(component.input_definition())
-                    actual_outputs = port_types(component.output_definition())
-                    version = str(getattr(component, "version", "1"))
-                    if (
-                        version != node.definition_version
-                        or actual_inputs != dict(node.input_ports)
-                        or actual_outputs != dict(node.output_ports)
-                    ):
-                        raise ValueError(
-                            f"FBD node {node.instance_name!r} has a stale or incompatible "
-                            "function-block definition snapshot; refresh the node before execution."
+                    try:
+                        component = _create_logic_component(
+                            component_id, node.function_block_type, node.parameters
                         )
+                        actual_inputs = port_types(component.input_definition())
+                        actual_outputs = port_types(component.output_definition())
+                        version = str(getattr(component, "version", "1"))
+                        if (
+                            version != node.definition_version
+                            or actual_inputs != dict(node.input_ports)
+                            or actual_outputs != dict(node.output_ports)
+                        ):
+                            definition_diagnostics.append(
+                                f"{node.instance_name}: saved function-block definition is stale; "
+                                "refresh the node before execution."
+                            )
+                            continue
+                        components_by_node[node.node_id] = component
+                    except Exception as exc:
+                        definition_diagnostics.append(
+                            f"{node.instance_name}: function-block definition is unavailable: {exc}"
+                        )
+                if definition_diagnostics:
+                    self._fbd_runtime_component_ids = ()
+                    self._fbd_runtime_diagnostics = tuple(definition_diagnostics)
+                    return
+
+                for node in nodes:
+                    component_id = self.fbd_runtime_component_id(document.document_id, node.node_id)
+                    component = components_by_node[node.node_id]
                     engine.register(component)
                     new_ids.append(component_id)
                     previous = old_records.get(component_id)
@@ -339,6 +361,7 @@ class ControlConfiguration:
                     connection.target_component, connection.target_input,
                 )
             self._fbd_runtime_component_ids = tuple(restored_ids)
+            self._fbd_runtime_diagnostics = old_diagnostics
             raise
 
     def fbd_external_inputs(self, variable_values: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
@@ -347,6 +370,13 @@ class ControlConfiguration:
         if document is None:
             if variable_values:
                 raise ValueError("FBD variable inputs were supplied without an FBD document.")
+            return {}
+        if self._fbd_runtime_diagnostics:
+            if variable_values:
+                raise RuntimeError(
+                    "FBD runtime is unavailable until definition snapshots are refreshed: "
+                    + "; ".join(self._fbd_runtime_diagnostics)
+                )
             return {}
         supplied = dict(variable_values or {})
         variables = {item.variable_id: item for item in document.variables}
@@ -395,7 +425,7 @@ class ControlConfiguration:
     def fbd_variable_outputs(self, logic_result: Any) -> dict[str, Any]:
         """Project driven FBD variable values from one completed LogicEngine cycle."""
         document = self.fbd_document
-        if document is None:
+        if document is None or self._fbd_runtime_diagnostics:
             return {}
         outputs: dict[str, Any] = {}
         for page in document.pages:
