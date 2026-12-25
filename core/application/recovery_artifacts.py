@@ -177,6 +177,7 @@ class RecoveryArtifactStore:
         *,
         now: datetime | None = None,
         dry_run: bool = True,
+        expected_paths: tuple[str, ...] | None = None,
     ) -> RecoveryArtifactMaintenanceResult:
         """Preview or execute retention cleanup; unreadable artifacts are preserved."""
         if not isinstance(dry_run, bool):
@@ -199,6 +200,13 @@ class RecoveryArtifactStore:
         cutoff = reference.astimezone(timezone.utc) - timedelta(days=self._max_age_days)
         keep = {path for path, modified in valid[:self._max_artifacts] if modified >= cutoff}
         eligible = tuple(path for path, _ in valid if path not in keep)
+        if expected_paths is not None:
+            if not isinstance(expected_paths, tuple) or any(not isinstance(item, str) for item in expected_paths):
+                raise TypeError("expected_paths must be a tuple of absolute artifact paths or None.")
+            expected = tuple(str(Path(item).resolve()) for item in expected_paths)
+            actual = tuple(str(path.resolve()) for path in eligible)
+            if expected != actual:
+                raise RuntimeError("Recovery artifact retention set changed after preview; no files were deleted.")
         if not dry_run:
             for path in eligible:
                 path.unlink(missing_ok=True)
