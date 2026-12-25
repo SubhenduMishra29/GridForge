@@ -189,8 +189,7 @@ class ControlEngine:
 
     @property
     def fbd_retained_values(self) -> Mapping[str, Any]:
-        """Return a detached, contract-reconciled view of FBD RETAIN values."""
-        self._reconcile_fbd_retained_contract()
+        """Return a detached view of current in-memory FBD RETAIN values."""
         return dict(self._fbd_retained_values)
 
     def restore_fbd_retained_values(self, values: Mapping[str, Any]) -> None:
@@ -330,9 +329,8 @@ class ControlEngine:
         for variable_id, value in fbd_outputs.items():
             if variable_id in retained_variables:
                 next_retained_values[variable_id] = value
-        result_metadata["fbd_expression_values"] = dict(expression_values)
         result_metadata["fbd_variable_outputs"] = fbd_outputs
-        result_metadata["fbd_expression_values"] = expression_values
+        result_metadata["fbd_expression_values"] = dict(expression_values)
         result_metadata["fbd_runtime_diagnostics"] = self._configuration.fbd_runtime_diagnostics
         candidates: list[ControlDecision] = []
         blocked: list[ControlDecision] = []
