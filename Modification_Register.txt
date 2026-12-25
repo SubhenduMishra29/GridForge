@@ -24386,3 +24386,56 @@ Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
 
 Verification: static source inspection/fetch-back only. No tests, imports,
 compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+======================================================================
+GridForge V2 — SH-11 VIS-GAP-01B canonical FBD contribution reconciliation
+Date: 2026-12-25
+Branch: sh11/protection-function-bindings-navigation-1696-1f9f-20261225
+
+Canonical discovery:
+- Found Subhendu root PR #2019, branch sh11/fbd-core-contracts, head
+  e55872b619f52075bcacd09d6504b7cfefd594f5. It already contains FBD Core,
+  Application, persistence, read models, initial editor and LogicEngine runtime
+  compilation. Do not duplicate this implementation in Madhuri.
+- PR #2019 targets main, not #1696. It compares 117 ahead / 3,806 behind
+  #1696 and is currently reported non-mergeable. No wholesale merge performed.
+
+Corrected contract finding:
+- Existing LogicEngine is already the authoritative graph execution substrate:
+  component records/incarnation identity, directed typed signal connections,
+  explicit and connection-derived dependencies, deterministic topological
+  evaluation, fan-out, one upstream source per input and cycle rejection.
+- ControlSignal definitions provide direction, requiredness, unit/description
+  and bool/int/float scalar types. Connection validation rejects implicit
+  bool/numeric conversion; int/float are numeric-compatible.
+- Signal edges and explicit execution dependencies are separate contracts.
+  Ladder adds rung placement over this same engine; FBD should reuse the
+  existing engine and not create a second evaluator or component registry.
+- Earlier VIS-GAP-01 statement is refined: missing scope was FBD authoring
+  representation/lifecycle, not generic graph execution.
+
+Integration blockers recorded:
+- #1696 ControlConfiguration schema-v2 and feedback_bindings must be retained;
+  root FBD branch inspected defaults to schema v1 and omits feedback_bindings.
+- #1696 clone_for_project/fork_for_project methods are absent from root FBD
+  branch ControlConfiguration and must be preserved.
+- Define FBD clone/fork mapping: clone preserves detached document/page/node/
+  variable identities and references; fork regenerates all FBD identities and
+  consistently remaps page/local scope owners, connection endpoints and
+  input/output variable bindings. Runtime IDs derive from new document/node IDs.
+- Reconcile Application services/commands/read models and event/transaction
+  ownership file-by-file against #1696; no main-to-workbench wholesale merge.
+- Runtime replacement rollback, RETAIN/runtime-state persistence, archive/
+  restore, schema migration and project duplication lifecycle remain open.
+- Current canvas is a passive projection with selector/button/property-based
+  authoring; direct-manipulation FBD parity with reference images is unproven.
+
+Disposition:
+- FBD source parity changes from MISSING to PARTIAL / canonical contribution
+  in progress. Keep PR #2018 Protection-only. Do not duplicate FBD in Madhuri.
+- Next FBD step is selective #1696 reconciliation and preservation of schema-v2,
+  feedback, clone/fork and lifecycle contracts before any integration.
+- Static GitHub source/PR inspection only; no tests/imports/compilation/lint/
+  CI/workflows/startup/runtime/GUI/numerical checks.
+
