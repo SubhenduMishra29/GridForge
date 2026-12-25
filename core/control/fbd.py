@@ -342,7 +342,10 @@ class FBDDocument:
         known_variables = set(variable_ids)
         variables_by_id = {item.variable_id: item for item in variables}
         page_ids = set(page_ids)
-        node_ids = {node.node_id for page in pages for node in page.nodes}
+        all_node_ids = [node.node_id for page in pages for node in page.nodes]
+        if len(all_node_ids) != len(set(all_node_ids)):
+            raise FBDModelError("Node IDs must be unique within an FBD document.")
+        node_ids = set(all_node_ids)
         for variable in variables:
             if variable.scope == "page" and variable.scope_owner_id not in page_ids:
                 raise FBDModelError(
@@ -364,16 +367,34 @@ class FBDDocument:
                 if any(reference not in known_variables for reference in references):
                     raise FBDModelError(f"FBD node {node.node_id!r} references an undeclared variable.")
                 for port, variable_id in node.input_bindings.items():
-                    if variables_by_id[variable_id].data_type != node.input_ports[port]:
+                    variable = variables_by_id[variable_id]
+                    if variable.data_type != node.input_ports[port]:
                         raise FBDModelError(
                             f"Input binding {node.node_id}.{port} does not match variable "
-                            f"{variables_by_id[variable_id].name} type."
+                            f"{variable.name} type."
+                        )
+                    if variable.scope == "page" and variable.scope_owner_id != page.page_id:
+                        raise FBDModelError(
+                            f"Page-scoped variable {variable.name!r} is bound outside its owner page."
+                        )
+                    if variable.scope == "local" and variable.scope_owner_id != node.node_id:
+                        raise FBDModelError(
+                            f"Local variable {variable.name!r} is bound outside its owner instance."
                         )
                 for port, variable_id in node.output_bindings.items():
-                    if variables_by_id[variable_id].data_type != node.output_ports[port]:
+                    variable = variables_by_id[variable_id]
+                    if variable.data_type != node.output_ports[port]:
                         raise FBDModelError(
                             f"Output binding {node.node_id}.{port} does not match variable "
-                            f"{variables_by_id[variable_id].name} type."
+                            f"{variable.name} type."
+                        )
+                    if variable.scope == "page" and variable.scope_owner_id != page.page_id:
+                        raise FBDModelError(
+                            f"Page-scoped variable {variable.name!r} is bound outside its owner page."
+                        )
+                    if variable.scope == "local" and variable.scope_owner_id != node.node_id:
+                        raise FBDModelError(
+                            f"Local variable {variable.name!r} is bound outside its owner instance."
                         )
         version = int(self.schema_version)
         if version < 1:
