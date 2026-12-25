@@ -385,11 +385,11 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 for channel_id in configuration.input_channel_ids.values():
                     channel = self._channels.get(str(channel_id))
                     instrument = self._instruments.get(str(getattr(channel, "source_id", ""))) if channel else None
-                    if (
-                        channel is not None
-                        and str(channel.signal_type).strip().lower() == "voltage"
-                        and instrument is not None
-                    ):
+                    if channel is None or instrument is None:
+                        continue
+                    instrument_kind = self._instrument_kind(instrument)
+                    expected_signal = "current" if instrument_kind == "CT" else "voltage"
+                    if str(channel.signal_type).strip().lower() == expected_signal:
                         eligible = True
                         break
                 if eligible:
