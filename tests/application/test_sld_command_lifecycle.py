@@ -2617,7 +2617,7 @@ def test_application_marks_integrity_degraded_for_each_sld_insertion_compensatio
         return original_remove_connection(connection_id)
 
     def fail_selected_node_compensation(node_id):
-        if compensation_boundary == "inserted_node" and node_id == "CT-COMPENSATION-MATRIX":
+        if compensation_boundary == "inserted_node" and node_id == "sld-core-CT-COMPENSATION-MATRIX":
             raise RuntimeError("injected compensation failure removing inserted CT node")
         return original_remove_node(node_id)
 
@@ -2681,7 +2681,7 @@ def test_application_marks_integrity_degraded_for_each_sld_insertion_compensatio
         document.model.get_connection_optional("sld-wire-wire-compensation-matrix-B") is not None
     ) == (compensation_boundary == "replacement_b")
     assert (
-        document.model.get_node_optional("CT-COMPENSATION-MATRIX") is not None
+        document.model.get_node_optional("sld-core-CT-COMPENSATION-MATRIX") is not None
     ) == (compensation_boundary == "inserted_node")
     restored_original = document.model.get_connection_optional(
         "sld-wire-wire-compensation-matrix"
