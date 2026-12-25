@@ -24702,3 +24702,5 @@ Date: 2026-12-25 — selectively transferred from PR #1620 onto current #2022
 
 
 [2026-12-25] SH-11 FBD expression scan-phase integration: integrated deterministic expression-plan evaluation into ControlConfiguration and the canonical ControlEngine evaluation path. Expressions resolve from effective external inputs plus valid RETAIN/initial values and feed the existing FBD input map before the single LogicEngine scan. Document validation requires each expression target to bind a function-block input and rejects references to function-block output variables (pre-scan availability boundary); caller overrides of expression-driven targets are rejected. Computed values participate in the existing RETAIN candidate commit after successful evaluation. Same-scan expression dependencies on function-block outputs remain unsupported. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+ Numeric expression results may target another IEC numeric type only after exact target-variable range/type validation; Boolean/non-numeric coercion remains prohibited.
