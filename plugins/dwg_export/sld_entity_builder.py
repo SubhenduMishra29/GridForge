@@ -27,6 +27,13 @@ def _symbol_local_to_sld(
     return (x * cosine - y * sine, x * sine + y * cosine)
 
 
+def _mirror_flag(properties: Mapping[str, object], name: str) -> bool:
+    value = properties.get(name, False)
+    if not isinstance(value, bool):
+        raise ValueError(f"SLD symbol property {name!r} must be Boolean")
+    return value
+
+
 def _terminal_anchor_offset(
     node: object,
     endpoint: Mapping[str, object] | None,
@@ -68,8 +75,8 @@ def _terminal_anchor_offset(
         definition.terminal_anchors[anchor_name],
         scale=symbol.scale,
         rotation_degrees=symbol.rotation_degrees,
-        mirror_x=bool(symbol.properties.get("mirror_x", False)),
-        mirror_y=bool(symbol.properties.get("mirror_y", False)),
+        mirror_x=_mirror_flag(symbol.properties, "mirror_x"),
+        mirror_y=_mirror_flag(symbol.properties, "mirror_y"),
     )
 
 
@@ -89,6 +96,8 @@ class SLDNodeEntityBuilder:
     ) -> tuple[DrawingEntity, ...]:
         if not isinstance(snapshot, SLDExportSnapshot):
             raise TypeError("snapshot must be an SLDExportSnapshot")
+        if not isinstance(include_hidden, bool):
+            raise TypeError("include_hidden must be Boolean")
         try:
             profile = profile if isinstance(profile, SymbolProfile) else SymbolProfile(profile)
         except (TypeError, ValueError) as exc:
@@ -106,8 +115,8 @@ class SLDNodeEntityBuilder:
             if not include_hidden and not symbol.visible:
                 continue
             definition = self._registry.resolve(symbol.symbol_definition_id, profile)
-            mirror_x = bool(symbol.properties.get("mirror_x", False))
-            mirror_y = bool(symbol.properties.get("mirror_y", False))
+            mirror_x = _mirror_flag(symbol.properties, "mirror_x")
+            mirror_y = _mirror_flag(symbol.properties, "mirror_y")
             signed_x_scale = symbol.scale * (-1.0 if mirror_x else 1.0)
             signed_y_scale = symbol.scale * (-1.0 if mirror_y else 1.0)
 
