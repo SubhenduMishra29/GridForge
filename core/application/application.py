@@ -4752,6 +4752,7 @@ class Application:
         return rollback
 
     def attach_sld_service(self, service: SLDService) -> None:
+        self._ensure_active()
         if not isinstance(service, SLDService): raise TypeError("service must be an SLDService.")
         if self._sld_service is not None and self._sld_service is not service: raise RuntimeError("Application SLD service is already configured.")
         self._sld_service = service
