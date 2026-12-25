@@ -33,6 +33,7 @@ from .base import (
 )
 from .comparators import UndervoltageComparator
 from .ladder import LadderElementRef, LadderModelError, LadderProgram, LadderRung
+from .graph import ControlGraphProgram, GraphComponentSnapshot, GraphNodePlacement, GraphProgramError
 
 # Existing coil/latch/timer implementations reference OUTPUT_CHANGED while
 # the frozen base enum predates that member. Until the canonical enum is
@@ -59,5 +60,9 @@ __all__ = [
     "LadderModelError",
     "LadderProgram",
     "LadderRung",
+    "ControlGraphProgram",
+    "GraphComponentSnapshot",
+    "GraphNodePlacement",
+    "GraphProgramError",
     "UndervoltageComparator",
 ]
