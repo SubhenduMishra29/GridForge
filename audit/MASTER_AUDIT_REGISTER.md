@@ -2170,3 +2170,17 @@ Static inspection supports the pending-state checks, geometry guard, flag-clear 
 **Source:** `core/control/fbd.py`; `ui/control/fbd/fbd_workspace_view.py`.
 
 **Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+
+ 
+### SH-11 follow-on — FBD definition snapshot freshness and schema compatibility guard
+
+- Application read models compare each persisted FBD node definition version and input/output port snapshot against the current canonical Control component definition, classifying it as CURRENT, UPDATE_AVAILABLE or UNAVAILABLE.
+- The FBD canvas marks stale/unavailable definitions without silently changing persisted state. Explicit Update / Move re-resolves and persists the canonical port snapshot; Core validation rejects updates that invalidate live connections or variable bindings.
+- FBD document schema is pinned to version 1; unknown schema versions fail closed.
+
+**Source:** `core/control/fbd.py`; `core/application/services/control_service.py`; `ui/control/fbd/fbd_canvas.py`; `ui/control/fbd/fbd_workspace_view.py`.
+
+**Still open:** deliberate schema migration support for future versions, archive/save/reopen lifecycle coverage, FBD execution binding and concurrent-edit conflict semantics.
+
+**Verification boundary:** source fetch-back and inspection only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
