@@ -1710,3 +1710,11 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 
 
 - **SH-12 / GF-MASTER-0151 — Instrumentation and temperature cross-service binding teardown:** corrected. Application shutdown releases exact composition-owned validators/providers from InstrumentationWiringService, TemperatureInstrumentService and MeasurementChannelService. Replacement bindings are preserved; project-transition activation order is unchanged. Continue tracing other retained service references; lifecycle acceptance remains deferred.
+
+
+### SLD-14/15 — CT orientation and compensation matrix (2026-12-25)
+- Reconciled the CT P1/P2 orientation contribution onto the latest canonical #1696 branch head 8c110f456996ac2c4996071c4a8648bdd7a3a1c0; the four newer upstream commits were retained. They contain SH-12 instrumentation/temperature teardown register updates; no source overlap was found with the SLD changes.
+- Implemented the endpoint A/B × existing P1/P2 orientation resolver, complementary two-CT polarity acceptance and equal-polarity preflight rejection. Non-CT terminal mapping remains unchanged.
+- Extended the SLD insertion inverse to continue attempting independent cleanup after any individual inverse raises BaseException; original causes are retained in BaseExceptionGroup. This prevents one compensation failure from skipping cleanup of unrelated replacement wires, inserted node or original SLD connection, while preserving interruption semantics and fail-closed Application degradation.
+- Added source regression permutations for replacement A, replacement B, inserted node, original connection and KeyboardInterrupt during replacement A compensation. Dirty-state retention and blocked follow-up commands are asserted in source.
+- Status: SOURCE COMPLETE — ACCEPTANCE DEFERRED. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Replacement-Application recovery composition/UI, durable unsaved recovery-artifact policy, live endpoint orientation, undo/redo and save/reopen functional acceptance remain open.
