@@ -913,46 +913,41 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         return float(data[1])
 
     def _commissioning_live_diagnostics(self, binding: Any, record: Mapping[str, Any]) -> tuple[str, ...]:
-        """Correlate persisted commissioning evidence with the active project read models."""
+        """Compare evidence with exposed active-project configuration; do not synthesize missing channel fields."""
         if self._project_scope is None or _active_project_scope(self._application) != self._project_scope:
-            return ("LIVE CORRELATION WITHHELD — project activation changed; refresh before reviewing current links.",)
+            return ("CURRENT CORRELATION WITHHELD — project activation changed; refresh before review.",)
         try:
-            commissioning = ProtectionInstrumentCommissioning.from_dict(record)
+            ProtectionInstrumentCommissioning.from_dict(record)
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
-            return (f"LIVE CORRELATION NOT RUN — commissioning record is structurally invalid ({exc}).",)
-
-        diagnostics: list[str] = []
+            return (f"CURRENT CORRELATION NOT RUN — structurally invalid record ({exc}).",)
+        issues: list[str] = []
         instrument = self._instruments.get(str(getattr(binding, "instrument_id", "")))
         if instrument is None:
-            diagnostics.append("Physical instrument is not present in the active project's instrument read model.")
-        else:
-            current_kind = self._instrument_kind(instrument)
-            if current_kind != commissioning.instrument_type:
-                diagnostics.append(
-                    f"Instrument family mismatch: record={commissioning.instrument_type}, active model={current_kind or 'unsupported'}."
-                )
+            issues.append("physical instrument is missing from the active network read model")
+        elif self._instrument_kind(instrument) != record.get("instrument_type"):
+            issues.append("physical instrument family differs from commissioning record")
         channel = self._channels.get(str(getattr(binding, "channel_id", "")))
         if channel is None:
-            diagnostics.append("MeasurementChannel is not present in the active project's channel read model.")
+            issues.append("MeasurementChannel configuration is missing")
         else:
-            # Channel configuration read models expose channel_id; the canonical
-            # commissioning contract consumes the equivalent MeasurementChannel.id.
-            channel_view = SimpleNamespace(
-                id=getattr(channel, "channel_id", getattr(channel, "id", None)),
-                source_id=getattr(channel, "source_id", None),
-                phase=getattr(channel, "phase", None),
-                signal_type=getattr(channel, "signal_type", None),
-                unit=getattr(channel, "unit", None),
-                polarity=getattr(channel, "polarity", None),
-            )
-            diagnostics.extend(commissioning.validate_binding(binding, channel_view))
-        if diagnostics:
-            return tuple(f"LIVE MISMATCH — {item}" for item in diagnostics)
-        return (
-            "LIVE CORRELATION CONSISTENT — commissioning identities, instrument family, "
-            "endpoint, ratio, phase, signal type, canonical channel unit and polarity agree "
-            "with the active project read models.",
-        )
+            config = self._function_configurations.get(str(getattr(binding, "protection_element_id", "")))
+            configured = config.input_channel_ids.get(str(getattr(binding, "relay_input_id", ""))) if config else None
+            if configured is None:
+                issues.append("current RelayInput configuration is unresolved")
+            elif str(configured) != str(getattr(binding, "channel_id", "")):
+                issues.append("current RelayInput channel differs from persisted binding")
+            if str(getattr(channel, "source_id", "")) != str(getattr(binding, "instrument_id", "")):
+                issues.append("current channel source differs from persisted instrument")
+            if str(getattr(channel, "signal_type", "")).strip().lower() != str(getattr(binding, "measurement_type", "")).strip().lower():
+                issues.append("current channel signal family differs from persisted binding")
+            phase = str(getattr(channel, "phase", "")).strip().upper()
+            if phase and phase != str(getattr(binding, "phase_or_sequence", "")).strip().upper():
+                issues.append("current channel phase/sequence differs from persisted binding")
+            if not phase:
+                issues.append("channel configuration does not expose phase/sequence")
+        if issues:
+            return tuple(f"CURRENT CONFIGURATION DRIFT / UNRESOLVED — {issue}." for issue in issues)
+        return ("EXPOSED CONFIGURATION CONSISTENT — instrument family, RelayInput/channel association, source, signal and phase agree. Full live qualification remains UNRESOLVED: this configuration read model does not expose the complete authoritative MeasurementChannel contract (including polarity).",)
 
     def _commissioning_evidence_summary(self, binding: Any) -> str:
         """Describe persisted commissioning provenance without qualifying or converting it."""
@@ -984,6 +979,14 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
         schema_version = _commissioning_schema_version(record)
         lines.append(f"Commissioning record: {record.get('commissioning_id', 'identity unavailable')}")
+        lines.append(f"Recorded commissioning revision: {record.get('commissioning_revision', 'unavailable')}")
+        history = metadata.get("instrument_commissioning_history")
+        if isinstance(history, (list, tuple)):
+            lines.append(f"Retained commissioning history entries: {len(history)} (read-only)")
+        elif history is not None:
+            lines.append("Commissioning history: INVALID — history metadata is not a sequence.")
+        else:
+            lines.append("Commissioning history: NOT RETAINED — the current binding snapshot contains one commissioning record; prior revisions cannot be reconstructed.")
         lines.append(f"Schema version: {schema_version if schema_version is not None else 'INVALID / unrecognized'}")
         if schema_version == 1:
             lines.append(
