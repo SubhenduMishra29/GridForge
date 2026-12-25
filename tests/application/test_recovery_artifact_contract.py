@@ -47,6 +47,10 @@ def test_recovery_artifact_persists_project_scope_and_verified_digests(tmp_path)
     assert inspected.active_document_id == "document-recovery-contract"
     assert inspected.snapshot is not None
     assert inspected.snapshot["kind"] == "application-draft-networks"
+    with pytest.raises(TypeError):
+        inspected.snapshot["project_id"] = "mutated"
+    with pytest.raises(TypeError):
+        inspected.snapshot["draft_networks"]["documents"] = ()
 
 
 def test_recovery_artifact_inspection_rejects_snapshot_tampering(tmp_path) -> None:
