@@ -234,6 +234,25 @@ class ControlConfiguration:
                     component = _create_logic_component(
                         component_id, node.function_block_type, node.parameters
                     )
+                    def port_types(signals):
+                        type_names = {bool: "BOOL", int: "DINT", float: "REAL"}
+                        return {
+                            signal.name: type_names[signal.value_type]
+                            for signal in signals
+                            if signal.value_type in type_names
+                        }
+                    actual_inputs = port_types(component.input_definition())
+                    actual_outputs = port_types(component.output_definition())
+                    version = str(getattr(component, "version", "1"))
+                    if (
+                        version != node.definition_version
+                        or actual_inputs != dict(node.input_ports)
+                        or actual_outputs != dict(node.output_ports)
+                    ):
+                        raise ValueError(
+                            f"FBD node {node.instance_name!r} has a stale or incompatible "
+                            "function-block definition snapshot; refresh the node before execution."
+                        )
                     engine.register(component)
                     new_ids.append(component_id)
                     previous = old_records.get(component_id)
@@ -257,6 +276,19 @@ class ControlConfiguration:
                             node_ids[connection.target_node_id], connection.target_port,
                         )
 
+                variables = {item.variable_id: item for item in document.variables}
+                bound_variable_ids = {
+                    variable_id
+                    for node in nodes
+                    for variable_id in (*node.input_bindings.values(), *node.output_bindings.values())
+                }
+                for variable_id in bound_variable_ids:
+                    variable = variables[variable_id]
+                    if variable.retain:
+                        raise ValueError(
+                            f"RETAIN variable {variable.name!r} is not executable until retained-value "
+                            "persistence is implemented."
+                        )
                 variable_drivers: dict[str, tuple[str, str]] = {}
                 for node in nodes:
                     for port, variable_id in node.output_bindings.items():
@@ -308,6 +340,17 @@ class ControlConfiguration:
         unknown = set(supplied) - set(variables)
         if unknown:
             raise ValueError(f"Unknown FBD variable input(s): {', '.join(sorted(unknown))}.")
+        input_variable_ids = {
+            variable_id
+            for page in document.pages for node in page.nodes
+            for variable_id in node.input_bindings.values()
+        }
+        unused = set(supplied) - input_variable_ids
+        if unused:
+            raise ValueError(
+                "FBD variable input(s) are not bound to an input port: "
+                + ", ".join(sorted(unused)) + "."
+            )
         drivers = {
             variable_id
             for page in document.pages for node in page.nodes
@@ -327,6 +370,10 @@ class ControlConfiguration:
                     if variable_id in drivers:
                         continue
                     variable = variables[variable_id]
+                    if variable.constant and variable_id in supplied:
+                        raise ValueError(
+                            f"Constant FBD variable {variable.name!r} cannot be overridden at runtime."
+                        )
                     value = supplied.get(variable_id, variable.initial_value)
                     if value is not None:
                         result.setdefault(component_id, {})[port] = value
