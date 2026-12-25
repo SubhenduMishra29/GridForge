@@ -52,9 +52,13 @@ class ControlDrawingEntityBuilder:
             raise TypeError("registry must be a DWG SymbolRegistry")
         if not isinstance(symbol_ids, Mapping) or not symbol_ids:
             raise ValueError("symbol_ids must explicitly map Control component types to reviewed symbol IDs")
-        normalized = {str(key).strip(): str(value).strip() for key, value in symbol_ids.items()}
-        if any(not key or not value for key, value in normalized.items()):
-            raise ValueError("symbol_ids cannot contain empty component types or symbol IDs")
+        normalized: dict[str, str] = {}
+        for key, value in symbol_ids.items():
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError("symbol_ids component types must be non-empty strings")
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError("symbol_ids values must be non-empty symbol ID strings")
+            normalized[key.strip()] = value.strip()
         if len(normalized) != len(symbol_ids):
             raise ValueError("symbol_ids component types must be unique after normalization")
         if not isinstance(layout, ControlDrawingLayout):
@@ -88,6 +92,8 @@ class ControlDrawingEntityBuilder:
         ox, oy = self._layout.origin
 
         for rung in sorted(read_model.rungs, key=lambda item: (item.order, item.rung_id)):
+            if not isinstance(rung.enabled, bool):
+                raise ValueError(f"Control rung {rung.rung_id!r} enabled state must be Boolean")
             if isinstance(rung.order, bool) or not isinstance(rung.order, int) or rung.order < 0:
                 raise ValueError(f"Control rung {rung.rung_id!r} has an invalid order")
             y = oy + rung.order * self._layout.rung_pitch_mm
