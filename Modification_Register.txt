@@ -16179,3 +16179,56 @@ Verification boundary:
 - No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
   numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD Application projections and authoring surface
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added detached immutable FBD document/page/node/connection/variable
+  read-model records to ControlApplicationService and included the projection
+  in the canonical ControlProgramReadModel.
+- Exposed the canonical Control function-block capability list through
+  Application; the editor obtains node port contracts from
+  describe_control_function_block rather than maintaining a UI registry.
+- Added a dedicated FBD canvas projection with instance labels, typed input
+  and output ports, and directed connection lines.
+- Added a Variables pane showing identity, type, scope/owner, initial value
+  and retain/constant flags.
+- Integrated a separate Function Block Diagram tab beside Ladder in the
+  existing ControlWorkspace. ControlUpdateCoordinator refreshes both views
+  from the same Application Control snapshot.
+- Added Application-command-driven creation/removal of FBD pages and nodes,
+  typed port connections, program variables, and removal of connections.
+- Function-block configuration is entered as JSON and passed to the canonical
+  Application definition API; created nodes persist port snapshots and the
+  source definition version.
+- No UI-owned engineering state, second command manager, or runtime engine
+  was introduced.
+
+Files:
+- core/application/services/control_service.py
+- core/application/application.py
+- ui/control/fbd/fbd_canvas.py
+- ui/control/fbd/fbd_workspace_view.py
+- ui/control/fbd/__init__.py
+- ui/control/control_workspace.py
+- ui/control/__init__.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Remaining:
+- Edit/move existing nodes and their configuration/parameters.
+- Author input/output variable bindings and page/local scoped variables.
+- Add explicit definition-version migration and archive/save/reopen lifecycle
+  coverage; connect the FBD representation to canonical Control execution.
+- Complete expression-level scope resolution and strict recursive JSON checks.
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+======================================================================
