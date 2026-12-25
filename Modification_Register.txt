@@ -24705,3 +24705,20 @@ Remaining #1203 work: exact Control/Protection consumer endpoint authoring and r
 
 Verification boundary: source fetch-back and static API/model/UI anchor inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, filesystem export, save/reopen or numerical/engineering checks were run.
 ======================================================================
+
+
+GridForge V2 — CT physical secondary circuit Properties editor (Issue #1203)
+Date: 2026-12-25
+Branch: integration/issue-1203-signal-authoring-2026-12-25
+
+- Added a dedicated CT physical secondary circuit editor to the existing SLD Properties workbench.
+- Uses the already-present canonical CTSecondaryCircuit model, instrumentation-wiring inventory, Application add/update/remove APIs and project persistence serializer; no duplicate Core inventory or persistence schema was introduced.
+- Authors explicit CT identity/phase, ordered S1/S2 carrier routes, declared secondary state, exact shorting-link accessory and terminal-point identities, and optional four-pole test-disconnect accessory/terminal-point mapping.
+- Carrier selectors are limited to unique active registered cable cores/panel wires; terminal/accessory references are drawn from the active project inventory. Circuit ID remains stable on update.
+- The UI explicitly distinguishes declared OPEN/UNKNOWN/ISOLATED/CLOSED state from hardware operation; it does not operate or verify physical equipment.
+- Integrated the panel into Properties target selection, Application binding, event subscription teardown and accessibility descriptions. Added idempotent Application unbinding to release the event subscription during workbench teardown.
+
+Remaining: CT S1/S2 route acceptance, accessory-state commissioning, save/close/reopen, schedule projection/export, representative instrument loops and engineering sign-off.
+
+Verification boundary: source fetch-back and static model/service/read-model/API/UI lifecycle inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, persistence round-trip or engineering checks were run.
+======================================================================
