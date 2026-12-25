@@ -378,6 +378,7 @@ class Application:
 
     def set_draft_network_collection(self, collection: DraftNetworkCollection | None) -> None:
         """Replace the complete document-scoped draft collection atomically."""
+        self._ensure_active()
         if collection is not None and not isinstance(collection, DraftNetworkCollection):
             raise TypeError("collection must be a DraftNetworkCollection or None.")
         with self._execution_lock:
@@ -657,6 +658,7 @@ class Application:
 
     def remove_draft_document(self, document_id: str) -> None:
         """Discard only the transient draft owned by an explicitly closed SLD document."""
+        self._ensure_active()
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("remove_draft_document requires a persistent document_id.")
         with self._execution_lock:
@@ -675,6 +677,7 @@ class Application:
 
     def set_draft_network(self, draft_network: DraftNetwork | None) -> None:
         """Install a detached draft snapshot for the active document or pre-document activation."""
+        self._ensure_active()
         if draft_network is not None and not isinstance(draft_network, DraftNetwork):
             raise TypeError("draft_network must be a DraftNetwork or None.")
         with self._execution_lock:
@@ -1300,6 +1303,7 @@ class Application:
         in command history and dirty-state revision tracking. This direct setter
         is reserved for composition and transactional project activation/rollback.
         """
+        self._ensure_active()
         if mapping is not None and not isinstance(mapping, ControlSignalMapping):
             raise TypeError("mapping must be a ControlSignalMapping or None.")
         if mapping is not None and not isinstance(self._read_service, ReadService):
@@ -1370,6 +1374,7 @@ class Application:
         mapping: ControlSignalMapping | None = None,
     ) -> None:
         """Bind plugin adapters and measurement mappings to active project associations."""
+        self._ensure_active()
         if runtime is None:
             self._dynamic_control_runtime = None
             self._dynamic_control_signal_mapping = None
@@ -1460,6 +1465,7 @@ class Application:
         timestamp_domain: str | None = None,
     ) -> DynamicControlCycleResult:
         """Resolve fresh external inputs and evaluate active dynamic controllers."""
+        self._ensure_active()
         lifecycle = self.project_lifecycle
         active_context = lifecycle.context
         if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
@@ -1485,6 +1491,7 @@ class Application:
         self, *, simulation_time: float, timestamp_domain: str | None = None,
     ) -> Mapping[str, tuple[float, ...]]:
         """Initialize active dynamic controllers from freshness-validated inputs."""
+        self._ensure_active()
         lifecycle = self.project_lifecycle
         active_context = lifecycle.context
         if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
@@ -1514,6 +1521,7 @@ class Application:
 
     def configure_study_result_archive(self, archive: Any | None) -> None:
         """Attach the Persistence-owned archive to the Application study boundary."""
+        self._ensure_active()
         if archive is None:
             self._study_service.set_result_persister(None)
             self._study_result_archive = None
@@ -1729,6 +1737,7 @@ class Application:
 
     def execute_study_case(self, study_id: UUID) -> StudyResult:
         """Rebuild an immutable StudyRequest from an Application-owned Study Case."""
+        self._ensure_active()
         case = self.study_case(study_id)
         lifecycle = self.project_lifecycle
         context = lifecycle.context
@@ -1947,6 +1956,7 @@ class Application:
         Protection trip. A cycle is claimed before evaluation/dispatch whenever
         a valid evaluation timestamp and active project are available.
         """
+        self._ensure_active()
         with self._execution_lock:
             trusted_clock_domain = self.measurement_channel_service.clock_domain
             if not isinstance(trusted_clock_domain, str) or not trusted_clock_domain.strip():
@@ -4924,6 +4934,7 @@ class Application:
 
     def discard_project_changes(self) -> ProjectContext:
         """Discard active-project changes through the existing lifecycle transaction."""
+        self._ensure_active()
         self._study_service.ensure_no_active_studies()
         return self._run_project_transition(self.project_lifecycle.discard_project_changes)
 
@@ -5209,6 +5220,7 @@ class Application:
         return execution_context
 
     def execute_study(self, request: StudyRequest) -> StudyResult:
+        self._ensure_active()
         if not isinstance(request, StudyRequest):
             raise TypeError("request must be a StudyRequest.")
         lifecycle = self.project_lifecycle
@@ -7257,6 +7269,7 @@ class Application:
         anchored to the configured MeasurementChannelService clock domain.
         The supplied simulation_time must be expressed in that same domain.
         """
+        self._ensure_active()
         # Hold the same re-entrant boundary used by Application.execute() for
         # the entire read/evaluate/interlock/dispatch sequence. Control dispatch
         # re-enters Application.execute on this thread; external user/script
@@ -7477,6 +7490,7 @@ class Application:
             return self._control_scheduler_snapshot_unlocked()
 
     def pause_control_scheduler(self) -> Mapping[str, Any]:
+        self._ensure_active()
         if self._control_scheduler_state != "running":
             raise RuntimeError("Only a running Control scheduler can be paused.")
         self._control_scheduler_pause_requested.set()
@@ -7497,6 +7511,7 @@ class Application:
             return self._control_scheduler_snapshot_unlocked()
 
     def resume_control_scheduler(self) -> Mapping[str, Any]:
+        self._ensure_active()
         with self._execution_lock:
             if self._control_scheduler_state != "paused":
                 raise RuntimeError("Only a paused Control scheduler can be resumed.")
@@ -7536,6 +7551,7 @@ class Application:
 
     def stop_control_scheduler(self) -> Mapping[str, Any]:
         """Request a non-blocking stop for scheduled or manual Control execution."""
+        self._ensure_active()
         self._control_scheduler_cancel.set()
         self._control_scheduler_pause_requested.clear()
         self._control_manual_cancel.set()
@@ -7694,6 +7710,7 @@ class Application:
         interlock_inputs: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> Future[ControlCycleResult]:
         """Execute one manual Control step on the Application-owned worker."""
+        self._ensure_active()
         if (
             isinstance(time_step, bool)
             or not isinstance(time_step, (int, float))
@@ -7742,6 +7759,7 @@ class Application:
         advance the Application clock; an evaluated cycle advances it even when
         individual action dispatches report failures.
         """
+        self._ensure_active()
         if (
             isinstance(time_step, bool)
             or not isinstance(time_step, (int, float))
@@ -7960,6 +7978,7 @@ class Application:
 
     def complete_async_commit(self, result: ApplicationResult) -> ApplicationResult:
         """Publish semantic events after worker completion on the caller/UI thread."""
+        self._ensure_active()
         with self._commit_state_lock:
             command = self._pending_async_commit_command
             if not self._commit_in_flight or command is None:
@@ -8004,6 +8023,7 @@ class Application:
 
     def abort_async_commit(self) -> None:
         """Release the single-flight guard after failure or completion."""
+        self._ensure_active()
         with self._commit_state_lock:
             self._pending_async_commit_command = None
             self._commit_in_flight = False
@@ -8416,10 +8436,12 @@ class Application:
 
     def undo_project(self) -> ApplicationResult | None:
         """Undo only project-scoped Core/Application mutations."""
+        self._ensure_active()
         return self.undo(scope_kind="project")
 
     def redo_project(self) -> ApplicationResult | None:
         """Redo only project-scoped Core/Application mutations."""
+        self._ensure_active()
         return self.redo(scope_kind="project")
 
     def can_undo(self) -> bool:
@@ -8524,6 +8546,7 @@ class Application:
         self, record: Any, *, tag_policy_inventory: Any | None = None
     ) -> ApplicationResult:
         """Add one typed physical-wiring record through the canonical Application command path."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_add_record_command(
@@ -8535,6 +8558,7 @@ class Application:
         self, records: tuple[Any, ...] | list[Any], *, tag_policy_inventory: Any | None = None
     ) -> ApplicationResult:
         """Atomically add a related cable/core/wire route through one command."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_add_records_command(
@@ -8544,6 +8568,7 @@ class Application:
 
     def update_instrumentation_wiring_record(self, record: Any) -> ApplicationResult:
         """Update a wiring record while preserving its stable identity and revision rules."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_update_record_command(record)
@@ -8551,6 +8576,7 @@ class Application:
 
     def remove_instrumentation_wiring_record(self, record_type: type, record_id: str) -> ApplicationResult:
         """Remove one dependency-free wiring record through the canonical Application command path."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_remove_record_command(record_type, record_id)
@@ -8560,6 +8586,7 @@ class Application:
         self, carrier_kind: Any, carrier_id: str, terminal_path: tuple[Any, ...] | list[Any]
     ) -> ApplicationResult:
         """Revise one physical carrier route with retained-hop identity and hop lineage."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_update_carrier_route_command(
@@ -8575,6 +8602,7 @@ class Application:
 
     def remove_instrumentation_signal_carrier_binding(self, binding_id: str) -> ApplicationResult:
         """Explicitly remove one signal-to-carrier binding through Application."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_remove_signal_carrier_binding_command(binding_id)
@@ -8582,6 +8610,7 @@ class Application:
 
     def retire_instrumentation_carrier(self, carrier_kind: Any, carrier_id: str) -> ApplicationResult:
         """Retire a physical cable core or panel wire through one atomic inventory command."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_retire_carrier_command(carrier_kind, carrier_id)
@@ -8589,6 +8618,7 @@ class Application:
 
     def retire_instrumentation_terminal_point(self, terminal_point_id: str) -> ApplicationResult:
         """Retire one terminal point after canonical dependency and lifecycle validation."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_retire_terminal_point_command(terminal_point_id)
@@ -8596,6 +8626,7 @@ class Application:
 
     def retire_instrumentation_terminal_block(self, terminal_block_id: str) -> ApplicationResult:
         """Atomically retire a terminal block and all active points through Application."""
+        self._ensure_active()
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             command = service.create_retire_terminal_block_command(terminal_block_id)
@@ -8857,6 +8888,7 @@ class Application:
         topology_revision: int,
     ) -> ApplicationResult:
         """Execute a phase-domain edit only against the exact previewed graph scope."""
+        self._ensure_active()
         allowed = {
             "connectivity.create_phase_domain_node",
             "connectivity.update_phase_domain_node",
@@ -10301,6 +10333,7 @@ class Application:
 
     def evaluate_control_feedback(self, cycle_result: ControlCycleResult, control_id: str):
         """Evaluate one executed Control decision against its configured authenticated readback."""
+        self._ensure_active()
         from core.application.control_feedback import ControlFeedbackEvaluator
 
         if not isinstance(cycle_result, ControlCycleResult):
