@@ -627,11 +627,18 @@ class FBDDocument:
                     f"FBD expression {binding.expression_id!r} reads function-block output "
                     "variables before the LogicEngine scan: " + ", ".join(sorted(unavailable)) + "."
                 )
-            if planned.expression.root.data_type != target.data_type:
+            expression_type = planned.expression.root.data_type
+            numeric_types = {
+                "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT",
+                "BYTE", "WORD", "DWORD", "LWORD", "REAL", "LREAL",
+            }
+            if expression_type != target.data_type and not (
+                expression_type in numeric_types and target.data_type in numeric_types
+            ):
                 raise FBDModelError(
                     f"FBD expression {binding.expression_id!r} returns "
-                    f"{planned.expression.root.data_type}, but target {target.name!r} "
-                    f"requires {target.data_type}."
+                    f"{expression_type}, but target {target.name!r} requires "
+                    f"{target.data_type}; only numeric-to-numeric assignment is permitted."
                 )
         object.__setattr__(self, "pages", tuple(sorted(pages, key=lambda item: (item.order, item.page_id))))
         object.__setattr__(self, "variables", variables)
