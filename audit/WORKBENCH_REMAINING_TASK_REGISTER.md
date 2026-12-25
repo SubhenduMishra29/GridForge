@@ -1979,3 +1979,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 **Boundary:** expression bindings drive pre-scan function-block inputs only. Function-block outputs are unavailable as expression sources in the same scan. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 - Numeric expression assignment permits numeric-to-numeric results only; target IEC range/type validation is applied before scan admission.
+
+
+### SH-11 — FBD expression pre-scan execution (2026-12-25; source-only)
+
+- [x] Evaluate the deterministic dependency plan in the canonical ControlEngine path before the single LogicEngine scan; inject expression targets into the existing FBD input map and include computed RETAIN values in the existing post-success commit.
+- [x] Require expression targets to be bound to function-block inputs; reject references to function-block output variables and reject caller overrides of expression-driven targets.
+- [ ] Support expressions that depend on function-block output values within the same scan; current pre-scan design rejects those references.
+
+**Scan-phase boundary:** expression values are computed by ControlConfiguration before the canonical LogicEngine scan, then supplied as ordinary FBD input values. This is not a second logic engine. Function-block output-dependent expressions need a later graph-integrated or phased scan design; they are rejected rather than evaluated against stale values.
