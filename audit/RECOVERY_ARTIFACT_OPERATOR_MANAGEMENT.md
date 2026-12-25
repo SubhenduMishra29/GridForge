@@ -20,4 +20,4 @@
 
 ## Verification boundary
 
-Focused source regression tests are authored but not executed. No imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+Focused regression-test sources remain on the contributor branch and were not copied under the tests-later instruction. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
