@@ -109,6 +109,10 @@ class StyleTokens:
     tool_shelf_search_min_width_px: int = 100
     project_state_min_width_px: int = 280
     study_input_min_width_px: int = 150
+    study_protection_scenario_list_max_height_px: int = 100
+    study_protection_coordination_list_max_height_px: int = 100
+    study_phase_domain_fault_list_max_height_px: int = 100
+    study_transient_events_min_height_px: int = 92
     control_inspector_min_width_px: int = 280
     control_inspector_max_width_px: int = 420
     control_canvas_min_width_px: int = 500
