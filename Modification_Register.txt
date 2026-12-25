@@ -16145,3 +16145,37 @@ Verification boundary:
 - FBD node-definition source snapshots, variable scope ownership, editor
   integration, archive migration and runtime binding remain open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SH-11 FBD variable scope ownership correction
+Date: 2026-12-25
+Branch: sh11/fbd-core-contracts
+
+Corrections:
+- Added optional scope_owner_id at the end of FBDVariable fields to preserve
+  its existing positional constructor argument order.
+- Page-scoped variables must reference a real FBD page; local variables must
+  reference a real function-block instance.
+- Variable names are unique within (scope, scope_owner_id), allowing distinct
+  page/local scopes without false cross-page collisions.
+- Page/local variables cannot be bound outside their owning page/instance.
+- Enforced document-wide node identity and typed initial values for BOOL,
+  integer, REAL/LREAL and STRING/WSTRING variables.
+- Removing a page cascades its page-scoped variables and local variables
+  owned by nodes on that page. Removing a node cascades its local variables.
+- These changes remain immutable aggregate edits and are undoable through
+  the existing Application Transaction.
+
+Files:
+- core/control/fbd.py
+- core/application/services/control_service.py
+- Modification_Register.txt
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/SH-11_FBD_CORE_CONTRACT_FOUNDATION_2026-12-25.md
+
+Verification boundary:
+- Source fetch-back and inspection only.
+- No tests, imports, compilation, CI, workflows, startup, runtime, GUI or
+  numerical checks were run.
+======================================================================
