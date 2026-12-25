@@ -347,3 +347,38 @@ The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/
 5. **The source gaps are functional product gaps, not cosmetic token defects:** dedicated FBD authoring; general multi-page electrical CAD; 3D cabinet design; user/role administration; project merge/synchronization; IED logical-node mapping; polar transient analysis; and some integrated multi-workspace compositions. They must remain explicit and be assigned to their owning workstreams before implementation. Do not simulate these features with static mock panels or duplicate Core/Application authorities.
 6. **GUI comparison remains blocked:** PR #1696 is still open and Draft. No application launch, screenshot capture, test/import/compile/lint/CI/workflow/startup/runtime or numerical verification was performed. Source presence is not rendered acceptance.
 7. **SH-11 remains PARTIAL.** The 57-entry reference-to-source inventory and static source reconciliation are complete for this pass; visual comparison, functional-gap disposition/ownership and authorized GUI acceptance remain open.
+
+
+## SH-11 product-wide implementation directive — functional parity, homogeneity and ergonomics
+
+The 57 images are a **functional product-requirements reference set**, not a request to copy screenshots or add disconnected visual mockups. GridForge's workbenches must implement the full set of applicable engineering and application functions represented by the references, while preserving the frozen Core → Application → UI architecture.
+
+### Explicit capability backlog from the reference analysis
+
+| Gap ID | Owning workbench / domain | Required implementation outcome | Reference evidence | Acceptance boundary |
+|---|---|---|---|---|
+| SH11-GAP-01 | Control | Dedicated Function-Block Diagram (FBD) editor: block catalogue, typed signal terminals, validated signal links, parameter/property Inspector, project hierarchy, undo/redo, persistence and execution/monitoring integration | 11, 14, 44, 49, 57 | Complete engineer workflow; not a static canvas; ladder and FBD remain coherent Control editors |
+| SH11-GAP-02 | Electrical CAD / SLD | Multi-page electrical drawing capability where required: page/document navigation, symbol/device catalogue, wire/terminal editing, cross-reference and parts/property schedules; preserve distinction between power-system SLD and general electrical wiring CAD | 2, 37, 40, 41, 50 | Scope and Core model boundary approved before implementation; no forced conflation of E-CAD with SLD |
+| SH11-GAP-03 | Electrical installation / panel design | 3D cabinet/panel design, equipment placement, panel/terminal schedule and synchronized references to electrical drawings | 9, 24, 32 | Dedicated product capability; no fake 3D panel using a 2D SLD canvas |
+| SH11-GAP-04 | Administration / security | User and role administration, identity lifecycle, permission matrix, enable/disable and auditable access changes | 39 | Security-owned service and persistence; UI cannot invent authorization or bypass application boundary |
+| SH11-GAP-05 | Project lifecycle / collaboration | Merge & Sync workflow with source/target comparison, Same/Modified/Add/Delete classification, conflict review, explicit row decisions, transaction/rollback and audit trail | 10 | Project lifecycle service and deterministic conflict semantics; not equivalent to save/open/duplicate |
+| SH11-GAP-06 | Protection / IEC 61850 integration | IED and logical-node mapping, equipment association, service/data-point mapping and validation diagnostics | 55 | Protection/communication model ownership, stable IDs and validation; no UI-only mapping state |
+| SH11-GAP-07 | Studies / transient results | Polar result analysis with time/contingency selection, magnitude/rank sorting, top-N selection, signal provenance and export | 31 | Reproducible archived study result; controls must operate on actual result data |
+| SH11-GAP-08 | Cross-workbench composition | Integrated, linked SLD + Protection + Studies + Reports contexts, preserving independent domain ownership and selection/provenance | 3, 5, 19, 22, 25, 28, 29/30, 42, 47, 48, 51/52 | Shared navigation/context contracts and read models; no duplicate domain state or monolithic workspace |
+| SH11-GAP-09 | Electrical CAD / reports | Installation/cable intersection and schedule analysis, IEC short-circuit report presentation and print/export layouts | 9, 56 | Calculations/results remain in Core/Application; reports are traceable projections with revision and study provenance |
+
+### Mandatory cross-workbench acceptance requirements
+
+Every workbench (Project, SLD, Control, Protection, Studies, Libraries, Reports and any new Administration/Electrical CAD/Panel Design surfaces) must satisfy all of the following:
+
+1. **Homogeneous interaction language:** consistent shell, navigation, command/toolbar semantics, selection behaviour, context menus, keyboard shortcuts, status/diagnostic routing, Inspector patterns, table filtering/sorting, dialogs, confirmations, empty/error/loading states and undo/redo semantics. Domain-specific controls remain domain-specific; visual and interaction grammar is shared.
+2. **Ergonomics:** task-oriented information hierarchy; predictable panel placement; resizable/collapsible/restorable regions; user-preserved splitter dimensions; keyboard-first operation; visible focus and accessible labels; sensible defaults; searchable catalogues; low-friction engineering data entry; clear units and validation feedback; no hidden destructive action.
+3. **Functional completeness:** every visible control performs its advertised action; every editor supports the complete create/read/update/delete or domain-appropriate lifecycle; commands are validated at the Application/Core boundary; undo/redo, save/reopen, error recovery and provenance are implemented where applicable. No dead buttons, decorative controls masquerading as features, mock data, or UI-only engineering state.
+4. **Engineering correctness and traceability:** equipment/terminal/connectivity and study/protection semantics remain in Core; orchestration, commands, lifecycle, events and read models remain in Application; UI owns only interaction and projection. Units, identity, revision, source evidence and archived results remain explicit.
+5. **Cross-workbench continuity:** selection and context navigation must resolve to the same canonical object; diagnostics must deep-link to the responsible workspace/object; linked plots, reports and drawings must retain study/project/revision provenance.
+6. **Responsive and dense-data usability:** large engineering tables, curves, diagrams and trees remain navigable; columns/labels do not truncate essential values; density is configurable where useful; scaling and window resizing preserve usability without hard-coded user-hostile dimensions.
+7. **Verification discipline:** source-level checks first; tests and GUI acceptance only when authorized. Until PR #1696 is merged and GUI execution is authorized, do not claim rendered or interactive acceptance.
+
+**Definition of done:** a reference is not considered implemented merely because a similar-looking panel exists. Its required engineering data, state transitions, validation, commands, persistence, navigation, accessibility and end-to-end workflow must be source-backed and subsequently accepted. The complete workbench suite is accepted only when these criteria are met consistently across all relevant workspaces.
+
+**Status:** directive and gap backlog recorded; implementation not yet complete. SH-11 remains PARTIAL and is the umbrella reconciliation/acceptance tracker.
