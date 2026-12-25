@@ -316,39 +316,59 @@ class ProjectLifecycleService:
             raise TypeError("validator must be callable.")
         self._project_state_validator = validator
 
-    def compose_project_state_activator(self, activator: ProjectStateActivator) -> None:
-        """Compose an Application-owned state activation before existing state consumers.
+    def _rebuild_project_state_activator(self) -> None:
+        current = self._base_project_state_activator
+        for _owner, activator in self._owned_project_state_activators:
+            previous = current
 
-        The new activator publishes its candidate authority first so existing
-        project-state composition (including ProtectionRuntime) consumes the
-        candidate registry. Compensation runs in reverse order. If the existing
-        activator fails before returning its rollback callback, this method
-        immediately compensates the newly activated authority.
-        """
-        if not callable(activator):
-            raise TypeError("activator must be callable.")
-        previous = self._project_state_activator
-
-        def composed(context: ProjectContext | None, loaded: LoadedProject | None, network: Any, generation: int):
-            candidate_rollback = activator(context, loaded, network, generation)
-            try:
-                previous_rollback = previous(context, loaded, network, generation) if previous is not None else None
-            except BaseException:
-                if candidate_rollback is not None:
-                    candidate_rollback()
-                raise
-
-            def rollback() -> None:
+            def composed(context, loaded, network, generation, *, activate=activator, prior=previous):
+                candidate_rollback = activate(context, loaded, network, generation)
                 try:
-                    if previous_rollback is not None:
-                        previous_rollback()
-                finally:
+                    previous_rollback = prior(context, loaded, network, generation) if prior is not None else None
+                except BaseException:
                     if candidate_rollback is not None:
                         candidate_rollback()
+                    raise
 
-            return rollback
+                def rollback() -> None:
+                    try:
+                        if previous_rollback is not None:
+                            previous_rollback()
+                    finally:
+                        if candidate_rollback is not None:
+                            candidate_rollback()
+                return rollback
 
-        self._project_state_activator = composed
+            current = composed
+        self._project_state_activator = current
+
+    def compose_project_state_activator(self, activator: ProjectStateActivator, *, owner: Any = None) -> None:
+        """Compose an activator and optionally associate it with an owner."""
+        if not callable(activator):
+            raise TypeError("activator must be callable.")
+        if owner is None:
+            self._base_project_state_activator = activator
+        else:
+            self._owned_project_state_activators = [item for item in self._owned_project_state_activators if item[0] is not owner]
+            self._owned_project_state_activators.append((owner, activator))
+        self._rebuild_project_state_activator()
+
+    def detach_callbacks(self, owner: Any) -> int:
+        """Detach lifecycle callbacks registered by exactly this owner."""
+        if owner is None:
+            raise ValueError("owner is required.")
+        before = len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators)
+        self._owned_project_state_activators = [item for item in self._owned_project_state_activators if item[0] is not owner]
+        self._owned_presentation_activators = [item for item in self._owned_presentation_activators if item[0] is not owner]
+        self._owned_post_network_activators = [item for item in self._owned_post_network_activators if item[0] is not owner]
+        self._rebuild_project_state_activator()
+        self._presentation_activator = self._owned_presentation_activators[-1][1] if self._owned_presentation_activators else self._base_presentation_activator
+        if self._owned_post_network_activators:
+            _owner, self._post_network_activator, self._post_network_activation_mode = self._owned_post_network_activators[-1]
+        else:
+            self._post_network_activator = self._base_post_network_activator
+            self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
+        return before - (len(self._owned_project_state_activators) + len(self._owned_presentation_activators) + len(self._owned_post_network_activators))
 
     def configure_presentation_factory(self, factory: PresentationFactory) -> None:
         if not callable(factory):
