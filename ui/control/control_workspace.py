@@ -983,8 +983,7 @@ class ControlWorkspace(QWidget):
             ))
         self._update_diagnostic_navigation_state()
 
-    def _diagnostic_cycle_is_current
-(self, cycle: Any | None) -> bool:
+    def _diagnostic_cycle_is_current(self, cycle: Any | None) -> bool:
         """Require both project activation and Control runtime generation to match."""
         if (
             cycle is None
