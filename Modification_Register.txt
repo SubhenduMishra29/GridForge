@@ -24125,3 +24125,5 @@ Verification boundary:
 [2026-12-26] Fixed missing Qt import in ui/control/control_toolbar.py. The toolbar uses Qt.FocusPolicy.StrongFocus for action and history buttons; Qt is now imported through the centralized ui.core.qt abstraction. Source-only correction; runtime acceptance pending.
 
 [2026-12-26] Fixed missing QScrollArea import in ui/protection/protection_measurement_binding_editor.py; the editor constructs a scroll area through the centralized ui.core.qt abstraction. Source-only correction; runtime acceptance pending.
+
+[2026-12-26] Map workspace missing style-token binding: `MapWorkspaceView.__init__` now resolves `tokens = resolve_style_tokens()` immediately after QWidget initialization, before applying `space_md_px` and `space_sm_px` margins/spacing. This fixes the reported `NameError: name 'tokens' is not defined` when ControlSurfaceHost registers the Map workspace. The `QWidget::setTabOrder` and QFormLayout parent warnings in the same startup log are separate issues and remain untraced/unresolved. Source-only correction; no imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
