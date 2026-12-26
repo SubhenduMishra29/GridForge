@@ -1758,3 +1758,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [x] Add the missing local `_accessible` helper to set accessible name, description and focus policy for Protection panel widgets.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Application bootstrap Protection verifier wiring correction — 2026-12-26
+- [x] Remove the unsupported `protection_runtime_disposition_verifier` keyword from `MeasurementChannelService(...)` construction in `core/application/bootstrap.py`.
+- [x] Preserve the verifier's actual Protection runtime disposition validation and authorization path in `create_application`; do not transfer Protection authorization ownership into the measurement lifecycle service.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
