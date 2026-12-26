@@ -345,10 +345,14 @@ class ControlWorkspace(QWidget):
             self._diagnostic_list,
             self._locate_diagnostic_button,
             self._explorer,
-            self._inspector,
         )
+        # The Inspector is mounted later by EngineeringWorkspaceTabs into a
+        # separate EditorRegionFrame.  It has no shared top-level window yet
+        # during this constructor, so its focus order is owned by the composed
+        # workbench rather than this workspace-local sequence.
         for previous, current in zip(focus_sequence, focus_sequence[1:]):
-            QWidget.setTabOrder(previous, current)
+            if previous.window() is current.window():
+                QWidget.setTabOrder(previous, current)
         # ControlEditor owns the visible ToolShelf; this workspace retains only
         # registry metadata and activation, not a second tool-presentation widget.
 
