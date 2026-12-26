@@ -22,6 +22,7 @@ from uuid import uuid4
 from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
 from core.application.project import ProjectContext
 from core.application.configuration_review import ConfigurationReviewRecord
+from core.application.instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
 from core.application.control_fbd_layout import ControlFBDLayout
 from core.application.control_runtime_state import ControlRuntimeStateSnapshot
 from core.application.ct_commissioning import CTCommissioningEvidence
@@ -96,6 +97,7 @@ class LoadedProject:
     study_cases: tuple[StudyCaseDefinition, ...] = ()
     instrumentation_wiring: InstrumentationWiringInventory = InstrumentationWiringInventory()
     temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
+    instrumentation: ProjectInstrumentationCollection | None = None
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     sampling_filter_profiles: tuple[Mapping[str, Any], ...] = ()
@@ -151,6 +153,7 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("Invalid GridForge project manifest.")
 
         raw_project = self._read_json(project_path(package))
+        raw_project_schema = raw_project.get("schema", 1)
         try:
             raw_history_data = raw_project.get("history")
             project_history = ProjectHistoryRecord.from_dict(raw_history_data) if raw_history_data is not None else None
@@ -171,10 +174,15 @@ class ProjectPersistenceService:
                     revisions=(ProjectHistorySnapshot(project_history, legacy_snapshot),),
                 )
             project = self._migration.migrate_project(raw_project)
-            self._validate_canonical_project_data(project)
-            if project_history is not None:
+            migrated_history = raw_project_schema != project.get("schema")
+            self._validate_canonical_project_data(project, verify_history=not migrated_history)
+            # The history record and archive were verified against the original
+            # on-disk snapshot above. A schema migration is a transformed view,
+            # not a new authored revision; the next save appends the migrated
+            # representation as a new child revision.
+            if not migrated_history and project_history is not None:
                 project_history.verify_snapshot(project)
-            if project_history_archive is not None:
+            if not migrated_history and project_history_archive is not None:
                 project_history_archive.head.verify_snapshot(project)
         except (ProjectMigrationError, SLDMigrationError, TypeError, ValueError) as exc:
             raise ProjectPersistenceError(f"Project migration/validation failed: {exc}") from exc
@@ -333,6 +341,14 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Invalid persisted temperature instrument inventory: {exc}") from exc
 
         try:
+            instrumentation = ProjectInstrumentationCollection.from_mapping(
+                project["instrumentation"], project_id=project_id
+            )
+            validate_instrumentation_targets(instrumentation, network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted physical instrumentation inventory: {exc}") from exc
+
+        try:
             acquisition_profile_data = deserialize_acquisition_profiles(project["acquisition_profiles"])
             self._validate_acquisition_profile_channels(
                 acquisition_profile_data["profiles"], measurement_definitions
@@ -404,6 +420,7 @@ class ProjectPersistenceService:
             study_cases=study_cases,
             instrumentation_wiring=instrumentation_wiring,
             temperature_instruments=temperature_instruments,
+            instrumentation=instrumentation,
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
             sampling_filter_profiles=tuple(dict(item) for item in sampling_filter_data["bindings"]),
@@ -454,7 +471,9 @@ class ProjectPersistenceService:
             raise ValueError("Duplicated project name must be non-empty.")
 
         canonical = self._migration.migrate_project(self._read_json(project_path(source)))
-        self._validate_canonical_project_data(canonical)
+        self._validate_canonical_project_data(
+            canonical, verify_history=False
+        )
         control_data = canonical.get("control")
         control_copy = None
         if control_data is not None:
@@ -584,6 +603,7 @@ class ProjectPersistenceService:
              study_cases: Sequence[StudyCaseDefinition] = (),
              instrumentation_wiring: InstrumentationWiringInventory | None = None,
              temperature_instruments: TemperatureInstrumentInventory | None = None,
+             instrumentation: ProjectInstrumentationCollection | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
              acquisition_profiles: Sequence[Mapping[str, Any]] = (),
              sampling_filter_profiles: Sequence[Mapping[str, Any]] = (),
@@ -613,6 +633,16 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("engineering_report_documents contains duplicate report identities.")
         if not isinstance(network, Network):
             raise TypeError("network must be a Network.")
+        if instrumentation is None:
+            instrumentation = ProjectInstrumentationCollection(context.project_id)
+        if not isinstance(instrumentation, ProjectInstrumentationCollection):
+            raise TypeError("instrumentation must be a ProjectInstrumentationCollection.")
+        if instrumentation.project_id != context.project_id:
+            raise ProjectPersistenceError("Physical instrumentation project_id does not match the project.")
+        try:
+            validate_instrumentation_targets(instrumentation, network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid physical instrumentation targets: {exc}") from exc
         if draft_network is not None and draft_network_collection is not None:
             raise TypeError("Pass draft_network_collection or legacy draft_network, not both.")
         if draft_network is not None:
@@ -843,6 +873,7 @@ class ProjectPersistenceService:
             "study_cases": [self._serialize_study_case(item) for item in study_cases],
             "instrumentation_wiring": serialize_instrumentation_wiring(instrumentation_wiring),
             "temperature_instruments": serialize_temperature_instruments(temperature_instruments),
+            "instrumentation": instrumentation.to_mapping(),
             "acquisition_profiles": acquisition_profile_data,
             "sampling_filter_profiles": sampling_filter_data,
             "configuration_reviews": [item.to_dict() for item in configuration_reviews],
@@ -1636,7 +1667,9 @@ class ProjectPersistenceService:
         return tuple(sorted(models, key=lambda model: model.ct_id))
 
     @staticmethod
-    def _validate_canonical_project_data(project: Mapping[str, Any]) -> None:
+    def _validate_canonical_project_data(
+        project: Mapping[str, Any], *, verify_history: bool = True
+    ) -> None:
         """Validate the current persistence representation before deserialization."""
         if not isinstance(project, Mapping):
             raise ProjectPersistenceError("Canonical project representation must be an object.")
@@ -1644,6 +1677,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
+            "instrumentation",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
             "ct_transient_models", "ct_commissioning_evidence", "protection_runtime_state",
             "control_fbd_layout", "control_runtime_state", "engineering_reports", "history", "history_archive",
@@ -1659,12 +1693,14 @@ class ProjectPersistenceService:
         if history_data is not None:
             try:
                 history_record = ProjectHistoryRecord.from_dict(history_data)
-                history_record.verify_snapshot(project)
+                if verify_history:
+                    history_record.verify_snapshot(project)
                 if archive_data is not None:
                     archive = ProjectHistoryArchive.from_dict(archive_data)
                     if archive.head != history_record:
                         raise ValueError("History archive head does not match current history record.")
-                    archive.head.verify_snapshot(project)
+                    if verify_history:
+                        archive.head.verify_snapshot(project)
             except (TypeError, ValueError, KeyError) as exc:
                 raise ProjectPersistenceError(f"Invalid canonical project history: {exc}") from exc
         elif archive_data is not None:
@@ -1701,6 +1737,12 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("project_id must be a non-empty string.")
         if not isinstance(name, str) or not name.strip():
             raise ProjectPersistenceError("project name must be a non-empty string.")
+        try:
+            ProjectInstrumentationCollection.from_mapping(
+                project["instrumentation"], project_id=project_id
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical physical instrumentation collection: {exc}") from exc
 
         engineering_reports = project.get("engineering_reports")
         if not isinstance(engineering_reports, list):
