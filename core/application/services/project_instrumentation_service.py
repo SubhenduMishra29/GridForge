@@ -158,16 +158,12 @@ class ProjectInstrumentationService:
             raise TypeError("command must be SetProjectInstrumentationCommand.")
         if not isinstance(transaction, Transaction) or not transaction.active:
             raise ValueError("Physical instrumentation mutations require an active transaction.")
-        context_project_id = getattr(context, "project_id", None)
+        # ApplicationContext deliberately carries only the canonical Network;
+        # project identity is fenced by the service's activated project scope
+        # and the immutable expected/replacement collection identities below.
         network = getattr(context, "network", None)
-        if (
-            self._project_id is None
-            or context_project_id != self._project_id
-            or network is not self._network
-        ):
-            raise ValueError(
-                "Physical instrumentation command does not target the active project identity and Network."
-            )
+        if self._project_id is None or network is not self._network:
+            raise ValueError("Physical instrumentation command does not target the active project Network.")
         if command.payload["expected_collection"] is not self._collection:
             raise ValueError("Physical instrumentation changed since command preparation.")
         replacement = command.payload["replacement_collection"]
