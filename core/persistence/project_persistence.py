@@ -22,7 +22,7 @@ from uuid import uuid4
 from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
 from core.application.project import ProjectContext
 from core.application.configuration_review import ConfigurationReviewRecord
-from core.application.drawing_register import DrawingRegister
+from core.cad.drawing_register import DrawingRegister, DrawingRegisterEntry
 from core.measurement.project_instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
 from core.application.control_fbd_layout import ControlFBDLayout
 from core.application.control_runtime_state import ControlRuntimeStateSnapshot
