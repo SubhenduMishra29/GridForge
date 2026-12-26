@@ -2282,3 +2282,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Confirm the Library branch-editor `QFormLayout` is already constructed without a parent and attached exactly once to the branch editor's `QVBoxLayout`; no additional layout change was necessary.
 - [ ] User-authorized local run required to confirm all three Qt warnings are absent; source fetch-back is not runtime acceptance.
 - **Verification:** source-only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — SH-11 duplicate workspace navigation correction
+- [x] Identify duplicate navigation composition: `MainWindow.configure_workspace_navigation()` already creates the canonical Engineering Workspaces toolbar, while `ShellPlugin.create_header_widget()` created a second four-entry workspace switcher.
+- [x] Remove the duplicate ShellPlugin header switcher and its action dispatch/context synchronization; retain MainWindow as the sole workspace-navigation authority.
+- [ ] Audit remaining repeated screen regions and duplicate editor/region ownership across SLD, Control, Protection, Studies/Reports and Libraries; this correction resolves one confirmed duplicate control, not all possible duplicate surfaces.
+- [ ] Implement missing reference-specific screen compositions and compare actual GridForge rendered screens against all 54 unique SH-11 images (57 archive entries including 3 exact duplicate aliases).
+- **Verification:** source fetch-back only. The reference images are not currently rendered as GridForge screens; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
