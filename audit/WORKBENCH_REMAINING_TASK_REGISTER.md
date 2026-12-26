@@ -2132,3 +2132,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Replace the two literal `\\n` sequences embedded in the `columns` tuple in `core/application/read_service.py` with actual Python source line breaks on `main` and the engineering-workbench continuation branch.
 - [ ] Re-run the user's local application only when explicitly authorized; this source correction is fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Library workspace checkbox initialization syntax correction — 2026-12-26
+- [x] Restore the `_branch_clear_conductor_system = QCheckBox(...)` constructor block and place accessibility/focus calls after construction on `main` and the engineering-workbench continuation branch.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
