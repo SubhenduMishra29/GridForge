@@ -77,6 +77,8 @@ from .commands.instrumentation_wiring_commands import SET_CONTROL_SIGNAL_ENDPOIN
 from .results import ApplicationResult
 from .context import ApplicationContext
 from .project import ProjectContext
+from .instrumentation import ProjectInstrumentationCollection
+from .services.project_instrumentation_service import ProjectInstrumentationService
 from .project_lifecycle import ProjectLifecycleService
 from .protection_configuration_handlers import ProtectionConfigurationHandlers, MeasurementChannelCommandHandlers
 from .read_service import NetworkReadService, ProtectionReadService
@@ -277,7 +279,6 @@ def create_application(
         clock_domain=measurement_clock_domain,
         max_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
     )
-    measurement_channel_service.activate(initial_context, network, (), generation=1)
     protection_configuration_service = ProtectionConfigurationService(
         ProtectionProjectConfiguration(initial_context.project_id),
         network_provider=lambda: lifecycle.network if lifecycle is not None else network,
@@ -302,6 +303,17 @@ def create_application(
     control_service = ControlApplicationService(ControlConfiguration.empty(initial_context.project_id))
     instrumentation_wiring_service = InstrumentationWiringService()
     temperature_instrument_service = TemperatureInstrumentService(instrumentation_wiring_service)
+    project_instrumentation_service = ProjectInstrumentationService()
+    project_instrumentation_service.bind_channel_transition_validator(
+        measurement_channel_service.validate_physical_instrumentation_transition
+    )
+    initial_instrumentation = ProjectInstrumentationCollection(initial_context.project_id)
+    project_instrumentation_service.activate(
+        initial_context, initial_instrumentation, network=network, generation=1
+    )
+    measurement_channel_service.activate(
+        initial_context, network, (), generation=1, instrumentation=initial_instrumentation
+    )
     measurement_wiring_inventory_provider = lambda: instrumentation_wiring_service.inventory
     measurement_channel_service.bind_instrumentation_wiring_provider(
         measurement_wiring_inventory_provider
@@ -421,6 +433,7 @@ def create_application(
         register_handlers(handlers, SimpleWireConnectionCommandHandlers().handlers(), "simple wire connectivity")
         register_handlers(handlers, CommittedSimpleWireBranchReplacementCommandHandlers(model_service).handlers(), "committed Simple Wire branch replacement")
         register_handlers(handlers, InstrumentationWiringCommandHandlers(instrumentation_wiring_service).handlers(), "instrumentation wiring")
+        register_handlers(handlers, project_instrumentation_service.handlers(), "project instrumentation")
         register_handlers(handlers, TemperatureInstrumentCommandHandlers(temperature_instrument_service).handlers(), "temperature instruments")
         register_handlers(handlers, PhaseDomainConductorNetworkCommandHandlers().handlers(), "phase-domain conductor network")
         register_handlers(handlers, JunctionCommandHandlers().handlers(), "junction topology")
@@ -966,6 +979,7 @@ def create_application(
         protection_execution_audit_store=protection_execution_audit_store,
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
+        project_instrumentation_service=project_instrumentation_service,
     )
     application._control_fbd_layout = ControlFBDLayout.from_legacy_control_data(
         control_service.configuration.to_dict()
@@ -1301,6 +1315,7 @@ def create_application(
         previous_configuration = protection_configuration_service.configuration
         previous_synchronism_guard = synchronism_guard
         previous_measurement_state = measurement_channel_service.snapshot_state()
+        previous_project_instrumentation_state = project_instrumentation_service.snapshot_state()
         previous_wiring_state = instrumentation_wiring_service.snapshot_state()
         previous_temperature_state = temperature_instrument_service.snapshot_state()
         previous_protection_runtime = application.protection_runtime
@@ -1362,6 +1377,7 @@ def create_application(
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             sampled_signal_conditioning_service.restore_state(previous_sampled_signal_state)
             synchronism_guard = previous_synchronism_guard
+            project_instrumentation_service.restore_state(previous_project_instrumentation_state)
             measurement_channel_service.restore_state(previous_measurement_state)
             instrumentation_wiring_service.restore_state(previous_wiring_state)
             temperature_instrument_service.restore_state(previous_temperature_state)
@@ -1422,11 +1438,24 @@ def create_application(
                 network=network if context is not None else None,
                 generation=generation,
             )
+            candidate_project_instrumentation = (
+                loaded.instrumentation if context is not None and loaded is not None else
+                ProjectInstrumentationCollection(context.project_id) if context is not None else None
+            )
+            if context is not None and candidate_project_instrumentation is None:
+                candidate_project_instrumentation = ProjectInstrumentationCollection(context.project_id)
+            project_instrumentation_service.activate(
+                context,
+                candidate_project_instrumentation,
+                network=network if context is not None else None,
+                generation=generation if context is not None else 0,
+            )
             measurement_channel_service.activate(
                 context,
                 network,
                 loaded.measurement_definitions if context is not None and loaded is not None else (),
                 generation=generation,
+                instrumentation=candidate_project_instrumentation,
             )
             temperature_instrument_service.validate_measurement_channels()
             if context is None:
@@ -1829,6 +1858,7 @@ def create_application(
             study_cases=application.study_cases,
             instrumentation_wiring=instrumentation_wiring_service.inventory,
             temperature_instruments=temperature_instrument_service.inventory,
+            instrumentation=project_instrumentation_service.collection,
             configuration_reviews=application.configuration_reviews,
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
             sampling_filter_profiles=sampled_signal_conditioning_service.snapshot_project_configuration(),
