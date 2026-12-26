@@ -2210,3 +2210,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete endpoint replacement read projection/command workflow separately; validate all canonical topology/attachment semantics before integrating that tranche.
 - [ ] Complete source regressions, numerical reference comparisons and GUI/engineer acceptance when authorized.
 - **Verification:** static GitHub fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-27 — PR #1398 endpoint replacement — BLOCKED PENDING TOPOLOGY CONTRACT (GF-MASTER-0165)
+- [x] Audit contributor implementation against canonical endpoint and topology contracts.
+- [x] Identify the unresolved identity boundary: Bus EndpointReference carries `attachment_id`, but `EndpointResolver` resolves to the Bus object and Core `Terminal.attach` stores only that Bus object.
+- [x] Identify that the proposed service updates terminal bindings and invalidates topology but does not replace the corresponding canonical Simple Wire ConnectivityStore edges/Bus attachment identities; read-after-write can therefore remain stale.
+- [x] Identify that comparing resolved Bus objects by identity can collapse two distinct attachment slots belonging to the same Bus.
+- [ ] Redesign paired replacement as one atomic Application transaction over both terminal bindings and canonical Simple Wire topology/attachment identities; preserve one undo/redo unit and optimistic concurrency checks.
+- [ ] Add read-after-write projection consistency and rollback/fault-injection regressions when tests are authorized.
+- **Decision:** do not port the PR #1398 endpoint replacement code or close its PR on the strength of its current implementation.
