@@ -32,7 +32,7 @@ class InterlockResult:
     input_names: tuple[str, ...] = ()
     source_identities: tuple[tuple[str, str, str, str], ...] = ()
 
-    def __post_init__(self) -> None
+    def __post_init__(self) -> None:
         names = tuple(str(name).strip() for name in self.input_names)
         if any(not name for name in names) or len(set(names)) != len(names):
             raise ValueError("input_names must contain unique non-empty names.")
