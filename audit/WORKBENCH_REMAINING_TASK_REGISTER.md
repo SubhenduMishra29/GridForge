@@ -2126,3 +2126,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Restore the missing colon in `InterlockResult.__post_init__` in `core/control/interlock.py` on both `main` and the engineering-workbench continuation branch.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Earth-return comparison CSV syntax correction — 2026-12-26
+- [x] Replace the two literal `\\n` sequences embedded in the `columns` tuple in `core/application/read_service.py` with actual Python source line breaks on `main` and the engineering-workbench continuation branch.
+- [ ] Re-run the user's local application only when explicitly authorized; this source correction is fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
