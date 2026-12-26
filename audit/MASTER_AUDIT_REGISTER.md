@@ -2656,3 +2656,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Safety boundary:** scalar R/X remains separate from the physical multi-conductor matrix; LL does not require zero sequence; LG/LLG require explicit zero-sequence R/X; no neutral/PE/screen/earth-return path is inferred; thermal runs still require explicit environment/current-history/duration inputs. The report is Line/Cable equipment-data coverage only and always leaves whole-study readiness `NOT_ASSESSED`; StudyPreparationService remains authoritative.
 - **Remaining:** mutation/event refresh coverage, endpoint replacement reconciliation, numerical reference validation, source regressions and GUI/engineer acceptance remain open.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0165 — Line/Cable paired endpoint replacement identity split — BLOCKED
+- **Finding:** PR #1398's paired replacement mutates Core Line/Cable Terminal endpoints and invalidates topology, but does not update the authoritative Simple Wire ConnectivityStore connections or Bus attachment identities.
+- **Evidence:** Bus `EndpointReference` includes a canonical `attachment_id`; `EndpointResolver` resolves it to the canonical Bus object; Core `Terminal.attach` stores only that Bus object; topology-level Bus references separately preserve attachment identity. The contributor service does not issue a corresponding Simple Wire topology replacement.
+- **Impact:** the terminal endpoint may change while the Application topology/read projection still exposes the prior Bus attachment. Distinct attachment slots on one Bus may also collapse under object-identity comparison.
+- **Required correction:** implement a single atomic Application command that reconciles both Core terminal bindings and the corresponding canonical Simple Wire topology edges/attachment references, with stale-snapshot validation, one undo/redo record, rollback compensation and read-after-write consistency.
+- **Disposition:** do not port the endpoint replacement tranche as-is. PR #1398 remains open pending this correction and remaining acceptance.
+- **Verification:** source inspection only; no tests, imports, runtime, GUI or topology mutation were executed.
