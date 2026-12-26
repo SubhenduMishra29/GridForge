@@ -2854,6 +2854,7 @@ def _build_application_impl(
     study_cases_panel.set_cancel_handler(study_case_controller.cancel_study)
     study_cases_panel.set_run_error_handler(study_case_controller.handle_async_error)
     study_cases_panel.set_create_handler(study_case_controller.create_study_case)
+    study_cases_panel.set_applicability_provider(study_case_controller.study_applicability_report)
     study_cases_panel.set_protection_catalog_handler(
         study_case_controller.read_protection_authoring_catalog
     )
