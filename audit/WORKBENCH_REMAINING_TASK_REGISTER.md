@@ -1860,7 +1860,7 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 ## 2026-12-25 — CAD-01 optional DWG export foundation
 
 - [ ] Complete CAD-01 engineer acceptance and production symbol/export profile. **PARTIAL — SOURCE:** detached SLD and Control read-side snapshots, explicit coordinate-transform provenance, reviewed symbol registry, drawing-plan validation, optional ODA File Converter backend, DWG metadata round-trip verification, no-overwrite atomic publication and multi-drawing journaled workflow are present.
-- [ ] Complete the wider Electrical CAD workbench: multi-page drawing authoring/editing, import and revision comparison, production symbol-library governance, operator recovery for incomplete export journals, Drawing Register transactional acceptance, and integration with Panel Design. This PR is DWG export only; it does not implement a general CAD editor or 3D cabinet/panel design.
+- [ ] Complete the wider Electrical CAD workbench: multi-page drawing authoring/editing, import and revision comparison, production symbol-library governance, Drawing Register transactional acceptance, and integration with Panel Design. This tranche adds operator recovery for schema-v2 export journals: read-only inspection, provenance reconstruction, hash-verified complete/rollback, and explicit idempotent Drawing Register commit/compensation callbacks. Schema-v1 journals remain manual-only; this does not implement a general CAD editor or 3D cabinet/panel design.
 - [ ] Verify ODA File Converter installation/licensing and authorized export acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 ### SH-11 — FBD presentation-layout separation (partial; source-only, 2026-12-25)
