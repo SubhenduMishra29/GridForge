@@ -2265,3 +2265,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Implement the canonical Drawing Register read projection, semantic event and workspace surface; complete governed approval workflow, multi-page drawing authoring and CAD-to-Panel Design integration.
 - [ ] Complete authorized save/close/reopen, DWG publication recovery and GUI acceptance.
 - **Verification:** source fetch-back/static contract inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — SH-11 57-image archive reinspection and classification correction
+- [x] Re-open original Library archive 57-images.zip; verify 57 entries, 54 unique payloads and exact duplicate pairs 29/30, 35/36 and 51/52 by SHA-256.
+- [x] Correct stale/conflicting family assignments: 35/36 Protection TCC; 51/52 short-circuit device-duty output; 22 hybrid SLD/transient stability; 2/41 electrical CAD/wiring; 18 SLD; 39 user administration; 40 3D panel/cabinet; 20 short-circuit fault-location; 42 standalone Protection coordination; 47 Protection TCC.
+- [x] Replace the top-level family inventory with six corrected families covering all 54 unique payloads and clarify duplicate aliases in audit/SH11_REFERENCE_SCREEN_MATRIX.md.
+- [ ] Map every unique reference to the exact GridForge screen/class and record concrete source-level parity gaps without inferring behavior from contact-sheet scale.
+- [ ] Compare each reference against current rendered GridForge screenshots and complete authorized GUI acceptance; family classification is not visual equivalence.
+- **Verification:** original archive SHA-256 inventory and contact-sheet/full-resolution image inspection; source matrix fetch-back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
