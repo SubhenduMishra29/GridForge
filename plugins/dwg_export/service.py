@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import hashlib
 from pathlib import Path
 from typing import Protocol
 
@@ -22,6 +23,8 @@ class ExportResult:
     source_document_id: str | None = None
     export_id: str | None = None
     document_metadata: DrawingDocumentMetadata | None = None
+    artifact_size: int | None = None
+    artifact_sha256: str | None = None
 
 
 class DrawingExportBackend(Protocol):
@@ -71,6 +74,25 @@ class DWGExportService:
             raise RuntimeError("Backend export identity does not match the validated DrawingPlan")
         if result.document_metadata is not None and result.document_metadata != plan.document_metadata:
             raise RuntimeError("Backend drawing metadata does not match the validated DrawingPlan")
+        if (result.artifact_size is None) != (result.artifact_sha256 is None):
+            raise RuntimeError("Backend artifact size and SHA-256 must be supplied together")
+        if target.is_symlink() or not target.is_file():
+            raise RuntimeError("Backend did not produce a regular, non-symlink export artifact")
+        before = target.stat()
+        digest = hashlib.sha256()
+        with target.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        after = target.stat()
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise RuntimeError("Export artifact changed while its integrity digest was captured")
+        if after.st_size <= 0:
+            raise RuntimeError("Backend produced an empty export artifact")
+        artifact_sha256 = digest.hexdigest()
+        if result.artifact_size is not None and result.artifact_size != after.st_size:
+            raise RuntimeError("Backend artifact size does not match the published file")
+        if result.artifact_sha256 is not None and result.artifact_sha256 != artifact_sha256:
+            raise RuntimeError("Backend artifact SHA-256 does not match the published file")
         expected_provenance = {
             "project_id": plan.project_id,
             "source_revision": plan.source_revision,
@@ -85,4 +107,7 @@ class DWGExportService:
                     f"Backend export provenance mismatch for {field_name}: "
                     f"expected {expected!r}, received {actual!r}"
                 )
-        return replace(result, export_id=plan.export_id, document_metadata=plan.document_metadata)
+        return replace(
+            result, export_id=plan.export_id, document_metadata=plan.document_metadata,
+            artifact_size=after.st_size, artifact_sha256=artifact_sha256,
+        )
