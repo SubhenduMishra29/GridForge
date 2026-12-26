@@ -307,6 +307,9 @@ def create_application(
     project_instrumentation_service.bind_channel_transition_validator(
         measurement_channel_service.validate_physical_instrumentation_transition
     )
+    measurement_channel_service.bind_project_instrumentation_provider(
+        lambda: project_instrumentation_service.collection
+    )
     initial_instrumentation = ProjectInstrumentationCollection(initial_context.project_id)
     project_instrumentation_service.activate(
         initial_context, initial_instrumentation, network=network, generation=1
