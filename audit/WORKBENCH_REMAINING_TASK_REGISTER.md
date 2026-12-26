@@ -2088,3 +2088,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete accepted/rejected-step, study archive, regression and engineer-journey acceptance after authorization.
 
 **Boundary:** source comparison only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-26 — CAD-03A/03B Drawing Register on current #2022 foundation
+
+- [x] Port immutable project-scoped `DrawingRegister` / `DrawingRegisterEntry` contract with strict schema-v1 serialization, unique record and drawing/revision identities, deterministic ordering and idempotent add/remove value operations.
+- [x] Add backward-compatible `LoadedProject.drawing_register` loading; projects without the field receive an empty project-scoped register.
+- [x] Persist and validate the register in canonical `project.json`; reject cross-project payloads and unknown schema/field shapes.
+- [x] Make `ProjectLifecycleService` own the active immutable register, initialize it for new projects, install loaded values transactionally and restore the previous value on failed activation.
+- [x] Capture the register at save entry, pass it through the composition-owned saver, and reject register mutation during save revalidation.
+- [x] Preserve clone/fork identity using the existing recursive project-ID rebind path.
+- [ ] Add canonical Application command/handler and undo/redo; register edits do not yet participate in Application revision/dirty state.
+- [ ] Add Drawing Register read projection/workspace and complete CAD issue/approval acceptance.
+- **Disposition:** CAD-03A/03B source is implemented on a branch based on the current #2022 head; runtime/persistence acceptance remains unverified. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
