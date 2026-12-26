@@ -2088,3 +2088,19 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete accepted/rejected-step, study archive, regression and engineer-journey acceptance after authorization.
 
 **Boundary:** source comparison only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-26 — CAD-03A/B/C Drawing Register contract, lifecycle and commands
+
+- [x] Immutable project-scoped DrawingRegister / DrawingRegisterEntry with strict schema-v1 serialization, unique identities and deterministic ordering.
+- [x] Backward-compatible canonical project.json load/save; absent register loads empty; malformed and cross-project data rejected.
+- [x] ProjectLifecycleService owns register across new/open/close, activation rollback, save snapshot/revalidation and disposal.
+- [x] Typed SetDrawingRegisterCommand registered through the existing extension-handler factory and CommandManager.
+- [x] Transactional replacement with expected-snapshot guard and stale project/generation/Network undo guard.
+- [x] Existing RevisionService `application.` mutation prefix records project dirty/revision state; existing project-scoped undo/redo journal is used.
+- [x] Source regression tests added for undo/redo, save/reopen and stale prepared-command rejection; not executed.
+- [ ] Add canonical Drawing Register read projection, semantic event and workspace surface.
+- [ ] Wire DWG export acceptance/compensation so artifacts are recorded only after verified successful output.
+- [ ] Complete issue/approval lifecycle, multi-page drawing authoring, CAD-to-Panel Design integration and authorized runtime/GUI acceptance.
+
+**Boundary:** selectively ported from Panda PR #2075 onto current #2022 head `67b78fe2b2de1e7911491935eb85f29ee592271f`, preserving intervening bootstrap, measurement-service and project-instrumentation changes. Source fetch-back/static review only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
