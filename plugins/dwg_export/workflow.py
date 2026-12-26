@@ -15,7 +15,7 @@ from time import time_ns
 from uuid import uuid4
 from dataclasses import dataclass, replace
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from .drawing_plan import DrawingDocumentMetadata, DrawingPlan, SymbolProfile
@@ -67,7 +67,7 @@ class DWGExportWorkflow:
         symbol_profile: str | SymbolProfile,
         output_directory: str | Path,
         file_stem: str,
-        document_metadata: DrawingDocumentMetadata | None = None,
+        document_metadata: DrawingDocumentMetadata | Mapping[str, DrawingDocumentMetadata] | None = None,
         on_published: PublicationCommit | None = None,
         on_publish_rollback: PublicationCompensation | None = None,
     ) -> tuple[ExportResult, ...]:
@@ -90,8 +90,16 @@ class DWGExportWorkflow:
         if collisions:
             raise FileExistsError("Refusing to overwrite existing DWG output: " + ", ".join(collisions))
 
-        if document_metadata is not None and not isinstance(document_metadata, DrawingDocumentMetadata):
-            raise TypeError("document_metadata must be DrawingDocumentMetadata")
+        if isinstance(document_metadata, Mapping):
+            metadata_by_type = dict(document_metadata)
+            if not metadata_by_type or any(kind not in ordered for kind in metadata_by_type):
+                raise ValueError("document_metadata mapping must contain only requested drawing types")
+            if set(metadata_by_type) != set(ordered):
+                raise ValueError("document_metadata mapping must provide metadata for every requested drawing type")
+            if any(not isinstance(value, DrawingDocumentMetadata) for value in metadata_by_type.values()):
+                raise TypeError("document_metadata mapping values must be DrawingDocumentMetadata")
+        elif document_metadata is not None and not isinstance(document_metadata, DrawingDocumentMetadata):
+            raise TypeError("document_metadata must be DrawingDocumentMetadata or a drawing-type mapping")
         if on_published is not None and not callable(on_published):
             raise TypeError("on_published must be callable when supplied")
         if on_publish_rollback is not None and not callable(on_publish_rollback):
@@ -106,8 +114,9 @@ class DWGExportWorkflow:
                 raise ValueError(f"{kind.upper()} export requires a separate {kind!r}-only DrawingPlan")
             if plan.symbol_profile is not profile:
                 raise ValueError(f"{kind.upper()} plan symbol profile does not match the export request")
-            if document_metadata is not None:
-                plan = replace(plan, schema_version=2, document_metadata=document_metadata)
+            metadata = metadata_by_type[kind] if isinstance(document_metadata, Mapping) else document_metadata
+            if metadata is not None:
+                plan = replace(plan, schema_version=2, document_metadata=metadata)
             plans[kind] = plan
 
         provenance = {(plan.project_id, plan.source_revision) for plan in plans.values()}
@@ -133,7 +142,24 @@ class DWGExportWorkflow:
                 result = self._export_plan(plans[kind], staged_path)
                 if not isinstance(result, ExportResult) or result.destination != staged_path:
                     raise TypeError("export_plan must return ExportResult for the exact staged destination")
-                staged_results[kind] = result
+                if result.export_id is not None and result.export_id != plan.export_id:
+                    raise RuntimeError("Export result identity does not match its DrawingPlan")
+                if (result.artifact_size is None) != (result.artifact_sha256 is None):
+                    raise RuntimeError("Export result artifact size and SHA-256 must be supplied together")
+                if staged_path.is_symlink() or not staged_path.is_file():
+                    raise RuntimeError("Export plan did not produce a regular staged artifact")
+                artifact_size = staged_path.stat().st_size
+                artifact_sha256 = self._sha256(staged_path)
+                if artifact_size <= 0:
+                    raise RuntimeError("Export plan produced an empty staged artifact")
+                if result.artifact_size is not None and result.artifact_size != artifact_size:
+                    raise RuntimeError("Export result artifact size differs from staged file")
+                if result.artifact_sha256 is not None and result.artifact_sha256 != artifact_sha256:
+                    raise RuntimeError("Export result artifact digest differs from staged file")
+                staged_results[kind] = replace(
+                    result, export_id=plan.export_id, document_metadata=plan.document_metadata,
+                    artifact_size=artifact_size, artifact_sha256=artifact_sha256,
+                )
 
             journal_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             export_id = next(iter(export_ids))
@@ -159,8 +185,8 @@ class DWGExportWorkflow:
                         "drawing_type": kind,
                         "staged_name": staged_results[kind].destination.name,
                         "final_name": targets[kind].name,
-                        "size": staged_results[kind].destination.stat().st_size,
-                        "sha256": self._sha256(staged_results[kind].destination),
+                        "size": staged_results[kind].artifact_size,
+                        "sha256": staged_results[kind].artifact_sha256,
                         "published": False,
                         "result": {
                             "format": staged_results[kind].format,
@@ -171,6 +197,22 @@ class DWGExportWorkflow:
                             "source_kind": staged_results[kind].source_kind,
                             "source_id": staged_results[kind].source_id,
                             "source_document_id": staged_results[kind].source_document_id,
+                            "export_id": staged_results[kind].export_id,
+                            "artifact_size": staged_results[kind].artifact_size,
+                            "artifact_sha256": staged_results[kind].artifact_sha256,
+                            "document_metadata": (
+                                None if staged_results[kind].document_metadata is None else {
+                                    "project_name": staged_results[kind].document_metadata.project_name,
+                                    "project_id": staged_results[kind].document_metadata.project_id,
+                                    "drawing_number": staged_results[kind].document_metadata.drawing_number,
+                                    "title": staged_results[kind].document_metadata.title,
+                                    "discipline": staged_results[kind].document_metadata.discipline,
+                                    "revision": staged_results[kind].document_metadata.revision,
+                                    "status": staged_results[kind].document_metadata.status,
+                                    "sheet_size": staged_results[kind].document_metadata.sheet_size,
+                                    "scale": staged_results[kind].document_metadata.scale,
+                                }
+                            ),
                         },
                     }
                     for kind in ordered
@@ -388,7 +430,7 @@ class DWGExportWorkflow:
             raise RuntimeError(
                 f"Recovery journal is terminal ({state}); terminal journals cannot be replayed."
             )
-        results = DWGExportWorkflow._recovery_results(entries)
+        results = DWGExportWorkflow._recovery_results(entries, record.get("export_id"))
         register_attempted = record["register_commit_attempted"]
         register_committed = record["register_commit_committed"]
 
@@ -608,10 +650,35 @@ class DWGExportWorkflow:
                 raise ValueError("Journal backend identity is invalid.")
             if result["project_id"] != project_id or result["source_revision"] != source_revision:
                 raise ValueError("Per-file result provenance does not match journal project/revision.")
+            if "export_id" in result and result["export_id"] != export_id:
+                raise ValueError("Per-file result export identity does not match journal export_id.")
             for optional_field in ("source_kind", "source_id", "source_document_id"):
                 value = result[optional_field]
                 if value is not None and (not isinstance(value, str) or not value):
                     raise ValueError(f"Journal {optional_field} provenance is invalid.")
+            artifact_size = result.get("artifact_size")
+            artifact_sha256 = result.get("artifact_sha256")
+            if (artifact_size is None) != (artifact_sha256 is None):
+                raise ValueError("Journal artifact size and SHA-256 must be supplied together.")
+            if artifact_size is not None and (
+                isinstance(artifact_size, bool) or not isinstance(artifact_size, int)
+                or artifact_size != size or artifact_sha256 != digest
+            ):
+                raise ValueError("Journal result artifact integrity does not match its file record.")
+            metadata_value = result.get("document_metadata")
+            if metadata_value is not None:
+                metadata_fields = {
+                    "project_name", "project_id", "drawing_number", "title", "discipline",
+                    "revision", "status", "sheet_size", "scale",
+                }
+                if not isinstance(metadata_value, dict) or set(metadata_value) != metadata_fields:
+                    raise ValueError("Journal drawing document metadata is incomplete or has unsupported fields.")
+                try:
+                    metadata_snapshot = DrawingDocumentMetadata(**metadata_value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Journal drawing document metadata is invalid.") from exc
+                if metadata_snapshot.project_id != project_id:
+                    raise ValueError("Journal drawing metadata project identity does not match export project.")
             entries.append((entry, output / final_name, staging / staged_name))
         if state in {
             "FILES_PUBLISHED", "REGISTER_COMMIT_PENDING", "REGISTER_COMMITTED", "COMPLETE",
@@ -642,6 +709,7 @@ class DWGExportWorkflow:
     @staticmethod
     def _recovery_results(
         entries: list[tuple[dict[str, Any], Path, Path]],
+        journal_export_id: str | None = None,
     ) -> tuple[ExportResult, ...]:
         results: list[ExportResult] = []
         for entry, final_path, _ in entries:
@@ -656,6 +724,13 @@ class DWGExportWorkflow:
                 source_kind=metadata["source_kind"],
                 source_id=metadata["source_id"],
                 source_document_id=metadata["source_document_id"],
+                export_id=metadata.get("export_id", journal_export_id),
+                document_metadata=(
+                    DrawingDocumentMetadata(**metadata["document_metadata"])
+                    if metadata.get("document_metadata") is not None else None
+                ),
+                artifact_size=metadata.get("artifact_size"),
+                artifact_sha256=metadata.get("artifact_sha256"),
             ))
         return tuple(results)
 
