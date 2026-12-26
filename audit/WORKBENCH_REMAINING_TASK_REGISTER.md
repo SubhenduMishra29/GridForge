@@ -2220,3 +2220,14 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Redesign paired replacement as one atomic Application transaction over both terminal bindings and canonical Simple Wire topology/attachment identities; preserve one undo/redo unit and optimistic concurrency checks.
 - [ ] Add read-after-write projection consistency and rollback/fault-injection regressions when tests are authorized.
 - **Decision:** do not port the PR #1398 endpoint replacement code or close its PR on the strength of its current implementation.
+
+
+## 2026-12-27 — PR #1682 Madhuri startup/phase-domain/exchange reconciliation (GF-MASTER-0166)
+- [x] Refresh live PR metadata and changed-file inventory; contribution is 67 commits / 31 files, sourced from Madhuri's fork, based on the continuation snapshot.
+- [x] Compare the production changes against current #2022 continuation. Network Exchange and Power Flow exchange source modules are byte-identical; phase-domain network exports and generator incremental solver are byte-identical.
+- [x] Confirm cycle-safe immutable read-model freezing, CVT enum alias, command-history scope provider, runtime ownership rollback, DraftNetwork ValidationError compatibility, workspace adapter alias, SymbolBase serialization normalization, CanvasHitTarget identity compatibility, transient telemetry optional channels and playback scene property access are already represented in current continuation.
+- [x] Avoid duplicate/older production-code ports; current continuation has additional surrounding Application/read-service/workspace implementation.
+- [x] Keep PR-specific tests for later test tranche and do not port contributor workflow changes under the no-CI/workflow-change restriction.
+- [ ] Later reconcile the 11 focused regression-test changes against the current source contracts and baseline; attribute reported full-suite failures against a verified baseline.
+- [ ] Preserve PR #1682 open until test-source reconciliation and authorized acceptance; do not merge or close it now.
+- **Verification:** source comparison and fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
