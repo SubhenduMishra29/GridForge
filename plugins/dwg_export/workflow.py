@@ -144,8 +144,21 @@ class DWGExportWorkflow:
                     raise TypeError("export_plan must return ExportResult for the exact staged destination")
                 if result.export_id is not None and result.export_id != plan.export_id:
                     raise RuntimeError("Export result identity does not match its DrawingPlan")
+                if (result.artifact_size is None) != (result.artifact_sha256 is None):
+                    raise RuntimeError("Export result artifact size and SHA-256 must be supplied together")
+                if staged_path.is_symlink() or not staged_path.is_file():
+                    raise RuntimeError("Export plan did not produce a regular staged artifact")
+                artifact_size = staged_path.stat().st_size
+                artifact_sha256 = self._sha256(staged_path)
+                if artifact_size <= 0:
+                    raise RuntimeError("Export plan produced an empty staged artifact")
+                if result.artifact_size is not None and result.artifact_size != artifact_size:
+                    raise RuntimeError("Export result artifact size differs from staged file")
+                if result.artifact_sha256 is not None and result.artifact_sha256 != artifact_sha256:
+                    raise RuntimeError("Export result artifact digest differs from staged file")
                 staged_results[kind] = replace(
                     result, export_id=plan.export_id, document_metadata=plan.document_metadata,
+                    artifact_size=artifact_size, artifact_sha256=artifact_sha256,
                 )
 
             journal_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -172,8 +185,8 @@ class DWGExportWorkflow:
                         "drawing_type": kind,
                         "staged_name": staged_results[kind].destination.name,
                         "final_name": targets[kind].name,
-                        "size": staged_results[kind].destination.stat().st_size,
-                        "sha256": self._sha256(staged_results[kind].destination),
+                        "size": staged_results[kind].artifact_size,
+                        "sha256": staged_results[kind].artifact_sha256,
                         "published": False,
                         "result": {
                             "format": staged_results[kind].format,
@@ -185,6 +198,8 @@ class DWGExportWorkflow:
                             "source_id": staged_results[kind].source_id,
                             "source_document_id": staged_results[kind].source_document_id,
                             "export_id": staged_results[kind].export_id,
+                            "artifact_size": staged_results[kind].artifact_size,
+                            "artifact_sha256": staged_results[kind].artifact_sha256,
                             "document_metadata": (
                                 None if staged_results[kind].document_metadata is None else {
                                     "project_name": staged_results[kind].document_metadata.project_name,
@@ -641,6 +656,15 @@ class DWGExportWorkflow:
                 value = result[optional_field]
                 if value is not None and (not isinstance(value, str) or not value):
                     raise ValueError(f"Journal {optional_field} provenance is invalid.")
+            artifact_size = result.get("artifact_size")
+            artifact_sha256 = result.get("artifact_sha256")
+            if (artifact_size is None) != (artifact_sha256 is None):
+                raise ValueError("Journal artifact size and SHA-256 must be supplied together.")
+            if artifact_size is not None and (
+                isinstance(artifact_size, bool) or not isinstance(artifact_size, int)
+                or artifact_size != size or artifact_sha256 != digest
+            ):
+                raise ValueError("Journal result artifact integrity does not match its file record.")
             metadata_value = result.get("document_metadata")
             if metadata_value is not None:
                 metadata_fields = {
@@ -705,6 +729,8 @@ class DWGExportWorkflow:
                     DrawingDocumentMetadata(**metadata["document_metadata"])
                     if metadata.get("document_metadata") is not None else None
                 ),
+                artifact_size=metadata.get("artifact_size"),
+                artifact_sha256=metadata.get("artifact_sha256"),
             ))
         return tuple(results)
 
