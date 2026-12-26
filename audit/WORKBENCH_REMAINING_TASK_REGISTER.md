@@ -2138,3 +2138,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Restore the `_branch_clear_conductor_system = QCheckBox(...)` constructor block and place accessibility/focus calls after construction on `main` and the engineering-workbench continuation branch.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 Qt layout-warning reconciliation
+- [x] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` and `QLayout::addChildLayout: layout QFormLayout ... already has a parent`: `ui/editors/library/library_workspace_view.py` constructed `_branch_editor_form` with `_branch_editor` as parent, then created a second `QVBoxLayout(_branch_editor)` and attempted to add the already-parented form. The form is now parentless at construction and is inserted once into the vertical layout. Commit: `84865d1cc1892d61da9a460917bfd4e17f4e4568`.
+- [ ] Confirm the Control focus-order correction is carried by the mainline base during reconciliation; the continuation's older `ControlWorkspace` does not contain the offending cross-window focus sequence.
+- **Verification:** source-only; runtime warning clearance remains unverified pending the user's authorized local run.
