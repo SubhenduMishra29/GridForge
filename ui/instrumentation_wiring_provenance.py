@@ -186,6 +186,23 @@ def instrumentation_wiring_provenance_lines(
         sink = resolution.physical_sink_terminal
         if isinstance(sink, Mapping):
             lines.append(f"  Declared input terminal: {_terminal_label(sink)}")
+        if resolution.status == "RESOLVED" and resolution.physical_route:
+            lines.append("  Resolved end-to-end physical route:")
+            for index, segment in enumerate(resolution.physical_route, start=1):
+                source_terminal = _terminal_label(segment.get("from_terminal"))
+                target_terminal = _terminal_label(segment.get("to_terminal"))
+                if segment.get("edge_kind") == "CARRIER":
+                    hop_ids = tuple(segment.get("connection_hop_ids") or ())
+                    hop_label = ", ".join(hop_ids) if hop_ids else "terminal-path segment (no stable hop ID)"
+                    lines.append(
+                        f"    {index}. {source_terminal} -> {target_terminal} | "
+                        f"{segment.get('carrier_kind')} {segment.get('carrier_id')} | hops: {hop_label}"
+                    )
+                else:
+                    lines.append(
+                        f"    {index}. {source_terminal} -> {target_terminal} | "
+                        f"terminal accessory {segment.get('terminal_accessory_id')}"
+                    )
         for diagnostic in resolution.diagnostics:
             lines.append(f"  Diagnostic: {diagnostic}")
 
