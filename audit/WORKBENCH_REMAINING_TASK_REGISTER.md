@@ -2310,3 +2310,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add validated, backward-compatible `auto_bind_selection` constructor option (default enabled), idempotent `bind_selection_manager()`, and guarded disposal of the acquired selection subscription.
 - [ ] Verify composition-root startup, subscription acquisition/rollback and workspace disposal locally when runtime/GUI verification is authorized.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — Protection and Study composition-root reconciliation
+- [x] Confirm `ProtectionWorkspace` accepts the composition root's `auto_subscribe=False` contract and exposes `subscribe()` as an idempotent observer-acquisition boundary.
+- [x] Confirm Protection Explorer, Inspector, diagnostics and status widgets are exposed and injected into the required canonical editor regions; no missing `editor_*` interface was found.
+- [x] Confirm `ControlSurfaceHost` creates one canonical `ReportsWorkspaceView` and binds it to `StudyToolRuntime`; the composition root separately binds `StudyCaseController`, Study Case selection and the shared Study Cases panel.
+- [ ] Continue SLD region replacement/ownership audit, then perform authorized startup and rendered workspace acceptance; this audit does not establish visual parity or runtime correctness.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. No code edit was justified in Protection/Study composition.
