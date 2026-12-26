@@ -184,3 +184,20 @@ and are never silently upgraded or automatically deleted. Unknown staging
 artifacts, symlinks, missing files and hash mismatches are retained for review.
 A completed or rolled-back journal remains as an audit record; only the verified
 staging files and an empty staging directory are cleaned up.
+
+
+## Detached drawing-plan revision comparison
+
+`compare_drawing_plans(before, after)` produces a deterministic, immutable
+entity-level difference between two already-captured `DrawingPlan` revisions.
+It matches entities only by stable `entity_id`, reports additions/removals and
+exact field changes, and separately reports title-block/schema/profile changes.
+The comparison rejects different project/source/document/drawing identities
+and different coordinate systems or units. Geometry is compared exactly:
+there is no tolerance-based matching, geometric snapping, connectivity
+inference, or automatic merge.
+
+This is a source-snapshot comparison primitive, not a DWG/DXF file importer or
+a persistent multi-page drawing editor. It does not create or mutate Core or
+Application engineering state. A later import workflow must first define its
+approved parser, provenance, trust and reconciliation boundary.
