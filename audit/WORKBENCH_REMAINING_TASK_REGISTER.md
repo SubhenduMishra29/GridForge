@@ -1739,3 +1739,9 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [x] Replace the two literal `\\n` sequences embedded in the `columns` tuple in `core/application/read_service.py` with actual Python source line breaks on `main` and the engineering-workbench continuation branch.
 - [ ] Re-run the user's local application only when explicitly authorized; this source correction is fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Control workspace diagnostic method syntax correction — 2026-12-26
+- [x] Repair the split `_diagnostic_cycle_is_current` declaration in `ui/control/control_workspace.py` on `main` so the parameter list follows the function name on the definition line.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
