@@ -60,6 +60,8 @@ def test_export_acceptance_is_one_application_command_and_idempotent(tmp_path):
     assert len(committed.entries) == 1
     assert committed.entries[0].record_id == "export-001:sld"
     assert committed.entries[0].output_location == str(result.destination.resolve())
+    assert committed.entries[0].artifact_size == result.destination.stat().st_size
+    assert len(committed.entries[0].artifact_sha256) == 64
 
     # Recovery may replay the callback after a crash between command commit
     # and journal-state persistence. Exact existing records make replay a no-op.
