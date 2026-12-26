@@ -2309,3 +2309,5 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 **Supplementary audit:** `audit/SH-12_RUNTIME_OWNERSHIP_AUDIT_2026-12-25.md`.
 
 **Verification boundary:** source fetch-back only. No tests, imports, compilation, CI, workflows, startup, runtime, GUI or numerical checks were performed.
+
+| GF-MASTER-0156 | SH-11 / Qt composition | Control workspace focus ownership | `ControlWorkspace` registered a focus sequence ending in an Inspector widget constructed without a parent and mounted later by the shared editor composition | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | Cross-window `QWidget.setTabOrder` registration could emit a Qt warning and leave keyboard traversal inconsistent | Focus order must be assigned only among widgets in the same top-level window; shared-region controls belong to composition-level ordering | Yes |
