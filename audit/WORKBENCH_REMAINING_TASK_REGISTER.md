@@ -2128,6 +2128,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
+### Earth-return comparison CSV syntax correction — 2026-12-26
+- [x] Replace the two literal `\\n` sequences embedded in the `columns` tuple in `core/application/read_service.py` with actual Python source line breaks on `main` and the engineering-workbench continuation branch.
+- [ ] Re-run the user's local application only when explicitly authorized; this source correction is fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
 ## 2026-12-26 — CAD-03A/B/C Drawing Register contract, lifecycle and commands
 
 - [x] Immutable project-scoped `DrawingRegister` / `DrawingRegisterEntry` contract with strict schema-v1 serialization, unique identities and deterministic ordering.
@@ -2138,9 +2144,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Existing `RevisionService` mutation prefix records project dirty/revision state; existing Application project-scoped undo/redo restores revision transitions.
 - [x] Regression tests added for command undo/redo, save/reopen round-trip and stale command rejection; tests were not executed.
 - [ ] Add canonical Drawing Register read projection/event and workspace surface.
-- [ ] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
+- [x] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
 - [ ] Complete issue/approval lifecycle, multi-page drawing authoring and CAD-to-Panel Design integration.
-- **Disposition:** Source implemented on a contributor branch reconciled through canonical base `a19502fc67bbd1aa0a21dd21eccad6af9c562a66`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- **Disposition:** Source implemented on a contributor branch reconciled through canonical base `b95d4aa9fcb1f2c7322eaa4473ca3510759daeb3`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
 ## 2026-12-26 — CAD-03D DWG export acceptance and compensation
@@ -2154,7 +2160,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add regression tests for commit/replay/compensation, combined SLD+Control, stale revision and approval-state rejection; tests not executed.
 - [ ] Add canonical Drawing Register read projection, semantic event and workspace surface.
 - [ ] Complete approval workflow, multi-page drawing authoring and CAD-to-Panel Design integration.
-- **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `a19502fc67bbd1aa0a21dd21eccad6af9c562a66`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `b95d4aa9fcb1f2c7322eaa4473ca3510759daeb3`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
 ### CAD-03D recovery journal metadata hardening
@@ -2162,4 +2168,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Validate journal metadata field set, schema constraints and project identity before replay.
 - [x] Reconstruct `ExportResult.document_metadata` during recovery so a fresh Application adapter can replay exact commit/compensation without caller re-entry of metadata.
 - [x] Add a regression scenario for commit-success/callback-interruption/compensation-outage followed by explicit rollback recovery; tests not executed.
+- **Boundary:** static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+### CAD Drawing Register canonical-domain and artifact-integrity alignment
+- [x] Adopt canonical `core.cad.drawing_register` as the sole Drawing Register domain contract; retain `core.application.drawing_register` only as a compatibility re-export.
+- [x] Update Application lifecycle, persistence, command and DWG adapter imports to use the canonical Core CAD module.
+- [x] Persist final artifact size and SHA-256 in each accepted Drawing Register entry; verify staged and published file digests against the recovery journal.
+- [x] Carry artifact integrity through `ExportResult` and recovery reconstruction; retain compatibility with older v2 journals that do not include optional artifact fields.
 - **Boundary:** static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
