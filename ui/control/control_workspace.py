@@ -15,6 +15,7 @@ from ui.core.qt import QGraphicsView, QTabWidget, QVBoxLayout, QWidget, Qt
 from ui.canvas.control_canvas import ControlCanvas
 from .control_tool_palette import ControlToolDescriptor, ControlToolRegistry
 from .control_inspector import ControlInspector
+from .control_explorer import ControlExplorer
 from .control_status_bar import ControlStatusBar
 from .ladder.ladder_interaction import LadderInteraction
 from ui.events.control_update_coordinator import ControlUpdateCoordinator
@@ -72,6 +73,7 @@ class ControlWorkspace(QWidget):
         self._selection_manager = selection_manager
         self._canvas = ControlCanvas()
         self._inspector = ControlInspector(application=application)
+        self._explorer = ControlExplorer(parent=self)
         self._status = ControlStatusBar()
         self._interaction = LadderInteraction(
             application=application,
@@ -106,6 +108,7 @@ class ControlWorkspace(QWidget):
 
         self.refresh()
         self._selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._explorer.selection_requested.connect(self._on_explorer_selection_requested)
 
     @property
     def update_coordinator(self) -> ControlUpdateCoordinator:
@@ -127,6 +130,10 @@ class ControlWorkspace(QWidget):
     @property
     def editor_canvas(self) -> QWidget:
         return self._workspace_tabs
+
+    @property
+    def editor_explorer(self) -> QWidget:
+        return self._explorer
 
     @property
     def fbd_editor(self) -> FBDWorkspaceView:
@@ -165,6 +172,7 @@ class ControlWorkspace(QWidget):
     def _presentation_refresh(self) -> None:
         try:
             model = self._application.read_control()
+            self._explorer.refresh(model)
             self._reconcile_selection(model)
             self._fbd_editor.project(model)
             self._inspector.refresh_wiring_provenance(self._interaction.selected_component_id)
@@ -174,6 +182,7 @@ class ControlWorkspace(QWidget):
         except RuntimeError:
             self._interaction.clear_project_state()
             self._canvas.reset_scene()
+            self._explorer.clear_project_context()
             self._fbd_editor.project(None)
             self._inspector.show_rung(
                 type("_Empty", (), {"rungs": ()})(),
@@ -211,6 +220,13 @@ class ControlWorkspace(QWidget):
             return
         self._interaction.activate(descriptor)
 
+    def _on_explorer_selection_requested(self, kind: str, identity: str) -> None:
+        """Route Explorer selection through the same validated Ladder interaction path."""
+        if kind == "rung":
+            self._interaction._select_rung(identity)
+        elif kind == "component":
+            self._interaction._select_component(identity)
+
     def _on_canonical_selection(self, ids: object) -> None:
         """Project canonical selection into the Control presentation when mapped."""
         selected = {str(value) for value in (ids or ())}
@@ -223,6 +239,7 @@ class ControlWorkspace(QWidget):
         if component_id is None:
             return
         self._interaction._selected_component_id = component_id
+        self._explorer.select_identity("component", component_id)
         component = next((item for item in model.components if str(item.component_id) == component_id), None)
         self._canvas.clear_graphical_selection()
         item = self._canvas.find_item_by_object_id(component_id)
@@ -237,6 +254,7 @@ class ControlWorkspace(QWidget):
             model = self._application.read_control()
         except RuntimeError:
             return
+        self._explorer.select_identity("rung", rung_id)
         if rung_id is None:
             self._inspector.show_rung(model, None)
             return
@@ -244,6 +262,7 @@ class ControlWorkspace(QWidget):
         self._status.set_status(f"Selected rung: {rung_id}")
 
     def _on_component_selected(self, component_id: str | None) -> None:
+        self._explorer.select_identity("component", component_id)
         self._canvas.clear_graphical_selection()
         if component_id is not None:
             item = self._canvas.find_item_by_object_id(component_id)
