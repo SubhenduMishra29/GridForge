@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
-from .drawing_plan import DrawingPlan
+from .drawing_plan import DrawingDocumentMetadata, DrawingPlan
 from .validation import validate_drawing_plan
 
 
@@ -21,6 +21,7 @@ class ExportResult:
     source_id: str | None = None
     source_document_id: str | None = None
     export_id: str | None = None
+    document_metadata: DrawingDocumentMetadata | None = None
 
 
 class DrawingExportBackend(Protocol):
@@ -68,6 +69,8 @@ class DWGExportService:
             raise RuntimeError("Backend identity in ExportResult does not match configured backend")
         if result.export_id is not None and result.export_id != plan.export_id:
             raise RuntimeError("Backend export identity does not match the validated DrawingPlan")
+        if result.document_metadata is not None and result.document_metadata != plan.document_metadata:
+            raise RuntimeError("Backend drawing metadata does not match the validated DrawingPlan")
         expected_provenance = {
             "project_id": plan.project_id,
             "source_revision": plan.source_revision,
@@ -82,4 +85,4 @@ class DWGExportService:
                     f"Backend export provenance mismatch for {field_name}: "
                     f"expected {expected!r}, received {actual!r}"
                 )
-        return replace(result, export_id=plan.export_id)
+        return replace(result, export_id=plan.export_id, document_metadata=plan.document_metadata)
