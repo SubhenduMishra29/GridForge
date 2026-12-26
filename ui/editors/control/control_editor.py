@@ -6,7 +6,7 @@
 """Canonical Control Area editor composed from explicit Regions."""
 
 from __future__ import annotations
-from ui.core.qt import QLabel, QHBoxLayout, QSplitter, QVBoxLayout, QWidget, Qt, Signal
+from ui.core.qt import QLabel, QHBoxLayout, QScrollArea, QSplitter, QVBoxLayout, QWidget, Qt, Signal
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import contextual_tool_definitions
@@ -33,7 +33,15 @@ class ControlEditor(QWidget):
         tool_settings_widget = tool_settings or ToolSettingsPanel(parent=self)
         settings = EditorRegionFrame("Tool Settings", parent=self); settings.set_widget(tool_settings_widget); settings.setVisible(False)
         explorer_region = EditorRegionFrame("Explorer", parent=self); explorer_region.set_widget(explorer or QLabel("Control Explorer", self)); explorer_region.setVisible(explorer is not None)
-        inspector_region = EditorRegionFrame("Inspector", parent=self); inspector_region.set_widget(inspector or QLabel("Select a control object.", self))
+        inspector_region = EditorRegionFrame("Inspector", parent=self)
+        inspector_content = inspector or QLabel("Select a control object.", self)
+        inspector_scroll = QScrollArea(inspector_region)
+        inspector_scroll.setObjectName("ControlInspectorScrollArea")
+        inspector_scroll.setWidgetResizable(True)
+        inspector_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inspector_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        inspector_scroll.setWidget(inspector_content)
+        inspector_region.set_widget(inspector_scroll)
 
         left = QSplitter(Qt.Orientation.Vertical, self)
         left.addWidget(explorer_region); left.addWidget(shelf)
