@@ -2199,3 +2199,14 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Reconcile equipment-local and network-wide study applicability reporting and Study Cases presentation; keep whole-study readiness under StudyPreparationService.
 - [ ] Complete palette-time conductor authoring/catalogue integration, persistence round-trip, undo/redo, runtime Qt and engineer acceptance.
 - **Verification:** GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/persistence/undo-redo/solver checks.
+
+
+## 2026-12-27 — PR #1398 Line/Cable study-data applicability (GF-MASTER-0164)
+- [x] Add equipment-local Line/Cable diagnostics for scalar power-flow data, 3PH/LL sequence preparation, explicit zero-sequence requirements for ground-involving unbalanced faults, phase-domain physical conductor data, thermal completeness and optional shunt-admittance availability.
+- [x] Add deterministic network aggregation with active/total branch counts and equipment-specific findings; keep whole-study readiness explicitly `NOT_ASSESSED`.
+- [x] Expose the report through NetworkReadService and the public Application read boundary; add StudyCaseController mapping for Power Flow, 3PH, LL, LG and LLG.
+- [x] Display the coverage report in the Study Cases explorer without disabling Run Study or replacing StudyPreparationService validation.
+- [ ] Add refresh/event wiring for every equipment/topology mutation and ensure the Study Cases report stays synchronized with project activation.
+- [ ] Complete endpoint replacement read projection/command workflow separately; validate all canonical topology/attachment semantics before integrating that tranche.
+- [ ] Complete source regressions, numerical reference comparisons and GUI/engineer acceptance when authorized.
+- **Verification:** static GitHub fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
