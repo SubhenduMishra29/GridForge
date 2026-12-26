@@ -6,7 +6,7 @@
 """Canonical Protection Area editor composed from explicit Regions."""
 
 from __future__ import annotations
-from ui.core.qt import QLabel, QHBoxLayout, QSplitter, QVBoxLayout, QWidget, Qt, Signal
+from ui.core.qt import QLabel, QHBoxLayout, QScrollArea, QSplitter, QVBoxLayout, QWidget, Qt, Signal
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import contextual_tool_definitions
@@ -31,7 +31,7 @@ class ProtectionEditor(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        header = EditorRegionFrame("Protection Header", parent=self); header.set_widget(QLabel("Protection Editor", header))
+        header = EditorRegionFrame("Protection Editor", parent=self)
         canvas = EditorRegionFrame("Canvas", parent=self); canvas.set_widget(surface)
         shelf = EditorRegionFrame("Tool Shelf", parent=self)
         shelf_widget = tool_shelf or ToolShelf(definitions=contextual_tool_definitions(("select", "connect_measurement", "inspect", "fit", "diagnostics"), editor_type="protection"), editor_type="protection", parent=self)
@@ -39,7 +39,15 @@ class ProtectionEditor(QWidget):
         tool_settings_widget = tool_settings or ToolSettingsPanel(parent=self)
         settings = EditorRegionFrame("Tool Settings", parent=self); settings.set_widget(tool_settings_widget); settings.setVisible(False)
         explorer_region = EditorRegionFrame("Explorer", parent=self); explorer_region.set_widget(explorer or QLabel("Protection Explorer", self))
-        inspector_region = EditorRegionFrame("Inspector", parent=self); inspector_region.set_widget(inspector or QLabel("Select a protection object.", self))
+        inspector_region = EditorRegionFrame("Inspector", parent=self)
+        inspector_content = inspector or QLabel("Select a protection object.", self)
+        inspector_scroll = QScrollArea(inspector_region)
+        inspector_scroll.setObjectName("ProtectionInspectorScrollArea")
+        inspector_scroll.setWidgetResizable(True)
+        inspector_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inspector_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        inspector_scroll.setWidget(inspector_content)
+        inspector_region.set_widget(inspector_scroll)
 
         left = QSplitter(Qt.Orientation.Vertical, self)
         left.addWidget(explorer_region)
@@ -71,11 +79,6 @@ class ProtectionEditor(QWidget):
         body.setStretchFactor(1, 1)
         body.setStretchFactor(2, 0)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.addWidget(header)
-        root.addWidget(body, 1)
-
         bottom = QSplitter(Qt.Orientation.Vertical, self)
         diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
         diagnostics_region.set_widget(
@@ -89,7 +92,17 @@ class ProtectionEditor(QWidget):
             bottom.setStretchFactor(0, 1)
             if bottom.count() > 1:
                 bottom.setStretchFactor(1, 0)
-            root.addWidget(bottom, 0)
+
+        workspace_splitter = QSplitter(Qt.Orientation.Vertical, self)
+        workspace_splitter.setObjectName("ProtectionWorkspaceVerticalSplitter")
+        workspace_splitter.addWidget(body)
+        workspace_splitter.addWidget(bottom)
+        workspace_splitter.setStretchFactor(0, 4)
+        workspace_splitter.setStretchFactor(1, 1)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.addWidget(header)
+        root.addWidget(workspace_splitter, 1)
 
         self.setObjectName("ProtectionEditor")
         self.setAccessibleName("Protection engineering workspace")
@@ -130,7 +143,7 @@ class ProtectionEditor(QWidget):
         self._tool_shelf = resolved_tool_shelf
         self._tool_settings = tool_settings_widget
         self._editor_context = None
-        self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
+        self._region_splitters = {"workspace": workspace_splitter, "body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
         for splitter in self._region_splitters.values():
             splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
 
