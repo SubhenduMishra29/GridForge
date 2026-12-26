@@ -24794,3 +24794,11 @@ Date: 2026-12-26
 - PR #1628's alternative unversioned dynamic-component contract and custom integrator were not integrated. The existing versioned #1694 contract remains canonical; #1628 network coupling and generator/load models require adaptation to it. The PR's instrumentation-wiring duplicates were already superseded by current #2022 source.
 - Remaining: physical source inventory authoring UI, read-model/event projection, end-to-end channel lifecycle regression coverage, and dynamic plugin/network coupling. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+GridForge V2 — MeasurementChannel configured clock-domain preservation
+Date: 2026-12-26
+- Separated immutable configured_timestamp_domain from live per-sample timestamp_domain. MeasurementChannel.reset() clears live sample timestamp-domain state without erasing the configured trusted clock domain.
+- MeasurementChannel.update() rejects samples whose timestamp_domain differs from the immutable configured domain. MeasurementChannelService.publish_sample() validates against configured_timestamp_domain, and serialize_definitions() persists configured rather than last-sample state.
+- This corrects the reset/first-sample contradiction and prevents activated channel definitions from serializing with a missing timestamp domain. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
