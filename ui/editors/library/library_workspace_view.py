@@ -274,7 +274,8 @@ class LibraryWorkspaceView(QWidget):
             (self._project_show_all, self._project_table),
             (self._project_table, self._project_details),
         ):
-            QWidget.setTabOrder(previous, current)
+            if previous.window() is current.window():
+                    QWidget.setTabOrder(previous, current)
         self._search.textChanged.connect(self.refresh)
         self._equipment_table.itemSelectionChanged.connect(self._show_equipment_details)
         self._model_table.itemSelectionChanged.connect(self._show_model_details)
@@ -772,7 +773,8 @@ class LibraryWorkspaceView(QWidget):
             self._branch_editor_save,
         ]
         for previous, current in zip(branch_focus_widgets, branch_focus_widgets[1:]):
-            QWidget.setTabOrder(previous, current)
+            if previous.window() is current.window():
+                    QWidget.setTabOrder(previous, current)
         self._branch_editor_status.setText(
             "Blank optional fields are left unchanged. Use the explicit checkbox to clear the optional "
             "physical conductor inventory; zero-sequence R/X must be supplied as a pair."
