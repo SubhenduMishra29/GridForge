@@ -2290,3 +2290,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Audit remaining repeated screen regions and duplicate editor/region ownership across SLD, Control, Protection, Studies/Reports and Libraries; this correction resolves one confirmed duplicate control, not all possible duplicate surfaces.
 - [ ] Implement missing reference-specific screen compositions and compare actual GridForge rendered screens against all 54 unique SH-11 images (57 archive entries including 3 exact duplicate aliases).
 - **Verification:** source fetch-back only. The reference images are not currently rendered as GridForge screens; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-27 — Map workspace construction correction
+- [x] Trace the canonical editor host construction: ControlSurfaceHost registers the compatibility MapWorkspaceView during initialization, so its constructor must be safe even before the Map view is activated.
+- [x] Initialize the shared presentation style tokens inside MapWorkspaceView.__init__ before applying token-based layout margins and spacing; the prior constructor referenced an undefined local `tokens`.
+- [ ] Confirm startup and Map activation locally after the user authorizes runtime/GUI verification.
+- **Verification:** source update and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
