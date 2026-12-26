@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from ui.core.qt import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from ui.core.qt import Qt, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from ui.styling.presentation_style import resolve_style_tokens
 
 
