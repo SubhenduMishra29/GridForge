@@ -24736,3 +24736,17 @@ Source: selective transfer of the signal-authoring slice from PR #2065 onto the 
 - Added explicit binding of an existing logical signal to an active CableCore or PanelWire with user-selected direction; rejects missing/ambiguous signals and carriers, retired/replaced carriers and duplicate bindings.
 - Source fetch-back only. Control/Protection consumer endpoints, cross-canvas trace, schedules/export and save/close/reopen acceptance remain separate work.
 ======================================================================
+
+
+GridForge V2 — Control/Protection endpoint lifecycle, route provenance and instrumentation schedules (selective #1554 transfer)
+Date: 2026-12-26
+Source: selectively reconciled from PR #1554 against the latest #2022 continuation source.
+- Added the atomic SetControlSignalEndpointBindingCommand and composition-root handler. Control mapping and physical endpoint inventory updates execute through child handlers in one shared transaction/history record.
+- Added Application APIs to create/remove Control endpoint + mapping atomically, revise Control and Protection endpoint sinks, and remove Protection endpoint associations only after exact ProtectionMeasurementBinding reconciliation.
+- Added service-level Control/Protection endpoint revision commands that require one exact binding and one active replacement terminal point in an active terminal block.
+- Extended SignalEndpointResolutionReadModel with immutable ordered physical-route evidence. Resolver now checks carrier lifecycle and authoritative connection-hop lifecycle, reports missing/ambiguous active segments, materializes ordered carrier/accessory edges and detects parallel physical routes. Accessory edges are scoped to terminal points on declared carrier routes.
+- Added CT secondary-circuit and endpoint-reconciliation schedule read-model collections and deterministic schedule-builder projections.
+- Added deterministic multi-file CSV schedule export through Application and a user-triggered Properties export panel. Export validates safe filenames/project headers, stages all files, refuses overwrite, and rolls back partial publication on failure/interruption.
+- Corrected ambiguous-path classification to preserve AMBIGUOUS when duplicate active hop evidence is present.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or persistence-round-trip checks were run.
+======================================================================
