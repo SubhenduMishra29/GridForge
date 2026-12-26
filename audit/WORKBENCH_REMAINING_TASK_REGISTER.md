@@ -2274,3 +2274,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Map every unique reference to the exact GridForge screen/class and record concrete source-level parity gaps without inferring behavior from contact-sheet scale.
 - [ ] Compare each reference against current rendered GridForge screenshots and complete authorized GUI acceptance; family classification is not visual equivalence.
 - **Verification:** original archive SHA-256 inventory and contact-sheet/full-resolution image inspection; source matrix fetch-back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-27 Qt focus traversal window-boundary correction
+- [x] Guard dynamic tab-order sequences in phase-domain conductor, Control Inspector, Protection workspace, SLD Properties Inspector and Library workspace; call `QWidget.setTabOrder` only when `previous.window() is current.window()`.
+- [x] Preserve valid intra-window tab links and avoid invalid cross-window links that emit `QWidget::setTabOrder: 'first' and 'second' must be in the same window`.
+- [x] Confirm the Library branch-editor `QFormLayout` is already constructed without a parent and attached exactly once to the branch editor's `QVBoxLayout`; no additional layout change was necessary.
+- [ ] User-authorized local run required to confirm all three Qt warnings are absent; source fetch-back is not runtime acceptance.
+- **Verification:** source-only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks.
