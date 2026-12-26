@@ -2188,3 +2188,14 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Reject wholesale PR #1528 editor-host/SLD-editor replacement: its 104-commit head is 862 commits behind the current continuation and its `EngineeringEditorHost` changes remove newer transactional activation/rollback and style-token behavior already present in #2022.
 - [ ] Reconcile remaining genuinely unique SLD route editing, canvas selection and first-use composition improvements individually against current source; do not copy the 25-file PR as a unit.
 - **Verification:** source-only; tests and GUI journeys deferred.
+
+
+## 2026-12-27 — PR #1398 Line/Cable physical conductor configuration (GF-MASTER-0163)
+- [x] Keep `core.model.conductor.BranchConductorSystem` as the single canonical physical conductor model; no duplicate applicability/configuration domain was introduced.
+- [x] Add Core's complete declared configuration read contract, preserving explicit conductor identity/order, series impedance matrix, optional shunt matrix, length and source reference without synthesizing absent values.
+- [x] Extend Application engineering preparation to convert editor mappings into typed Core conductor/thermal values; reject unknown fields and incomplete thermal records through the Core contract; synchronize Cable aggregate length and conductor count from the submitted typed system.
+- [x] Project complete physical conductor configuration for both Line and Cable read models and mount the shared structured inventory/thermal/matrix editor in the Properties panel.
+- [ ] Reconcile paired endpoint replacement and canonical Bus attachment read projection as a separate transaction/topology tranche.
+- [ ] Reconcile equipment-local and network-wide study applicability reporting and Study Cases presentation; keep whole-study readiness under StudyPreparationService.
+- [ ] Complete palette-time conductor authoring/catalogue integration, persistence round-trip, undo/redo, runtime Qt and engineer acceptance.
+- **Verification:** GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/persistence/undo-redo/solver checks.
