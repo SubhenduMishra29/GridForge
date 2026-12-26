@@ -1765,3 +1765,9 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [x] Preserve the verifier's actual Protection runtime disposition validation and authorization path in `create_application`; do not transfer Protection authorization ownership into the measurement lifecycle service.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-26 — CT transient factory initialization order
+- Corrected `core/application/bootstrap.py`: initialize `CTTransientModelManager` and `active_ct_transient_scope` before registering the `ct_transient_models` extension-handler factory.
+- Keep `CTTransientModelApplicationService` composition after those dependencies exist, so the factory cannot capture an unbound free variable during `create_application()`.
+- Source-only correction; no imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks. Runtime acceptance remains pending.
