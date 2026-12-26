@@ -90,6 +90,7 @@ class MapWorkspaceView(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        tokens = resolve_style_tokens()
         self._document: Any | None = None
         self._list = QListWidget(self)
         self.setAccessibleName("SLD geometry map inventory")
