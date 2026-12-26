@@ -24855,3 +24855,10 @@ Date: 2026-12-26
 - This prevents invalid cross-window focus-order assignments from generating QWidget::setTabOrder warnings while preserving valid intra-window sequence links; skipped cross-window links remain governed by each widget's native focus chain.
 - The duplicate QLayout attachment root cause in Library workspace is already corrected on this branch: the branch editor QFormLayout is parentless before insertion into its single owning QVBoxLayout. No duplicate layout patch was needed.
 - Source-only correction; no imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+2026-12-27 — SH-11 duplicate workspace navigation correction
+- Source inspection confirmed two simultaneously composed workspace-navigation controls: the MainWindow Engineering Workspaces toolbar (canonical seven-workspace navigation) and a second four-entry workspace QComboBox in the ShellPlugin application header.
+- Removed the ShellPlugin header QComboBox, its duplicate action dispatch method, and its duplicate EngineeringContextStore synchronization. MainWindow navigation remains the sole workspace-navigation authority; the header retains project and engineering-context information.
+- SH-11 reference archive remains a design/acceptance source, not an in-app image gallery. The 57 reference screens have not been rendered as GridForge UI; per-screen implementation and rendered acceptance remain open.
+- Source-only correction; no imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks.
