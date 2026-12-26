@@ -144,9 +144,9 @@ class ApplicationDrawingRegisterAdapter:
                 export_identity = identity
             elif identity != export_identity:
                 raise RuntimeError("A single Drawing Register acceptance must share export, project and source revision.")
-            if result.export_id in seen:
+            if drawing_type in seen:
                 raise ValueError("An export may contain only one artifact per drawing type.")
-            seen.add(result.export_id)
+            seen.add(drawing_type)
             metadata = (
                 self._metadata.get(drawing_type)
                 if isinstance(self._metadata, Mapping)
