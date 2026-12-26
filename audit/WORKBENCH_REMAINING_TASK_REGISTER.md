@@ -1790,3 +1790,12 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [ ] Trace and correct the `QLayout` already-has-a-layout / `QFormLayout` already-has-a-parent warnings; do not assume they share the Map workspace cause.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-26 — Plugin lifecycle cleanup-state ownership
+- [x] Remove `PluginState.cleanup_pending` checks from `PluginRegistry.initialize()` and `PluginRegistry.unregister()`; `PluginState` does not define that field.
+- [x] Keep failed-initialization cleanup ownership in `PluginManager._cleanup_pending`, where transaction rejection and compensation retry already reside.
+- [ ] Recheck the CanvasPlugin context-unavailable and PanelsPlugin-not-initialized projection failures after plugin initialization is restored; current trace indicates these were triggered during exception cleanup and are not yet independently accepted as fixed.
+- [ ] Trace the separate Qt tab-order and nested-layout/QFormLayout-parent warnings.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
