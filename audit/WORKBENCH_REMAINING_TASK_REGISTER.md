@@ -2112,3 +2112,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve immutable configured_timestamp_domain independently of live sample timestamp_domain; reset clears only live sample state.
 - [x] Validate each published sample against the configured trusted clock domain and persist the configured domain in channel definitions.
 - [ ] Add first-sample-after-activation, reset/recommissioning, and save/close/reopen regression coverage after tests are authorized.
+
+
+### Mainline reconciliation — 2026-12-26
+- Integrated the mainline `SelectionProjectionCoordinator.__init__` syntax correction into this continuation; duplicate keyword-only marker removed.
+- Confirmed `terminal_point_id` endpoint projection metadata is already present.
+- Retained the continuation's Core measurement-domain instrumentation ownership; `core/application/instrumentation.py` remains a compatibility export to `core.measurement.project_instrumentation` rather than reverting to the older Application-owned implementation on main.
+- Retained the continuation's newer owner-aware `Application.shutdown` cleanup implementation; the older mainline nested `try/finally` correction is superseded by this implementation.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
