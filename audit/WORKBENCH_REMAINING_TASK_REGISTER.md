@@ -2032,3 +2032,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete CT schedule/export integration, save/close/reopen and engineer-journey acceptance.
 
 **Boundary:** selective source transfer from PR #2065 only; no duplicate Core model, persistence path or service was added. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
+
+
+### Issue #1203 — MeasurementChannel signal and physical-carrier authoring (selective #2065 transfer)
+- [x] Create SignalDefinition only from one uniquely resolved configured MeasurementChannel with canonical source equipment/terminal identity.
+- [x] Preserve exact configured phase and unit; reject unsupported types; allocate SIGNAL tags through the Application project tag policy.
+- [x] Bind existing logical signals explicitly to active CableCore/PanelWire records with selected direction; reject duplicates and retired/replaced carriers.
+- [ ] Add/complete exact Control and Protection consumer endpoint authoring, revision/removal and atomic cross-workbench reconciliation.
+- [ ] Complete multi-hop route commissioning, cross-canvas trace/highlight, schedules/export and save/close/reopen acceptance.
+
+**Boundary:** UI source authoring only was transferred in this slice. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
