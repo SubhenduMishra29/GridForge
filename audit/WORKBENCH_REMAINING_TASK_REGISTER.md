@@ -1751,3 +1751,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [x] Restore the `_branch_clear_conductor_system = QCheckBox(...)` constructor block and place accessibility/focus calls after construction on `main` and the engineering-workbench continuation branch.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Protection engineering panels accessibility syntax correction — 2026-12-26
+- [x] Repair five malformed `_accessible(...)` calls in `ui/protection/protection_engineering_panels.py` by separating accessible names from descriptions.
+- [x] Add the missing local `_accessible` helper to set accessible name, description and focus policy for Protection panel widgets.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
