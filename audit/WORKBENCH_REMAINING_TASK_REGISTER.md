@@ -2318,3 +2318,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Confirm `ControlSurfaceHost` creates one canonical `ReportsWorkspaceView` and binds it to `StudyToolRuntime`; the composition root separately binds `StudyCaseController`, Study Case selection and the shared Study Cases panel.
 - [ ] Continue SLD region replacement/ownership audit, then perform authorized startup and rendered workspace acceptance; this audit does not establish visual parity or runtime correctness.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. No code edit was justified in Protection/Study composition.
+
+
+## 2026-12-27 — SLD editor region composition and ownership audit
+- [x] Confirm the host creates one canonical `SLDEditor`; its ToolShelf is created once by `ControlSurfaceHost`, and its canvas is the supplied canonical SLD surface.
+- [x] Confirm the composition root injects one tabbed Explorer (Project/Equipment/Elements/Layers), Properties Inspector and Messages projection into the SLD Explorer/Sidebar/Diagnostics regions.
+- [x] Confirm `EditorRegionFrame.set_widget()` detaches the previous layout item before mounting the replacement widget; no duplicate region layout or parallel panel instance was identified in this path.
+- [x] Confirm SLD Status is an editor-owned dynamic projection refreshed from canvas snap/grid/terminal/selection state, not an unpopulated placeholder; the SLD workspace region IDs/preferences match the realized editor region map and splitter IDs.
+- [ ] Continue SLD functional-journey and SH-11 reference-to-rendered-screen discrepancy work; source composition review does not establish visual parity or interactive acceptance.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. No SLD composition code edit was justified in this pass.
