@@ -264,8 +264,12 @@ class PhaseDomainConductorPanel(QWidget):
         self._project_scope = active_project_activation_scope(application)
         self.refresh()
 
+    def _project_scope_is_current(self) -> bool:
+        """Return whether this panel still belongs to its originating project activation."""
+        return is_project_activation_current(self._application, self._project_scope)
+
     def _require_current_project_scope(self) -> None:
-        if not is_project_activation_current(self._application, self._project_scope):
+        if not self._project_scope_is_current():
             raise RuntimeError("Phase-domain edit blocked: originating project activation is no longer active. Rebind the editor to the current project.")
 
     def clear(self) -> None:
