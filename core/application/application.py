@@ -30,6 +30,8 @@ from core.network.phase_domain_conductor_network import PhaseDomainConductorNetw
 
 from .command import Command
 from .configuration_review import ConfigurationReviewRecord
+from .instrumentation import ProjectInstrumentationCollection
+from .services.project_instrumentation_service import ProjectInstrumentationService
 from .creation import CreationCommitIntent, CreationCommandPreparer, CreationContractRegistry
 from .engineering_configuration import EngineeringUpdatePreparer
 from .command_manager import CommandManager
@@ -163,7 +165,8 @@ class Application:
                  control_signal_mapping: ControlSignalMapping | None = None,
                  protection_execution_audit_store: ProtectionExecutionAuditStore | None = None,
                  instrumentation_wiring_service: InstrumentationWiringService | None = None,
-                 temperature_instrument_service: TemperatureInstrumentService | None = None) -> None:
+                 temperature_instrument_service: TemperatureInstrumentService | None = None,
+                 project_instrumentation_service: ProjectInstrumentationService | None = None) -> None:
         if not isinstance(command_manager, CommandManager): raise TypeError("Application command_manager must be a CommandManager.")
         if read_service is not None and not isinstance(read_service, ReadService): raise TypeError("Application read_service must implement ReadService.")
         if control_signal_mapping is not None and not isinstance(control_signal_mapping, ControlSignalMapping): raise TypeError("Application control_signal_mapping must be a ControlSignalMapping or None.")
@@ -177,6 +180,10 @@ class Application:
             raise TypeError("instrumentation_wiring_service must be an InstrumentationWiringService or None.")
         if temperature_instrument_service is not None and not isinstance(temperature_instrument_service, TemperatureInstrumentService):
             raise TypeError("temperature_instrument_service must be a TemperatureInstrumentService or None.")
+        if project_instrumentation_service is not None and not isinstance(
+            project_instrumentation_service, ProjectInstrumentationService
+        ):
+            raise TypeError("project_instrumentation_service must be a ProjectInstrumentationService or None.")
         if protection_execution_audit_store is not None and not isinstance(protection_execution_audit_store, ProtectionExecutionAuditStore):
             raise TypeError("protection_execution_audit_store must be a ProtectionExecutionAuditStore or None.")
         self._protection_execution_audit_store = protection_execution_audit_store
@@ -199,6 +206,8 @@ class Application:
             self._validate_control_signal_mapping(control_signal_mapping, control_service.configuration)
         self._instrumentation_wiring_service = instrumentation_wiring_service
         self._temperature_instrument_service = temperature_instrument_service
+        self._project_instrumentation_service = project_instrumentation_service
+        self._project_instrumentation = ProjectInstrumentationCollection("unbound")
         self._measurement_channel_service = measurement_channel_service
         self._measurement_channel_read_service = (
             MeasurementChannelReadService(
@@ -2001,6 +2010,19 @@ class Application:
     def measurement_channel_service(self) -> MeasurementChannelService:
         if self._measurement_channel_service is None: raise RuntimeError("Application measurement channel service is not configured.")
         return self._measurement_channel_service
+
+    @property
+    def project_instrumentation(self) -> ProjectInstrumentationCollection:
+        """Current immutable project-scoped physical measurement source inventory."""
+        if self._project_instrumentation_service is not None:
+            return self._project_instrumentation_service.collection
+        return self._project_instrumentation
+
+    @property
+    def project_instrumentation_service(self) -> ProjectInstrumentationService:
+        if self._project_instrumentation_service is None:
+            raise RuntimeError("Application project instrumentation service is not configured.")
+        return self._project_instrumentation_service
 
     def evaluate_protection_cycle(
         self,
