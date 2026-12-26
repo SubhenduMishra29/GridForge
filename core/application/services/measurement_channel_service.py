@@ -1984,6 +1984,24 @@ class MeasurementChannelService:
 
     @staticmethod
     def _serialize_channel(channel: MeasurementChannel) -> dict[str, Any]:
+        physical_reference = getattr(channel, "source_reference", None)
+        if isinstance(physical_reference, MeasurementSourceReference):
+            return {
+                "channel_id": channel.id,
+                "signal_type": channel.signal_type.value,
+                "name": channel.name,
+                "source": channel.source_id,
+                "source_reference": physical_reference.to_mapping(),
+                "source_installation_id": channel.source_installation_id,
+                "phase": channel.phase.value,
+                "unit": channel.unit,
+                "nominal_value": channel.nominal_value,
+                "scale": channel.scale,
+                "polarity": channel.polarity,
+                "timestamp_domain": channel.timestamp_domain,
+                "stale_after": channel.stale_after,
+                "producer_id": getattr(channel, "producer_id", None),
+            }
         source_reference = channel.source_terminal
         if not isinstance(source_reference, EndpointReference):
             raise ValueError(f"MeasurementChannel '{channel.id}' has no canonical source EndpointReference.")
