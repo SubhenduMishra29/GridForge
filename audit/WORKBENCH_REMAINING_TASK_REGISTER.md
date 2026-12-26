@@ -2170,3 +2170,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Selectively integrate and reconcile verified DWG publication artifact metadata, recovery journal and idempotent commit/compensation callbacks from Panda PR #2077.
 - [ ] Reconcile duplicate #2076 domain/API implementation without introducing a second Drawing Register authority.
 - **Verification:** source fetch-back only. Tests in contribution branches were not executed; no imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — CAD-03D verified DWG publication / Drawing Register acceptance
+- [x] Integrate `ApplicationDrawingRegisterAdapter` on the canonical `core.cad.drawing_register` contract; verify project identity, activation generation, source revision, source kind/document identity and title-block project provenance before acceptance.
+- [x] Require a final regular, non-symlink, non-empty DWG; calculate and compare exact artifact size and SHA-256 evidence before creating a record.
+- [x] Commit all records in one reversible `SetDrawingRegisterCommand` through `Application.execute`; make replay idempotent and compensation remove only exact matching records.
+- [x] Carry export ID, immutable drawing metadata and artifact integrity through DWG service, staged workflow and recovery journal reconstruction.
+- [ ] Add/port regression tests later when test execution and test-scope changes are authorized; contributor tests remain unexecuted and are not claimed as accepted.
+- [ ] Implement canonical Drawing Register read projection, semantic event and workspace surface.
+- [ ] Implement separately governed drawing approval/issue workflow; DWG export must not grant Approved or As Built status.
+- [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
+- [ ] Reconcile PR #2076 duplicate Application-layer implementation and PR #2077 remaining unique changes; do not merge either branch wholesale.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
