@@ -513,7 +513,8 @@ class MeasurementChannel:
         self.timestamp = self._validate_timestamp(
             timestamp
         )
-        self.timestamp_domain = self._validate_timestamp_domain(timestamp_domain)
+        self.configured_timestamp_domain = self._validate_timestamp_domain(timestamp_domain)
+        self.timestamp_domain = self.configured_timestamp_domain
 
         self.sample_sequence = (
             self._validate_sample_sequence(
@@ -537,6 +538,7 @@ class MeasurementChannel:
         "id", "signal_type", "source", "source_terminal", "secondary_terminal",
         "source_reference", "source_installation_id", "source_minimum", "source_maximum",
         "phase", "unit", "nominal_value", "scale", "polarity", "stale_after", "producer_id",
+        "configured_timestamp_domain",
     })
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -983,6 +985,14 @@ class MeasurementChannel:
         validated_value = self.validate_source_value(value)
         validated_timestamp = self._validate_timestamp(timestamp) if timestamp is not None else None
         validated_domain = self._validate_timestamp_domain(timestamp_domain) if timestamp is not None else None
+        if (
+            timestamp is not None
+            and self.configured_timestamp_domain is not None
+            and validated_domain != self.configured_timestamp_domain
+        ):
+            raise ValueError(
+                "Measurement sample timestamp_domain must match the channel's configured trusted clock domain."
+            )
         if authority is not None and (
             timestamp is None or validated_domain is None or sample_sequence is None or producer_clock_epoch is None
         ):
@@ -1285,6 +1295,7 @@ class MeasurementChannel:
             "timestamp": self.timestamp,
             "sample_sequence": self.sample_sequence,
             "acquisition_frame_id": self.acquisition_frame_id,
+            "configured_timestamp_domain": self.configured_timestamp_domain,
             "stale_after": self.stale_after,
             "source": self.source_id,
             "source_terminal": self.source_terminal_id,
