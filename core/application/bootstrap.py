@@ -258,7 +258,6 @@ def create_application(
         source_verifier=measurement_source_verifier,
         solver_result_verifier=measurement_solver_result_verifier,
         producer_epoch_transition_verifier=producer_epoch_transition_verifier,
-        protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
         clock=measurement_clock,
         clock_domain=measurement_clock_domain,
         max_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
