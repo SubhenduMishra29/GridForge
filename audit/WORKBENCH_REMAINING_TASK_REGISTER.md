@@ -2121,3 +2121,17 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
 - [ ] Complete issue/approval lifecycle, multi-page drawing authoring and CAD-to-Panel Design integration.
 - **Disposition:** Source implemented on a contributor branch reconciled through canonical base `31289b1fa1d220ed9aaa88ee123740b65cf1ec8b`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-26 — CAD-03D DWG export acceptance and compensation
+
+- [x] Carry stable `DrawingPlan.export_id` through `ExportResult`, staged workflow results and v2 recovery-journal result metadata; recovery reconstructs the same identity and rejects journal/result identity mismatch.
+- [x] Support distinct `DrawingDocumentMetadata` for SLD and Control in a combined export.
+- [x] Add `ApplicationDrawingRegisterAdapter`: validates final non-empty regular DWG artifact, project/source/revision/document provenance and active activation generation.
+- [x] Commit all accepted drawings in one reversible Drawing Register Application command after final-file publication; never write project persistence directly.
+- [x] Make commit and compensation callbacks idempotent for explicit `recover_journal()` replay; compensation removes only exact matching records and refuses modified records.
+- [x] Prevent DWG export from assigning `Approved` or `As Built`; those states require a separately governed approval workflow.
+- [x] Add regression tests for commit/replay/compensation, combined SLD+Control, stale revision and approval-state rejection; tests not executed.
+- [ ] Add canonical Drawing Register read projection, semantic event and workspace surface.
+- [ ] Complete approval workflow, multi-page drawing authoring and CAD-to-Panel Design integration.
+- **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `7442131b64964011c6438e9125e7dc3ee4333993`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
