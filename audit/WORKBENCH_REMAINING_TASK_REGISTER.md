@@ -2009,3 +2009,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Reject cross-project/source/document/drawing comparisons and coordinate-system/unit mismatches; no geometric tolerance or connectivity inference.
 - [ ] Implement approved DWG/DXF import and parser provenance, persistent multi-page drawing authoring/revision lifecycle, Drawing Register Application authority and Panel Design integration.
 - **Boundary:** this is a detached plan-to-plan comparison primitive only. It is not a file importer, project persistence feature, CAD editor, merge engine or engineering-topology validator. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CAD-01/02 — DWG export recovery and drawing-plan revision comparison (2026-12-26)
+
+- [x] Selectively integrated Panda PR #2070 into the #2022 continuation branch. CAD-01 adds schema-v2 recovery journals, read-only inspection, explicit completion/rollback, file provenance, size/hash checks and explicit Drawing Register callbacks.
+- [x] CAD-02 adds deterministic comparison of detached DrawingPlan revisions by stable entity identity and rejects cross-project/source/document/drawing or coordinate-frame mismatches.
+- [x] Corrected terminal journal replay: COMPLETE and ROLLED_BACK journals are rejected before callbacks or filesystem changes.
+- [x] Enforced consistency between journal state, commit/compensation flags and per-drawing publication flags.
+- [x] Persisted successful Drawing Register compensation as RECOVERY_REQUIRED before artifact deletion; retry resumes rollback without replaying confirmed compensation.
+- [ ] Add/complete focused recovery-state regression coverage and run it only after the source-only restriction is lifted.
+- [ ] Complete DWG/DXF import, Application-owned Drawing Register persistence/commands, multi-page CAD lifecycle, panel design and production symbol/ODA acceptance.
+
+**Boundary:** #2063's lexical resolver was not ported: the current #2022 FBD expression implementation already calls FBDDocument.resolve_variable_reference and includes stronger bounded parsing, evaluation validation and dependency planning. #2063's older expression file would overwrite/regress that implementation. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
