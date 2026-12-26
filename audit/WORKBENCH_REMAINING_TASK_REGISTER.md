@@ -2148,3 +2148,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Reconcile `ui/phase_domain/phase_domain_conductor_panel.py`: continuation `refresh()` invoked missing `_project_scope_is_current()`, causing the reported AttributeError when the panel was bound/refreshed.
 - [x] Add the shared project-scope predicate using `is_project_activation_current()` and make mutation guard delegate to it, keeping read/refresh and write guards on one activation contract. Commit: `9184dc8f37b9d6003a26a6ac6b9d9c86d4173daa`.
 - **Verification:** source-only fetch-back; runtime acceptance deferred. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-27 mainline source reconciliation — instrumentation ownership
+- [x] Confirm CT transient editor initialization ordering is already corrected in the continuation; no duplicate patch required.
+- [x] Correct the missing phase-domain refresh scope predicate in the continuation (see `9184dc8f37b9d6003a26a6ac6b9d9c86d4173daa`).
+- [x] Compare mainline `core/application/instrumentation.py` against the continuation's `core/measurement/project_instrumentation.py` and `core/application/instrumentation.py` compatibility export. The immutable collection and target validator are the same Core measurement-domain contract; mainline's new Application-layer module duplicates that Core value object. Do not port it wholesale or move Core ownership into Application. Retain the continuation's Core aggregate and Application service boundary pending full consumer audit.
+- [ ] Reconcile remaining mainline-only changes in `core/application/application.py`, `bootstrap.py`, `read_service.py`, and validation services by behavior/contract rather than copying files wholesale.
