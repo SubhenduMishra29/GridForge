@@ -2108,6 +2108,20 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 **Boundary:** source integration and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
+### MeasurementChannel configured clock-domain integrity
+- [x] Preserve immutable configured_timestamp_domain independently of live sample timestamp_domain; reset clears only live sample state.
+- [x] Validate each published sample against the configured trusted clock domain and persist the configured domain in channel definitions.
+- [ ] Add first-sample-after-activation, reset/recommissioning, and save/close/reopen regression coverage after tests are authorized.
+
+
+### Mainline reconciliation — 2026-12-26
+- Integrated the mainline `SelectionProjectionCoordinator.__init__` syntax correction into this continuation; duplicate keyword-only marker removed.
+- Confirmed `terminal_point_id` endpoint projection metadata is already present.
+- Retained the continuation's Core measurement-domain instrumentation ownership; `core/application/instrumentation.py` remains a compatibility export to `core.measurement.project_instrumentation` rather than reverting to the older Application-owned implementation on main.
+- Retained the continuation's newer owner-aware `Application.shutdown` cleanup implementation; the older mainline nested `try/finally` correction is superseded by this implementation.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
 ## 2026-12-26 — CAD-03A/B/C Drawing Register contract, lifecycle and commands
 
 - [x] Immutable project-scoped `DrawingRegister` / `DrawingRegisterEntry` contract with strict schema-v1 serialization, unique identities and deterministic ordering.
@@ -2120,7 +2134,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add canonical Drawing Register read projection/event and workspace surface.
 - [ ] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
 - [ ] Complete issue/approval lifecycle, multi-page drawing authoring and CAD-to-Panel Design integration.
-- **Disposition:** Source implemented on a contributor branch reconciled through canonical base `31289b1fa1d220ed9aaa88ee123740b65cf1ec8b`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- **Disposition:** Source implemented on a contributor branch reconciled through canonical base `7179b6520d45e04e50b30cadcc57e4737aee5ef5`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
 ## 2026-12-26 — CAD-03D DWG export acceptance and compensation
@@ -2134,4 +2148,4 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add regression tests for commit/replay/compensation, combined SLD+Control, stale revision and approval-state rejection; tests not executed.
 - [ ] Add canonical Drawing Register read projection, semantic event and workspace surface.
 - [ ] Complete approval workflow, multi-page drawing authoring and CAD-to-Panel Design integration.
-- **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `7442131b64964011c6438e9125e7dc3ee4333993`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `7179b6520d45e04e50b30cadcc57e4737aee5ef5`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
