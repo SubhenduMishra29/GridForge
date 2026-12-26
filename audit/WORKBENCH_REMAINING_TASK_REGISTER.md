@@ -2022,3 +2022,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete DWG/DXF import, Application-owned Drawing Register persistence/commands, multi-page CAD lifecycle, panel design and production symbol/ODA acceptance.
 
 **Boundary:** #2063's lexical resolver was not ported: the current #2022 FBD expression implementation already calls FBDDocument.resolve_variable_reference and includes stronger bounded parsing, evaluation validation and dependency planning. #2063's older expression file would overwrite/regress that implementation. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-26 — CAD-03A Drawing Register value contract
+
+- [x] Add immutable project-scoped `DrawingRegister` and `DrawingRegisterEntry` contracts with strict schema-v1 serialization, project provenance, unique record IDs and unique drawing-number/revision identities.
+- [x] Provide deterministic entry ordering plus idempotent `with_entry` and exact-record `without_entry` operations for a later reversible Application command.
+- [ ] Integrate the register with the existing `ProjectLifecycleService` / `ProjectPersistenceService` save-load-activation and rollback contract.
+- [ ] Add canonical Application command/handler and undo/redo for export acceptance and compensation; adapt the DWG workflow callback to that command.
+- [ ] Add Drawing Register read projection/workspace and complete CAD issue/approval acceptance.
+- **Boundary:** SLDDocument remains presentation-only; the DWG plugin does not own project persistence; no second database or document manager is introduced. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
