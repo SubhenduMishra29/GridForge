@@ -2182,3 +2182,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
 - [ ] Reconcile PR #2076 duplicate Application-layer implementation and PR #2077 remaining unique changes; do not merge either branch wholesale.
 - **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-27 — SLD first-use PR #1528 selective reconciliation
+- [x] Port the missing DraftNetwork terminal-occupancy check into `validate_connection_candidate`; retain existing Core terminal occupancy validation and current import/architecture. Commit: `8cf66e89b9a009fbfc857d54aedd8bc80130512a`.
+- [x] Reject wholesale PR #1528 editor-host/SLD-editor replacement: its 104-commit head is 862 commits behind the current continuation and its `EngineeringEditorHost` changes remove newer transactional activation/rollback and style-token behavior already present in #2022.
+- [ ] Reconcile remaining genuinely unique SLD route editing, canvas selection and first-use composition improvements individually against current source; do not copy the 25-file PR as a unit.
+- **Verification:** source-only; tests and GUI journeys deferred.
