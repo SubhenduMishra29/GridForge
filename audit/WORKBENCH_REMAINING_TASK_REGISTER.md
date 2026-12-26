@@ -1771,3 +1771,8 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Corrected `core/application/bootstrap.py`: initialize `CTTransientModelManager` and `active_ct_transient_scope` before registering the `ct_transient_models` extension-handler factory.
 - Keep `CTTransientModelApplicationService` composition after those dependencies exist, so the factory cannot capture an unbound free variable during `create_application()`.
 - Source-only correction; no imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks. Runtime acceptance remains pending.
+
+
+### 2026-12-26 — Control toolbar Qt import
+- Fixed `ui/control/control_toolbar.py`: imported `Qt` from the centralized `ui.core.qt` abstraction because toolbar action/history buttons use `Qt.FocusPolicy.StrongFocus`.
+- Source-only correction. No imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks; runtime acceptance remains pending.
