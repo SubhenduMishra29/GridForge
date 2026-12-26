@@ -201,3 +201,8 @@ This is a source-snapshot comparison primitive, not a DWG/DXF file importer or
 a persistent multi-page drawing editor. It does not create or mutate Core or
 Application engineering state. A later import workflow must first define its
 approved parser, provenance, trust and reconciliation boundary.
+
+
+### Recovery state transition safeguards
+
+Recovery now rejects COMPLETE and ROLLED_BACK journals before invoking callbacks or touching files. It validates the journal state against the Drawing Register commit/compensation flags and per-drawing publication flags. A completed compensation is durably recorded as RECOVERY_REQUIRED before artifact deletion, allowing rollback to resume after interruption without replaying the compensation callback. A journal with completed compensation cannot be switched back to completion. These safeguards are source-reviewed only; tests and runtime checks remain pending under the source-only restriction.
