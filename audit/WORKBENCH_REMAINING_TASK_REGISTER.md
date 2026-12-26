@@ -2161,3 +2161,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve continuation's identity-aware CommandManager handoff/rollback. It tracks bootstrap/SLD bindings and restores/releases handlers and callbacks conditionally, retaining newer or third-party replacements. Mainline's simpler whole-registry restore/release is not a safe substitute for the continuation's external-manager ownership contract.
 - [x] Decision: no wholesale port of mainline `application.py` or `bootstrap.py`; keep the continuation's richer implementation. Mainline-only lifecycle refinements remain candidate-specific and require separate behavior evidence before porting.
 - **Verification:** source-level comparison only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-27 — CAD Drawing Register Application composition
+- [x] Wire `DrawingRegisterCommandHandlers` through `register_extension_handler_factory` so each candidate CommandManager receives a fresh lifecycle-bound handler.
+- [x] Expose `DrawingRegisterApplicationService` through `application.drawing_register_service`, executing mutations via `Application.execute`.
+- [x] Pass the lifecycle-owned `drawing_register` snapshot through the bootstrap saver into canonical project persistence.
+- [x] Keep `core.cad.drawing_register` as the canonical domain owner; the Application command/service layer coordinates mutations and the DWG plugin remains an exporter.
+- [ ] Selectively integrate and reconcile verified DWG publication artifact metadata, recovery journal and idempotent commit/compensation callbacks from Panda PR #2077.
+- [ ] Reconcile duplicate #2076 domain/API implementation without introducing a second Drawing Register authority.
+- **Verification:** source fetch-back only. Tests in contribution branches were not executed; no imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
