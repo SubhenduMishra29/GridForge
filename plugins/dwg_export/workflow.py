@@ -330,15 +330,19 @@ class DWGExportWorkflow:
                 for entry, final_path, staged_path in entries:
                     expected_size = entry["size"]
                     expected_digest = entry["sha256"]
+                    final_exists, staged_exists = final_path.exists(), staged_path.exists()
                     final_ok = DWGExportWorkflow._matches_file(final_path, expected_size, expected_digest)
                     staged_ok = DWGExportWorkflow._matches_file(staged_path, expected_size, expected_digest)
-                    if final_ok:
+                    if final_exists and not final_ok:
+                        status = "HASH_OR_TYPE_MISMATCH"
+                        issues.append(f"{entry['drawing_type']}: published output does not match journal size/hash.")
+                    elif staged_exists and not staged_ok:
+                        status = "HASH_OR_TYPE_MISMATCH"
+                        issues.append(f"{entry['drawing_type']}: staged output does not match journal size/hash.")
+                    elif final_ok:
                         status = "PUBLISHED_VERIFIED"
                     elif staged_ok:
                         status = "STAGED_VERIFIED"
-                    elif final_path.exists() or staged_path.exists():
-                        status = "HASH_OR_TYPE_MISMATCH"
-                        issues.append(f"{entry['drawing_type']}: existing output does not match journal size/hash.")
                     else:
                         status = "MISSING"
                         issues.append(f"{entry['drawing_type']}: neither staged nor published file exists.")
@@ -384,27 +388,30 @@ class DWGExportWorkflow:
         register_committed = bool(record.get("register_commit_committed"))
 
         if action == "complete":
+            if record.get("register_commit_required") and not register_committed and on_published is None:
+                raise RuntimeError(
+                    "Drawing Register reconciliation is required. Supply the idempotent on_published callback."
+                )
+            # Preflight every artifact before moving any file.
             for entry, final_path, staged_path in entries:
                 size, digest = entry["size"], entry["sha256"]
                 if final_path.exists():
                     DWGExportWorkflow._require_matching_file(final_path, size, digest)
                 elif staged_path.exists():
                     DWGExportWorkflow._require_matching_file(staged_path, size, digest)
-                    os.replace(staged_path, final_path)
-                    DWGExportWorkflow._require_matching_file(final_path, size, digest)
                 else:
                     raise RuntimeError(
                         f"Cannot complete {entry['drawing_type']}: staged and final files are missing."
                     )
+            for entry, final_path, staged_path in entries:
+                if not final_path.exists():
+                    os.replace(staged_path, final_path)
+                    DWGExportWorkflow._require_matching_file(final_path, entry["size"], entry["sha256"])
                 entry["published"] = True
             record["state"] = "FILES_PUBLISHED"
             DWGExportWorkflow._write_journal(path, record)
 
             if record.get("register_commit_required") and not register_committed:
-                if on_published is None:
-                    raise RuntimeError(
-                        "Drawing Register reconciliation is required. Supply the idempotent on_published callback."
-                    )
                 record["register_commit_attempted"] = True
                 record["state"] = "REGISTER_COMMIT_PENDING"
                 DWGExportWorkflow._write_journal(path, record)
@@ -421,16 +428,21 @@ class DWGExportWorkflow:
                 record["state"] = "REGISTER_COMMITTED"
                 DWGExportWorkflow._write_journal(path, record)
 
+            DWGExportWorkflow._cleanup_verified_staging(staging, entries)
             record["state"] = "COMPLETE"
             DWGExportWorkflow._write_journal(path, record)
-            DWGExportWorkflow._cleanup_verified_staging(staging, entries)
             return results
 
+        # Preflight all artifacts before invoking compensation or deleting files.
+        for entry, final_path, staged_path in entries:
+            for candidate in (final_path, staged_path):
+                if candidate.exists():
+                    DWGExportWorkflow._require_matching_file(candidate, entry["size"], entry["sha256"])
+        if (register_attempted or register_committed) and on_publish_rollback is None:
+            raise RuntimeError(
+                "Drawing Register compensation is required before rollback; supply the idempotent callback."
+            )
         if register_attempted or register_committed:
-            if on_publish_rollback is None:
-                raise RuntimeError(
-                    "Drawing Register compensation is required before rollback; supply the idempotent callback."
-                )
             record["register_compensation_attempted"] = True
             DWGExportWorkflow._write_journal(path, record)
             try:
@@ -617,10 +629,12 @@ class DWGExportWorkflow:
     def _pending_journal_paths(journal_directory: Path) -> tuple[Path, ...]:
         if not journal_directory.exists():
             return ()
-        if not journal_directory.is_dir():
-            raise RuntimeError(f"DWG recovery journal path is not a directory: {journal_directory}")
+        if not journal_directory.is_dir() or journal_directory.is_symlink():
+            raise RuntimeError(f"DWG recovery journal path is not a safe directory: {journal_directory}")
         pending: list[Path] = []
         for path in sorted(journal_directory.glob("*.json")):
+            if path.is_symlink() or not path.is_file():
+                raise RuntimeError(f"Cannot safely inspect non-regular DWG recovery journal: {path}")
             try:
                 record = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeError, json.JSONDecodeError) as exc:
