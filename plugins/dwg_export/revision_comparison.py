@@ -24,8 +24,12 @@ class DrawingEntityRevisionChange:
     def __post_init__(self) -> None:
         if not isinstance(self.entity_id, str) or not self.entity_id.strip():
             raise ValueError("entity_id must be a non-empty string")
-        if self.change not in {"added", "removed", "modified"}:
+        if not isinstance(self.change, str) or self.change not in {"added", "removed", "modified"}:
             raise ValueError("change must be added, removed, or modified")
+        if self.before is not None and not isinstance(self.before, DrawingEntity):
+            raise TypeError("before must be DrawingEntity or None")
+        if self.after is not None and not isinstance(self.after, DrawingEntity):
+            raise TypeError("after must be DrawingEntity or None")
         if self.change == "added" and (self.before is not None or self.after is None):
             raise ValueError("added changes require only an after entity")
         if self.change == "removed" and (self.before is None or self.after is not None):
@@ -37,7 +41,12 @@ class DrawingEntityRevisionChange:
         if self.change != "modified" and self.changed_fields:
             raise ValueError("only modified changes may declare changed_fields")
         object.__setattr__(self, "entity_id", self.entity_id.strip())
-        object.__setattr__(self, "changed_fields", tuple(self.changed_fields))
+        changed_fields = tuple(self.changed_fields)
+        if any(not isinstance(name, str) or not name for name in changed_fields):
+            raise ValueError("changed_fields must contain non-empty field names")
+        if len(set(changed_fields)) != len(changed_fields):
+            raise ValueError("changed_fields must not contain duplicates")
+        object.__setattr__(self, "changed_fields", changed_fields)
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +78,34 @@ class DrawingPlanRevisionDiff:
     removed_entities: tuple[DrawingEntityRevisionChange, ...]
     modified_entities: tuple[DrawingEntityRevisionChange, ...]
     field_changes: tuple[DrawingPlanFieldChange, ...]
+
+    def __post_init__(self) -> None:
+        for name in ("project_id", "before_revision", "after_revision"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+            object.__setattr__(self, name, value.strip())
+        for name in ("source_kind", "source_id", "source_document_id"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{name} must be a non-empty string when supplied")
+            if value is not None:
+                object.__setattr__(self, name, value.strip())
+        drawing_types = tuple(self.drawing_types)
+        if not drawing_types or any(not isinstance(item, str) or not item.strip() for item in drawing_types):
+            raise ValueError("drawing_types must contain non-empty names")
+        object.__setattr__(self, "drawing_types", tuple(item.strip() for item in drawing_types))
+        for name in ("added_entities", "removed_entities", "modified_entities"):
+            items = tuple(getattr(self, name))
+            if any(not isinstance(item, DrawingEntityRevisionChange) for item in items):
+                raise TypeError(f"{name} must contain DrawingEntityRevisionChange values")
+            if tuple(item.entity_id for item in items) != tuple(sorted(item.entity_id for item in items)):
+                raise ValueError(f"{name} must be sorted by entity_id")
+            object.__setattr__(self, name, items)
+        field_changes = tuple(self.field_changes)
+        if any(not isinstance(item, DrawingPlanFieldChange) for item in field_changes):
+            raise TypeError("field_changes must contain DrawingPlanFieldChange values")
+        object.__setattr__(self, "field_changes", field_changes)
 
     @property
     def has_changes(self) -> bool:
