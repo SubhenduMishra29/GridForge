@@ -2648,3 +2648,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Architecture:** `core.model.conductor.BranchConductorSystem` remains the sole physical conductor authority. UI edits are staged; Application prepares typed values; Core constructors remain authoritative for identity, matrix and physical validation. Missing shunt/thermal data is not inferred.
 - **Remaining:** paired endpoint replacement, canonical endpoint read projection, Line/Cable study applicability and Study Cases display, palette-time authoring/catalogue, persistence round-trip and engineer acceptance remain open.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, persistence, undo/redo or solver checks.
+
+
+## GF-MASTER-0164 — Line/Cable study-data applicability — SOURCE INTEGRATED, VERIFICATION DEFERRED
+- **Finding:** engineers lacked an equipment-local view of Line/Cable data applicability across scalar sequence studies, physical phase-domain studies and conductor thermal analysis.
+- **Correction:** added equipment-local diagnostics and deterministic network aggregation; exposed the report through NetworkReadService, Application and StudyCaseController; added a Study Cases explorer summary/list for Power Flow and Short-Circuit fault selections.
+- **Safety boundary:** scalar R/X remains separate from the physical multi-conductor matrix; LL does not require zero sequence; LG/LLG require explicit zero-sequence R/X; no neutral/PE/screen/earth-return path is inferred; thermal runs still require explicit environment/current-history/duration inputs. The report is Line/Cable equipment-data coverage only and always leaves whole-study readiness `NOT_ASSESSED`; StudyPreparationService remains authoritative.
+- **Remaining:** mutation/event refresh coverage, endpoint replacement reconciliation, numerical reference validation, source regressions and GUI/engineer acceptance remain open.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
