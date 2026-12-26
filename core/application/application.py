@@ -30,7 +30,7 @@ from core.network.phase_domain_conductor_network import PhaseDomainConductorNetw
 
 from .command import Command
 from .configuration_review import ConfigurationReviewRecord
-from .instrumentation import ProjectInstrumentationCollection
+from core.measurement.project_instrumentation import ProjectInstrumentationCollection
 from .services.project_instrumentation_service import ProjectInstrumentationService
 from .creation import CreationCommitIntent, CreationCommandPreparer, CreationContractRegistry
 from .engineering_configuration import EngineeringUpdatePreparer
