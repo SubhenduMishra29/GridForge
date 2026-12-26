@@ -61,7 +61,7 @@ class ControlWorkspace(QWidget):
 
     workspace_id = "control"
 
-    def __init__(self, *, application: Any, controller: Any = None, selection_manager: SelectionManager | None = None, parent: QWidget | None = None) -> None:
+    def __init__(self, *, application: Any, controller: Any = None, selection_manager: SelectionManager | None = None, parent: QWidget | None = None, auto_bind_selection: bool = True) -> None:
         super().__init__(parent)
         if application is None:
             raise ValueError("application is required.")
@@ -71,6 +71,9 @@ class ControlWorkspace(QWidget):
         if selection_manager is None:
             raise ValueError("ControlWorkspace requires the canonical SelectionManager.")
         self._selection_manager = selection_manager
+        if not isinstance(auto_bind_selection, bool):
+            raise TypeError("auto_bind_selection must be bool.")
+        self._selection_bound = False
         self._canvas = ControlCanvas()
         self._inspector = ControlInspector(application=application)
         self._explorer = ControlExplorer(parent=self)
@@ -107,8 +110,9 @@ class ControlWorkspace(QWidget):
         # registry metadata and activation, not a second tool-presentation widget.
 
         self.refresh()
-        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
         self._explorer.selection_requested.connect(self._on_explorer_selection_requested)
+        if auto_bind_selection:
+            self.bind_selection_manager()
 
     @property
     def update_coordinator(self) -> ControlUpdateCoordinator:
@@ -164,6 +168,15 @@ class ControlWorkspace(QWidget):
 
     def refresh(self) -> None:
         self._coordinator.refresh_current()
+
+    def bind_selection_manager(self) -> None:
+        """Acquire canonical selection observation once after composition ownership is established."""
+        if self._disposed:
+            raise RuntimeError("A disposed ControlWorkspace cannot bind selection.")
+        if self._selection_bound:
+            return
+        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._selection_bound = True
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned SLD cross-canvas navigation service."""
@@ -285,10 +298,12 @@ class ControlWorkspace(QWidget):
             return
         self._disposed = True
         self.bind_instrumentation_navigator(None)
-        try:
-            self._selection_manager.selection_changed.disconnect(self._on_canonical_selection)
-        except (RuntimeError, TypeError):
-            pass
+        if self._selection_bound:
+            try:
+                self._selection_manager.selection_changed.disconnect(self._on_canonical_selection)
+            except (RuntimeError, TypeError):
+                pass
+            self._selection_bound = False
         self._interaction.clear_project_state()
         self._coordinator.dispose()
 
