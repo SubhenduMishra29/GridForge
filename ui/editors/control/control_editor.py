@@ -25,7 +25,7 @@ class ControlEditor(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        header = EditorRegionFrame("Control Header", parent=self); header.set_widget(QLabel("Control Editor", header))
+        header = EditorRegionFrame("Control Editor", parent=self)
         canvas = EditorRegionFrame("Canvas", parent=self); canvas.set_widget(surface)
         shelf = EditorRegionFrame("Tool Shelf", parent=self)
         shelf_widget = tool_shelf or ToolShelf(definitions=contextual_tool_definitions(("select", "move", "wire", "contact", "coil", "relay", "timer", "interlock"), editor_type="control"), editor_type="control", parent=self)
@@ -63,9 +63,6 @@ class ControlEditor(QWidget):
         body.addWidget(left); body.addWidget(center); body.addWidget(sidebar)
         body.setStretchFactor(0, 0); body.setStretchFactor(1, 1); body.setStretchFactor(2, 0)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0); root.addWidget(header); root.addWidget(body, 1)
-
         bottom = QSplitter(Qt.Orientation.Vertical, self)
         diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
         diagnostics_region.set_widget(diagnostics or QLabel("Diagnostics", self))
@@ -75,7 +72,17 @@ class ControlEditor(QWidget):
         status_region.set_widget(status or QLabel("Status", self))
         bottom.addWidget(status_region)
         bottom.setStretchFactor(0, 1); bottom.setStretchFactor(1, 0)
-        root.addWidget(bottom, 0)
+
+        workspace_splitter = QSplitter(Qt.Orientation.Vertical, self)
+        workspace_splitter.setObjectName("ControlWorkspaceVerticalSplitter")
+        workspace_splitter.addWidget(body)
+        workspace_splitter.addWidget(bottom)
+        workspace_splitter.setStretchFactor(0, 4)
+        workspace_splitter.setStretchFactor(1, 1)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.addWidget(header)
+        root.addWidget(workspace_splitter, 1)
 
         self.setObjectName("ControlEditor")
         self._region_widgets = {
@@ -89,7 +96,7 @@ class ControlEditor(QWidget):
         self._tool_shelf = resolved_tool_shelf
         self._tool_settings = tool_settings_widget
         self._editor_context = None
-        self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
+        self._region_splitters = {"workspace": workspace_splitter, "body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
         for splitter in self._region_splitters.values():
             splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
 
