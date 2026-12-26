@@ -2078,3 +2078,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Retain and port #1554 regression test additions only after tests are authorized; runtime engineering smoke remains deferred.
 
 **Boundary:** source corrections/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Dynamics foundation — PR #1694 reconciliation
+- [x] Verified all eight PR #1694 production files are byte-identical to current #2022 source; no duplicate port required.
+- [x] Closed PR #1694 as already integrated in production source; regression tests remain deferred.
+- [ ] Implement production heterogeneous network coupling and terminal current injection using the existing versioned DynamicComponent contract.
+- [ ] Adapt useful PR #1628 generator/load model and network-stage work to the canonical versioned contract; do not replace it with the alternate unversioned contract.
+- [ ] Complete accepted/rejected-step, study archive, regression and engineer-journey acceptance after authorization.
+
+**Boundary:** source comparison only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
