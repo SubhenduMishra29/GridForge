@@ -1020,6 +1020,16 @@ class ControlInspector(QWidget):
         self._instrumentation_navigator = navigator
         self._update_locate_wiring_state()
 
+    def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
+        """Bind the host-composed Control-to-SLD navigation service."""
+        if navigator is not None and not callable(
+            getattr(navigator, "locate_control_component", None)
+        ):
+            raise TypeError("navigator must expose locate_control_component().")
+        self._instrumentation_navigator = navigator
+        self._update_locate_wiring_state()
+        self.refresh_wiring_provenance(self._selected_id)
+
     def _update_locate_wiring_state(self) -> None:
         enabled = self._instrumentation_navigator is not None and self._selected_id is not None
         self._locate_wiring_button.setEnabled(enabled)
@@ -1048,6 +1058,23 @@ class ControlInspector(QWidget):
             endpoint_ids=(component_id,),
         ):
             self._wiring_provenance.addItem(line)
+        try:
+            resolutions = tuple(self._application.resolve_instrumentation_signal_endpoints())
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            self._wiring_provenance.addItem(
+                f"Endpoint reconciliation unavailable: {type(exc).__name__}: {exc}"
+            )
+            return
+        for item in resolutions:
+            if item.endpoint_kind != "CONTROL_INPUT" or item.endpoint_id != component_id:
+                continue
+            status = str(item.status).upper()
+            diagnostics = "; ".join(item.diagnostics)
+            self._wiring_provenance.addItem(
+                f"{status} | signal {item.signal_id} | binding {item.binding_id} | "
+                f"input {item.port}"
+                + (f" | {diagnostics}" if diagnostics else "")
+            )
 
     def _refresh_signal_mapping_lists(self, read_model: Any, component: Any | None) -> None:
         selected_action = self._signal_actions.currentItem()
