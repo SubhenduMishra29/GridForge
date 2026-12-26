@@ -1745,3 +1745,9 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [x] Repair the split `_diagnostic_cycle_is_current` declaration in `ui/control/control_workspace.py` on `main` so the parameter list follows the function name on the definition line.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Library workspace checkbox initialization syntax correction — 2026-12-26
+- [x] Restore the `_branch_clear_conductor_system = QCheckBox(...)` constructor block and place accessibility/focus calls after construction on `main` and the engineering-workbench continuation branch.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
