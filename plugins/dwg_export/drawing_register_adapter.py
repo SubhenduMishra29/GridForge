@@ -6,6 +6,7 @@ reversible Application command. It never writes project persistence or Core.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -185,8 +186,21 @@ class ApplicationDrawingRegisterAdapter:
             destination = Path(result.destination)
             if destination.suffix.lower() != ".dwg" or destination.is_symlink() or not destination.is_file():
                 raise RuntimeError("Only an existing, regular, non-symlink .dwg artifact can be registered.")
-            if destination.stat().st_size <= 0:
+            before = destination.stat()
+            if before.st_size <= 0:
                 raise RuntimeError("Empty DWG artifacts cannot be registered.")
+            digest = hashlib.sha256()
+            with destination.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            after = destination.stat()
+            if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                raise RuntimeError("Published DWG changed while its integrity digest was captured.")
+            artifact_sha256 = digest.hexdigest()
+            if result.artifact_size is not None and result.artifact_size != after.st_size:
+                raise RuntimeError("Published DWG size does not match staged export evidence.")
+            if result.artifact_sha256 is not None and result.artifact_sha256 != artifact_sha256:
+                raise RuntimeError("Published DWG digest does not match staged export evidence.")
             entries.append(DrawingRegisterEntry(
                 record_id=f"{result.export_id}:{drawing_type}",
                 project_id=result.project_id,
@@ -204,6 +218,8 @@ class ApplicationDrawingRegisterAdapter:
                 format="dwg",
                 entity_count=result.entity_count,
                 backend_id=result.backend_id,
+                artifact_size=after.st_size,
+                artifact_sha256=artifact_sha256,
                 source_kind=result.source_kind,
                 source_id=result.source_id,
                 source_document_id=result.source_document_id,
