@@ -2022,3 +2022,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete DWG/DXF import, Application-owned Drawing Register persistence/commands, multi-page CAD lifecycle, panel design and production symbol/ODA acceptance.
 
 **Boundary:** #2063's lexical resolver was not ported: the current #2022 FBD expression implementation already calls FBDDocument.resolve_variable_reference and includes stronger bounded parsing, evaluation validation and dependency planning. #2063's older expression file would overwrite/regress that implementation. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Issue #1203 — CT physical secondary circuit Properties editor (selective #2065 transfer)
+- [x] Add a dedicated Application-backed CT S1/S2 physical secondary circuit editor to the existing Properties Inspector.
+- [x] Author ordered active CableCore/PanelWire routes, declared circuit state, exact shorting-link accessory/terminal points, and optional four-point test-disconnect arrangement using the existing Core model and Application inventory APIs.
+- [x] Bind/unbind the panel's Application event subscription with Properties runtime lifecycle; hide it for non-CT selections and creation drafts.
+- [x] Preserve shorting-link and test-disconnect terminal-point choices scoped to their selected accessories; explicitly refresh dependent choices when starting a new circuit.
+- [ ] Complete CT schedule/export integration, save/close/reopen and engineer-journey acceptance.
+
+**Boundary:** selective source transfer from PR #2065 only; no duplicate Core model, persistence path or service was added. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
