@@ -24862,3 +24862,5 @@ Date: 2026-12-26
 - Removed the ShellPlugin header QComboBox, its duplicate action dispatch method, and its duplicate EngineeringContextStore synchronization. MainWindow navigation remains the sole workspace-navigation authority; the header retains project and engineering-context information.
 - SH-11 reference archive remains a design/acceptance source, not an in-app image gallery. The 57 reference screens have not been rendered as GridForge UI; per-screen implementation and rendered acceptance remain open.
 - Source-only correction; no imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks.
+
+2026-12-27 | UI workspace construction | Fixed MapWorkspaceView constructor referencing undefined style-token local; initialize resolve_style_tokens() before layout margins/spacing. Commit: 08da2cac1d6fd9bc9112f6978fff1f92e0b16288. Source fetch-back only; runtime/GUI acceptance pending.
