@@ -72,8 +72,9 @@ def _write_new_documents(documents: Mapping[str, str], destination: Path) -> tup
             target = targets[filename]
             os.link(temp_path, target)
             published.append(target)
-    except Exception:
-        for target in published:
+    except BaseException:
+        # Preserve all-or-none publication even when the operation is interrupted.
+        for target in reversed(published):
             try:
                 target.unlink()
             except OSError:
@@ -94,6 +95,11 @@ class InstrumentationWiringScheduleExportPanel(QGroupBox):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Instrumentation Wiring Schedule Export", parent)
         self.setObjectName("InstrumentationWiringScheduleExportPanel")
+        self.setAccessibleName("Instrumentation wiring schedule export")
+        self.setAccessibleDescription(
+            "Export canonical project wiring schedules as separate CSV files with a completeness report. "
+            "Existing files are never overwritten."
+        )
         self._application: Any | None = None
 
         layout = QVBoxLayout(self)
