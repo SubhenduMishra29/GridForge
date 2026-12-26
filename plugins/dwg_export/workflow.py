@@ -15,7 +15,7 @@ from time import time_ns
 from uuid import uuid4
 from dataclasses import dataclass, replace
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from .drawing_plan import DrawingDocumentMetadata, DrawingPlan, SymbolProfile
@@ -67,7 +67,7 @@ class DWGExportWorkflow:
         symbol_profile: str | SymbolProfile,
         output_directory: str | Path,
         file_stem: str,
-        document_metadata: DrawingDocumentMetadata | None = None,
+        document_metadata: DrawingDocumentMetadata | Mapping[str, DrawingDocumentMetadata] | None = None,
         on_published: PublicationCommit | None = None,
         on_publish_rollback: PublicationCompensation | None = None,
     ) -> tuple[ExportResult, ...]:
@@ -90,8 +90,16 @@ class DWGExportWorkflow:
         if collisions:
             raise FileExistsError("Refusing to overwrite existing DWG output: " + ", ".join(collisions))
 
-        if document_metadata is not None and not isinstance(document_metadata, DrawingDocumentMetadata):
-            raise TypeError("document_metadata must be DrawingDocumentMetadata")
+        if isinstance(document_metadata, Mapping):
+            metadata_by_type = dict(document_metadata)
+            if not metadata_by_type or any(kind not in ordered for kind in metadata_by_type):
+                raise ValueError("document_metadata mapping must contain only requested drawing types")
+            if set(metadata_by_type) != set(ordered):
+                raise ValueError("document_metadata mapping must provide metadata for every requested drawing type")
+            if any(not isinstance(value, DrawingDocumentMetadata) for value in metadata_by_type.values()):
+                raise TypeError("document_metadata mapping values must be DrawingDocumentMetadata")
+        elif document_metadata is not None and not isinstance(document_metadata, DrawingDocumentMetadata):
+            raise TypeError("document_metadata must be DrawingDocumentMetadata or a drawing-type mapping")
         if on_published is not None and not callable(on_published):
             raise TypeError("on_published must be callable when supplied")
         if on_publish_rollback is not None and not callable(on_publish_rollback):
@@ -106,8 +114,9 @@ class DWGExportWorkflow:
                 raise ValueError(f"{kind.upper()} export requires a separate {kind!r}-only DrawingPlan")
             if plan.symbol_profile is not profile:
                 raise ValueError(f"{kind.upper()} plan symbol profile does not match the export request")
-            if document_metadata is not None:
-                plan = replace(plan, schema_version=2, document_metadata=document_metadata)
+            metadata = metadata_by_type[kind] if isinstance(document_metadata, Mapping) else document_metadata
+            if metadata is not None:
+                plan = replace(plan, schema_version=2, document_metadata=metadata)
             plans[kind] = plan
 
         provenance = {(plan.project_id, plan.source_revision) for plan in plans.values()}
@@ -133,7 +142,9 @@ class DWGExportWorkflow:
                 result = self._export_plan(plans[kind], staged_path)
                 if not isinstance(result, ExportResult) or result.destination != staged_path:
                     raise TypeError("export_plan must return ExportResult for the exact staged destination")
-                staged_results[kind] = result
+                if result.export_id is not None and result.export_id != plan.export_id:
+                    raise RuntimeError("Export result identity does not match its DrawingPlan")
+                staged_results[kind] = replace(result, export_id=plan.export_id)
 
             journal_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             export_id = next(iter(export_ids))
@@ -171,6 +182,7 @@ class DWGExportWorkflow:
                             "source_kind": staged_results[kind].source_kind,
                             "source_id": staged_results[kind].source_id,
                             "source_document_id": staged_results[kind].source_document_id,
+                            "export_id": staged_results[kind].export_id,
                         },
                     }
                     for kind in ordered
@@ -388,7 +400,7 @@ class DWGExportWorkflow:
             raise RuntimeError(
                 f"Recovery journal is terminal ({state}); terminal journals cannot be replayed."
             )
-        results = DWGExportWorkflow._recovery_results(entries)
+        results = DWGExportWorkflow._recovery_results(entries, record.get("export_id"))
         register_attempted = record["register_commit_attempted"]
         register_committed = record["register_commit_committed"]
 
@@ -642,6 +654,7 @@ class DWGExportWorkflow:
     @staticmethod
     def _recovery_results(
         entries: list[tuple[dict[str, Any], Path, Path]],
+        journal_export_id: str | None = None,
     ) -> tuple[ExportResult, ...]:
         results: list[ExportResult] = []
         for entry, final_path, _ in entries:
@@ -656,6 +669,7 @@ class DWGExportWorkflow:
                 source_kind=metadata["source_kind"],
                 source_id=metadata["source_id"],
                 source_document_id=metadata["source_document_id"],
+                export_id=metadata.get("export_id", journal_export_id),
             ))
         return tuple(results)
 
