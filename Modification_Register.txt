@@ -24762,3 +24762,13 @@ Date: 2026-12-26
 - SLD Properties endpoint selectors refresh from the latest Application snapshot after creation/revision/removal. Control action identities are deduplicated in the authoring selector.
 - Source fetch-back only. Host-level navigator composition and end-to-end Control/Protection/SLD navigation acceptance remain pending; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
 ======================================================================
+
+
+GridForge V2 — SLD endpoint undo identity and terminal accessory schedule correction (selective #1554 transfer)
+Date: 2026-12-26
+- Updated SLD connection undo guards to compare stable topology signatures across Draft→Core equipment/Bus identity remapping while retaining exact SLD node, terminal-role, terminal-point, route, property and layer checks. Removed the obsolete endpoint matcher after the topology guard became authoritative.
+- Updated Core-to-SLD association validation to include explicit nullable terminal_point_id in endpoint identity comparison.
+- Added immutable TerminalAccessoryScheduleRow and build_terminal_accessory_schedule(), preserving declared accessory state, conductive-pair provenance, terminal-block/point lifecycle and explicit non-signal accessory classification. OPEN/UNKNOWN/REMOVED/inactive terminal conditions are not presented as conductive continuity.
+- Reviewed other #1554 source deltas: canonical DraftNetwork value normalization, expanded instrumentation event sections, PT/CVT shunt handler forwarding, CT/PT terminal aliases and terminal_point_id migration support were already present in the current #2022 source and were not duplicated. Current draft commit diagnostics are more detailed than the PR's proposal and were retained.
+- Regression tests and runtime smoke script remain in #1554 for later authorization; none were copied or executed under the source-only restriction.
+======================================================================
