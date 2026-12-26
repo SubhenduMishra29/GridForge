@@ -2231,3 +2231,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Later reconcile the 11 focused regression-test changes against the current source contracts and baseline; attribute reported full-suite failures against a verified baseline.
 - [ ] Preserve PR #1682 open until test-source reconciliation and authorized acceptance; do not merge or close it now.
 - **Verification:** source comparison and fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-27 — PR #1628 instrumentation/dynamics reconciliation (GF-MASTER-0167)
+- [x] Refresh live PR metadata and file inventory: open Draft; 111 commits, 78 files; fork source branch is 688 commits behind the continuation snapshot.
+- [x] Confirm physical measurement source model is byte-identical; project instrumentation service, MeasurementChannel service and persistence migration in #2022 are larger/newer than the contributor snapshots. Preserve the continuation implementation.
+- [x] Compare dynamics APIs: contributor `DynamicComponentInputs` / `DynamicTerminalInjection` contract is incompatible with the versioned #2022 `DynamicComponentIdentity`, `DynamicStageContext`, `DynamicTerminalOutput`, `DynamicComponentEvaluation`, `DynamicInitializationResult` and typed `DynamicTerminalIdentity` contract.
+- [x] Confirm contributor `component_assembly`, `network_coupling`, generator network-stage adapter and generator/load/motor plugin adapters are not present on continuation and must not be copied without API adaptation.
+- [x] Preserve current DAESolver/versioned component contract as the only dynamics composition authority.
+- [ ] Adapt generator controller/AVR/GGOV1, motor and load physical models to current DynamicComponent protocol and accepted/rejected-step semantics.
+- [ ] Design and implement network-stage algebraic coupling through the canonical DAE/solver interface, preserving project/activation/topology provenance and exact Core terminal identities.
+- [ ] Add physical source inventory UI/read projections/events and end-to-end instrumentation journeys in later tranches.
+- [ ] Preserve PR #1628 tests for later regression reconciliation; no tests or workflows copied.
+- **Verification:** source fetch/contract comparison only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
