@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from core.application.drawing_register import DrawingRegister, DrawingRegisterEntry
+from core.cad.drawing_register import DrawingRegister, DrawingRegisterEntry
 from core.application.commands.drawing_register_commands import SetDrawingRegisterCommand
 
 from .drawing_plan import DrawingDocumentMetadata
