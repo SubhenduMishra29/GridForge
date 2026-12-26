@@ -1,6 +1,6 @@
-"""Application-owned immutable instrumentation collection for one project.
+"""Core measurement-domain immutable physical instrumentation collection for one project.
 
-This value object is the project-scoped owner of physical source records and
+This Core aggregate owns project-scoped physical source records and
 their monitored-equipment installation associations. It is not a live sample
 registry, electrical Network collection, or MeasurementChannel authority.
 """
