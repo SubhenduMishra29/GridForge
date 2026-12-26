@@ -46,6 +46,7 @@ from .ct_secondary_circuit_panel import CTSecondaryCircuitPanel
 from .instrumentation_wiring_schedule_export_panel import InstrumentationWiringScheduleExportPanel
 from .ct_transient_model_editor import CTTransientModelEditor
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
+from .branch_conductor_configuration_editor import BranchConductorConfigurationEditor
 from .sampling_filter_profile_editor import SamplingFilterProfileEditor
 from .study_cases_panel import StudyCasesPanelWidget
 from ui.phase_domain.phase_domain_conductor_panel import PhaseDomainConductorPanel
@@ -529,6 +530,7 @@ class PropertiesPanelWidget(QWidget):
         self._instrumentation_schedule_export_panel = InstrumentationWiringScheduleExportPanel(self)
         self._ct_transient_model_editor = CTTransientModelEditor(self)
         self._voltage_transformer_secondary_circuit_panel = VoltageTransformerSecondaryCircuitPanel(self)
+        self._branch_conductor_configuration_editor = BranchConductorConfigurationEditor(self)
         self._sampling_filter_profile_editor = SamplingFilterProfileEditor(self)
         self._phase_domain_conductor_panel = PhaseDomainConductorPanel(self)
         self._application: Any | None = None
@@ -583,6 +585,7 @@ class PropertiesPanelWidget(QWidget):
         single_layout.addWidget(self._instrumentation_schedule_export_panel)
         single_layout.addWidget(self._ct_transient_model_editor)
         single_layout.addWidget(self._voltage_transformer_secondary_circuit_panel)
+        single_layout.addWidget(self._branch_conductor_configuration_editor)
         single_layout.addWidget(self._sampling_filter_profile_editor)
         single_layout.addWidget(self._phase_domain_conductor_panel)
         self._annotation_layout = QFormLayout()
@@ -767,6 +770,8 @@ class PropertiesPanelWidget(QWidget):
         self._sampling_filter_profile_editor.bind_application(application)
         self._phase_domain_conductor_panel.bind_application(application)
         self._voltage_transformer_secondary_circuit_panel.set_target(self.logical_panel.target)
+        self._branch_conductor_configuration_editor.bind_application(application)
+        self._branch_conductor_configuration_editor.set_target(self.logical_panel.target)
         self._creation_context = creation_context
         self._creation_controller = controller
         if controller is not None:
@@ -3444,6 +3449,7 @@ class PropertiesPanelWidget(QWidget):
         self._ct_secondary_circuit_panel.set_target(target)
         self._ct_transient_model_editor.set_target(target)
         self._voltage_transformer_secondary_circuit_panel.set_target(target)
+        self._branch_conductor_configuration_editor.set_target(target)
         self._clear_parameter_controls()
         if target is None:
             if self._validation_label is not None:
