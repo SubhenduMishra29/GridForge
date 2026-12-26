@@ -931,11 +931,6 @@ def create_application(
     application._temperature_measurement_channels_provider = temperature_measurement_channels_provider
     application._instrumentation_inventory_validator = validate_instrumentation_inventory
     application._instrumentation_receiver_validator = validate_instrumentation_receivers
-    application.ct_transient_model_service = CTTransientModelApplicationService(
-        ct_transient_model_manager,
-        execute=application.execute,
-        scope_provider=lambda: active_ct_transient_scope,
-    )
     measurement_channel_service.bind_execution_lock(application._execution_lock)
     application._measurement_solver_instance_authorizer = (
         application.multi_plugin_solver_orchestrator.authorizes_instance
