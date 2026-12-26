@@ -65,9 +65,10 @@ journal recovery. A new adapter may be created after reopening the same project.
 
 Export is not approval: this adapter permits only `Preliminary` and
 `For Review` statuses. `Approved` and `As Built` require a separate governed
-approval workflow and cannot be assigned by the DWG exporter. The Drawing
-Register stores the final artifact path and source/export provenance; it does
-not take ownership of CAD file bytes.
+approval workflow and cannot be assigned by the DWG exporter. The canonical contract lives in `core.cad.drawing_register`. The Drawing
+Register stores the final artifact path, exact non-zero artifact size and
+SHA-256 digest together with source/export provenance; it does not take
+ownership of CAD file bytes.
 
 ## Implemented foundation
 
