@@ -16,7 +16,7 @@ from threading import RLock
 from typing import Any, Callable
 
 from core.application.endpoint_resolver import resolve_terminal_reference
-from core.application.instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
+from core.measurement.project_instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
 from core.application.results import ApplicationResult
 from core.application.solver_provider import ElectricalExchangeFrame
 from core.application.transaction import Transaction
