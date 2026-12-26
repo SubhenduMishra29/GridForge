@@ -77,7 +77,7 @@ from .commands.instrumentation_wiring_commands import SET_CONTROL_SIGNAL_ENDPOIN
 from .results import ApplicationResult
 from .context import ApplicationContext
 from .project import ProjectContext
-from .instrumentation import ProjectInstrumentationCollection
+from core.measurement.project_instrumentation import ProjectInstrumentationCollection
 from .services.project_instrumentation_service import ProjectInstrumentationService
 from .project_lifecycle import ProjectLifecycleService
 from .protection_configuration_handlers import ProtectionConfigurationHandlers, MeasurementChannelCommandHandlers
