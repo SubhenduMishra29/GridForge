@@ -2149,3 +2149,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add canonical Drawing Register read projection, semantic event and workspace surface.
 - [ ] Complete approval workflow, multi-page drawing authoring and CAD-to-Panel Design integration.
 - **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `7179b6520d45e04e50b30cadcc57e4737aee5ef5`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### CAD-03D recovery journal metadata hardening
+- [x] Persist immutable per-drawing title-block metadata alongside export identity in the v2 recovery journal.
+- [x] Validate journal metadata field set, schema constraints and project identity before replay.
+- [x] Reconstruct `ExportResult.document_metadata` during recovery so a fresh Application adapter can replay exact commit/compensation without caller re-entry of metadata.
+- [x] Add a regression scenario for commit-success/callback-interruption/compensation-outage followed by explicit rollback recovery; tests not executed.
+- **Boundary:** static source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
