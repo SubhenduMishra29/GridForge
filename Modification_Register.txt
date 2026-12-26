@@ -24848,3 +24848,10 @@ Date: 2026-12-26
 
 
 [2026-12-27] SH-11 57-image reference-family correction — rematerialized and re-inspected the original `57-images.zip` archive (57 entries, 54 unique payloads; exact duplicate pairs 29/30, 35/36, 51/52). Corrected the matrix's stale/conflicting classifications: 35/36 are Protection coordination/TCC (not Control); 51/52 are short-circuit device-duty output (not transient Studies); 22 is a hybrid SLD/transient-stability view; 2 and 41 are electrical wiring/CAD; 18 is SLD; 39 is user/role administration; 40 is 3D cabinet/panel design; 20 is short-circuit fault-location; 42 is a standalone Protection coordination diagram; and 47 is Protection TCC. Replaced the top-level preliminary family assignment with a six-family, 54-unique-image inventory and corrected obsolete exclusion notes in `audit/SH11_REFERENCE_SCREEN_MATRIX.md`. This is a source/reference classification correction only; per-screen rendered comparison and GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+2026-12-27 — Qt focus traversal window-boundary guard
+- Guard dynamic tab-order sequences in phase-domain conductor, Control Inspector, Protection workspace, SLD Properties Inspector and Library workspace so QWidget.setTabOrder is called only when both controls belong to the same top-level window.
+- This prevents invalid cross-window focus-order assignments from generating QWidget::setTabOrder warnings while preserving valid intra-window sequence links; skipped cross-window links remain governed by each widget's native focus chain.
+- The duplicate QLayout attachment root cause in Library workspace is already corrected on this branch: the branch editor QFormLayout is parentless before insertion into its single owning QVBoxLayout. No duplicate layout patch was needed.
+- Source-only correction; no imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks.
