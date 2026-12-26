@@ -1799,3 +1799,10 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [ ] Trace the separate Qt tab-order and nested-layout/QFormLayout-parent warnings.
 - [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 Qt layout-warning reconciliation
+- [x] Trace `QWidget::setTabOrder` in `ui/control/control_workspace.py`: the local focus sequence included the unparented Inspector before composition mounted it in a separate EditorRegionFrame.
+- [x] Correct the workspace-local sequence by leaving Inspector focus ordering to the composed workbench and guarding local pairs against cross-window registration. Commit: `af540cd152b7e1eef04f1a2ac23036941a8d35b4`.
+- [ ] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` at its exact constructor/composition owner.
+- [ ] Trace and correct `QLayout::addChildLayout: layout QFormLayout ... already has a parent` at its exact owner; do not infer that it is the same defect as the preceding warning.
+- **Verification:** source-only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. Runtime warning clearance remains unverified.
