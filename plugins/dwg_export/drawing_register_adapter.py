@@ -34,7 +34,7 @@ class ApplicationDrawingRegisterAdapter:
         self,
         application: object,
         *,
-        document_metadata: DrawingDocumentMetadata | Mapping[str, DrawingDocumentMetadata],
+        document_metadata: DrawingDocumentMetadata | Mapping[str, DrawingDocumentMetadata] | None = None,
     ) -> None:
         if application is None or not callable(getattr(application, "execute", None)):
             raise TypeError("application must expose execute().")
@@ -46,8 +46,10 @@ class ApplicationDrawingRegisterAdapter:
         service = getattr(application, "drawing_register_service", None)
         if service is None or not isinstance(getattr(service, "register", None), DrawingRegister):
             raise TypeError("application must expose the canonical drawing_register_service.")
-        if isinstance(document_metadata, DrawingDocumentMetadata):
-            metadata: DrawingDocumentMetadata | Mapping[str, DrawingDocumentMetadata] = document_metadata
+        if document_metadata is None:
+            metadata: DrawingDocumentMetadata | Mapping[str, DrawingDocumentMetadata] | None = None
+        elif isinstance(document_metadata, DrawingDocumentMetadata):
+            metadata = document_metadata
         elif isinstance(document_metadata, Mapping):
             copied = dict(document_metadata)
             if not copied or any(key not in {"sld", "control"} for key in copied):
@@ -56,7 +58,7 @@ class ApplicationDrawingRegisterAdapter:
                 raise TypeError("each document_metadata mapping value must be DrawingDocumentMetadata.")
             metadata = copied
         else:
-            raise TypeError("document_metadata must be DrawingDocumentMetadata or a drawing-type mapping.")
+            raise TypeError("document_metadata must be DrawingDocumentMetadata, a drawing-type mapping, or None.")
 
         context = lifecycle.context
         if context is None:
@@ -147,13 +149,22 @@ class ApplicationDrawingRegisterAdapter:
             if drawing_type in seen:
                 raise ValueError("An export may contain only one artifact per drawing type.")
             seen.add(drawing_type)
-            metadata = (
+            configured_metadata = (
                 self._metadata.get(drawing_type)
                 if isinstance(self._metadata, Mapping)
                 else self._metadata
             )
+            embedded_metadata = result.document_metadata
+            if embedded_metadata is not None and not isinstance(embedded_metadata, DrawingDocumentMetadata):
+                raise TypeError("ExportResult.document_metadata must be DrawingDocumentMetadata or None.")
+            if (
+                embedded_metadata is not None and configured_metadata is not None
+                and embedded_metadata != configured_metadata
+            ):
+                raise RuntimeError("Recovery metadata differs from the immutable metadata captured by the export.")
+            metadata = embedded_metadata or configured_metadata
             if metadata is None:
-                raise ValueError(f"Missing DrawingDocumentMetadata for {drawing_type!r}.")
+                raise ValueError(f"Missing captured DrawingDocumentMetadata for {drawing_type!r}.")
             if metadata.project_id != result.project_id:
                 raise RuntimeError("Drawing title-block project identity does not match export provenance.")
             # Exporting a file is not an approval action. Approval and As-Built
