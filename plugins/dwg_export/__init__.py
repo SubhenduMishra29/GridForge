@@ -4,6 +4,10 @@ from .drawing_plan import (
     drawing_plan_to_dict, serialize_drawing_plan,
 )
 from .service import DWGExportService, ExportResult
+from .revision_comparison import (
+    DrawingEntityRevisionChange, DrawingPlanFieldChange,
+    DrawingPlanRevisionDiff, compare_drawing_plans,
+)
 from .workflow import DWGExportWorkflow, RecoveryFileInspection, RecoveryJournalInspection
 from .symbol_registry import SymbolDefinition, SymbolRegistry
 from .symbol_catalogue import (
@@ -27,6 +31,8 @@ from .plugin import DWGExportConfiguration, DWGExportPlugin, PLUGIN_DESCRIPTOR
 __all__ = [
     "DrawingEntity", "DrawingPlan", "SymbolProfile", "drawing_plan_to_dict",
     "serialize_drawing_plan", "DWGExportService", "ExportResult", "DWGExportWorkflow",
+    "DrawingEntityRevisionChange", "DrawingPlanFieldChange",
+    "DrawingPlanRevisionDiff", "compare_drawing_plans",
     "RecoveryFileInspection", "RecoveryJournalInspection",
     "DrawingPlanValidationError", "validate_drawing_plan", "SymbolDefinition",
     "SymbolRegistry", "SymbolReviewEvidence", "build_reviewed_symbol_registry",
