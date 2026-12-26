@@ -5,7 +5,7 @@ import pytest
 
 from core.application.bootstrap import create_application
 from core.application.errors import ExecutionError
-from core.application.drawing_register import DrawingRegister, DrawingRegisterEntry
+from core.cad.drawing_register import DrawingRegister, DrawingRegisterEntry
 from core.network import Network
 
 
