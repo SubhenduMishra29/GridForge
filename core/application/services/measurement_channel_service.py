@@ -857,7 +857,7 @@ class MeasurementChannelService:
                     raise PermissionError("Measurement producer clock epoch changed without a matching, authenticated recommissioning authorization and first-sample baseline.")
             if attestation.project_id != self._project_id or attestation.activation_generation != self._activation_generation:
                 raise PermissionError("Measurement attestation belongs to a different project activation.")
-            if attestation.timestamp_domain != self._clock_domain or channel.timestamp_domain != self._clock_domain:
+            if attestation.timestamp_domain != self._clock_domain or channel.configured_timestamp_domain != self._clock_domain:
                 raise PermissionError("Measurement source clock domain does not match the trusted Application clock domain.")
             try:
                 trusted_now = self._clock()
@@ -2056,7 +2056,7 @@ class MeasurementChannelService:
                 "nominal_value": channel.nominal_value,
                 "scale": channel.scale,
                 "polarity": channel.polarity,
-                "timestamp_domain": channel.timestamp_domain,
+                "timestamp_domain": channel.configured_timestamp_domain,
                 "stale_after": channel.stale_after,
                 "producer_id": getattr(channel, "producer_id", None),
             }
@@ -2078,7 +2078,7 @@ class MeasurementChannelService:
             "nominal_value": channel.nominal_value,
             "scale": channel.scale,
             "polarity": channel.polarity,
-            "timestamp_domain": channel.timestamp_domain,
+            "timestamp_domain": channel.configured_timestamp_domain,
             "stale_after": channel.stale_after,
             "producer_id": getattr(channel, "producer_id", None),
         }
