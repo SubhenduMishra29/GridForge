@@ -18,6 +18,7 @@ from .symbol_catalogue import (
 )
 from .source_snapshot import ApplicationDrawingSnapshot, DrawingPlanFactory
 from .application_adapter import ApplicationDrawingSnapshotAdapter
+from .drawing_register_adapter import ApplicationDrawingRegisterAdapter
 from .sld_projection_adapter import SLDProjectionDrawingSnapshotAdapter
 from .control_projection_adapter import ControlProjectionDrawingSnapshotAdapter
 from .control_entity_builder import ControlDrawingEntityBuilder, ControlDrawingLayout
@@ -40,7 +41,7 @@ __all__ = [
     "SymbolCatalogueEntry", "assemble_unreviewed_symbol_definitions",
     "SymbolCatalogueCoverage", "symbol_catalogue_coverage",
     "ApplicationDrawingSnapshot", "DrawingPlanFactory",
-    "ApplicationDrawingSnapshotAdapter", "SLDProjectionDrawingSnapshotAdapter", "ControlProjectionDrawingSnapshotAdapter", "ControlDrawingEntityBuilder", "ControlDrawingLayout", "SLDCoordinateTransform", "ControlCoordinateTransform",
+    "ApplicationDrawingSnapshotAdapter", "ApplicationDrawingRegisterAdapter", "SLDProjectionDrawingSnapshotAdapter", "ControlProjectionDrawingSnapshotAdapter", "ControlDrawingEntityBuilder", "ControlDrawingLayout", "SLDCoordinateTransform", "ControlCoordinateTransform",
     "SLDNodeEntityBuilder", "ODAFileConverterBackend",
     "DWGExportConfiguration", "DWGExportPlugin", "PLUGIN_DESCRIPTOR",
 ]
