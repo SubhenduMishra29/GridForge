@@ -188,6 +188,11 @@ class _Parser:
                 raise FBDModelError(
                     f"{exc} (expression offset {token.start})"
                 ) from exc
+            if variable.data_type not in _NUMERIC and variable.data_type != "BOOL":
+                raise FBDModelError(
+                    f"Variable {variable.name!r} has IEC type {variable.data_type}, "
+                    "which is not supported by the FBD expression language."
+                )
             self.references.append(variable.variable_id)
             left = FBDExpressionNode(
                 "variable", variable.data_type, variable_id=variable.variable_id,
