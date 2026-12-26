@@ -2106,3 +2106,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add regression tests and engineering acceptance after authorization.
 
 **Boundary:** source integration and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### MeasurementChannel configured clock-domain integrity
+- [x] Preserve immutable configured_timestamp_domain independently of live sample timestamp_domain; reset clears only live sample state.
+- [x] Validate each published sample against the configured trusted clock domain and persist the configured domain in channel definitions.
+- [ ] Add first-sample-after-activation, reset/recommissioning, and save/close/reopen regression coverage after tests are authorized.
