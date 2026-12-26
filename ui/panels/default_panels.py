@@ -1618,6 +1618,7 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText(f"Signal creation rejected: {exc}")
             return
         self._apply_instrumentation_wiring_result(result, f"Signal {tag} creation")
+        self._refresh_endpoint_authoring_controls()
 
     def _bind_instrumentation_signal_carrier(
         self, controller: Any, signal_id: str, carrier_kind: str,
@@ -1662,6 +1663,7 @@ class PropertiesPanelWidget(QWidget):
         self._apply_instrumentation_wiring_result(
             result, f"Signal {signal_id} to {carrier_id} binding"
         )
+        self._refresh_endpoint_authoring_controls()
 
     def _bind_signal_to_protection_input(
         self, controller: Any, signal_id: str, protection_binding_id: str,
@@ -1755,6 +1757,7 @@ class PropertiesPanelWidget(QWidget):
         self._apply_instrumentation_wiring_result(
             result, f"Signal {signal_id} to Protection input {protection_binding_id} binding"
         )
+        self._refresh_endpoint_authoring_controls()
 
     def _bind_signal_to_control_input(
         self, controller: Any, signal_id: str, control_id: str,
@@ -1924,6 +1927,7 @@ class PropertiesPanelWidget(QWidget):
         self._apply_instrumentation_wiring_result(
             endpoint_result, f"Signal {signal_id} to Control input {component_id}.{input_name} binding"
         )
+        self._refresh_endpoint_authoring_controls()
 
     def _revise_control_signal_endpoint_binding(
         self, controller: Any, binding_id: str, terminal_point_id: str, direction: str,
@@ -2794,12 +2798,14 @@ class PropertiesPanelWidget(QWidget):
                 protection_endpoint_remove.currentData() is not None
             )
         )
-        remove_protection_endpoint.clicked.connect(
-            lambda _=False, selector=protection_endpoint_remove:
-            self._remove_protection_signal_endpoint_binding(
-                controller, str(selector.currentData() or "")
-            )
-        )
+        def remove_selected_protection_endpoint(_checked: bool = False) -> None:
+            binding_id = str(protection_endpoint_remove.currentData() or "")
+            if not binding_id:
+                return
+            self._remove_protection_signal_endpoint_binding(controller, binding_id)
+            self._refresh_endpoint_authoring_controls()
+
+        remove_protection_endpoint.clicked.connect(remove_selected_protection_endpoint)
         layout.addRow("Reconciled Protection endpoints", protection_endpoint_remove)
         layout.addRow(remove_protection_endpoint)
 
