@@ -144,7 +144,9 @@ class DWGExportWorkflow:
                     raise TypeError("export_plan must return ExportResult for the exact staged destination")
                 if result.export_id is not None and result.export_id != plan.export_id:
                     raise RuntimeError("Export result identity does not match its DrawingPlan")
-                staged_results[kind] = replace(result, export_id=plan.export_id)
+                staged_results[kind] = replace(
+                    result, export_id=plan.export_id, document_metadata=plan.document_metadata,
+                )
 
             journal_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             export_id = next(iter(export_ids))
@@ -183,6 +185,19 @@ class DWGExportWorkflow:
                             "source_id": staged_results[kind].source_id,
                             "source_document_id": staged_results[kind].source_document_id,
                             "export_id": staged_results[kind].export_id,
+                            "document_metadata": (
+                                None if staged_results[kind].document_metadata is None else {
+                                    "project_name": staged_results[kind].document_metadata.project_name,
+                                    "project_id": staged_results[kind].document_metadata.project_id,
+                                    "drawing_number": staged_results[kind].document_metadata.drawing_number,
+                                    "title": staged_results[kind].document_metadata.title,
+                                    "discipline": staged_results[kind].document_metadata.discipline,
+                                    "revision": staged_results[kind].document_metadata.revision,
+                                    "status": staged_results[kind].document_metadata.status,
+                                    "sheet_size": staged_results[kind].document_metadata.sheet_size,
+                                    "scale": staged_results[kind].document_metadata.scale,
+                                }
+                            ),
                         },
                     }
                     for kind in ordered
@@ -626,6 +641,20 @@ class DWGExportWorkflow:
                 value = result[optional_field]
                 if value is not None and (not isinstance(value, str) or not value):
                     raise ValueError(f"Journal {optional_field} provenance is invalid.")
+            metadata_value = result.get("document_metadata")
+            if metadata_value is not None:
+                metadata_fields = {
+                    "project_name", "project_id", "drawing_number", "title", "discipline",
+                    "revision", "status", "sheet_size", "scale",
+                }
+                if not isinstance(metadata_value, dict) or set(metadata_value) != metadata_fields:
+                    raise ValueError("Journal drawing document metadata is incomplete or has unsupported fields.")
+                try:
+                    metadata_snapshot = DrawingDocumentMetadata(**metadata_value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Journal drawing document metadata is invalid.") from exc
+                if metadata_snapshot.project_id != project_id:
+                    raise ValueError("Journal drawing metadata project identity does not match export project.")
             entries.append((entry, output / final_name, staging / staged_name))
         if state in {
             "FILES_PUBLISHED", "REGISTER_COMMIT_PENDING", "REGISTER_COMMITTED", "COMPLETE",
@@ -672,6 +701,10 @@ class DWGExportWorkflow:
                 source_id=metadata["source_id"],
                 source_document_id=metadata["source_document_id"],
                 export_id=metadata.get("export_id", journal_export_id),
+                document_metadata=(
+                    DrawingDocumentMetadata(**metadata["document_metadata"])
+                    if metadata.get("document_metadata") is not None else None
+                ),
             ))
         return tuple(results)
 
