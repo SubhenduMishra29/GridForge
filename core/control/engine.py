@@ -189,7 +189,8 @@ class ControlEngine:
 
     @property
     def fbd_retained_values(self) -> Mapping[str, Any]:
-        """Return a detached view of current in-memory FBD RETAIN values."""
+        """Return a detached, contract-reconciled view of FBD RETAIN values."""
+        self._reconcile_fbd_retained_contract()
         return dict(self._fbd_retained_values)
 
     def restore_fbd_retained_values(self, values: Mapping[str, Any]) -> None:
@@ -280,8 +281,23 @@ class ControlEngine:
         if not isinstance(supplied_fbd_variables, Mapping):
             raise TypeError("FBD variable inputs must be a mapping of variable_id to value.")
         self._reconcile_fbd_retained_contract()
-        fbd_inputs, effective_fbd_values = self._configuration.fbd_external_inputs_with_values(
+        _, externally_resolved_fbd_values = self._configuration.fbd_external_inputs_with_values(
             supplied_fbd_variables,
+            retained_values=self._fbd_retained_values,
+        )
+        expression_values = self._configuration.fbd_expression_inputs(
+            externally_resolved_fbd_values,
+            retained_values=self._fbd_retained_values,
+        )
+        expression_conflicts = set(supplied_fbd_variables) & set(expression_values)
+        if expression_conflicts:
+            raise ValueError(
+                "Externally supplied FBD variable(s) cannot override expression-driven inputs: "
+                + ", ".join(sorted(expression_conflicts)) + "."
+            )
+        resolved_fbd_variables = {**dict(supplied_fbd_variables), **expression_values}
+        fbd_inputs, effective_fbd_values = self._configuration.fbd_external_inputs_with_values(
+            resolved_fbd_variables,
             retained_values=self._fbd_retained_values,
         )
         for component_id, values in fbd_inputs.items():
@@ -315,6 +331,7 @@ class ControlEngine:
             if variable_id in retained_variables:
                 next_retained_values[variable_id] = value
         result_metadata["fbd_variable_outputs"] = fbd_outputs
+        result_metadata["fbd_expression_values"] = dict(expression_values)
         result_metadata["fbd_runtime_diagnostics"] = self._configuration.fbd_runtime_diagnostics
         candidates: list[ControlDecision] = []
         blocked: list[ControlDecision] = []

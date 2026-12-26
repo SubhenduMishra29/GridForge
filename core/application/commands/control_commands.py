@@ -226,6 +226,8 @@ CONNECT_FBD_PORTS = "control.connect_fbd_ports"
 DISCONNECT_FBD_PORTS = "control.disconnect_fbd_ports"
 UPSERT_FBD_VARIABLE = "control.upsert_fbd_variable"
 REMOVE_FBD_VARIABLE = "control.remove_fbd_variable"
+UPSERT_FBD_EXPRESSION_BINDING = "control.upsert_fbd_expression_binding"
+REMOVE_FBD_EXPRESSION_BINDING = "control.remove_fbd_expression_binding"
 SET_FBD_NODE_POSITION = "control.set_fbd_node_position"
 
 
@@ -373,6 +375,26 @@ class RemoveFBDVariable(_FBDCommand):
                          causation_id=causation_id)
 
 
+class UpsertFBDExpressionBinding(_FBDCommand):
+    def __init__(self, *, binding: Mapping[str, Any], command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        if not isinstance(binding, Mapping):
+            raise TypeError("binding must be a serialized FBDExpressionBinding mapping.")
+        super().__init__(UPSERT_FBD_EXPRESSION_BINDING, {"binding": dict(binding)},
+                         command_id=command_id, correlation_id=correlation_id,
+                         causation_id=causation_id)
+
+
+class RemoveFBDExpressionBinding(_FBDCommand):
+    def __init__(self, *, expression_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        if not isinstance(expression_id, str) or not expression_id.strip():
+            raise ValueError("expression_id must be a non-empty string.")
+        super().__init__(REMOVE_FBD_EXPRESSION_BINDING, {"expression_id": expression_id.strip()},
+                         command_id=command_id, correlation_id=correlation_id,
+                         causation_id=causation_id)
+
+
 __all__ = [name for name in globals() if name.isupper() or name in {
     "AddControlComponent", "RemoveControlComponent", "ConnectControlSignals",
     "DisconnectControlSignals", "AddLogicDependency", "RemoveLogicDependency",
@@ -380,5 +402,5 @@ __all__ = [name for name in globals() if name.isupper() or name in {
     "UpdateControlComponent", "SetLadderRungEnabled", "MoveLadderRung",
     "SetControlSignalMapping", "SetFBDDocument", "AddFBDPage", "RemoveFBDPage",
     "UpsertFBDNode", "RemoveFBDNode", "ConnectFBDPorts", "DisconnectFBDPorts",
-    "UpsertFBDVariable", "RemoveFBDVariable",
+    "UpsertFBDVariable", "RemoveFBDVariable", "UpsertFBDExpressionBinding", "RemoveFBDExpressionBinding",
 }]

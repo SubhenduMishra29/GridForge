@@ -13,7 +13,8 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from ...control.logic import LadderProgram
-from ...control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
+from ...control.fbd import FBDConnection, FBDDocument, FBDExpressionBinding, FBDNode, FBDPage, FBDVariable
+from ...control.fbd_expression import compile_fbd_expression
 from ...control.logic.engine import LogicConnection, LogicDependency
 from ...control.action import ControlActionBinding
 from ...control.configuration import (
@@ -739,10 +740,18 @@ class ControlApplicationService:
                 or (variable.scope == "local" and variable.scope_owner_id in removed_node_ids)
             )
         )
+        removed_variable_ids = {
+            item.variable_id for item in document.variables if item not in remaining_variables
+        }
+        remaining_expressions = tuple(
+            binding for binding in document.expression_bindings
+            if binding.page_id != page_id and binding.target_variable_id not in removed_variable_ids
+        )
         updated = replace(
             document,
             pages=tuple(item for item in document.pages if item.page_id != page_id),
             variables=remaining_variables,
+            expression_bindings=remaining_expressions,
         )
         return self._commit_fbd_edit(
             transaction, updated, message=f"FBD page '{page.name}' removed.",
@@ -794,6 +803,9 @@ class ControlApplicationService:
             variables=tuple(
                 variable for variable in document.variables
                 if not (variable.scope == "local" and variable.scope_owner_id == node_id)
+            ),
+            expression_bindings=tuple(
+                binding for binding in document.expression_bindings if binding.node_id != node_id
             ),
         )
         return self._commit_fbd_edit(
@@ -861,21 +873,73 @@ class ControlApplicationService:
             metadata={"operation": "upsert_variable", "variable_id": variable.variable_id},
         )
 
+    def upsert_fbd_expression_binding(
+        self, transaction: Transaction, **payload: Any
+    ) -> ApplicationResult:
+        document = self._require_fbd_document()
+        binding = FBDExpressionBinding.from_dict(payload["binding"])
+        previous = next((item for item in document.expression_bindings
+                         if item.expression_id == binding.expression_id), None)
+        bindings = tuple(binding if item.expression_id == binding.expression_id else item
+                         for item in document.expression_bindings)
+        if previous is None:
+            bindings = (*bindings, binding)
+        updated = replace(document, expression_bindings=bindings)
+        compiled = compile_fbd_expression(
+            binding.source, document, page_id=binding.page_id, node_id=binding.node_id
+        )
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD expression '{binding.expression_id}' saved.",
+            metadata={"operation": "upsert_expression_binding",
+                      "expression_id": binding.expression_id,
+                      "target_variable_id": binding.target_variable_id,
+                      "referenced_variable_ids": compiled.referenced_variables},
+        )
+
+    def remove_fbd_expression_binding(
+        self, transaction: Transaction, **payload: Any
+    ) -> ApplicationResult:
+        document = self._require_fbd_document()
+        expression_id = str(payload["expression_id"]).strip()
+        binding = next((item for item in document.expression_bindings
+                        if item.expression_id == expression_id), None)
+        if binding is None:
+            raise ValueError(f"Unknown FBD expression '{expression_id}'.")
+        updated = replace(
+            document,
+            expression_bindings=tuple(item for item in document.expression_bindings
+                                      if item.expression_id != expression_id),
+        )
+        return self._commit_fbd_edit(
+            transaction, updated, message=f"FBD expression '{expression_id}' removed.",
+            metadata={"operation": "remove_expression_binding",
+                      "expression_id": expression_id,
+                      "target_variable_id": binding.target_variable_id},
+        )
+
     def remove_fbd_variable(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         document = self._require_fbd_document()
         variable_id = str(payload["variable_id"]).strip()
         variable = next((item for item in document.variables if item.variable_id == variable_id), None)
         if variable is None:
             raise ValueError(f"Unknown FBD variable '{variable_id}'.")
-        references = tuple(
+        references = [
             f"{node.instance_name}.{port}"
             for page in document.pages for node in page.nodes
             for port, value in (*node.input_bindings.items(), *node.output_bindings.items())
             if value == variable_id
-        )
+        ]
+        for binding in document.expression_bindings:
+            compiled = compile_fbd_expression(
+                binding.source, document, page_id=binding.page_id, node_id=binding.node_id
+            )
+            if binding.target_variable_id == variable_id:
+                references.append(f"expression {binding.expression_id} target")
+            if variable_id in compiled.referenced_variables:
+                references.append(f"expression {binding.expression_id} source")
         if references:
             raise ValueError(
-                f"Cannot remove FBD variable '{variable.name}'; it is still bound to "
+                f"Cannot remove FBD variable '{variable.name}'; it is still referenced by "
                 + ", ".join(references) + "."
             )
         updated = replace(document, variables=tuple(

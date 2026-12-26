@@ -1927,3 +1927,76 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete save/close/reopen and interrupted-save acceptance for merge ancestry, plus merge-specific undo/redo, archive compaction/retention and cross-process atomic compare-and-swap.
 
 **Boundary:** the core source APIs and package-history persistence are integrated in this tranche; UI and cross-package incoming-history import are not. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD scoped references and bounded expression authoring (2026-12-25; source-only)
+
+- [x] Integrate stable page/node-scoped variable resolution with instance-local → page → program → global precedence.
+- [x] Integrate the immutable typed numeric/BOOL expression AST/compiler/evaluator; identifiers resolve to stable variable IDs and unsupported syntax fails closed.
+- [x] Bound authoring/evaluation resource use: 4096 source characters, 512 tokens/evaluated AST nodes and 64 nested expression levels; validate integer values against IEC integer ranges and reject malformed AST shapes/operators.
+- [ ] Add persisted expression bindings to the FBD engineering document with schema migration and project save/load provenance.
+- [ ] Build driven-variable dependency ordering and cycle diagnostics; integrate expression evaluation through the existing canonical LogicEngine path without introducing a second engine or changing scan/interlock/RETAIN commit semantics.
+- [ ] Complete IEC type promotion/overflow semantics, function-block instance-memory/RETAIN semantics, concurrent-editor conflict behavior, save/close/reopen and 57-image rendered acceptance.
+
+**Boundary:** expression parsing/evaluation is a bounded authoring primitive only; it is not connected to FBDNode persistence or LogicEngine scan execution. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — persisted FBD expression bindings (2026-12-25; source-only)
+
+- [x] Add stable expression binding identity, target variable ID, page/node lexical context and source expression.
+- [x] Upgrade FBD document schema to v2; migrate schema-v1 documents in memory with an empty expression-binding collection.
+- [x] Compile/type-check each binding during document validation; reject unknown references, duplicate expression IDs/targets, constant targets, duplicate output/expression drivers, scope-owner mismatches and result/target IEC type mismatches.
+- [x] Persist expression bindings through the existing canonical `ControlConfiguration.fbd_document` serialization path; retain one aggregate owner rather than adding a duplicate project-root FBD key.
+- [ ] Wire the aggregate into Application activation, command mutations, undo/redo, save snapshot fencing and rollback.
+- [ ] Implement driven-variable dependency ordering/cycle diagnostics and canonical LogicEngine scan execution.
+- [ ] Complete actual save/close/reopen, interrupted-save, concurrent-editor and 57-image GUI acceptance.
+
+**Boundary:** schema/persistence model only. Expression bindings are not yet wired into Application command lifecycle or LogicEngine scan execution. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression command and dependency-plan foundation (2026-12-25; source-only)
+
+- [x] Add dedicated upsert/remove FBD expression-binding commands and route them through the canonical Control command registry.
+- [x] Mutate expressions through the existing FBD aggregate transaction/undo boundary.
+- [x] Cascade expression bindings when their owning page/node is removed; reject variable deletion while expressions target or reference it.
+- [x] Compile a deterministic expression dependency order using stable variable IDs and reject cycles with an explicit cycle path during document validation.
+- [ ] Consume the dependency plan during the canonical LogicEngine scan and publish computed values atomically with the scan/interlock/RETAIN commit.
+- [ ] Complete type promotion/overflow, function-block instance memory, concurrent-editor conflicts, save/close/reopen and 57-image rendered acceptance.
+
+**Boundary:** authoring commands and cycle-safe dependency planning are integrated; expression results are not yet evaluated as part of the LogicEngine scan. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression scan integration (2026-12-25; source-only)
+
+- [x] Require expression targets to be bound to FBD function-block input ports and reject function-block output variables as pre-scan expression dependencies.
+- [x] Evaluate expression bindings using the bounded deterministic dependency plan; report cyclic dependency paths and missing source values.
+- [x] Resolve source values from explicit FBD inputs, project RETAIN state or authored initial values, then type-check each computed target.
+- [x] Inject computed values through the existing FBD-to-LogicEngine input mapping; reject external overrides of expression-driven targets.
+- [x] Include computed expression values in Control cycle metadata. RETAIN values remain committed only after the complete Control evaluation reaches its existing commit point.
+- [ ] Support deliberate same-scan expressions driven by LogicEngine outputs through a staged multi-pass graph executor (not implemented; current boundary rejects this dependency).
+- [ ] Complete LogicEngine failure rollback guarantees, save/close/reopen, interrupted-save and concurrent-editor acceptance; actual tests/GUI acceptance remain pending.
+
+**Boundary:** expression bindings drive pre-scan function-block inputs only. Function-block outputs are unavailable as expression sources in the same scan. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Numeric expression assignment permits numeric-to-numeric results only; target IEC range/type validation is applied before scan admission.
+
+
+### SH-11 — FBD expression pre-scan execution (2026-12-25; source-only)
+
+- [x] Evaluate the deterministic dependency plan in the canonical ControlEngine path before the single LogicEngine scan; inject expression targets into the existing FBD input map and include computed RETAIN values in the existing post-success commit.
+- [x] Require expression targets to be bound to function-block inputs; reject references to function-block output variables and reject caller overrides of expression-driven targets.
+- [ ] Support expressions that depend on function-block output values within the same scan; current pre-scan design rejects those references.
+
+**Scan-phase boundary:** expression values are computed by ControlConfiguration before the canonical LogicEngine scan, then supplied as ordinary FBD input values. This is not a second logic engine. Function-block output-dependent expressions need a later graph-integrated or phased scan design; they are rejected rather than evaluated against stale values.
+
+
+### SH-11 — FBD RETAIN project-package persistence (selectively reconciled to current #2022; 2026-12-25)
+
+- [x] Add typed `ControlRuntimeStateSnapshot` with project ID, source activation generation, FBD document ID, canonical Control-configuration digest and explicitly RETAIN-bound variable values.
+- [x] Capture Control configuration, signal mapping, separate FBD layout and RETAIN values under one Application execution-lock interval; the existing lifecycle post-write snapshot comparison remains the save-consistency gate.
+- [x] Load and validate the optional `control_runtime_state` member; schema-12 projects without it remain compatible. Restore values only after the candidate ControlEngine is configured.
+- [x] Drop runtime snapshots during project clone/fork. Activation rollback restores the previous Control configuration and its exact prior RETAIN map.
+- [x] Reconcile the ControlEngine RETAIN contract before exposing the detached value snapshot.
+- [ ] Complete actual save/close/reopen and interrupted-save acceptance; function-block internal-memory RETAIN; concurrent-editor conflict semantics; and 57-image rendered comparison/GUI acceptance.
+
+**Boundary:** This persists only explicitly bound FBD variable RETAIN values, not generic LogicEngine state, timers or arbitrary function-block instance memory. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.

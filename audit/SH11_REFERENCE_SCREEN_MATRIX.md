@@ -421,3 +421,56 @@ This corrected disposition supersedes any earlier same-day statement that the #2
 - Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
 
 **Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD lexical resolution and bounded typed expression authoring (2026-12-25; root continuation)
+
+- Scoped identifier resolution is integrated using stable page/node identity and instance-local → page → program → global precedence.
+- The bounded immutable numeric/BOOL expression AST/compiler/evaluator is integrated as a Core authoring primitive. Source length, token count, nesting depth and evaluation-node count are explicitly bounded; integer values are checked against IEC ranges.
+- **Not yet integrated:** persisted expression bindings, driven-variable dependency ordering/cycle diagnostics, expression evaluation in the canonical LogicEngine scan, full IEC promotion/overflow, instance-memory RETAIN and save/reopen acceptance.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression binding persistence (2026-12-25; source-only)
+
+- FBD document schema v2 stores expression bindings by stable expression ID, target variable ID, page/node context and source text. Deserialization recompiles and type-checks each expression using the bounded compiler and stable lexical variable resolution.
+- Schema-v1 documents are migrated in memory to schema v2 with no expression bindings.
+- Project persistence already carries the FBD document inside `ControlConfiguration.fbd_document` through the canonical Control `to_dict/from_dict` path. No duplicate project-root key is introduced.
+- Application lifecycle wiring, undo/redo, dependency scheduling/cycle diagnostics, LogicEngine scan execution and rendered acceptance remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — expression binding command lifecycle and dependency plan (2026-12-25)
+
+- Dedicated expression-binding upsert/remove commands now route through the single canonical Control command registry and existing FBD transaction/undo mechanism.
+- Removing an owning page/node cascades its expression bindings; variable removal rejects bindings that target or reference the variable.
+- A deterministic topological plan orders expression-driven variables; cycles are rejected during FBD document validation with a stable variable-ID path.
+- The plan remains authoring/validation only. It is not yet part of the LogicEngine scan transaction or runtime value publication.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression execution (2026-12-25; source-only)
+
+- Expression binding targets are constrained to function-block input-bound variables; output-driven variables cannot be read in pre-scan expressions.
+- A deterministic dependency plan topologically orders expression assignments and rejects cycles with stable variable-ID paths.
+- Expression source values resolve from external inputs, retained runtime values or authored initial values. Each result is checked against its target IEC data type and injected into the canonical LogicEngine input map.
+- Explicit external values cannot override expression-driven targets. Computed expression values are exposed in cycle metadata; retained values continue to commit only after successful Control evaluation.
+- Same-scan expression reads from function-block outputs and full LogicEngine rollback remain explicit gaps. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+- Numeric-to-numeric expression assignment is range-checked against the target variable before the canonical scan; non-numeric coercion is not permitted.
+
+
+### SH-11 — FBD expression pre-scan execution (2026-12-25)
+
+- ControlEngine consumes the deterministic plan before the single canonical LogicEngine scan and injects computed values through the existing FBD input map. Computed RETAIN values are included in the existing post-success commit.
+- Expressions targeting non-input variables or reading function-block output variables are rejected; same-scan FB-output-dependent expressions remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD RETAIN project-package persistence (current #2022 selective integration; 2026-12-25)
+
+- Added an optional typed `control_runtime_state` package member tied to project identity, FBD document identity and the canonical Control configuration digest.
+- Runtime capture is serialized with the authored Control configuration, signal mapping and separate FBD layout under one Application execution-lock interval. Load validates provenance and IEC values; activation restores only after the candidate ControlEngine is configured.
+- Clone/fork invalidates source runtime values. The existing activation compensation path preserves and restores the previous project's exact RETAIN map. The ControlEngine read accessor now reconciles the active variable contract before exposing retained values.
+- Actual save/close/reopen, interrupted-save recovery, function-block internal-memory RETAIN, concurrent-editor semantics and rendered 57-image acceptance remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
