@@ -13,7 +13,7 @@ import re
 import tempfile
 from time import time_ns
 from uuid import uuid4
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
@@ -26,6 +26,27 @@ PlanBuilder = Callable[[str, SymbolProfile], DrawingPlan]
 PlanExporter = Callable[[DrawingPlan, Path], ExportResult]
 PublicationCommit = Callable[[tuple[ExportResult, ...]], Any]
 PublicationCompensation = Callable[[tuple[ExportResult, ...]], None]
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryFileInspection:
+    drawing_type: str
+    final_path: Path
+    staged_path: Path
+    status: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryJournalInspection:
+    journal_path: Path
+    schema_version: int
+    state: str
+    export_id: str
+    project_id: str
+    source_revision: str
+    recoverable: bool
+    issues: tuple[str, ...]
+    files: tuple[RecoveryFileInspection, ...]
 
 
 class DWGExportWorkflow:
@@ -120,13 +141,17 @@ class DWGExportWorkflow:
                 raise ValueError("DrawingPlan export_id is not safe for recovery-journal identity")
             journal_path = journal_directory / f"{export_id}-{uuid4().hex}.json"
             journal = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "export_id": export_id,
                 "project_id": next(iter(provenance))[0],
                 "source_revision": next(iter(provenance))[1],
                 "created_at_ns": time_ns(),
                 "state": "PREPARED",
                 "register_commit_required": on_published is not None,
+                "register_commit_attempted": False,
+                "register_commit_committed": False,
+                "register_compensation_attempted": False,
+                "register_compensated": False,
                 "staging_directory": str(staging.resolve()),
                 "output_directory": str(directory.resolve()),
                 "files": [
@@ -137,6 +162,16 @@ class DWGExportWorkflow:
                         "size": staged_results[kind].destination.stat().st_size,
                         "sha256": self._sha256(staged_results[kind].destination),
                         "published": False,
+                        "result": {
+                            "format": staged_results[kind].format,
+                            "entity_count": staged_results[kind].entity_count,
+                            "backend_id": staged_results[kind].backend_id,
+                            "project_id": staged_results[kind].project_id,
+                            "source_revision": staged_results[kind].source_revision,
+                            "source_kind": staged_results[kind].source_kind,
+                            "source_id": staged_results[kind].source_id,
+                            "source_document_id": staged_results[kind].source_document_id,
+                        },
                     }
                     for kind in ordered
                 ],
@@ -167,9 +202,11 @@ class DWGExportWorkflow:
                     # A crash during the callback is then recoverable as an
                     # explicitly ambiguous register-commit state.
                     journal["state"] = "REGISTER_COMMIT_PENDING"
+                    journal["register_commit_attempted"] = True
                     self._write_journal(journal_path, journal)
                     register_commit_attempted = True
                     on_published(results)
+                    journal["register_commit_committed"] = True
                     journal["state"] = "REGISTER_COMMITTED"
                     self._write_journal(journal_path, journal)
                 journal["state"] = "COMPLETE"
@@ -241,6 +278,308 @@ class DWGExportWorkflow:
         )
 
     @staticmethod
+    def inspect_recovery(output_directory: str | Path) -> tuple[RecoveryJournalInspection, ...]:
+        """Inspect export journals without changing files or Drawing Register state."""
+        directory = Path(output_directory).resolve()
+        if not directory.is_dir():
+            raise ValueError("output_directory must be an existing directory")
+        journal_directory = directory / ".gridforge-export-journal"
+        if not journal_directory.exists():
+            return ()
+        if not journal_directory.is_dir() or journal_directory.is_symlink():
+            raise RuntimeError(f"DWG recovery journal path is not a safe directory: {journal_directory}")
+
+        inspections: list[RecoveryJournalInspection] = []
+        for journal_path in sorted(journal_directory.glob("*.json")):
+            if journal_path.is_symlink() or not journal_path.is_file():
+                inspections.append(RecoveryJournalInspection(
+                    journal_path, 0, "UNSAFE", "", "", "", False,
+                    ("Journal path is not a regular file.",), (),
+                ))
+                continue
+            try:
+                record = json.loads(journal_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                inspections.append(RecoveryJournalInspection(
+                    journal_path, 0, "INVALID", "", "", "", False,
+                    (f"Cannot read journal: {exc}",), (),
+                ))
+                continue
+            if not isinstance(record, dict):
+                inspections.append(RecoveryJournalInspection(
+                    journal_path, 0, "INVALID", "", "", "", False,
+                    ("Journal root must be an object.",), (),
+                ))
+                continue
+            version = record.get("schema_version")
+            state = str(record.get("state", "INVALID"))
+            export_id = str(record.get("export_id", ""))
+            project_id = str(record.get("project_id", ""))
+            source_revision = str(record.get("source_revision", ""))
+            if version != 2:
+                inspections.append(RecoveryJournalInspection(
+                    journal_path, int(version) if isinstance(version, int) and not isinstance(version, bool) else 0,
+                    state, export_id, project_id, source_revision, False,
+                    ("This journal predates recoverable result provenance; manual reconciliation is required.",), (),
+                ))
+                continue
+            issues: list[str] = []
+            inspected_files: list[RecoveryFileInspection] = []
+            try:
+                output, staging, entries = DWGExportWorkflow._validated_recovery_paths(journal_path, record)
+                for entry, final_path, staged_path in entries:
+                    expected_size = entry["size"]
+                    expected_digest = entry["sha256"]
+                    final_ok = DWGExportWorkflow._matches_file(final_path, expected_size, expected_digest)
+                    staged_ok = DWGExportWorkflow._matches_file(staged_path, expected_size, expected_digest)
+                    if final_ok:
+                        status = "PUBLISHED_VERIFIED"
+                    elif staged_ok:
+                        status = "STAGED_VERIFIED"
+                    elif final_path.exists() or staged_path.exists():
+                        status = "HASH_OR_TYPE_MISMATCH"
+                        issues.append(f"{entry['drawing_type']}: existing output does not match journal size/hash.")
+                    else:
+                        status = "MISSING"
+                        issues.append(f"{entry['drawing_type']}: neither staged nor published file exists.")
+                    inspected_files.append(RecoveryFileInspection(
+                        entry["drawing_type"], final_path, staged_path, status,
+                    ))
+                if state not in {"PREPARED", "FILES_PUBLISHED", "REGISTER_COMMIT_PENDING",
+                                 "REGISTER_COMMITTED", "RECOVERY_REQUIRED", "COMPLETE", "ROLLED_BACK"}:
+                    issues.append(f"Unsupported journal state: {state}.")
+                if record.get("output_directory") != str(output):
+                    issues.append("Journal output-directory identity does not match its containing directory.")
+            except (KeyError, TypeError, ValueError, OSError, RuntimeError) as exc:
+                issues.append(f"Journal structure/path validation failed: {exc}")
+            recoverable = not issues and state not in {"COMPLETE", "ROLLED_BACK"}
+            inspections.append(RecoveryJournalInspection(
+                journal_path, 2, state, export_id, project_id, source_revision,
+                recoverable, tuple(issues), tuple(inspected_files),
+            ))
+        return tuple(inspections)
+
+    @staticmethod
+    def recover_journal(
+        journal_path: str | Path,
+        *,
+        action: str,
+        on_published: PublicationCommit | None = None,
+        on_publish_rollback: PublicationCompensation | None = None,
+    ) -> tuple[ExportResult, ...]:
+        """Explicitly complete or roll back one v2 journal after provenance checks.
+
+        Application callbacks used here must be idempotent by export identity.
+        A REGISTER_COMMIT_PENDING journal is ambiguous after a crash, so completing
+        it deliberately replays the commit callback; rollback similarly replays
+        compensation when a prior compensation attempt may have been interrupted.
+        """
+        if action not in {"complete", "rollback"}:
+            raise ValueError("action must be 'complete' or 'rollback'")
+        path = Path(journal_path)
+        record = DWGExportWorkflow._read_recovery_record(path)
+        output, staging, entries = DWGExportWorkflow._validated_recovery_paths(path, record)
+        results = DWGExportWorkflow._recovery_results(entries)
+        register_attempted = bool(record.get("register_commit_attempted"))
+        register_committed = bool(record.get("register_commit_committed"))
+
+        if action == "complete":
+            for entry, final_path, staged_path in entries:
+                size, digest = entry["size"], entry["sha256"]
+                if final_path.exists():
+                    DWGExportWorkflow._require_matching_file(final_path, size, digest)
+                elif staged_path.exists():
+                    DWGExportWorkflow._require_matching_file(staged_path, size, digest)
+                    os.replace(staged_path, final_path)
+                    DWGExportWorkflow._require_matching_file(final_path, size, digest)
+                else:
+                    raise RuntimeError(
+                        f"Cannot complete {entry['drawing_type']}: staged and final files are missing."
+                    )
+                entry["published"] = True
+            record["state"] = "FILES_PUBLISHED"
+            DWGExportWorkflow._write_journal(path, record)
+
+            if record.get("register_commit_required") and not register_committed:
+                if on_published is None:
+                    raise RuntimeError(
+                        "Drawing Register reconciliation is required. Supply the idempotent on_published callback."
+                    )
+                record["register_commit_attempted"] = True
+                record["state"] = "REGISTER_COMMIT_PENDING"
+                DWGExportWorkflow._write_journal(path, record)
+                try:
+                    on_published(results)
+                except Exception as exc:
+                    record["state"] = "RECOVERY_REQUIRED"
+                    record["register_commit_error"] = str(exc)
+                    DWGExportWorkflow._write_journal(path, record)
+                    raise RuntimeError(
+                        "Drawing Register reconciliation remains ambiguous; journal retained for explicit retry."
+                    ) from exc
+                record["register_commit_committed"] = True
+                record["state"] = "REGISTER_COMMITTED"
+                DWGExportWorkflow._write_journal(path, record)
+
+            record["state"] = "COMPLETE"
+            DWGExportWorkflow._write_journal(path, record)
+            DWGExportWorkflow._cleanup_verified_staging(staging, entries)
+            return results
+
+        if register_attempted or register_committed:
+            if on_publish_rollback is None:
+                raise RuntimeError(
+                    "Drawing Register compensation is required before rollback; supply the idempotent callback."
+                )
+            record["register_compensation_attempted"] = True
+            DWGExportWorkflow._write_journal(path, record)
+            try:
+                on_publish_rollback(results)
+            except Exception as exc:
+                record["state"] = "RECOVERY_REQUIRED"
+                record["register_compensation_error"] = str(exc)
+                DWGExportWorkflow._write_journal(path, record)
+                raise RuntimeError(
+                    "Drawing Register compensation was not confirmed; published files were retained."
+                ) from exc
+            record["register_compensated"] = True
+            record["register_commit_committed"] = False
+            DWGExportWorkflow._write_journal(path, record)
+
+        for entry, final_path, staged_path in entries:
+            size, digest = entry["size"], entry["sha256"]
+            for candidate in (final_path, staged_path):
+                if candidate.exists():
+                    DWGExportWorkflow._require_matching_file(candidate, size, digest)
+                    candidate.unlink()
+        record["state"] = "ROLLED_BACK"
+        DWGExportWorkflow._write_journal(path, record)
+        DWGExportWorkflow._cleanup_empty_staging(staging)
+        return results
+
+    @staticmethod
+    def _read_recovery_record(path: Path) -> dict[str, Any]:
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError(f"Recovery journal must be a regular, non-symlink file: {path}")
+        if path.parent.name != ".gridforge-export-journal" or path.suffix != ".json":
+            raise ValueError("journal_path must identify a JSON file in .gridforge-export-journal")
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"Cannot read recovery journal {path}: {exc}") from exc
+        if not isinstance(record, dict) or record.get("schema_version") != 2:
+            raise RuntimeError("Only schema-version-2 journals support automated recovery; reconcile older journals manually.")
+        return record
+
+    @staticmethod
+    def _validated_recovery_paths(
+        journal_path: Path, record: dict[str, Any],
+    ) -> tuple[Path, Path, list[tuple[dict[str, Any], Path, Path]]]:
+        journal_dir = journal_path.parent.resolve()
+        output = journal_dir.parent.resolve()
+        if journal_dir.name != ".gridforge-export-journal":
+            raise ValueError("Invalid journal directory.")
+        recorded_output = record.get("output_directory")
+        if not isinstance(recorded_output, str) or Path(recorded_output).resolve() != output:
+            raise ValueError("Journal output-directory identity mismatch.")
+        staging_value = record.get("staging_directory")
+        if not isinstance(staging_value, str):
+            raise ValueError("Journal staging_directory is missing.")
+        staging = Path(staging_value)
+        if staging.parent.resolve() != output or not staging.name.startswith(".gridforge-dwg-"):
+            raise ValueError("Staging directory is outside the export directory or has an invalid name.")
+        files = record.get("files")
+        if not isinstance(files, list) or not files:
+            raise ValueError("Journal files must be a non-empty list.")
+        entries: list[tuple[dict[str, Any], Path, Path]] = []
+        seen_final: set[str] = set()
+        for entry in files:
+            if not isinstance(entry, dict):
+                raise ValueError("Journal file entry must be an object.")
+            kind = entry.get("drawing_type")
+            final_name, staged_name = entry.get("final_name"), entry.get("staged_name")
+            if kind not in DWGExportWorkflow._DRAWING_ORDER:
+                raise ValueError("Journal contains an unsupported drawing type.")
+            for name in (final_name, staged_name):
+                if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
+                    raise ValueError("Journal contains an unsafe file name.")
+            if final_name in seen_final:
+                raise ValueError("Journal contains duplicate final output names.")
+            seen_final.add(final_name)
+            size, digest = entry.get("size"), entry.get("sha256")
+            if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+                raise ValueError("Journal file size is invalid.")
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError("Journal SHA-256 is invalid.")
+            result = entry.get("result")
+            required = {"format", "entity_count", "backend_id", "project_id", "source_revision",
+                        "source_kind", "source_id", "source_document_id"}
+            if not isinstance(result, dict) or not required.issubset(result):
+                raise ValueError("Journal export-result provenance is incomplete.")
+            if isinstance(result["entity_count"], bool) or not isinstance(result["entity_count"], int) or result["entity_count"] < 0:
+                raise ValueError("Journal entity_count is invalid.")
+            if not isinstance(result["format"], str) or not isinstance(result["backend_id"], str):
+                raise ValueError("Journal format/backend identity is invalid.")
+            entries.append((entry, output / final_name, staging / staged_name))
+        if staging.exists() and (staging.is_symlink() or not staging.is_dir()):
+            raise ValueError("Staging path is not a safe directory.")
+        return output, staging, entries
+
+    @staticmethod
+    def _matches_file(path: Path, size: int, digest: str) -> bool:
+        if not path.exists():
+            return False
+        if path.is_symlink() or not path.is_file():
+            return False
+        try:
+            return path.stat().st_size == size and DWGExportWorkflow._sha256(path) == digest
+        except OSError:
+            return False
+
+    @staticmethod
+    def _require_matching_file(path: Path, size: int, digest: str) -> None:
+        if not DWGExportWorkflow._matches_file(path, size, digest):
+            raise RuntimeError(f"Recovery refused to alter a missing, unsafe or mismatched file: {path}")
+
+    @staticmethod
+    def _recovery_results(
+        entries: list[tuple[dict[str, Any], Path, Path]],
+    ) -> tuple[ExportResult, ...]:
+        results: list[ExportResult] = []
+        for entry, final_path, _ in entries:
+            metadata = entry["result"]
+            results.append(ExportResult(
+                destination=final_path,
+                format=metadata["format"],
+                entity_count=metadata["entity_count"],
+                backend_id=metadata["backend_id"],
+                project_id=metadata["project_id"],
+                source_revision=metadata["source_revision"],
+                source_kind=metadata["source_kind"],
+                source_id=metadata["source_id"],
+                source_document_id=metadata["source_document_id"],
+            ))
+        return tuple(results)
+
+    @staticmethod
+    def _cleanup_verified_staging(
+        staging: Path, entries: list[tuple[dict[str, Any], Path, Path]],
+    ) -> None:
+        for entry, _, staged_path in entries:
+            if staged_path.exists():
+                DWGExportWorkflow._require_matching_file(staged_path, entry["size"], entry["sha256"])
+                staged_path.unlink()
+        DWGExportWorkflow._cleanup_empty_staging(staging)
+
+    @staticmethod
+    def _cleanup_empty_staging(staging: Path) -> None:
+        try:
+            staging.rmdir()
+        except OSError:
+            # Unknown artifacts are intentionally retained for operator review.
+            pass
+
+    @staticmethod
     def _sha256(path: Path) -> str:
         digest = hashlib.sha256()
         with path.open("rb") as stream:
@@ -260,9 +599,9 @@ class DWGExportWorkflow:
                 record = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeError, json.JSONDecodeError) as exc:
                 raise RuntimeError(f"Cannot safely inspect DWG recovery journal {path}: {exc}") from exc
-            if not isinstance(record, dict) or record.get("schema_version") != 1:
+            if not isinstance(record, dict) or record.get("schema_version") not in {1, 2}:
                 raise RuntimeError(f"Unsupported or invalid DWG recovery journal: {path}")
-            if record.get("state") != "COMPLETE":
+            if record.get("state") not in {"COMPLETE", "ROLLED_BACK"}:
                 pending.append(path)
         return tuple(pending)
 
@@ -294,4 +633,4 @@ class DWGExportWorkflow:
                 temporary_path.unlink(missing_ok=True)
 
 
-__all__ = ["DWGExportWorkflow"]
+__all__ = ["DWGExportWorkflow", "RecoveryFileInspection", "RecoveryJournalInspection"]
