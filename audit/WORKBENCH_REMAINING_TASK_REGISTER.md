@@ -2000,3 +2000,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete actual save/close/reopen and interrupted-save acceptance; function-block internal-memory RETAIN; concurrent-editor conflict semantics; and 57-image rendered comparison/GUI acceptance.
 
 **Boundary:** This persists only explicitly bound FBD variable RETAIN values, not generic LogicEngine state, timers or arbitrary function-block instance memory. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-26 — CAD-02 detached drawing-plan revision comparison
+
+- [x] Add immutable deterministic comparison for two existing `DrawingPlan` snapshots, matched only by stable entity identity.
+- [x] Report added, removed and modified entities with exact changed fields; report title-block/schema/symbol-profile field changes separately.
+- [x] Reject cross-project/source/document/drawing comparisons and coordinate-system/unit mismatches; no geometric tolerance or connectivity inference.
+- [ ] Implement approved DWG/DXF import and parser provenance, persistent multi-page drawing authoring/revision lifecycle, Drawing Register Application authority and Panel Design integration.
+- **Boundary:** this is a detached plan-to-plan comparison primitive only. It is not a file importer, project persistence feature, CAD editor, merge engine or engineering-topology validator. Source-only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
