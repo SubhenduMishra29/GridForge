@@ -2244,3 +2244,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add physical source inventory UI/read projections/events and end-to-end instrumentation journeys in later tranches.
 - [ ] Preserve PR #1628 tests for later regression reconciliation; no tests or workflows copied.
 - **Verification:** source fetch/contract comparison only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-27 — SH-11 FBD expression and retained-state reconciliation
+- [x] Confirm stable scoped FBD variable resolution, expression binding persistence, typed bounded expression parsing/evaluation, deterministic dependency planning and cycle diagnostics are present in the #2022 continuation.
+- [x] Correct core/control/fbd_expression.py so STRING and temporal variables are rejected during expression compilation; the evaluator's supported contract is BOOL/numeric IEC types only.
+- [x] Reconcile FBD RETAIN status: RETAIN-bound variable values are persisted in the optional project control_runtime_state snapshot and restored after candidate Control runtime configuration; arbitrary function-block instance memory is not persisted.
+- [ ] Implement future FBD schema/function-block definition migrations and concurrent-editor revision/conflict semantics.
+- [ ] Complete authorized project save/close/reopen, runtime, GUI and FBD engineer-journey acceptance.
+- [ ] Complete the SH-11 57-image reference-to-rendered-screen comparison; 57 archive entries contain 54 unique payloads (duplicate aliases 29/30, 35/36, 51/52). Family/source mapping is documented, but per-screen rendered comparison and discrepancy acceptance remain incomplete.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
