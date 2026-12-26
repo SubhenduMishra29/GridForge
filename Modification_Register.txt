@@ -24725,3 +24725,14 @@ Source: selective transfer from PR #2065 onto the current #2022 continuation bas
 - Bound and released its Application event subscription through the Properties configuration-runtime lifecycle.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, persistence round-trip or engineering checks were run.
 ======================================================================
+
+
+GridForge V2 — MeasurementChannel logical-signal and physical-carrier authoring (Issue #1203)
+Date: 2026-12-26
+Source: selective transfer of the signal-authoring slice from PR #2065 onto the #2022 continuation branch.
+- Added SLD terminal-block Properties authoring for SignalDefinition records sourced only from one uniquely resolved, configured MeasurementChannel with canonical equipment/terminal identity.
+- Preserved the exact configured phase and engineering unit; unsupported signal types fail closed. No ratio transformation, scaling or unit conversion is applied.
+- Allocated SIGNAL tags through the active Application project tag policy and committed through Application instrumentation-wiring commands.
+- Added explicit binding of an existing logical signal to an active CableCore or PanelWire with user-selected direction; rejects missing/ambiguous signals and carriers, retired/replaced carriers and duplicate bindings.
+- Source fetch-back only. Control/Protection consumer endpoints, cross-canvas trace, schedules/export and save/close/reopen acceptance remain separate work.
+======================================================================
