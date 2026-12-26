@@ -2254,3 +2254,14 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete authorized project save/close/reopen, runtime, GUI and FBD engineer-journey acceptance.
 - [ ] Complete the SH-11 57-image reference-to-rendered-screen comparison; 57 archive entries contain 54 unique payloads (duplicate aliases 29/30, 35/36, 51/52). Family/source mapping is documented, but per-screen rendered comparison and discrepancy acceptance remain incomplete.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — CAD-03D Drawing Register project persistence reconciliation
+- [x] Confirm #2022 already contains the canonical Core CAD DrawingRegister, Application command/handler/service, ProjectLifecycleService ownership and DWG export service/workflow/adapter.
+- [x] Correct the missing persistence boundary: LoadedProject decodes the optional project drawing_register; legacy packages default to an empty project-owned register; project identity/schema are validated.
+- [x] Add typed/mapping DrawingRegister input to ProjectPersistenceService.save, validate project ownership, serialize the register into project.json and include it in the canonical project-field allow-list/history snapshot.
+- [x] Confirm ProjectLifecycleService already supplies the register to the save snapshot and restores it from LoadedProject during activation/rollback.
+- [ ] Reconcile and selectively port Panda PR #2077 regression tests after tests are authorized; do not merge its 58-commit-behind branch wholesale.
+- [ ] Implement the canonical Drawing Register read projection, semantic event and workspace surface; complete governed approval workflow, multi-page drawing authoring and CAD-to-Panel Design integration.
+- [ ] Complete authorized save/close/reopen, DWG publication recovery and GUI acceptance.
+- **Verification:** source fetch-back/static contract inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
