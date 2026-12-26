@@ -24750,3 +24750,15 @@ Source: selectively reconciled from PR #1554 against the latest #2022 continuati
 - Corrected ambiguous-path classification to preserve AMBIGUOUS when duplicate active hop evidence is present.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or persistence-round-trip checks were run.
 ======================================================================
+
+
+GridForge V2 — Control/Protection endpoint authoring and Inspector reconciliation UI (selective #1554 transfer)
+Date: 2026-12-26
+- Added explicit SLD Properties authoring for Protection RelayInput endpoint bindings using the exact active ProtectionMeasurementBinding, canonical MeasurementChannel, active terminal point and terminal block; signal type, phase and unit must match exactly.
+- Added Control endpoint authoring from the active Control read model's Control/component/input identities, with exact MeasurementChannel type/phase/unit compatibility and no implicit conversion. Mapping plus physical endpoint uses the shared atomic Application command.
+- Added Control and Protection endpoint sink revision/removal controls. Control removal reconciles and removes the exact canonical Control mapping atomically; Protection removal retains the source binding and removes only the exact physical endpoint after reconciliation.
+- Added Control Inspector endpoint-resolution status and diagnostics, repaired its missing navigator-binding API expected by ControlWorkspace, and added Protection Inspector endpoint-resolution list for resolved and unresolved bindings.
+- Updated read-only physical provenance rendering to include the exact ordered carrier/accessory route and stable hop identities.
+- SLD Properties endpoint selectors refresh from the latest Application snapshot after creation/revision/removal. Control action identities are deduplicated in the authoring selector.
+- Source fetch-back only. Host-level navigator composition and end-to-end Control/Protection/SLD navigation acceptance remain pending; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+======================================================================
