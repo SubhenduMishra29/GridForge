@@ -2068,3 +2068,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete end-to-end route/endpoint lifecycle regression coverage, export acceptance, save/close/reopen and engineer-journey acceptance.
 
 **Boundary:** source integration and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
+
+
+### Issue #1203 / SLD boundary — remaining selective #1554 source reconciliation
+- [x] Preserve SLD connection undo across Draft→Core owner-ID remapping using stable topology signatures and exact terminal-point identity.
+- [x] Compare nullable terminal_point_id in Core-to-SLD endpoint association validation.
+- [x] Add deterministic terminal accessory schedule projection with explicit continuity/lifecycle states and no inferred conductivity.
+- [x] Confirmed current #2022 already contains canonical DraftNetwork value normalization, expanded instrumentation event sections, PT/CVT shunt handler forwarding, CT/PT terminal aliases and terminal_point_id migration support; no duplicate changes needed.
+- [ ] Retain and port #1554 regression test additions only after tests are authorized; runtime engineering smoke remains deferred.
+
+**Boundary:** source corrections/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
