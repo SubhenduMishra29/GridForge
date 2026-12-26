@@ -2296,3 +2296,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Initialize the shared presentation style tokens inside MapWorkspaceView.__init__ before applying token-based layout margins and spacing; the prior constructor referenced an undefined local `tokens`.
 - [ ] Confirm startup and Map activation locally after the user authorizes runtime/GUI verification.
 - **Verification:** source update and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — Control Explorer composition and selection integration
+- [x] Confirm main.py requires ControlWorkspace.editor_explorer when composing the canonical ControlEditor, but the ControlWorkspace interface did not expose that property; this prevented the composition root from completing.
+- [x] Instantiate the existing Application-read-model-backed ControlExplorer as the canonical Explorer region; expose it through editor_explorer rather than substituting a placeholder widget.
+- [x] Refresh/clear the Explorer with Control read-model lifecycle and route Explorer rung/component selection through LadderInteraction's existing selection validation and Inspector callbacks.
+- [x] Mirror canvas and canonical SelectionManager component/rung selection back into the Explorer without recursive selection dispatch.
+- [ ] Verify startup, project activation, Ladder/FBD switching and Explorer-to-canvas/Inspector journeys locally when runtime/GUI checks are authorized.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
