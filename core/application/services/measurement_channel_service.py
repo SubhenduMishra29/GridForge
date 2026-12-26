@@ -349,6 +349,7 @@ class MeasurementChannelService:
         self._channels: dict[str, MeasurementChannel] = {}
         self._sample_published_handler: Callable[[str, float, float, str], Any] | None = None
         self._instrumentation_wiring_provider: Callable[[], Any] | None = None
+        self._project_instrumentation_provider: Callable[[], ProjectInstrumentationCollection] | None = None
 
     def authorize_producer_clock_epoch_transition(
         self, authorization: ProducerClockEpochTransitionAuthorization,
@@ -394,6 +395,14 @@ class MeasurementChannelService:
         if authorizer is not None and not callable(authorizer):
             raise TypeError("solver instance authorizer must be callable or None.")
         self._solver_instance_authorizer = authorizer
+
+    def bind_project_instrumentation_provider(
+        self, provider: Callable[[], ProjectInstrumentationCollection] | None
+    ) -> None:
+        """Bind the active project's immutable physical measurement source inventory."""
+        if provider is not None and not callable(provider):
+            raise TypeError("project instrumentation provider must be callable or None.")
+        self._project_instrumentation_provider = provider
 
     def bind_instrumentation_wiring_provider(self, provider: Callable[[], Any] | None) -> None:
         """Bind the active project's canonical physical instrumentation inventory."""
@@ -1291,7 +1300,7 @@ class MeasurementChannelService:
     def create_channel(
         self, *, definition: Mapping[str, Any], transaction: Transaction,
     ) -> ApplicationResult[str]:
-        """Author one explicitly configured CT or PT/CVT secondary channel transactionally."""
+        """Author one explicitly configured physical or CT/PT/CVT measurement channel transactionally."""
         self._require_transaction(transaction)
         with self._execution_lock:
             channel = self._build_configured_channel(definition)
@@ -1305,18 +1314,33 @@ class MeasurementChannelService:
             source_type = str(
                 getattr(channel.source, "element_type", type(channel.source).__name__)
             ).strip().upper()
-            return ApplicationResult.success_result(
-                value=channel.id,
-                message=(
+            physical_reference = getattr(channel, "source_reference", None)
+            terminal_role = (
+                channel.source_terminal.terminal_role
+                if isinstance(channel.source_terminal, EndpointReference) else None
+            )
+            message = (
+                f"Physical measurement source channel created: {channel.id}"
+                if isinstance(physical_reference, MeasurementSourceReference)
+                else (
                     f"{source_type} secondary voltage measurement channel created: {channel.id}"
                     if source_type in {"PT", "CVT"}
                     else f"CT secondary current measurement channel created: {channel.id}"
-                ),
+                )
+            )
+            return ApplicationResult.success_result(
+                value=channel.id,
+                message=message,
                 metadata={
                     "channel_id": channel.id,
                     "source_id": channel.source_id,
                     "source_type": source_type,
-                    "terminal_role": channel.source_terminal.terminal_role,
+                    "terminal_role": terminal_role,
+                    "source_reference": (
+                        physical_reference.to_mapping()
+                        if isinstance(physical_reference, MeasurementSourceReference) else None
+                    ),
+                    "source_installation_id": getattr(channel, "source_installation_id", None),
                     "signal_type": channel.signal_type.value,
                     "phase": channel.phase.value,
                     "unit": channel.unit,
@@ -1340,8 +1364,19 @@ class MeasurementChannelService:
             return ApplicationResult.success_result(
                 value=channel.id,
                 message=f"Temperature measurement channel created: {channel.id}",
-                metadata={"channel_id": channel.id, "source_id": channel.source_id,
-                          "terminal_role": channel.source_terminal.terminal_role},
+                metadata={
+                    "channel_id": channel.id,
+                    "source_id": channel.source_id,
+                    "terminal_role": (
+                        channel.source_terminal.terminal_role
+                        if isinstance(channel.source_terminal, EndpointReference) else None
+                    ),
+                    "source_reference": (
+                        channel.source_reference.to_mapping()
+                        if isinstance(channel.source_reference, MeasurementSourceReference) else None
+                    ),
+                    "source_installation_id": channel.source_installation_id,
+                },
             )
 
     def _build_temperature_channel(self, definition: Mapping[str, Any]) -> MeasurementChannel:
@@ -1349,7 +1384,13 @@ class MeasurementChannelService:
             raise TypeError("Temperature channel definition must be a mapping.")
         if self._context is None or self._network is None or self._project_id != self._context.project_id:
             raise RuntimeError("Temperature channel authoring requires an active project and Network.")
-        channel = self._provision_definition(self._context, self._network, definition)
+        instrumentation = (
+            self._project_instrumentation_provider()
+            if self._project_instrumentation_provider is not None else None
+        )
+        channel = self._provision_definition(
+            self._context, self._network, definition, instrumentation=instrumentation
+        )
         self._validate_temperature_channel_definition(definition, channel)
         producer_id = self._normalize_optional_id(definition.get("producer_id"))
         channel.producer_id = producer_id
@@ -1477,7 +1518,22 @@ class MeasurementChannelService:
 
 
     def _build_configured_channel(self, definition: Mapping[str, Any]) -> MeasurementChannel:
-        """Build only explicitly configured CT-current or PT/CVT-voltage channels."""
+        """Build one explicitly configured physical, CT-current or PT/CVT-voltage channel."""
+        if not isinstance(definition, Mapping):
+            raise TypeError("Measurement channel definition must be a mapping.")
+        if definition.get("source_reference") is not None:
+            if self._context is None or self._network is None or self._project_id != self._context.project_id:
+                raise RuntimeError("Physical source channel authoring requires an active project and Network.")
+            instrumentation = (
+                self._project_instrumentation_provider()
+                if self._project_instrumentation_provider is not None else None
+            )
+            channel = self._provision_definition(
+                self._context, self._network, definition, instrumentation=instrumentation
+            )
+            channel.producer_id = self._normalize_optional_id(definition.get("producer_id"))
+            channel._bind_sample_update_authority(self._sample_update_authority)
+            return channel
         terminal_data = definition.get("source_terminal", definition.get("source_terminal_reference"))
         if not isinstance(terminal_data, Mapping):
             raise ValueError("Measurement channel authoring requires an explicit source_terminal mapping.")
