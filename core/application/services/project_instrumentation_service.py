@@ -8,7 +8,7 @@ from core.application.command import Command
 from core.application.commands.project_instrumentation_commands import (
     SET_PROJECT_INSTRUMENTATION, SetProjectInstrumentationCommand,
 )
-from core.application.instrumentation import (
+from core.measurement.project_instrumentation import (
     ProjectInstrumentationCollection, validate_instrumentation_targets,
 )
 from core.application.results import ApplicationResult
