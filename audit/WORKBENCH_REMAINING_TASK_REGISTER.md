@@ -2304,3 +2304,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Mirror canvas and canonical SelectionManager component/rung selection back into the Explorer without recursive selection dispatch.
 - [ ] Verify startup, project activation, Ladder/FBD switching and Explorer-to-canvas/Inspector journeys locally when runtime/GUI checks are authorized.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — Control selection binding lifecycle contract
+- [x] Reconcile ControlWorkspace constructor and lifecycle API with main.py composition: composition passes `auto_bind_selection=False` and subsequently calls `bind_selection_manager()`; the workspace previously accepted neither contract.
+- [x] Add validated, backward-compatible `auto_bind_selection` constructor option (default enabled), idempotent `bind_selection_manager()`, and guarded disposal of the acquired selection subscription.
+- [ ] Verify composition-root startup, subscription acquisition/rollback and workspace disposal locally when runtime/GUI verification is authorized.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
