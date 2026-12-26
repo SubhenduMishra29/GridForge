@@ -24781,3 +24781,16 @@ Date: 2026-12-26
 - Closed PR #1694 as production source already integrated; its regression tests remain deferred under source-only restrictions.
 - Remaining: production heterogeneous electrical network coupling/terminal current injection, generator/load plugin interoperability and accepted/rejected-step integration. PR #1628's alternate unversioned component contract is not canonical and must be adapted to the existing versioned #1694 contract.
 ======================================================================
+
+
+GridForge V2 — Project-scoped physical measurement source inventory (selective PR #1628 transfer)
+Date: 2026-12-26
+- Added Core measurement-domain PhysicalMeasurementSource, MeasurementSourceReference, MeasurementSourceInstallation and immutable ProjectInstrumentationCollection. The collection was placed in core/measurement/project_instrumentation.py rather than Application so Core owns measurement/source identity and Persistence does not depend on Application; core/application/instrumentation.py remains a compatibility re-export.
+- Added transactional ProjectInstrumentationService commands for add/update/remove/replace operations, active project/network fencing, target validation and undo. Inventory edits are rejected while an active MeasurementChannel references the source, interface or installation.
+- Extended MeasurementChannel with immutable physical source/interface/installation identity and raw source minimum/maximum bounds; sample updates validate the source range before channel scaling. Added Core provisioning for physical source channels.
+- Extended MeasurementChannelService activation, serialization, create/update and temperature-channel paths to resolve an exact source interface + unique active installation, preserve declared phase/unit/signal kind, require producer ID/trusted timestamp domain/positive stale duration, and avoid pretending physical sensor sources are electrical terminals. Physical source channels are supported through the existing transactional MeasurementChannel command path.
+- Added Application/bootstrap composition, project lifecycle activation/rollback, project instrumentation access and save integration. Project persistence now stores the inventory in project.json under schema 13; added schema 12→13 migration with an explicit empty inventory for legacy projects.
+- Corrected history verification for schema migrations: old history/archive snapshots are verified against the original on-disk schema before migration; migrated in-memory data is not incorrectly compared to the old digest, and the next save appends a new child revision.
+- PR #1628's alternative unversioned dynamic-component contract and custom integrator were not integrated. The existing versioned #1694 contract remains canonical; #1628 network coupling and generator/load models require adaptation to it. The PR's instrumentation-wiring duplicates were already superseded by current #2022 source.
+- Remaining: physical source inventory authoring UI, read-model/event projection, end-to-end channel lifecycle regression coverage, and dynamic plugin/network coupling. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+======================================================================
