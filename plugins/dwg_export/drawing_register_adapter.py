@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from core.application.drawing_register import DrawingRegister, DrawingRegisterEntry
+from core.application.commands.drawing_register_commands import SetDrawingRegisterCommand
 
 from .drawing_plan import DrawingDocumentMetadata
 from .service import ExportResult
@@ -95,7 +96,9 @@ class ApplicationDrawingRegisterAdapter:
         if replacement == current:
             return current
         self._assert_source_current(entries)
-        outcome = self._application.execute(service.create_replace_command(replacement))
+        outcome = self._application.execute(SetDrawingRegisterCommand(
+            expected_register=current, replacement_register=replacement,
+        ))
         if not getattr(outcome, "success", False):
             raise RuntimeError("Application rejected the Drawing Register export-acceptance command.")
         return service.register
@@ -118,7 +121,9 @@ class ApplicationDrawingRegisterAdapter:
             replacement = replacement.without_entry(entry.record_id)
         if replacement == current:
             return current
-        outcome = self._application.execute(service.create_replace_command(replacement))
+        outcome = self._application.execute(SetDrawingRegisterCommand(
+            expected_register=current, replacement_register=replacement,
+        ))
         if not getattr(outcome, "success", False):
             raise RuntimeError("Application rejected the Drawing Register export-compensation command.")
         return service.register
