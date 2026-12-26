@@ -532,7 +532,8 @@ class ControlInspector(QWidget):
             focus_widgets = [editor for _value_type, editor in self._configuration_fields.values()]
             focus_widgets.append(self._apply)
             for previous, current in zip(focus_widgets, focus_widgets[1:]):
-                QWidget.setTabOrder(previous, current)
+                if previous.window() is current.window():
+                    QWidget.setTabOrder(previous, current)
 
     def _configuration_values(self) -> dict[str, Any]:
         values: dict[str, Any] = {}
