@@ -141,3 +141,46 @@ treated as equipment terminals.
 The reviewed local anchor map, instance offsets, and resolved world positions
 remain export provenance/display geometry only. They do not create or infer
 electrical connectivity.
+
+## Export journal recovery
+
+Multi-drawing publication writes schema-version-2 recovery journals under
+`.gridforge-export-journal`. The journal retains each staged/final file name,
+size, SHA-256 digest, and the complete `ExportResult` provenance needed to
+reconstruct the Application callback payload after a process restart.
+
+Recovery is explicit and never runs automatically during plugin activation or
+the next export:
+
+```python
+from plugins.dwg_export import DWGExportWorkflow
+
+inspections = DWGExportWorkflow.inspect_recovery(output_directory)
+for inspection in inspections:
+    if not inspection.recoverable:
+        # Preserve mismatched, missing, unsupported or ambiguous artifacts.
+        continue
+
+    # Complete only after confirming the callback is idempotent by export_id.
+    DWGExportWorkflow.recover_journal(
+        inspection.journal_path,
+        action="complete",
+        on_published=idempotent_drawing_register_commit,
+    )
+```
+
+Use `action="rollback"` to remove only files whose regular-file type, size and
+SHA-256 still match the journal. If a Drawing Register commit may have been
+attempted, rollback requires an idempotent `on_publish_rollback` Application
+compensation callback before any published file is removed. A
+`REGISTER_COMMIT_PENDING` journal is inherently ambiguous after interruption:
+completion replays the idempotent commit callback, while rollback replays the
+idempotent compensation callback. Operators must choose the intended action;
+the workflow does not guess.
+
+Schema-version-1 journals do not contain sufficient export-result provenance
+for safe callback reconstruction. They remain blocked for manual reconciliation
+and are never silently upgraded or automatically deleted. Unknown staging
+artifacts, symlinks, missing files and hash mismatches are retained for review.
+A completed or rolled-back journal remains as an audit record; only the verified
+staging files and an empty staging directory are cleaned up.
