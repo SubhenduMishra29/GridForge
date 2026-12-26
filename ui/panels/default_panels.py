@@ -2095,15 +2095,16 @@ class PropertiesPanelWidget(QWidget):
         signal_to_carrier.currentIndexChanged.connect(refresh_signal_binding_enabled)
         revise_id.currentIndexChanged.connect(refresh_signal_binding_enabled)
         revise_kind.currentIndexChanged.connect(refresh_signal_binding_enabled)
-        bind_signal.clicked.connect(
-            lambda _=False, signal=signal_to_carrier, kind=revise_kind,
-            carrier=revise_id, direction=carrier_direction:
+        def bind_selected_signal(_checked: bool = False) -> None:
             self._bind_instrumentation_signal_carrier(
-                controller, str(signal.currentData() or ""),
-                str(kind.currentData() or ""), str(carrier.currentData() or ""),
-                str(direction.currentData() or ""),
+                controller, str(signal_to_carrier.currentData() or ""),
+                str(revise_kind.currentData() or ""), str(revise_id.currentData() or ""),
+                str(carrier_direction.currentData() or ""),
             )
-        )
+            populate_binding_choices()
+            populate_signal_choices()
+
+        bind_signal.clicked.connect(bind_selected_signal)
         add_signal.clicked.connect(lambda _=False: populate_signal_choices())
         layout.addRow("Logical signal", signal_to_carrier)
         layout.addRow("Carrier direction", carrier_direction)
