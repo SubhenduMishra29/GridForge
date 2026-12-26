@@ -1,7 +1,7 @@
 """Plugin-owned orchestration for backend-neutral drawing export."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
@@ -20,6 +20,7 @@ class ExportResult:
     source_kind: str | None = None
     source_id: str | None = None
     source_document_id: str | None = None
+    export_id: str | None = None
 
 
 class DrawingExportBackend(Protocol):
@@ -65,6 +66,8 @@ class DWGExportService:
             raise RuntimeError("Backend entity count does not match the validated plan")
         if result.backend_id != self._backend_id:
             raise RuntimeError("Backend identity in ExportResult does not match configured backend")
+        if result.export_id is not None and result.export_id != plan.export_id:
+            raise RuntimeError("Backend export identity does not match the validated DrawingPlan")
         expected_provenance = {
             "project_id": plan.project_id,
             "source_revision": plan.source_revision,
@@ -79,4 +82,4 @@ class DWGExportService:
                     f"Backend export provenance mismatch for {field_name}: "
                     f"expected {expected!r}, received {actual!r}"
                 )
-        return result
+        return replace(result, export_id=plan.export_id)
