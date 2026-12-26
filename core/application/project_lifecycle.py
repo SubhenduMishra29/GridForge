@@ -21,7 +21,7 @@ from core.protection.project_configuration import ProtectionProjectConfiguration
 
 from .project import ProjectContext
 from .project_presentation import ProjectPresentationCollection
-from .drawing_register import DrawingRegister
+from core.cad.drawing_register import DrawingRegister, DrawingRegisterEntry
 
 ProjectLoader = Callable[[Path], LoadedProject]
 ProjectSaver = Callable[..., ProjectHistoryArchive | None]
