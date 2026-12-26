@@ -488,24 +488,42 @@ class DWGExportWorkflow:
         staging = Path(staging_value)
         if staging.parent.resolve() != output or not staging.name.startswith(".gridforge-dwg-"):
             raise ValueError("Staging directory is outside the export directory or has an invalid name.")
+        export_id = record.get("export_id")
+        project_id = record.get("project_id")
+        source_revision = record.get("source_revision")
+        if not isinstance(export_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", export_id):
+            raise ValueError("Journal export_id is invalid.")
+        if not isinstance(project_id, str) or not project_id or not isinstance(source_revision, str) or not source_revision:
+            raise ValueError("Journal project/revision provenance is invalid.")
+        for flag in ("register_commit_required", "register_commit_attempted",
+                     "register_commit_committed", "register_compensation_attempted",
+                     "register_compensated"):
+            if not isinstance(record.get(flag), bool):
+                raise ValueError(f"Journal {flag} flag is invalid.")
         files = record.get("files")
-        if not isinstance(files, list) or not files:
-            raise ValueError("Journal files must be a non-empty list.")
+        if not isinstance(files, list) or not files or len(files) > len(DWGExportWorkflow._DRAWING_ORDER):
+            raise ValueError("Journal files must contain one or two drawing entries.")
         entries: list[tuple[dict[str, Any], Path, Path]] = []
         seen_final: set[str] = set()
+        seen_staged: set[str] = set()
+        seen_kinds: set[str] = set()
         for entry in files:
             if not isinstance(entry, dict):
                 raise ValueError("Journal file entry must be an object.")
             kind = entry.get("drawing_type")
             final_name, staged_name = entry.get("final_name"), entry.get("staged_name")
-            if kind not in DWGExportWorkflow._DRAWING_ORDER:
-                raise ValueError("Journal contains an unsupported drawing type.")
+            if kind not in DWGExportWorkflow._DRAWING_ORDER or kind in seen_kinds:
+                raise ValueError("Journal contains an unsupported or duplicate drawing type.")
+            seen_kinds.add(kind)
             for name in (final_name, staged_name):
                 if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
                     raise ValueError("Journal contains an unsafe file name.")
-            if final_name in seen_final:
-                raise ValueError("Journal contains duplicate final output names.")
+            if final_name in seen_final or staged_name in seen_staged:
+                raise ValueError("Journal contains duplicate output or staging names.")
+            if final_name != f"{export_id}_{kind.upper()}.dwg" and not final_name.endswith(f"_{kind.upper()}.dwg"):
+                raise ValueError("Journal final output name does not match its drawing type.")
             seen_final.add(final_name)
+            seen_staged.add(staged_name)
             size, digest = entry.get("size"), entry.get("sha256")
             if isinstance(size, bool) or not isinstance(size, int) or size < 0:
                 raise ValueError("Journal file size is invalid.")
@@ -518,8 +536,16 @@ class DWGExportWorkflow:
                 raise ValueError("Journal export-result provenance is incomplete.")
             if isinstance(result["entity_count"], bool) or not isinstance(result["entity_count"], int) or result["entity_count"] < 0:
                 raise ValueError("Journal entity_count is invalid.")
-            if not isinstance(result["format"], str) or not isinstance(result["backend_id"], str):
-                raise ValueError("Journal format/backend identity is invalid.")
+            if not isinstance(result["format"], str) or result["format"].lower().lstrip(".") != "dwg":
+                raise ValueError("Journal format is invalid.")
+            if not isinstance(result["backend_id"], str) or not result["backend_id"]:
+                raise ValueError("Journal backend identity is invalid.")
+            if result["project_id"] != project_id or result["source_revision"] != source_revision:
+                raise ValueError("Per-file result provenance does not match journal project/revision.")
+            for optional_field in ("source_kind", "source_id", "source_document_id"):
+                value = result[optional_field]
+                if value is not None and (not isinstance(value, str) or not value):
+                    raise ValueError(f"Journal {optional_field} provenance is invalid.")
             entries.append((entry, output / final_name, staging / staged_name))
         if staging.exists() and (staging.is_symlink() or not staging.is_dir()):
             raise ValueError("Staging path is not a safe directory.")
