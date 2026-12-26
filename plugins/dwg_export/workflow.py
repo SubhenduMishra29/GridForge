@@ -383,11 +383,20 @@ class DWGExportWorkflow:
         path = Path(journal_path)
         record = DWGExportWorkflow._read_recovery_record(path)
         output, staging, entries = DWGExportWorkflow._validated_recovery_paths(path, record)
+        state = record["state"]
+        if state in {"COMPLETE", "ROLLED_BACK"}:
+            raise RuntimeError(
+                f"Recovery journal is terminal ({state}); terminal journals cannot be replayed."
+            )
         results = DWGExportWorkflow._recovery_results(entries)
-        register_attempted = bool(record.get("register_commit_attempted"))
-        register_committed = bool(record.get("register_commit_committed"))
+        register_attempted = record["register_commit_attempted"]
+        register_committed = record["register_commit_committed"]
 
         if action == "complete":
+            if record["register_compensated"]:
+                raise RuntimeError(
+                    "Drawing Register compensation has already completed; this journal can only be rolled back."
+                )
             if record.get("register_commit_required") and not register_committed and on_published is None:
                 raise RuntimeError(
                     "Drawing Register reconciliation is required. Supply the idempotent on_published callback."
@@ -438,11 +447,11 @@ class DWGExportWorkflow:
             for candidate in (final_path, staged_path):
                 if candidate.exists():
                     DWGExportWorkflow._require_matching_file(candidate, entry["size"], entry["sha256"])
-        if (register_attempted or register_committed) and on_publish_rollback is None:
+        if register_attempted and not record["register_compensated"] and on_publish_rollback is None:
             raise RuntimeError(
                 "Drawing Register compensation is required before rollback; supply the idempotent callback."
             )
-        if register_attempted or register_committed:
+        if register_attempted and not record["register_compensated"]:
             record["register_compensation_attempted"] = True
             DWGExportWorkflow._write_journal(path, record)
             try:
@@ -456,6 +465,10 @@ class DWGExportWorkflow:
                 ) from exc
             record["register_compensated"] = True
             record["register_commit_committed"] = False
+            # Persist the compensation boundary before deleting any published
+            # artifact. A restart can resume rollback without replaying a
+            # commit from the previous REGISTER_COMMIT_PENDING state.
+            record["state"] = "RECOVERY_REQUIRED"
             DWGExportWorkflow._write_journal(path, record)
 
         for entry, final_path, staged_path in entries:
@@ -512,6 +525,45 @@ class DWGExportWorkflow:
                      "register_compensated"):
             if not isinstance(record.get(flag), bool):
                 raise ValueError(f"Journal {flag} flag is invalid.")
+        state = record.get("state")
+        allowed_states = {
+            "PREPARED", "FILES_PUBLISHED", "REGISTER_COMMIT_PENDING",
+            "REGISTER_COMMITTED", "RECOVERY_REQUIRED", "COMPLETE", "ROLLED_BACK",
+        }
+        if state not in allowed_states:
+            raise ValueError(f"Journal state is unsupported: {state!r}.")
+        register_required = record["register_commit_required"]
+        register_attempted = record["register_commit_attempted"]
+        register_committed = record["register_commit_committed"]
+        compensation_attempted = record["register_compensation_attempted"]
+        compensated = record["register_compensated"]
+        if register_attempted and not register_required:
+            raise ValueError("Journal records a Drawing Register attempt when no commit was required.")
+        if register_committed and not register_attempted:
+            raise ValueError("Journal cannot be committed before a commit attempt.")
+        if compensation_attempted and not register_attempted:
+            raise ValueError("Journal cannot compensate a Drawing Register commit that was never attempted.")
+        if compensated and not compensation_attempted:
+            raise ValueError("Journal records completed compensation without a compensation attempt.")
+        if register_committed and compensated:
+            raise ValueError("Journal cannot be both committed and compensated.")
+        if state in {"REGISTER_COMMIT_PENDING", "REGISTER_COMMITTED"} and not (
+            register_required and register_attempted
+        ):
+            raise ValueError(f"{state} requires an attempted Drawing Register commit.")
+        if state == "REGISTER_COMMITTED" and not register_committed:
+            raise ValueError("REGISTER_COMMITTED state requires a confirmed commit.")
+        if state == "PREPARED" and (register_attempted or register_committed or compensation_attempted or compensated):
+            raise ValueError("PREPARED journal cannot contain Drawing Register activity.")
+        if state == "FILES_PUBLISHED" and (register_attempted or register_committed or compensation_attempted or compensated):
+            raise ValueError("FILES_PUBLISHED journal cannot contain Drawing Register activity.")
+        if state == "COMPLETE" and register_required != register_committed:
+            raise ValueError("COMPLETE journal must have its required Drawing Register commit confirmed.")
+        if state == "ROLLED_BACK" and register_attempted and not compensated:
+            raise ValueError("ROLLED_BACK journal requires confirmed Drawing Register compensation.")
+        if state == "ROLLED_BACK" and not register_attempted and (compensation_attempted or compensated):
+            raise ValueError("ROLLED_BACK journal has inconsistent compensation flags.")
+
         files = record.get("files")
         if not isinstance(files, list) or not files or len(files) > len(DWGExportWorkflow._DRAWING_ORDER):
             raise ValueError("Journal files must contain one or two drawing entries.")
@@ -523,6 +575,8 @@ class DWGExportWorkflow:
             if not isinstance(entry, dict):
                 raise ValueError("Journal file entry must be an object.")
             kind = entry.get("drawing_type")
+            if not isinstance(entry.get("published"), bool):
+                raise ValueError("Journal published flag must be Boolean.")
             final_name, staged_name = entry.get("final_name"), entry.get("staged_name")
             if kind not in DWGExportWorkflow._DRAWING_ORDER or kind in seen_kinds:
                 raise ValueError("Journal contains an unsupported or duplicate drawing type.")
@@ -559,6 +613,12 @@ class DWGExportWorkflow:
                 if value is not None and (not isinstance(value, str) or not value):
                     raise ValueError(f"Journal {optional_field} provenance is invalid.")
             entries.append((entry, output / final_name, staging / staged_name))
+        if state in {
+            "FILES_PUBLISHED", "REGISTER_COMMIT_PENDING", "REGISTER_COMMITTED", "COMPLETE",
+        } and not all(entry["published"] for entry, _, _ in entries):
+            raise ValueError(f"{state} journal must mark every drawing as published.")
+        if state == "PREPARED" and any(entry["published"] for entry, _, _ in entries):
+            raise ValueError("PREPARED journal cannot mark a drawing as published.")
         if staging.exists() and (staging.is_symlink() or not staging.is_dir()):
             raise ValueError("Staging path is not a safe directory.")
         return output, staging, entries
