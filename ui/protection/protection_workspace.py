@@ -1058,6 +1058,13 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._locate_wiring_button.setEnabled(False)
         self._locate_wiring_status = QLabel("", self)
+        self._wiring_provenance = QListWidget(self)
+        self._wiring_provenance.setObjectName("ProtectionEndpointReconciliationList")
+        self._wiring_provenance.setAccessibleName("Protection signal endpoint reconciliation")
+        self._wiring_provenance.setAccessibleDescription(
+            "Resolved and unresolved canonical MeasurementChannel-to-Protection input endpoint bindings, "
+            "including physical route diagnostics."
+        )
         self._review_measurement_bindings_button = QPushButton(
             "Review Measurement Bindings & Commissioning", self
         )
@@ -1084,6 +1091,8 @@ class ProtectionInspector(QGroupBox):
         layout.addWidget(self._dependency_baseline_status)
         layout.addWidget(self._locate_wiring_button)
         layout.addWidget(self._locate_wiring_status)
+        layout.addWidget(QLabel("Protection signal endpoint reconciliation (resolved and unresolved)", self))
+        layout.addWidget(self._wiring_provenance)
         layout.addWidget(self._review_measurement_bindings_button)
         layout.addWidget(self._measurement_binding_navigation_status)
         self._editor_scroll = QScrollArea(self)
@@ -1207,7 +1216,40 @@ class ProtectionInspector(QGroupBox):
         ):
             raise TypeError("navigator must expose locate_protection_elements().")
         self._instrumentation_navigator = navigator
+        self._refresh_wiring_reconciliation()
         self._update_locate_wiring_state()
+
+    def _refresh_wiring_reconciliation(self) -> None:
+        """Show exact Protection endpoint resolution, including unresolved physical routes."""
+        self._wiring_provenance.clear()
+        if not self._visible_element_ids:
+            self._wiring_provenance.addItem("Select a Protection function to inspect its signal endpoints.")
+            return
+        try:
+            resolutions = tuple(self._application.resolve_instrumentation_signal_endpoints())
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            self._wiring_provenance.addItem(
+                f"Endpoint reconciliation unavailable: {type(exc).__name__}: {exc}"
+            )
+            return
+        targets = tuple(
+            item for item in resolutions
+            if item.endpoint_kind == "PROTECTION_INPUT"
+            and item.owner_id in self._visible_element_ids
+        )
+        if not targets:
+            self._wiring_provenance.addItem(
+                "No persisted Protection signal endpoint bindings for the selected function(s)."
+            )
+            return
+        for item in sorted(targets, key=lambda value: (value.owner_id, value.port, value.binding_id)):
+            status = str(item.status).upper()
+            diagnostics = "; ".join(item.diagnostics)
+            self._wiring_provenance.addItem(
+                f"{status} | signal {item.signal_id} | binding {item.binding_id} | "
+                f"relay input {item.port}"
+                + (f" | {diagnostics}" if diagnostics else "")
+            )
 
     def _update_locate_wiring_state(self) -> None:
         self._locate_wiring_button.setEnabled(
@@ -1229,6 +1271,7 @@ class ProtectionInspector(QGroupBox):
         self._instrumentation_navigator = None
         self._measurement_binding_navigator = None
         self._visible_element_ids = ()
+        self._wiring_provenance.clear()
         self._update_locate_wiring_state()
         if self._selection_bound:
             try:
@@ -1670,7 +1713,9 @@ class ProtectionInspector(QGroupBox):
     def refresh(self) -> None:
         self._clear_editor()
         self._locate_wiring_status.setText("")
+        self._wiring_provenance.clear()
         self._visible_element_ids = ()
+        self._refresh_wiring_reconciliation()
         self._update_locate_wiring_state()
         selected = self._selection_manager.get_selected_ids(domain=self._selection_manager.PROTECTION)
         if not selected:
@@ -1780,6 +1825,7 @@ class ProtectionInspector(QGroupBox):
         self._visible_element_ids = tuple(
             str(configuration.element_id) for configuration in visible_configurations
         )
+        self._refresh_wiring_reconciliation()
         self._update_locate_wiring_state()
         self._update_measurement_binding_navigation_state()
         decision_by_element = {
