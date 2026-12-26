@@ -59,7 +59,6 @@ class SelectionProjectionCoordinator:
         selection_manager: Any,
         application: Any = None,
         properties_panel: Any = None,
-        *,
         auto_bind_selection: bool = True,
     ) -> None:
         if selection_manager is None:
