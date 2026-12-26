@@ -28,7 +28,8 @@ class ApplicationDrawingRegisterAdapter:
     Construct immediately before starting an export, while its source project
     is active. Keep the same adapter for both callbacks and in-process recovery.
     For restart recovery, construct a new adapter after reopening the same
-    project; its explicit recovery call is still fenced by project and revision.
+    project. Commit replay is fenced by source revision; compensation is fenced
+    by active project identity and exact immutable record equality.
     """
 
     def __init__(
