@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from core.application.command import Command
 from core.application.reversible import ReversibleCommand
-from core.application.instrumentation import ProjectInstrumentationCollection
+from core.measurement.project_instrumentation import ProjectInstrumentationCollection
 
 
 SET_PROJECT_INSTRUMENTATION = "project_instrumentation.set_collection"
