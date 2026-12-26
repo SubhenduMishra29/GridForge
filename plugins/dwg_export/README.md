@@ -37,13 +37,7 @@ lifecycle state from the plugin.
 ```python
 from plugins.dwg_export import ApplicationDrawingRegisterAdapter, DWGExportWorkflow
 
-register_adapter = ApplicationDrawingRegisterAdapter(
-    application,
-    document_metadata={
-        "sld": sld_document_metadata,
-        "control": control_document_metadata,
-    },
-)
+register_adapter = ApplicationDrawingRegisterAdapter(application)
 commit_register, compensate_register = register_adapter.callbacks()
 
 results = workflow.execute(
@@ -60,7 +54,7 @@ results = workflow.execute(
 )
 ```
 
-The adapter checks active project and activation generation, source revision,
+The workflow embeds each immutable title-block metadata snapshot and export identity in its recovery journal, so a newly constructed adapter can replay exact commit/compensation callbacks after restart without guessing drawing numbers or revisions. The adapter checks active project and activation generation, source revision,
 source kind/document identity, title-block project identity, and the final
 non-empty regular DWG artifact. It submits one reversible
 `SetDrawingRegisterCommand` through `Application.execute()` for all drawings
