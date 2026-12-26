@@ -21,7 +21,7 @@ from core.protection.project_configuration import ProtectionProjectConfiguration
 
 from .project import ProjectContext
 from .project_presentation import ProjectPresentationCollection
-from core.cad.drawing_register import DrawingRegister, DrawingRegisterEntry
+from core.cad.drawing_register import DrawingRegister
 
 ProjectLoader = Callable[[Path], LoadedProject]
 ProjectSaver = Callable[..., ProjectHistoryArchive | None]
@@ -180,7 +180,9 @@ class ProjectLifecycleService:
         self._ensure_not_disposed()
         return self._drawing_register
 
-    def replace_drawing_register(self, expected: DrawingRegister, replacement: DrawingRegister, transaction: Any) -> DrawingRegister:
+    def replace_drawing_register(
+        self, expected: DrawingRegister, replacement: DrawingRegister, transaction: Any
+    ) -> DrawingRegister:
         """Replace the active project's register inside the canonical command transaction."""
         self._ensure_not_disposed()
         context = self._require_context()
@@ -213,6 +215,7 @@ class ProjectLifecycleService:
             self._drawing_register = previous
             raise
         return replacement
+
     @property
     def project_history_archive(self) -> ProjectHistoryArchive | None:
         return self._project_history_archive
