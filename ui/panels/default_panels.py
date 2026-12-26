@@ -1944,6 +1944,7 @@ class PropertiesPanelWidget(QWidget):
         self._apply_instrumentation_wiring_result(
             result, f"Revised Control endpoint binding {binding_id.strip()}"
         )
+        self._refresh_endpoint_authoring_controls()
 
     def _remove_control_signal_endpoint_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a Control endpoint and its matching canonical mapping atomically."""
@@ -1974,6 +1975,7 @@ class PropertiesPanelWidget(QWidget):
         self._apply_instrumentation_wiring_result(
             result, f"Revised Protection endpoint binding {binding_id.strip()}"
         )
+        self._refresh_endpoint_authoring_controls()
 
     def _remove_protection_signal_endpoint_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a physical Protection endpoint while retaining its source binding."""
@@ -2675,23 +2677,7 @@ class PropertiesPanelWidget(QWidget):
             if not binding_id:
                 return
             self._remove_control_signal_endpoint_binding(controller, binding_id)
-            control_endpoint_remove.clear()
-            try:
-                refreshed = controller.application.read_instrumentation_wiring()
-            except (AttributeError, RuntimeError, TypeError, ValueError):
-                refreshed = None
-            if refreshed is not None:
-                for binding in refreshed.endpoint_bindings:
-                    endpoint_data = binding.get("endpoint", {})
-                    if endpoint_data.get("kind") == SignalEndpointKind.CONTROL_INPUT.value:
-                        control_endpoint_remove.addItem(
-                            f"{endpoint_data.get('owner_id')} / {endpoint_data.get('endpoint_id')}."
-                            f"{endpoint_data.get('port')} · signal {binding.get('signal_id')} · {binding.get('id')}",
-                            binding.get("id"),
-                        )
-            if control_endpoint_remove.count() == 0:
-                control_endpoint_remove.addItem("No persisted Control endpoint bindings", None)
-            remove_control_endpoint.setEnabled(control_endpoint_remove.currentData() is not None)
+            self._refresh_endpoint_authoring_controls()
         remove_control_endpoint.clicked.connect(remove_selected_control_endpoint)
         layout.addRow("Persisted Control endpoints", control_endpoint_remove)
         layout.addRow(remove_control_endpoint)
