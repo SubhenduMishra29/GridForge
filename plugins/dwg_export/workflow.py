@@ -620,6 +620,8 @@ class DWGExportWorkflow:
                 raise ValueError("Journal backend identity is invalid.")
             if result["project_id"] != project_id or result["source_revision"] != source_revision:
                 raise ValueError("Per-file result provenance does not match journal project/revision.")
+            if "export_id" in result and result["export_id"] != export_id:
+                raise ValueError("Per-file result export identity does not match journal export_id.")
             for optional_field in ("source_kind", "source_id", "source_document_id"):
                 value = result[optional_field]
                 if value is not None and (not isinstance(value, str) or not value):
