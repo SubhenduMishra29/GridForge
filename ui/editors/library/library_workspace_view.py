@@ -229,12 +229,12 @@ class LibraryWorkspaceView(QWidget):
             self._branch_editor,
         )
         self._branch_clear_conductor_system = QCheckBox(
-        self._branch_clear_conductor_system.setAccessibleName("Clear optional physical conductor inventory")
-        self._branch_clear_conductor_system.setAccessibleDescription("Explicitly remove attached conductor material and section inventory only; does not change electrical R/X/B parameters or conductor count.")
-        self._branch_clear_conductor_system.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             "Clear optional physical conductor inventory",
             self._branch_editor,
         )
+        self._branch_clear_conductor_system.setAccessibleName("Clear optional physical conductor inventory")
+        self._branch_clear_conductor_system.setAccessibleDescription("Explicitly remove attached conductor material and section inventory only; does not change electrical R/X/B parameters or conductor count.")
+        self._branch_clear_conductor_system.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._branch_clear_conductor_system.setToolTip(
             "Explicitly remove the attached conductor material/section inventory. "
             "This does not change the electrical R/X/B parameters or conductor count."
