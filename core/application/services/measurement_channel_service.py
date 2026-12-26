@@ -1531,6 +1531,8 @@ class MeasurementChannelService:
             channel = self._provision_definition(
                 self._context, self._network, definition, instrumentation=instrumentation
             )
+            if channel.signal_type is MeasurementSignalType.TEMPERATURE:
+                self._validate_temperature_channel_definition(definition, channel)
             channel.producer_id = self._normalize_optional_id(definition.get("producer_id"))
             channel._bind_sample_update_authority(self._sample_update_authority)
             return channel
