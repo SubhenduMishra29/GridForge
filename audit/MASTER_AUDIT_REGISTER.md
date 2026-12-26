@@ -2665,3 +2665,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Required correction:** implement a single atomic Application command that reconciles both Core terminal bindings and the corresponding canonical Simple Wire topology edges/attachment references, with stale-snapshot validation, one undo/redo record, rollback compensation and read-after-write consistency.
 - **Disposition:** do not port the endpoint replacement tranche as-is. PR #1398 remains open pending this correction and remaining acceptance.
 - **Verification:** source inspection only; no tests, imports, runtime, GUI or topology mutation were executed.
+
+
+## GF-MASTER-0166 — PR #1682 Madhuri source reconciliation — PRODUCTION SOURCE ALREADY PRESENT
+- **Finding:** the 67-commit, 31-file Madhuri contribution contains useful production follow-ups, but the continuation already contains the identified implementation changes.
+- **Confirmed:** Network Exchange and Power Flow exchange modules, phase-domain network exports and generator incremental solver are byte-identical. Other identified follow-ups—cycle-safe read-model freezing, CVT endpoint alias, CommandManager history-scope ownership, Application runtime rollback, DraftNetwork ValidationError, workspace adapter alias, SymbolBase serialization normalization, CanvasHitTarget positional identity, optional transient telemetry and playback scene access—are already represented in current continuation source.
+- **Disposition:** no production code copied; no duplicate implementation introduced. Keep the PR's focused regression tests for a later test tranche. Do not port workflow changes. Keep #1682 open pending test-source reconciliation and authorized acceptance.
+- **Verification:** source comparison/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
