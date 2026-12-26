@@ -2102,4 +2102,4 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add canonical Drawing Register read projection/event and workspace surface.
 - [ ] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
 - [ ] Complete issue/approval lifecycle, multi-page drawing authoring, CAD-to-Panel Design integration and authorized runtime/GUI acceptance.
-- **Disposition:** CAD-03A/B/C source implemented on a branch based on latest observed #2022 continuation SHA `198e11071794a2a97c3a1342254d0476f0c9a75d`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- **Disposition:** CAD-03A/B/C source implemented on a branch based on latest observed #2022 continuation SHA `aab944a8d3ec334d9d04d297ea2b1c45af483eca`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
