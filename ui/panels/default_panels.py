@@ -39,6 +39,7 @@ from .engineering_parameter_editor import EngineeringParameterEditor
 from .transformer_configuration_editor import TransformerConfigurationEditor
 from .ct_secondary_channel_editor import CTSecondaryChannelEditor
 from .ct_secondary_circuit_panel import CTSecondaryCircuitPanel
+from .instrumentation_wiring_schedule_export_panel import InstrumentationWiringScheduleExportPanel
 from .ct_transient_model_editor import CTTransientModelEditor
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
 from .sampling_filter_profile_editor import SamplingFilterProfileEditor
@@ -521,6 +522,7 @@ class PropertiesPanelWidget(QWidget):
         self._transformer_configuration_editor = TransformerConfigurationEditor(self)
         self._ct_secondary_channel_editor = CTSecondaryChannelEditor(self)
         self._ct_secondary_circuit_panel = CTSecondaryCircuitPanel(self)
+        self._instrumentation_schedule_export_panel = InstrumentationWiringScheduleExportPanel(self)
         self._ct_transient_model_editor = CTTransientModelEditor(self)
         self._voltage_transformer_secondary_circuit_panel = VoltageTransformerSecondaryCircuitPanel(self)
         self._sampling_filter_profile_editor = SamplingFilterProfileEditor(self)
@@ -574,6 +576,7 @@ class PropertiesPanelWidget(QWidget):
         single_layout.addWidget(self._transformer_configuration_editor)
         single_layout.addWidget(self._ct_secondary_channel_editor)
         single_layout.addWidget(self._ct_secondary_circuit_panel)
+        single_layout.addWidget(self._instrumentation_schedule_export_panel)
         single_layout.addWidget(self._ct_transient_model_editor)
         single_layout.addWidget(self._voltage_transformer_secondary_circuit_panel)
         single_layout.addWidget(self._sampling_filter_profile_editor)
@@ -675,6 +678,7 @@ class PropertiesPanelWidget(QWidget):
             (self._transformer_configuration_editor, "Transformer configuration", "Inspect and edit the selected transformer's canonical winding and configuration data."),
             (self._ct_secondary_channel_editor, "CT secondary measurement channels", "Inspect and edit CT secondary channel configuration through Application commands."),
             (self._ct_secondary_circuit_panel, "CT physical secondary circuits", "Author explicit S1/S2 carrier routes, shorting-link and test-disconnect terminal identities, and declared circuit state through Application commands; this editor does not operate hardware."),
+            (self._instrumentation_schedule_export_panel, "Instrumentation wiring schedule export", "Export project-scoped canonical cable/core, terminal, CT/PT secondary, interconnection, point-to-point, instrument-loop and endpoint-reconciliation schedules as separate CSV files with an incompleteness report. Existing files are never overwritten."),
             (self._ct_transient_model_editor, "CT transient model", "Inspect and edit the CT secondary transient and saturation model."),
             (self._voltage_transformer_secondary_circuit_panel, "PT/CVT secondary circuit", "Inspect and edit the voltage instrument secondary circuit and wiring associations."),
             (self._phase_domain_conductor_panel, "Phase-domain conductor configuration", "Inspect physical conductor identity, connectivity and phase-domain attributes."),
@@ -751,6 +755,7 @@ class PropertiesPanelWidget(QWidget):
         self._transformer_configuration_editor.bind_application(application)
         self._ct_secondary_channel_editor.bind_application(application)
         self._ct_secondary_circuit_panel.bind_application(application)
+        self._instrumentation_schedule_export_panel.bind_application(application)
         self._ct_transient_model_editor.bind_application(application)
         self._ct_secondary_channel_editor.set_target(self.logical_panel.target)
         self._ct_secondary_circuit_panel.set_target(self.logical_panel.target)
@@ -794,6 +799,7 @@ class PropertiesPanelWidget(QWidget):
         for editor in (
             self._ct_secondary_channel_editor,
             self._ct_secondary_circuit_panel,
+            self._instrumentation_schedule_export_panel,
             self._voltage_transformer_secondary_circuit_panel,
         ):
             try:
