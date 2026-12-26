@@ -73,13 +73,15 @@ Branch: `sh11/fbd-core-contracts`
 
 ## Still open
 
-1. Add expression-level variable visibility/resolution rules.
-2. Add explicit schema/definition migration for future persisted FBD document and function-block definition versions; current stale snapshots are detected and require explicit refresh.
-3. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents.
-4. Complete RETAIN semantics, runtime-state persistence and archive/save/reopen provenance for FBD.
-5. Complete expression-level variable resolution and future schema/definition migration.
-6. Add revision/conflict semantics for concurrent editor sessions.
-7. Perform tests and runtime/GUI acceptance only when explicitly authorized.
+1. Add explicit schema/definition migration for future persisted FBD document and function-block definition versions; current stale snapshots are detected and require explicit refresh.
+2. Complete project archive/save/reopen compatibility and provenance lifecycle handling for FBD documents, including retained-value snapshots.
+3. Define and implement persistence for function-block instance memory beyond the currently persisted RETAIN-bound variable values; timers and arbitrary component internals are not serialized.
+4. Add revision/conflict semantics for concurrent editor sessions.
+5. Complete authorized tests and runtime/GUI engineer-journey acceptance.
+
+Expression-level variable visibility/resolution, stable scoped identifier lookup, typed expression compilation, dependency ordering and cycle diagnostics are present in the current source. Expression evaluation remains a bounded pre-scan stage on the canonical LogicEngine path; it does not introduce a second execution engine. On 2026-12-27, the parser was corrected to reject STRING and temporal identifiers at compile time because the supported expression grammar/evaluator accepts only BOOL and numeric IEC types. This closes a source-level mismatch that previously deferred the rejection until runtime value validation.
+
+RETAIN-bound FBD variable values are now persisted separately in the optional project control_runtime_state member and restored only after candidate Control runtime configuration. The persisted snapshot is contract-fenced by project/document/configuration identity. This does not persist arbitrary function-block instance memory or establish save/close/reopen acceptance.
 
 ## Verification boundary
 
