@@ -1806,3 +1806,6 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - [ ] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` at its exact constructor/composition owner.
 - [ ] Trace and correct `QLayout::addChildLayout: layout QFormLayout ... already has a parent` at its exact owner; do not infer that it is the same defect as the preceding warning.
 - **Verification:** source-only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. Runtime warning clearance remains unverified.
+
+- [x] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` and `QLayout::addChildLayout: layout QFormLayout ... already has a parent`: `ui/editors/library/library_workspace_view.py` constructed `_branch_editor_form` with `_branch_editor` as parent, then created a second `QVBoxLayout(_branch_editor)` and attempted to add the already-parented form. The form is now parentless at construction and is inserted once into the vertical layout. Commit: `4aedd718eca36a23b7589fc93b69c732db2f71ec`.
+- **Verification:** source-only; runtime warning clearance remains unverified pending the user's authorized local run.
