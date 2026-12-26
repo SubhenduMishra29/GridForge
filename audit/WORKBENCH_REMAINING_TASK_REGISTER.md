@@ -2143,3 +2143,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` and `QLayout::addChildLayout: layout QFormLayout ... already has a parent`: `ui/editors/library/library_workspace_view.py` constructed `_branch_editor_form` with `_branch_editor` as parent, then created a second `QVBoxLayout(_branch_editor)` and attempted to add the already-parented form. The form is now parentless at construction and is inserted once into the vertical layout. Commit: `84865d1cc1892d61da9a460917bfd4e17f4e4568`.
 - [ ] Confirm the Control focus-order correction is carried by the mainline base during reconciliation; the continuation's older `ControlWorkspace` does not contain the offending cross-window focus sequence.
 - **Verification:** source-only; runtime warning clearance remains unverified pending the user's authorized local run.
+
+## 2026-12-27 Phase-domain project-scope correction
+- [x] Reconcile `ui/phase_domain/phase_domain_conductor_panel.py`: continuation `refresh()` invoked missing `_project_scope_is_current()`, causing the reported AttributeError when the panel was bound/refreshed.
+- [x] Add the shared project-scope predicate using `is_project_activation_current()` and make mutation guard delegate to it, keeping read/refresh and write guards on one activation contract. Commit: `9184dc8f37b9d6003a26a6ac6b9d9c86d4173daa`.
+- **Verification:** source-only fetch-back; runtime acceptance deferred. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
