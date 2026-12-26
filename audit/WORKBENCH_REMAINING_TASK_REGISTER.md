@@ -1782,3 +1782,11 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 - Fixed `ui/protection/protection_measurement_binding_editor.py`: imported `QScrollArea` from `ui.core.qt`, matching its use in the editor constructor.
 - The reported `QWidget::setTabOrder` same-window warning is a separate UI focus-order issue and remains to be traced; it is not explained by the missing import.
 - Source-only correction; no imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks. Runtime acceptance remains pending.
+
+
+### 2026-12-26 — Map workspace style-token initialization
+- [x] Resolve `tokens = resolve_style_tokens()` inside `MapWorkspaceView.__init__` before using spacing tokens for its layout margins and spacing.
+- [ ] Trace and correct the separate `QWidget::setTabOrder` same-window warning.
+- [ ] Trace and correct the `QLayout` already-has-a-layout / `QFormLayout` already-has-a-parent warnings; do not assume they share the Map workspace cause.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
