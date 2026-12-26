@@ -1,6 +1,6 @@
 # SH-11 — 57-image reference-to-screen family matrix
 
-**Status:** preliminary visual-family inventory; not a screen-by-screen product comparison.
+**Status:** corrected six-family reference inventory; exact per-screen GridForge comparison and rendered acceptance remain incomplete.
 
 ## Archive identity and handling
 
@@ -21,7 +21,7 @@
 - Archive filenames are opaque generated names; ordinal numbers below refer to the archive's stable sorted extraction order for this review, not original `chart-N` names.
 - Contact-sheet scale is sufficient to classify broad screen families, but not to verify small labels, detailed control states, typography, or exact interaction behavior.
 
-## Preliminary reference families
+## Corrected reference families (54 unique payloads)
 
 | Family | Unique image ordinals | Visual evidence represented | GridForge source surface to compare | Current source inventory | Status |
 |---|---|---|---|---|---|
@@ -167,9 +167,10 @@ This pass compares each reference family with the current source composition. It
 
 | Reference family / ordinals | Source surface and composition reviewed | Source finding | Disposition |
 |---|---|---|---|
-| Protection settings / relay tables / coordination curves — 3, 5, 9, 12, 16, 17, 27, 28, 34, 41, 45, 51 (51/52 are an exact duplicate pair) | `ui/protection/protection_workspace.py`; `ui/protection/protection_engineering_panels.py`; Protection Function Authoring, ANSI catalogue and coordination/TCC composition within the current Protection UI source | Protection workspace minimum canvas height uses `protection_canvas_min_height_px`; Inspector/form spacing uses canonical `space_sm_px`; TCC chart and coordination plot use named 260 px / 280 px tokens. No remaining non-zero layout spacing or chart-height literal was found in the two principal Protection composition modules inspected. | SOURCE INVENTORY RECONCILED; no speculative geometry changes. Individual visual comparison remains open. |
-| Study result / transient analytical plots — 7, 23, 43 | `ui/workspace/engineering_workspace_tabs.py`; `ui/panels/transient_result_view.py`; `ui/panels/study_cases_panel.py` | Results, archive, comparison, execution catalog and report layouts already use shared spacing. Power-flow/transient charts and transient boundary table already use named height tokens. Four remaining Study Case authoring list/event dimensions were found and migrated to semantic tokens with their original values (three 100 px maximum heights; one 92 px minimum height). | SOURCE DIMENSION CORRECTION INTEGRATED; no result data, study semantics, playback or interaction changes. |
-| Project/library/result/report views — 10, 21, 25, 30, 33, 36, 37, 48, 53 | `ReportsWorkspaceView` and supporting result/catalogue composition in `ui/workspace/engineering_workspace_tabs.py`; Study Case authoring in `ui/panels/study_cases_panel.py`; shared Project/Equipment/Properties panels in `ui/panels/default_panels.py` | Engineering Reports is a ReportsWorkspaceView within the shared workspace-tabs module, not a separate `ui/reports/reports_workspace_view.py` file. Its layout and report action rows already use canonical StyleTokens. Project/Equipment/Properties and commit-diagnostic surfaces also use shared tokens. | SOURCE INVENTORY RECONCILED; no further source discrepancy justified a code change in report composition. Report lineage/retention and functional lifecycle are separate workstreams, not visual-token findings. |
+| Protection settings / relay tables / coordination curves — 3, 5, 12, 15, 16, 17, 25, 28, 35, 38, 42, 43, 47, 50, 54 (35/36 are an exact duplicate pair) | `ui/protection/protection_workspace.py`; `ui/protection/protection_engineering_panels.py`; Protection Function Authoring, ANSI catalogue and coordination/TCC composition within the current Protection UI source | Protection workspace minimum canvas height uses `protection_canvas_min_height_px`; Inspector/form spacing uses canonical `space_sm_px`; TCC chart and coordination plot use named 260 px / 280 px tokens. No remaining non-zero layout spacing or chart-height literal was found in the two principal Protection composition modules inspected. | SOURCE INVENTORY RECONCILED; no speculative geometry changes. Individual visual comparison remains open. |
+| Study / transient analysis — 7, 22, 23, 27, 31, 45 | `ui/workspace/engineering_workspace_tabs.py`; `ui/panels/transient_result_view.py`; `ui/panels/study_cases_panel.py`; SLD projection for hybrid reference 22 | Results, archive, comparison and transient layouts use shared spacing; transient plots and boundary tables use named height tokens. Four remaining Study Case authoring list/event dimensions were migrated to semantic tokens with original values (three 100 px maximum heights; one 92 px minimum height). Ordinal 22 is hybrid SLD/transient-stability content; its network remains SLD-owned. | SOURCE DIMENSION CORRECTION INTEGRATED; no result data, study semantics, playback or interaction changes. |
+| Short-circuit study / duty / reports — 20, 29, 48, 51, 56 (29/30 and 51/52 are exact duplicate pairs) | `ui/workspace/engineering_workspace_tabs.py`; Study Case short-circuit surfaces; Application-published Short-Circuit report document/export projection | Includes fault-location authoring, device-duty and sequence-of-operation output, and the IEC 909 report artifact. Ordinals 48 and 51 are hybrid with an SLD and/or Protection TCC context; report/result ownership remains distinct from the SLD drawing. | SOURCE INVENTORY MAPPED; rendered report and fault-study parity remains open. |
+| Project / library / administration — 9, 10, 21, 39 | Project lifecycle, Equipment Library/catalogue, user/role administration and ReportsWorkspaceView surfaces in the current UI composition | Ordinal 9 is an electrical installation design workspace with schedules/graphs, not a Study report; 21 is project lifecycle administration; 39 is user/role administration. | SOURCE INVENTORY MAPPED; individual control and lifecycle parity remains open. |
 
 ### Study Case source correction details
 
