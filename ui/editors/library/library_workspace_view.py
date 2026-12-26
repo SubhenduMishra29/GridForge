@@ -221,7 +221,9 @@ class LibraryWorkspaceView(QWidget):
         project_layout.addWidget(self._project_show_all)
         project_layout.addWidget(project_split)
         self._branch_editor = QWidget(project_page)
-        self._branch_editor_form = QFormLayout(self._branch_editor)
+        # This form is nested in the branch editor's vertical layout below;
+        # do not parent it here or Qt will attempt to install a second layout.
+        self._branch_editor_form = QFormLayout()
         self._branch_editor_fields: dict[str, QLineEdit] = {}
         self._branch_editor_target: tuple[tuple[str | None, int | None], str, str] | None = None
         self._branch_editor_status = QLabel(
