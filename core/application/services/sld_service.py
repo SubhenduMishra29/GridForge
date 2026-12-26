@@ -3946,22 +3946,6 @@ class SLDService:
             signature.setdefault("terminal_point_id", None)
             return signature
 
-        def endpoint_creation_matches(current_endpoint: Any, expected_endpoint: Any) -> bool:
-            current_data = endpoint_signature(current_endpoint)
-            expected_data = endpoint_signature(expected_endpoint)
-            if current_data is None or expected_data is None:
-                return current_data is expected_data
-            current_point_id = current_data.pop("terminal_point_id", None)
-            expected_point_id = expected_data.pop("terminal_point_id", None)
-            # Symbol terminal-point IDs are presentation anchors that may be
-            # resolved after the connection is authored. Preserve an explicit
-            # captured anchor, but permit a previously unresolved anchor to be
-            # enriched without invalidating the connection's electrical identity.
-            return (
-                current_data == expected_data
-                and (expected_point_id is None or current_point_id == expected_point_id)
-            )
-
         if route is None:
             expected_route = {
                 "routing_mode": "orthogonal",
