@@ -323,6 +323,21 @@ class NetworkReadService(ReadService):
             for connection in self._network.connectivity.connections
         )
         return NetworkReadModel(elements=tuple(elements), simple_wires=simple_wires)
+    def study_applicability(self, study_id: str) -> Mapping[str, Any]:
+        """Return one immutable, network-wide Line/Cable study-data report."""
+        from core.analysis.network_line_cable_applicability import (
+            assess_network_line_cable_study_applicability,
+        )
+
+        report = assess_network_line_cable_study_applicability(self._network, study_id)
+        findings = tuple(
+            MappingProxyType(dict(item))
+            for item in report.get("equipment_findings", ())
+        )
+        detached = dict(report)
+        detached["equipment_findings"] = findings
+        return MappingProxyType(detached)
+
     def element(self, element_type: str, object_id: str) -> ElementReadModel:
         """Return one NETWORK-domain element read model.
 
@@ -442,6 +457,13 @@ class NetworkReadService(ReadService):
     def _to_read_model(element_type: str, model: Any) -> ElementReadModel:
         object_id = str(getattr(model, "id")); name = getattr(model, "name", None); labels = {"name": str(name)} if name is not None else {}
         connectivity_refs, terminal_connectivity = NetworkReadService._connectivity(model); attributes = NetworkReadService._project_attributes(element_type, model)
+        if element_type in {"lines", "cables"}:
+            from core.analysis.branch_conductor_applicability import (
+                assess_line_cable_study_applicability,
+            )
+            attributes["study_applicability_diagnostics"] = (
+                assess_line_cable_study_applicability(model)
+            )
         raw_equipment_type = str(getattr(type(model), "TYPE", "")).strip()
         if not raw_equipment_type or raw_equipment_type.lower() == "electrical_object":
             raw_equipment_type = type(model).__name__
