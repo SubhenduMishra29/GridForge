@@ -24123,3 +24123,5 @@ Verification boundary:
 [2026-12-26] Corrected CT transient command-handler factory initialization order in core/application/bootstrap.py. CTTransientModelManager and active_ct_transient_scope are now initialized before registering the extension factory; the CT transient application service is composed after manager initialization. Source-only correction; runtime acceptance remains pending.
 
 [2026-12-26] Fixed missing Qt import in ui/control/control_toolbar.py. The toolbar uses Qt.FocusPolicy.StrongFocus for action and history buttons; Qt is now imported through the centralized ui.core.qt abstraction. Source-only correction; runtime acceptance pending.
+
+[2026-12-26] Fixed missing QScrollArea import in ui/protection/protection_measurement_binding_editor.py; the editor constructs a scroll area through the centralized ui.core.qt abstraction. Source-only correction; runtime acceptance pending.
