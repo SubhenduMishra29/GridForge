@@ -2088,3 +2088,21 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete accepted/rejected-step, study archive, regression and engineer-journey acceptance after authorization.
 
 **Boundary:** source comparison only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Project physical instrumentation — selective PR #1628 source integration
+- [x] Add Core physical measurement source/interface/reference/installation records and immutable project inventory aggregate.
+- [x] Add transactional ProjectInstrumentationService commands, active project/network fencing, target validation, undo and active-channel transition protection.
+- [x] Add physical-source MeasurementChannel provisioning, exact source/interface/installation binding, declared unit/phase/signal-kind validation, producer/timestamp/staleness requirements and source min/max sample validation.
+- [x] Integrate Application/bootstrap activation, rollback, channel-provider binding and project save/load/duplicate lifecycle.
+- [x] Advance project schema to 13 with explicit schema 12→13 empty-inventory migration; preserve old history digest verification and append migrated data as a new revision on save.
+- [ ] Build the physical source/interface/installation authoring UI and read-only project inventory projections/events.
+- [ ] Add end-to-end source add/update/remove, MeasurementChannel create/update/delete, persistence and undo/redo regression coverage after tests are authorized.
+
+### Dynamics — PR #1628 reconciliation boundary
+- [x] Reject wholesale replacement of the existing versioned #1694 DynamicComponent contract with PR #1628's incompatible unversioned contract.
+- [ ] Adapt useful PR #1628 network-stage coupling and generator/load model physics to the canonical versioned contract and DAE solver; preserve typed terminal identity, accepted/rejected-step semantics and project/topology provenance.
+- [ ] Complete production heterogeneous network current injection and generator/load study orchestration.
+- [ ] Add regression tests and engineering acceptance after authorization.
+
+**Boundary:** source integration and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
