@@ -2122,6 +2122,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
+### Control interlock syntax correction — 2026-12-26
+- [x] Restore the missing colon in `InterlockResult.__post_init__` in `core/control/interlock.py` on both `main` and the engineering-workbench continuation branch.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
 ## 2026-12-26 — CAD-03A/B/C Drawing Register contract, lifecycle and commands
 
 - [x] Immutable project-scoped `DrawingRegister` / `DrawingRegisterEntry` contract with strict schema-v1 serialization, unique identities and deterministic ordering.
@@ -2134,7 +2140,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add canonical Drawing Register read projection/event and workspace surface.
 - [ ] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
 - [ ] Complete issue/approval lifecycle, multi-page drawing authoring and CAD-to-Panel Design integration.
-- **Disposition:** Source implemented on a contributor branch reconciled through canonical base `7179b6520d45e04e50b30cadcc57e4737aee5ef5`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- **Disposition:** Source implemented on a contributor branch reconciled through canonical base `a19502fc67bbd1aa0a21dd21eccad6af9c562a66`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
 ## 2026-12-26 — CAD-03D DWG export acceptance and compensation
@@ -2148,7 +2154,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add regression tests for commit/replay/compensation, combined SLD+Control, stale revision and approval-state rejection; tests not executed.
 - [ ] Add canonical Drawing Register read projection, semantic event and workspace surface.
 - [ ] Complete approval workflow, multi-page drawing authoring and CAD-to-Panel Design integration.
-- **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `7179b6520d45e04e50b30cadcc57e4737aee5ef5`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- **Disposition:** CAD-03D source implemented on the Panda contribution branch, synchronized with canonical base `a19502fc67bbd1aa0a21dd21eccad6af9c562a66`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
 ### CAD-03D recovery journal metadata hardening
