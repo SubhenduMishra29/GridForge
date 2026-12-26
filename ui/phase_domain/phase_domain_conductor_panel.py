@@ -100,7 +100,8 @@ class PhaseDomainConductorPanel(QWidget):
         )
         for order in (overview_order, node_order, segment_order):
             for previous, current in zip(order, order[1:]):
-                QWidget.setTabOrder(previous, current)
+                if previous.window() is current.window():
+                    QWidget.setTabOrder(previous, current)
         tokens = resolve_style_tokens()
         root = QVBoxLayout(self)
         root.setContentsMargins(0, tokens.space_xs_px, 0, tokens.space_xs_px)
