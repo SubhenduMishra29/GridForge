@@ -2042,3 +2042,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete multi-hop route commissioning, cross-canvas trace/highlight, schedules/export and save/close/reopen acceptance.
 
 **Boundary:** UI source authoring only was transferred in this slice. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
+
+
+### Issue #1203 — Control/Protection endpoint lifecycle, physical-route provenance and schedules (selective #1554 transfer)
+- [x] Add one shared-transaction command for Control mapping + physical endpoint creation.
+- [x] Add Application lifecycle APIs for Control/Protection endpoint revision/removal with exact consumer identity checks.
+- [x] Add service-level endpoint revision to an exact active terminal point and active terminal block.
+- [x] Materialize ordered physical route evidence with carrier/hop lifecycle validation, accessory scope and parallel-edge ambiguity detection.
+- [x] Add CT secondary-circuit and endpoint-reconciliation schedule projections.
+- [x] Add deterministic CSV export for all wiring schedules plus a completeness report; stage/publish without overwriting existing files and roll back partial publication on exceptions or interruption.
+- [ ] Complete Control and Protection endpoint authoring/revision/removal UI and cross-workbench reconciliation display/navigation.
+- [ ] Complete multi-hop route commissioning, export/persistence regression coverage, save/close/reopen and engineer-journey acceptance.
+
+**Boundary:** selective core/Application/schedule/export transfer from #1554. The PR remains open while the remaining Control/Protection UI and provenance surfaces are reconciled. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
