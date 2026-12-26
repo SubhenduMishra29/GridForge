@@ -7,7 +7,7 @@ from typing import Any, Callable
 from core.application.command import Command
 from core.application.reversible import ReversibleCommand
 from core.application.results import ApplicationResult
-from core.application.drawing_register import DrawingRegister, DrawingRegisterEntry
+from core.cad.drawing_register import DrawingRegister, DrawingRegisterEntry
 
 SET_DRAWING_REGISTER = "application.drawing_register.replace"
 
