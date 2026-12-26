@@ -410,6 +410,7 @@ def _build_physical_route(
     cores = {item.id: item for item in inventory.cores}
     wires = {item.id: item for item in inventory.panel_wires}
     edges: dict[tuple, list[dict[str, Any]]] = {}
+    carrier_route_points: set[tuple] = set()
 
     def add_edge(first: tuple, second: tuple, detail: dict[str, Any]) -> None:
         edges.setdefault(first, []).append({
@@ -438,6 +439,7 @@ def _build_physical_route(
         }:
             continue
         path = tuple(item.canonical_identity for item in carrier.terminal_path)
+        carrier_route_points.update(path)
         segments, _segment_diagnostics, _segment_ambiguous = _active_carrier_segments(
             inventory, binding.carrier_kind, carrier, path
         )
@@ -456,10 +458,12 @@ def _build_physical_route(
                 add_edge(second, first, detail)
 
     points = {item.id: item for item in inventory.terminal_points}
+    route_point_ids = {identity[2] for identity in carrier_route_points if identity[2] is not None}
     for accessory in inventory.terminal_accessories:
         if (
-            accessory.state is not TerminalAccessoryState.CLOSED
-            or accessory.kind not in _SIGNAL_CONTINUITY_ACCESSORY_KINDS
+            accessory.kind not in _SIGNAL_CONTINUITY_ACCESSORY_KINDS
+            or not route_point_ids.intersection(accessory.terminal_point_ids)
+            or accessory.state is not TerminalAccessoryState.CLOSED
         ):
             continue
         for first_id, second_id in accessory.active_conductive_pairs:
