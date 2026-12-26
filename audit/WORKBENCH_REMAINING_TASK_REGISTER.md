@@ -2090,6 +2090,24 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 **Boundary:** source comparison only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
+### Project physical instrumentation — selective PR #1628 source integration
+- [x] Add Core physical measurement source/interface/reference/installation records and immutable project inventory aggregate.
+- [x] Add transactional ProjectInstrumentationService commands, active project/network fencing, target validation, undo and active-channel transition protection.
+- [x] Add physical-source MeasurementChannel provisioning, exact source/interface/installation binding, declared unit/phase/signal-kind validation, producer/timestamp/staleness requirements and source min/max sample validation.
+- [x] Integrate Application/bootstrap activation, rollback, channel-provider binding and project save/load/duplicate lifecycle.
+- [x] Advance project schema to 13 with explicit schema 12→13 empty-inventory migration; preserve old history digest verification and append migrated data as a new revision on save.
+- [ ] Build the physical source/interface/installation authoring UI and read-only project inventory projections/events.
+- [ ] Add end-to-end source add/update/remove, MeasurementChannel create/update/delete, persistence and undo/redo regression coverage after tests are authorized.
+
+### Dynamics — PR #1628 reconciliation boundary
+- [x] Reject wholesale replacement of the existing versioned #1694 DynamicComponent contract with PR #1628's incompatible unversioned contract.
+- [ ] Adapt useful PR #1628 network-stage coupling and generator/load model physics to the canonical versioned contract and DAE solver; preserve typed terminal identity, accepted/rejected-step semantics and project/topology provenance.
+- [ ] Complete production heterogeneous network current injection and generator/load study orchestration.
+- [ ] Add regression tests and engineering acceptance after authorization.
+
+**Boundary:** source integration and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
 ## 2026-12-26 — CAD-03A/B/C Drawing Register contract, lifecycle and commands
 
 - [x] Immutable project-scoped `DrawingRegister` / `DrawingRegisterEntry` contract with strict schema-v1 serialization, unique identities and deterministic ordering.
@@ -2101,5 +2119,5 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Regression tests added for command undo/redo, save/reopen round-trip and stale command rejection; tests were not executed.
 - [ ] Add canonical Drawing Register read projection/event and workspace surface.
 - [ ] Wire DWG export acceptance and compensation so export artifacts are only recorded after successful output verification and accepted through the same Application command.
-- [ ] Complete issue/approval lifecycle, multi-page drawing authoring, CAD-to-Panel Design integration and authorized runtime/GUI acceptance.
-- **Disposition:** CAD-03A/B/C source implemented on a branch based on latest observed #2022 continuation SHA `aab944a8d3ec334d9d04d297ea2b1c45af483eca`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- [ ] Complete issue/approval lifecycle, multi-page drawing authoring and CAD-to-Panel Design integration.
+- **Disposition:** Source implemented on a contributor branch reconciled through canonical base `31289b1fa1d220ed9aaa88ee123740b65cf1ec8b`; source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
