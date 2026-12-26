@@ -1776,3 +1776,9 @@ Source fetch-back only; no tests, imports, compilation, lint, CI/workflows, star
 ### 2026-12-26 — Control toolbar Qt import
 - Fixed `ui/control/control_toolbar.py`: imported `Qt` from the centralized `ui.core.qt` abstraction because toolbar action/history buttons use `Qt.FocusPolicy.StrongFocus`.
 - Source-only correction. No imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks; runtime acceptance remains pending.
+
+
+### 2026-12-26 — Protection measurement binding editor import
+- Fixed `ui/protection/protection_measurement_binding_editor.py`: imported `QScrollArea` from `ui.core.qt`, matching its use in the editor constructor.
+- The reported `QWidget::setTabOrder` same-window warning is a separate UI focus-order issue and remains to be traced; it is not explained by the missing import.
+- Source-only correction; no imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks. Runtime acceptance remains pending.
