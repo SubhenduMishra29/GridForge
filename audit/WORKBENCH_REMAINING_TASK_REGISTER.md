@@ -2055,3 +2055,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete multi-hop route commissioning, export/persistence regression coverage, save/close/reopen and engineer-journey acceptance.
 
 **Boundary:** selective core/Application/schedule/export transfer from #1554. The PR remains open while the remaining Control/Protection UI and provenance surfaces are reconciled. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
+
+
+### Issue #1203 — Control/Protection endpoint authoring and reconciliation UI (selective #1554 transfer)
+- [x] Add explicit Protection RelayInput endpoint authoring with exact ProtectionMeasurementBinding + MeasurementChannel + active physical sink identity; enforce exact signal type, phase and unit.
+- [x] Add explicit Control component/input endpoint authoring with canonical Control mapping and physical sink; enforce exact type, phase and unit with no implicit conversion.
+- [x] Use one shared transaction for Control mapping + endpoint creation; add Control/Protection sink revision and endpoint removal controls.
+- [x] Show endpoint resolution status/diagnostics in Control and Protection Inspectors, including unresolved physical paths.
+- [x] Show ordered physical carrier/accessory route and stable hop IDs in read-only provenance output.
+- [x] Refresh SLD endpoint authoring selectors after mutations.
+- [ ] Wire the shared InstrumentationWiringNavigator from the host composition root into SLD, Control and Protection workspaces; verify reverse navigation and stale-target revalidation.
+- [ ] Complete end-to-end route/endpoint lifecycle regression coverage, export acceptance, save/close/reopen and engineer-journey acceptance.
+
+**Boundary:** source integration and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or engineering checks were run.
