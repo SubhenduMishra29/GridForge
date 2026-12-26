@@ -27,6 +27,54 @@ host.activate(
 
 The plugin is an engineering plugin, not a `ui.plugins` composition plugin. UI adapters may call it through the existing plugin host/context boundary; the CAD implementation remains outside `core` and `ui`.
 
+## Application Drawing Register acceptance
+
+A DWG becomes a project Drawing Register record only after the workflow has
+published the final artifact. Bind the workflow callbacks to the
+`ApplicationDrawingRegisterAdapter`; do not write `project.json` or mutate
+lifecycle state from the plugin.
+
+```python
+from plugins.dwg_export import ApplicationDrawingRegisterAdapter, DWGExportWorkflow
+
+register_adapter = ApplicationDrawingRegisterAdapter(
+    application,
+    document_metadata={
+        "sld": sld_document_metadata,
+        "control": control_document_metadata,
+    },
+)
+commit_register, compensate_register = register_adapter.callbacks()
+
+results = workflow.execute(
+    drawing_types=("sld", "control"),
+    symbol_profile="iec_60617",
+    output_directory=output_directory,
+    file_stem="Plant-Unit-01",
+    document_metadata={
+        "sld": sld_document_metadata,
+        "control": control_document_metadata,
+    },
+    on_published=commit_register,
+    on_publish_rollback=compensate_register,
+)
+```
+
+The adapter checks active project and activation generation, source revision,
+source kind/document identity, title-block project identity, and the final
+non-empty regular DWG artifact. It submits one reversible
+`SetDrawingRegisterCommand` through `Application.execute()` for all drawings
+in the export. Its callbacks are idempotent by `export_id:drawing_type`, so
+`DWGExportWorkflow.recover_journal()` can safely replay commit or compensation
+after an interrupted publication. Use the same adapter callbacks for explicit
+journal recovery. A new adapter may be created after reopening the same project.
+
+Export is not approval: this adapter permits only `Preliminary` and
+`For Review` statuses. `Approved` and `As Built` require a separate governed
+approval workflow and cannot be assigned by the DWG exporter. The Drawing
+Register stores the final artifact path and source/export provenance; it does
+not take ownership of CAD file bytes.
+
 ## Implemented foundation
 
 - Immutable, versioned `DrawingPlan` and `DrawingEntity` DTOs with stable GridForge entity IDs, canonical entity ordering and deterministic JSON serialization.
