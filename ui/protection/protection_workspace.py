@@ -895,7 +895,7 @@ class ProtectionFunctionAuthoringDialog(QDialog):
         ))
         for previous, current in zip(dialog_focus_widgets, dialog_focus_widgets[1:]):
             if previous.window() is current.window():
-                    QWidget.setTabOrder(previous, current)
+                QWidget.setTabOrder(previous, current)
 
     def _refresh_conditional_choices(self, *_: Any) -> None:
         for key, definition in self._setting_definitions.items():
@@ -1446,7 +1446,7 @@ class ProtectionInspector(QGroupBox):
         editor_focus_widgets.extend((self._apply_button, self._discard_button))
         for previous, current in zip(editor_focus_widgets, editor_focus_widgets[1:]):
             if previous.window() is current.window():
-                    QWidget.setTabOrder(previous, current)
+                QWidget.setTabOrder(previous, current)
 
     def _build_physical_relay_editor(self, configuration: Any) -> None:
         self._clear_editor()
@@ -1482,7 +1482,7 @@ class ProtectionInspector(QGroupBox):
         relay_focus_widgets.extend((self._apply_button, self._discard_button))
         for previous, current in zip(relay_focus_widgets, relay_focus_widgets[1:]):
             if previous.window() is current.window():
-                    QWidget.setTabOrder(previous, current)
+                QWidget.setTabOrder(previous, current)
         self._editor_status.setText(
             "Only Relay identity and lifecycle flags are editable here. "
             "Plugin-specific settings remain read-only without a typed plugin schema."
@@ -2329,7 +2329,7 @@ class ProtectionWorkspace(QWidget):
         focus_sequence = (self._explorer_tabs, self._canvas, self._inspector_tabs, self._diagnostics, self._status)
         for previous, current in zip(focus_sequence, focus_sequence[1:]):
             if previous.window() is current.window():
-                    QWidget.setTabOrder(previous, current)
+                QWidget.setTabOrder(previous, current)
         # Realize initial read models before external observer acquisition.
         self.refresh()
         if not isinstance(auto_subscribe, bool):
