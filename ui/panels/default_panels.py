@@ -752,7 +752,8 @@ class PropertiesPanelWidget(QWidget):
         collect(self._single_target_container.layout())
         collect(self._action_footer.layout())
         for previous, current in zip(ordered, ordered[1:]):
-            QWidget.setTabOrder(previous, current)
+            if previous.window() is current.window():
+                    QWidget.setTabOrder(previous, current)
 
     def bind_configuration_runtime(self, application: Any, creation_context: CreationContext | None = None, controller: Any | None = None) -> None:
         if self._application is not None or self._creation_controller is not None or self._configuration_signal_bindings:
