@@ -513,6 +513,7 @@ class ValidationService:
                                             for field in (
                                                 "kind", "node_id", "equipment_id",
                                                 "terminal_role", "bus_id", "attachment_id",
+                                                "terminal_point_id",
                                             )
                                         }
                                         for endpoint in actual_endpoints
