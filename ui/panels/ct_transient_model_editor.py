@@ -54,6 +54,18 @@ class CTTransientModelEditor(QGroupBox):
         self._curve = QLineEdit(self)
         self._curve.setObjectName("CTTransientExcitationCurve")
         self._curve.setPlaceholderText("Measured points: 0,0; flux_linkage_vs,magnetizing_current_a; ...")
+
+        # Create every control before registering its accessibility metadata.
+        # The metadata tuple below references these attributes immediately.
+        self._revision = QLabel("No model configured", self)
+        self._revision.setObjectName("CTTransientRevision")
+        self._status = QLabel("Select a Current Transformer to configure its transient model.", self)
+        self._status.setObjectName("CTTransientStatus")
+        self._save = QPushButton("Save CT Model", self)
+        self._save.setObjectName("CTTransientSave")
+        self._remove = QPushButton("Remove Model", self)
+        self._remove.setObjectName("CTTransientRemove")
+
         self.setAccessibleName("CT transient and excitation model editor")
         self.setAccessibleDescription("Author the selected Current Transformer's engineer-supplied transient equivalent and measured excitation curve.")
         for control, name, description in (
@@ -71,11 +83,6 @@ class CTTransientModelEditor(QGroupBox):
             control.setAccessibleDescription(description)
             if control in (self._ratio, self._resistance, self._inductance, self._initial_flux, self._curve, self._save, self._remove):
                 control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self._revision = QLabel("No model configured", self)
-        self._revision.setObjectName("CTTransientRevision")
-        self._status = QLabel("Select a Current Transformer to configure its transient model.", self)
-        self._status.setObjectName("CTTransientStatus")
-
         form = QFormLayout()
         form.addRow("Primary / secondary ratio", self._ratio)
         form.addRow("Secondary resistance / ohm", self._resistance)
@@ -84,10 +91,6 @@ class CTTransientModelEditor(QGroupBox):
         form.addRow("Excitation curve (flux V·s, current A)", self._curve)
         form.addRow("Model revision", self._revision)
 
-        self._save = QPushButton("Save CT Model", self)
-        self._save.setObjectName("CTTransientSave")
-        self._remove = QPushButton("Remove Model", self)
-        self._remove.setObjectName("CTTransientRemove")
         actions = QHBoxLayout()
         actions.addWidget(self._save)
         actions.addWidget(self._remove)
