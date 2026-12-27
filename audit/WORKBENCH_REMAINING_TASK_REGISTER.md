@@ -1,3 +1,13 @@
+## 2026-12-27 — CAD-03H horizontal extents, orientation and viewport fit (GF-MASTER-0190)
+
+- [x] Add schema-v4 per-sheet orientation and required world-millimetre model extents; preserve schema-v3 compatibility.
+- [x] Derive orientation-specific paper and viewport dimensions from one shared geometry contract used by both plan validation and ODA layout output.
+- [x] Reject horizontal or vertical model extents outside the declared viewport window before backend writes.
+- [x] Preserve numeric scale validation against the orientation-specific viewport height; version schema-v4 export manifests to carry orientation/extents.
+- [x] Add regression source for schema selection, mixed extents, horizontal overflow, portrait layout, invalid orientation and units.
+- [ ] Execute focused plan/backend tests, ODA conversion and DWG/DXF round-trip; verify portrait/landscape output in AutoCAD/BricsCAD and complete independent engineering acceptance.
+- **Verification:** source fetch-back/static review only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/CAD interoperability/persistence checks were run.
+
 ## 2026-12-27 — CAD-03G Drawing Manager action-error invalidation (GF-MASTER-0188)
 
 - [x] Add one shared action-error handler for DWG export, source navigation and register removal.
