@@ -82,6 +82,11 @@ class EngineeringPluginHost:
         self._ownership_order: list[str] = []
 
     @property
+    def application(self) -> Any:
+        """Return the exact Application instance owned by this plugin host."""
+        return self._application
+
+    @property
     def active_plugin_ids(self) -> tuple[str, ...]:
         """Return successfully activated plugin IDs in activation order."""
         return tuple(plugin_id for plugin_id in self._ownership_order if plugin_id in self._active)
