@@ -1,3 +1,15 @@
+## 2026-12-27 — PR #1682 phase-domain / exchange reconciliation
+
+- [x] Confirmed network_exchange.py and power_flow_exchange.py are byte-identical to current #2022.
+- [x] Confirmed generator_dynamics/incremental_solver.py is byte-identical to current #2022.
+- [x] Confirmed current phase-domain Core includes explicit single-terminal Generator/Motor/Load conductor nodes and the builder API.
+- [x] Confirmed current EndpointReference exposes the CVT equipment-type alias.
+- [x] Confirmed current Application contains history-scope provider rollback and bound-SLD fallback, read-model cycle detection, and safe optional transient telemetry handling.
+- [x] Confirmed current ProjectWorkspaceAdapter compatibility alias.
+- [x] Excluded PR workflow changes under the current restriction; retained newer current-branch files rather than copying stale snapshots.
+- **Disposition:** PR #1682 closed as source-integrated/superseded; no wholesale merge.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/numerical checks were run.
+
 ## 2026-12-27 — PR #1528 first-use SLD workspace reconciliation
 
 - [x] Confirmed current #2022 first-use SLD defaults expose Explorer, Inspector/sidebar and Diagnostics while keeping Tool Settings contextual.
