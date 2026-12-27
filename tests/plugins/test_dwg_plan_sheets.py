@@ -355,6 +355,7 @@ def test_schema_v4_uses_portrait_page_dimensions_for_viewport_fit():
     assert plan.schema_version == 4
     assert layout.page == ((594.0, 841.0), (0, 0, 0, 0))
     assert layout.viewports[0]["size"] == (574.0, 753.0)
+    assert layout.viewports[0]["center"] == (297.0, 454.5)
     assert layout.viewports[0]["view_height"] == 753.0
 
 
@@ -369,3 +370,30 @@ def test_schema_v4_rejects_invalid_orientation_and_model_extents():
             "bad-extents", 1, "01",
             model_extents=(10.0, 0.0, 5.0, 10.0),
         )
+
+
+def test_schema_v4_requires_world_millimetre_extents():
+    import pytest
+
+    from plugins.dwg_export.validation import DrawingPlanValidationError, validate_drawing_plan
+
+    plan = DrawingPlan(
+        project_id="project-001",
+        export_id="inch-plan",
+        source_revision="R0",
+        symbol_profile=SymbolProfile.IEC_60617,
+        drawing_types=("sld",),
+        entities=(),
+        units="inch",
+        schema_version=4,
+        document_metadata=_metadata(),
+        sheets=(
+            _sheet(
+                "sheet-001", 1, "01",
+                height=506.0,
+                model_extents=(-400.0, -200.0, 400.0, 200.0),
+            ),
+        ),
+    )
+    with pytest.raises(DrawingPlanValidationError, match="world coordinates in millimetres"):
+        validate_drawing_plan(plan)
