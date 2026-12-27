@@ -138,6 +138,9 @@ class ControlEditor(QWidget):
             frame = self._region_widgets.get(region_id)
             if frame is None:
                 raise ValueError(f"Workspace region {region_id!r} is not realized.")
+            if region_id == "diagnostics" and not self._diagnostics_available:
+                frame.setVisible(False)
+                continue
             if region_id in {"header", "canvas", "status"}:
                 if not visible:
                     raise ValueError(f"Structural region {region_id!r} cannot be hidden.")
