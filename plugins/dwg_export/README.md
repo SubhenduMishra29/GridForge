@@ -41,7 +41,17 @@ journal recovery. A new adapter may be created after reopening the same project.
 
 Export is not approval: this adapter permits only `Preliminary` and
 `For Review` statuses. `Approved` and `As Built` require a separate governed
-approval workflow and cannot be assigned by the DWG exporter. The canonical contract lives in `core.cad.drawing_register`. The Drawing
+approval workflow and cannot be assigned by the DWG exporter. The generic
+reversible `SetDrawingRegisterCommand` also fails closed: it cannot promote a
+record into either governed status, nor modify or remove a record already in
+one of those statuses. This prevents callers from bypassing the exporter guard
+by constructing an Application command directly. A dedicated sign-off command
+is intentionally not exposed until GridForge has a trusted authenticated
+principal, project-scoped reviewer capability policy, author/reviewer
+independence evidence and durable append-only approval audit storage. The
+repository's shared user-role/access-control capability remains unimplemented;
+a display name or caller-supplied actor string is not accepted as proof of
+identity or authority. The canonical contract lives in `core.cad.drawing_register`. The Drawing
 Register stores the final artifact path, exact non-zero artifact size and
 SHA-256 digest together with source/export provenance; it does not take
 ownership of CAD file bytes.
