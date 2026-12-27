@@ -1,3 +1,13 @@
+## 2026-12-27 — Incoming PR status after latest CAD tranche
+
+- [x] #2083 explicit DWG export host composition selectively integrated.
+- [x] #2084 multi-page declared-scale validation selectively integrated.
+- [x] #2085 stale Drawing Manager project-scope hardening selectively integrated.
+- [ ] #2083, #2084 and #2085 remain open/draft; GitHub rejected close operations with HTTP 403 because the authenticated account has no verified email address. Their source changes are in #2022; PR state is not represented as closed.
+- [ ] #1628 remains open/draft for canonical DAE dynamics adapter and production generator/load/motor/transformer integration.
+- [ ] #1682 source overlaps are reconciled; PR remains open/draft because GitHub close/comment operations were rejected with the same HTTP 403.
+- [ ] #1937 remains open/draft; the worker API is selectively integrated, while OS-level sandboxing/security acceptance remains outstanding.
+- **Verification:** GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/persistence/recovery/numerical/security checks were run.
 ## 2026-12-27 — CAD-03G Drawing Manager stale-scope hardening (GF-MASTER-0185)
 
 - [x] Fail closed on project/activation-generation mismatch during refresh, search population and selection rendering.
