@@ -2451,3 +2451,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Compare Studies, Transient, Execution Archive, Detailed Results, Comparison and Reports pages individually against archive ordinals 7, 20, 22, 23, 27, 29, 31, 45, 48, 51 and 56.
 - [ ] Complete rendered chart, table, plot, event timeline and report-catalog fidelity review and authorized GUI acceptance.
 - **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — SH-11 Control/FBD authoring layout correction
+
+- [x] Replace the over-wide always-visible FBD block-authoring row with task-grouped Blocks and Connections tabs.
+- [x] Separate block creation and selected-block editing into distinct rows.
+- [x] Preserve a primary canvas/Variables inspector split and add an independent vertical splitter for authoring controls.
+- [x] Align FBD layout margins and spacing with canonical StyleTokens.
+- [x] Preserve existing widgets, Application commands, read-model projection and signal connections.
+- [ ] Compare the FBD screen against each mapped original at full resolution; verify proportions, narrow-window behavior, clipping, focus order and interaction in an authorized GUI session.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
