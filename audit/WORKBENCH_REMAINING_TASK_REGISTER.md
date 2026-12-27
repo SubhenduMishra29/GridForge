@@ -2484,3 +2484,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve canonical definitions, search, router dispatch, active-tool state and accessibility metadata.
 - [ ] Compare narrow/expanded shelf rendering and long-label behavior against SH-11 references in the GUI.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 Explorer hierarchy readability
+
+- [x] Establish deterministic engineering-oriented equipment group ordering.
+- [x] Show equipment counts on hierarchy group labels.
+- [x] Sort equipment rows by display name and stable equipment ID.
+- [x] Expose display name, equipment type and Core equipment ID in equipment row tooltips.
+- [ ] Compare Explorer expansion, row density, selection highlighting and tooltip rendering against SH-11 references in the GUI.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
