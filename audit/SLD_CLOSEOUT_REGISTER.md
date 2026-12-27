@@ -314,3 +314,19 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Remaining: Application/SLD root-anchor authoring and use, persistence/reconciliation across insertions and history, regression source coverage and live engineer-journey acceptance.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
 - Added `Application.resolve_ct_feeder_sequence(root_endpoint)` as the SLD-facing read boundary. It checks active-project scope, topology freshness and snapshot provenance before delegating to Core; no UI graph traversal or inferred direction is introduced.
+
+### SLD-15 — explicit feeder-root authoring and persistence (2026-12-27)
+- Added `SetSLDCTFeederRootCommand` (`sld.set_ct_feeder_root`) with canonical topology-endpoint mapping validation and feeder-specific identity.
+- Added the SLDService transactional handler. It stores the authored root in `ct_feeder_roots` document metadata and registers an identity-checked inverse, so the change participates in Application history and rollback rather than mutating the document directly from UI code.
+- Exported the command and added `SLDController.set_ct_feeder_root`, `ct_feeder_root`, and `resolve_ct_feeder_sequence`. The controller persists/reads the explicit root and delegates electrical validation/order to Application/Core.
+- This metadata records an explicit engineer-selected root only; it does not become a second electrical graph or assert P1 is upstream. Core validates the anchor against the active topology when resolving the sequence.
+- Remaining: bind actual SLD terminal/Bus selection to the controller method, operator feedback, save/reopen and undo/redo regression coverage, stale-root handling and live CT engineer journeys.
+- Verification: source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### SLD-15 — SelectTool feeder-root endpoint picking (2026-12-27)
+- Added a feeder-specific, one-click root-picking mode to the canonical SelectTool. The mode is scoped to the active SLD document and reserves the next click.
+- Reuses existing CanvasHitTarget and exact snap-system resolution for committed equipment terminals and Bus attachments. Converts the resulting canonical EndpointReference to TopologyEndpointReference; draft endpoints, ambiguous hits and presentation-only targets are rejected.
+- Successful selection calls SLDController.set_ct_feeder_root(), preserving Application command/history ownership. Added clear operation, Escape cancellation, document-change cancellation and status feedback.
+- Still open: Inspector/feeder-management entry point to choose the feeder and arm/clear this mode; ordered sequence presentation; test source and execution; undo/redo and save/reopen acceptance; complete CT insertion journeys.
+- Verification: exact source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
