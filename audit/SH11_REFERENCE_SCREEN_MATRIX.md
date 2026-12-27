@@ -514,3 +514,15 @@ Full source tracing of the Libraries editor identified two simultaneously visibl
 | SH11-LIB-SRC-01 | Libraries navigation | Project / Library / Administration; archive ordinals 9, 10 and 21 | Duplicate visible navigation controls represented the same four library destinations in both the outer Editor Explorer and inner LibraryWorkspaceView tab bar. | Keep the outer Explorer list visible and hide only the inner page-stack tab bar. | SOURCE CORRECTED; GUI ACCEPTANCE DEFERRED |
 
 This is a source-confirmed duplicate, not a claim of exact visual parity with the reference images. Remaining library content, table density, filter affordances, project equipment workflow and administration parity still require per-image comparison and GUI acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SH-11 Reports navigation alias destination correction
+
+The product shell exposes Studies and Reports as separate navigation destinations, while ControlSurfaceHost intentionally maps both to the same canonical Study editor to avoid a second owner for Study Cases and immutable result projections. Source tracing found that the alias previously activated and refreshed the Study editor but did not change the active ReportsWorkspaceView page; Reports could therefore reopen whichever Study page had previously been selected.
+
+**Correction:** when the incoming surface ID is `reports`, ControlSurfaceHost now refreshes the canonical Study result view and calls its existing `focus_reports_catalog()` path. That selects the unified live/archive execution catalog and focuses its search control. The Study workspace remains the Study Results view; Reports gets its own destination within the shared editor without duplicating the data owner or editor.
+
+| ID | Surface | Reference family | Finding | Correction | Status |
+|---|---|---|---|---|---|
+| SH11-REPORTS-SRC-01 | Reports navigation | Studies / Transient / Reports; ordinals 7, 20, 22, 23, 27, 29, 31, 45, 48, 51, 56 | Reports and Studies are distinct shell destinations but share one Study editor. The Reports alias did not focus the execution catalog, so navigation could display the previous Study Results/Transient page instead of Reports. | Preserve one canonical Study editor; route the Reports alias to the existing execution catalog page after refresh. | SOURCE CORRECTED; GUI ACCEPTANCE DEFERRED |
+
+This corrects navigation destination semantics, not the full analytical screen layouts. Per-image chart/table/plot fidelity and GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
