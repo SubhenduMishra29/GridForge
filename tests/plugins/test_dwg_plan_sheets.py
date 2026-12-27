@@ -290,8 +290,8 @@ class _FakeDocument:
 def test_oda_backend_creates_one_layout_viewport_and_title_block_per_sheet():
     document = _FakeDocument()
     sheets = (
-        _sheet("sheet-001", 1, "01", center=(0.0, 0.0), height=1200.0),
-        _sheet("sheet-002", 2, "02", center=(800.0, 0.0), height=600.0),
+        _sheet("sheet-001", 1, "01", center=(0.0, 0.0), height=1200.0, scale="NTS"),
+        _sheet("sheet-002", 2, "02", center=(800.0, 0.0), height=600.0, scale="NTS"),
     )
 
     ODAFileConverterBackend._add_drawing_title_block(document, _metadata(), sheets)
