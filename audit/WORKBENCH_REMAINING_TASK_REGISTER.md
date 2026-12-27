@@ -1,3 +1,14 @@
+## 2026-12-27 — PR #1398 paired Line/Cable endpoint replacement reconciliation
+
+- [x] Retained current #2022 Core BranchConductorSystem and BranchConductorConfigurationEditor rather than overwriting newer versions from the stale PR.
+- [x] Added immutable paired endpoint replacement command with exact branch FROM/TO terminal identity and expected current endpoint IDs.
+- [x] Added canonical ElectricalConnectionService handler dispatch, paired prevalidation, transaction undo and rollback if either Core attach fails.
+- [x] Added topology/network semantic event publication for paired replacement.
+- [x] Integrated BranchEndpointReplacementPanel into the Properties Inspector with project-bound candidates, preview, confirmation and unbind lifecycle.
+- [ ] Add/execute regression acceptance for stale preview, same-bus duplicate attachment, failure during second attach, undo/redo and project-generation change.
+- [ ] Verify line/cable conductor impedance and study read-model invalidation after endpoint replacement.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
 ## 2026-12-27 — Incoming PR reconciliation snapshot after CAD integration
 
 - [x] #2082 — merged into the #2022 continuation branch (Drawing Manager, Drawing Register Application/UI path, governed status boundary, restored DWG regression sources).
