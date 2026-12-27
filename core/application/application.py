@@ -9429,6 +9429,93 @@ class Application:
                 entries=entries,
             )
 
+    def read_branch_endpoint_replacement(self, branch_id: str) -> Mapping[str, Any]:
+        """Return exact project-scoped Bus attachment choices for paired branch replacement.
+
+        This read model is derived only from the current canonical TopologySnapshot.
+        It never infers an attachment from Bus identity, SLD proximity, or labels.
+        """
+        self._ensure_active()
+        if not isinstance(branch_id, str) or not branch_id.strip():
+            raise ValueError("branch_id must be a non-empty canonical identity.")
+        lifecycle = self.project_lifecycle
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+            raise RuntimeError("Branch endpoint replacement reads require an active project.")
+        with self._execution_lock:
+            context = lifecycle.context
+            network = lifecycle.network
+            if context is None or network is None:
+                raise RuntimeError("The active project Network is unavailable.")
+            state = getattr(network, "state", None)
+            if (
+                state is None
+                or bool(getattr(state, "topology_dirty", True))
+                or not bool(getattr(state, "topology_valid", False))
+            ):
+                raise RuntimeError("Branch endpoint choices require current normalized Core topology.")
+            snapshot = getattr(network, "topology_snapshot", None)
+            if not isinstance(snapshot, TopologySnapshot):
+                raise RuntimeError("Canonical TopologySnapshot is unavailable.")
+            generation = lifecycle.activation_generation
+            if (
+                snapshot.project_id != context.project_id
+                or snapshot.activation_generation != generation
+                or snapshot.topology_revision != state.topology_revision
+            ):
+                raise RuntimeError("TopologySnapshot provenance is stale for the active project.")
+            try:
+                branch = network.get_by_identity(branch_id.strip())
+            except (KeyError, LookupError) as exc:
+                raise ValueError(f"Line/Cable {branch_id!r} is not present in the active Network.") from exc
+            equipment_type = str(getattr(type(branch), "TYPE", "")).strip().lower()
+            if equipment_type not in {"line", "cable"}:
+                raise ValueError("Paired endpoint replacement is restricted to Line and Cable.")
+            attachments = tuple(
+                item for item in snapshot.equipment_bus_attachments
+                if item.equipment_id == branch_id.strip()
+                and item.equipment_type == equipment_type
+            )
+            by_role = {
+                role: tuple(item for item in attachments if item.terminal_role == role)
+                for role in ("FROM", "TO")
+            }
+            if any(len(by_role[role]) != 1 for role in ("FROM", "TO")):
+                raise RuntimeError("Both current branch endpoints must have exactly one canonical SLD Bus attachment.")
+            current = {role: by_role[role][0] for role in ("FROM", "TO")}
+            if any(current[role].bus_attachment_id is None for role in ("FROM", "TO")):
+                raise RuntimeError("Both current branch endpoints require canonical Bus attachment identities.")
+            candidates_by_key: dict[tuple[str, str], EndpointReference] = {}
+            for item in snapshot.equipment_bus_attachments:
+                attachment_id = item.bus_attachment_id
+                if attachment_id is None:
+                    continue
+                reference = EndpointReference.bus(
+                    bus_id=item.bus_id,
+                    attachment_id=attachment_id,
+                )
+                candidates_by_key[(item.bus_id, attachment_id)] = reference
+            candidates = tuple(
+                candidates_by_key[key] for key in sorted(candidates_by_key)
+            )
+            return MappingProxyType({
+                "project_id": context.project_id,
+                "activation_generation": generation,
+                "topology_revision": snapshot.topology_revision,
+                "branch_id": branch_id.strip(),
+                "branch_type": equipment_type,
+                "expected_from_endpoint_id": current["FROM"].bus_id,
+                "expected_to_endpoint_id": current["TO"].bus_id,
+                "current_from": EndpointReference.bus(
+                    bus_id=current["FROM"].bus_id,
+                    attachment_id=current["FROM"].bus_attachment_id,
+                ),
+                "current_to": EndpointReference.bus(
+                    bus_id=current["TO"].bus_id,
+                    attachment_id=current["TO"].bus_attachment_id,
+                ),
+                "bus_attachment_candidates": candidates,
+            })
+
     def read_phase_domain_conductor_graph(self) -> PhaseDomainConductorNetwork:
         """Return an immutable, project-scoped snapshot of the physical conductor graph.
 
