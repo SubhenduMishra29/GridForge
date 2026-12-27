@@ -1,3 +1,13 @@
+
+## GF-MASTER-0190 — CAD-03H multi-page horizontal extents and page orientation — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- Added drawing-plan schema v4. Each sheet can declare `landscape` or `portrait` orientation and must provide `model_extents=(min_x, min_y, max_x, max_y)` in world millimetres.
+- Preserved schema-v3 compatibility for existing landscape sheets. Schema v3 now rejects non-default orientation or supplied extents rather than silently omitting those values from deterministic serialization. `DrawingPlanFactory` selects schema v4 only when every sheet supplies extents; mixed/partial extents fail closed.
+- Centralized A0–A4 paper dimensions, title-block reservation, viewport dimensions and viewport center so plan validation and ODA layout generation use identical geometry.
+- Schema-v4 validation derives the horizontal model view width from viewport aspect ratio and declared view height, then rejects model extents outside the horizontal/vertical viewport window. Schema v4 requires world coordinates in millimetres. Numeric scale enforcement remains tied to the actual orientation-specific viewport height.
+- Export manifest schema v2 carries per-sheet orientation and model extents alongside the canonical drawing-plan digest; legacy schema-v1 manifests remain for schema 1–3 plans.
+- Added regression source for factory selection, partial extents rejection, horizontal overflow, portrait page dimensions/viewport center, invalid orientation/extents and unit contract. Tests were not run.
+- Verification: source fetch-back/static review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA conversion, DWG/DXF round-trip, persistence or independent CAD interoperability checks were executed. Engineering acceptance remains open.
 ## GF-MASTER-0188 — CAD-03G Drawing Manager action-error scope invalidation — SOURCE INTEGRATED, ACCEPTANCE OPEN
 
 - Integrated Panda PR #2086's shared `_report_action_error()` handler into the current Drawing Manager. Export, source-navigation and record-removal exceptions now invalidate the project-scoped view when the current project/generation differs or the Application error indicates a scope/project change.
