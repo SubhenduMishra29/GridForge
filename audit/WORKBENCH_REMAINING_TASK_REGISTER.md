@@ -2591,3 +2591,5 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Verify Bus–Breaker–Bus construction, CT/PT/CVT insertion at first/middle/last feeder positions, endpoint reconnection, bus attachment and multi-branch junction presentation.
 - [ ] Review route labels, crowded corridors, route edit behavior and visual density against the actual SH-11 reference pack in the GUI.
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
+
+- [x] Restrict committed SLD route constraints to earlier connections in the current stable ordering, excluding stale later-route geometry from the previous projection.
