@@ -620,3 +620,9 @@ Reorganized the filter controls into a two-level hierarchy: severity and stream 
 Each list row now renders a structured first line with normalized severity, originating source and affected-object identity, followed by the original message text. Severity foreground is mapped to canonical presentation tokens for muted/debug, informational, warning, error and critical states. The original message remains the accessible text; the accessible description continues to expose stream, severity, source, object, diagnostic code and project-activation navigation provenance. Search/filter metadata and router ownership remain unchanged.
 
 **Disposition:** source-level scan hierarchy implemented. Actual color contrast, line wrapping, dense-list readability and selection rendering require GUI comparison against SH-11 references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Messages severity summary
+
+Extended the existing result-count surface to show visible/total rows plus Critical, Error and Warning totals. Counts are calculated over rows matching the complete active search/severity/stream/source filter set; this makes the summary consistent with the list rather than reporting unrelated hidden diagnostics. Existing filter behavior and navigation ownership are unchanged.
+
+**Disposition:** source-level summary implemented. Typography, width/wrapping and usability require GUI comparison against the SH-11 Messages references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
