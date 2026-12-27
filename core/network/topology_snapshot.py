@@ -291,6 +291,66 @@ class TopologyProvenance:
             raise ValueError("topology_revision must be non-negative.")
 
 
+
+@dataclass(frozen=True, slots=True)
+class CTFeederStep:
+    """One CT traversed from its feeder-root side to its opposite primary terminal."""
+
+    equipment_id: str
+    entry_terminal_role: str
+    exit_terminal_role: str
+    entry_component: tuple[TopologyEndpointReference, ...]
+    exit_component: tuple[TopologyEndpointReference, ...]
+
+    def __post_init__(self) -> None:
+        _require_non_empty_string(self.equipment_id, "equipment_id")
+        if (self.entry_terminal_role, self.exit_terminal_role) not in {
+            ("P1", "P2"), ("P2", "P1")
+        }:
+            raise ValueError("A CT feeder step must traverse distinct canonical P1/P2 terminals.")
+        for name in ("entry_component", "exit_component"):
+            component = tuple(getattr(self, name))
+            if not component or any(not isinstance(item, TopologyEndpointReference) for item in component):
+                raise ValueError(f"{name} must contain canonical topology endpoint references.")
+            identities = tuple(_topology_endpoint_identity(item) for item in component)
+            if identities != tuple(sorted(set(identities))):
+                raise ValueError(f"{name} must use unique deterministic endpoint ordering.")
+            object.__setattr__(self, name, component)
+        if self.entry_component == self.exit_component:
+            raise ValueError("A CT feeder step cannot collapse both primary terminals onto one component.")
+
+
+@dataclass(frozen=True, slots=True)
+class CTFeederSequence:
+    """Root-anchored, topology-derived ordered CT sequence with snapshot provenance."""
+
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+    root_endpoint: TopologyEndpointReference
+    steps: tuple[CTFeederStep, ...]
+
+    def __post_init__(self) -> None:
+        _require_non_empty_string(self.project_id, "project_id")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        if not isinstance(self.root_endpoint, TopologyEndpointReference):
+            raise TypeError("root_endpoint must be a canonical TopologyEndpointReference.")
+        steps = tuple(self.steps)
+        if not steps or any(not isinstance(item, CTFeederStep) for item in steps):
+            raise ValueError("A CT feeder sequence requires one or more canonical CT feeder steps.")
+        if self.root_endpoint not in steps[0].entry_component:
+            raise ValueError("The first CT feeder step must retain the explicit feeder-root endpoint.")
+        equipment_ids = tuple(item.equipment_id for item in steps)
+        if len(equipment_ids) != len(set(equipment_ids)):
+            raise ValueError("A CT feeder sequence cannot revisit a CT; a cycle or repeated path exists.")
+        for previous, current in zip(steps, steps[1:]):
+            if previous.exit_component != current.entry_component:
+                raise ValueError("Adjacent CT feeder steps must share the exact canonical conductor component.")
+        object.__setattr__(self, "steps", steps)
+
 @dataclass(frozen=True, slots=True)
 class TopologySnapshot:
     project_id: str
@@ -444,6 +504,94 @@ class TopologySnapshot:
             raise ValueError("islands must use deterministic ordering.")
         object.__setattr__(self, "islands", raw_islands)
 
+
+    def resolve_ct_feeder_sequence(
+        self,
+        root_endpoint: TopologyEndpointReference,
+    ) -> CTFeederSequence:
+        """Resolve CT order from an explicit feeder-root endpoint.
+
+        The canonical primary-path records provide conductor-component
+        membership but intentionally do not infer upstream direction. The
+        caller must anchor the feeder at one exact topology endpoint. Branches,
+        cycles, missing roots and ambiguous root attachments fail closed.
+        """
+        if not isinstance(root_endpoint, TopologyEndpointReference):
+            raise TypeError("root_endpoint must be a canonical TopologyEndpointReference.")
+
+        ct_paths = tuple(
+            item for item in self.instrument_primary_paths
+            if item.equipment_type == "ct" and item.in_service
+        )
+        terminal_components = []
+        for path in ct_paths:
+            terminal_components.extend((
+                (path, "P1", path.first_attachment_component),
+                (path, "P2", path.second_attachment_component),
+            ))
+
+        roots = tuple(
+            (path, role, component)
+            for path, role, component in terminal_components
+            if root_endpoint in component
+        )
+        if len(roots) != 1:
+            raise ValueError(
+                "The explicit feeder-root endpoint must resolve to exactly one CT primary-side "
+                f"component; found {len(roots)}."
+            )
+
+        current_path, entry_role, entry_component = roots[0]
+        steps = []
+        visited = set()
+        while True:
+            equipment_id = current_path.equipment_id
+            if equipment_id in visited:
+                raise ValueError(
+                    f"CT feeder topology contains a cycle or repeated CT at {equipment_id!r}."
+                )
+            visited.add(equipment_id)
+            if entry_role == "P1":
+                exit_role = "P2"
+                exit_component = current_path.second_attachment_component
+            else:
+                exit_role = "P1"
+                exit_component = current_path.first_attachment_component
+            steps.append(CTFeederStep(
+                equipment_id=equipment_id,
+                entry_terminal_role=entry_role,
+                exit_terminal_role=exit_role,
+                entry_component=entry_component,
+                exit_component=exit_component,
+            ))
+
+            next_candidates = tuple(
+                (path, role, component)
+                for path, role, component in terminal_components
+                if path.equipment_id != equipment_id and component == exit_component
+            )
+            if len(next_candidates) > 1:
+                raise ValueError(
+                    "CT feeder topology branches at conductor component "
+                    f"{tuple(_topology_endpoint_identity(item) for item in exit_component)!r}; "
+                    f"candidate CT terminals={tuple((item[0].equipment_id, item[1]) for item in next_candidates)!r}."
+                )
+            if not next_candidates:
+                break
+            current_path, entry_role, entry_component = next_candidates[0]
+            if current_path.equipment_id in visited:
+                raise ValueError(
+                    f"CT feeder topology closes a cycle through {current_path.equipment_id!r}."
+                )
+
+        return CTFeederSequence(
+            project_id=self.project_id,
+            activation_generation=self.activation_generation,
+            topology_revision=self.topology_revision,
+            root_endpoint=root_endpoint,
+            steps=tuple(steps),
+        )
+
     @property
     def structural_fingerprint(self) -> str:
         """Return a revision-independent digest of canonical topology structure."""
@@ -484,6 +632,8 @@ class TopologySnapshot:
 
 
 __all__ = [
+    "CTFeederSequence",
+    "CTFeederStep",
     "ConductiveEdge",
     "EquipmentBusAttachment",
     "InstrumentPrimaryPath",
