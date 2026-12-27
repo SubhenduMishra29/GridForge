@@ -184,3 +184,47 @@ def test_drawing_manager_export_button_is_fail_closed_without_host_workflow(qapp
     assert configured._export_button.isEnabled() is True
     dialog.close()
     configured.close()
+
+
+def test_drawing_manager_dialog_clears_stale_rows_after_project_generation_changes(qapp):
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    project_id = application.project_lifecycle.context.project_id
+    assert application.drawing_register_service.add_entry(_drawing_entry(project_id)).success
+    dialog = DrawingManagerDialog(application)
+    assert dialog._table.rowCount() == 1
+
+    generation = application.project_lifecycle.activation_generation
+    dialog._project_scope = (project_id, generation - 1)
+    dialog.refresh()
+
+    assert dialog._table.rowCount() == 0
+    assert dialog._open_source_button.isEnabled() is False
+    assert dialog._remove_button.isEnabled() is False
+    assert "project changed" in dialog._status.text().casefold()
+    dialog.close()
+
+
+def test_drawing_manager_dialog_keeps_export_artifact_when_removing_register_record(qapp, monkeypatch):
+    from ui.core.qt import QMessageBox
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    project_id = application.project_lifecycle.context.project_id
+    entry = _drawing_entry(project_id)
+    assert application.drawing_register_service.add_entry(entry).success
+
+    dialog = DrawingManagerDialog(application)
+    dialog._table.selectRow(0)
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *_args, **_kwargs: QMessageBox.StandardButton.Yes,
+    )
+    dialog.remove_selected()
+
+    # Register removal is metadata-only. It must never delete the referenced DWG.
+    assert entry.output_location == "/drawings/GF-EL-001.dwg"
+    assert application.read_drawing_register().entries == ()
+    dialog.close()
