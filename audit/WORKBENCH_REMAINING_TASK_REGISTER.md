@@ -2502,3 +2502,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve Application-projected parameter grouping, units, editability and command/validation boundaries.
 - [ ] Compare narrow/wide Inspector behavior, long labels and validation rendering against SH-11 references in the GUI.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 Inspector integrity hierarchy
+
+- [x] Promote terminal-connection and measurement/protection association labels to full-width semantic section headings.
+- [x] Give connection-integrity and association-integrity summaries full-width wrapped validation feedback.
+- [x] Preserve diagnostic details, severity roles, selection/navigation and Application/Core authority.
+- [ ] Verify the hierarchy and diagnostic legibility against SH-11 references at narrow and wide Inspector widths in the GUI.
+- **Verification:** source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
