@@ -8,6 +8,7 @@ Qt, or live service objects through this API.
 from __future__ import annotations
 
 import json
+import math
 import multiprocessing
 import re
 import threading
@@ -105,8 +106,9 @@ class PluginContainerSpec:
             raise ValueError("class_name must be a Python identifier")
         for name in ("startup_timeout_seconds", "request_timeout_seconds"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
-                raise ValueError(f"{name} must be positive")
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or value <= 0):
+                raise ValueError(f"{name} must be a finite positive number")
         for name in ("cpu_time_limit_seconds", "memory_limit_bytes",
                      "max_request_bytes", "max_response_bytes", "max_open_files"):
             value = getattr(self, name)
@@ -276,8 +278,9 @@ class IsolatedPluginContainer:
         if not isinstance(payload, Mapping):
             raise TypeError("payload must be a mapping")
         timeout = self._spec.request_timeout_seconds if timeout_seconds is None else timeout_seconds
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
-            raise ValueError("timeout_seconds must be positive")
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout <= 0):
+            raise ValueError("timeout_seconds must be a finite positive number")
         with self._lock:
             if not self.is_alive:
                 self.start()
