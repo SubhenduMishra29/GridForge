@@ -2352,6 +2352,25 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - **Verification:** production source updated and fetched back exactly. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
 
 
+## 2026-12-27 — SLD-14 Core series-node contract reconciliation
+- [x] Reconcile the earlier open-item wording against the current Core source. `build_phase_domain_conductor_network()` already materializes each in-service CT primary as two explicit `EQUIPMENT_TERMINAL` nodes (P1/P2), one deterministic `INTERMEDIATE_CONDUCTOR` node, one stable conductor identity, and two separately identified `CONTINUITY` incidences (P1→series node and series node→P2).
+- [x] Confirm the graph validator requires exactly two active continuity incidences at each intermediate conductor node and rejects invalid incidence kinds/role mismatches; this node is not an unrestricted junction.
+- [x] Confirm three-CT ordered-incidence source coverage exists in `tests/core/network/test_phase_domain_ct_primary_projection.py`.
+- [ ] Keep the distinction explicit: `InstrumentPrimaryPath` is a topology attachment-component summary and intentionally does not claim an ordered conductor route. SLD-14's local CT series-node identity/incidence contract exists in the phase-domain graph; whole-feeder ordering belongs to SLD-15 and must not be inferred from the unordered attachment components.
+- [ ] Add/execute regressions for identity stability across topology rebuild, project save/reopen and repeated insertion; current tests are source only and not executed.
+- **Disposition:** no duplicate Core node model or redundant fields were added. The required local intermediate-node/conductor identity and terminal incidences already exist. SLD-14 remains source-present / acceptance-deferred, not globally closed.
+- **Verification:** source inspection and exact fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — SLD-15 deterministic feeder lineage boundary
+- [x] Confirm `SLDService._resolve_insertion_lineage()` validates unique ordered connection ancestry, root identity, depth and immediate-parent agreement.
+- [x] Confirm the insertion projection propagates root/lineage/depth/parent metadata to the inserted SLD equipment node and both replacement wire companions.
+- [x] Confirm source acceptance covers a three-CT chain, expected Core/SLD replacement-wire identities, three undo/redo steps and save/reopen preservation.
+- [ ] **Remaining SLD-15 gap:** this is deterministic *insertion ancestry*, not yet an authoritative physical feeder order. Connection-ID ancestry alone cannot prove which CT is electrically upstream/downstream when insertions occur on opposite branches, when the selected wire is reversed, or when multiple feeder paths share a root. Do not label chronological insertion order as electrical order.
+- [ ] Define a Core/topology-derived ordered feeder path with explicit direction, terminal incidence and branch/cycle rejection; map each CT P1/P2 onto that path and persist only stable provenance references, not a UI-generated sequence.
+- [ ] Verify lineage and physical ordering remain consistent through 3+ CT insertion, opposite-side insertion, endpoint reversal, rollback, undo/redo and save/reopen. Tests remain unexecuted.
+- **Verification:** source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
 ## 2026-12-27 — CAD-03E Drawing Register read projection and Libraries workspace
 - [x] Add immutable detached DrawingRegisterEntryReadModel / DrawingRegisterReadModel with active project identity, activation generation, deterministic entry ordering and artifact-integrity provenance.
 - [x] Add Application.read_drawing_register() under the Application execution lock; reject inactive projects and lifecycle/register identity mismatches.
@@ -2361,8 +2380,21 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add regression tests for Application read projection, event execute/undo/redo, cross-project read-model rejection, deterministic ordering, workspace navigation and event-driven refresh. Tests are added but not executed.
 - [x] Carry forward the existing command undo/redo, project persistence round-trip, stale prepared-command, DWG commit/replay/compensation, combined SLD/Control, stale revision, approval-state and interrupted-recovery tests; document the Application acceptance and journal-recovery callback contract. All tests remain unexecuted.
 - [ ] Add governed approval/sign-off lifecycle; exported DWG status remains limited to Preliminary / For Review.
-- [ ] Add drawing-register source-document navigation that resolves through canonical workspace/document identity rather than inferring a destination.
+- [x] Add exact source-document navigation from the Drawing Register through ProjectWorkspaceApplicationAdapter.activate_document_for_project(); require the captured project ID, activation generation and exact source_document_id; reject missing, stale, foreign-project and non-SLD identities.
 - [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
 - [ ] Obtain authorized Qt runtime, persistence, user-journey and engineering acceptance.
 - Base: 1c5221a687ce511b108d8e1a6843419efcf4de94.
+- Verification: source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — CAD-03F exact source-document navigation
+- [x] Add a read-only Drawing Register action that is enabled only when the selected entry contains an explicit source_document_id and the composition-owned navigation handler is configured.
+- [x] Re-read the Application Drawing Register snapshot at click time; require the same project ID and activation generation as the current Libraries scope and resolve the selected record by stable record_id.
+- [x] Route navigation through ProjectWorkspaceApplicationAdapter.activate_document_for_project(project_id, activation_generation, document_id); validate active Application project, workspace project, activation generation, exact DocumentManager identity, SLDDocument type and document project ownership before the canonical activate_document transaction.
+- [x] Reuse existing dirty-draft guard, Application presentation activation, SLD presentation bridge, rollback and workspace event publication; no direct file opening, duplicate document manager, or source ID/name/path inference.
+- [x] Add regression tests for exact source-document handoff, absent source_document_id, stale activation generation, foreign-project document and non-SLD document rejection. Tests are added but not executed.
+- [ ] Add governed approval/sign-off lifecycle.
+- [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
+- [ ] Obtain authorized Qt runtime, persistence, user-journey and engineering acceptance.
+- Base: a0c992c7ef89bc0da64731bd4b6a82bdb72d4cc7.
 - Verification: source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
