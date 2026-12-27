@@ -149,7 +149,6 @@ def test_drawing_manager_dialog_inspects_and_removes_through_application_command
 
 
 def test_drawing_manager_dialog_keeps_export_artifact_when_removing_register_record(qapp, monkeypatch):
-    from pathlib import Path
     from ui.core.qt import QMessageBox
     from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
 
