@@ -189,6 +189,55 @@ class ODAFileConverterBackend:
         )
 
     @staticmethod
+    def _validate_multi_page_sheet_scale(sheet: Any, paper_viewport_height: float) -> None:
+        """Reject a numeric title-block scale that disagrees with the actual viewport ratio.
+
+        Model coordinates and paper dimensions are both millimetres in this
+        backend. For a declared numerator:denominator scale, the model-space
+        view height must therefore equal paper viewport height multiplied by
+        denominator / numerator. NTS/AS NOTED labels intentionally make no
+        numeric scale claim.
+        """
+        label = str(sheet.scale).strip().upper().replace(" ", "")
+        if label in {"NTS", "N.T.S.", "NOTTOSCALE", "ASNOTED"}:
+            return
+        if label.count(":") != 1:
+            raise ValueError(
+                f"Sheet {sheet.sheet_id!r} scale {sheet.scale!r} must be a numeric "
+                "numerator:denominator ratio or an explicit NTS/AS NOTED label"
+            )
+        numerator_text, denominator_text = label.split(":", 1)
+        try:
+            numerator = float(numerator_text)
+            denominator = float(denominator_text)
+        except ValueError as exc:
+            raise ValueError(
+                f"Sheet {sheet.sheet_id!r} has an invalid numeric scale {sheet.scale!r}"
+            ) from exc
+        if (
+            not math.isfinite(numerator)
+            or not math.isfinite(denominator)
+            or numerator <= 0
+            or denominator <= 0
+        ):
+            raise ValueError(
+                f"Sheet {sheet.sheet_id!r} scale numerator and denominator must be finite and positive"
+            )
+        expected_view_height = paper_viewport_height * denominator / numerator
+        if not math.isclose(
+            float(sheet.view_height),
+            expected_view_height,
+            rel_tol=1e-6,
+            abs_tol=1e-6,
+        ):
+            raise ValueError(
+                f"Sheet {sheet.sheet_id!r} declares scale {sheet.scale!r}, but its "
+                f"model-space view height is {sheet.view_height:g}; the paper-space "
+                f"viewport height {paper_viewport_height:g} requires "
+                f"{expected_view_height:g} model units"
+            )
+
+    @staticmethod
     def _add_multi_page_sheet_title_block(document: Any, metadata: Any, sheet: Any) -> None:
         """Create one paper-space layout with an explicit modelspace viewport and title block."""
         sheet_dimensions = {
@@ -258,6 +307,7 @@ class ODAFileConverterBackend:
         viewport_height = viewport_top - viewport_bottom
         if viewport_width <= 0 or viewport_height <= 0:
             raise ValueError(f"Sheet {sheet.sheet_id!r} has no usable paper-space viewport area")
+        ODAFileConverterBackend._validate_multi_page_sheet_scale(sheet, viewport_height)
         layout.add_viewport(
             center=(width / 2.0, (viewport_bottom + viewport_top) / 2.0),
             size=(viewport_width, viewport_height),
