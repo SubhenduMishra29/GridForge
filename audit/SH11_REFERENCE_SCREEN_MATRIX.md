@@ -549,3 +549,15 @@ The SLD editor header previously placed identity, three acquisition/terminal sel
 - No duplicate control state, alternate action route or new settings owner was introduced.
 
 **Disposition:** source composition correction integrated on the #2022 continuation branch. This is not rendered acceptance: compare at supported window widths, verify no clipping, and confirm keyboard/focus behavior in the authorized GUI session. SH-11 remains PARTIAL; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SLD responsive region allocation correction
+
+The SLD editor already uses independently resizable Tool Shelf, Explorer, drawing canvas and Inspector regions. Its default splitter allocation, however, used fixed widths for all three side regions regardless of the actual window width. On smaller windows this unnecessarily compressed the canvas; on larger windows it failed to use the available space proportionally.
+
+- Added one deterministic width resolver based on the live body splitter width.
+- Tool Shelf, Explorer and Inspector defaults scale with available width while respecting their minimum usable widths.
+- The drawing canvas retains the remaining width and the resolver reserves at least 420 px for it.
+- Explicit workspace-definition sizes and remembered user-adjusted dimensions continue to take precedence over responsive defaults.
+- No project, Core, Application or electrical model state is affected.
+
+**Disposition:** source-level responsive allocation correction integrated on the #2022 continuation branch. GUI acceptance remains open: compare the actual 57-image reference pack at supported window sizes and verify splitter drag, collapse/restore and saved preference behavior. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
