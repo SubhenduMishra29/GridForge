@@ -16,6 +16,21 @@ from core.protection import (
 )
 from ui.styling.presentation_style import resolve_style_tokens
 
+
+def _accessible(
+    widget: Any,
+    name: str,
+    description: str,
+    *,
+    focusable: bool = True,
+) -> None:
+    """Apply a consistent accessible name, description and focus policy."""
+    widget.setAccessibleName(name)
+    widget.setAccessibleDescription(description)
+    widget.setFocusPolicy(
+        Qt.FocusPolicy.StrongFocus if focusable else Qt.FocusPolicy.NoFocus
+    )
+
 from ui.core.qt import (
     QChart,
     QChartView,

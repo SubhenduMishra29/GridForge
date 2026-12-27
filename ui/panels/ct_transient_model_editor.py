@@ -54,7 +54,6 @@ class CTTransientModelEditor(QGroupBox):
         self._curve = QLineEdit(self)
         self._curve.setObjectName("CTTransientExcitationCurve")
         self._curve.setPlaceholderText("Measured points: 0,0; flux_linkage_vs,magnetizing_current_a; ...")
-
         # Create every control before registering its accessibility metadata.
         # The metadata tuple below references these attributes immediately.
         self._revision = QLabel("No model configured", self)

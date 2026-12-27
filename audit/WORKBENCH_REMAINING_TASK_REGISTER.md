@@ -2119,6 +2119,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Confirmed `terminal_point_id` endpoint projection metadata is already present.
 - Retained the continuation's Core measurement-domain instrumentation ownership; `core/application/instrumentation.py` remains a compatibility export to `core.measurement.project_instrumentation` rather than reverting to the older Application-owned implementation on main.
 - Retained the continuation's newer owner-aware `Application.shutdown` cleanup implementation; the older mainline nested `try/finally` correction is superseded by this implementation.
+### Application shutdown syntax correction (2026-12-25)
+- Corrected the malformed nested `try/finally` structure in `Application.shutdown`; solver-orchestrator closure now has a correctly paired `finally`, followed by guaranteed Control scheduler and commit executor teardown.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
@@ -2131,6 +2133,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 ### Earth-return comparison CSV syntax correction — 2026-12-26
 - [x] Replace the two literal `\\n` sequences embedded in the `columns` tuple in `core/application/read_service.py` with actual Python source line breaks on `main` and the engineering-workbench continuation branch.
 - [ ] Re-run the user's local application only when explicitly authorized; this source correction is fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Control workspace diagnostic method syntax correction — 2026-12-26
+- [x] Repair the split `_diagnostic_cycle_is_current` declaration in `ui/control/control_workspace.py` on `main` so the parameter list follows the function name on the definition line.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
 - Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
@@ -2640,3 +2648,60 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Reconciled the intended calls against the canonical source in repository history; no UI behavior or Protection engineering logic was changed.
 - Source commit: `afdd4e2bc2c9087004f067553dc9fc2b81e21fa0`.
 - Syntax/startup acceptance remains pending; no parser, import, test, runtime or GUI checks were executed.
+
+### Protection engineering panels accessibility syntax correction — 2026-12-26
+- [x] Repair five malformed `_accessible(...)` calls in `ui/protection/protection_engineering_panels.py` by separating accessible names from descriptions.
+- [x] Add the missing local `_accessible` helper to set accessible name, description and focus policy for Protection panel widgets.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Application bootstrap Protection verifier wiring correction — 2026-12-26
+- [x] Remove the unsupported `protection_runtime_disposition_verifier` keyword from `MeasurementChannelService(...)` construction in `core/application/bootstrap.py`.
+- [x] Preserve the verifier's actual Protection runtime disposition validation and authorization path in `create_application`; do not transfer Protection authorization ownership into the measurement lifecycle service.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-26 — CT transient factory initialization order
+- Corrected `core/application/bootstrap.py`: initialize `CTTransientModelManager` and `active_ct_transient_scope` before registering the `ct_transient_models` extension-handler factory.
+- Keep `CTTransientModelApplicationService` composition after those dependencies exist, so the factory cannot capture an unbound free variable during `create_application()`.
+- Source-only correction; no imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks. Runtime acceptance remains pending.
+
+
+### 2026-12-26 — Control toolbar Qt import
+- Fixed `ui/control/control_toolbar.py`: imported `Qt` from the centralized `ui.core.qt` abstraction because toolbar action/history buttons use `Qt.FocusPolicy.StrongFocus`.
+- Source-only correction. No imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks; runtime acceptance remains pending.
+
+
+### 2026-12-26 — Protection measurement binding editor import
+- Fixed `ui/protection/protection_measurement_binding_editor.py`: imported `QScrollArea` from `ui.core.qt`, matching its use in the editor constructor.
+- The reported `QWidget::setTabOrder` same-window warning is a separate UI focus-order issue and remains to be traced; it is not explained by the missing import.
+- Source-only correction; no imports, compilation, tests, CI, startup, runtime, GUI, or numerical checks. Runtime acceptance remains pending.
+
+
+### 2026-12-26 — Map workspace style-token initialization
+- [x] Resolve `tokens = resolve_style_tokens()` inside `MapWorkspaceView.__init__` before using spacing tokens for its layout margins and spacing.
+- [ ] Trace and correct the separate `QWidget::setTabOrder` same-window warning.
+- [ ] Trace and correct the `QLayout` already-has-a-layout / `QFormLayout` already-has-a-parent warnings; do not assume they share the Map workspace cause.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### 2026-12-26 — Plugin lifecycle cleanup-state ownership
+- [x] Remove `PluginState.cleanup_pending` checks from `PluginRegistry.initialize()` and `PluginRegistry.unregister()`; `PluginState` does not define that field.
+- [x] Keep failed-initialization cleanup ownership in `PluginManager._cleanup_pending`, where transaction rejection and compensation retry already reside.
+- [ ] Recheck the CanvasPlugin context-unavailable and PanelsPlugin-not-initialized projection failures after plugin initialization is restored; current trace indicates these were triggered during exception cleanup and are not yet independently accepted as fixed.
+- [ ] Trace the separate Qt tab-order and nested-layout/QFormLayout-parent warnings.
+- [ ] Re-run the user's local application only when explicitly authorized; this correction is source-level and fetch-back confirmed, not runtime-accepted.
+- Static source fetch-back only. No imports, compilation, tests, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 Qt layout-warning reconciliation
+- [x] Trace `QWidget::setTabOrder` in `ui/control/control_workspace.py`: the local focus sequence included the unparented Inspector before composition mounted it in a separate EditorRegionFrame.
+- [x] Correct the workspace-local sequence by leaving Inspector focus ordering to the composed workbench and guarding local pairs against cross-window registration. Commit: `af540cd152b7e1eef04f1a2ac23036941a8d35b4`.
+- [ ] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` at its exact constructor/composition owner.
+- [ ] Trace and correct `QLayout::addChildLayout: layout QFormLayout ... already has a parent` at its exact owner; do not infer that it is the same defect as the preceding warning.
+- **Verification:** source-only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. Runtime warning clearance remains unverified.
+
+- [x] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` and `QLayout::addChildLayout: layout QFormLayout ... already has a parent`: `ui/editors/library/library_workspace_view.py` constructed `_branch_editor_form` with `_branch_editor` as parent, then created a second `QVBoxLayout(_branch_editor)` and attempted to add the already-parented form. The form is now parentless at construction and is inserted once into the vertical layout. Commit: `4aedd718eca36a23b7589fc93b69c732db2f71ec`.
+- **Verification:** source-only; runtime warning clearance remains unverified pending the user's authorized local run.

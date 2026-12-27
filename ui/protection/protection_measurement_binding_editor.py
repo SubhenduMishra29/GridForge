@@ -22,6 +22,7 @@ from ui.core.qt import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QListWidget,
     QVBoxLayout,
     QWidget,
