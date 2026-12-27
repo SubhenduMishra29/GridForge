@@ -168,6 +168,7 @@ class FBDCanvas(GridScene):
                     x + self.NODE_WIDTH, y + py
                 )
 
+        route_lanes: dict[tuple[str, str], int] = {}
         for connection in selected.connections:
             source = port_positions.get(
                 (connection.source_node_id, "output", connection.source_port)
@@ -177,9 +178,17 @@ class FBDCanvas(GridScene):
             )
             if source is None or target is None:
                 continue
-            # Route through a shared horizontal bus instead of drawing a
-            # diagonal chord across the function-block workspace.
-            mid_x = (source[0] + target[0]) / 2.0
+            # Allocate a stable visual lane for each connection between
+            # the same pair of blocks. This separates parallel wires while
+            # leaving canonical port and connection identities untouched.
+            route_key = (connection.source_node_id, connection.target_node_id)
+            lane_index = route_lanes.get(route_key, 0)
+            route_lanes[route_key] = lane_index + 1
+            lane_offset = (
+                (lane_index // 2 + 1) * 12.0
+                * (1.0 if lane_index % 2 == 0 else -1.0)
+            )
+            mid_x = (source[0] + target[0]) / 2.0 + lane_offset
             route_points = (
                 (source[0], source[1], mid_x, source[1]),
                 (mid_x, source[1], mid_x, target[1]),
@@ -187,7 +196,7 @@ class FBDCanvas(GridScene):
             )
             for x1, y1, x2, y2 in route_points:
                 segment = QGraphicsLineItem(x1, y1, x2, y2)
-                segment.setPen(visual_pen("control", VisualState.CONNECTED, width=2.0))
+                segment.setPen(visual_pen("control", VisualState.CONNECTED, width=1.7))
                 segment.setZValue(0.0)
                 segment.setToolTip(
                     f"FBD connection: {connection.source_node_id}.{connection.source_port} "
