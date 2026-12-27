@@ -26,7 +26,7 @@ PLUGIN_DESCRIPTOR = PluginDescriptor(
     version="1.0.0",
     api_version=SUPPORTED_PLUGIN_API_VERSION,
     display_name="DWG Export",
-    capabilities=frozenset({"cad_export", "dwg_export", "drawing_plan"}),
+    capabilities=frozenset({"cad_export", "dwg_export", "drawing_plan", "multi_page_drawing"}),
 )
 
 
