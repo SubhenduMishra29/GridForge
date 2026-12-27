@@ -608,3 +608,9 @@ This is a presentation/accessibility correction only. It preserves event/diagnos
 Added a selected-diagnostic context line that follows current list selection and presents severity, source, affected-object identity and diagnostic code without changing the canonical message row or data source. The navigation action now explains why it is disabled when a complete current target is unavailable. Successful routed Control/Protection and direct/routed SLD navigation report a positive outcome in the existing feedback surface; rejection behavior is preserved. The shared diagnostic router remains the authority for project/activation provenance.
 
 **Disposition:** source-level context and feedback affordances implemented. Responsive behavior, focus order, feedback visibility and visual hierarchy still require GUI comparison against the SH-11 reference pack. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Messages filter hierarchy
+
+Reorganized the filter controls into a two-level hierarchy: severity and stream share the primary row with a 1:2 stretch allocation; source occupies a dedicated full-width row. This avoids compressing three selectors into one horizontal strip and provides more room for subsystem/source names. Existing filter data, callbacks, matching behavior and keyboard tab order are preserved.
+
+**Disposition:** source-level layout correction integrated. Narrow/wide panel behavior, text elision and actual rendered proportions remain pending SH-11 GUI comparison. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
