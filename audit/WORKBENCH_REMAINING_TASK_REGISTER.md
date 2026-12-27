@@ -2411,3 +2411,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add source regressions and execute tests/GUI acceptance for Inspector binding, feeder selection, exact endpoint picking, clearing/reassignment, order rendering, undo/redo and save/reopen. Tests/runtime remain deferred.
 - [ ] Continue CT first/middle/last insertion journeys and re-resolve the feeder sequence after each insertion/history transition.
 - **Verification:** production source and registers fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — SLD-13 CT insertion journey coverage reconciliation
+- [x] Confirm the canonical insertion tool supports committed Simple Wire segment targeting and uses the Application-owned shared preview/commit terminal mapping.
+- [x] Confirm source regression test_three_ct_stacked_insertion_preserves_series_identity_and_project_undo_redo constructs a three-CT primary chain through successive replacement leads, checks active Core/SLD replacement-wire identities and insertion lineage, then checks three undo/redo steps and project save/reopen preservation.
+- [x] Confirm route-geometry source regressions independently parameterize first, middle and last segments and preserve untouched route prefix/suffix during splitting.
+- [ ] Combined SLD-13 gap: the existing three-CT lifecycle journey does not exercise root-anchored CTFeederSequence resolution after each first/middle/last insertion, nor prove route-position × endpoint-orientation × CT-polarity combinations in one integrated journey. Do not equate insertion ancestry with physical feeder order.
+- [ ] Extend the later authorized regression tranche to compose these existing source contracts: assign explicit root, insert CT at first/middle/last feeder positions, resolve/review physical CT order after each mutation, and verify rollback/undo/redo/save/reopen plus rendered route continuity.
+- Verification: source inspection only. Tests were not edited or executed under the current restriction; no imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
