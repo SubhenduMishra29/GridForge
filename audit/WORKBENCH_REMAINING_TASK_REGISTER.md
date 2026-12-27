@@ -10,7 +10,8 @@
 - [x] #2083 explicit DWG export host composition selectively integrated.
 - [x] #2084 multi-page declared-scale validation selectively integrated.
 - [x] #2085 stale Drawing Manager project-scope hardening selectively integrated.
-- [ ] #2083, #2084 and #2085 remain open/draft; GitHub rejected close operations with HTTP 403 because the authenticated account has no verified email address. Their source changes are in #2022; PR state is not represented as closed.
+- [x] #2085 is closed by its contributor; its source correction was retained and further refined by #2086.
+- [ ] #2083, #2084 and #2086 remain open/draft although their source corrections are integrated. GitHub close operations returned HTTP 403 because the authenticated account has no verified email address; their PR state is not represented as closed.
 - [ ] #1628 remains open/draft for canonical DAE dynamics adapter and production generator/load/motor/transformer integration.
 - [ ] #1682 source overlaps are reconciled; PR remains open/draft because GitHub close/comment operations were rejected with the same HTTP 403.
 - [ ] #1937 remains open/draft; the worker API is selectively integrated, while OS-level sandboxing/security acceptance remains outstanding.
