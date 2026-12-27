@@ -2745,7 +2745,7 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - LibraryWorkspaceView simultaneously exposed a visible QTabWidget tab bar for the same four destinations. The outer list only forwarded selection to the inner tab stack, creating duplicate visible navigation.
 - LibraryWorkspaceView now exposes set_navigation_bar_visible(bool); LibraryEditor keeps its Explorer list as the single visible navigation authority and hides the inner tab bar while retaining the existing page stack and activate_tab() routing.
 - No duplicate catalogue, page stack or state owner was introduced.
-- Remaining: compare library search/filter/table/detail density and project equipment journeys against SH-11 references 9, 10 and 21; separately compare user/role administration reference 39; GUI acceptance remains open.
+- Remaining: compare library search/filter/table/detail density and project equipment journeys against reference 10; implement/reconcile project lifecycle administration (21) and user/role administration (39) separately. Electrical CAD (2) and 3D panel design (24, 32, 40) remain separate source gaps; GUI acceptance remains open.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
 
 ## GF-MASTER-0176 — SH-11 Reports alias destination — SOURCE CORRECTED, VISUAL ACCEPTANCE OPEN
