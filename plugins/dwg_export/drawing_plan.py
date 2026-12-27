@@ -139,7 +139,7 @@ class DrawingEntity:
 
 @dataclass(frozen=True, slots=True)
 class DrawingPlan:
-    """Versioned immutable snapshot consumed by CAD export backends."""
+    """Versioned immutable CAD snapshot; schema 3 adds explicit multi-page sheets."""
     project_id: str
     export_id: str
     source_revision: str
