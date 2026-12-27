@@ -50,6 +50,16 @@ class BranchEndpointReplacementPanel(QWidget):
         self._to_combo.currentIndexChanged.connect(self._refresh_preview)
         self.hide()
 
+    def unbind_application(self) -> None:
+        """Release the Application reference and clear project-scoped endpoint choices."""
+        self._application = None
+        self.set_target(None)
+        self._candidates = ()
+        self._from_combo.clear()
+        self._to_combo.clear()
+        self._status.setText("Application is not bound.")
+        self._apply.setEnabled(False)
+
     def bind_application(self, application: Any) -> None:
         if application is None or not callable(getattr(application, "read_network", None)) or not callable(getattr(application, "execute", None)):
             raise TypeError("Application must provide read_network() and execute(command).")
