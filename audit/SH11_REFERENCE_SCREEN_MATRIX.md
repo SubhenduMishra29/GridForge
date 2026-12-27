@@ -526,3 +526,15 @@ The product shell exposes Studies and Reports as separate navigation destination
 | SH11-REPORTS-SRC-01 | Reports navigation | Studies / Transient / Reports; ordinals 7, 20, 22, 23, 27, 29, 31, 45, 48, 51, 56 | Reports and Studies are distinct shell destinations but share one Study editor. The Reports alias did not focus the execution catalog, so navigation could display the previous Study Results/Transient page instead of Reports. | Preserve one canonical Study editor; route the Reports alias to the existing execution catalog page after refresh. | SOURCE CORRECTED; GUI ACCEPTANCE DEFERRED |
 
 This corrects navigation destination semantics, not the full analytical screen layouts. Per-image chart/table/plot fidelity and GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Control/FBD authoring layout source correction
+
+The FBD reference family (including the dedicated function-block editor references) exposed a concrete source-level composition problem: the authoring surface placed page, block creation, selected-node editing and connection controls in several permanently visible rows, including one over-wide row containing most block fields. This competed with the canvas for vertical space and made the authoring controls difficult to scan.
+
+- `FBDWorkspaceView` now groups block creation/editing in a **Blocks** tab and connection/disconnection in a **Connections** tab.
+- The canvas and Variables inspector remain in the primary horizontal splitter; the authoring tabs occupy a separate resizable lower region, so engineers can allocate more space to the diagram.
+- Variable name/type/initial value and scope/owner controls are separated into clearer rows.
+- Layout margins and spacing use the existing canonical `StyleTokens` resolver; no second visual-style authority was introduced.
+- Existing widget instances, signal connections, Application command dispatch, read-model projection and engineering behavior are retained.
+
+**Disposition:** source composition correction integrated on the #2022 continuation branch. It is not a claim of visual equivalence; actual window proportions, narrow-window behavior, clipping, focus order and interaction remain unverified until authorized GUI comparison. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
