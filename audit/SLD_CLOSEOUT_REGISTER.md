@@ -338,3 +338,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - SelectTool now routes persistence through UI Controller.get_sld_controller(), correcting the controller ownership boundary. Root picking accepts only exact committed equipment-terminal hits or committed Bus hits, resolved through exact snap methods; equipment bodies, drafts and presentation-only objects are rejected.
 - Still open: stale-root remediation after topology changes, regression source/execution, undo/redo and save/reopen acceptance, and CT first/middle/last insertion journey completion.
 - Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### SLD-13 — CT insertion journey coverage reconciliation (2026-12-27)
+- Existing source coverage includes a three-CT stacked insertion lifecycle: successive replacement-lead insertion, Core and SLD wire identity preservation, insertion ancestry, three-step undo/redo and project save/reopen.
+- Separate route-geometry source coverage parameterizes first/middle/last route segments and verifies unselected route prefix/suffix preservation.
+- These are complementary but not yet one integrated feeder journey. The three-CT lifecycle source does not assert root-anchored CTFeederSequence order after each insertion, and the route-geometry matrix does not exercise CT polarity/topology/undo/save together.
+- SLD-13 remains open until the combined root-assigned first/middle/last journey, endpoint-orientation/polarity matrix, route continuity and live rendered acceptance are covered. No tests edited or executed.
