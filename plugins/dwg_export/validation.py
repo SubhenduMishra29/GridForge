@@ -95,6 +95,10 @@ def validate_drawing_plan(plan: DrawingPlan) -> None:
     if plan.schema_version == 4:
         if not plan.sheets:
             raise DrawingPlanValidationError("Drawing plan schema 4 requires explicit sheets")
+        if plan.coordinate_system != "world" or plan.units != "mm":
+            raise DrawingPlanValidationError(
+                "Drawing plan schema 4 model_extents require world coordinates in millimetres"
+            )
         for sheet in plan.sheets:
             try:
                 sheet.validate_viewport_fit()
