@@ -632,3 +632,9 @@ Extended the existing result-count surface to show visible/total rows plus Criti
 Improved the FBD projection itself: function-block cards now have a semantic header band separating instance identity from block type/definition status; nodes are graphically selectable; connections render as orthogonal routes rather than diagonal chords, with endpoint identity available in segment tooltips. The header uses canonical panel-surface and text tokens; connection strokes retain the Control connected-state style. Drag movement remains an intent committed through the existing Application callback. No Core/Application ownership or topology semantics were changed.
 
 **Disposition:** source-level rendering correction integrated. Node selection affordance, port/label collision, routing density, contrast and viewport behavior require authorized GUI comparison against the Control/FBD SH-11 references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Control/FBD parallel connection routing
+
+Added a per-block-pair visual lane allocator to the orthogonal connection renderer. Multiple connections between the same source and target blocks are assigned alternating horizontal midpoint offsets, reducing complete overlap of their route segments. The change is projection-only: canonical endpoint IDs, port IDs, connection records, topology and Application ownership are unchanged.
+
+**Disposition:** source-level parallel-route separation implemented. Crossings with unrelated nets, dense fan-in/fan-out, feedback routes, close node spacing and viewport legibility remain GUI acceptance items. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
