@@ -1,3 +1,16 @@
+## 2026-12-27 — PR #2079 selective multi-page DWG reconciliation
+
+- [x] Integrate missing `DrawingRegisterEntryReadModel` and `DrawingRegisterReadModel` DTOs required by the #2082 Application query path.
+- [x] Integrate schema-v3 `DrawingSheet` immutable plan values, duplicate identity/number/sequence rejection and canonical sequence ordering.
+- [x] Integrate deterministic schema-v3 serialization and detached snapshot factory support.
+- [x] Integrate ODA one-layout/one-viewport-per-sheet generation while keeping engineering entities in shared modelspace once.
+- [x] Integrate sheet-aware revision comparison and plugin capability/manifest metadata.
+- [x] Correct primary-sheet summary validation so DrawingDocumentMetadata.sheet_size and scale must match the first sheet.
+- [x] Add multi-page plan, source-document activation and stale Drawing Manager projection regression sources; preserve #2082's export fail-closed regression source.
+- [ ] Verify declared drawing scale against actual viewport model/paper dimensions; ensure displayed scale cannot misrepresent output.
+- [ ] Execute schema, ODA export, round-trip, recovery, persistence and Qt engineer-journey acceptance in an authorized environment.
+- **Verification:** fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/persistence/interoperability checks were run. CAD-03H/I remains PARTIAL pending scale and export acceptance.
+
 ## 2026-12-27 — SH-12 project-close failure visibility
 - **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** `ProjectCloseController` now records close/save/transition exceptions through module logging and an optional failure callback. The composition root displays the actual failure while leaving the active project/window open; explicit CANCEL and Save As cancellation remain normal non-error outcomes.
 - This is diagnostic hardening, not a claim that all shutdown symptoms are resolved. Next: trace the first surfaced close-transition exception; then reconcile synchronous teardown, executor/thread ownership and Qt process-exit behavior. Do not bypass SAVE / DISCARD / CANCEL or terminate workers unsafely.
