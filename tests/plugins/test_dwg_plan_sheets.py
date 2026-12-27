@@ -35,6 +35,7 @@ def _sheet(
     title: str | None = None,
     center: tuple[float, float] = (0.0, 0.0),
     height: float = 1000.0,
+    scale: str = "1:1",
 ) -> DrawingSheet:
     return DrawingSheet(
         sheet_id=sheet_id,
@@ -42,7 +43,7 @@ def _sheet(
         sheet_number=sheet_number,
         title=title or f"Sheet {sheet_number}",
         sheet_size="A1",
-        scale="1:1",
+        scale=scale,
         view_center=center,
         view_height=height,
     )
@@ -116,6 +117,13 @@ def test_schema_v3_requires_metadata_and_sheets_and_rejects_duplicate_identity()
 
     with pytest.raises(ValueError, match="duplicate sheet_number"):
         _plan((_sheet("one", 1, "01"), _sheet("two", 2, "01")))
+
+
+def test_drawing_level_summary_must_match_primary_sheet():
+    import pytest
+
+    with pytest.raises(ValueError, match="must describe the primary sheet"):
+        _plan((_sheet("sheet-001", 1, "01", scale="1:5"),))
 
 
 def test_drawing_plan_factory_builds_schema_three_from_detached_snapshot():
