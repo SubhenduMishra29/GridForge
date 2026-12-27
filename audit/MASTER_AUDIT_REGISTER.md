@@ -2720,3 +2720,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Corrected SelectTool persistence routing to the bound SLDController via UI Controller.get_sld_controller(); the UI Controller itself is not treated as the SLD document controller.
 - Remaining: stale-root remediation after topology changes, regression coverage and execution, GUI acceptance, undo/redo/save-reopen, and CT first/middle/last journeys.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0173 — SLD-13 CT first/middle/last journey — EXISTING SOURCE CONTRACTS RECONCILED, COMBINED ACCEPTANCE OPEN
+- Existing test_three_ct_stacked_insertion_preserves_series_identity_and_project_undo_redo covers successive three-CT insertion on replacement leads, Core/SLD identity and lineage, three-step undo/redo and project save/reopen.
+- Existing route-geometry source tests independently cover first/middle/last route segments and preserve untouched route prefix/suffix.
+- Remaining combined gap: the three-CT lifecycle journey does not resolve the explicit-root physical CT sequence after each insertion; the route-geometry tests do not combine CT polarity/endpoint orientation, topology order, history and persistence.
+- Required next acceptance tranche: explicit feeder-root assignment, first/middle/last CT insertion, root-anchored order re-resolution after each mutation, endpoint-orientation/polarity combinations, route continuity, rollback, undo/redo and save/reopen, followed by rendered GUI acceptance.
+- Verification: source inspection only. No tests edited/executed, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
