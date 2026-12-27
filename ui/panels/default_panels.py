@@ -703,6 +703,16 @@ class PropertiesPanelWidget(QWidget):
         self._batch_apply_button.hide()
         self._apply_inspector_accessibility()
 
+    @staticmethod
+    def _inspector_section_heading(title: str, parent: QWidget) -> QLabel:
+        """Create a full-width semantic heading for a projected Inspector section."""
+        heading = QLabel(title, parent)
+        heading.setObjectName("InspectorSectionHeading")
+        heading.setProperty("role", "sectionTitle")
+        heading.setAccessibleName(title)
+        heading.setAccessibleDescription(f"{title} section in the SLD Properties Inspector.")
+        return heading
+
     def _apply_inspector_accessibility(self) -> None:
         """Refresh accessible identity for persistent and dynamically rebuilt Inspector controls."""
         self.setAccessibleName("SLD Properties Inspector")
@@ -3724,7 +3734,7 @@ class PropertiesPanelWidget(QWidget):
         if target.identity_kind in {"equipment_terminal", "draft_terminal"}:
             connection_references = tuple(target.attributes.get("connection_references", ()))
             if connection_references:
-                self._form_layout.addRow(QLabel("Terminal Connections", self), QLabel("", self))
+                self._form_layout.addRow(self._inspector_section_heading("Terminal Connections", self))
                 for reference in connection_references:
                     if not isinstance(reference, Mapping):
                         continue
@@ -3770,10 +3780,13 @@ class PropertiesPanelWidget(QWidget):
                         self._form_layout.addRow(QLabel("Wire action", self), reconnect_button)
             connection_diagnostics = tuple(target.attributes.get("connection_diagnostics", ()))
             if connection_diagnostics:
-                self._form_layout.addRow(
-                    QLabel("Connection Integrity", self),
-                    QLabel(f"{len(connection_diagnostics)} issue(s) require correction.", self),
+                self._form_layout.addRow(self._inspector_section_heading("Connection Integrity", self))
+                connection_summary = QLabel(
+                    f"{len(connection_diagnostics)} issue(s) require correction.", self
                 )
+                connection_summary.setProperty("role", "validationError")
+                connection_summary.setWordWrap(True)
+                self._form_layout.addRow(connection_summary)
                 for diagnostic in connection_diagnostics:
                     detail = QLabel(str(diagnostic), self)
                     detail.setWordWrap(True)
@@ -3789,7 +3802,7 @@ class PropertiesPanelWidget(QWidget):
             records = tuple(target.attributes.get(attribute_key, ()))
             if not records:
                 continue
-            self._form_layout.addRow(QLabel(section_label, self), QLabel("", self))
+            self._form_layout.addRow(self._inspector_section_heading(section_label, self))
             for record in records:
                 if isinstance(record, Mapping):
                     detail = " · ".join(
@@ -3805,10 +3818,13 @@ class PropertiesPanelWidget(QWidget):
                 self._form_layout.addRow(QLabel("", self), row)
         association_diagnostics = tuple(target.attributes.get("association_diagnostics", ()))
         if association_diagnostics:
-            self._form_layout.addRow(
-                QLabel("Association Integrity", self),
-                QLabel(f"{len(association_diagnostics)} issue(s) require correction.", self),
+            self._form_layout.addRow(self._inspector_section_heading("Association Integrity", self))
+            association_summary = QLabel(
+                f"{len(association_diagnostics)} issue(s) require correction.", self
             )
+            association_summary.setProperty("role", "validationError")
+            association_summary.setWordWrap(True)
+            self._form_layout.addRow(association_summary)
             for diagnostic in association_diagnostics:
                 row = QLabel(str(diagnostic), self)
                 row.setWordWrap(True)
