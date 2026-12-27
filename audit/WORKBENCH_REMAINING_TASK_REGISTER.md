@@ -2562,3 +2562,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve Control CONNECTED styling, endpoint identities, read-model projection and Application-bound drag commits.
 - [ ] Verify selection feedback, port-label spacing, long names, route overlap, contrast and viewport behavior against SH-11 references in the GUI.
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
+
+## 2026-12-27 — SH-11 Control/FBD parallel connection routing
+
+- [x] Allocate separate visual lanes to multiple connections between the same pair of function blocks.
+- [x] Alternate lane offsets around the route midpoint to reduce coincident orthogonal segments.
+- [x] Preserve canonical endpoint/port identity, connection read model, topology and Application ownership.
+- [ ] Review unrelated-net crossings, fan-in/fan-out, feedback routes, short block spacing and dense diagrams against SH-11 GUI references.
+- **Verification:** source fetch-back only; GUI acceptance remains pending.
