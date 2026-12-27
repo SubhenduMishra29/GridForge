@@ -2593,3 +2593,6 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
 
 - [x] Restrict committed SLD route constraints to earlier connections in the current stable ordering, excluding stale later-route geometry from the previous projection.
+
+
+| SH-11 / SLD | Equipment placement alignment | PARTIAL | SnapSystem now aligns grid/free placement to visible Bus/equipment symbol centrelines and edges; object/terminal snaps remain authoritative. | Add viewport-independent tolerance and alignment guide feedback; implement feeder spacing/collision-aware layout; compare against the 57 references and obtain GUI acceptance. | Source fetch-back only; no runtime or GUI verification. |
