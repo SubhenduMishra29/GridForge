@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from core.application.bootstrap import create_application
 from core.cad.drawing_register import DrawingRegisterEntry
 from core.network.network import Network
@@ -43,10 +45,16 @@ def _drawing_entry(project_id: str) -> DrawingRegisterEntry:
 
 def test_libraries_workspace_projects_drawing_register_events_and_provenance(qapp):
     application = create_application(Network())
+    navigation_calls = []
     surface = LibraryWorkspaceView(
         application=application,
         equipment_registry=EquipmentRegistry.create_default(),
         tool_manager=_ToolManager(),
+    )
+    surface.set_drawing_source_document_navigation_handler(
+        lambda project_id, generation, document_id: navigation_calls.append(
+            (project_id, generation, document_id)
+        )
     )
     editor = LibraryEditor(surface=surface)
     project_id = application.project_lifecycle.context.project_id
@@ -65,10 +73,46 @@ def test_libraries_workspace_projects_drawing_register_events_and_provenance(qap
                for i in range(surface._drawing_register_details.count())]
     assert any("Output artifact: /drawings/GF-EL-001.dwg" in value for value in details)
     assert any(f"SHA-256: {'a' * 64}" in value for value in details)
+    assert surface._open_drawing_source_document.isEnabled()
+
+    surface._open_drawing_source_document.click()
+    assert navigation_calls == [(
+        project_id,
+        application.project_lifecycle.activation_generation,
+        "SLD-MAIN",
+    )]
+    assert any(
+        "Opened source SLD document: SLD-MAIN" in surface._drawing_register_details.item(i).text()
+        for i in range(surface._drawing_register_details.count())
+    )
 
     editor._navigation.setCurrentRow(4)
     assert surface._tabs.currentIndex() == 4
 
     editor.dispose_editor()
     editor.close()
+    surface.close()
+
+
+
+def test_drawing_register_source_navigation_is_disabled_without_exact_document_identity(qapp):
+    application = create_application(Network())
+    surface = LibraryWorkspaceView(
+        application=application,
+        equipment_registry=EquipmentRegistry.create_default(),
+        tool_manager=_ToolManager(),
+    )
+    surface.set_drawing_source_document_navigation_handler(lambda *_args: None)
+    project_id = application.project_lifecycle.context.project_id
+    entry = replace(_drawing_entry(project_id), source_document_id=None)
+
+    result = application.drawing_register_service.add_entry(entry)
+
+    assert result.success is True
+    surface._drawing_register_table.selectRow(0)
+    assert surface._open_drawing_source_document.isEnabled() is False
+    assert any(
+        "no explicit source_document_id" in surface._drawing_register_details.item(i).text()
+        for i in range(surface._drawing_register_details.count())
+    )
     surface.close()
