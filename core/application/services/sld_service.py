@@ -49,6 +49,7 @@ class SLDService:
         "sld.remove_connection",
         "sld.set_connection_route",
         "sld.set_node_properties",
+        "sld.set_ct_feeder_root",
         "sld.set_annotation_blocks",
         "sld.create_layer",
         "sld.update_layer",
@@ -843,6 +844,7 @@ class SLDService:
             "sld.remove_connection": lambda cmd, tx: self._remove_connection(cmd, tx, context=context),
             "sld.set_connection_route": self._set_connection_route,
             "sld.set_node_properties": self._set_node_properties,
+            "sld.set_ct_feeder_root": self._set_ct_feeder_root,
             "sld.set_annotation_blocks": self._set_annotation_blocks,
             "sld.create_layer": self._mutate_layer_state,
             "sld.update_layer": self._mutate_layer_state,
@@ -4214,6 +4216,53 @@ class SLDService:
         return ApplicationResult.success_result(
             message="SLD annotation blocks updated.",
             metadata={"presentation_operation": "set_annotation_blocks"},
+        )
+
+    def _set_ct_feeder_root(self, command: Command, transaction: Transaction) -> ApplicationResult:
+        """Persist an explicitly authored feeder-root endpoint in SLD project metadata.
+
+        This is an authored root designation, not an electrical graph or a
+        derived direction. Core remains authoritative for validating the
+        endpoint against the current topology when the sequence is resolved.
+        """
+        from core.network import TopologyEndpointReference
+
+        feeder_id = str(command.payload["feeder_id"]).strip()
+        raw_endpoint = command.payload.get("root_endpoint")
+        roots = self.document.get_metadata("ct_feeder_roots", {})
+        if not isinstance(roots, Mapping):
+            raise ValueError("Persisted CT feeder-root registry is malformed.")
+        previous = deepcopy(dict(roots))
+        updated = deepcopy(previous)
+        if raw_endpoint is None:
+            updated.pop(feeder_id, None)
+        else:
+            endpoint = TopologyEndpointReference.from_mapping(raw_endpoint)
+            updated[feeder_id] = dict(endpoint.to_mapping())
+        if updated == previous:
+            return ApplicationResult.success_result(
+                message="CT feeder-root designation is unchanged.",
+                metadata={"presentation_operation": "set_ct_feeder_root", "feeder_id": feeder_id},
+            )
+
+        installed_state: dict[str, Any] | None = None
+
+        def restore_feeder_roots() -> None:
+            current = self.document.get_metadata("ct_feeder_roots", {})
+            if current == previous:
+                return
+            if installed_state is None or current != installed_state:
+                raise ValueError(
+                    "Cannot undo CT feeder-root designation; the persisted feeder-root registry changed."
+                )
+            self.document.set_metadata("ct_feeder_roots", previous)
+
+        transaction.record_undo(restore_feeder_roots)
+        self.document.set_metadata("ct_feeder_roots", updated)
+        installed_state = self.document.get_metadata("ct_feeder_roots", {})
+        return ApplicationResult.success_result(
+            message="CT feeder-root designation updated.",
+            metadata={"presentation_operation": "set_ct_feeder_root", "feeder_id": feeder_id},
         )
 
     def _set_node_properties(self, command: Command, transaction: Transaction) -> ApplicationResult:
