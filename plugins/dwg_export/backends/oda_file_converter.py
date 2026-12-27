@@ -521,7 +521,7 @@ class ODAFileConverterBackend:
         mapping_details = mapping_records.get(mapping_fingerprint) if mapping_fingerprint else None
         plan_digest = hashlib.sha256(serialize_drawing_plan(plan).encode("utf-8")).hexdigest()
         manifest = {
-            "manifest_schema_version": 1,
+            "manifest_schema_version": 2 if plan.schema_version >= 4 else 1,
             "export_id": plan.export_id,
             "project_id": plan.project_id,
             "source_revision": plan.source_revision,
