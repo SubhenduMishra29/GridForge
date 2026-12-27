@@ -566,6 +566,12 @@ class ControlSurfaceHost(QWidget):
                 widget.refresh()
         elif canonical_id == "study-editor":
             self.refresh_study_results()
+            if surface_id == "reports":
+                # Reports is a presentation alias of the same Study editor,
+                # not a second result owner. Selecting it must still navigate
+                # to the execution catalog rather than leaving the previous
+                # Study Results page active.
+                self.focus_reports_catalog()
         elif canonical_id == "map":
             widget = self._host.widget("map")
             if isinstance(widget, MapWorkspaceView):
