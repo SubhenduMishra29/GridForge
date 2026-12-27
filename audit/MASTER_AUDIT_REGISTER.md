@@ -2730,3 +2730,13 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Approval remains blocked:** shared authenticated user roles/access control (UTIL-011), trusted issuer identity, reviewer/author independence, project-scoped capabilities, revision-bound evidence and durable append-only approval audit storage are not established. Do not accept display names or caller-supplied actor strings as authorization.
 - Status: PARTIAL / BLOCKED. No authenticated sign-off, approval UI or runtime acceptance is claimed.
 - Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+## GF-MASTER-0174 — CAD-03H Drawing Manager GUI — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Added a dedicated project-scoped Drawing Manager dialog launched from the Libraries Drawing Register tab.
+- The dialog reads only Application.read_drawing_register(), captures project ID and activation generation, and rejects stale project scope before refresh, source navigation or mutation.
+- Searchable register table and detail inspector expose drawing identity, title block, revision/status, source document/revision, export identity, artifact path, byte size, SHA-256 and backend.
+- Exact SLD navigation uses the explicit source_document_id and the existing composition-owned project-document activation callback; no path/name/source-ID inference is used.
+- Record removal requires operator confirmation and dispatches through Application.drawing_register_service.remove_entry(), hence the existing reversible Application command. The GUI disables removal for Approved/As Built and the Application command guard remains authoritative. Referenced DWG files are never deleted.
+- Regression source covers dialog inspection and command-backed removal; tests are not executed.
+- **Remaining:** expose create/new-revision actions only when bound to the verified DWG export workflow; this dialog does not fabricate export evidence. Qt GUI, project-switch, undo/redo and persistence acceptance remain open.
+- **Verification:** source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
