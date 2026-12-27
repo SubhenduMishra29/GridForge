@@ -147,6 +147,19 @@ class DrawingManagerDialog(QDialog):
         self._scope_label.setText("Project scope unavailable")
         self._status.setText(message)
 
+    def _report_action_error(self, prefix: str, error: Exception) -> None:
+        """Invalidate the view when an action discovers a stale project scope."""
+        message = str(error)
+        scope_failure = (
+            self._current_project_scope() != self._project_scope
+            or "scope" in message.casefold()
+            or "project changed" in message.casefold()
+        )
+        if scope_failure:
+            self._invalidate_scope(message)
+        else:
+            self._status.setText(f"{prefix}: {message}")
+
     def refresh(self) -> None:
         try:
             snapshot = self._read_snapshot()
@@ -266,7 +279,7 @@ class DrawingManagerDialog(QDialog):
                 self._status.setText("DWG export workflow completed; refreshing the Drawing Register.")
                 self.refresh()
         except Exception as exc:
-            self._status.setText(f"Could not start DWG export: {exc}")
+            self._report_action_error("Could not start DWG export", exc)
 
     def open_selected_source(self) -> None:
         record_id = self._selected_record_id()
@@ -284,10 +297,7 @@ class DrawingManagerDialog(QDialog):
             )
             self._status.setText(f"Opened source SLD document: {entry.source_document_id}")
         except Exception as exc:
-            if self._current_project_scope() != self._project_scope:
-                self._invalidate_scope("The active project changed. Close and reopen Drawing Manager.")
-            else:
-                self._status.setText(f"Could not open source document: {exc}")
+            self._report_action_error("Could not open source document", exc)
 
     def remove_selected(self) -> None:
         record_id = self._selected_record_id()
@@ -323,10 +333,7 @@ class DrawingManagerDialog(QDialog):
             )
             self.refresh()
         except Exception as exc:
-            if self._current_project_scope() != self._project_scope:
-                self._invalidate_scope("The active project changed. Close and reopen Drawing Manager.")
-            else:
-                self._status.setText(f"Could not remove drawing record: {exc}")
+            self._report_action_error("Could not remove drawing record", exc)
 
 
 __all__ = ["DrawingManagerDialog"]
