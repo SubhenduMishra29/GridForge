@@ -320,6 +320,7 @@ are explicit non-numeric labels and do not claim a numeric viewport ratio.
 
 Schema 3 validates the declared vertical ratio only. Schema 4 additionally
 requires explicit model extents and page orientation, and validates the
-resulting horizontal/vertical viewport window before output. Independent
-AutoCAD/BricsCAD interoperability and live ODA round-trip acceptance remain
-open.
+resulting horizontal/vertical viewport window before output. Schema-4 export
+manifests use manifest schema version 2 and preserve each sheet's orientation
+and extents alongside the drawing-plan digest. Independent AutoCAD/BricsCAD
+interoperability and live ODA round-trip acceptance remain open.
