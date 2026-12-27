@@ -2469,3 +2469,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve original widgets, object names, shortcuts, callbacks, accessibility descriptions and keyboard tab order.
 - [ ] Compare the SLD header against the mapped reference images at wide and narrow supported window widths; verify clipping, alignment, tab navigation and visible state feedback.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 responsive SLD region allocation
+
+- [x] Replace fixed side-dock default widths with a deterministic resolver based on actual editor width.
+- [x] Preserve minimum Tool Shelf, Explorer and Inspector widths and reserve at least 420 px for the drawing canvas.
+- [x] Retain explicit workspace dimensions and remembered engineer-adjusted splitter sizes as higher-priority settings.
+- [ ] Verify rendered proportions at supported window sizes, plus splitter drag, hide/restore and persistence, against the original SLD reference images.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
