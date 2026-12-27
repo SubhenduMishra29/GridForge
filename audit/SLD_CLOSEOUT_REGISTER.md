@@ -313,3 +313,4 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Exported the new records through the core.network package boundary. No alternate graph store or SLD graphics dependency was introduced.
 - Remaining: Application/SLD root-anchor authoring and use, persistence/reconciliation across insertions and history, regression source coverage and live engineer-journey acceptance.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+- Added `Application.resolve_ct_feeder_sequence(root_endpoint)` as the SLD-facing read boundary. It checks active-project scope, topology freshness and snapshot provenance before delegating to Core; no UI graph traversal or inferred direction is introduced.
