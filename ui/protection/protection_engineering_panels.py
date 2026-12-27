@@ -59,7 +59,7 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
         )
         self._table.setWordWrap(True)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        _accessible(self._table, "Protection coordination grading table", "Read-only coordination grades including downstream and upstream operating points, breaker clearing, CTI, tolerance assessment and timing evidence.")
+        _accessible(self._table, "ANSI protection function catalogue", "Read-only catalogue of ANSI function codes, implementation status, input contracts and creation policy.")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             tokens.space_md_px, tokens.space_md_px,
@@ -140,7 +140,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._table.setHorizontalHeaderLabels(("Function element", "Curve", "Current multiple", "Current (A)", "Operating time (s)"))
         self._table.setWordWrap(True)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        _accessible(self._table, "Protection TCC sample table, "Read-only IEC or IEEE curve samples by function element, current multiple, current and operating time.")
+        _accessible(self._table, "Protection TCC sample table", "Read-only IEC or IEEE curve samples by function element, current multiple, current and operating time.")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             tokens.space_md_px, tokens.space_md_px,
@@ -315,7 +315,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         self._table.setHorizontalHeaderLabels(self._COLUMNS)
         self._table.setWordWrap(True)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        _accessible(self._table, "Protection coordination grading table, "Read-only coordination grades including downstream and upstream operating points, breaker clearing, CTI, tolerance assessment and timing evidence.")
+        _accessible(self._table, "Protection coordination grading table", "Read-only coordination grades including downstream and upstream operating points, breaker clearing, CTI, tolerance assessment and timing evidence.")
         self._plot = QChart()
         self._plot.setTitle("Study-driven coordination operating points and supplied timing bounds")
         self._plot.legend().setVisible(True)
