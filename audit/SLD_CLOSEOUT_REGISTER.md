@@ -330,3 +330,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Successful selection calls SLDController.set_ct_feeder_root(), preserving Application command/history ownership. Added clear operation, Escape cancellation, document-change cancellation and status feedback.
 - Still open: Inspector/feeder-management entry point to choose the feeder and arm/clear this mode; ordered sequence presentation; test source and execution; undo/redo and save/reopen acceptance; complete CT insertion journeys.
 - Verification: exact source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### SLD-15 — Inspector feeder-root workflow and sequence review (2026-12-27)
+- The Properties Inspector now receives the already-composed Canvas ToolManager through CanvasComposition; it does not instantiate or own a second tool runtime.
+- Added editable feeder ID, explicit root display, Pick Root on SLD, Clear Root and Resolve CT Order controls. The order display is sourced from SLDController/Application/Core and shows CT IDs, entry/exit P1/P2 roles and topology revision.
+- SelectTool now routes persistence through UI Controller.get_sld_controller(), correcting the controller ownership boundary. Root picking accepts only exact committed equipment-terminal hits or committed Bus hits, resolved through exact snap methods; equipment bodies, drafts and presentation-only objects are rejected.
+- Still open: stale-root remediation after topology changes, regression source/execution, undo/redo and save/reopen acceptance, and CT first/middle/last insertion journey completion.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
