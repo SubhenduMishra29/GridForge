@@ -269,6 +269,8 @@ __all__ = [
 
     # Derived network services
     "TopologyManager",
+    "CTFeederSequence",
+    "CTFeederStep",
     "ConnectivityError",
     "ConnectivityResolver",
     "ConnectivityStore",
@@ -307,7 +309,7 @@ __all__ = [
 __version__ = "2.0.0"
 
 from .electrical_boundary import ElectricalBoundary, ElectricalBoundaryResolver, ElectricalBoundaryType, EndpointCompatibility, EndpointCompatibilityError, conduction_state
-from .topology_snapshot import ConductiveEdge, EquipmentBusAttachment, TopologyProvenance, TopologySnapshot
+from .topology_snapshot import CTFeederSequence, CTFeederStep, ConductiveEdge, EquipmentBusAttachment, TopologyProvenance, TopologySnapshot
 from .physical_conductor_topology import (
     PhysicalConductorBranchAssociation,
     PhysicalConductorBranchTopology,
