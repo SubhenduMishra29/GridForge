@@ -20,6 +20,7 @@ from ..drawing_plan import (
     DrawingEntity,
     DrawingPlan,
     _sheet_paper_dimensions,
+    _sheet_viewport_center,
     _sheet_viewport_dimensions,
     serialize_drawing_plan,
 )
@@ -307,7 +308,7 @@ class ODAFileConverterBackend:
         )
         ODAFileConverterBackend._validate_multi_page_sheet_scale(sheet, viewport_height)
         layout.add_viewport(
-            center=(width / 2.0, (viewport_bottom + viewport_top) / 2.0),
+            center=_sheet_viewport_center(sheet.sheet_size, sheet.orientation),
             size=(viewport_width, viewport_height),
             view_center_point=sheet.view_center,
             view_height=sheet.view_height,
