@@ -1,3 +1,12 @@
+
+## GF-MASTER-0184 — PR #1937 / issue #836 selective worker boundary integration
+
+| Master ID | Finding | Severity | Status | Evidence / required correction |
+|---|---|---|---|---|
+| GF-MASTER-0184 | Plugin worker isolation is not an OS security sandbox and is not connected to the canonical plugin lifecycle/diagnostic owner | CRITICAL | PARTIAL — SECURITY ACCEPTANCE OPEN | The explicit SDK worker API is now present with bounded JSON IPC, detached/frozen configuration, finite deadlines, process cleanup and an opt-in public export. It is not activated by EngineeringPluginHost or UI PluginManager. POSIX limits are best-effort; Windows Job Objects, dedicated low-privilege OS identity, filesystem allowlisting, network egress denial, subprocess policy, canonical Application telemetry and security review remain required. |
+
+PR #1937's broad 300-file branch overlaps newer #2022 source and was not merged wholesale. Issue #836 remains open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, resource-limit, cross-platform or security checks were run.
+
 ## GF-MASTER-0184 — PR #1937 isolated plugin worker partial integration
 
 Integrated the explicit bounded JSON/multiprocessing worker API into the Plugin SDK, with immutable detached configuration and stale worker handle cleanup. This is not a hostile-code sandbox and is not yet wired into EngineeringPluginHost/Application. Windows resource enforcement, network/filesystem isolation, OS identity separation, adapter/result contracts and security acceptance remain OPEN. No runtime or security verification is claimed.
