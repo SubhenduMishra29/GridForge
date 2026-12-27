@@ -129,3 +129,26 @@ The container is not automatically discovered, activated, or wired into
 Callers must own its lifecycle explicitly and route validated results through
 canonical Application commands/read models. No plugin startup or runtime
 acceptance is implied by the presence of this API.
+
+## Explicit process-isolated worker API (experimental)
+
+`IsolatedPluginContainer` and `PluginContainerSpec` provide an opt-in worker
+process for a narrowly defined JSON request/reply plugin protocol. The worker
+imports an explicitly configured Python class, calls its optional
+`initialize(config)`, serves `handle(payload)`, and calls optional
+`shutdown()`. Requests and responses are bounded JSON byte messages; live
+Application, Core, Qt, service, event-bus and scheduler objects are not passed
+across the IPC boundary. Configuration is detached and recursively frozen in
+the parent before it is sent to the child. Startup and request deadlines are
+finite and bounded by the supplied specification.
+
+This API is **not wired into the default EngineeringPluginHost or UI
+PluginManager**, and it does not automatically activate any existing plugin.
+It is a process boundary for crash/timeout containment, not an accepted
+security sandbox. POSIX resource limits are best-effort; Windows Job Objects,
+filesystem allowlisting, dedicated OS identity, network egress denial,
+subprocess policy and deployment isolation are not provided here. A worker
+runs with the host user's operating-system permissions unless an external
+sandbox supplies those restrictions. Use only reviewed, trusted plugins until
+OS-level controls and security acceptance are completed. Never describe this
+API as safe for hostile or untrusted Python code.
