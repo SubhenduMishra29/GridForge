@@ -1,3 +1,10 @@
+## 2026-12-27 — CAD-03G Drawing Manager action-error invalidation (GF-MASTER-0188)
+
+- [x] Add one shared action-error handler for DWG export, source navigation and register removal.
+- [x] Invalidate stale project scope on generation mismatch or Application-reported scope/project-change failure.
+- [x] Preserve the earlier artifact-preservation regression source; do not replace it with the narrower contributor test file.
+- [ ] Execute focused Qt tests and verify stale scope transitions during each action in the running GUI.
+- **Disposition:** PR #2086 source correction integrated; PR remains open/draft because GitHub close action returned HTTP 403 for an unverified authenticated email address.
 ## 2026-12-27 — Incoming PR status after latest CAD tranche
 
 - [x] #2083 explicit DWG export host composition selectively integrated.
