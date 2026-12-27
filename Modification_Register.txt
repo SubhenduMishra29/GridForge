@@ -24943,3 +24943,8 @@ Date: 2026-12-26
 
 
 [2026-12-27] Project lifecycle SyntaxError correction — Repaired the truncated `ProjectLifecycleService.activate_merge_candidate()` activation call in `core/application/project_lifecycle.py`. The method now passes `loaded.context`, `loaded`, `loaded.network`, the resolved `presentation`, and `presentation_collection=collection` to `_activate_candidate()` and directly returns its ProjectContext result. The defect had removed the remaining arguments and closing delimiters, causing the user-reported `SyntaxError: '(' was never closed`. Inspected the complete PR #2022 patch set (176 changed files / 152 Python files) for obvious truncated-call endings and escaped-quote patterns; the two string-escape matches were legitimate newline/NUL validation literals, not syntax defects. This is a source-level heuristic review only, not a Python parser/compile check. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-27 — Instrumentation endpoint resolver syntax correction
+- Corrected the malformed `_active_carrier_segments` return annotation in `core/application/instrumentation_wiring_endpoint_resolver.py`; wrapped the three return components in the required outer `tuple[...]` generic.
+- Source-only correction on the PR #2022 continuation branch. No parser, import, test, or startup verification performed.
