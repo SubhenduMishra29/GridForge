@@ -116,3 +116,58 @@ def test_drawing_register_source_navigation_is_disabled_without_exact_document_i
         for i in range(surface._drawing_register_details.count())
     )
     surface.close()
+
+
+
+def test_drawing_manager_dialog_inspects_and_removes_through_application_command(qapp, monkeypatch):
+    from ui.core.qt import QMessageBox
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    project_id = application.project_lifecycle.context.project_id
+    assert application.drawing_register_service.add_entry(_drawing_entry(project_id)).success
+
+    dialog = DrawingManagerDialog(application)
+    assert dialog._table.rowCount() == 1
+    dialog._table.selectRow(0)
+    assert "GF-EL-001" in dialog._details.toPlainText()
+    assert "SHA-256" in dialog._details.toPlainText()
+    assert dialog._remove_button.isEnabled()
+
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *_args, **_kwargs: QMessageBox.StandardButton.Yes,
+    )
+    dialog.remove_selected()
+
+    snapshot = application.read_drawing_register()
+    assert snapshot.entries == ()
+    assert dialog._table.rowCount() == 0
+    assert "left untouched" in dialog._status.text()
+    dialog.close()
+
+
+def test_drawing_manager_dialog_keeps_export_artifact_when_removing_register_record(qapp, monkeypatch):
+    from pathlib import Path
+    from ui.core.qt import QMessageBox
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    project_id = application.project_lifecycle.context.project_id
+    entry = _drawing_entry(project_id)
+    assert application.drawing_register_service.add_entry(entry).success
+
+    dialog = DrawingManagerDialog(application)
+    dialog._table.selectRow(0)
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *_args, **_kwargs: QMessageBox.StandardButton.Yes,
+    )
+    dialog.remove_selected()
+
+    # Register removal is metadata-only. It must never delete the referenced DWG.
+    assert entry.output_location == "/drawings/GF-EL-001.dwg"
+    assert application.read_drawing_register().entries == ()
+    dialog.close()
