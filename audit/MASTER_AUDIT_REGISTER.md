@@ -2696,3 +2696,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Remaining:** Application/SLD explicit root-anchor authoring and resolver consumption; persistence and history reconciliation; regression source coverage for reversed endpoint representations, multi-CT chains, branch/cycle rejection and root stability; live first/middle/last engineer journeys.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
 - **Application boundary:** added `Application.resolve_ct_feeder_sequence(root_endpoint)`; it requires an active project and current valid topology, then checks project ID, activation generation and topology revision before delegating to the Core snapshot resolver. SLD/UI consumers receive the detached sequence and do not traverse or infer Core topology themselves.
+
+## GF-MASTER-0170 — SLD-15 explicit CT feeder-root authoring — PERSISTENCE API INTEGRATED, INTERACTION OPEN
+- Added `SetSLDCTFeederRootCommand` and `sld.set_ct_feeder_root` service handling. Feeder-specific canonical topology endpoint mappings are persisted in SLD document metadata under `ct_feeder_roots`; mutation runs inside the Application transaction and carries an identity-checked undo/rollback inverse.
+- Exported the command and added SLDController set/read/resolve methods. The controller delegates sequence resolution to the Application facade, which validates active project and current topology provenance before Core traversal.
+- The root is an explicit engineer-authored anchor, not an inferred direction or second electrical graph. Core remains authoritative for validating it against the current topology.
+- Remaining: actual SLD terminal/Bus selection interaction, operator feedback, persistence/reopen and undo/redo regression coverage, stale-root handling, and CT first/middle/last live journeys.
+- Verification: source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
