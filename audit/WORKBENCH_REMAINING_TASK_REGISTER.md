@@ -2329,6 +2329,18 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. No SLD composition code edit was justified in this pass.
 
 
+## 2026-12-27 — SLD CT insertion functional-gap trace
+- [x] Trace the canonical insertion path from `ElectricalInsertionTool` through `InsertEquipmentIntoConnectionCommand`, `ElectricalInsertionService`, transactional terminal mutation and the replacement Simple Wire relationships.
+- [x] Confirm route hit-testing records the exact route segment index and the preview splits the selected polyline at that segment; Application validates the same segment against the captured SLD route geometry.
+- [x] Confirm the Core topology snapshot keeps CT P1/P2 attachment components distinct and rejects a CT whose primary terminals resolve into the same connected component; CT primary paths may resolve through an intermediate component without a Bus.
+- [ ] **SLD-13 remains open for CT-specific journey acceptance:** generic first/middle/last geometry support is present, but CT-specific preview/commit polarity, terminal-anchor, feeder continuity and stacked cases are not proven as a complete journey.
+- [ ] **New SLD-16 — CT polarity-aware preview:** the commit path may reverse the inserted CT terminal mapping when either selected endpoint is an existing CT P1/P2 terminal (`_resolve_ct_insertion_terminal_mapping`), while `ElectricalInsertionTool._show_preview()` still uses the canonical contract mapping. This can make the preview label/lead orientation disagree with the committed P1/P2 assignment. Correct by sharing an Application-owned preview-resolution contract with commit; do not duplicate topology authority in UI or infer equipment type from graphics.
+- [ ] **SLD-14 remains open:** `InstrumentPrimaryPath` retains connected endpoint components and Bus attachment identity, but does not expose ordered intermediate conductor/series-node identity or per-edge lineage. Do not treat a connected-component tuple as an ordered conductor path.
+- [ ] **SLD-15 remains open:** deterministic adjacency/lineage and insertion-order semantics for multiple CTs on one feeder are not established by the current per-wire replacement IDs alone.
+- [ ] Next implementation: add an Application-owned immutable insertion preview resolution (endpoint identities, effective terminal mapping, and target instrument polarity) consumed by both preview and commit; then define the Core intermediate-series-node contract before enabling broader stacked instrumentation.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. No code was changed in this pass.
+
+
 ## 2026-12-27 — CAD-03E Drawing Register read projection and Libraries workspace
 - [x] Add immutable detached DrawingRegisterEntryReadModel / DrawingRegisterReadModel with active project identity, activation generation, deterministic entry ordering and artifact-integrity provenance.
 - [x] Add Application.read_drawing_register() under the Application execution lock; reject inactive projects and lifecycle/register identity mismatches.
