@@ -596,3 +596,9 @@ This is a layout-only improvement. It does not change the Application-projected 
 The SLD Inspector now renders terminal-connection, measurement-channel, protection-function, protection-binding and integrity sections with full-width semantic headings. Connection-integrity and association-integrity summaries are full-width, wrapped validation-error rows, so the issue count is not squeezed into the two-column property-label area. Individual diagnostic details remain selectable and preserve their existing severity role and navigation behavior.
 
 No diagnostic source, equipment association, selection authority, command path or Core/Application validation semantics changed. **Disposition:** source-level hierarchy/readability correction integrated; visual comparison at narrow and wide Inspector widths remains pending. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Messages diagnostic row readability
+
+The Messages / Events list now wraps long diagnostic text, uses alternating row backgrounds, avoids uniform-height assumptions for variable-length rows and applies shared token spacing between rows. Each row's accessible description explicitly presents severity and affected-object identity alongside stream, source, diagnostic code and existing project-activation navigation provenance.
+
+This is a presentation/accessibility correction only. It preserves event/diagnostic source ownership, bounded history, source/severity/stream filtering, target metadata, routing and stale-target rejection. **Disposition:** source-level row readability improvement integrated; actual wrapping, contrast and density remain pending GUI comparison against SH-11 references. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
