@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Iterable
 
-from ui.styling.presentation_style import resolve_style_tokens
+from ui.styling.presentation_style import resolve_style_tokens, token_color
 
 from ui.core.qt import (
     QComboBox,
@@ -556,9 +556,10 @@ class MessagesPanelWidget(QWidget):
         tooltip: str | None = None,
         severity_override: str | None = None,
     ) -> None:
+        severity = severity_override or self._severity_for_message(message)
         item = QListWidgetItem(message)
         item.setData(Qt.ItemDataRole.UserRole, target)
-        item.setData(self._ROLE_SEVERITY, severity_override or self._severity_for_message(message))
+        item.setData(self._ROLE_SEVERITY, severity)
         item.setData(self._ROLE_STREAM, stream)
         source, object_id, code = self._message_metadata(
             message,
@@ -569,6 +570,19 @@ class MessagesPanelWidget(QWidget):
         item.setData(self._ROLE_SOURCE, source)
         item.setData(self._ROLE_OBJECT, object_id)
         item.setData(self._ROLE_CODE, code)
+        object_label = object_id or "Object not recorded"
+        item.setText(
+            f"{severity}  |  {source}  |  {object_label}\n{message}"
+        )
+        severity_token = {
+            "DEBUG": "text_muted",
+            "INFO": "state_info",
+            "WARNING": "state_warning",
+            "ERROR": "state_invalid",
+            "CRITICAL": "state_conflict",
+            "UNSPECIFIED": "text_muted",
+        }.get(severity, "text_muted")
+        item.setForeground(token_color(severity_token))
         workspace = target.get("workspace_id") if isinstance(target, dict) else None
         project_id = target.get("project_id") if isinstance(target, dict) else None
         generation = target.get("activation_generation") if isinstance(target, dict) else None
