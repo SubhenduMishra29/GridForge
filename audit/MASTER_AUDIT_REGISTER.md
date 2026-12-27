@@ -2688,3 +2688,10 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Boundary:** UI receives detached terminal-role values only. It does not inspect Core equipment or infer polarity from graphics. Invalid/stale endpoint resolution fails closed before command execution.
 - **Remaining:** regression coverage for endpoint permutations and exact preview/commit equality; live preview/commit, symbol orientation, route geometry, undo/redo and save/reopen acceptance. Continue SLD-14 intermediate conductor identity, SLD-15 multi-CT feeder lineage/order, then SLD-13 first/middle/last CT journeys.
 - **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## GF-MASTER-0169 — SLD CT physical feeder ordering — CORE SOURCE INTEGRATED, WORKFLOW OPEN
+- **Finding:** insertion ancestry is useful for parent/root traceability but does not establish physical upstream/downstream order. InstrumentPrimaryPath retains unordered terminal attachment components; the graph has no implicit feeder direction.
+- **Correction:** added Core CTFeederStep and CTFeederSequence records and TopologySnapshot.resolve_ct_feeder_sequence(root_endpoint). It traverses exact canonical CT primary attachment components from an explicit root endpoint, records entry/exit terminal roles and component identities, and carries project/activation/topology revision provenance. Exported through core.network.
+- **Fail-closed behavior:** root must resolve to exactly one CT terminal component; branches at shared conductor components and cycles/repeated CTs are rejected. Neither P1/P2 naming nor insertion chronology is treated as direction.
+- **Remaining:** Application/SLD explicit root-anchor authoring and resolver consumption; persistence and history reconciliation; regression source coverage for reversed endpoint representations, multi-CT chains, branch/cycle rejection and root stability; live first/middle/last engineer journeys.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
