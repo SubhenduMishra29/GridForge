@@ -33,6 +33,8 @@ def compose_dwg_export_workflow(
         raise TypeError("host must be the canonical EngineeringPluginHost")
     if application is None:
         raise TypeError("application is required")
+    if host.application is not application:
+        raise ValueError("DWG plan-builder Application must be the exact Application owned by the plugin host")
     if not isinstance(configuration, DWGExportConfiguration):
         raise TypeError("configuration must be DWGExportConfiguration")
     if not callable(plan_builder_factory):
