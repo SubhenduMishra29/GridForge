@@ -301,9 +301,13 @@ class ElectricalConnectionCommandHandlers:
             CONNECT_TERMINAL: self.connect,
             DISCONNECT_TERMINAL: self.disconnect,
             RECONNECT_TERMINAL: self.reconnect,
+            REPLACE_BRANCH_ENDPOINTS: self.replace_branch_endpoints,
         }
 
     def connect(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
+        return self._service.execute(command, context, transaction)
+
+    def replace_branch_endpoints(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
         return self._service.execute(command, context, transaction)
 
     def disconnect(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
