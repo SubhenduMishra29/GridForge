@@ -2703,3 +2703,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - The root is an explicit engineer-authored anchor, not an inferred direction or second electrical graph. Core remains authoritative for validating it against the current topology.
 - Remaining: actual SLD terminal/Bus selection interaction, operator feedback, persistence/reopen and undo/redo regression coverage, stale-root handling, and CT first/middle/last live journeys.
 - Verification: source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## GF-MASTER-0171 — SLD-15 SelectTool feeder-root endpoint picking — TOOL API INTEGRATED, WORKSPACE ENTRY POINT OPEN
+- Added explicit feeder-scoped click-to-pick mode to the canonical SLD SelectTool. It captures the active SLD document identity and reserves the next canvas click for root selection.
+- Reuses CanvasHitTarget and the existing exact snap resolver. Only committed Core equipment terminals and Bus attachments are converted into TopologyEndpointReference; draft, ambiguous and presentation-only targets are rejected.
+- Successful selection persists through SLDController.set_ct_feeder_root() and the Application command/history boundary. Clear, Escape cancellation, document-switch cancellation and operator status feedback are included.
+- Remaining: bind feeder identity selection and arm/clear actions to the SLD Inspector/feeder-management surface; show the resolved ordered CT sequence; add/execute regressions for snapping, stale context, undo/redo and save/reopen; complete CT first/middle/last journeys.
+- Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
