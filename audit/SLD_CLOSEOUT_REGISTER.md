@@ -305,3 +305,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - **SLD-15 source contract partial:** SLD presentation lineage validates root, unique ordered connection ancestry, depth and immediate parent, and propagates those properties to inserted nodes and replacement wires. Three-CT undo/redo and save/reopen source assertions exist.
 - **SLD-15 unresolved:** insertion ancestry is not the physical electrical order of CTs on a feeder. Opposite-side insertion, reversed endpoints and multi-branch topology require a directed Core/topology-derived feeder traversal with explicit CT terminal incidence and deterministic branch/cycle handling.
 - No source code duplicated or changed in this reconciliation. Tests were not executed.
+
+### SLD-15 — root-anchored physical CT feeder sequence (2026-12-27)
+- Added CTFeederStep and CTFeederSequence Core records and TopologySnapshot.resolve_ct_feeder_sequence(root_endpoint).
+- The resolver traverses exact canonical InstrumentPrimaryPath attachment components from an explicit topology endpoint anchor. Each ordered step retains the CT equipment ID, entry/exit P1/P2 roles, and both endpoint-component identities; the sequence retains project, activation-generation and topology-revision provenance.
+- Direction is never inferred from P1/P2 naming or chronological insertion ancestry. Missing or multiply matched root anchors, multi-CT branching at a shared component, and cycles/repeated CTs are rejected.
+- Exported the new records through the core.network package boundary. No alternate graph store or SLD graphics dependency was introduced.
+- Remaining: Application/SLD root-anchor authoring and use, persistence/reconciliation across insertions and history, regression source coverage and live engineer-journey acceptance.
+- Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
