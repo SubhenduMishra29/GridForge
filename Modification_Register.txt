@@ -24948,3 +24948,10 @@ Date: 2026-12-26
 ## 2026-12-27 — Instrumentation endpoint resolver syntax correction
 - Corrected the malformed `_active_carrier_segments` return annotation in `core/application/instrumentation_wiring_endpoint_resolver.py`; wrapped the three return components in the required outer `tuple[...]` generic.
 - Source-only correction on the PR #2022 continuation branch. No parser, import, test, or startup verification performed.
+
+
+## 2026-12-27 — Bootstrap runtime rollback syntax correction
+- Corrected two orphaned `finally:` clauses in `core/application/bootstrap.py` by restoring their intended `try/finally` structure around candidate/previous command-manager ownership rollback.
+- The `finally` blocks now unconditionally restore the prior Application runtime references and handler-binding snapshots, even if ownership compensation raises unexpectedly.
+- Source commit: `817863c702eee03d94e33c9dcfdd1004ea9921bd`.
+- No parser/import/test/startup/runtime/GUI checks were run; the user's next `py main.py` result is required for acceptance.
