@@ -2477,3 +2477,10 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Retain explicit workspace dimensions and remembered engineer-adjusted splitter sizes as higher-priority settings.
 - [ ] Verify rendered proportions at supported window sizes, plus splitter drag, hide/restore and persistence, against the original SLD reference images.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 Tool Shelf adaptive density
+
+- [x] Adapt compact symbol-first vs. full-name presentation to actual dock width (176 px breakpoint).
+- [x] Preserve canonical definitions, search, router dispatch, active-tool state and accessibility metadata.
+- [ ] Compare narrow/expanded shelf rendering and long-label behavior against SH-11 references in the GUI.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
