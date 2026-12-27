@@ -2680,3 +2680,11 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Disposition:** retain the current contract as sole authority. Do not port contributor component assembly/network coupling or generator/load/motor adapters as-is. Preserve physical models as adaptation sources for future work. Do not merge/rebase or close #1628 yet.
 - **Remaining:** adapt AVR/GGOV1, generator/motor/load physics, terminal-current injection and network-stage coupling to the versioned DAE contract; integrate instrumentation UI/read projections/events; reconcile tests later.
 - **Verification:** source and contract inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0168 — SLD CT insertion preview/commit polarity contract — SOURCE CORRECTED, ACCEPTANCE DEFERRED
+- **Finding:** Application insertion could reverse the new CT's P1/P2 mapping to satisfy existing CT endpoint polarity, while the UI preview always drew the canonical contract mapping. The engineer could therefore preview one primary orientation and commit another.
+- **Correction:** added one read-only Application-owned preview-resolution facade backed by `ElectricalInsertionService.resolve_preview()`. It resolves the canonical Core Simple Wire endpoints and CT P1/P2 constraints. Both `ElectricalInsertionTool._show_preview()` and command construction consume this Application result; the transactional service calls the same resolver again against current Core endpoints. Only the CT P1/P2 permutation is permitted; other equipment mappings remain fixed.
+- **Boundary:** UI receives detached terminal-role values only. It does not inspect Core equipment or infer polarity from graphics. Invalid/stale endpoint resolution fails closed before command execution.
+- **Remaining:** regression coverage for endpoint permutations and exact preview/commit equality; live preview/commit, symbol orientation, route geometry, undo/redo and save/reopen acceptance. Continue SLD-14 intermediate conductor identity, SLD-15 multi-CT feeder lineage/order, then SLD-13 first/middle/last CT journeys.
+- **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
