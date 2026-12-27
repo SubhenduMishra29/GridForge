@@ -82,9 +82,12 @@ class DrawingPlanFactory:
             raise ValueError("multi-page plan construction requires DrawingDocumentMetadata")
         if normalized_sheets:
             has_extents = tuple(sheet.model_extents is not None for sheet in normalized_sheets)
-            if any(has_extents) and not all(has_extents):
+            requires_schema_four = any(has_extents) or any(
+                sheet.orientation != "landscape" for sheet in normalized_sheets
+            )
+            if requires_schema_four and not all(has_extents):
                 raise ValueError("schema-4 multi-page plans require model_extents on every sheet")
-            schema_version = 4 if all(has_extents) else 3
+            schema_version = 4 if requires_schema_four else 3
         else:
             schema_version = 2 if document_metadata is not None else 1
         plan = DrawingPlan(
