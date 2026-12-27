@@ -2380,3 +2380,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Verify live CT first/middle/last journeys and rendered SLD lineage when runtime/GUI checks are authorized.
 - **Verification:** Core source change and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SLD-15 remains open for Application/SLD workflow integration and acceptance.
 - [x] Expose the Core sequence through an Application facade that requires an active project, valid/current topology and matching project/activation/topology provenance; the UI receives the detached Core sequence only.
+
+## 2026-12-27 — SLD-15 explicit feeder-root persistence
+- [x] Add `SetSLDCTFeederRootCommand` to author or clear a feeder-specific root endpoint using a canonical `TopologyEndpointReference` mapping.
+- [x] Persist the root registry (`ct_feeder_roots`) in SLD document metadata and mutate it through `SLDService` inside the Application transaction with an identity-checked inverse for undo/rollback.
+- [x] Expose controller methods to set/read the root and resolve the ordered CT sequence through the Application facade; root selection remains an explicit engineer/controller input, never inferred from P1/P2 or insertion ancestry.
+- [ ] Connect an actual SLD terminal/bus selection interaction to `set_ct_feeder_root`, including clear/reassign behavior and operator feedback.
+- [ ] Add tests for command validation, persistence/reopen, undo/redo, stale root rejection, and multiple feeder IDs; tests remain deferred under the current restriction.
+- [ ] Verify complete CT first/middle/last journeys and rendered sequence presentation when runtime/GUI checks are authorized.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
