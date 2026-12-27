@@ -2710,3 +2710,10 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Restored the missing `InsertLadderRung` command and `INSERT_LADDER_RUNG = "control.insert_rung"` discriminator required by `ui/control/control_workspace.py`.
 - [x] Reconnected the command through `ControlCommandHandlers` and `ControlApplicationService.insert_rung`; insertion validates identity, enabled flag and zero-based order, preserves existing order if repositioning fails, and records one transactional undo.
 - [ ] Local startup/import verification remains pending. Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Control feedback configuration restoration — 2026-12-27
+- [x] Restored `ControlFeedbackBinding` and `ControlConfiguration.feedback_bindings` in `core/control/configuration.py`, preserving the current FBD configuration model.
+- [x] Added validation for canonical IDs, expected scalar state, numeric tolerance, unique feedback action IDs, and references to configured action bindings.
+- [x] Added optional serialization/deserialization for feedback bindings so older Control packages without the field remain readable.
+- [ ] Local startup/import and Control readback journey verification remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
