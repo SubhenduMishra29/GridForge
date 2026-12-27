@@ -1231,8 +1231,9 @@ def create_application(
             # failures. This second restoration also covers failures after a
             # successful replacement but before this activator returns its
             # rollback callback. Attempt every compensation even if one fails.
-            rollback_errors = restore_candidate_manager_ownership()
-            rollback_errors.extend(restore_previous_manager_ownership())
+            try:
+                rollback_errors = restore_candidate_manager_ownership()
+                rollback_errors.extend(restore_previous_manager_ownership())
             finally:
                 application._command_manager = previous_command_manager
                 application._read_service = previous_read_service
@@ -1260,8 +1261,9 @@ def create_application(
             # Remove its Application-bound callbacks before restoring the prior
             # manager so an externally retained candidate cannot retain this
             # Application or its project runtime.
-            rollback_errors = restore_candidate_manager_ownership()
-            rollback_errors.extend(restore_previous_manager_ownership())
+            try:
+                rollback_errors = restore_candidate_manager_ownership()
+                rollback_errors.extend(restore_previous_manager_ownership())
             finally:
                 application._command_manager = previous_command_manager
                 application._read_service = previous_read_service
