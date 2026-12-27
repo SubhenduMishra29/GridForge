@@ -1,3 +1,19 @@
+## 2026-12-27 — PR #1937 isolated worker source integration
+
+- [x] Added explicit `core/plugin_sdk/isolated_container.py` worker supervisor and public SDK exports.
+- [x] Deep-detached and recursively froze worker config; create a fresh JSON tree only at worker launch.
+- [x] Dispose stale process handles and IPC pipes before restarting a worker that exited between calls.
+- [x] Close both pipe endpoints if process startup fails before ownership is established.
+- [x] Documented that the worker protocol is not the existing GridForgePlugin HostPluginContext lifecycle; a reviewed adapter is required.
+- [x] Added `audit/PLUGIN_SECURITY_TRACEABILITY_REGISTER.md` and explicit security limits.
+- [ ] Integrate worker lifecycle under one canonical Application/EngineeringPluginHost owner, with no parallel plugin manager or scheduler.
+- [ ] Define per-plugin bounded request/result schemas and Application-side authorization/command adapters.
+- [ ] Implement and accept Windows Job Object limits, network egress isolation, filesystem allowlists and low-privilege OS identity.
+- [ ] Review worker import side effects, inherited handles, native extensions, process-tree behavior and shutdown races.
+- [ ] Execute protocol fuzzing, repeated crash/restart, timeout, resource-ceiling and cross-platform acceptance when authorized.
+- **Disposition:** PR #1937 remains open/draft; source is a process supervisor only. It is not security accepted and must not be described as an OS sandbox.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/cross-platform/security checks were run.
+
 ## 2026-12-27 — PR #1628 electrical dynamics reconciliation
 
 - [x] Retained the current Core physical measurement source and project instrumentation collection/service rather than replacing them with the PR's older Application-owned duplicate.
