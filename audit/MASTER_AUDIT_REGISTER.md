@@ -1,3 +1,11 @@
+## GF-MASTER-0183 — PR #1628 dynamic contract compatibility correction
+
+PR #1628 was reconciled selectively. Current physical instrumentation source and schedules remain authoritative. Plugin interoperability contracts were added. The candidate dynamic assembly files were not retained because they target the obsolete `DynamicStateComponent` API and conflict with the current versioned typed-identity/equilibrium contract. Production generator/load/motor/transformer transient integration remains OPEN. No numerical or runtime acceptance is claimed.
+
+## GF-MASTER-0182 — PR #1682 source reconciliation status correction
+
+The current #2022 source already contains the phase-domain/exchange, CVT alias, history-scope, read-model freeze and optional transient telemetry corrections identified in PR #1682. The audit was recorded, but GitHub rejected the PR comment request with HTTP 403 because the authenticated GitHub account has no verified email address. Therefore PR #1682 remains open/draft pending repository-side disposition; no claim of closure is made. Workflow files were not integrated.
+
 
 ## GF-MASTER-0179 — CAD-03H/I multi-page DWG plan and Application Drawing Register DTO reconciliation — SOURCE INTEGRATED, ACCEPTANCE OPEN
 
