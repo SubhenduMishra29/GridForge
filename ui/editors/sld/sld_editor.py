@@ -54,19 +54,29 @@ class SLDEditor(QWidget):
         if not isinstance(canvas, QWidget):
             raise TypeError("canvas must be QWidget.")
 
-        # Compact editor header: identity plus contextual presentation controls.
+        # Two-tier editor header: canvas acquisition settings remain together,
+        # while frequently used canvas and panel toggles occupy a separate action
+        # row. This avoids compressing every control into one overflowing strip.
         header = EditorRegionFrame("SLD", parent=self)
-        header_layout = QHBoxLayout()
+        header_layout = QVBoxLayout()
         header_layout.setContentsMargins(
             tokens.space_sm_px,
             tokens.space_xs_px,
             tokens.space_sm_px,
             tokens.space_xs_px,
         )
+        header_layout.setSpacing(tokens.space_xs_px)
+        header_settings_row = QHBoxLayout()
+        header_settings_row.setContentsMargins(0, 0, 0, 0)
+        header_settings_row.setSpacing(tokens.space_sm_px)
+        header_actions_row = QHBoxLayout()
+        header_actions_row.setContentsMargins(0, 0, 0, 0)
+        header_actions_row.setSpacing(tokens.space_xs_px)
+
         title = QLabel("SLD", header)
         title.setObjectName("GridForgeSLDTitle")
-        header_layout.addWidget(title)
-        header_layout.addStretch(1)
+        header_settings_row.addWidget(title)
+        header_settings_row.addStretch(1)
 
 
         self._canvas_surface = canvas
@@ -90,7 +100,7 @@ class SLDEditor(QWidget):
         for value in (5.0, 10.0, 15.0, 20.0):
             self._snap_tolerance_combo.addItem(f"Snap {value:g}", value)
         self._snap_tolerance_combo.currentIndexChanged.connect(self._set_snap_tolerance)
-        header_layout.addWidget(self._snap_tolerance_combo)
+        header_settings_row.addWidget(self._snap_tolerance_combo)
 
         self._endpoint_snap_radius_combo = QComboBox(header)
         self._endpoint_snap_radius_combo.setObjectName("SLDEndpointSnapRadius")
@@ -105,7 +115,7 @@ class SLDEditor(QWidget):
         self._endpoint_snap_radius_combo.currentIndexChanged.connect(
             self._set_endpoint_snap_radius
         )
-        header_layout.addWidget(self._endpoint_snap_radius_combo)
+        header_settings_row.addWidget(self._endpoint_snap_radius_combo)
 
         self._terminal_visibility_combo = QComboBox(header)
         self._terminal_visibility_combo.setObjectName("SLDTerminalVisibility")
@@ -126,7 +136,7 @@ class SLDEditor(QWidget):
         self._terminal_visibility_combo.currentIndexChanged.connect(
             self._set_terminal_visibility_mode
         )
-        header_layout.addWidget(self._terminal_visibility_combo)
+        header_settings_row.addWidget(self._terminal_visibility_combo)
         for key, label, tooltip, shortcut in (
             ("grid_visible", "Grid", "Show/hide the background grid; grid snapping is independent.", "G"),
             ("grid_snap", "Grid Snap", "Enable/disable snapping to grid coordinates.", "Ctrl+G"),
@@ -143,7 +153,7 @@ class SLDEditor(QWidget):
             button.setAutoRaise(True)
             button.clicked.connect(lambda checked, control=key: self._set_canvas_control(control, checked))
             self._canvas_controls[key] = button
-            header_layout.addWidget(button)
+            header_actions_row.addWidget(button)
 
         # WidgetWithChildrenShortcut keeps these controls usable while focus is
         # inside the canvas, tool shelf, or sensitivity selector. All paths call
@@ -164,6 +174,11 @@ class SLDEditor(QWidget):
             self.addAction(action)
             self._canvas_control_actions[key] = action
 
+        canvas_actions_label = QLabel("Canvas", header)
+        canvas_actions_label.setObjectName("SLDHeaderGroupLabel")
+        canvas_actions_label.setAccessibleName("Canvas display controls")
+        header_actions_row.insertWidget(0, canvas_actions_label)
+
         self._panel_buttons: dict[str, QToolButton] = {}
         for region_id, label in (
             ("tool_shelf", "Tool Shelf"),
@@ -183,8 +198,12 @@ class SLDEditor(QWidget):
                 lambda checked, rid=region_id: self.set_region_visible(rid, checked, user=True)
             )
             self._panel_buttons[region_id] = button
-            header_layout.addWidget(button)
+            header_actions_row.addWidget(button)
 
+        panel_actions_label = QLabel("Panels", header)
+        panel_actions_label.setObjectName("SLDHeaderGroupLabel")
+        panel_actions_label.setAccessibleName("Workspace panel visibility controls")
+        header_actions_row.addWidget(panel_actions_label)
         self._restore_button = QToolButton(header)
         self._restore_button.setText("Restore")
         self._restore_button.setAccessibleName("Restore SLD workspace panels")
@@ -194,7 +213,10 @@ class SLDEditor(QWidget):
         self._restore_button.setToolTip("Restore the SLD workspace panels.")
         self._restore_button.clicked.connect(lambda: self.set_presentation_maximized(False))
         self._restore_button.setVisible(False)
-        header_layout.addWidget(self._restore_button)
+        header_actions_row.addWidget(self._restore_button)
+        header_actions_row.addStretch(1)
+        header_layout.addLayout(header_settings_row)
+        header_layout.addLayout(header_actions_row)
         document_tabs_widget = document_tabs or SLDDocumentTabs(parent=self)
         document_tabs_region = EditorRegionFrame("SLD Documents", parent=self)
         document_tabs_region.set_widget(document_tabs_widget)
