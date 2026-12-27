@@ -1,3 +1,23 @@
+## GF-MASTER-0185 — CAD-03G Drawing Manager stale-project scope hardening — SOURCE INTEGRATED, ACCEPTANCE OPEN
+
+- Integrated fail-closed stale-scope behavior into the current Drawing Manager without replacing its existing Application read model or command boundary.
+- Refresh/search invalidation clears cached entries, table rows and details and disables source navigation, removal and export; selection rendering verifies captured project ID and activation generation; export revalidates immediately before opening; stale source/remove actions invalidate the dialog.
+- Existing metadata-only register-removal behavior remains; exported artifacts are not deleted by record removal.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were executed.
+
+## GF-MASTER-0186 — CAD-03H multi-page DWG declared-scale invariant — SOURCE INTEGRATED, ACCEPTANCE OPEN
+
+- Numeric multi-page sheet scale must be an explicit finite positive numerator:denominator ratio and agree with the model-space viewport height divided by the paper-space viewport height, using millimetres for both coordinate systems.
+- Validation runs before the ODA viewport is created and therefore before conversion/publication. Explicit NTS/N.T.S./NOT TO SCALE/AS NOTED labels do not assert a numeric ratio.
+- Only vertical viewport scale is covered; horizontal fit, page orientation, ODA conversion and independent CAD interoperability remain open.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were executed.
+
+## GF-MASTER-0187 — CAD-01 explicit DWG host activation — SOURCE INTEGRATED, ACCEPTANCE OPEN
+
+- Added an explicit composition helper that activates DWGExportPlugin through the canonical EngineeringPluginHost and builds DWGExportWorkflow from the plugin-owned export service.
+- build_application() and main() accept paired opt-in DWGExportConfiguration and host-owned plan-builder factory arguments; the same inputs are carried into replacement-shell recovery.
+- Plugin activation is compensated if plan-builder/workflow composition fails. Default startup remains fail-closed and does not infer ODA paths, SymbolRegistry entries, coordinate transforms or engineering projections.
+- Production ODA executable, reviewed SymbolRegistry and revision-consistent SLD/Control plan-builder factory are not yet supplied. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/persistence/recovery/interoperability checks were run.
 
 ## GF-MASTER-0184 — PR #1937 / issue #836 selective worker boundary integration
 
@@ -7,9 +27,6 @@
 
 PR #1937's broad 300-file branch overlaps newer #2022 source and was not merged wholesale. Issue #836 remains open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, resource-limit, cross-platform or security checks were run.
 
-## GF-MASTER-0184 — PR #1937 isolated plugin worker partial integration
-
-Integrated the explicit bounded JSON/multiprocessing worker API into the Plugin SDK, with immutable detached configuration and stale worker handle cleanup. This is not a hostile-code sandbox and is not yet wired into EngineeringPluginHost/Application. Windows resource enforcement, network/filesystem isolation, OS identity separation, adapter/result contracts and security acceptance remain OPEN. No runtime or security verification is claimed.
 
 ## GF-MASTER-0183 — PR #1628 dynamic contract compatibility correction
 
