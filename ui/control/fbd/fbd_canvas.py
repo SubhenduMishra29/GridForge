@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ui.canvas.grid_scene import GridScene
+from ui.connections.connection_router import ConnectionRouter, ExistingRoute
 from ui.core.qt import (
     QGraphicsEllipseItem, QGraphicsItem, QGraphicsLineItem, QGraphicsRectItem,
     QGraphicsTextItem, QRectF,
@@ -58,6 +59,7 @@ class FBDCanvas(GridScene):
         self._read_model = None
         self._page_id: str | None = None
         self._position_committed: Callable[[str, float, float], None] | None = None
+        self._connection_router = ConnectionRouter()
 
     @property
     def read_model(self):
@@ -95,6 +97,7 @@ class FBDCanvas(GridScene):
         self._page_id = selected.page_id
 
         port_positions: dict[tuple[str, str, str], tuple[float, float]] = {}
+        node_bounds: dict[str, tuple[float, float, float, float]] = {}
         max_x = 900.0
         max_y = 620.0
 
@@ -104,6 +107,7 @@ class FBDCanvas(GridScene):
             rows = max(input_count, output_count, 1)
             height = max(self.NODE_MIN_HEIGHT, 58.0 + rows * self.PORT_ROW_HEIGHT)
             x, y = float(node.x), float(node.y)
+            node_bounds[str(node.node_id)] = (x, y, x + self.NODE_WIDTH, y + height)
             max_x = max(max_x, x + self.NODE_WIDTH + 100.0)
             max_y = max(max_y, y + height + 100.0)
 
@@ -168,8 +172,20 @@ class FBDCanvas(GridScene):
                     x + self.NODE_WIDTH, y + py
                 )
 
-        route_lanes: dict[tuple[str, str], int] = {}
-        for connection in selected.connections:
+        # Route connections in a stable endpoint order so scene projection
+        # does not depend on incidental read-model collection order. Each
+        # route avoids intervening blocks and previously realized signal nets.
+        ordered_connections = sorted(
+            selected.connections,
+            key=lambda connection: (
+                str(connection.source_node_id),
+                str(connection.source_port),
+                str(connection.target_node_id),
+                str(connection.target_port),
+            ),
+        )
+        existing_routes: list[ExistingRoute] = []
+        for connection in ordered_connections:
             source = port_positions.get(
                 (connection.source_node_id, "output", connection.source_port)
             )
@@ -178,30 +194,73 @@ class FBDCanvas(GridScene):
             )
             if source is None or target is None:
                 continue
-            # Allocate a stable visual lane for each connection between
-            # the same pair of blocks. This separates parallel wires while
-            # leaving canonical port and connection identities untouched.
-            route_key = (connection.source_node_id, connection.target_node_id)
-            lane_index = route_lanes.get(route_key, 0)
-            route_lanes[route_key] = lane_index + 1
-            lane_offset = (
-                (lane_index // 2 + 1) * 12.0
-                * (1.0 if lane_index % 2 == 0 else -1.0)
+
+            source_identity = (
+                "equipment", str(connection.source_node_id),
+                str(connection.source_port),
             )
-            mid_x = (source[0] + target[0]) / 2.0 + lane_offset
-            route_points = (
-                (source[0], source[1], mid_x, source[1]),
-                (mid_x, source[1], mid_x, target[1]),
-                (mid_x, target[1], target[0], target[1]),
+            target_identity = (
+                "equipment", str(connection.target_node_id),
+                str(connection.target_port),
             )
-            for x1, y1, x2, y2 in route_points:
-                segment = QGraphicsLineItem(x1, y1, x2, y2)
-                segment.setPen(visual_pen("control", VisualState.CONNECTED, width=1.7))
-                segment.setZValue(0.0)
-                segment.setToolTip(
-                    f"FBD connection: {connection.source_node_id}.{connection.source_port} "
-                    f"to {connection.target_node_id}.{connection.target_port}"
+            obstacles = tuple(
+                bounds
+                for node_id, bounds in node_bounds.items()
+                if node_id not in {
+                    str(connection.source_node_id),
+                    str(connection.target_node_id),
+                }
+            )
+            route_error = None
+            try:
+                route = self._connection_router.route(
+                    source,
+                    target,
+                    obstacles=obstacles,
+                    existing_routes=existing_routes,
+                    source_endpoint_identity=source_identity,
+                    target_endpoint_identity=target_identity,
+                    clearance=8.0,
+                    route_clearance=8.0,
                 )
+                route_points = route.points
+                existing_routes.append(
+                    ExistingRoute(
+                        tuple(route_points),
+                        source_endpoint_identity=source_identity,
+                        target_endpoint_identity=target_identity,
+                    )
+                )
+            except (TypeError, ValueError, RuntimeError) as exc:
+                # Keep the signal visible when a dense page has no collision-
+                # free route. The tooltip exposes the routing failure instead
+                # of silently presenting the fallback as a clean connection.
+                route_error = f"Automatic route blocked: {type(exc).__name__}: {exc}"
+                mid_x = (source[0] + target[0]) / 2.0
+                route_points = (
+                    source,
+                    (mid_x, source[1]),
+                    (mid_x, target[1]),
+                    target,
+                )
+
+            tooltip = (
+                f"FBD connection: {connection.source_node_id}.{connection.source_port} "
+                f"to {connection.target_node_id}.{connection.target_port}"
+            )
+            if route_error:
+                tooltip = f"{tooltip}\\n{route_error}"
+            for first, second in zip(route_points, route_points[1:]):
+                if first == second:
+                    continue
+                segment = QGraphicsLineItem(
+                    first[0], first[1], second[0], second[1]
+                )
+                segment.setPen(
+                    visual_pen("control", VisualState.CONNECTED, width=1.7)
+                )
+                segment.setZValue(0.0)
+                segment.setToolTip(tooltip)
                 self.addItem(segment)
 
         self.set_canvas_rect(QRectF(-80.0, -60.0, max_x, max_y))
