@@ -2389,3 +2389,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add tests for command validation, persistence/reopen, undo/redo, stale root rejection, and multiple feeder IDs; tests remain deferred under the current restriction.
 - [ ] Verify complete CT first/middle/last journeys and rendered sequence presentation when runtime/GUI checks are authorized.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-27 — SLD-15 SelectTool feeder-root endpoint picking
+- [x] Add an explicit SelectTool arm operation scoped to a named feeder and the active SLD document; the next canvas click is reserved for root selection rather than ordinary selection/drag.
+- [x] Reuse the existing typed canvas hit and exact snap resolver for committed equipment terminals and committed Bus attachments. Convert only canonical Core EndpointReference values into TopologyEndpointReference; draft and presentation-only endpoints fail closed.
+- [x] Persist through SLDController.set_ct_feeder_root(), hence the existing Application command/history boundary; provide explicit clear operation, Escape cancellation, document-switch cancellation and operator status feedback.
+- [ ] Bind the arm/clear operations to the SLD Inspector or feeder-management surface so the engineer can choose a feeder identity and invoke the operation without a programmatic tool call.
+- [ ] Add tests for terminal/Bus selection, ambiguous/draft/stale hits, document switching, Escape, clear/reassign, undo/redo and save/reopen; tests remain deferred.
+- [ ] Resolve and display the ordered CT sequence after root assignment, and complete first/middle/last insertion journeys.
+- **Verification:** SelectTool source updated and fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks; visual acceptance remains open.
