@@ -36,6 +36,7 @@ from core.application.commands.sld_commands import (
     SetSLDNodePositionCommand,
     SetSLDNodePresentationCommand,
     SetSLDNodePropertiesCommand,
+    SetSLDCTFeederRootCommand,
     SetSLDAnnotationBlocksCommand,
     SetSLDConnectionRouteCommand,
     CreateSLDLayerCommand,
@@ -478,6 +479,41 @@ class SLDController:
         if not result.success:
             raise RuntimeError(result.message)
         self._state.mark_dirty()
+
+    def set_ct_feeder_root(
+        self,
+        feeder_id: str,
+        root_endpoint: TopologyEndpointReference | None,
+    ) -> None:
+        """Persist an explicit feeder-root topology endpoint through Application history."""
+        self._require_active_document()
+        if root_endpoint is not None and not isinstance(root_endpoint, TopologyEndpointReference):
+            raise TypeError("root_endpoint must be a canonical TopologyEndpointReference or None.")
+        mapping = None if root_endpoint is None else dict(root_endpoint.to_mapping())
+        result = self.application.execute(
+            SetSLDCTFeederRootCommand(feeder_id=feeder_id, root_endpoint=mapping)
+        )
+        if not result.success:
+            raise RuntimeError(result.message)
+        self._state.mark_dirty()
+
+    def ct_feeder_root(self, feeder_id: str) -> TopologyEndpointReference | None:
+        """Return the persisted explicit root anchor for one feeder, if configured."""
+        self._require_active_document()
+        if not isinstance(feeder_id, str) or not feeder_id.strip():
+            raise ValueError("feeder_id must be a non-empty string.")
+        roots = self.application.sld_service.document.get_metadata("ct_feeder_roots", {})
+        if not isinstance(roots, Mapping):
+            raise RuntimeError("Persisted CT feeder-root registry is malformed.")
+        raw = roots.get(feeder_id.strip())
+        return None if raw is None else TopologyEndpointReference.from_mapping(raw)
+
+    def resolve_ct_feeder_sequence(self, feeder_id: str):
+        """Resolve the persisted feeder root against the active Core topology."""
+        root = self.ct_feeder_root(feeder_id)
+        if root is None:
+            raise ValueError(f"CT feeder {feeder_id!r} has no explicitly authored root endpoint.")
+        return self.application.resolve_ct_feeder_sequence(root)
 
     def set_node_properties(self, node_id: str, properties: Dict[str, Any]) -> None:
         self._require_active_document()
