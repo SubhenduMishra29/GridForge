@@ -322,15 +322,14 @@ class DrawingRegisterChanged(ApplicationEvent):
             not isinstance(value, str) or not value.strip() for value in changed_record_ids
         ):
             raise TypeError("changed_record_ids must be a tuple of non-empty record identities.")
-        payload = {
+        payload = dict(metadata or {})
+        payload.update({
             "operation": operation,
             "project_id": project_id.strip(),
             "activation_generation": activation_generation,
             "entry_count": entry_count,
             "changed_record_ids": tuple(sorted(set(value.strip() for value in changed_record_ids))),
-        }
-        if metadata:
-            payload.update(metadata)
+        })
         super().__init__(
             "cad.drawing_register.changed",
             payload,
