@@ -2786,3 +2786,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Added validation for canonical IDs, expected scalar state, numeric tolerance, unique feedback action IDs, and references to configured action bindings.
 - [x] Added optional serialization/deserialization for feedback bindings so older Control packages without the field remain readable.
 - [ ] Local startup/import and Control readback journey verification remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### CAD-03H/I — Declared multi-page viewport scale — 2026-12-27
+- [x] Validate numeric `DrawingSheet.scale` against actual paper viewport height before ODA viewport creation; reject malformed ratios and scale/view-height mismatches.
+- [x] Define explicit non-numeric labels (`NTS`, `N.T.S.`, `NOT TO SCALE`, `AS NOTED`) so they do not claim a numeric ratio.
+- [x] Add regression source for matching 1:2 and mismatched 1:1 viewport ratios.
+- [ ] Verify sheet orientation and horizontal/vertical model extents against the actual paper viewport.
+- [ ] Execute DWG plan, ODA, round-trip, persistence/recovery and Qt engineer-journey acceptance; complete independent CAD interoperability review.
+- **Verification:** source fetch-back only. Tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/persistence/recovery/interoperability not run.
