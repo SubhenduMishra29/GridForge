@@ -2519,3 +2519,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve filters, source ownership, bounded history and project-activation navigation provenance.
 - [ ] Verify contrast, row density, wrapping and selection behavior against SH-11 reference images in the GUI.
 - **Verification:** source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 Messages navigation context
+
+- [x] Add a selection-aware context line for severity, source, affected object and diagnostic code.
+- [x] Explain disabled navigation when current target provenance is incomplete.
+- [x] Report successful SLD and routed Control/Protection navigation in the existing feedback surface.
+- [x] Preserve shared router authority and existing stale-target rejection behavior.
+- [ ] Verify responsive layout, focus order, and success/failure feedback visibility against SH-11 references in the GUI.
+- **Verification:** source fetch-back only; GUI acceptance remains pending.
