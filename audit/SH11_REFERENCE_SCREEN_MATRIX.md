@@ -638,3 +638,9 @@ Improved the FBD projection itself: function-block cards now have a semantic hea
 Added a per-block-pair visual lane allocator to the orthogonal connection renderer. Multiple connections between the same source and target blocks are assigned alternating horizontal midpoint offsets, reducing complete overlap of their route segments. The change is projection-only: canonical endpoint IDs, port IDs, connection records, topology and Application ownership are unchanged.
 
 **Disposition:** source-level parallel-route separation implemented. Crossings with unrelated nets, dense fan-in/fan-out, feedback routes, close node spacing and viewport legibility remain GUI acceptance items. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Control/FBD net routing correction
+
+The previous FBD canvas used a fixed three-segment midpoint route. That geometry ignored intervening blocks and previously rendered nets, so connections could pass through blocks or accumulate into a visual mesh. Replaced it with the existing `ConnectionRouter` visibility-grid algorithm. Connections are processed in stable endpoint order; other block bounds are obstacles; earlier routes are supplied as `ExistingRoute` constraints with explicit source/target port identities. When no collision-free route can be found, the signal remains visible with a tooltip identifying the blocked automatic route, rather than being presented as a clean route.
+
+This is not visual acceptance or a claim that all dense diagrams are now clean. Remaining SH-11 review includes fan-out readability, bus/junction conventions, route crossings, node placement, labels, zoom behavior and comparison against the actual 57 reference screens. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
