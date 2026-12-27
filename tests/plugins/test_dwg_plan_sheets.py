@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from plugins.dwg_export import (
     ApplicationDrawingSnapshot,
     DrawingDocumentMetadata,
@@ -70,6 +72,13 @@ def test_schema_v3_canonicalizes_sheets_and_serializes_explicit_viewports():
     assert [sheet["sheet_number"] for sheet in payload["sheets"]] == ["01", "02"]
     assert payload["sheets"][1]["view_center"] == [500.0, 0.0]
     assert '"sheets"' in serialize_drawing_plan(plan)
+    manifest = ODAFileConverterBackend._build_export_manifest(
+        plan,
+        SimpleNamespace(schema_version=1, catalogue_version="test-1", fingerprint="a" * 64),
+        "ACAD2018",
+    )
+    assert manifest["drawing_plan_schema_version"] == 3
+    assert manifest["sheets"][1]["sheet_id"] == "sheet-002"
 
 
 def test_legacy_schema_two_serialization_remains_single_sheet_compatible():
