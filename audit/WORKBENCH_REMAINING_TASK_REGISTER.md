@@ -1,3 +1,17 @@
+## 2026-12-27 — Incoming PR reconciliation snapshot after CAD integration
+
+- [x] #2082 — merged into the #2022 continuation branch (Drawing Manager, Drawing Register Application/UI path, governed status boundary, restored DWG regression sources).
+- [x] #2079 — selectively integrated multi-page DWG schema-v3/ODA layouts, revision comparison, missing read-model DTOs and relevant regression sources; closed after reconciliation.
+- [x] #2078 — closed as superseded by #2082.
+- [x] #1554 — production instrumentation wiring / Control signal endpoint binding / CT secondary circuit / schedule export source confirmed present in the continuation; closed with regression-test acceptance explicitly deferred.
+- [ ] #1628 — do not merge wholesale: 78 files / broad instrumentation and electrical-dynamics changes on a stale branch. Reconcile Application-owned instrumentation authority and each generator/load/motor/transformer dynamics adapter against current solver and StudyService contracts; no duplicate instrumentation collection or parallel lifecycle.
+- [ ] #1528 — do not merge wholesale: 25-file SLD first-use/UI branch is stale and overlaps current SH-11 editor/workspace composition. Audit only unique functional gaps against current SLD source.
+- [ ] #1398 — audit the physical conductor configuration editor against current conductor Core model, Application commands and Inspector ownership; branch is stale and not mergeable.
+- [ ] #1682 — audit phase-domain/network exchange contributions selectively. Do not import or run CI/workflow files under the current restriction; reconcile Core/Application contracts first.
+- [ ] #1937 — hold the 300-file worker-isolation contribution. Process boundary source is not equivalent to OS-level sandbox/security acceptance; reconcile narrowly and keep security acceptance pending.
+- **Integration rule:** preserve useful contributor source and history, but do not wholesale-merge stale branches or overwrite current registers. Create a new continuation branch for genuinely unintegrated work only after the per-file source reconciliation.
+- **Verification:** GitHub metadata, source diffs and fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
 ## 2026-12-27 — PR #2079 selective multi-page DWG reconciliation
 
 - [x] Integrate missing `DrawingRegisterEntryReadModel` and `DrawingRegisterReadModel` DTOs required by the #2082 Application query path.
