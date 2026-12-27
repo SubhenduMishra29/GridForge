@@ -154,6 +154,67 @@ def test_drawing_plan_factory_builds_schema_three_from_detached_snapshot():
     assert plan.document_metadata == _metadata()
 
 
+def test_drawing_plan_factory_builds_schema_four_with_complete_sheet_extents():
+    snapshot = ApplicationDrawingSnapshot(
+        project_id="project-001",
+        export_id="factory-v4-export",
+        source_revision="revision-8",
+        source_kind="detached_test_snapshot",
+        source_id="snapshot-002",
+        symbol_profile=SymbolProfile.ANSI_IEEE,
+        drawing_types=("sld",),
+        entities=(),
+    )
+    sheets = (
+        _sheet(
+            "one", 1, "01", height=506.0,
+            model_extents=(-400.0, -200.0, 400.0, 200.0),
+        ),
+        _sheet(
+            "two", 2, "02", center=(500.0, 0.0), height=506.0,
+            model_extents=(100.0, -200.0, 900.0, 200.0),
+        ),
+    )
+
+    plan = DrawingPlanFactory.from_snapshot(
+        snapshot, document_metadata=_metadata(), sheets=sheets
+    )
+
+    assert plan.schema_version == 4
+    manifest = ODAFileConverterBackend._build_export_manifest(
+        plan,
+        SimpleNamespace(schema_version=1, catalogue_version="test-1", fingerprint="a" * 64),
+        "ACAD2018",
+    )
+    assert manifest["manifest_schema_version"] == 2
+    assert manifest["sheets"][0]["orientation"] == "landscape"
+    assert manifest["sheets"][1]["model_extents"] == [100.0, -200.0, 900.0, 200.0]
+
+
+def test_drawing_plan_factory_rejects_partial_schema_four_extents():
+    import pytest
+
+    snapshot = ApplicationDrawingSnapshot(
+        project_id="project-001",
+        export_id="factory-mixed-export",
+        source_revision="revision-8",
+        source_kind="detached_test_snapshot",
+        source_id="snapshot-003",
+        symbol_profile=SymbolProfile.ANSI_IEEE,
+        drawing_types=("sld",),
+        entities=(),
+    )
+    with pytest.raises(ValueError, match="model_extents on every sheet"):
+        DrawingPlanFactory.from_snapshot(
+            snapshot,
+            document_metadata=_metadata(),
+            sheets=(
+                _sheet("one", 1, "01", height=506.0, model_extents=(-400, -200, 400, 200)),
+                _sheet("two", 2, "02", height=506.0),
+            ),
+        )
+
+
 def test_revision_comparison_reports_sheet_layout_changes():
     before = _plan((_sheet("sheet-001", 1, "01"),))
     after = _plan((_sheet("sheet-001", 1, "01", center=(250.0, 0.0)),), revision="R1")
