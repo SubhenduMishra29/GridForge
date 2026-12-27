@@ -2407,5 +2407,5 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add governed approval/sign-off lifecycle.
 - [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
 - [ ] Obtain authorized Qt runtime, persistence, user-journey and engineering acceptance.
-- Base: a0c992c7ef89bc0da64731bd4b6a82bdb72d4cc7.
+- Initial implementation base: a0c992c7ef89bc0da64731bd4b6a82bdb72d4cc7; branch reconciled through canonical head d20f77552aba1d744e4e37304f5bdb6443188ebb.
 - Verification: source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
