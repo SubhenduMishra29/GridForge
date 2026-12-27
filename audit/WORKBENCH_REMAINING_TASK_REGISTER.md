@@ -2461,3 +2461,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve existing widgets, Application commands, read-model projection and signal connections.
 - [ ] Compare the FBD screen against each mapped original at full resolution; verify proportions, narrow-window behavior, clipping, focus order and interaction in an authorized GUI session.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 SLD header hierarchy correction
+
+- [x] Separate SLD identity and acquisition settings from canvas/panel action controls.
+- [x] Add semantic Canvas and Panels group labels and canonical token-based styling.
+- [x] Preserve original widgets, object names, shortcuts, callbacks, accessibility descriptions and keyboard tab order.
+- [ ] Compare the SLD header against the mapped reference images at wide and narrow supported window widths; verify clipping, alignment, tab navigation and visible state feedback.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
