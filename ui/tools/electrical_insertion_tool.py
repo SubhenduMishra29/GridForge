@@ -184,8 +184,8 @@ class ElectricalInsertionTool(ToolBase):
                 terminal_anchors=anchors,
                 route_geometry=target["route_geometry"],
             )
-        except (TypeError, ValueError) as exc:
-            # Malformed or stale hit snapshots can fail immutable command
+        except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
+            # Malformed, stale, or polarity-incompatible preview resolution can fail before command execution.
             # construction before Application.execute is reached. Treat this
             # as a rejected gesture, not an exception escaping Qt dispatch.
             self._clear_target()
