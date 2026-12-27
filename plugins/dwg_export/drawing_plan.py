@@ -51,6 +51,15 @@ def _sheet_viewport_dimensions(sheet_size: str, orientation: str) -> tuple[float
     return viewport_width, viewport_height
 
 
+def _sheet_viewport_center(sheet_size: str, orientation: str) -> tuple[float, float]:
+    """Return the viewport center after reserving the bottom title-block region."""
+    width, height = _sheet_paper_dimensions(sheet_size, orientation)
+    return (
+        width / 2.0,
+        (height + _TITLE_BLOCK_HEIGHT_MM + _VIEWPORT_TITLE_BLOCK_GAP_MM) / 2.0,
+    )
+
+
 def _freeze_json(value: Any, *, path: str) -> Any:
     """Freeze JSON-compatible values and reject unsupported objects."""
     if value is None or isinstance(value, (str, bool, int)):
