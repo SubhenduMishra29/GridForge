@@ -1,3 +1,12 @@
+
+## 2026-12-27 — #1937 / issue #836 continuation API integration
+
+The unique worker-supervisor API from PR #1937 was selectively integrated as `core/plugin_sdk/isolated_container.py` and exported from `core/plugin_sdk/__init__.py`. The parent detaches and recursively freezes JSON-shaped plugin configuration before spawn; the child receives only bounded JSON-byte configuration and request messages. Startup/request deadlines reject non-finite values. A stale exited worker's process/pipe handles are disposed before restart, and a failed process start closes both pipe ends. The SDK README now states that this is opt-in and is not wired into the existing `EngineeringPluginHost` or UI `PluginManager`.
+
+This remains **PARTIAL / NOT SECURITY ACCEPTED**. It is not a hostile-code sandbox; POSIX rlimits are best-effort, Windows Job Objects are absent, and network/filesystem/OS-identity restrictions require external enforcement. No worker telemetry is connected to canonical Application diagnostics. The remaining 300-file PR #1937 branch overlaps many newer #2022 files and was not merged wholesale. Issue #836 remains open pending OS-level containment, deployment ownership, security review and authorized acceptance.
+
+**Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, resource-limit, cross-platform or security checks were run.
+
 # GridForge V2 — Plugin Security Traceability Register
 
 **Issue:** #836 — Isolated Hot-Swappable Custom Plugin Containers  
