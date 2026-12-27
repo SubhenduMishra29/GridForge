@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QGraphicsPathItem, QPainterPath, QPen, QBrush, QColor, Qt
-from ui.connections.connection_router import ConnectionRouter
+from ui.connections.connection_router import ConnectionRouter, ExistingRoute
 from ui.sld.sld_endpoint_resolver import SLDEndpointResolver
 from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
 from ui.sld.sld_equipment_identity import equipment_type_for_semantic
@@ -1310,7 +1310,16 @@ class SLDCanvasRenderSystem:
                 sync_metrics["draft_node_realizations"] = int(sync_metrics["draft_node_realizations"]) + 1
 
         node_by_id = {node.node_id: node for node in committed.nodes}
-        for connection in committed.connections:
+        # Use stable connection identity ordering so automatic route layout is
+        # reproducible across read-model collection ordering and reopen cycles.
+        ordered_connections = sorted(
+            committed.connections,
+            key=lambda item: str(item.connection_id),
+        )
+        connection_by_id = {
+            str(item.connection_id): item for item in ordered_connections
+        }
+        for connection in ordered_connections:
             previous_items = self._items.get(connection.connection_id, ())
             previous_item = previous_items[0] if previous_items else None
             if connection.source_node_id not in realized:
@@ -1413,10 +1422,21 @@ class SLDCanvasRenderSystem:
                                     route_points_existing = tuple(
                                         scene_point(point) for point in route_points_existing
                                     )
-                                existing_routes.append((
-                                    tuple(visual_source),
-                                    *route_points_existing,
-                                    tuple(visual_target),
+                                existing_connection = connection_by_id.get(str(existing_id))
+                                existing_routes.append(ExistingRoute(
+                                    points=(
+                                        tuple(visual_source),
+                                        *route_points_existing,
+                                        tuple(visual_target),
+                                    ),
+                                    source_endpoint_identity=(
+                                        getattr(existing_connection, "source_endpoint", None)
+                                        if existing_connection is not None else None
+                                    ),
+                                    target_endpoint_identity=(
+                                        getattr(existing_connection, "target_endpoint", None)
+                                        if existing_connection is not None else None
+                                    ),
                                 ))
                             except (TypeError, ValueError, RuntimeError):
                                 # Stale or unsupported presentation geometry is
@@ -1427,12 +1447,29 @@ class SLDCanvasRenderSystem:
                         + perf_counter() - existing_routes_started
                     )
                     sync_metrics["automatic_route_count"] = int(sync_metrics["automatic_route_count"]) + 1
+                    route_clearance = 8.0
+                    clearance = 5.0
+                    views_getter = getattr(self._scene, "views", None)
+                    if callable(views_getter):
+                        views = tuple(views_getter())
+                        if views:
+                            try:
+                                scale = abs(float(views[0].transform().m11()))
+                            except (AttributeError, TypeError, ValueError, RuntimeError):
+                                scale = 1.0
+                            if math.isfinite(scale) and scale > 1e-9:
+                                route_clearance /= scale
+                                clearance /= scale
                     route_started = perf_counter()
                     route = self._connection_router.route(
                         (source.x(), source.y()),
                         (target.x(), target.y()),
                         obstacles=obstacle_bounds,
                         existing_routes=existing_routes,
+                        source_endpoint_identity=connection.source_endpoint,
+                        target_endpoint_identity=connection.target_endpoint,
+                        clearance=clearance,
+                        route_clearance=route_clearance,
                     )
                     sync_metrics["route_search_seconds"] = (
                         float(sync_metrics["route_search_seconds"]) + perf_counter() - route_started
