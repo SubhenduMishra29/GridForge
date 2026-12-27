@@ -698,6 +698,42 @@ class SLDEditor(QWidget):
             )
         )
 
+    @staticmethod
+    def _default_sld_region_widths(available: int) -> tuple[int, int, int]:
+        """Resolve responsive tool, explorer and inspector widths.
+
+        The drawing surface receives the remaining width and remains the
+        dominant region. Defaults scale with the actual editor geometry while
+        respecting the minimum usable widths of the surrounding docks.
+        """
+        available = max(1, int(available))
+        minimums = (112, 160, 180)
+        targets = (
+            max(minimums[0], round(available * 0.10)),
+            max(minimums[1], round(available * 0.16)),
+            max(minimums[2], round(available * 0.18)),
+        )
+        budget = max(0, available - 420)
+        total = sum(targets)
+        if total <= budget:
+            return targets
+        minimum_total = sum(minimums)
+        if budget <= minimum_total:
+            return minimums
+        extra_budget = budget - minimum_total
+        extras = tuple(target - minimum for target, minimum in zip(targets, minimums))
+        extra_total = sum(extras)
+        if extra_total <= 0:
+            return minimums
+        scaled = tuple(
+            minimum + round(extra_budget * extra / extra_total)
+            for minimum, extra in zip(minimums, extras)
+        )
+        # Rounding may differ by a pixel; assign the remainder to the inspector
+        # so the canvas allocation remains deterministic.
+        remainder = budget - sum(scaled)
+        return scaled[0], scaled[1], scaled[2] + remainder
+
     def _apply_splitter_sizes(
         self,
         preferred: dict[str, int] | None = None,
@@ -718,14 +754,19 @@ class SLDEditor(QWidget):
                 not self._region_widgets["sidebar"].isHidden()
                 or not self._region_widgets["overlay"].isHidden()
             )
+            handles = body.handleWidth() * max(0, body.count() - 1)
+            available = max(1, body.width() - handles)
+            responsive_shelf, responsive_explorer, responsive_sidebar = (
+                self._default_sld_region_widths(available)
+            )
             shelf_default = self._restore_region_size(
-                "tool_shelf", preferred, preferred_regions, 132
+                "tool_shelf", preferred, preferred_regions, responsive_shelf
             )
             explorer_default = self._restore_region_size(
-                "explorer", preferred, preferred_regions, 200
+                "explorer", preferred, preferred_regions, responsive_explorer
             )
             sidebar_default = self._restore_region_size(
-                "sidebar", preferred, preferred_regions, 220
+                "sidebar", preferred, preferred_regions, responsive_sidebar
             )
             # Preserve live splitter widths for unaffected regions. Visibility
             # changes collapse only the requested column and restore its default.
@@ -762,8 +803,6 @@ class SLDEditor(QWidget):
                 else current[3] if sidebar_visible and len(current) > 3 and current[3] > 0
                 else sidebar_default if sidebar_visible else 0
             )
-            handles = body.handleWidth() * max(0, body.count() - 1)
-            available = max(1, body.width() - handles)
             center_size = max(1, available - shelf - explorer - sidebar)
             body.setSizes([shelf, explorer, center_size, sidebar])
 
