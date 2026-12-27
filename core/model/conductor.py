@@ -170,7 +170,7 @@ class PhysicalConductor:
     cross_section_mm2: float | None = None
     rated_current_a: float | None = None
     thermal_parameters: ConductorThermalParameters | None = None
-    distributed_thermal_profile: \"DistributedConductorThermalProfile | None\" = None
+    distributed_thermal_profile: DistributedConductorThermalProfile | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.conductor_id, str) or not self.conductor_id.strip():
