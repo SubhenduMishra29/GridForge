@@ -10304,11 +10304,12 @@ class Application:
                 for record_id in expected_entries.keys() | replacement_entries.keys()
                 if expected_entries.get(record_id) != replacement_entries.get(record_id)
             ))
+            resulting_register = expected_register if operation == "undo" else replacement_register
             self._event_bus.publish(DrawingRegisterChanged(
                 operation=operation,
                 project_id=project_id,
                 activation_generation=activation_generation,
-                entry_count=len(replacement_register.entries),
+                entry_count=len(resulting_register.entries),
                 changed_record_ids=changed_record_ids,
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
