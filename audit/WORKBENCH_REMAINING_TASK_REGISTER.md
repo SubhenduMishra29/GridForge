@@ -1,3 +1,8 @@
+## 2026-12-27 — SH-12 project-close failure visibility
+- **SOURCE CORRECTION APPLIED — ACCEPTANCE DEFERRED:** `ProjectCloseController` now records close/save/transition exceptions through module logging and an optional failure callback. The composition root displays the actual failure while leaving the active project/window open; explicit CANCEL and Save As cancellation remain normal non-error outcomes.
+- This is diagnostic hardening, not a claim that all shutdown symptoms are resolved. Next: trace the first surfaced close-transition exception; then reconcile synchronous teardown, executor/thread ownership and Qt process-exit behavior. Do not bypass SAVE / DISCARD / CANCEL or terminate workers unsafely.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. SH-12 remains PARTIAL; shutdown acceptance remains OPEN.
+
 ## SH-11 Explorer / Inspector source reconciliation — 2026-12-24
 - [x] Review ProjectPanelWidget hierarchy, canonical equipment selection synchronization and exact document navigation.
 - [x] Review EquipmentPanelWidget canonical catalogue search, category filtering, tool activation and stable-type drag payload.
