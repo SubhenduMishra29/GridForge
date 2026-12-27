@@ -2610,3 +2610,9 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Restored the complete call using the loaded context, loaded project, loaded network, resolved presentation and typed presentation collection; the method returns the activation result directly.
 - Reviewed the PR #2022 changed-file patch set (176 files, including 152 Python files) for obvious truncation signatures and escaped-quote patterns. The two escaped-string matches were valid `\n` and `\x00` validation literals; no other obvious truncated call was flagged by this narrow heuristic.
 - Status: correction committed and source fetch-back pending/required; this review is not equivalent to parsing or compiling the full Python tree. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. User-side `py main.py` rerun remains required.
+
+
+### Startup syntax correction — instrumentation wiring endpoint resolver (2026-12-27)
+- Fixed the malformed return annotation on `_active_carrier_segments` in `core/application/instrumentation_wiring_endpoint_resolver.py`.
+- The reported parser error at line 150 was caused by a missing outer `tuple[` in the return type.
+- Awaiting user startup rerun; no compilation/import/runtime verification performed.
