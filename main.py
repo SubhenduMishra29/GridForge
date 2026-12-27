@@ -3301,10 +3301,20 @@ def _build_application_impl(
 
     project_workspace_adapter.configure_transition_decision_provider(project_transition_decision)
     project_workspace_adapter.configure_save_as_path_provider(_choose_save_as_path)
+    def project_close_failure_handler(operation: str, error: Exception) -> None:
+        """Expose rejected close transitions instead of silently trapping the window."""
+        QMessageBox.critical(
+            window,
+            "GridForge Could Not Close the Project",
+            f"GridForge could not complete {operation}. The active project has been "
+            "kept open to protect unsaved work.\n\nDetails: {error}",
+        )
+
     close_controller = ProjectCloseController(
         application=project_workspace_adapter,
         decision_provider=project_transition_decision,
         save_as_path_provider=_choose_save_as_path,
+        failure_handler=project_close_failure_handler,
     )
     window.set_close_handler(close_controller.request_close)
     if status_plugin is None:
