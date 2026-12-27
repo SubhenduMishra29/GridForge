@@ -3307,7 +3307,7 @@ def _build_application_impl(
             window,
             "GridForge Could Not Close the Project",
             f"GridForge could not complete {operation}. The active project has been "
-            "kept open to protect unsaved work.\n\nDetails: {error}",
+            f"kept open to protect unsaved work.\n\nDetails: {error}",
         )
 
     close_controller = ProjectCloseController(
