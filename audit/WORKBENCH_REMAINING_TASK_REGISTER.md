@@ -1,3 +1,25 @@
+## 2026-12-27 — CAD-03G Drawing Manager stale-scope hardening (GF-MASTER-0185)
+
+- [x] Fail closed on project/activation-generation mismatch during refresh, search population and selection rendering.
+- [x] Clear stale rows, cached entries and details; disable source navigation, removal and export.
+- [x] Revalidate project scope immediately before starting export and invalidate on stale source/remove actions.
+- [x] Preserve metadata-only register removal; never delete the exported artifact from this action.
+- [ ] Execute focused Qt tests and validate project switching, selection changes and export gating in the running GUI.
+
+## 2026-12-27 — CAD-03H multi-page scale correction (GF-MASTER-0186)
+
+- [x] Validate numeric sheet scale as a finite positive numerator:denominator ratio.
+- [x] Compare declared ratio with actual paper-space viewport height and model-space view height before creating the viewport.
+- [x] Preserve explicit NTS/AS NOTED labels as non-numeric scale declarations.
+- [ ] Validate horizontal model extents, page orientation and viewport fit; run ODA conversion/round-trip and independent CAD interoperability acceptance.
+
+## 2026-12-27 — CAD-01 explicit DWG export activation (GF-MASTER-0187)
+
+- [x] Add canonical EngineeringPluginHost composition for DWGExportPlugin and its workflow.
+- [x] Expose paired explicit configuration and plan-builder factory through initial startup and replacement-shell recovery.
+- [x] Keep default startup fail-closed with export disabled unless both reviewed inputs are supplied.
+- [ ] Supply the production ODA executable, reviewed SymbolRegistry and revision-consistent SLD/Control plan-builder factory.
+- [ ] Complete focused composition, recovery, Qt GUI, ODA, persistence and independent CAD interoperability acceptance.
 
 ### PR #1937 / issue #836 — selective worker API integration — 2026-12-27
 
