@@ -2794,3 +2794,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Added regression source for dialog source navigation, host forwarding and stale project-generation handling; tests remain unexecuted.
 - Remaining: Qt GUI/project-switch/user-journey acceptance and create/new-revision actions bound to the verified DWG export workflow. CAD-03H source implementation is complete; acceptance remains open.
 - Verification: source fetch-back/static review only; no tests, imports, compilation, lint, CI/workflows, startup, runtime or GUI checks.
+
+
+## GF-MASTER-0176 — Multi-page DWG plan and paper-space export — SOURCE PARTIAL, ACCEPTANCE OPEN
+- Introduces immutable DrawingSheet and DrawingPlan schema v3 with stable sheet identities, deterministic ordering, explicit view windows, and primary-sheet title-block summary validation. Schema 1/2 legacy serialization and single-layout output are preserved.
+- DrawingPlanFactory, deterministic plan serialization, schema-versioned export manifest, and exact revision comparison now include sheet definitions.
+- ODA source emits one paper-space layout/title block/viewport per sheet over one shared modelspace; the existing geometry round-trip snapshot includes all paper layouts and viewport entity attributes.
+- Regression source covers schema/identity/ordering, factory construction, revision diff, manifest metadata and fake-layout backend output. Tests were not executed.
+- Remaining: Drawing Manager sheet authoring UI, runtime/ODA conversion, multi-layout CAD viewer acceptance and CAD-to-Panel Design integration. No independent interoperability claim.
+- Verification: source fetch-back/static review only; no tests, imports, compilation, lint, CI/workflows, startup, runtime or GUI checks.
