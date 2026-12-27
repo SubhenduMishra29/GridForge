@@ -28,6 +28,7 @@ from ui.core.qt import (
     Signal,
 )
 from core.application.errors import ApplicationError
+from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted,
     ProjectClosed, ProjectLoaded, DrawingRegisterChanged,
@@ -279,6 +280,12 @@ class LibraryWorkspaceView(QWidget):
             "Activate the exact source SLD document recorded by the selected Drawing Register entry."
         )
         self._open_drawing_source_document.setEnabled(False)
+        self._open_drawing_manager = QPushButton("Open Drawing Manager…", self)
+        self._open_drawing_manager.setAccessibleName("Open project Drawing Manager")
+        self._open_drawing_manager.setAccessibleDescription(
+            "Open the project-scoped Drawing Manager to inspect and maintain issued drawing records."
+        )
+        self._open_drawing_manager.setEnabled(False)
         drawing_register_split = QSplitter(Qt.Orientation.Horizontal, self)
         drawing_register_split.addWidget(self._drawing_register_table)
         drawing_register_split.addWidget(self._drawing_register_details)
@@ -293,6 +300,7 @@ class LibraryWorkspaceView(QWidget):
         ))
         drawing_register_layout.addWidget(drawing_register_split)
         drawing_register_layout.addWidget(self._open_drawing_source_document)
+        drawing_register_layout.addWidget(self._open_drawing_manager)
         self._tabs.addTab(drawing_register_page, "Drawing Register")
 
         self._status = QLabel("Library definitions are project-independent; project models are project-scoped.", self)
@@ -323,6 +331,7 @@ class LibraryWorkspaceView(QWidget):
         self._project_table.itemSelectionChanged.connect(self._show_project_details)
         self._drawing_register_table.itemSelectionChanged.connect(self._show_drawing_register_details)
         self._open_drawing_source_document.clicked.connect(self.open_selected_drawing_source_document)
+        self._open_drawing_manager.clicked.connect(self.open_drawing_manager)
         self._equipment_activate.clicked.connect(self.activate_selected_equipment)
         self._model_activate.clicked.connect(self.activate_selected_model)
         self._model_inspect_instances.clicked.connect(self.inspect_selected_model_instances)
@@ -465,6 +474,7 @@ class LibraryWorkspaceView(QWidget):
 
     def _refresh_drawing_register(self, query: str) -> None:
         self._open_drawing_source_document.setEnabled(False)
+        self._open_drawing_manager.setEnabled(False)
         self._drawing_register_table.setRowCount(0)
         self._drawing_register_details.clear()
         scope = self._current_project_scope()
@@ -489,6 +499,7 @@ class LibraryWorkspaceView(QWidget):
             )
             return
         entries = tuple(getattr(snapshot, "entries", ()) or ())
+        self._open_drawing_manager.setEnabled(True)
         for entry in entries:
             searchable = " ".join((
                 entry.record_id, entry.drawing_number, entry.title, entry.discipline,
@@ -518,6 +529,19 @@ class LibraryWorkspaceView(QWidget):
             f"Project: {snapshot.project_id} | Activation: {snapshot.activation_generation} | "
             f"Records: {len(entries)}"
         )
+
+    def open_drawing_manager(self) -> None:
+        """Open the project-scoped manager over the canonical Application read model."""
+        if self._current_project_scope()[0] is None:
+            self._drawing_register_details.addItem("Open a project before launching Drawing Manager.")
+            return
+        dialog = DrawingManagerDialog(
+            self._application,
+            source_document_navigation_handler=self._drawing_source_document_navigation_handler,
+            parent=self,
+        )
+        dialog.exec()
+        self.refresh()
 
     def set_drawing_source_document_navigation_handler(self, handler: Any | None) -> None:
         """Install the composition-owned canonical SLD document activation callback."""
