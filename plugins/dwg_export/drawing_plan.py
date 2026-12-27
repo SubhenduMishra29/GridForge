@@ -161,6 +161,8 @@ class DrawingSheet:
         ):
             raise ValueError("view_height must be finite and positive")
         object.__setattr__(self, "view_height", float(self.view_height))
+        if not isinstance(self.orientation, str) or not self.orientation.strip():
+            raise ValueError("orientation must be 'landscape' or 'portrait'")
         orientation = self.orientation.strip().casefold()
         if orientation not in {"landscape", "portrait"}:
             raise ValueError("orientation must be 'landscape' or 'portrait'")
@@ -269,7 +271,7 @@ class DrawingPlan:
                 raise ValueError("Control export plans require source_id as the program identity")
             if self.source_document_id is not None:
                 raise ValueError("Control export plans must not carry an SLD document identity")
-        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version not in {1, 2, 3}:
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version not in {1, 2, 3, 4}:
             raise ValueError("schema_version must be 1, 2, 3 or 4")
         if self.document_metadata is not None:
             if not isinstance(self.document_metadata, DrawingDocumentMetadata):
