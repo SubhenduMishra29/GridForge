@@ -2789,3 +2789,13 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 | GF-MASTER-0156 | SH-11 / Qt composition | Control workspace focus ownership | `ControlWorkspace` registered a focus sequence ending in an Inspector widget constructed without a parent and mounted later by the shared editor composition | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | Cross-window `QWidget.setTabOrder` registration could emit a Qt warning and leave keyboard traversal inconsistent | Focus order must be assigned only among widgets in the same top-level window; shared-region controls belong to composition-level ordering | Yes |
 
 | GF-MASTER-0157 | SH-11 / Qt composition | Library branch editor layout ownership | `_branch_editor_form` was constructed with `_branch_editor` as parent and then added to a second `QVBoxLayout` on that widget | MEDIUM | REMEDIATED — VERIFICATION DEFERRED | Qt attempted to install a second layout and reparent an already-owned `QFormLayout`, producing both reported layout warnings | Each QWidget must have one top-level layout; nested form layouts must be parentless until inserted exactly once | Yes |
+
+
+## GF-MASTER-0181 — CAD-03H/I declared multi-page viewport scale — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- Added ODA backend validation tying a numeric `DrawingSheet.scale` to the actual paper-space viewport height before viewport creation.
+- Numeric scales use `numerator:denominator`; with the backend's millimetre model and paper units, `view_height` must equal `paper_viewport_height × denominator / numerator`. Invalid labels, non-positive ratios and mismatches fail closed.
+- Explicit `NTS`, `N.T.S.`, `NOT TO SCALE`, and `AS NOTED` remain non-numeric declarations.
+- Added regression source for a consistent 1:2 viewport and a mismatched 1:1 viewport. Existing arbitrary view-height plan fixtures now explicitly use NTS.
+- Remaining: verify page orientation, horizontal and vertical model extents, and viewport fit; execute schema/ODA/round-trip/persistence/recovery and Qt journeys; independent CAD interoperability remains separate acceptance.
+- Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence, recovery or interoperability checks were executed.
