@@ -2747,3 +2747,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - No duplicate catalogue, page stack or state owner was introduced.
 - Remaining: compare library search/filter/table/detail density and project equipment journeys against SH-11 references 9, 10 and 21; separately compare user/role administration reference 39; GUI acceptance remains open.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## GF-MASTER-0176 — SH-11 Reports alias destination — SOURCE CORRECTED, VISUAL ACCEPTANCE OPEN
+
+- Product shell exposes Studies and Reports separately; ControlSurfaceHost maps both to the canonical Study editor to preserve one owner for Study Cases and immutable result projections.
+- Before correction, activating the Reports alias refreshed the Study view but did not select the Reports execution catalog; the previous Study Results/Transient page could remain active.
+- ControlSurfaceHost.activate() now detects the incoming surface ID "reports", refreshes the shared Study view, and calls focus_reports_catalog(), which selects the unified live/archive execution catalog and focuses its search control.
+- No second Reports editor or result owner is created.
+- Remaining: per-image Studies/Transient/Reports chart/table/plot comparison and authorized GUI acceptance for archive ordinals 7, 20, 22, 23, 27, 29, 31, 45, 48, 51 and 56.
+- Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
