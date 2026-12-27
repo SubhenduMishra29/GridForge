@@ -2553,3 +2553,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve canonical severity roles, filter semantics, source ownership and diagnostic routing.
 - [ ] Verify summary legibility, wrapping and narrow-panel behavior against SH-11 references in the GUI.
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
+
+## 2026-12-27 — SH-11 Control/FBD canvas visual hierarchy
+
+- [x] Separate block instance identity from function-block type/definition status in a semantic node-header band.
+- [x] Enable graphical node selection without changing Application-owned model state or command ownership.
+- [x] Replace direct diagonal connection chords with orthogonal three-segment presentation routes.
+- [x] Preserve Control CONNECTED styling, endpoint identities, read-model projection and Application-bound drag commits.
+- [ ] Verify selection feedback, port-label spacing, long names, route overlap, contrast and viewport behavior against SH-11 references in the GUI.
+- **Verification:** source fetch-back only; GUI acceptance remains pending.
