@@ -2510,3 +2510,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve diagnostic details, severity roles, selection/navigation and Application/Core authority.
 - [ ] Verify the hierarchy and diagnostic legibility against SH-11 references at narrow and wide Inspector widths in the GUI.
 - **Verification:** source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 Messages diagnostic readability
+
+- [x] Wrap long diagnostic rows and support variable-height content.
+- [x] Add alternating row backgrounds and tokenized row spacing.
+- [x] Expose severity and affected-object identity in accessible row descriptions.
+- [x] Preserve filters, source ownership, bounded history and project-activation navigation provenance.
+- [ ] Verify contrast, row density, wrapping and selection behavior against SH-11 reference images in the GUI.
+- **Verification:** source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
