@@ -498,3 +498,19 @@ A full composition-order trace was performed after the initial panel-mounting hy
 | SH11-STUDY-SRC-01 | Study Cases/Inspector | The composition root injects the detached Study Cases panel and StudyInspectorWidget into the canonical Study Editor and validates both regions. | Existing source path confirmed; rendered layout and reference fidelity still require GUI comparison. | SOURCE PATH CONFIRMED; GUI ACCEPTANCE DEFERRED |
 
 This pass corrects the earlier tentative claim that Control and Protection panels were not mounted. The only production correction in this tranche is the empty Control Diagnostics placeholder guard. Per-image visual comparison, proportions, density, chart/table fidelity, toolbar hierarchy and interaction acceptance remain open across all reference families. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SH-11 Libraries duplicate navigation correction
+
+Full source tracing of the Libraries editor identified two simultaneously visible navigation systems for the same four destinations:
+
+- `LibraryEditor` exposes a left Explorer list: Equipment Library, Model Library, Simulation Providers and Project Equipment.
+- `LibraryWorkspaceView` independently exposed a visible `QTabWidget` tab bar with the same four destinations; the outer list merely called `activate_tab()` on the inner tab widget.
+- This duplicated navigation hierarchy consumes horizontal/vertical screen area and creates two competing-looking navigation affordances without adding a distinct workspace capability.
+
+**Correction:** the LibraryEditor Explorer remains the single visible navigation authority. LibraryWorkspaceView now exposes `set_navigation_bar_visible(bool)`; LibraryEditor hides the embedded QTabWidget tab bar while retaining its stacked page content and existing `activate_tab()` routing. No second catalogue, page stack, or state owner is introduced.
+
+| ID | Surface | Reference family | Finding | Correction | Status |
+|---|---|---|---|---|---|
+| SH11-LIB-SRC-01 | Libraries navigation | Project / Library / Administration; archive ordinals 9, 10 and 21 | Duplicate visible navigation controls represented the same four library destinations in both the outer Editor Explorer and inner LibraryWorkspaceView tab bar. | Keep the outer Explorer list visible and hide only the inner page-stack tab bar. | SOURCE CORRECTED; GUI ACCEPTANCE DEFERRED |
+
+This is a source-confirmed duplicate, not a claim of exact visual parity with the reference images. Remaining library content, table density, filter affordances, project equipment workflow and administration parity still require per-image comparison and GUI acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
