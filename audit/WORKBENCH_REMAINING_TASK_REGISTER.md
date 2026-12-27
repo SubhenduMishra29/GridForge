@@ -2409,3 +2409,17 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Obtain authorized Qt runtime, persistence, user-journey and engineering acceptance.
 - Initial implementation base: a0c992c7ef89bc0da64731bd4b6a82bdb72d4cc7; branch reconciled through canonical head d20f77552aba1d744e4e37304f5bdb6443188ebb.
 - Verification: source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — CAD-03G-1 governed drawing-status mutation guard
+- [x] Close the generic reversible Application command bypass: reject any newly added or promoted Drawing Register record with status `Approved` or `As Built`.
+- [x] Protect existing `Approved` / `As Built` entries from generic command modification or removal; permit unrelated non-governed register additions only when protected records remain byte-for-value identical.
+- [x] Add regression source for both protected statuses, promotion, removal, metadata mutation and preserving a protected record while adding a separate `For Review` record. Tests are added but not executed.
+- [x] Document that DWG publication is not approval and that generic register replacement cannot bypass the status guard.
+- [ ] Implement authenticated principal identity and project-scoped reviewer capabilities. **BLOCKED:** shared user-role/access-control capability UTIL-011 is not implemented; caller-supplied actor labels are not trusted.
+- [ ] Capture trusted issuer identity at drawing issue and enforce author/reviewer separation.
+- [ ] Add a dedicated non-reversible approval/sign-off Application command with revision-bound evidence and durable append-only audit history; generic reversible commands must never erase or rewrite approval evidence.
+- [ ] Add reviewer/sign-off UI and governed rejection/rework/re-issue transitions.
+- [ ] Verify security, persistence, replay, audit integrity and engineer acceptance when authorized.
+- **Disposition:** CAD-03G is PARTIAL / BLOCKED, not complete. The mutation guard is implemented; authenticated sign-off is not.
+- **Verification:** source fetch-back/static review only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
