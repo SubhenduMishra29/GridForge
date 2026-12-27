@@ -2430,7 +2430,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Remove redundant constructor-level injection introduced during the first visual pass; preserve set_region_widgets() as the single canonical region injection path.
 - [x] Correct the real Control rendering defect: keep the Diagnostics region hidden when no Control diagnostics widget exists, even when generic editor defaults or stale saved visibility preferences request visibility.
 - [ ] Compare each mapped Control and Protection reference against actual rendered GridForge windows; validate proportions, toolbar hierarchy, table/chart readability, density and interactions.
-- [ ] Complete individual-image comparisons for SLD, Studies/Transient/Reports, Project/Library/Administration and Electrical CAD/Panel Design.
+- [ ] Complete individual-image comparisons for SLD, Studies/Transient/Reports and Library; establish actual implementation scope for Project Administration (21), User/Role Administration (39), Electrical CAD (2) and 3D Panel Design (24, 32, 40).
 - [ ] Complete authorized GUI acceptance for the full 54-unique-image set. No GUI/runtime acceptance is claimed.
 - **Verification:** exact GitHub source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
 
@@ -2439,8 +2439,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Trace LibraryEditor and LibraryWorkspaceView navigation ownership.
 - [x] Confirm both layers exposed the same four visible destinations (Equipment Library, Model Library, Simulation Providers, Project Equipment).
 - [x] Keep LibraryEditor Explorer as the single visible navigation surface and hide the embedded QTabWidget tab bar while preserving its page stack and activate_tab() routing.
-- [ ] Compare Library screen density, catalogue table/detail proportions, search/filter controls and project equipment interactions against archive ordinals 9, 10 and 21.
-- [ ] Complete the separate user/role administration reference (ordinal 39) and other project/library screen comparisons.
+- [ ] Compare Library screen density, catalogue table/detail proportions, search/filter controls and project equipment interactions against archive ordinal 10.
+- [ ] Implement and compare project lifecycle administration (ordinal 21) and user/role administration (ordinal 39) as separate workflows; current Library navigation is not evidence those admin surfaces exist.
 - **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
 
 ## 2026-12-27 — SH-11 Reports navigation destination correction
