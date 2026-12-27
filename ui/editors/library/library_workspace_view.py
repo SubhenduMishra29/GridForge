@@ -65,6 +65,7 @@ class LibraryWorkspaceView(QWidget):
         if tool_activation_handler is not None and not callable(tool_activation_handler):
             raise TypeError("tool_activation_handler must be callable or None.")
         self._tool_activation_handler = tool_activation_handler
+        self._drawing_source_document_navigation_handler: Any | None = None
         self._refreshing_project_inventory = False
         self._event_bus = getattr(application, "event_bus", None)
         self._event_types = (ProjectLoaded, ProjectClosed, ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged, NetworkCommitted, DrawingRegisterChanged)
@@ -272,6 +273,12 @@ class LibraryWorkspaceView(QWidget):
             "Read-only title-block, source-document, export and artifact-integrity provenance for the selected drawing."
         )
         self._drawing_register_details.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._open_drawing_source_document = QPushButton("Open Source SLD", self)
+        self._open_drawing_source_document.setAccessibleName("Open source SLD document")
+        self._open_drawing_source_document.setAccessibleDescription(
+            "Activate the exact source SLD document recorded by the selected Drawing Register entry."
+        )
+        self._open_drawing_source_document.setEnabled(False)
         drawing_register_split = QSplitter(Qt.Orientation.Horizontal, self)
         drawing_register_split.addWidget(self._drawing_register_table)
         drawing_register_split.addWidget(self._drawing_register_details)
@@ -285,6 +292,7 @@ class LibraryWorkspaceView(QWidget):
             drawing_register_page,
         ))
         drawing_register_layout.addWidget(drawing_register_split)
+        drawing_register_layout.addWidget(self._open_drawing_source_document)
         self._tabs.addTab(drawing_register_page, "Drawing Register")
 
         self._status = QLabel("Library definitions are project-independent; project models are project-scoped.", self)
@@ -314,6 +322,7 @@ class LibraryWorkspaceView(QWidget):
         self._provider_table.itemSelectionChanged.connect(self._show_provider_details)
         self._project_table.itemSelectionChanged.connect(self._show_project_details)
         self._drawing_register_table.itemSelectionChanged.connect(self._show_drawing_register_details)
+        self._open_drawing_source_document.clicked.connect(self.open_selected_drawing_source_document)
         self._equipment_activate.clicked.connect(self.activate_selected_equipment)
         self._model_activate.clicked.connect(self.activate_selected_model)
         self._model_inspect_instances.clicked.connect(self.inspect_selected_model_instances)
@@ -509,7 +518,50 @@ class LibraryWorkspaceView(QWidget):
             f"Records: {len(entries)}"
         )
 
+    def set_drawing_source_document_navigation_handler(self, handler: Any | None) -> None:
+        """Install the composition-owned canonical SLD document activation callback."""
+        if handler is not None and not callable(handler):
+            raise TypeError("drawing source document navigation handler must be callable or None.")
+        self._drawing_source_document_navigation_handler = handler
+        self._open_drawing_source_document.setEnabled(False)
+        if self._drawing_register_table.currentRow() >= 0:
+            self._show_drawing_register_details()
+
+    def open_selected_drawing_source_document(self) -> None:
+        """Navigate only to the exact source document identity recorded by the selected issue."""
+        self._open_drawing_source_document.setEnabled(False)
+        scope = self._current_project_scope()
+        if scope[0] is None or scope[1] is None:
+            self._drawing_register_details.addItem("Cannot open source document: no active project.")
+            return
+        reader = getattr(self._application, "read_drawing_register", None)
+        if not callable(reader) or self._drawing_source_document_navigation_handler is None:
+            self._drawing_register_details.addItem("Canonical source-document navigation is unavailable.")
+            return
+        try:
+            snapshot = reader()
+            if (snapshot.project_id, snapshot.activation_generation) != scope:
+                raise RuntimeError("The active project changed before source-document navigation.")
+            row = self._drawing_register_table.currentRow()
+            item = self._drawing_register_table.item(row, 0) if row >= 0 else None
+            record_id = None if item is None else item.data(Qt.ItemDataRole.UserRole)
+            entry = next((value for value in snapshot.entries if value.record_id == record_id), None)
+            if entry is None:
+                raise RuntimeError("The selected Drawing Register record is no longer available.")
+            document_id = entry.source_document_id
+            if not isinstance(document_id, str) or not document_id.strip():
+                raise RuntimeError("This drawing record does not contain an explicit source_document_id.")
+            if self._current_project_scope() != scope:
+                raise RuntimeError("The active project changed before source-document navigation.")
+            self._drawing_source_document_navigation_handler(scope[0], scope[1], document_id.strip())
+            if self._current_project_scope() != scope:
+                raise RuntimeError("The active project changed during source-document navigation.")
+            self._drawing_register_details.addItem(f"Opened source SLD document: {document_id.strip()}")
+        except Exception as exc:
+            self._drawing_register_details.addItem(f"Could not open source SLD document: {exc}")
+
     def _show_drawing_register_details(self) -> None:
+        self._open_drawing_source_document.setEnabled(False)
         self._drawing_register_details.clear()
         scope = self._current_project_scope()
         if scope[0] is None or scope[1] is None:
@@ -554,6 +606,13 @@ class LibraryWorkspaceView(QWidget):
             ("Export backend", entry.backend_id),
         )
         self._drawing_register_details.addItems([f"{label}: {value}" for label, value in values])
+        self._open_drawing_source_document.setEnabled(
+            bool(entry.source_document_id) and callable(self._drawing_source_document_navigation_handler)
+        )
+        if not entry.source_document_id:
+            self._drawing_register_details.addItem(
+                "Source navigation unavailable: this record has no explicit source_document_id."
+            )
 
     def _refresh_solver_provider_catalogue(self, query: str) -> None:
         self._provider_details.clear()
