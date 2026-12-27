@@ -2738,3 +2738,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Redundant constructor-level panel injection was removed; set_region_widgets() remains the single canonical region-injection authority. No duplicate widgets or state owners were added.
 - Remaining: per-image rendered comparison, density/proportion/toolbar/table/chart fidelity, interaction comparison and authorized GUI acceptance across all 54 unique references.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## GF-MASTER-0175 — SH-11 duplicate Libraries navigation — SOURCE CORRECTED, VISUAL ACCEPTANCE OPEN
+
+- LibraryEditor exposed an outer Explorer list for Equipment Library, Model Library, Simulation Providers and Project Equipment.
+- LibraryWorkspaceView simultaneously exposed a visible QTabWidget tab bar for the same four destinations. The outer list only forwarded selection to the inner tab stack, creating duplicate visible navigation.
+- LibraryWorkspaceView now exposes set_navigation_bar_visible(bool); LibraryEditor keeps its Explorer list as the single visible navigation authority and hides the inner tab bar while retaining the existing page stack and activate_tab() routing.
+- No duplicate catalogue, page stack or state owner was introduced.
+- Remaining: compare library search/filter/table/detail density and project equipment journeys against SH-11 references 9, 10 and 21; separately compare user/role administration reference 39; GUI acceptance remains open.
+- Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
