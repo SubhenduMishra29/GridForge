@@ -561,3 +561,11 @@ The SLD editor already uses independently resizable Tool Shelf, Explorer, drawin
 - No project, Core, Application or electrical model state is affected.
 
 **Disposition:** source-level responsive allocation correction integrated on the #2022 continuation branch. GUI acceptance remains open: compare the actual 57-image reference pack at supported window sizes and verify splitter drag, collapse/restore and saved preference behavior. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Tool Shelf adaptive density
+
+The shared ToolShelf previously stayed in compact icon-only mode regardless of how much horizontal dock space an engineer allocated. Added width-responsive presentation: below 176 px the shelf remains symbol-first; at or above 176 px it shows the full tool name beside its canonical icon. Search remains visible in both modes.
+
+The change does not create a second tool catalogue or alter tool identity, routing, active-tool authority, search matching, accessibility descriptions or keyboard focus. The shelf continues to consume canonical ToolDefinition metadata and dispatch through the existing action router.
+
+**Disposition:** source-level implementation integrated. Compare narrow and expanded Tool Shelf states with the SLD reference images and verify that long tool names remain readable at supported dock widths. GUI acceptance remains open; SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
