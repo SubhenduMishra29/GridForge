@@ -2493,3 +2493,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Expose display name, equipment type and Core equipment ID in equipment row tooltips.
 - [ ] Compare Explorer expansion, row density, selection highlighting and tooltip rendering against SH-11 references in the GUI.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
+
+## 2026-12-27 — SH-11 responsive Inspector form layout
+
+- [x] Top-align the dynamic engineering form and consistently align field labels.
+- [x] Allow non-fixed editor fields to consume available Inspector width.
+- [x] Wrap long label/control rows and apply shared spacing tokens.
+- [x] Preserve Application-projected parameter grouping, units, editability and command/validation boundaries.
+- [ ] Compare narrow/wide Inspector behavior, long labels and validation rendering against SH-11 references in the GUI.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SH-11 remains PARTIAL.
