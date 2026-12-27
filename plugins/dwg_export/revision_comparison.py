@@ -153,6 +153,8 @@ def _field_changes(before: DrawingPlan, after: DrawingPlan) -> tuple[DrawingPlan
                 changes.append(DrawingPlanFieldChange(
                     f"document_metadata.{name}", left, right
                 ))
+    if before.sheets != after.sheets:
+        changes.append(DrawingPlanFieldChange("sheets", before.sheets, after.sheets))
     return tuple(changes)
 
 
