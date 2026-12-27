@@ -318,6 +318,38 @@ class AddSLDConnectionCommand(Command):
             causation_id=causation_id,
         )
 
+SET_SLD_CT_FEEDER_ROOT = "sld.set_ct_feeder_root"
+
+
+class SetSLDCTFeederRootCommand(Command):
+    """Persist or clear one explicitly authored CT feeder-root endpoint."""
+
+    def __init__(
+        self,
+        *,
+        feeder_id: str,
+        root_endpoint: dict | None,
+        command_id: UUID | None = None,
+        correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        if not isinstance(feeder_id, str) or not feeder_id.strip():
+            raise ValueError("feeder_id must be a non-empty string.")
+        normalized = None
+        if root_endpoint is not None:
+            if not isinstance(root_endpoint, dict):
+                raise TypeError("root_endpoint must be a topology endpoint mapping or None.")
+            from core.network import TopologyEndpointReference
+            normalized = dict(TopologyEndpointReference.from_mapping(root_endpoint).to_mapping())
+        super().__init__(
+            command_type=SET_SLD_CT_FEEDER_ROOT,
+            payload={"feeder_id": feeder_id.strip(), "root_endpoint": normalized},
+            command_id=command_id or uuid4(),
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
 class SetSLDNodePropertiesCommand(Command):
     def __init__(self, *, node_id: str, properties: dict,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
@@ -365,7 +397,7 @@ class RemoveSLDConnectionCommand(Command):
 
 
 __all__ = [
-    "SET_SLD_NODE_POSITION", "SET_SLD_NODE_POSITIONS", "SET_SLD_NODE_TRANSFORMS", "ADD_SLD_NODE", "REMOVE_SLD_NODE", "SET_SLD_NODE_PRESENTATION",
+    "SET_SLD_CT_FEEDER_ROOT", "SetSLDCTFeederRootCommand", "SET_SLD_NODE_POSITION", "SET_SLD_NODE_POSITIONS", "SET_SLD_NODE_TRANSFORMS", "ADD_SLD_NODE", "REMOVE_SLD_NODE", "SET_SLD_NODE_PRESENTATION",
     "ADD_SLD_CONNECTION", "REMOVE_SLD_CONNECTION", "SET_SLD_CONNECTION_ROUTE", "SET_SLD_NODE_PROPERTIES", "SET_SLD_ANNOTATION_BLOCKS", "DELETE_SLD_SELECTION", "CREATE_SLD_LAYER", "UPDATE_SLD_LAYER", "DELETE_SLD_LAYER", "REORDER_SLD_LAYERS",
     "SetSLDNodePositionCommand", "SetSLDNodePositionsCommand", "SetSLDNodeTransformsCommand", "AddSLDNodeCommand", "SetSLDNodePresentationCommand", "RemoveSLDNodeCommand",
     "AddSLDConnectionCommand", "SetSLDConnectionRouteCommand", "SetSLDNodePropertiesCommand", "RemoveSLDConnectionCommand", "SetSLDAnnotationBlocksCommand", "DeleteSLDSelectionCommand", "CreateSLDLayerCommand", "UpdateSLDLayerCommand", "DeleteSLDLayerCommand", "ReorderSLDLayersCommand",
