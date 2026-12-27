@@ -25,7 +25,7 @@ from core.model import EndpointReference, Terminal
 from core.model.instrument_wiring import SignalEndpointBinding, SignalEndpointKind
 from core.model.endpoint_reference import EquipmentType
 from core.network import TopologyEndpointReference
-from core.network.topology_snapshot import TopologySnapshot
+from core.network.topology_snapshot import CTFeederSequence, TopologySnapshot
 from core.network.phase_domain_conductor_network import PhaseDomainConductorNetwork
 
 from .command import Command
@@ -8398,6 +8398,40 @@ class Application:
         return ElectricalInsertionService.resolve_preview(
             network, connection_id, equipment_type
         )
+
+    def resolve_ct_feeder_sequence(
+        self, root_endpoint: TopologyEndpointReference,
+    ) -> CTFeederSequence:
+        """Resolve physical CT order from an explicit, current Core feeder-root anchor.
+
+        The Application boundary validates project activation and topology
+        freshness before exposing the detached Core sequence to SLD consumers.
+        It does not infer the root from insertion ancestry or presentation.
+        """
+        self._ensure_active()
+        if not isinstance(root_endpoint, TopologyEndpointReference):
+            raise TypeError("root_endpoint must be a canonical TopologyEndpointReference.")
+        network = getattr(self._read_service, "_network", None)
+        if network is None:
+            raise RuntimeError("CT feeder ordering requires the active Core Network.")
+        state = getattr(network, "state", None)
+        if state is None or bool(getattr(state, "topology_dirty", True)) or not bool(
+            getattr(state, "topology_valid", False)
+        ):
+            raise RuntimeError("CT feeder ordering requires a current, valid Core topology snapshot.")
+        snapshot = getattr(network, "topology_snapshot", None)
+        if not isinstance(snapshot, TopologySnapshot):
+            raise RuntimeError("CT feeder ordering requires the canonical TopologySnapshot.")
+        lifecycle = self.project_lifecycle
+        context = lifecycle.context
+        if (
+            context is None
+            or snapshot.project_id != context.project_id
+            or snapshot.activation_generation != lifecycle.activation_generation
+            or snapshot.topology_revision != state.topology_revision
+        ):
+            raise RuntimeError("CT feeder topology provenance does not match the active project generation.")
+        return snapshot.resolve_ct_feeder_sequence(root_endpoint)
 
     def execute(self, command: Command) -> ApplicationResult:
         self._ensure_active()
