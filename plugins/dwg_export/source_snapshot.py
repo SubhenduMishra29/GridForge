@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .drawing_plan import DrawingEntity, DrawingPlan, SymbolProfile
+from .drawing_plan import DrawingDocumentMetadata, DrawingEntity, DrawingPlan, DrawingSheet, SymbolProfile
 from .validation import validate_drawing_plan
 
 
@@ -66,12 +66,21 @@ class ApplicationDrawingSnapshot:
 
 
 class DrawingPlanFactory:
-    """Assemble and validate a DrawingPlan from a detached Application snapshot."""
+    """Assemble a DrawingPlan; optional schema-3 sheets are explicit presentation metadata."""
 
     @staticmethod
-    def from_snapshot(snapshot: ApplicationDrawingSnapshot) -> DrawingPlan:
+    def from_snapshot(
+        snapshot: ApplicationDrawingSnapshot,
+        *,
+        document_metadata: DrawingDocumentMetadata | None = None,
+        sheets: tuple[DrawingSheet, ...] = (),
+    ) -> DrawingPlan:
         if not isinstance(snapshot, ApplicationDrawingSnapshot):
             raise TypeError("snapshot must be an ApplicationDrawingSnapshot")
+        normalized_sheets = tuple(sheets)
+        if normalized_sheets and document_metadata is None:
+            raise ValueError("multi-page plan construction requires DrawingDocumentMetadata")
+        schema_version = 3 if normalized_sheets else (2 if document_metadata is not None else 1)
         plan = DrawingPlan(
             project_id=snapshot.project_id,
             export_id=snapshot.export_id,
@@ -84,6 +93,9 @@ class DrawingPlanFactory:
             source_kind=snapshot.source_kind,
             source_id=snapshot.source_id,
             source_document_id=(snapshot.source_id if snapshot.source_kind == "sld_export_snapshot" else None),
+            document_metadata=document_metadata,
+            schema_version=schema_version,
+            sheets=normalized_sheets,
         )
         validate_drawing_plan(plan)
         return plan
