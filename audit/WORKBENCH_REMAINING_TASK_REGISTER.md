@@ -2623,3 +2623,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - The finalization restores the previous command manager, read/validation/protection services, control runtime references, and extension/bootstrap/SLD handler bindings regardless of rollback compensation outcome.
 - Source commit: `817863c702eee03d94e33c9dcfdd1004ea9921bd`.
 - Syntax/startup acceptance remains pending; no parser, import, test, runtime, or GUI checks were executed.
+
+
+### Control action-binding update command restoration — 2026-12-27
+- Restored the missing immutable `UpdateControlActionBinding` command and `UPDATE_CONTROL_ACTION_BINDING` command type in `core/application/commands/control_commands.py`.
+- Restored Application dispatch and handler delegation in `core/application/control_command_handlers.py`, plus the validated transactional `ControlService.update_action_binding()` implementation in `core/application/services/control_service.py`.
+- The service enforces an allowlist of mutable fields, strict value validation, stable binding identity, source component incarnation identity, interlock ownership, configuration validation and undo registration. Rejected configuration updates restore the prior binding collection.
+- This addresses the import failure raised by `ControlInspector` and reconnects the complete edit path rather than adding a UI-only import shim.
+- Source commits: `cd4eee0e4f4021d80f3f325f3b1c471135b4e783`, `ca23b30091daa14c18fa4a237c6194b13d0552c8`, `b54a9aee1f3a4dd14e4e851dd69a1b6f75484a7b`.
+- No parser/import/test/startup/runtime/GUI checks were run; user-side startup rerun is required.
