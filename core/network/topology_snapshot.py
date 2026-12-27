@@ -315,6 +315,19 @@ class CTFeederStep:
             identities = tuple(_topology_endpoint_identity(item) for item in component)
             if identities != tuple(sorted(set(identities))):
                 raise ValueError(f"{name} must use unique deterministic endpoint ordering.")
+            expected_role = self.entry_terminal_role if name == "entry_component" else self.exit_terminal_role
+            anchors = tuple(
+                item for item in component
+                if item.is_terminal
+                and item.terminal_reference.equipment_type.value == "ct"
+                and item.terminal_reference.object_id == self.equipment_id
+                and item.terminal_reference.terminal_role == expected_role
+            )
+            if len(anchors) != 1:
+                raise ValueError(
+                    f"{name} must contain exactly the canonical CT terminal "
+                    f"{self.equipment_id!r}:{expected_role}."
+                )
             object.__setattr__(self, name, component)
         if self.entry_component == self.exit_component:
             raise ValueError("A CT feeder step cannot collapse both primary terminals onto one component.")
