@@ -24955,3 +24955,11 @@ Date: 2026-12-26
 - The `finally` blocks now unconditionally restore the prior Application runtime references and handler-binding snapshots, even if ownership compensation raises unexpectedly.
 - Source commit: `817863c702eee03d94e33c9dcfdd1004ea9921bd`.
 - No parser/import/test/startup/runtime/GUI checks were run; the user's next `py main.py` result is required for acceptance.
+
+
+## 2026-12-27 — Control action-binding update command restoration
+- Restored the missing `UPDATE_CONTROL_ACTION_BINDING` command type and immutable `UpdateControlActionBinding` command, including binding identity, source component-incarnation UUID, and non-empty mutable-field change payload validation.
+- Reconnected the Application command handler and restored the ControlService transactional update operation. The service validates allowed fields, value types, stable binding identity, current source-component incarnation, interlock existence/ownership, and configuration validity; failed validation restores the previous action-binding tuple, while successful updates register undo.
+- This corrects the user-reported import failure in `ui/control/control_inspector.py` and preserves the Inspector's existing edit workflow. Restored behavior was reconciled against the canonical implementation already present in repository history.
+- Source commits: `cd4eee0e4f4021d80f3f325f3b1c471135b4e783`, `ca23b30091daa14c18fa4a237c6194b13d0552c8`, `b54a9aee1f3a4dd14e4e851dd69a1b6f75484a7b`.
+- No parser/import/test/startup/runtime/GUI checks were run. Fetch-back inspection and user-side `py main.py` rerun remain required.
