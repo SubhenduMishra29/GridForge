@@ -607,6 +607,16 @@ class PropertiesPanelWidget(QWidget):
         self._scroll_area.setWidget(self._single_target_container)
         root.addWidget(self._scroll_area, 1)
         self._form_layout = QFormLayout()
+        self._form_layout.setFormAlignment(Qt.AlignTop)
+        self._form_layout.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self._form_layout.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
+        self._form_layout.setRowWrapPolicy(
+            QFormLayout.RowWrapPolicy.WrapLongRows
+        )
+        self._form_layout.setHorizontalSpacing(tokens.space_md_px)
+        self._form_layout.setVerticalSpacing(tokens.space_sm_px)
         single_layout.addLayout(self._form_layout)
         single_layout.addWidget(self._transformer_configuration_editor)
         single_layout.addWidget(self._ct_secondary_channel_editor)
