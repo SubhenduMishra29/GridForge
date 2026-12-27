@@ -175,7 +175,7 @@ class MessagesPanelWidget(QWidget):
         root.addWidget(self._navigation_feedback)
         root.addWidget(self._count)
         self._count.setAccessibleDescription(
-            "Number of visible messages after applying the current search, severity, stream and source filters."
+            "Shows the number of matching messages and the visible critical, error and warning totals after all active filters."
         )
         for previous, current in zip(
             (self._search, self._severity_filter, self._stream_filter, self._source_filter),
@@ -624,6 +624,11 @@ class MessagesPanelWidget(QWidget):
         stream = self._stream_filter.currentData()
         source = self._source_filter.currentData()
         visible = 0
+        severity_counts = {
+            "CRITICAL": 0,
+            "ERROR": 0,
+            "WARNING": 0,
+        }
         total = self._list.count()
         for index in range(total):
             item = self._list.item(index)
@@ -642,7 +647,15 @@ class MessagesPanelWidget(QWidget):
             item.setHidden(not matches)
             if matches:
                 visible += 1
-        self._count.setText(f"Showing {visible} of {total} messages")
+                item_severity = item.data(self._ROLE_SEVERITY)
+                if item_severity in severity_counts:
+                    severity_counts[item_severity] += 1
+        self._count.setText(
+            f"Showing {visible} of {total}  |  "
+            f"Critical {severity_counts['CRITICAL']}  ·  "
+            f"Errors {severity_counts['ERROR']}  ·  "
+            f"Warnings {severity_counts['WARNING']}"
+        )
 
     def _render(self) -> None:
         self._list.clear()
