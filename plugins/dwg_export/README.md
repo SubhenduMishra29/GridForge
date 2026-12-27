@@ -293,3 +293,36 @@ plan; it does not mutate Application/Core state. The existing DWG-to-DXF
 round-trip comparison includes all paper-space layout entities, including
 viewport definitions. This remains an ODA same-tool round-trip check, not
 independent AutoCAD/BricsCAD interoperability approval.
+
+
+## Explicit application-host activation contract
+
+DWG export can be enabled through an explicit, trusted composition API; normal
+application startup remains fail-closed when no configuration is provided.
+The public entry points are `build_application(...)` and `main(...)` in
+`main.py`, which accept both:
+
+- `dwg_export_configuration`: a `DWGExportConfiguration` containing the
+  exact ODA executable path and a `SymbolRegistry` with review-evidenced
+  definitions; and
+- `dwg_plan_builder_factory(application)`: a host-owned callback returning
+  `plan_builder(drawing_type, symbol_profile)`.
+
+The factory is called only after the canonical Application exists. It must
+bind revision-consistent SLD/Control snapshot providers, explicitly reviewed
+coordinate transforms, and approved entity builders. The composition root
+does not guess executable paths, symbol mappings, coordinate scales/origins,
+or projection semantics.
+
+Internally, `compose_dwg_export_workflow()` activates `DWGExportPlugin`
+through the existing `EngineeringPluginHost`, then creates
+`DWGExportWorkflow` using the plugin-owned `DWGExportService.export`.
+If plan-builder creation fails, activation is compensated through that same
+host. Application recovery carries the same approved configuration/factory
+into the replacement shell.
+
+This is an opt-in host integration point, not proof that production CAD inputs
+are approved. Without both arguments the New DWG Export action remains
+disabled. No default ODA path, example registry, guessed coordinate transform,
+or synthetic engineering projection is installed. Runtime, ODA, GUI, recovery,
+persistence and CAD interoperability acceptance remain outstanding.
