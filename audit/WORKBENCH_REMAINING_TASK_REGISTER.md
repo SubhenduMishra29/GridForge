@@ -1,3 +1,12 @@
+## 2026-12-27 — PR #1528 first-use SLD workspace reconciliation
+
+- [x] Confirmed current #2022 first-use SLD defaults expose Explorer, Inspector/sidebar and Diagnostics while keeping Tool Settings contextual.
+- [x] Retained newer current-branch region sizing and splitter persistence/restore behaviour rather than replacing it with the older candidate values.
+- [x] Retained current SLD/Control/Protection/Study editor implementations and current canvas/preview/connection-preflight source; candidate connection_preflight was older and lacked the current explicit import and existing safeguards.
+- [ ] Preserve PR #1528 first-use and workspace-diagnostics regression cases in the later authorized test tranche; identify any unique remaining behavior through the 57-image SH-11 matrix.
+- **Disposition:** PR #1528 closed as superseded by current #2022 source; no wholesale merge.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
 ## 2026-12-27 — PR #1398 paired Line/Cable endpoint replacement reconciliation
 
 - [x] Retained current #2022 Core BranchConductorSystem and BranchConductorConfigurationEditor rather than overwriting newer versions from the stale PR.
