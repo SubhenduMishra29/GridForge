@@ -2596,3 +2596,10 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 
 
 | SH-11 / SLD | Equipment placement alignment | PARTIAL | SnapSystem now aligns grid/free placement to visible Bus/equipment symbol centrelines and edges; object/terminal snaps remain authoritative. | Add viewport-independent tolerance and alignment guide feedback; implement feeder spacing/collision-aware layout; compare against the 57 references and obtain GUI acceptance. | Source fetch-back only; no runtime or GUI verification. |
+
+
+### 2026-12-27 — Startup blocker: malformed conductor annotation
+- User-reported `py main.py` traceback identified a parse-time `SyntaxError` in `core/model/conductor.py` at `PhysicalConductor.distributed_thermal_profile`.
+- Corrected the annotation to `DistributedConductorThermalProfile | None`; the module already enables postponed annotations, and `__post_init__` retains its local import and runtime type validation.
+- Exact branch fetch-back confirms the corrected line and no remaining backslash-escaped quote sequences in this file.
+- Status: source correction committed; user-side startup rerun is required to expose/confirm any subsequent blocker. Assistant did not run imports, compilation, tests, CI/workflows, startup or runtime.
