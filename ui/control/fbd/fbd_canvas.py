@@ -10,7 +10,7 @@ from ui.core.qt import (
     QGraphicsEllipseItem, QGraphicsItem, QGraphicsLineItem, QGraphicsRectItem,
     QGraphicsTextItem, QRectF,
 )
-from ui.styling.presentation_style import VisualState, visual_brush, visual_font, visual_pen
+from ui.styling.presentation_style import VisualState, token_color, visual_brush, visual_font, visual_pen
 
 
 class _FBDNodeBody(QGraphicsRectItem):
@@ -125,17 +125,18 @@ class FBDCanvas(GridScene):
             )
             header = QGraphicsRectItem(0.0, 0.0, self.NODE_WIDTH, 34.0, body)
             header.setPen(visual_pen("control", VisualState.NORMAL, width=0.8))
-            header.setBrush(visual_brush("control", VisualState.SELECTED))
+            header.setBrush(token_color("panel_surface"))
             header.setZValue(2.0)
             heading = QGraphicsTextItem(node.instance_name, body)
             heading.setFont(visual_font("section"))
+            heading.setDefaultTextColor(token_color("text_primary"))
             heading.setPos(9.0, 3.0)
             heading.setZValue(3.0)
             block_type = QGraphicsTextItem(
                 f"{node.function_block_type}{version_marker}", body
             )
             block_type.setFont(visual_font("annotation"))
-            block_type.setDefaultTextColor(visual_pen("control", VisualState.DISCONNECTED).color())
+            block_type.setDefaultTextColor(token_color("text_secondary"))
             block_type.setPos(9.0, 18.0)
             block_type.setZValue(3.0)
 
