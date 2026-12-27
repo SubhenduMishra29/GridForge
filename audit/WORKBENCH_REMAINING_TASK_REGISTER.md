@@ -2570,3 +2570,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve canonical endpoint/port identity, connection read model, topology and Application ownership.
 - [ ] Review unrelated-net crossings, fan-in/fan-out, feedback routes, short block spacing and dense diagrams against SH-11 GUI references.
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
+
+## 2026-12-27 — SH-11 Control/FBD routing architecture correction
+
+- [x] Replace fixed midpoint-only FBD routes with the existing rectilinear ConnectionRouter.
+- [x] Avoid non-endpoint function-block bounds during route search.
+- [x] Include previously rendered signal nets as route constraints with explicit port endpoint identities.
+- [x] Keep a route visibly represented and expose a blocked-route tooltip when no collision-free path exists.
+- [ ] Engineer-grade fan-out/fan-in presentation, junction/bus conventions, automatic block placement and dense-diagram acceptance.
+- [ ] Compare SLD and Control drawing journeys against all 57 SH-11 reference entries; current source review is not a substitute for inspecting the image pack and GUI.
+- **Verification:** source fetch-back only; no runtime or GUI acceptance claimed.
