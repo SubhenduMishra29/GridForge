@@ -24963,3 +24963,10 @@ Date: 2026-12-26
 - This corrects the user-reported import failure in `ui/control/control_inspector.py` and preserves the Inspector's existing edit workflow. Restored behavior was reconciled against the canonical implementation already present in repository history.
 - Source commits: `cd4eee0e4f4021d80f3f325f3b1c471135b4e783`, `ca23b30091daa14c18fa4a237c6194b13d0552c8`, `b54a9aee1f3a4dd14e4e851dd69a1b6f75484a7b`.
 - No parser/import/test/startup/runtime/GUI checks were run. Fetch-back inspection and user-side `py main.py` rerun remain required.
+
+
+## 2026-12-27 — Protection engineering panel accessibility string correction
+- Corrected five malformed `_accessible(...)` calls in `ui/protection/protection_engineering_panels.py` by separating each accessible name from its descriptive text. The affected controls are the ANSI function catalogue, TCC plot, TCC sample table, coordination grading table and coordination operating-point plot.
+- Reconciled the intended two-string call shape against the canonical implementation in repository history. This fixes the user-reported unterminated string literal at line 62 and the same malformed pattern in four additional calls in the same file.
+- Source commit: `afdd4e2bc2c9087004f067553dc9fc2b81e21fa0`.
+- No parser/import/test/startup/runtime/GUI checks were run; fetch-back inspection and user-side startup rerun remain required.
