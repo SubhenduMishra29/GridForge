@@ -2421,13 +2421,14 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Extend the later authorized regression tranche to compose these existing source contracts: assign explicit root, insert CT at first/middle/last feeder positions, resolve/review physical CT order after each mutation, and verify rollback/undo/redo/save/reopen plus rendered route continuity.
 - Verification: source inspection only. Tests were not edited or executed under the current restriction; no imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
 
-## 2026-12-27 — SH-11 Control and Protection panel realization correction
+## 2026-12-27 — SH-11 Control/Protection/Study composition-path recheck
 
-- [x] Reconcile the active composition path against full-resolution Control and Protection references from the 57-image pack.
-- [x] Correct Control composition: the canonical Control Explorer, ControlInspector and ControlStatusBar are now mounted in the visible ControlEditor regions through ControlSurfaceHost and main.py.
-- [x] Remove the empty Control Diagnostics placeholder when no Control diagnostics widget is supplied; stale saved visibility preferences cannot reveal that placeholder.
-- [x] Correct Protection composition: the existing Protection Explorer tabs, Inspector tabs, diagnostics and status widgets are now mounted in the visible ProtectionEditor regions through ControlSurfaceHost and main.py.
-- [x] Preserve canonical widget owners and existing Application/selection/navigation paths; no duplicate panel instances or new state authorities introduced.
+- [x] Trace the full composition-root order for Control, Protection and Study before the window is shown.
+- [x] Confirm Control's existing Explorer injection, Inspector injection, Status injection and required-region validation in main.py.
+- [x] Confirm Protection's existing Explorer, Inspector, diagnostics and Status injection plus required-region validation in main.py.
+- [x] Confirm Study Cases Explorer and StudyInspectorWidget injection plus required-region validation in main.py.
+- [x] Remove redundant constructor-level injection introduced during the first visual pass; preserve set_region_widgets() as the single canonical region injection path.
+- [x] Correct the real Control rendering defect: keep the Diagnostics region hidden when no Control diagnostics widget exists, even when generic editor defaults or stale saved visibility preferences request visibility.
 - [ ] Compare each mapped Control and Protection reference against actual rendered GridForge windows; validate proportions, toolbar hierarchy, table/chart readability, density and interactions.
 - [ ] Complete individual-image comparisons for SLD, Studies/Transient/Reports, Project/Library/Administration and Electrical CAD/Panel Design.
 - [ ] Complete authorized GUI acceptance for the full 54-unique-image set. No GUI/runtime acceptance is claimed.
