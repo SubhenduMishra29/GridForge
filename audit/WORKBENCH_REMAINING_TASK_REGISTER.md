@@ -2420,3 +2420,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Combined SLD-13 gap: the existing three-CT lifecycle journey does not exercise root-anchored CTFeederSequence resolution after each first/middle/last insertion, nor prove route-position × endpoint-orientation × CT-polarity combinations in one integrated journey. Do not equate insertion ancestry with physical feeder order.
 - [ ] Extend the later authorized regression tranche to compose these existing source contracts: assign explicit root, insert CT at first/middle/last feeder positions, resolve/review physical CT order after each mutation, and verify rollback/undo/redo/save/reopen plus rendered route continuity.
 - Verification: source inspection only. Tests were not edited or executed under the current restriction; no imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-27 — SH-11 Control and Protection panel realization correction
+
+- [x] Reconcile the active composition path against full-resolution Control and Protection references from the 57-image pack.
+- [x] Correct Control composition: the canonical Control Explorer, ControlInspector and ControlStatusBar are now mounted in the visible ControlEditor regions through ControlSurfaceHost and main.py.
+- [x] Remove the empty Control Diagnostics placeholder when no Control diagnostics widget is supplied; stale saved visibility preferences cannot reveal that placeholder.
+- [x] Correct Protection composition: the existing Protection Explorer tabs, Inspector tabs, diagnostics and status widgets are now mounted in the visible ProtectionEditor regions through ControlSurfaceHost and main.py.
+- [x] Preserve canonical widget owners and existing Application/selection/navigation paths; no duplicate panel instances or new state authorities introduced.
+- [ ] Compare each mapped Control and Protection reference against actual rendered GridForge windows; validate proportions, toolbar hierarchy, table/chart readability, density and interactions.
+- [ ] Complete individual-image comparisons for SLD, Studies/Transient/Reports, Project/Library/Administration and Electrical CAD/Panel Design.
+- [ ] Complete authorized GUI acceptance for the full 54-unique-image set. No GUI/runtime acceptance is claimed.
+- **Verification:** exact GitHub source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
