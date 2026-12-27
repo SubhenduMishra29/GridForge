@@ -2580,3 +2580,14 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Engineer-grade fan-out/fan-in presentation, junction/bus conventions, automatic block placement and dense-diagram acceptance.
 - [ ] Compare SLD and Control drawing journeys against all 57 SH-11 reference entries; current source review is not a substitute for inspecting the image pack and GUI.
 - **Verification:** source fetch-back only; no runtime or GUI acceptance claimed.
+
+## 2026-12-27 — SH-11 SLD drawing workflow tranche
+
+- [x] Reduce minor-grid visual interference by rendering subordinate grid points while preserving major grid lines and unchanged snapping geometry.
+- [x] Make automatic committed SLD route ordering deterministic by connection identity.
+- [x] Preserve canonical endpoint identities in existing-route constraints so legitimate shared terminal endpoints can be distinguished from unrelated crossings.
+- [x] Match committed route clearance to viewport-scaled Simple Wire authoring clearance.
+- [ ] Engineer-grade equipment alignment guides and feeder layout assistance.
+- [ ] Verify Bus–Breaker–Bus construction, CT/PT/CVT insertion at first/middle/last feeder positions, endpoint reconnection, bus attachment and multi-branch junction presentation.
+- [ ] Review route labels, crowded corridors, route edit behavior and visual density against the actual SH-11 reference pack in the GUI.
+- **Verification:** source fetch-back only; GUI acceptance remains pending.
