@@ -272,3 +272,49 @@ def test_libraries_workspace_button_opens_project_scoped_drawing_manager(qapp, m
         application.project_lifecycle.activation_generation,
     )
     surface.close()
+
+
+def test_drawing_manager_open_source_invalidates_when_scope_changes_after_selection(qapp):
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    project_id = application.project_lifecycle.context.project_id
+    assert application.drawing_register_service.add_entry(_drawing_entry(project_id)).success
+    navigation_calls = []
+    dialog = DrawingManagerDialog(
+        application,
+        source_document_navigation_handler=lambda *args: navigation_calls.append(args),
+    )
+    dialog._table.selectRow(0)
+    assert dialog._open_source_button.isEnabled()
+
+    generation = application.project_lifecycle.activation_generation
+    dialog._project_scope = (project_id, generation - 1)
+    dialog.open_selected_source()
+
+    assert navigation_calls == []
+    assert dialog._table.rowCount() == 0
+    assert dialog._open_source_button.isEnabled() is False
+    assert dialog._remove_button.isEnabled() is False
+    assert len(application.read_drawing_register().entries) == 1
+    dialog.close()
+
+
+def test_drawing_manager_remove_invalidates_when_scope_changes_before_confirmation(qapp):
+    from ui.editors.library.drawing_manager_dialog import DrawingManagerDialog
+
+    application = create_application(Network())
+    project_id = application.project_lifecycle.context.project_id
+    assert application.drawing_register_service.add_entry(_drawing_entry(project_id)).success
+    dialog = DrawingManagerDialog(application)
+    dialog._table.selectRow(0)
+    assert dialog._remove_button.isEnabled()
+
+    generation = application.project_lifecycle.activation_generation
+    dialog._project_scope = (project_id, generation - 1)
+    dialog.remove_selected()
+
+    assert dialog._table.rowCount() == 0
+    assert dialog._remove_button.isEnabled() is False
+    assert len(application.read_drawing_register().entries) == 1
+    dialog.close()
