@@ -2350,3 +2350,22 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Verify the live CT preview and committed symbol/lead orientation, including stacked CT polarity permutations, after runtime/GUI checks are authorized.
 - [ ] Continue in the requested order: SLD-14 explicit intermediate series-node/conductor identity and terminal incidence; SLD-15 deterministic multi-CT feeder lineage and insertion ordering; SLD-13 complete CT first/middle/last journeys.
 - **Verification:** production source updated and fetched back exactly. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## 2026-12-27 — SLD-14 Core series-node contract reconciliation
+- [x] Reconcile the earlier open-item wording against the current Core source. `build_phase_domain_conductor_network()` already materializes each in-service CT primary as two explicit `EQUIPMENT_TERMINAL` nodes (P1/P2), one deterministic `INTERMEDIATE_CONDUCTOR` node, one stable conductor identity, and two separately identified `CONTINUITY` incidences (P1→series node and series node→P2).
+- [x] Confirm the graph validator requires exactly two active continuity incidences at each intermediate conductor node and rejects invalid incidence kinds/role mismatches; this node is not an unrestricted junction.
+- [x] Confirm three-CT ordered-incidence source coverage exists in `tests/core/network/test_phase_domain_ct_primary_projection.py`.
+- [ ] Keep the distinction explicit: `InstrumentPrimaryPath` is a topology attachment-component summary and intentionally does not claim an ordered conductor route. SLD-14's local CT series-node identity/incidence contract exists in the phase-domain graph; whole-feeder ordering belongs to SLD-15 and must not be inferred from the unordered attachment components.
+- [ ] Add/execute regressions for identity stability across topology rebuild, project save/reopen and repeated insertion; current tests are source only and not executed.
+- **Disposition:** no duplicate Core node model or redundant fields were added. The required local intermediate-node/conductor identity and terminal incidences already exist. SLD-14 remains source-present / acceptance-deferred, not globally closed.
+- **Verification:** source inspection and exact fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — SLD-15 deterministic feeder lineage boundary
+- [x] Confirm `SLDService._resolve_insertion_lineage()` validates unique ordered connection ancestry, root identity, depth and immediate-parent agreement.
+- [x] Confirm the insertion projection propagates root/lineage/depth/parent metadata to the inserted SLD equipment node and both replacement wire companions.
+- [x] Confirm source acceptance covers a three-CT chain, expected Core/SLD replacement-wire identities, three undo/redo steps and save/reopen preservation.
+- [ ] **Remaining SLD-15 gap:** this is deterministic *insertion ancestry*, not yet an authoritative physical feeder order. Connection-ID ancestry alone cannot prove which CT is electrically upstream/downstream when insertions occur on opposite branches, when the selected wire is reversed, or when multiple feeder paths share a root. Do not label chronological insertion order as electrical order.
+- [ ] Define a Core/topology-derived ordered feeder path with explicit direction, terminal incidence and branch/cycle rejection; map each CT P1/P2 onto that path and persist only stable provenance references, not a UI-generated sequence.
+- [ ] Verify lineage and physical ordering remain consistent through 3+ CT insertion, opposite-side insertion, endpoint reversal, rollback, undo/redo and save/reopen. Tests remain unexecuted.
+- **Verification:** source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
