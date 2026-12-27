@@ -246,6 +246,57 @@ class ElectricalInsertionService:
             return required_roles[0], opposite_role[required_roles[0]]
         return opposite_role[required_roles[1]], required_roles[1]
 
+    @classmethod
+    def resolve_preview(
+        cls,
+        network: Any,
+        connection_id: str,
+        equipment_type: str,
+        terminal_mapping: tuple[str, str] | None = None,
+    ) -> tuple[str, str]:
+        """Resolve the exact primary-terminal mapping used by preview and commit.
+
+        This is a read-only Application decision. It derives endpoint identity
+        from the authoritative Core Simple Wire and applies the same CT
+        polarity constraints used by the insertion transaction.
+        """
+        normalized_type = str(equipment_type).strip().lower()
+        contract = INSERTION_CONTRACTS.get(normalized_type)
+        if contract is None:
+            raise ValidationError(
+                code="EQUIPMENT_NOT_INSERTION_CAPABLE",
+                message=f"Equipment type {normalized_type!r} is not insertion-capable.",
+                details={"equipment_type": normalized_type},
+            )
+        connection = network.get_simple_wire_connection(str(connection_id).strip())
+        terminal_targets: list[EndpointReference] = []
+        for topology_endpoint in (connection.endpoint_a, connection.endpoint_b):
+            if isinstance(topology_endpoint, TopologyEndpointReference):
+                if topology_endpoint.is_junction:
+                    raise ValidationError(
+                        code="INSERTION_UNSUPPORTED_TOPOLOGY_ENDPOINT",
+                        message="Equipment insertion cannot attach a primary terminal directly to a topology junction.",
+                        details={"connection_id": connection_id, "junction_id": topology_endpoint.junction_id},
+                    )
+                target_reference = topology_endpoint.identity
+            else:
+                target_reference = topology_endpoint
+            if not isinstance(target_reference, EndpointReference):
+                raise ValidationError(
+                    code="INSERTION_INVALID_TOPOLOGY_ENDPOINT",
+                    message="The selected Simple Wire endpoint has no canonical electrical endpoint identity.",
+                    details={"connection_id": connection_id},
+                )
+            terminal_targets.append(target_reference)
+        series_ct_targets = cls._resolve_series_ct_targets(
+            network, terminal_targets, inserting_equipment_type=normalized_type
+        )
+        return cls._resolve_ct_insertion_terminal_mapping(
+            tuple(terminal_mapping or contract.terminal_mapping),
+            terminal_targets,
+            series_ct_targets,
+        )
+
     def execute(
         self,
         command: Command,
@@ -624,42 +675,18 @@ class ElectricalInsertionService:
             terminal_role=output_role,
         )
 
-        # Simple Wire stores TopologyEndpointReference values. CONNECT_TERMINAL
-        # deliberately accepts only canonical EndpointReference values, so
-        # unwrap Bus/Terminal topology identities at this Application boundary.
-        # Junctions have no equipment-terminal identity and cannot be silently
-        # converted into one.
-        terminal_targets: list[EndpointReference] = []
-        for topology_endpoint in (endpoint_a, endpoint_b):
-            if isinstance(topology_endpoint, TopologyEndpointReference):
-                if topology_endpoint.is_junction:
-                    raise ValidationError(
-                        code="INSERTION_UNSUPPORTED_TOPOLOGY_ENDPOINT",
-                        message=(
-                            "Equipment insertion cannot attach a primary terminal "
-                            "directly to a topology junction."
-                        ),
-                        details={
-                            "connection_id": connection_id,
-                            "junction_id": topology_endpoint.junction_id,
-                        },
-                    )
-                target_reference = topology_endpoint.identity
-            else:
-                target_reference = topology_endpoint
-            if not isinstance(target_reference, EndpointReference):
-                raise ValidationError(
-                    code="INSERTION_INVALID_TOPOLOGY_ENDPOINT",
-                    message="The selected Simple Wire endpoint has no canonical electrical endpoint identity.",
-                    details={"connection_id": connection_id},
-                )
-            terminal_targets.append(target_reference)
-
+        # Preview and commit call the same Application-owned resolver. Re-read
+        # the canonical endpoints here so stale UI targets cannot authorize a
+        # topology mutation with a mapping resolved against an older graph.
+        terminal_mapping = self.resolve_preview(
+            network, connection_id, equipment_type, terminal_mapping
+        )
+        terminal_targets = [
+            endpoint.identity if isinstance(endpoint, TopologyEndpointReference) else endpoint
+            for endpoint in (endpoint_a, endpoint_b)
+        ]
         series_ct_targets = self._resolve_series_ct_targets(
             network, terminal_targets, inserting_equipment_type=equipment_type
-        )
-        terminal_mapping = self._resolve_ct_insertion_terminal_mapping(
-            terminal_mapping, terminal_targets, series_ct_targets
         )
         input_role, output_role = terminal_mapping
         input_ref = EndpointReference.terminal(
