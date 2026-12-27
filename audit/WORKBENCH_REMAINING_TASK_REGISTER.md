@@ -2617,6 +2617,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - The reported parser error at line 150 was caused by a missing outer `tuple[` in the return type.
 - Awaiting user startup rerun; no compilation/import/runtime verification performed.
 
+
+### Startup syntax correction — bootstrap runtime rollback (2026-12-27)
+- Fixed both invalid orphaned `finally:` clauses in `core/application/bootstrap.py` by pairing rollback compensation with explicit `try/finally` blocks.
+- The finalization restores the previous command manager, read/validation/protection services, control runtime references, and extension/bootstrap/SLD handler bindings regardless of rollback compensation outcome.
+- Source commit: `817863c702eee03d94e33c9dcfdd1004ea9921bd`.
+- Syntax/startup acceptance remains pending; no parser, import, test, runtime, or GUI checks were executed.
 ## 2026-12-27 — CAD-03E/G Drawing Manager GUI and governed export action
 
 - [x] Reconcile the Drawing Register workspace contribution onto the latest canonical continuation base without wholesale-merging the stale PR #2078 branch.
