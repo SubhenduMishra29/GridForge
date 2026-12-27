@@ -2536,3 +2536,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve filter semantics, data models, callbacks and keyboard tab order.
 - [ ] Verify narrow/wide panel breakpoints, selector text visibility and rendered proportions against SH-11 references in the GUI.
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
+
+## 2026-12-27 — SH-11 Messages diagnostic scan hierarchy
+
+- [x] Display severity, source and affected-object identity as a structured row header.
+- [x] Retain original message text as the row body and accessible text.
+- [x] Map severity foreground to canonical presentation-state color tokens.
+- [x] Preserve filter metadata, navigation provenance and shared router authority.
+- [ ] Verify color contrast, line wrapping, selection and dense-list readability against SH-11 reference images in the GUI.
+- **Verification:** source fetch-back only; GUI acceptance remains pending.
