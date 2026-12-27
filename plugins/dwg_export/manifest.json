@@ -4,13 +4,14 @@
   "name": "DWG Export",
   "version": "1.0.0",
   "api_version": "V2.0",
-  "description": "Optional engineering plugin for validated backend-neutral drawing plans and ODA-backed DWG export.",
+  "description": "Optional engineering plugin for validated single- and multi-page drawing plans and ODA-backed DWG export.",
   "author": "GridForge",
   "entry_point": "plugin.DWGExportPlugin",
   "capabilities": [
     "cad_export",
     "dwg_export",
-    "drawing_plan"
+    "drawing_plan",
+    "multi_page_drawing"
   ],
   "runtime": {
     "python": ">=3.12,<3.13",
