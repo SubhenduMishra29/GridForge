@@ -59,7 +59,7 @@
 - [ ] Verify line/cable conductor impedance and study read-model invalidation after endpoint replacement.
 - **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
-## 2026-12-27 — CAD Drawing Manager GUI scope hardening (GF-MASTER-0180)
+## 2026-12-27 — CAD Drawing Manager GUI scope hardening (GF-MASTER-0185)
 
 - [x] Keep Drawing Manager reachable from Libraries → Drawing Register and canonical Tools → General → CAD Export action.
 - [x] Clear cached rows/details and disable mutating/navigation/export actions whenever the dialog can no longer prove its captured project ID and activation generation.
