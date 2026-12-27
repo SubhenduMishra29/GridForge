@@ -729,35 +729,13 @@ def _build_application_impl(
         document_id: str,
     ) -> None:
         """Resolve a recorded source identity and activate it through the canonical workspace transaction."""
-        lifecycle = gridforge_application.project_lifecycle
-        context = lifecycle.context
-        if (
-            lifecycle.state != "ACTIVE"
-            or context is None
-            or context.project_id != project_id
-            or lifecycle.activation_generation != activation_generation
-        ):
-            raise RuntimeError("Drawing source navigation rejected because the project activation changed.")
-        document = project_workspace_lifecycle.documents.require(document_id)
-        if (
-            not isinstance(document, SLDDocument)
-            or document.project_id != project_id
-            or document.document_type != SLDDocument.DOCUMENT_TYPE
-        ):
-            raise ValueError(
-                "The recorded source_document_id does not identify an SLD document in the active project."
-            )
-        # Recheck immediately before the lifecycle transition. activate_document
-        # owns the dirty-draft guard, Application presentation switch and rollback.
-        context = lifecycle.context
-        if (
-            lifecycle.state != "ACTIVE"
-            or context is None
-            or context.project_id != project_id
-            or lifecycle.activation_generation != activation_generation
-        ):
-            raise RuntimeError("Drawing source navigation became stale before document activation.")
-        project_workspace_adapter.activate_document(document_id)
+        # The adapter verifies project identity, activation generation and
+        # the exact SLDDocument identity before invoking the guarded transition.
+        project_workspace_adapter.activate_document_for_project(
+            project_id,
+            activation_generation,
+            document_id,
+        )
 
     workspace_surface_host.set_drawing_source_document_navigation_handler(
         _open_drawing_source_document
