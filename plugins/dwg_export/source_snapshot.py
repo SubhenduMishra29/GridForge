@@ -66,7 +66,7 @@ class ApplicationDrawingSnapshot:
 
 
 class DrawingPlanFactory:
-    """Assemble a DrawingPlan; optional schema-3 sheets are explicit presentation metadata."""
+    """Assemble a DrawingPlan; schema 4 adds explicit sheet orientation and model extents."""
 
     @staticmethod
     def from_snapshot(
