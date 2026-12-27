@@ -30,7 +30,7 @@ PR #1937's broad 300-file branch overlaps newer #2022 source and was not merged 
 
 ## GF-MASTER-0183 — PR #1628 dynamic contract compatibility correction
 
-## GF-MASTER-0185 — CAD Drawing Manager GUI stale-scope hardening — SOURCE CORRECTED, ACCEPTANCE OPEN
+## GF-MASTER-0188 — CAD Drawing Manager GUI stale-scope hardening — SOURCE CORRECTED, ACCEPTANCE OPEN
 
 - The existing Drawing Manager is exposed from the Libraries Drawing Register page and the canonical Tools → General → CAD Export action; it reads the Application Drawing Register projection and does not own project truth.
 - Corrected a stale-view defect: `_populate()` previously retained cached rows if the project activation generation changed while the dialog remained open. Scope/read failure now clears cached entries, visible rows and details, then disables source navigation, record removal and export actions.
