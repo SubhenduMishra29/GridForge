@@ -23,7 +23,7 @@ def _metadata() -> DrawingDocumentMetadata:
         drawing_number="GF-EL-001",
         title="Main Single Line Diagram",
         sheet_size="A1",
-        scale="NTS",
+        scale="1:1",
     )
 
 
