@@ -277,6 +277,7 @@ def create_application(
         source_verifier=measurement_source_verifier,
         solver_result_verifier=measurement_solver_result_verifier,
         producer_epoch_transition_verifier=producer_epoch_transition_verifier,
+        protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
         clock=measurement_clock,
         clock_domain=measurement_clock_domain,
         max_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
@@ -995,6 +996,21 @@ def create_application(
     application._temperature_measurement_channels_provider = temperature_measurement_channels_provider
     application._instrumentation_inventory_validator = validate_instrumentation_inventory
     application._instrumentation_receiver_validator = validate_instrumentation_receivers
+    # CT model mutations use the canonical Application command journal. The
+    # factory is re-applied whenever ProjectLifecycleService replaces the
+    # project-bound CommandManager; it never captures a previous manager.
+    application.register_extension_handler_factory(
+        "ct_transient_models",
+        lambda _candidate_manager: CTTransientModelCommandHandler(
+            ct_transient_model_manager,
+            lambda: active_ct_transient_scope,
+        ).handlers(),
+    )
+    application.ct_transient_model_service = CTTransientModelApplicationService(
+        ct_transient_model_manager,
+        execute=application.execute,
+        scope_provider=lambda: active_ct_transient_scope,
+    )
     measurement_channel_service.bind_execution_lock(application._execution_lock)
     application._measurement_solver_instance_authorizer = (
         application.multi_plugin_solver_orchestrator.authorizes_instance
@@ -1283,21 +1299,6 @@ def create_application(
     ct_transient_model_manager = CTTransientModelManager()
     ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
     active_ct_transient_scope: tuple[str, int] | None = (initial_context.project_id, 1)
-    # CT model mutations use the canonical Application command journal. The
-    # factory is re-applied whenever ProjectLifecycleService replaces the
-    # project-bound CommandManager; it never captures a previous manager.
-    application.register_extension_handler_factory(
-        "ct_transient_models",
-        lambda _candidate_manager: CTTransientModelCommandHandler(
-            ct_transient_model_manager,
-            lambda: active_ct_transient_scope,
-        ).handlers(),
-    )
-    application.ct_transient_model_service = CTTransientModelApplicationService(
-        ct_transient_model_manager,
-        execute=application.execute,
-        scope_provider=lambda: active_ct_transient_scope,
-    )
     application.ct_commissioning_evidence_service = CTCommissioningEvidenceApplicationService(
         ct_commissioning_evidence_manager,
         execute=application.execute,
