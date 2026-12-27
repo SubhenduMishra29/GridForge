@@ -480,18 +480,26 @@ class ElectricalInsertionService:
             else contract.terminal_mapping
         )
         if tuple(terminal_mapping) != contract.terminal_mapping:
-            raise ValidationError(
-                code="UNSUPPORTED_TERMINAL_MAPPING",
-                message=(
-                    f"{equipment_type!r} insertion requires terminal mapping "
-                    f"{contract.terminal_mapping!r}."
-                ),
-                details={
-                    "equipment_type": equipment_type,
-                    "requested_mapping": tuple(terminal_mapping),
-                    "required_mapping": contract.terminal_mapping,
-                },
+            # CT polarity resolution may reverse the canonical P1/P2 ordering.
+            # No other equipment family may supply an alternate mapping.
+            allowed_ct_reversal = (
+                equipment_type == "current_transformer"
+                and set(terminal_mapping) == set(contract.terminal_mapping)
+                and len(terminal_mapping) == 2
             )
+            if not allowed_ct_reversal:
+                raise ValidationError(
+                    code="UNSUPPORTED_TERMINAL_MAPPING",
+                    message=(
+                        f"{equipment_type!r} insertion requires terminal mapping "
+                        f"{contract.terminal_mapping!r}."
+                    ),
+                    details={
+                        "equipment_type": equipment_type,
+                        "requested_mapping": tuple(terminal_mapping),
+                        "required_mapping": contract.terminal_mapping,
+                    },
+                )
 
         parameters = dict(payload.get("creation_parameters") or {})
         forbidden = {
