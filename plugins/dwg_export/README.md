@@ -293,3 +293,20 @@ plan; it does not mutate Application/Core state. The existing DWG-to-DXF
 round-trip comparison includes all paper-space layout entities, including
 viewport definitions. This remains an ODA same-tool round-trip check, not
 independent AutoCAD/BricsCAD interoperability approval.
+
+
+## Multi-page declared-scale enforcement
+
+For schema-v3 multi-page plans, numeric sheet scales use the
+`numerator:denominator` form (for example `1:100`). Because the ODA backend
+uses millimetres for both model coordinates and paper dimensions, it verifies
+that `view_height = paper_viewport_height × denominator / numerator` before
+creating the paper-space viewport. A mismatch fails the export before ODA
+conversion or publication. `NTS`, `N.T.S.`, `NOT TO SCALE`, and `AS NOTED`
+are explicit non-numeric labels and do not claim a numeric viewport ratio.
+
+This check validates the vertical viewport ratio; it does not yet prove that
+the selected view extents fit the viewport horizontally, that the page
+orientation matches an engineer's intended sheet, or that the displayed
+geometry has been independently accepted in CAD. Those remain open
+engineering acceptance items.
