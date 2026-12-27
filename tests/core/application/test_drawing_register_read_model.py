@@ -74,6 +74,7 @@ def test_drawing_register_history_republishes_semantic_event_for_undo_and_redo()
     assert undone is not None and undone.success is True
     assert redone is not None and redone.success is True
     assert [event.payload["operation"] for event in received] == ["execute", "undo", "redo"]
+    assert [event.payload["entry_count"] for event in received] == [1, 0, 1]
     assert application.read_drawing_register().entries[0].record_id == "export-001:sld"
 
 
