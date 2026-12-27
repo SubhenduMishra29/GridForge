@@ -59,7 +59,7 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
         )
         self._table.setWordWrap(True)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        _accessible(self._table, "ANSI protection function catalogue, "Read-only catalogue of ANSI function codes, implementation status, input contracts and creation policy.")
+        _accessible(self._table, "Protection coordination grading table", "Read-only coordination grades including downstream and upstream operating points, breaker clearing, CTI, tolerance assessment and timing evidence.")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             tokens.space_md_px, tokens.space_md_px,
@@ -135,7 +135,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._chart_view = QChartView(self._chart, self)
         self._chart_view.setMinimumHeight(tokens.protection_tcc_chart_min_height_px)
         self._chart_view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        _accessible(self._chart_view, "Protection time-current characteristic plot, "Read-only logarithmic plot of current in amperes against operating time in seconds for the selected relay elements.")
+        _accessible(self._chart_view, "Protection time-current characteristic plot", "Read-only logarithmic plot of current in amperes against operating time in seconds for the selected relay elements.")
         self._table = QTableWidget(0, 5, self)
         self._table.setHorizontalHeaderLabels(("Function element", "Curve", "Current multiple", "Current (A)", "Operating time (s)"))
         self._table.setWordWrap(True)
@@ -330,7 +330,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         self._plot_view = QChartView(self._plot, self)
         self._plot_view.setMinimumHeight(tokens.protection_coordination_plot_min_height_px)
         self._plot_view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        _accessible(self._plot_view, "Protection coordination operating-point plot, "Read-only logarithmic plot of study-derived downstream and upstream function operating points and supplied timing bounds.")
+        _accessible(self._plot_view, "Protection coordination operating-point plot", "Read-only logarithmic plot of study-derived downstream and upstream function operating points and supplied timing bounds.")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             tokens.space_md_px, tokens.space_md_px,
