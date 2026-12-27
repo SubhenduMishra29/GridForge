@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from dataclasses import replace
+from dataclasses import fields, replace
 
 from core.application.bootstrap import create_application
 from core.application.events import DrawingRegisterChanged
@@ -112,7 +112,7 @@ def test_drawing_register_read_model_requires_deterministic_entry_order():
         return DrawingRegisterEntryReadModel(
             **{
                 name: getattr(entry, name)
-                for name in entry.__dataclass_fields__
+                for name in (field.name for field in fields(entry))
             }
         )
 
