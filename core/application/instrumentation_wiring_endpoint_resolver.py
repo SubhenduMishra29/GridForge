@@ -147,7 +147,7 @@ def _active_carrier_segments(
     carrier_kind: CarrierKind,
     carrier: Any,
     path: tuple[tuple, ...],
-) -> tuple[tuple[tuple, tuple, tuple[str, ...]], ...], tuple[str, ...], bool:
+) -> tuple[tuple[tuple[tuple, tuple, tuple[str, ...]], ...], tuple[str, ...], bool]:
     """Resolve route segments against authoritative hop lifecycle records.
 
     A carrier with no hop records is a legacy route and remains readable.
