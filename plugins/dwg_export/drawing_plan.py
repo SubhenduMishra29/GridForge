@@ -291,8 +291,14 @@ class DrawingPlan:
         if self.schema_version in {3, 4} and (self.document_metadata is None or not sheets):
             raise ValueError(f"drawing plan schema_version {self.schema_version} requires document metadata and at least one sheet")
         if self.schema_version < 3 and sheets:
-            raise ValueError("multi-page sheets require drawing plan schema_version 3")
+            raise ValueError("multi-page sheets require drawing plan schema_version 3 or later")
         if sheets:
+            has_extents = tuple(item.model_extents is not None for item in sheets)
+            has_non_landscape = any(item.orientation != "landscape" for item in sheets)
+            if self.schema_version == 3 and (any(has_extents) or has_non_landscape):
+                raise ValueError("explicit model_extents and non-default orientation require schema_version 4")
+            if self.schema_version == 4 and not all(has_extents):
+                raise ValueError("schema_version 4 requires model_extents on every sheet")
             sheet_ids = [item.sheet_id.casefold() for item in sheets]
             sheet_numbers = [item.sheet_number.casefold() for item in sheets]
             sequences = [item.sequence for item in sheets]
