@@ -116,7 +116,7 @@ class DWGExportWorkflow:
                 raise ValueError(f"{kind.upper()} plan symbol profile does not match the export request")
             metadata = metadata_by_type[kind] if isinstance(document_metadata, Mapping) else document_metadata
             if metadata is not None:
-                plan = replace(plan, schema_version=2, document_metadata=metadata)
+                plan = replace(plan, schema_version=max(plan.schema_version, 2), document_metadata=metadata)
             plans[kind] = plan
 
         provenance = {(plan.project_id, plan.source_revision) for plan in plans.values()}
