@@ -250,6 +250,8 @@ class ODAFileConverterBackend:
         width, height = _sheet_paper_dimensions(
             sheet.sheet_size, sheet.orientation
         )
+        if sheet.model_extents is not None:
+            sheet.validate_viewport_fit()
         title_layer = "GF-TITLE-BLOCK"
         viewport_layer = "GF-VIEWPORT"
         if title_layer not in document.layers:
