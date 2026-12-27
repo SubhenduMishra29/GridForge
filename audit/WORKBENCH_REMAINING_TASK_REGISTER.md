@@ -2648,3 +2648,17 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Implement new issue/revision actions only through the verified DWG export workflow; do not fabricate artifact evidence in the dialog.
 - [ ] Continue multi-page drawing authoring and CAD-to-Panel Design integration after GUI acceptance.
 - **Disposition:** CAD-03H source implementation complete; runtime/GUI acceptance remains open.
+
+
+## CAD-03I — Multi-page drawing plan and paper-space export
+- [x] Add immutable `DrawingSheet` with stable sheet ID, unique sequence/number, title, paper size/scale and explicit modelspace view center/height.
+- [x] Add DrawingPlan schema v3; require metadata plus at least one sheet; preserve schema 1/2 serialization and single-layout behavior.
+- [x] Canonicalize sheet order and reject duplicate IDs, sheet numbers and sequence values; align DrawingDocumentMetadata summary with primary sheet.
+- [x] Extend DrawingPlanFactory, deterministic serialization, export manifest and plan revision comparison to include sheets.
+- [x] Emit one paper-space layout, title block and explicit viewport per sheet while keeping engineering entities in shared modelspace once.
+- [x] Reuse existing paper-layout round-trip snapshot for viewport/layout comparison; add contract and backend regression source.
+- [ ] Add sheet-list / view-window authoring and validation controls to Drawing Manager; capture explicit viewport values rather than inferring extents.
+- [ ] Execute plan/schema/backend tests and ODA same-tool round-trip after authorized runtime verification.
+- [ ] Validate multi-layout DWG independently in supported CAD viewers; ODA round-trip alone is not interoperability certification.
+- [ ] Continue CAD-to-Panel Design integration as a separate bounded workstream.
+- **Disposition:** Multi-page export contract and backend source implemented; user-facing sheet authoring and runtime/engineering acceptance remain open. Tests were not executed.
