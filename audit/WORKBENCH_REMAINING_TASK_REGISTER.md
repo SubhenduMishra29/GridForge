@@ -2442,3 +2442,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Compare Library screen density, catalogue table/detail proportions, search/filter controls and project equipment interactions against archive ordinals 9, 10 and 21.
 - [ ] Complete the separate user/role administration reference (ordinal 39) and other project/library screen comparisons.
 - **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — SH-11 Reports navigation destination correction
+
+- [x] Preserve one canonical Study editor and one owner for Study Cases and immutable result projections.
+- [x] Correct the Reports alias so selecting the separate Reports shell destination refreshes the Study result view and focuses the existing unified live/archive execution catalog.
+- [x] Reuse ReportsWorkspaceView.focus_execution_catalog() through the existing ControlSurfaceHost.focus_reports_catalog() path; no duplicate Reports editor or result owner created.
+- [ ] Compare Studies, Transient, Execution Archive, Detailed Results, Comparison and Reports pages individually against archive ordinals 7, 20, 22, 23, 27, 29, 31, 45, 48, 51 and 56.
+- [ ] Complete rendered chart, table, plot, event timeline and report-catalog fidelity review and authorized GUI acceptance.
+- **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
