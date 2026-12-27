@@ -2528,3 +2528,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve shared router authority and existing stale-target rejection behavior.
 - [ ] Verify responsive layout, focus order, and success/failure feedback visibility against SH-11 references in the GUI.
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
+
+## 2026-12-27 — SH-11 Messages filter hierarchy
+
+- [x] Separate severity/stream from the source selector into a two-level filter layout.
+- [x] Allocate more width to stream than severity and give source a full-width row.
+- [x] Preserve filter semantics, data models, callbacks and keyboard tab order.
+- [ ] Verify narrow/wide panel breakpoints, selector text visibility and rendered proportions against SH-11 references in the GUI.
+- **Verification:** source fetch-back only; GUI acceptance remains pending.
