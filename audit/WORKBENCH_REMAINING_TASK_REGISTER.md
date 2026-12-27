@@ -2327,3 +2327,18 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Confirm SLD Status is an editor-owned dynamic projection refreshed from canvas snap/grid/terminal/selection state, not an unpopulated placeholder; the SLD workspace region IDs/preferences match the realized editor region map and splitter IDs.
 - [ ] Continue SLD functional-journey and SH-11 reference-to-rendered-screen discrepancy work; source composition review does not establish visual parity or interactive acceptance.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. No SLD composition code edit was justified in this pass.
+
+
+## 2026-12-27 — CAD-03E Drawing Register read projection and Libraries workspace
+- [x] Add immutable detached DrawingRegisterEntryReadModel / DrawingRegisterReadModel with active project identity, activation generation, deterministic entry ordering and artifact-integrity provenance.
+- [x] Add Application.read_drawing_register() under the Application execution lock; reject inactive projects and lifecycle/register identity mismatches.
+- [x] Add semantic DrawingRegisterChanged event and publish it through the existing Application event path for command execute, undo and redo.
+- [x] Add read-only Drawing Register tab to Libraries; expose drawing number/title/discipline/revision/status/type/source/format, plus full title-block, source-document, export, artifact location, size and SHA-256 details.
+- [x] Refresh the view from the canonical Application event bus; retain the existing queued widget-thread refresh and explicit subscription disposal lifecycle.
+- [x] Add regression tests for Application read projection, event execute/undo/redo, cross-project read-model rejection, deterministic ordering, workspace navigation and event-driven refresh. Tests are added but not executed.
+- [ ] Add governed approval/sign-off lifecycle; exported DWG status remains limited to Preliminary / For Review.
+- [ ] Add drawing-register source-document navigation that resolves through canonical workspace/document identity rather than inferring a destination.
+- [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
+- [ ] Obtain authorized Qt runtime, persistence, user-journey and engineering acceptance.
+- Base: 1c5221a687ce511b108d8e1a6843419efcf4de94.
+- Verification: source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
