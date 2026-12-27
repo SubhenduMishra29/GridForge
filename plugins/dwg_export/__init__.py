@@ -1,6 +1,6 @@
 """Optional GridForge engineering plugin for backend-neutral DWG export."""
 from .drawing_plan import (
-    DrawingDocumentMetadata, DrawingEntity, DrawingPlan, SymbolProfile,
+    DrawingDocumentMetadata, DrawingSheet, DrawingEntity, DrawingPlan, SymbolProfile,
     drawing_plan_to_dict, serialize_drawing_plan,
 )
 from .service import DWGExportService, ExportResult
@@ -30,7 +30,7 @@ from .backends import ODAFileConverterBackend
 from .plugin import DWGExportConfiguration, DWGExportPlugin, PLUGIN_DESCRIPTOR
 
 __all__ = [
-    "DrawingEntity", "DrawingPlan", "SymbolProfile", "drawing_plan_to_dict",
+    "DrawingDocumentMetadata", "DrawingSheet", "DrawingEntity", "DrawingPlan", "SymbolProfile", "drawing_plan_to_dict",
     "serialize_drawing_plan", "DWGExportService", "ExportResult", "DWGExportWorkflow",
     "DrawingEntityRevisionChange", "DrawingPlanFieldChange",
     "DrawingPlanRevisionDiff", "compare_drawing_plans",
