@@ -16,7 +16,13 @@ import shutil
 import tempfile
 from typing import Any
 
-from ..drawing_plan import DrawingEntity, DrawingPlan, serialize_drawing_plan
+from ..drawing_plan import (
+    DrawingEntity,
+    DrawingPlan,
+    _sheet_paper_dimensions,
+    _sheet_viewport_dimensions,
+    serialize_drawing_plan,
+)
 from ..control_coordinate_transform import ControlCoordinateTransform
 from ..service import ExportResult
 from ..symbol_registry import SymbolRegistry
@@ -240,14 +246,9 @@ class ODAFileConverterBackend:
     @staticmethod
     def _add_multi_page_sheet_title_block(document: Any, metadata: Any, sheet: Any) -> None:
         """Create one paper-space layout with an explicit modelspace viewport and title block."""
-        sheet_dimensions = {
-            "A0": (1189.0, 841.0),
-            "A1": (841.0, 594.0),
-            "A2": (594.0, 420.0),
-            "A3": (420.0, 297.0),
-            "A4": (297.0, 210.0),
-        }
-        width, height = sheet_dimensions[sheet.sheet_size]
+        width, height = _sheet_paper_dimensions(
+            sheet.sheet_size, sheet.orientation
+        )
         title_layer = "GF-TITLE-BLOCK"
         viewport_layer = "GF-VIEWPORT"
         if title_layer not in document.layers:
@@ -301,12 +302,9 @@ class ODAFileConverterBackend:
             cell_y -= row_height
         layout.page_setup(size=(width, height), margins=(0, 0, 0, 0))
 
-        viewport_bottom = bottom + block_height + 12.0
-        viewport_top = height - 10.0
-        viewport_width = width - 20.0
-        viewport_height = viewport_top - viewport_bottom
-        if viewport_width <= 0 or viewport_height <= 0:
-            raise ValueError(f"Sheet {sheet.sheet_id!r} has no usable paper-space viewport area")
+        viewport_width, viewport_height = _sheet_viewport_dimensions(
+            sheet.sheet_size, sheet.orientation
+        )
         ODAFileConverterBackend._validate_multi_page_sheet_scale(sheet, viewport_height)
         layout.add_viewport(
             center=(width / 2.0, (viewport_bottom + viewport_top) / 2.0),
@@ -565,6 +563,10 @@ class ODAFileConverterBackend:
                     "scale": sheet.scale,
                     "view_center": list(sheet.view_center),
                     "view_height": sheet.view_height,
+                    **({
+                        "orientation": sheet.orientation,
+                        "model_extents": list(sheet.model_extents),
+                    } if plan.schema_version >= 4 else {}),
                 }
                 for sheet in plan.sheets
             ]
