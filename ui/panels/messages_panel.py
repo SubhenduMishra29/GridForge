@@ -478,6 +478,9 @@ class MessagesPanelWidget(QWidget):
             )
             return False
         manager.select_single(selection_identity, domain=selection_domain)
+        self._report_navigation_success(
+            f"SLD target {selection_identity} selected in domain {selection_domain}."
+        )
         return True
 
     @staticmethod
