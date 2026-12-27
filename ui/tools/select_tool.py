@@ -596,8 +596,10 @@ class SelectTool(ToolBase):
         document = self._active_sld_document()
         if document is None:
             raise RuntimeError("CT feeder-root selection requires an active SLD document.")
-        if not callable(getattr(self.controller, "set_ct_feeder_root", None)):
-            raise RuntimeError("The SLD controller does not expose feeder-root persistence.")
+        get_sld_controller = getattr(self.controller, "get_sld_controller", None)
+        sld_controller = get_sld_controller() if callable(get_sld_controller) else None
+        if not callable(getattr(sld_controller, "set_ct_feeder_root", None)):
+            raise RuntimeError("The canonical SLD controller does not expose feeder-root persistence.")
         self._ct_feeder_root_selection_id = feeder_id.strip()
         self._ct_feeder_root_document_id = str(document.document_id)
         self._report_ct_feeder_root_status(
@@ -607,9 +609,11 @@ class SelectTool(ToolBase):
     def clear_ct_feeder_root(self, feeder_id: str) -> None:
         """Clear one explicitly authored feeder root through the SLD command history."""
         self._ensure_active()
-        clear = getattr(self.controller, "set_ct_feeder_root", None)
+        get_sld_controller = getattr(self.controller, "get_sld_controller", None)
+        sld_controller = get_sld_controller() if callable(get_sld_controller) else None
+        clear = getattr(sld_controller, "set_ct_feeder_root", None)
         if not callable(clear):
-            raise RuntimeError("The SLD controller does not expose feeder-root persistence.")
+            raise RuntimeError("The canonical SLD controller does not expose feeder-root persistence.")
         clear(feeder_id, None)
         self._report_ct_feeder_root_status(f"CT feeder {feeder_id}: explicit root cleared.")
 
@@ -652,7 +656,12 @@ class SelectTool(ToolBase):
                 root = TopologyEndpointReference.from_bus(endpoint)
             else:
                 raise ValueError("A CT feeder root must be a committed equipment terminal or Bus attachment.")
-            self.controller.set_ct_feeder_root(feeder_id, root)
+            get_sld_controller = getattr(self.controller, "get_sld_controller", None)
+            sld_controller = get_sld_controller() if callable(get_sld_controller) else None
+            persist = getattr(sld_controller, "set_ct_feeder_root", None)
+            if not callable(persist):
+                raise RuntimeError("The canonical SLD controller is unavailable for feeder-root persistence.")
+            persist(feeder_id, root)
         except (ApplicationError, RuntimeError, TypeError, ValueError, KeyError) as exc:
             self._report_ct_feeder_root_status(
                 f"CT feeder {feeder_id}: root was not changed ({type(exc).__name__}: {exc})."
