@@ -107,6 +107,7 @@ from .revision import ProjectRevision
 from .revision_service import RevisionService
 from .sld_command_handlers import SLDCommandHandlers
 from .services.sld_service import SLDService
+from .services.electrical_insertion_service import ElectricalInsertionService
 from .services.measurement_channel_service import MeasurementChannelService
 from .services.instrumentation_wiring_service import InstrumentationWiringService
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
@@ -8381,6 +8382,22 @@ class Application:
                 *snapshot.required_connection_diagnostics(document_id=active_id),
             )
 
+
+    def resolve_electrical_insertion_preview(
+        self, connection_id: str, equipment_type: str,
+    ) -> tuple[str, str]:
+        """Return the authoritative terminal mapping used by SLD insertion preview.
+
+        The UI receives only detached role values. Core endpoint resolution and
+        CT polarity decisions remain inside the Application boundary.
+        """
+        self._ensure_active()
+        network = getattr(self._read_service, "_network", None)
+        if network is None:
+            raise RuntimeError("Electrical insertion preview requires the active Core Network.")
+        return ElectricalInsertionService.resolve_preview(
+            network, connection_id, equipment_type
+        )
 
     def execute(self, command: Command) -> ApplicationResult:
         self._ensure_active()
