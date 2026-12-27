@@ -88,9 +88,9 @@ def validate_drawing_plan(plan: DrawingPlan) -> None:
     """Validate identity, primitive fields and geometry before backend writes."""
     if not isinstance(plan, DrawingPlan):
         raise TypeError("plan must be a DrawingPlan")
-    if plan.schema_version not in {1, 2}:
+    if plan.schema_version not in {1, 2, 3}:
         raise DrawingPlanValidationError(f"Unsupported drawing plan schema: {plan.schema_version}")
-    if plan.schema_version == 2 and plan.document_metadata is None:
+    if plan.schema_version >= 2 and plan.document_metadata is None:
         raise DrawingPlanValidationError("Drawing plan schema 2 requires document metadata")
     if not plan.coordinate_system.strip() or not plan.units.strip():
         raise DrawingPlanValidationError("Drawing plan must declare coordinate_system and units")
