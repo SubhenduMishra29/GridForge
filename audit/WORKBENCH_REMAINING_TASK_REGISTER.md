@@ -2433,3 +2433,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete individual-image comparisons for SLD, Studies/Transient/Reports, Project/Library/Administration and Electrical CAD/Panel Design.
 - [ ] Complete authorized GUI acceptance for the full 54-unique-image set. No GUI/runtime acceptance is claimed.
 - **Verification:** exact GitHub source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — SH-11 Libraries navigation de-duplication
+
+- [x] Trace LibraryEditor and LibraryWorkspaceView navigation ownership.
+- [x] Confirm both layers exposed the same four visible destinations (Equipment Library, Model Library, Simulation Providers, Project Equipment).
+- [x] Keep LibraryEditor Explorer as the single visible navigation surface and hide the embedded QTabWidget tab bar while preserving its page stack and activate_tab() routing.
+- [ ] Compare Library screen density, catalogue table/detail proportions, search/filter controls and project equipment interactions against archive ordinals 9, 10 and 21.
+- [ ] Complete the separate user/role administration reference (ordinal 39) and other project/library screen comparisons.
+- **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
