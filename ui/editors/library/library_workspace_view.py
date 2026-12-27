@@ -971,6 +971,12 @@ class LibraryWorkspaceView(QWidget):
             raise KeyError(f"Unknown library destination: {tab_id!r}")
         self._tabs.setCurrentIndex(indices[tab_id])
 
+    def set_navigation_bar_visible(self, visible: bool) -> None:
+        """Show or hide the internal tab bar when an external canonical navigator owns page selection."""
+        if not isinstance(visible, bool):
+            raise TypeError("visible must be bool.")
+        self._tabs.tabBar().setVisible(visible)
+
     def set_editor_context(self, context: object | None) -> None:
         """Refresh project-scoped inventory when the workspace context changes."""
         self.refresh()
