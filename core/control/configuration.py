@@ -120,6 +120,61 @@ class DynamicControlAssociation:
     def from_dict(cls, data: Mapping[str, Any]) -> "DynamicControlAssociation":
         return cls(association_id=str(data["association_id"]), machine_id=str(data["machine_id"]), controller_id=str(data["controller_id"]), controller_type=str(data["controller_type"]), plugin_id=str(data["plugin_id"]), plugin_version=data.get("plugin_version"), parameters=dict(data.get("parameters") or {}), input_mappings=dict(data.get("input_mappings") or {}), output_mappings=dict(data.get("output_mappings") or {}), initialization_policy=str(data.get("initialization_policy", "operating_point")), schema_version=int(data.get("schema_version", 1)))
 
+
+@dataclass(frozen=True, slots=True)
+class ControlFeedbackBinding:
+    """Persisted readback channel and expected postcondition for one action binding."""
+
+    control_id: str
+    measurement_channel_id: str
+    signal: str = "value"
+    expected_state: bool | int | float | str = True
+    tolerance: float | None = None
+
+    def __post_init__(self) -> None:
+        import math
+
+        for name in ("control_id", "measurement_channel_id", "signal"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        expected = self.expected_state
+        if expected is None or not isinstance(expected, (bool, int, float, str)):
+            raise TypeError("expected_state must be a Boolean, integer, finite float or string scalar.")
+        if isinstance(expected, float) and not math.isfinite(expected):
+            raise ValueError("expected_state must be finite.")
+        if isinstance(expected, str) and not expected.strip():
+            raise ValueError("expected_state string cannot be empty.")
+        if self.tolerance is not None:
+            if isinstance(self.tolerance, bool) or not isinstance(self.tolerance, (int, float)):
+                raise TypeError("tolerance must be a finite non-negative number or None.")
+            if not math.isfinite(self.tolerance) or self.tolerance < 0:
+                raise ValueError("tolerance must be a finite non-negative number.")
+            if not isinstance(expected, (int, float)) or isinstance(expected, bool):
+                raise ValueError("tolerance is only valid for numeric expected_state values.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "control_id": self.control_id,
+            "measurement_channel_id": self.measurement_channel_id,
+            "signal": self.signal,
+            "expected_state": self.expected_state,
+            "tolerance": self.tolerance,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ControlFeedbackBinding":
+        if not isinstance(data, Mapping):
+            raise TypeError("Control feedback binding data must be a mapping.")
+        return cls(
+            control_id=str(data["control_id"]),
+            measurement_channel_id=str(data["measurement_channel_id"]),
+            signal=str(data.get("signal", "value")),
+            expected_state=data.get("expected_state", True),
+            tolerance=data.get("tolerance"),
+        )
+
+
 def _component_configuration(component: Any) -> dict[str, Any]:
     values: dict[str, Any] = {}
     for name in ("contact_type", "mode", "preset", "condition_count", "pickup", "pickup_unit"):
@@ -174,6 +229,7 @@ class ControlConfiguration:
     dynamic_control_associations: tuple[DynamicControlAssociation, ...] = ()
     schema_version: int = 1
     fbd_document: FBDDocument | None = None
+    feedback_bindings: tuple[ControlFeedbackBinding, ...] = ()
 
     def __post_init__(self) -> None:
         project_id = str(self.project_id).strip()
@@ -187,6 +243,7 @@ class ControlConfiguration:
         self.action_bindings = tuple(self.action_bindings)
         self.interlocks = tuple(self.interlocks)
         self.dynamic_control_associations = tuple(self.dynamic_control_associations)
+        self.feedback_bindings = tuple(self.feedback_bindings)
         self.validate()
         self._fbd_runtime_component_ids: tuple[str, ...] = ()
         self._fbd_runtime_diagnostics: tuple[str, ...] = ()
@@ -535,6 +592,12 @@ class ControlConfiguration:
             raise ValueError("Control interlock IDs must be unique.")
         if len({item.association_id for item in self.dynamic_control_associations}) != len(self.dynamic_control_associations):
             raise ValueError("Dynamic Control association IDs must be unique.")
+        if len({item.control_id for item in self.feedback_bindings}) != len(self.feedback_bindings):
+            raise ValueError("Each Control action may have at most one feedback binding.")
+        action_ids = {item.control_id for item in self.action_bindings}
+        for item in self.feedback_bindings:
+            if item.control_id not in action_ids:
+                raise ValueError(f"Feedback binding {item.control_id!r} references no configured Control action.")
         component_ids = {record.component_id for record in self.program.engine.records()}
         fbd_nodes = {
             self.fbd_runtime_component_id(self.fbd_document.document_id, node.node_id): node
@@ -569,7 +632,7 @@ class ControlConfiguration:
         }
         components = [{"component_id": record.component_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records() if record.component_id in ladder_ids and record.component_id not in fbd_ids]
         rungs = [{"rung_id": rung.rung_id, "order": rung.order, "enabled": rung.enabled, "elements": [{"component_id": e.component_id, "position": e.position} for e in rung.elements]} for rung in self.program.rungs()]
-        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections() if c.source_component in ladder_ids and c.target_component in ladder_ids], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies() if d.source_component in ladder_ids and d.target_component in ladder_ids]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "fbd_document": self.fbd_document.to_dict() if self.fbd_document is not None else None}
+        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections() if c.source_component in ladder_ids and c.target_component in ladder_ids], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies() if d.source_component in ladder_ids and d.target_component in ladder_ids]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings], "fbd_document": self.fbd_document.to_dict() if self.fbd_document is not None else None}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
@@ -596,8 +659,9 @@ class ControlConfiguration:
         bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id")) for item in data.get("action_bindings", ()))
         interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
         associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
+        feedback_bindings = tuple(ControlFeedbackBinding.from_dict(item) for item in data.get("feedback_bindings", ()))
         fbd_data = data.get("fbd_document")
         fbd_document = FBDDocument.from_dict(fbd_data) if fbd_data else None
-        return cls(project_id=project_id, program=program, fbd_document=fbd_document, action_bindings=bindings, interlocks=interlocks, dynamic_control_associations=associations, schema_version=int(data.get("schema_version", 1)))
+        return cls(project_id=project_id, program=program, fbd_document=fbd_document, action_bindings=bindings, interlocks=interlocks, dynamic_control_associations=associations, feedback_bindings=feedback_bindings, schema_version=int(data.get("schema_version", 1)))
 
-__all__ = ["ControlConfiguration", "InterlockConfiguration", "DynamicControlAssociation", "SUPPORTED_CONTROL_COMPONENT_TYPES"]
+__all__ = ["ControlConfiguration", "InterlockConfiguration", "DynamicControlAssociation", "ControlFeedbackBinding", "SUPPORTED_CONTROL_COMPONENT_TYPES"]
