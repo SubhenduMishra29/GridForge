@@ -288,6 +288,7 @@ class DrawingRegisterReadModel:
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
             raise ValueError("DrawingRegisterReadModel.project_id must be non-empty.")
+        object.__setattr__(self, "project_id", self.project_id.strip())
         if (
             isinstance(self.activation_generation, bool)
             or not isinstance(self.activation_generation, int)
