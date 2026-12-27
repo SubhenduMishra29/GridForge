@@ -103,6 +103,10 @@ class MessagesPanelWidget(QWidget):
             "Activate an SLD, Control or Protection diagnostic to navigate to its exact current target."
         )
         self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._list.setWordWrap(True)
+        self._list.setAlternatingRowColors(True)
+        self._list.setUniformItemSizes(False)
+        self._list.setSpacing(resolve_style_tokens().space_xs_px)
         self._list.itemClicked.connect(self._navigate_diagnostic)
         self._list.itemActivated.connect(self._navigate_diagnostic)
 
@@ -530,9 +534,10 @@ class MessagesPanelWidget(QWidget):
             if workspace and project_id and isinstance(generation, int)
             else "Navigation target is not available or does not carry complete project activation provenance."
         )
+        severity = severity_override or self._severity_for_message(message)
         description = (
-            f"Stream: {stream}; severity: {severity_override or self._severity_for_message(message)}; "
-            f"source: {source}; object: {object_id or 'not recorded'}; "
+            f"Severity: {severity}; stream: {stream}; source: {source}; "
+            f"affected object: {object_id or 'not recorded'}; "
             f"diagnostic code: {code or 'not recorded'}. {navigation}"
         )
         item.setData(Qt.ItemDataRole.AccessibleTextRole, message)
