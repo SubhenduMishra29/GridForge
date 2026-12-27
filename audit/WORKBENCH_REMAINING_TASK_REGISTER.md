@@ -2442,3 +2442,16 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Verify security, persistence, replay, audit integrity and engineer acceptance when authorized.
 - **Disposition:** CAD-03G is PARTIAL / BLOCKED, not complete. The mutation guard is implemented; authenticated sign-off is not.
 - **Verification:** source fetch-back/static review only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+## 2026-12-27 — CAD-03H Drawing Manager GUI
+
+- [x] Add a project-scoped Drawing Manager dialog launched from Libraries > Drawing Register.
+- [x] Present drawing number, title, discipline, revision, status, type and format with live search and a detailed provenance inspector (source document, source revision, export identity, artifact location, size and SHA-256).
+- [x] Re-read the immutable Application Drawing Register read model at refresh and before actions; fence the dialog to its captured project ID and activation generation.
+- [x] Open only the exact recorded SLD source_document_id through the injected canonical project-document navigation callback; do not infer from a path, display name or source_id.
+- [x] Remove only non-governed register records through Application.drawing_register_service.remove_entry(), which dispatches the existing reversible SetDrawingRegisterCommand. Require confirmation and never delete the referenced DWG artifact.
+- [x] Disable generic removal for Approved / As Built records; retain the Application command guard as the final authority.
+- [x] Add Qt regression source for record inspection and command-backed removal. Tests are present but not executed.
+- [ ] Wire new issue/revision creation to the verified DWG export workflow; the dialog deliberately does not fabricate export records or accept caller-authored artifact hashes.
+- [ ] Obtain authorized Qt GUI, project-switch, command-history and persistence acceptance.
+- **Verification:** source fetch-back/static inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime or GUI checks were run. CAD-03H source implementation is present; GUI acceptance remains open.
