@@ -120,9 +120,7 @@ class MessagesPanelWidget(QWidget):
         self._navigate_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._navigate_button.setEnabled(False)
         self._navigate_button.clicked.connect(self._navigate_selected_diagnostic)
-        self._list.currentItemChanged.connect(
-            lambda *_: self._update_navigation_action_state()
-        )
+        self._list.currentItemChanged.connect(self._on_current_item_changed)
 
         self._navigation_feedback = QLabel("No diagnostic navigation feedback.", self)
         self._navigation_feedback.setObjectName("MessagesNavigationFeedback")
@@ -132,6 +130,16 @@ class MessagesPanelWidget(QWidget):
             "When focus moves here, review the message before choosing another diagnostic."
         )
         self._navigation_feedback.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._navigation_feedback.setWordWrap(True)
+        self._navigation_feedback.setProperty("role", "status")
+
+        self._selection_context = QLabel("Select a message to review its diagnostic context.", self)
+        self._selection_context.setObjectName("MessagesSelectionContext")
+        self._selection_context.setWordWrap(True)
+        self._selection_context.setAccessibleName("Selected diagnostic context")
+        self._selection_context.setAccessibleDescription(
+            "Shows the selected message severity, source, affected object and diagnostic code."
+        )
 
         self._count = QLabel("0 messages", self)
         self._count.setObjectName("MessagesResultCount")
@@ -159,6 +167,7 @@ class MessagesPanelWidget(QWidget):
         filters.addWidget(self._source_filter)
         root.addLayout(filters)
         root.addWidget(self._list)
+        root.addWidget(self._selection_context)
         root.addWidget(self._navigate_button)
         root.addWidget(self._navigation_feedback)
         root.addWidget(self._count)
@@ -330,9 +339,29 @@ class MessagesPanelWidget(QWidget):
             and self._diagnostic_document_activator is not None
         )
 
+    def _on_current_item_changed(
+        self, current: QListWidgetItem | None, _previous: QListWidgetItem | None
+    ) -> None:
+        self._update_navigation_action_state()
+        if current is None:
+            self._selection_context.setText("Select a message to review its diagnostic context.")
+            return
+        severity = str(current.data(self._ROLE_SEVERITY) or "UNSPECIFIED")
+        source = str(current.data(self._ROLE_SOURCE) or "Unattributed")
+        object_id = str(current.data(self._ROLE_OBJECT) or "Not recorded")
+        code = str(current.data(self._ROLE_CODE) or "Not recorded")
+        self._selection_context.setText(
+            f"{severity}  |  {source}  |  Affected object: {object_id}  |  Code: {code}"
+        )
+
     def _update_navigation_action_state(self) -> None:
-        self._navigate_button.setEnabled(
-            self._has_actionable_navigation_target(self._list.currentItem())
+        item = self._list.currentItem()
+        actionable = self._has_actionable_navigation_target(item)
+        self._navigate_button.setEnabled(actionable)
+        self._navigate_button.setToolTip(
+            "Navigate to the selected diagnostic's current workspace target."
+            if actionable else
+            "This message has no complete, current navigation target."
         )
 
     def _navigate_selected_diagnostic(self) -> None:
@@ -364,6 +393,8 @@ class MessagesPanelWidget(QWidget):
             )
             if not success:
                 self._report_navigation_failure(message)
+            else:
+                self._report_navigation_success(message or "Diagnostic target reached.")
             return
         if not isinstance(target, tuple) or len(target) != 5:
             self._navigate_sld_diagnostic(item)
@@ -381,6 +412,12 @@ class MessagesPanelWidget(QWidget):
         )
         if not success:
             self._report_navigation_failure(message)
+        else:
+            self._report_navigation_success(message or "Diagnostic target reached.")
+
+    def _report_navigation_success(self, message: str) -> None:
+        normalized = str(message).strip() or "Diagnostic target reached."
+        self._navigation_feedback.setText(f"Navigation successful: {normalized}")
 
     def _report_navigation_failure(self, message: str) -> None:
         """Expose stale-target feedback and return keyboard focus to its explanation."""
