@@ -2379,3 +2379,4 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Wire the explicit root-anchor selection into the Application/SLD engineer workflow and persist/reconcile feeder-root provenance across insertion, undo/redo and save/reopen.
 - [ ] Verify live CT first/middle/last journeys and rendered SLD lineage when runtime/GUI checks are authorized.
 - **Verification:** Core source change and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SLD-15 remains open for Application/SLD workflow integration and acceptance.
+- [x] Expose the Core sequence through an Application facade that requires an active project, valid/current topology and matching project/activation/topology provenance; the UI receives the detached Core sequence only.
