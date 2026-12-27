@@ -2729,12 +2729,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Required next acceptance tranche: explicit feeder-root assignment, first/middle/last CT insertion, root-anchored order re-resolution after each mutation, endpoint-orientation/polarity combinations, route continuity, rollback, undo/redo and save/reopen, followed by rendered GUI acceptance.
 - Verification: source inspection only. No tests edited/executed, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
 
-## GF-MASTER-0174 — SH-11 Control/Protection canonical panel realization — SOURCE CORRECTED, VISUAL ACCEPTANCE OPEN
+## GF-MASTER-0174 — SH-11 Control empty Diagnostics placeholder — SOURCE CORRECTED, VISUAL ACCEPTANCE OPEN
 
-- Full-resolution reference reinspection identifies Control authoring references 1, 11, 14, 33, 44, 49 and 57, and Protection authoring/coordination references 3, 5, 12, 15, 16, 17, 25, 28, 35, 38, 42, 43, 47, 50 and 54.
-- ControlWorkspace constructed its canonical Explorer, ControlInspector and ControlStatusBar, but the active ControlSurfaceHost composition passed only the Explorer. ControlEditor therefore rendered placeholder Inspector/Status labels and an empty Diagnostics placeholder rather than the existing engineering widgets.
-- ProtectionWorkspace constructed canonical Explorer tabs, Inspector tabs, diagnostics and status, but the active ControlSurfaceHost composition did not pass them to ProtectionEditor. The visible editor consequently rendered generic placeholders.
-- Corrected ControlSurfaceHost and main.py to mount the already-owned Control and Protection widgets into their canonical Editor regions. ControlEditor now suppresses the Diagnostics placeholder when no Control diagnostics widget exists, including stale saved visibility preferences.
-- No duplicate panel instances, state owners, Application boundaries or selection authorities were introduced.
+- Full composition-order tracing confirms main.py already injects the canonical Control Explorer, Control Inspector and Status widgets through ControlSurfaceHost.set_region_widgets() before activation, and validates the required regions.
+- The same trace confirms main.py already injects the canonical Protection Explorer tabs, Inspector tabs, diagnostics and Status widgets and validates all four regions. Study Cases Explorer and StudyInspectorWidget are also injected and validated.
+- The actual defect: ControlEditor initially hides its Diagnostics region when no diagnostics widget is supplied, but generic EDITOR_REGIONS marks it visible. apply_editor_definition() could therefore reveal an empty placeholder; saved region-visibility preferences could also re-show it.
+- ControlEditor now keeps Diagnostics hidden when no Control diagnostics widget exists during both editor-definition application and workspace-preference application.
+- Redundant constructor-level panel injection was removed; set_region_widgets() remains the single canonical region-injection authority. No duplicate widgets or state owners were added.
 - Remaining: per-image rendered comparison, density/proportion/toolbar/table/chart fidelity, interaction comparison and authorized GUI acceptance across all 54 unique references.
 - Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
