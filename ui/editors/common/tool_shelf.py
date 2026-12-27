@@ -86,6 +86,16 @@ class ToolShelf(QWidget):
         self.set_action_router(action_router)
         self.set_definitions(definitions)
 
+    def resizeEvent(self, event) -> None:
+        """Adapt shelf labels to the width actually available to the dock."""
+        super().resizeEvent(event)
+        # A narrow rail prioritizes symbol recognition; a wider dock exposes
+        # full tool names beside their canonical icons without a user toggle.
+        compact = self.width() < 176
+        if compact != self._compact_mode:
+            self._compact_mode = compact
+            self._rebuild()
+
     @property
     def definitions(self) -> tuple[ToolDefinition, ...]:
         return tuple(self._definitions.values())
