@@ -297,3 +297,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Asserts transaction rollback failure is surfaced, CommandManager becomes DEGRADED, Application reports read-only and recovery-required, no history entry is created, and later commands are blocked before mutation.
 - Recovery limitation is explicit: no unsaved recovery-artifact writer is configured on this composition. The in-memory failure record is diagnostic only; recovery must use the last canonical saved project package through the existing replacement-Application recovery flow. Unsaved edits are not replayed.
 - Source-only; tests and recovery UI workflow have not been executed/accepted.
+
+
+### SLD-14/15 — 2026-12-27 source contract boundary reconciliation
+- **SLD-14 source contract present:** the phase-domain graph materializes each CT's P1/P2 terminal nodes, a deterministic intermediate series-conductor node/conductor identity, and two stable terminal-specific CONTINUITY incidences. Graph validation enforces exactly two active incidences with consistent conductor roles. Three-CT ordered-incidence source coverage exists.
+- **SLD-14 acceptance deferred:** graph identity stability across topology rebuild and persisted project lifecycle has not been executed/accepted. `InstrumentPrimaryPath` remains an unordered attachment-component summary by design; it must not be mistaken for an ordered conductor path.
+- **SLD-15 source contract partial:** SLD presentation lineage validates root, unique ordered connection ancestry, depth and immediate parent, and propagates those properties to inserted nodes and replacement wires. Three-CT undo/redo and save/reopen source assertions exist.
+- **SLD-15 unresolved:** insertion ancestry is not the physical electrical order of CTs on a feeder. Opposite-side insertion, reversed endpoints and multi-branch topology require a directed Core/topology-derived feeder traversal with explicit CT terminal incidence and deterministic branch/cycle handling.
+- No source code duplicated or changed in this reconciliation. Tests were not executed.
