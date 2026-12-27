@@ -2545,3 +2545,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve filter metadata, navigation provenance and shared router authority.
 - [ ] Verify color contrast, line wrapping, selection and dense-list readability against SH-11 reference images in the GUI.
 - **Verification:** source fetch-back only; GUI acceptance remains pending.
+
+## 2026-12-27 — SH-11 Messages severity summary
+
+- [x] Extend the result-count surface with matching Critical, Error and Warning totals.
+- [x] Calculate severity totals after the complete active search, severity, stream and source filters.
+- [x] Preserve canonical severity roles, filter semantics, source ownership and diagnostic routing.
+- [ ] Verify summary legibility, wrapping and narrow-panel behavior against SH-11 references in the GUI.
+- **Verification:** source fetch-back only; GUI acceptance remains pending.
