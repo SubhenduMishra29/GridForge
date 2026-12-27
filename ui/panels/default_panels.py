@@ -601,6 +601,7 @@ class PropertiesPanelWidget(QWidget):
         self._symbol_variant_details: dict[str, str] = {}
         self._sld_controller: Any | None = None
         self._sld_selection_manager: Any | None = None
+        self._sld_tool_manager: Any | None = None
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
         self._last_commit_diagnostics: tuple[DraftValidationDiagnostic, ...] = ()
         self._instrumentation_wiring_navigator: Any | None = None
@@ -829,10 +830,17 @@ class PropertiesPanelWidget(QWidget):
         self._creation_controller = None
         self._refresh_commit_network_action()
 
-    def bind_sld_annotation_runtime(self, *, controller: Any, selection_manager: Any) -> None:
+    def bind_sld_annotation_runtime(
+        self, *, controller: Any, selection_manager: Any, tool_manager: Any | None = None
+    ) -> None:
         """Bind annotation editing to the canonical SLD controller and selection authority."""
         if controller is None or not callable(getattr(controller, "set_annotation_blocks", None)):
             raise TypeError("controller must provide set_annotation_blocks().")
+        if tool_manager is not None and not (
+            callable(getattr(tool_manager, "activate", None))
+            and callable(getattr(tool_manager, "get_tool", None))
+        ):
+            raise TypeError("tool_manager must provide activate() and get_tool().")
         if (
             selection_manager is None
             or not callable(getattr(selection_manager, "select_single", None))
@@ -843,13 +851,18 @@ class PropertiesPanelWidget(QWidget):
         connect = getattr(signal, "connect", None)
         if not callable(connect):
             raise TypeError("selection_manager must expose selection_state_changed.connect().")
-        if self._sld_controller is controller and self._sld_selection_manager is selection_manager:
+        if (
+            self._sld_controller is controller
+            and self._sld_selection_manager is selection_manager
+            and self._sld_tool_manager is tool_manager
+        ):
             self._refresh_sld_annotation_controls()
             return
         self.unbind_sld_annotation_runtime()
         connect(self._on_sld_selection_changed)
         self._sld_controller = controller
         self._sld_selection_manager = selection_manager
+        self._sld_tool_manager = tool_manager
         self._sld_selection_ids = self._read_sld_selection_ids()
         self._refresh_sld_annotation_controls()
 
@@ -1127,6 +1140,7 @@ class PropertiesPanelWidget(QWidget):
                 pass
         self._sld_selection_manager = None
         self._sld_controller = None
+        self._sld_tool_manager = None
         self._sld_selection_ids = ()
         self._sld_annotations_cleared = False
         # The diagnostic locator closes over the current CanvasComposition.
@@ -1192,6 +1206,127 @@ class PropertiesPanelWidget(QWidget):
                 widget.deleteLater()
         layout.addRow(QLabel("No active SLD document.", self))
         self._refresh_inspector_tab_order()
+
+    def _add_ct_feeder_controls(self, layout: QFormLayout, controller: Any, document: Any) -> None:
+        """Expose explicit feeder-root authoring and Core-derived CT order in the Inspector."""
+        metadata_reader = getattr(document, "get_metadata", None)
+        roots = metadata_reader("ct_feeder_roots", {}) if callable(metadata_reader) else {}
+        if not isinstance(roots, Mapping):
+            roots = {}
+        feeder_ids = tuple(sorted(
+            str(key).strip() for key in roots
+            if isinstance(key, str) and key.strip()
+        ))
+
+        layout.addRow(QLabel("CT Feeder Sequence", self))
+        feeder_combo = QComboBox(self)
+        feeder_combo.setObjectName("SLDCTFeederSelector")
+        feeder_combo.setAccessibleName("CT feeder identity")
+        feeder_combo.setEditable(True)
+        feeder_combo.addItems(list(feeder_ids))
+        if feeder_ids:
+            feeder_combo.setCurrentText(feeder_ids[0])
+        layout.addRow("Feeder ID", feeder_combo)
+
+        root_label = QLabel("No explicit feeder root configured.", self)
+        root_label.setWordWrap(True)
+        layout.addRow("Root endpoint", root_label)
+        sequence_label = QLabel("Resolve to review the topology-derived CT order.", self)
+        sequence_label.setWordWrap(True)
+        layout.addRow("Electrical order", sequence_label)
+
+        def feeder_id() -> str:
+            return feeder_combo.currentText().strip()
+
+        def refresh_root() -> None:
+            identity = feeder_id()
+            if not identity:
+                root_label.setText("Enter a feeder ID.")
+                return
+            try:
+                root = controller.ct_feeder_root(identity)
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+                root_label.setText(f"Root unavailable: {exc}")
+                return
+            root_label.setText(
+                "No explicit root configured."
+                if root is None
+                else f"Explicit root: {root.to_mapping()}"
+            )
+
+        def pick_root() -> None:
+            identity = feeder_id()
+            manager = self._sld_tool_manager
+            if not identity:
+                root_label.setText("Enter a feeder ID before picking its root.")
+                return
+            if manager is None:
+                root_label.setText("Root picking unavailable: the SLD ToolManager is not bound.")
+                return
+            try:
+                manager.activate("select", cancel_active_creation=True)
+                select_tool = manager.get_tool("select")
+                arm = getattr(select_tool, "arm_ct_feeder_root_selection", None)
+                if not callable(arm):
+                    raise RuntimeError("The canonical Select Tool does not support CT feeder-root picking.")
+                arm(identity)
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+                root_label.setText(f"Root picking unavailable: {exc}")
+                return
+            root_label.setText(
+                f"Picking root for feeder {identity}: click a committed equipment terminal "
+                "or Bus attachment on the SLD. Press Escape to cancel."
+            )
+
+        def clear_root() -> None:
+            identity = feeder_id()
+            if not identity:
+                root_label.setText("Enter a feeder ID before clearing its root.")
+                return
+            try:
+                controller.set_ct_feeder_root(identity, None)
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+                root_label.setText(f"Root clear rejected: {exc}")
+                return
+            sequence_label.setText("Root cleared. Assign an explicit endpoint before resolving order.")
+            refresh_root()
+
+        def resolve_sequence() -> None:
+            identity = feeder_id()
+            if not identity:
+                sequence_label.setText("Enter a feeder ID before resolving its CT order.")
+                return
+            try:
+                sequence = controller.resolve_ct_feeder_sequence(identity)
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+                sequence_label.setText(f"Sequence unavailable: {exc}")
+                refresh_root()
+                return
+            ordered = " → ".join(
+                f"{step.equipment_id} ({step.entry_terminal_role}→{step.exit_terminal_role})"
+                for step in sequence.steps
+            )
+            sequence_label.setText(
+                f"{ordered} · topology revision {sequence.topology_revision}"
+            )
+            refresh_root()
+
+        action_row = QHBoxLayout()
+        pick_button = QPushButton("Pick Root on SLD", self)
+        pick_button.setObjectName("SLDCTFeederPickRoot")
+        pick_button.clicked.connect(lambda _checked=False: pick_root())
+        clear_button = QPushButton("Clear Root", self)
+        clear_button.setObjectName("SLDCTFeederClearRoot")
+        clear_button.clicked.connect(lambda _checked=False: clear_root())
+        resolve_button = QPushButton("Resolve CT Order", self)
+        resolve_button.setObjectName("SLDCTFeederResolveOrder")
+        resolve_button.clicked.connect(lambda _checked=False: resolve_sequence())
+        action_row.addWidget(pick_button)
+        action_row.addWidget(clear_button)
+        action_row.addWidget(resolve_button)
+        layout.addRow(action_row)
+        feeder_combo.currentTextChanged.connect(lambda _value: refresh_root())
+        refresh_root()
 
     def _add_branch_replacement_controls(self, layout: QFormLayout, controller: Any, document: Any) -> bool:
         """Render an explicit target-model parameter form for one selected Line/Cable."""
@@ -1309,6 +1444,8 @@ class PropertiesPanelWidget(QWidget):
             layout.addRow(QLabel("Select one SLD object to configure its presentation.", self))
             self._refresh_inspector_tab_order()
             return
+
+        self._add_ct_feeder_controls(layout, controller, document)
 
         if self._add_terminal_block_layout_controls(layout, controller, document):
             self._refresh_inspector_tab_order()
