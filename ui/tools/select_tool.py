@@ -637,9 +637,18 @@ class SelectTool(ToolBase):
                 "CT feeder-root selection cancelled: the active SLD document changed. Arm the operation again."
             )
             return True
-        if self._pressed_hit.kind not in {CanvasHitKind.TERMINAL, CanvasHitKind.NODE}:
+        exact_equipment_terminal = (
+            self._pressed_hit.kind is CanvasHitKind.TERMINAL
+            and self._pressed_hit.terminal_kind == "equipment_terminal"
+        )
+        exact_bus_attachment = (
+            self._pressed_hit.kind is CanvasHitKind.NODE
+            and self._pressed_hit.node_kind == "bus"
+        )
+        if not (exact_equipment_terminal or exact_bus_attachment):
             self._report_ct_feeder_root_status(
-                "Choose an exact committed equipment terminal or Bus attachment; draft and presentation-only endpoints are not valid feeder roots."
+                "Choose an exact committed equipment terminal or Bus body/attachment; "
+                "equipment bodies, draft endpoints and presentation-only targets are not valid feeder roots."
             )
             return True
         snap = self._reconnect_snap(event)
