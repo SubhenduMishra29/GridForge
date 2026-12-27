@@ -1,3 +1,16 @@
+## 2026-12-27 — PR #1628 electrical dynamics reconciliation
+
+- [x] Retained the current Core physical measurement source and project instrumentation collection/service rather than replacing them with the PR's older Application-owned duplicate.
+- [x] Retained current Application wiring endpoint resolver, schedules and export source where it already contains later corrections.
+- [x] Added shared plugin-facing `plugins/electrical_dynamics/contracts.py`, `composition.py` and a constrained package `__init__.py`.
+- [x] Audited candidate Core dynamic solver modules. Removed the imported legacy state-layout/assembly/network-coupling modules because they require `DynamicStateComponent`, `DynamicComponentInputs` and `DynamicTerminalInjection`, while current #2022 uses the newer versioned `DynamicComponent` contract with typed identity, state descriptors, typed terminal outputs and equilibrium initialization. Keeping those files would have left import-time API incompatibilities.
+- [ ] Design and implement an explicit adapter from the current versioned component contract to the composed global-state layout; do not replace the current contract with the older PR variant.
+- [ ] Integrate generator, load, motor and transformer dynamics against the one Application-owned composition and StudyService scheduler; no parallel scheduler/service locator.
+- [ ] Preserve accepted/rejected-step checkpoint and sampled-feedback commit semantics; map terminal outputs only through exact captured Core terminal identity bindings.
+- [ ] Validate network current bases, phase identity, injection sign convention, algebraic convergence and study evidence before enabling plugin activation.
+- **Disposition:** PR #1628 remains open/draft because the unique production dynamics integration is not complete. Physical instrumentation and schedule-export slices are already integrated in current source.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/numerical checks were run.
+
 ## 2026-12-27 — PR #1682 phase-domain / exchange reconciliation
 
 - [x] Confirmed network_exchange.py and power_flow_exchange.py are byte-identical to current #2022.
