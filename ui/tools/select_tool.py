@@ -71,6 +71,8 @@ class SelectTool(ToolBase):
         self._pressed_mutation_blocked: tuple[str, str] | None = None
         self._lock_feedback_reported = False
         self._multi_selection_insertion_notice_reported = False
+        self._ct_feeder_root_selection_id: str | None = None
+        self._ct_feeder_root_document_id: str | None = None
 
     @property
     def tool_id(self) -> str:
@@ -101,6 +103,8 @@ class SelectTool(ToolBase):
         self._grab_axis = None
         self._rotation_pivot = None
         self._pivot_pick_pending = False
+        self._ct_feeder_root_selection_id = None
+        self._ct_feeder_root_document_id = None
 
     def on_deactivate(self) -> None:
         self._cancel_transient_insertion()
@@ -116,6 +120,8 @@ class SelectTool(ToolBase):
         self._grab_axis = None
         self._rotation_pivot = None
         self._pivot_pick_pending = False
+        self._ct_feeder_root_selection_id = None
+        self._ct_feeder_root_document_id = None
 
     def on_mouse_press(self, event: Any) -> bool:
         self._ensure_active()
@@ -133,6 +139,8 @@ class SelectTool(ToolBase):
             )
             return True
         self._pressed_hit = self._event_presentation_hit(event)
+        if self._ct_feeder_root_selection_id is not None:
+            return self._commit_ct_feeder_root_selection(event)
         self._pressed_mutation_blocked = self._locked_layer_for_hit(self._pressed_hit)
         self._lock_feedback_reported = False
         if self._pressed_hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
@@ -477,6 +485,7 @@ class SelectTool(ToolBase):
             or self._grab_mode
             or self._pivot_pick_pending
             or self._reconnect_armed
+            or self._ct_feeder_root_selection_id is not None
         )
         self._cancel_transient_insertion()
         self._grab_mode = False
@@ -489,6 +498,8 @@ class SelectTool(ToolBase):
         self._reconnect_project_id = None
         self._reconnect_activation_generation = None
         self._reconnect_document_id = None
+        self._ct_feeder_root_selection_id = None
+        self._ct_feeder_root_document_id = None
         self._clear_pointer_state()
         return had_state
 
@@ -576,6 +587,83 @@ class SelectTool(ToolBase):
         callback = getattr(self.controller, "show_status_message", None)
         if callable(callback):
             callback(message)
+
+    def arm_ct_feeder_root_selection(self, feeder_id: str) -> None:
+        """Arm an explicit click-to-pick operation for a committed CT feeder root."""
+        self._ensure_active()
+        if not isinstance(feeder_id, str) or not feeder_id.strip():
+            raise ValueError("feeder_id must be a non-empty string.")
+        document = self._active_sld_document()
+        if document is None:
+            raise RuntimeError("CT feeder-root selection requires an active SLD document.")
+        if not callable(getattr(self.controller, "set_ct_feeder_root", None)):
+            raise RuntimeError("The SLD controller does not expose feeder-root persistence.")
+        self._ct_feeder_root_selection_id = feeder_id.strip()
+        self._ct_feeder_root_document_id = str(document.document_id)
+        self._report_ct_feeder_root_status(
+            f"CT feeder {feeder_id.strip()}: click a committed equipment terminal or Bus attachment to set its explicit root. Escape cancels."
+        )
+
+    def clear_ct_feeder_root(self, feeder_id: str) -> None:
+        """Clear one explicitly authored feeder root through the SLD command history."""
+        self._ensure_active()
+        clear = getattr(self.controller, "set_ct_feeder_root", None)
+        if not callable(clear):
+            raise RuntimeError("The SLD controller does not expose feeder-root persistence.")
+        clear(feeder_id, None)
+        self._report_ct_feeder_root_status(f"CT feeder {feeder_id}: explicit root cleared.")
+
+    def _report_ct_feeder_root_status(self, message: str) -> None:
+        callback = getattr(self.controller, "show_status_message", None)
+        if callable(callback):
+            callback(message)
+
+    def _commit_ct_feeder_root_selection(self, event: Any) -> bool:
+        feeder_id = self._ct_feeder_root_selection_id
+        expected_document_id = self._ct_feeder_root_document_id
+        document = self._active_sld_document()
+        if (
+            feeder_id is None
+            or document is None
+            or str(getattr(document, "document_id", "")) != expected_document_id
+        ):
+            self._ct_feeder_root_selection_id = None
+            self._ct_feeder_root_document_id = None
+            self._report_ct_feeder_root_status(
+                "CT feeder-root selection cancelled: the active SLD document changed. Arm the operation again."
+            )
+            return True
+        if self._pressed_hit.kind not in {CanvasHitKind.TERMINAL, CanvasHitKind.NODE}:
+            self._report_ct_feeder_root_status(
+                "Choose an exact committed equipment terminal or Bus attachment; draft and presentation-only endpoints are not valid feeder roots."
+            )
+            return True
+        snap = self._reconnect_snap(event)
+        if snap is None:
+            self._report_ct_feeder_root_status(
+                "No exact committed electrical endpoint was resolved at that location. Choose a visible terminal or Bus attachment."
+            )
+            return True
+        try:
+            endpoint = WireTool._authoring_endpoint(snap)
+            if bool(getattr(endpoint, "is_terminal", False)):
+                root = TopologyEndpointReference.from_terminal(endpoint)
+            elif bool(getattr(endpoint, "is_bus", False)):
+                root = TopologyEndpointReference.from_bus(endpoint)
+            else:
+                raise ValueError("A CT feeder root must be a committed equipment terminal or Bus attachment.")
+            self.controller.set_ct_feeder_root(feeder_id, root)
+        except (ApplicationError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            self._report_ct_feeder_root_status(
+                f"CT feeder {feeder_id}: root was not changed ({type(exc).__name__}: {exc})."
+            )
+            return True
+        self._ct_feeder_root_selection_id = None
+        self._ct_feeder_root_document_id = None
+        self._report_ct_feeder_root_status(
+            f"CT feeder {feeder_id}: explicit root saved as {root}. Resolve the feeder sequence to review the resulting order."
+        )
+        return True
 
     def _reconnect_snap(self, event: Any) -> Any | None:
         position = self._event_scene_position(event)
@@ -2120,6 +2208,7 @@ class SelectTool(ToolBase):
             "grab_axis": self._grab_axis,
             "rotation_pivot": self._rotation_pivot,
             "pivot_pick_pending": self._pivot_pick_pending,
+            "ct_feeder_root_selection_id": self._ct_feeder_root_selection_id,
         })
         return state
 
