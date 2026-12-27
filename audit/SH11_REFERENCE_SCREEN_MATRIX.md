@@ -626,3 +626,9 @@ Each list row now renders a structured first line with normalized severity, orig
 Extended the existing result-count surface to show visible/total rows plus Critical, Error and Warning totals. Counts are calculated over rows matching the complete active search/severity/stream/source filter set; this makes the summary consistent with the list rather than reporting unrelated hidden diagnostics. Existing filter behavior and navigation ownership are unchanged.
 
 **Disposition:** source-level summary implemented. Typography, width/wrapping and usability require GUI comparison against the SH-11 Messages references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Control/FBD canvas visual hierarchy
+
+Improved the FBD projection itself: function-block cards now have a semantic header band separating instance identity from block type/definition status; nodes are graphically selectable; connections render as orthogonal routes rather than diagonal chords, with endpoint identity available in segment tooltips. The header uses canonical panel-surface and text tokens; connection strokes retain the Control connected-state style. Drag movement remains an intent committed through the existing Application callback. No Core/Application ownership or topology semantics were changed.
+
+**Disposition:** source-level rendering correction integrated. Node selection affordance, port/label collision, routing density, contrast and viewport behavior require authorized GUI comparison against the Control/FBD SH-11 references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
