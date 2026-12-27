@@ -20,6 +20,12 @@ from core.application.errors import ExecutionError
 from core.application.events import ProjectLoaded
 from core.application.services.sld_service import SLDService
 from core.plugin_sdk import EngineeringPluginHost
+from plugins.dwg_export import (
+    DWGExportConfiguration,
+    DrawingPlan,
+    SymbolProfile,
+    compose_dwg_export_workflow,
+)
 from plugins.motor_dynamics.plugin import MotorDynamicsPlugin
 from plugins.generator_dynamics.solver_plugin import GeneratorSolverProviderPlugin
 from plugins.load_dynamics.solver_plugin import LoadSolverProviderPlugin
@@ -325,7 +331,23 @@ def _build_application_impl(
     application_override: Application | None = None,
     staging_project_id: str | None = None,
     show_window: bool = True,
+    dwg_export_configuration: DWGExportConfiguration | None = None,
+    dwg_plan_builder_factory: Callable[[Application], Callable[[str, SymbolProfile], DrawingPlan]] | None = None,
 ) -> tuple[QApplication, MainWindow, PluginManager, WorkspaceController, UIUpdateBoundary, UILifecycle]:
+    if (dwg_export_configuration is None) != (dwg_plan_builder_factory is None):
+        raise ValueError(
+            "DWG export activation requires both an explicit DWGExportConfiguration "
+            "and a host-owned plan-builder factory."
+        )
+    if dwg_export_configuration is not None and not isinstance(
+        dwg_export_configuration, DWGExportConfiguration
+    ):
+        raise TypeError("dwg_export_configuration must be DWGExportConfiguration or None.")
+    if dwg_plan_builder_factory is not None and not callable(dwg_plan_builder_factory):
+        raise TypeError("dwg_plan_builder_factory must be callable or None.")
+    if dwg_export_configuration is not None:
+        resources["dwg_export_configuration"] = dwg_export_configuration
+        resources["dwg_plan_builder_factory"] = dwg_plan_builder_factory
     if application_override is not None and not isinstance(application_override, Application):
         raise TypeError("application_override must be an Application or None.")
     if staging_project_id is not None and (
@@ -740,6 +762,19 @@ def _build_application_impl(
     workspace_surface_host.set_drawing_source_document_navigation_handler(
         _open_drawing_source_document
     )
+
+    if dwg_export_configuration is not None:
+        # This is an explicit trusted in-process plugin activation. The factory
+        # must bind approved immutable SLD/Control snapshot providers and
+        # reviewed coordinate/entity mappings; none are inferred here.
+        dwg_export_plugin, dwg_export_workflow = compose_dwg_export_workflow(
+            engineering_plugin_host,
+            application=gridforge_application,
+            configuration=dwg_export_configuration,
+            plan_builder_factory=dwg_plan_builder_factory,
+        )
+        resources["dwg_export_plugin"] = dwg_export_plugin
+        resources["dwg_export_workflow"] = dwg_export_workflow
 
     def _configured_dwg_export_handler():
         workflow = resources.get("dwg_export_workflow")
@@ -3392,10 +3427,18 @@ def _build_application_impl(
     return app, window, plugin_manager, workspace_controller, ui_update_boundary, ui_lifecycle
 
 
-def build_application() -> tuple[QApplication, MainWindow, PluginManager, WorkspaceController, UIUpdateBoundary, UILifecycle]:
+def build_application(
+    *,
+    dwg_export_configuration: DWGExportConfiguration | None = None,
+    dwg_plan_builder_factory: Callable[[Application], Callable[[str, SymbolProfile], DrawingPlan]] | None = None,
+) -> tuple[QApplication, MainWindow, PluginManager, WorkspaceController, UIUpdateBoundary, UILifecycle]:
     resources: dict[str, object] = {}
     try:
-        return _build_application_impl(resources)
+        return _build_application_impl(
+            resources,
+            dwg_export_configuration=dwg_export_configuration,
+            dwg_plan_builder_factory=dwg_plan_builder_factory,
+        )
     except BaseException as startup_error:
         errors = _cleanup_startup_failure(resources)
         if errors:
@@ -3476,6 +3519,8 @@ def recover_application_shell(
             application_override=replacement,
             staging_project_id=f"recovery-staging-{uuid4().hex}",
             show_window=False,
+            dwg_export_configuration=current_resources.get("dwg_export_configuration"),
+            dwg_plan_builder_factory=current_resources.get("dwg_plan_builder_factory"),
         )
         if bundle[0] is not current_app:
             raise RuntimeError("Recovery candidate did not reuse the active QApplication.")
@@ -3678,8 +3723,15 @@ def recover_application_shell(
     return bundle
 
 
-def main() -> int:
-    app, window, plugin_manager, workspace_controller, ui_update_boundary, ui_lifecycle = build_application()
+def main(
+    *,
+    dwg_export_configuration: DWGExportConfiguration | None = None,
+    dwg_plan_builder_factory: Callable[[Application], Callable[[str, SymbolProfile], DrawingPlan]] | None = None,
+) -> int:
+    app, window, plugin_manager, workspace_controller, ui_update_boundary, ui_lifecycle = build_application(
+        dwg_export_configuration=dwg_export_configuration,
+        dwg_plan_builder_factory=dwg_plan_builder_factory,
+    )
     resources = getattr(window, "_gridforge_resources", {})
     if not isinstance(resources, dict):
         resources = {}
