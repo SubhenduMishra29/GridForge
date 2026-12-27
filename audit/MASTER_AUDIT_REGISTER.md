@@ -2705,3 +2705,13 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - **Regression source:** read projection/event/history, Libraries navigation, exact source handoff, missing identity, stale generation, foreign project and non-SLD rejection tests are present but unexecuted.
 - **Remaining:** governed approval/sign-off workflow, multi-page drawing authoring, CAD-to-Panel Design integration, persistence/Qt runtime and engineer acceptance.
 - **Verification:** source fetch-back/static review only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0171 — CAD Drawing Register governed-status guard — PARTIAL; APPROVAL BLOCKED
+- Generic reversible `SetDrawingRegisterCommand` cannot add/promote records to `Approved` or `As Built`, nor modify/remove existing records in those statuses.
+- Existing governed-status records may be preserved unchanged while unrelated non-governed entries are added.
+- DWG publication remains limited to `Preliminary` / `For Review`; export success is not approval.
+- Regression source added for promotion, mutation, removal and preservation cases; not executed.
+- **Approval remains blocked:** shared authenticated user roles/access control (UTIL-011), trusted issuer identity, reviewer/author independence, project-scoped capabilities, revision-bound evidence and durable append-only approval audit storage are not established. Do not accept display names or caller-supplied actor strings as authorization.
+- Status: PARTIAL / BLOCKED. No authenticated sign-off, approval UI or runtime acceptance is claimed.
+- Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
