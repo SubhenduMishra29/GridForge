@@ -1319,6 +1319,7 @@ class SLDCanvasRenderSystem:
         connection_by_id = {
             str(item.connection_id): item for item in ordered_connections
         }
+        processed_connection_ids: set[str] = set()
         for connection in ordered_connections:
             previous_items = self._items.get(connection.connection_id, ())
             previous_item = previous_items[0] if previous_items else None
@@ -1367,6 +1368,7 @@ class SLDCanvasRenderSystem:
                 self._restore_connection_selection(
                     connection, self._items[connection.connection_id][0]
                 )
+                processed_connection_ids.add(str(connection.connection_id))
                 sync_metrics["committed_connection_reuses"] = int(sync_metrics["committed_connection_reuses"]) + 1
                 continue
 
@@ -1402,7 +1404,10 @@ class SLDCanvasRenderSystem:
                     existing_routes_started = perf_counter()
                     existing_routes = []
                     for existing_id, existing_items in tuple(self._items.items()):
-                        if existing_id == connection.connection_id:
+                        if (
+                            existing_id == connection.connection_id
+                            or str(existing_id) not in processed_connection_ids
+                        ):
                             continue
                         for existing_item in existing_items:
                             endpoints_getter = getattr(existing_item, "visual_endpoints", None)
@@ -1501,6 +1506,7 @@ class SLDCanvasRenderSystem:
                     self._remove_realized(connection.connection_id)
                 self._items[connection.connection_id] = (item,)
                 self._render_signatures[connection.connection_id] = signature
+                processed_connection_ids.add(str(connection.connection_id))
                 self._clear_reported_diagnostic(connection.connection_id)
                 sync_metrics["committed_connection_realizations"] = int(sync_metrics["committed_connection_realizations"]) + 1
             except Exception as exc:
