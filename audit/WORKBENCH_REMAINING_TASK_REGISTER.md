@@ -2603,3 +2603,10 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Corrected the annotation to `DistributedConductorThermalProfile | None`; the module already enables postponed annotations, and `__post_init__` retains its local import and runtime type validation.
 - Exact branch fetch-back confirms the corrected line and no remaining backslash-escaped quote sequences in this file.
 - Status: source correction committed; user-side startup rerun is required to expose/confirm any subsequent blocker. Assistant did not run imports, compilation, tests, CI/workflows, startup or runtime.
+
+
+### 2026-12-27 — Project lifecycle startup blocker: truncated merge activation call
+- User-reported startup traceback identified an unclosed `_activate_candidate(` call in `core/application/project_lifecycle.py` within `ProjectLifecycleService.activate_merge_candidate()`.
+- Restored the complete call using the loaded context, loaded project, loaded network, resolved presentation and typed presentation collection; the method returns the activation result directly.
+- Reviewed the PR #2022 changed-file patch set (176 files, including 152 Python files) for obvious truncation signatures and escaped-quote patterns. The two escaped-string matches were valid `\n` and `\x00` validation literals; no other obvious truncated call was flagged by this narrow heuristic.
+- Status: correction committed and source fetch-back pending/required; this review is not equivalent to parsing or compiling the full Python tree. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. User-side `py main.py` rerun remains required.
