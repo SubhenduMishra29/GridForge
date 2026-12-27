@@ -15,8 +15,9 @@ from core.application.commands.control_commands import (
 from core.control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
 from ui.core.qt import (
     QComboBox, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QSplitter, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget, Qt,
+    QSplitter, QTabWidget, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget, Qt,
 )
+from ui.styling.presentation_style import resolve_style_tokens
 from .fbd_canvas import FBDCanvas
 
 
@@ -104,8 +105,16 @@ class FBDWorkspaceView(QWidget):
         self._remove_variable = QPushButton("Remove Selected Variable", self)
         self._status = QLabel("No active Control project.", self)
 
+        tokens = resolve_style_tokens()
         root = QVBoxLayout(self)
+        root.setContentsMargins(
+            tokens.space_md_px, tokens.space_md_px,
+            tokens.space_md_px, tokens.space_md_px,
+        )
+        root.setSpacing(tokens.space_sm_px)
+
         page_row = QHBoxLayout()
+        page_row.setSpacing(tokens.space_sm_px)
         page_row.addWidget(QLabel("FBD page", self))
         page_row.addWidget(self._page_selector, 1)
         page_row.addWidget(self._page_name)
@@ -113,54 +122,100 @@ class FBDWorkspaceView(QWidget):
         page_row.addWidget(self._remove_page)
         root.addLayout(page_row)
 
-        block_row = QHBoxLayout()
-        block_row.addWidget(QLabel("Function block", self))
-        block_row.addWidget(self._block_type, 1)
-        block_row.addWidget(self._instance_name, 1)
-        block_row.addWidget(self._block_configuration, 1)
-        block_row.addWidget(self._add_node)
-        block_row.addWidget(self._node_selector, 1)
-        block_row.addWidget(self._node_instance_edit, 1)
-        block_row.addWidget(self._node_x_edit)
-        block_row.addWidget(self._node_y_edit)
-        block_row.addWidget(self._node_configuration_edit, 1)
-        block_row.addWidget(self._update_node)
-        block_row.addWidget(self._remove_node)
-        root.addLayout(block_row)
+        # Keep authoring actions grouped by task instead of forcing every
+        # function-block field into one over-wide horizontal row.
+        authoring_tabs = QTabWidget(self)
+        authoring_tabs.setObjectName("FBDAuthoringTools")
+
+        blocks_page = QWidget(authoring_tabs)
+        blocks_layout = QVBoxLayout(blocks_page)
+        blocks_layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_sm_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        blocks_layout.setSpacing(tokens.space_sm_px)
+
+        add_block_row = QHBoxLayout()
+        add_block_row.setSpacing(tokens.space_sm_px)
+        add_block_row.addWidget(QLabel("New block", blocks_page))
+        add_block_row.addWidget(self._block_type, 1)
+        add_block_row.addWidget(self._instance_name, 1)
+        add_block_row.addWidget(self._block_configuration, 2)
+        add_block_row.addWidget(self._add_node)
+        blocks_layout.addLayout(add_block_row)
+
+        selected_block_row = QHBoxLayout()
+        selected_block_row.setSpacing(tokens.space_sm_px)
+        selected_block_row.addWidget(QLabel("Selected block", blocks_page))
+        selected_block_row.addWidget(self._node_selector, 1)
+        selected_block_row.addWidget(self._node_instance_edit, 1)
+        selected_block_row.addWidget(self._node_x_edit)
+        selected_block_row.addWidget(self._node_y_edit)
+        selected_block_row.addWidget(self._node_configuration_edit, 2)
+        selected_block_row.addWidget(self._update_node)
+        selected_block_row.addWidget(self._remove_node)
+        blocks_layout.addLayout(selected_block_row)
+        authoring_tabs.addTab(blocks_page, "Blocks")
+
+        connections_page = QWidget(authoring_tabs)
+        connections_layout = QVBoxLayout(connections_page)
+        connections_layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_sm_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        connections_layout.setSpacing(tokens.space_sm_px)
 
         connection_row = QHBoxLayout()
-        connection_row.addWidget(QLabel("From", self))
+        connection_row.setSpacing(tokens.space_sm_px)
+        connection_row.addWidget(QLabel("From", connections_page))
         connection_row.addWidget(self._source_node, 1)
         connection_row.addWidget(self._source_port, 1)
-        connection_row.addWidget(QLabel("To", self))
+        connection_row.addWidget(QLabel("To", connections_page))
         connection_row.addWidget(self._target_node, 1)
         connection_row.addWidget(self._target_port, 1)
         connection_row.addWidget(self._connect)
-        root.addLayout(connection_row)
+        connections_layout.addLayout(connection_row)
 
         disconnect_row = QHBoxLayout()
-        disconnect_row.addWidget(QLabel("Existing connection", self))
+        disconnect_row.setSpacing(tokens.space_sm_px)
+        disconnect_row.addWidget(QLabel("Existing connection", connections_page))
         disconnect_row.addWidget(self._connection_selector, 1)
         disconnect_row.addWidget(self._disconnect)
-        root.addLayout(disconnect_row)
+        connections_layout.addLayout(disconnect_row)
+        authoring_tabs.addTab(connections_page, "Connections")
 
         side = QWidget(self)
+        side.setObjectName("FBDVariableInspector")
         side_layout = QVBoxLayout(side)
+        side_layout.setContentsMargins(
+            tokens.space_sm_px, tokens.space_sm_px,
+            tokens.space_sm_px, tokens.space_sm_px,
+        )
+        side_layout.setSpacing(tokens.space_sm_px)
         side_layout.addWidget(QLabel("Variables", side))
         side_layout.addWidget(self._variables, 1)
+
         variable_row = QHBoxLayout()
-        variable_row.addWidget(self._variable_name)
-        variable_row.addWidget(self._variable_type)
-        variable_row.addWidget(self._variable_initial)
-        variable_row.addWidget(self._variable_scope)
-        variable_row.addWidget(self._variable_owner)
+        variable_row.setSpacing(tokens.space_xs_px)
+        variable_row.addWidget(self._variable_name, 2)
+        variable_row.addWidget(self._variable_type, 1)
+        variable_row.addWidget(self._variable_initial, 1)
         side_layout.addLayout(variable_row)
+
+        variable_scope_row = QHBoxLayout()
+        variable_scope_row.setSpacing(tokens.space_xs_px)
+        variable_scope_row.addWidget(self._variable_scope, 1)
+        variable_scope_row.addWidget(self._variable_owner, 1)
+        side_layout.addLayout(variable_scope_row)
+
         variable_actions = QHBoxLayout()
+        variable_actions.setSpacing(tokens.space_xs_px)
         variable_actions.addWidget(self._add_variable)
         variable_actions.addWidget(self._remove_variable)
         side_layout.addLayout(variable_actions)
 
         binding_row = QHBoxLayout()
+        binding_row.setSpacing(tokens.space_xs_px)
         binding_row.addWidget(QLabel("Bind selected block port", side))
         self._binding_direction = QComboBox(side)
         self._binding_direction.addItem("Input", "input")
@@ -176,12 +231,20 @@ class FBDWorkspaceView(QWidget):
         binding_row.addWidget(self._unbind_variable)
         side_layout.addLayout(binding_row)
 
-        split = QSplitter(Qt.Orientation.Horizontal, self)
-        split.addWidget(self._view)
-        split.addWidget(side)
-        split.setStretchFactor(0, 4)
-        split.setStretchFactor(1, 2)
-        root.addWidget(split, 1)
+        editor_split = QSplitter(Qt.Orientation.Horizontal, self)
+        editor_split.setObjectName("FBDEditorAndVariables")
+        editor_split.addWidget(self._view)
+        editor_split.addWidget(side)
+        editor_split.setStretchFactor(0, 4)
+        editor_split.setStretchFactor(1, 2)
+
+        workbench_split = QSplitter(Qt.Orientation.Vertical, self)
+        workbench_split.setObjectName("FBDCanvasAndAuthoring")
+        workbench_split.addWidget(editor_split)
+        workbench_split.addWidget(authoring_tabs)
+        workbench_split.setStretchFactor(0, 5)
+        workbench_split.setStretchFactor(1, 2)
+        root.addWidget(workbench_split, 1)
         root.addWidget(self._status)
 
         self._page_selector.currentIndexChanged.connect(self._page_changed)
