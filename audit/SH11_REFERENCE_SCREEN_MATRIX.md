@@ -590,3 +590,9 @@ The SLD Properties Inspector's dynamic selected-target form now uses a responsiv
 This is a layout-only improvement. It does not change the Application-projected parameter catalogue, coupling-group ordering, parameter IDs, units, derived/read-only state, validation authority, or Apply/Commit command boundary. Discipline-specific editors and diagnostic navigation retain their existing ownership.
 
 **Disposition:** source-level Inspector form correction integrated. GUI comparison remains required for narrow/wide Inspector widths, long labels, multi-line validation and editor usability against the SH-11 references. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Inspector integrity and association hierarchy
+
+The SLD Inspector now renders terminal-connection, measurement-channel, protection-function, protection-binding and integrity sections with full-width semantic headings. Connection-integrity and association-integrity summaries are full-width, wrapped validation-error rows, so the issue count is not squeezed into the two-column property-label area. Individual diagnostic details remain selectable and preserve their existing severity role and navigation behavior.
+
+No diagnostic source, equipment association, selection authority, command path or Core/Application validation semantics changed. **Disposition:** source-level hierarchy/readability correction integrated; visual comparison at narrow and wide Inspector widths remains pending. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
