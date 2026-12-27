@@ -464,6 +464,7 @@ class LibraryWorkspaceView(QWidget):
         )
 
     def _refresh_drawing_register(self, query: str) -> None:
+        self._open_drawing_source_document.setEnabled(False)
         self._drawing_register_table.setRowCount(0)
         self._drawing_register_details.clear()
         scope = self._current_project_scope()
