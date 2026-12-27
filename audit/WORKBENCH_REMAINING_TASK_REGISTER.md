@@ -2399,3 +2399,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Add tests for terminal/Bus selection, ambiguous/draft/stale hits, document switching, Escape, clear/reassign, undo/redo and save/reopen; tests remain deferred.
 - [ ] Resolve and display the ordered CT sequence after root assignment, and complete first/middle/last insertion journeys.
 - **Verification:** SelectTool source updated and fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks; visual acceptance remains open.
+
+
+## 2026-12-27 — SLD-15 Inspector feeder authoring and ordered-sequence review
+- [x] Extend the canonical Properties Inspector SLD runtime binding to receive the existing Canvas ToolManager; no duplicate tool or selection authority is created.
+- [x] Add an editable feeder identity selector, explicit root endpoint display, Pick Root on SLD, Clear Root and Resolve CT Order actions to the SLD Inspector.
+- [x] Activate the canonical Select tool before arming the one-click root pick. The pick is limited to an exact committed equipment-terminal hit or committed Bus hit resolved by the existing exact snap path; equipment-body, draft and presentation-only hits are rejected.
+- [x] Display the Core-derived ordered CT equipment IDs and each step's entry/exit P1/P2 terminal roles with topology revision.
+- [x] Correct the SelectTool mutation boundary to call the bound canonical SLDController obtained from UI Controller.get_sld_controller(); do not call SLDController methods on the UI Controller itself.
+- [ ] Validate root identity against the active Core topology after topology changes and present a clear stale-root/reassignment workflow; sequence resolution currently fails closed if the anchor is no longer valid.
+- [ ] Add source regressions and execute tests/GUI acceptance for Inspector binding, feeder selection, exact endpoint picking, clearing/reassignment, order rendering, undo/redo and save/reopen. Tests/runtime remain deferred.
+- [ ] Continue CT first/middle/last insertion journeys and re-resolve the feeder sequence after each insertion/history transition.
+- **Verification:** production source and registers fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
