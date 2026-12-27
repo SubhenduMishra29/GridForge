@@ -60,6 +60,19 @@ class ProjectPanelWidget(QWidget):
         "Buses", "Equipment", "Lines", "Transformers", "Loads",
         "Generators", "Shunts", "Measurements", "Protection", "Scenarios",
     )
+    _TYPE_GROUP_ORDER = {
+        "bus": 0, "buses": 0,
+        "equipment": 1,
+        "line": 2, "lines": 2, "cable": 2, "branch": 2,
+        "transformer": 3, "transformers": 3,
+        "load": 4, "loads": 4, "motor": 4,
+        "generator": 5, "generators": 5, "synchronous_machine": 5,
+        "shunt": 6, "shunts": 6, "capacitor": 6, "reactor": 6,
+        "measurement": 7, "measurements": 7, "current_transformer": 7,
+        "potential_transformer": 7, "cvt": 7,
+        "protection": 8, "relay": 8,
+        "scenario": 9, "scenarios": 9,
+    }
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -226,18 +239,34 @@ class ProjectPanelWidget(QWidget):
         grouped: dict[str, list[dict[str, Any]]] = {}
         for element in self._hierarchy.get("network_elements") or ():
             grouped.setdefault(str(element.get("type") or "Other"), []).append(element)
-        for element_type, elements in sorted(grouped.items()):
-            group = QTreeWidgetItem([element_type.title()])
+        for element_type, elements in sorted(
+            grouped.items(),
+            key=lambda entry: (
+                self._TYPE_GROUP_ORDER.get(entry[0].strip().casefold(), len(self._SYSTEM_GROUPS)),
+                entry[0].casefold(),
+            ),
+        ):
+            display_type = element_type.replace("_", " ").title()
+            group = QTreeWidgetItem([f"{display_type}  ({len(elements)})"])
             group.setFlags(group.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            group.setData(0, Qt.ItemDataRole.AccessibleTextRole, element_type.title())
+            group.setData(0, Qt.ItemDataRole.AccessibleTextRole, display_type)
             group.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, f"{len(elements)} {element_type.lower()} equipment records.")
+            group.setToolTip(0, f"{display_type}: {len(elements)} equipment items")
             network.addChild(group)
-            for element in elements:
-                item = QTreeWidgetItem([str(element.get("name") or element.get("id"))])
+            for element in sorted(
+                elements,
+                key=lambda value: (
+                    str(value.get("name") or value.get("id") or "").casefold(),
+                    str(value.get("id") or "").casefold(),
+                ),
+            ):
                 element_id = str(element.get("id") or "")
+                display_name = str(element.get("name") or element_id or "Unnamed equipment")
+                item = QTreeWidgetItem([display_name])
                 item.setData(0, 32, element_id)
-                item.setData(0, Qt.ItemDataRole.AccessibleTextRole, str(element.get("name") or element_id))
+                item.setData(0, Qt.ItemDataRole.AccessibleTextRole, display_name)
                 item.setData(0, Qt.ItemDataRole.AccessibleDescriptionRole, f"{element_type.title()} equipment identity {element_id}; select to synchronize the canonical SLD selection and Inspector.")
+                item.setToolTip(0, f"{display_name}\\nType: {display_type}\\nEquipment ID: {element_id}")
                 group.addChild(item)
 
         documents_node = QTreeWidgetItem(["Documents"])
