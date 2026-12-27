@@ -178,7 +178,7 @@ class ElectricalInsertionTool(ToolBase):
                 equipment_id=self._equipment_id,
                 insertion_position=tuple(target["closest_point"]),
                 orientation=self._orientation,
-                terminal_mapping=INSERTION_CONTRACTS[self._equipment_type].terminal_mapping,
+                terminal_mapping=self._resolve_preview_terminal_mapping(target),
                 creation_parameters=self._creation_parameters,
                 segment_index=int(target["segment_index"]),
                 terminal_anchors=anchors,
@@ -763,7 +763,13 @@ class ElectricalInsertionTool(ToolBase):
             clear_owner(self._preview_owner)
         position = tuple(target["closest_point"])
         anchors = self._terminal_anchors()
-        mapping = INSERTION_CONTRACTS[self._equipment_type].terminal_mapping
+        try:
+            mapping = self._resolve_preview_terminal_mapping(target)
+        except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
+            self._report_targeted_feedback(
+                f"Electrical insertion preview is unavailable: {exc}", target
+            )
+            return
         input_anchor = self._rotated_anchor(anchors.get(mapping[0]), position)
         output_anchor = self._rotated_anchor(anchors.get(mapping[1]), position)
         source = tuple(target.get("source", position))
@@ -824,6 +830,16 @@ class ElectricalInsertionTool(ToolBase):
             add_items = getattr(self._preview_layer, "add_items", None)
             if callable(add_items):
                 add_items(items)
+
+    def _resolve_preview_terminal_mapping(self, target: Mapping[str, Any]) -> tuple[str, str]:
+        """Ask Application for the same endpoint-aware mapping used at commit."""
+        resolver = getattr(self.application, "resolve_electrical_insertion_preview", None)
+        if not callable(resolver):
+            raise RuntimeError("Application does not expose electrical insertion preview resolution.")
+        connection_id = target.get("connection_id")
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValueError("Insertion preview requires a committed Core connection identity.")
+        return tuple(resolver(connection_id, self._equipment_type))
 
     def _terminal_anchors(self) -> dict[str, tuple[float, float]]:
         definition = self._symbol_definition()
