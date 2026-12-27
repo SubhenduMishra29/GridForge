@@ -24,6 +24,7 @@ class _FBDNodeBody(QGraphicsRectItem):
         self._drag_start_position: tuple[float, float] | None = None
         self.setPos(x, y)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
 
     def mousePressEvent(self, event: Any) -> None:
@@ -122,12 +123,21 @@ class FBDCanvas(GridScene):
                 if node.definition_status == "UNAVAILABLE"
                 else ""
             )
-            heading = QGraphicsTextItem(
-                f"{node.instance_name}  [{node.function_block_type}]{version_marker}", body
+            header = QGraphicsRectItem(0.0, 0.0, self.NODE_WIDTH, 34.0, body)
+            header.setPen(visual_pen("control", VisualState.NORMAL, width=0.8))
+            header.setBrush(visual_brush("control", VisualState.SELECTED))
+            header.setZValue(2.0)
+            heading = QGraphicsTextItem(node.instance_name, body)
+            heading.setFont(visual_font("section"))
+            heading.setPos(9.0, 3.0)
+            heading.setZValue(3.0)
+            block_type = QGraphicsTextItem(
+                f"{node.function_block_type}{version_marker}", body
             )
-            heading.setFont(visual_font("engineering"))
-            heading.setPos(9.0, 6.0)
-            heading.setZValue(2.0)
+            block_type.setFont(visual_font("annotation"))
+            block_type.setDefaultTextColor(visual_pen("control", VisualState.DISCONNECTED).color())
+            block_type.setPos(9.0, 18.0)
+            block_type.setZValue(3.0)
 
             for index, (port_name, data_type) in enumerate(node.input_ports.items()):
                 py = 48.0 + index * self.PORT_ROW_HEIGHT
@@ -166,10 +176,23 @@ class FBDCanvas(GridScene):
             )
             if source is None or target is None:
                 continue
-            line = QGraphicsLineItem(source[0], source[1], target[0], target[1])
-            line.setPen(visual_pen("control", VisualState.CONNECTED, width=1.7))
-            line.setZValue(0.0)
-            self.addItem(line)
+            # Route through a shared horizontal bus instead of drawing a
+            # diagonal chord across the function-block workspace.
+            mid_x = (source[0] + target[0]) / 2.0
+            route_points = (
+                (source[0], source[1], mid_x, source[1]),
+                (mid_x, source[1], mid_x, target[1]),
+                (mid_x, target[1], target[0], target[1]),
+            )
+            for x1, y1, x2, y2 in route_points:
+                segment = QGraphicsLineItem(x1, y1, x2, y2)
+                segment.setPen(visual_pen("control", VisualState.CONNECTED, width=2.0))
+                segment.setZValue(0.0)
+                segment.setToolTip(
+                    f"FBD connection: {connection.source_node_id}.{connection.source_port} "
+                    f"to {connection.target_node_id}.{connection.target_port}"
+                )
+                self.addItem(segment)
 
         self.set_canvas_rect(QRectF(-80.0, -60.0, max_x, max_y))
 
