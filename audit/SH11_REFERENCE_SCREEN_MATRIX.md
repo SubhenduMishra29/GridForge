@@ -582,3 +582,11 @@ Improved the ProjectPanelWidget tree presentation without changing its Applicati
 No duplicate equipment registry, search surface, or UI-owned engineering identity was introduced. Project/document navigation remains on its existing adapter path.
 
 **Disposition:** source-level Explorer hierarchy correction integrated. Actual row density, expansion behavior, selection highlighting and tooltip legibility still require comparison with the SH-11 reference images in the GUI. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Inspector responsive engineering form layout
+
+The SLD Properties Inspector's dynamic selected-target form now uses a responsive QFormLayout policy: content is top-aligned; labels are consistently left/vertically aligned; non-fixed editor fields expand into available width; long label/control rows wrap instead of forcing horizontal overflow; and horizontal/vertical gaps use the shared style tokens.
+
+This is a layout-only improvement. It does not change the Application-projected parameter catalogue, coupling-group ordering, parameter IDs, units, derived/read-only state, validation authority, or Apply/Commit command boundary. Discipline-specific editors and diagnostic navigation retain their existing ownership.
+
+**Disposition:** source-level Inspector form correction integrated. GUI comparison remains required for narrow/wide Inspector widths, long labels, multi-line validation and editor usability against the SH-11 references. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
