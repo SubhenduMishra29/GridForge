@@ -2705,3 +2705,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 
 - [x] Trace and correct `QLayout: Attempting to add QLayout ... to QWidget ... which already has a layout` and `QLayout::addChildLayout: layout QFormLayout ... already has a parent`: `ui/editors/library/library_workspace_view.py` constructed `_branch_editor_form` with `_branch_editor` as parent, then created a second `QVBoxLayout(_branch_editor)` and attempted to add the already-parented form. The form is now parentless at construction and is inserted once into the vertical layout. Commit: `4aedd718eca36a23b7589fc93b69c732db2f71ec`.
 - **Verification:** source-only; runtime warning clearance remains unverified pending the user's authorized local run.
+
+### CTL Ladder insertion command-path restoration — 2026-12-27
+- [x] Restored the missing `InsertLadderRung` command and `INSERT_LADDER_RUNG = "control.insert_rung"` discriminator required by `ui/control/control_workspace.py`.
+- [x] Reconnected the command through `ControlCommandHandlers` and `ControlApplicationService.insert_rung`; insertion validates identity, enabled flag and zero-based order, preserves existing order if repositioning fails, and records one transactional undo.
+- [ ] Local startup/import verification remains pending. Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
