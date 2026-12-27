@@ -1,3 +1,10 @@
+## GF-MASTER-0188 — CAD-03G Drawing Manager action-error scope invalidation — SOURCE INTEGRATED, ACCEPTANCE OPEN
+
+- Integrated Panda PR #2086's shared `_report_action_error()` handler into the current Drawing Manager. Export, source-navigation and record-removal exceptions now invalidate the project-scoped view when the current project/generation differs or the Application error indicates a scope/project change.
+- This supplements #2085's fail-closed refresh/search/selection/export checks and preserves the canonical Application read model/command boundary.
+- The contributor's test-file replacement removed an existing regression proving that register removal does not delete the exported artifact; that replacement was not copied. Existing artifact-preservation coverage remains in the branch.
+- PR #2086 remains open/draft; source is integrated. GitHub close operation is blocked by HTTP 403 until the authenticated account has a verified email address.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were executed.
 ## GF-MASTER-0185 — CAD-03G Drawing Manager stale-project scope hardening — SOURCE INTEGRATED, ACCEPTANCE OPEN
 
 - Integrated fail-closed stale-scope behavior into the current Drawing Manager without replacing its existing Application read model or command boundary.
