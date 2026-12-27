@@ -569,3 +569,16 @@ The shared ToolShelf previously stayed in compact icon-only mode regardless of h
 The change does not create a second tool catalogue or alter tool identity, routing, active-tool authority, search matching, accessibility descriptions or keyboard focus. The shelf continues to consume canonical ToolDefinition metadata and dispatch through the existing action router.
 
 **Disposition:** source-level implementation integrated. Compare narrow and expanded Tool Shelf states with the SLD reference images and verify that long tool names remain readable at supported dock widths. GUI acceptance remains open; SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SLD Project Explorer hierarchy readability
+
+Improved the ProjectPanelWidget tree presentation without changing its Application-projected hierarchy or selection authority:
+
+- Known equipment type groups now follow a stable engineering-oriented order rather than alphabetical ordering of raw type strings; unknown types remain deterministically ordered after known groups.
+- Group labels show their equipment counts.
+- Equipment rows are deterministically sorted by display name and then Core equipment ID.
+- Equipment row tooltips expose the display name, equipment type and exact Core equipment ID, while accessible descriptions and canonical NODE-domain selection remain intact.
+
+No duplicate equipment registry, search surface, or UI-owned engineering identity was introduced. Project/document navigation remains on its existing adapter path.
+
+**Disposition:** source-level Explorer hierarchy correction integrated. Actual row density, expansion behavior, selection highlighting and tooltip legibility still require comparison with the SH-11 reference images in the GUI. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
