@@ -1,3 +1,7 @@
+## GF-MASTER-0184 — PR #1937 isolated plugin worker partial integration
+
+Integrated the explicit bounded JSON/multiprocessing worker API into the Plugin SDK, with immutable detached configuration and stale worker handle cleanup. This is not a hostile-code sandbox and is not yet wired into EngineeringPluginHost/Application. Windows resource enforcement, network/filesystem isolation, OS identity separation, adapter/result contracts and security acceptance remain OPEN. No runtime or security verification is claimed.
+
 ## GF-MASTER-0183 — PR #1628 dynamic contract compatibility correction
 
 PR #1628 was reconciled selectively. Current physical instrumentation source and schedules remain authoritative. Plugin interoperability contracts were added. The candidate dynamic assembly files were not retained because they target the obsolete `DynamicStateComponent` API and conflict with the current versioned typed-identity/equilibrium contract. Production generator/load/motor/transformer transient integration remains OPEN. No numerical or runtime acceptance is claimed.
