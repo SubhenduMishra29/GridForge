@@ -2632,3 +2632,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - This addresses the import failure raised by `ControlInspector` and reconnects the complete edit path rather than adding a UI-only import shim.
 - Source commits: `cd4eee0e4f4021d80f3f325f3b1c471135b4e783`, `ca23b30091daa14c18fa4a237c6194b13d0552c8`, `b54a9aee1f3a4dd14e4e851dd69a1b6f75484a7b`.
 - No parser/import/test/startup/runtime/GUI checks were run; user-side startup rerun is required.
+
+
+### Protection engineering panels accessibility syntax correction — 2026-12-27
+- Fixed five malformed `_accessible(...)` calls in `ui/protection/protection_engineering_panels.py`. Each call now passes a distinct accessible name and description string, preserving the existing accessibility helper contract.
+- Corrected the ANSI function catalogue, TCC chart, TCC sample table, coordination grading table and coordination operating-point plot.
+- Reconciled the intended calls against the canonical source in repository history; no UI behavior or Protection engineering logic was changed.
+- Source commit: `afdd4e2bc2c9087004f067553dc9fc2b81e21fa0`.
+- Syntax/startup acceptance remains pending; no parser, import, test, runtime or GUI checks were executed.
