@@ -70,6 +70,9 @@ class ControlEditor(QWidget):
         root.addWidget(bottom, 0)
 
         self.setObjectName("ControlEditor")
+        self._diagnostics_available = diagnostics is not None
+        if not self._diagnostics_available:
+            diagnostics_region.setVisible(False)
         self._region_widgets = {
             "header": header, "explorer": explorer_region, "tool_shelf": shelf,
             "tool_settings": settings, "canvas": canvas, "sidebar": inspector_region,
@@ -177,9 +180,14 @@ class ControlEditor(QWidget):
             region_id = getattr(region, "region_id", "")
             frame = self._region_widgets.get(region_id)
             if frame is not None and region_id not in {"header", "canvas", "status"}:
-                frame.setVisible(bool(getattr(region, "visible", True)))
+                visible = bool(getattr(region, "visible", True))
+                if region_id == "diagnostics" and not self._diagnostics_available:
+                    visible = False
+                frame.setVisible(visible)
             minimum = int(getattr(region, "minimum_size", 0) or 0)
             if frame is not None:
+                if region_id == "diagnostics" and not self._diagnostics_available:
+                    frame.setVisible(False)
                 if region_id in {"tool_shelf", "explorer", "sidebar"}: frame.setMinimumWidth(minimum)
                 elif region_id in {"header", "tool_settings", "diagnostics", "status"}: frame.setMinimumHeight(minimum)
             value = getattr(region, "preferred_size", None)
