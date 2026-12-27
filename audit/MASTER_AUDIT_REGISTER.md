@@ -2711,3 +2711,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Successful selection persists through SLDController.set_ct_feeder_root() and the Application command/history boundary. Clear, Escape cancellation, document-switch cancellation and operator status feedback are included.
 - Remaining: bind feeder identity selection and arm/clear actions to the SLD Inspector/feeder-management surface; show the resolved ordered CT sequence; add/execute regressions for snapping, stale context, undo/redo and save/reopen; complete CT first/middle/last journeys.
 - Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## GF-MASTER-0172 — SLD-15 Inspector feeder-root workflow — SOURCE INTEGRATED, ACCEPTANCE DEFERRED
+- PropertiesPanelWidget receives the existing Canvas ToolManager via CanvasComposition and exposes feeder identity, root endpoint, root picking, root clearing and Core-derived CT order review.
+- The order view displays CT equipment IDs, entry/exit P1/P2 roles and topology revision from the canonical SLDController/Application/Core resolver.
+- Root picking activates the canonical Select tool and accepts only exact committed equipment-terminal or Bus hits through the existing exact snap resolver. Draft, equipment-body and presentation-only hits fail closed.
+- Corrected SelectTool persistence routing to the bound SLDController via UI Controller.get_sld_controller(); the UI Controller itself is not treated as the SLD document controller.
+- Remaining: stale-root remediation after topology changes, regression coverage and execution, GUI acceptance, undo/redo/save-reopen, and CT first/middle/last journeys.
+- Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
