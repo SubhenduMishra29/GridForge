@@ -2348,6 +2348,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Add read-only Drawing Register tab to Libraries; expose drawing number/title/discipline/revision/status/type/source/format, plus full title-block, source-document, export, artifact location, size and SHA-256 details.
 - [x] Refresh the view from the canonical Application event bus; retain the existing queued widget-thread refresh and explicit subscription disposal lifecycle.
 - [x] Add regression tests for Application read projection, event execute/undo/redo, cross-project read-model rejection, deterministic ordering, workspace navigation and event-driven refresh. Tests are added but not executed.
+- [x] Carry forward the existing command undo/redo, project persistence round-trip, stale prepared-command, DWG commit/replay/compensation, combined SLD/Control, stale revision, approval-state and interrupted-recovery tests; document the Application acceptance and journal-recovery callback contract. All tests remain unexecuted.
 - [ ] Add governed approval/sign-off lifecycle; exported DWG status remains limited to Preliminary / For Review.
 - [ ] Add drawing-register source-document navigation that resolves through canonical workspace/document identity rather than inferring a destination.
 - [ ] Complete multi-page drawing authoring and CAD-to-Panel Design integration.
