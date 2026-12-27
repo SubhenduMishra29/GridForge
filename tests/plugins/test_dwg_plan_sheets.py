@@ -23,7 +23,7 @@ def _metadata() -> DrawingDocumentMetadata:
         drawing_number="GF-EL-001",
         title="Main Single Line Diagram",
         sheet_size="A1",
-        scale="1:1",
+        scale="NTS",
     )
 
 
@@ -35,7 +35,7 @@ def _sheet(
     title: str | None = None,
     center: tuple[float, float] = (0.0, 0.0),
     height: float = 1000.0,
-    scale: str = "1:1",
+    scale: str = "NTS",
 ) -> DrawingSheet:
     return DrawingSheet(
         sheet_id=sheet_id,
@@ -242,3 +242,43 @@ def test_oda_backend_creates_one_layout_viewport_and_title_block_per_sheet():
     assert first.viewports[0]["view_height"] == 1200.0
     assert second.viewports[0]["view_center_point"] == (800.0, 0.0)
     assert any(item.value == "Sheet 02" for item, _attrs in second.texts)
+
+
+def test_oda_backend_checks_numeric_scale_against_actual_paper_viewport_height():
+    document = _FakeDocument()
+    # A1 viewport paper height is 594 - (10 + 56 + 12) - 10 = 506 mm.
+    # A 1:2 scale therefore requires a 1012 mm model-space view height.
+    sheet = _sheet(
+        "sheet-001",
+        1,
+        "01",
+        height=1012.0,
+        scale="1:2",
+    )
+
+    ODAFileConverterBackend._add_drawing_title_block(document, _metadata(), (sheet,))
+
+    viewport = document.layouts.values["GRIDFORGE_SHEET_001"].viewports[0]
+    assert viewport["size"][1] == 506.0
+    assert viewport["view_height"] == 1012.0
+    assert viewport["size"][1] / viewport["view_height"] == 0.5
+
+
+def test_oda_backend_rejects_numeric_scale_that_disagrees_with_viewport_height():
+    import pytest
+
+    document = _FakeDocument()
+    sheet = _sheet(
+        "sheet-001",
+        1,
+        "01",
+        height=1000.0,
+        scale="1:1",
+    )
+
+    with pytest.raises(ValueError, match="declares scale"):
+        ODAFileConverterBackend._add_drawing_title_block(
+            document,
+            _metadata(),
+            (sheet,),
+        )
