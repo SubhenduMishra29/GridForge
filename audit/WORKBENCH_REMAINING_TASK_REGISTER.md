@@ -2610,3 +2610,34 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Restored the complete call using the loaded context, loaded project, loaded network, resolved presentation and typed presentation collection; the method returns the activation result directly.
 - Reviewed the PR #2022 changed-file patch set (176 files, including 152 Python files) for obvious truncation signatures and escaped-quote patterns. The two escaped-string matches were valid `\n` and `\x00` validation literals; no other obvious truncated call was flagged by this narrow heuristic.
 - Status: correction committed and source fetch-back pending/required; this review is not equivalent to parsing or compiling the full Python tree. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. User-side `py main.py` rerun remains required.
+
+
+### Startup syntax correction — instrumentation wiring endpoint resolver (2026-12-27)
+- Fixed the malformed return annotation on `_active_carrier_segments` in `core/application/instrumentation_wiring_endpoint_resolver.py`.
+- The reported parser error at line 150 was caused by a missing outer `tuple[` in the return type.
+- Awaiting user startup rerun; no compilation/import/runtime verification performed.
+
+## 2026-12-27 — CAD-03E/G Drawing Manager GUI and governed export action
+
+- [x] Reconcile the Drawing Register workspace contribution onto the latest canonical continuation base without wholesale-merging the stale PR #2078 branch.
+- [x] Expose the Application-owned Drawing Register read model and semantic change event through the existing Application event path.
+- [x] Keep Approved / As Built status assignment, mutation and removal outside generic reversible Drawing Register commands.
+- [x] Add the project-scoped Drawing Manager dialog with search, provenance inspection, exact source-document navigation and Application-command-backed non-governed record removal.
+- [x] Add Libraries navigation and the canonical Tools → General → CAD Export → Drawing Manager action.
+- [x] Add a project-linked export metadata form with separate SLD/Control drawing identity, revision, sheet, scale and symbol convention inputs.
+- [x] Bind the configured DWG workflow to ApplicationDrawingRegisterAdapter commit and exact compensation callbacks; do not treat export as approval.
+- [x] Fail closed: New DWG Export remains disabled when no host workflow is injected; only Preliminary / For Review statuses can be requested.
+- [ ] Inject and validate the production DWGExportWorkflow, ODA executable/backend, reviewed CAD SymbolRegistry and approved SLD/Control projection builders.
+- [ ] Execute regression tests, Qt interaction journeys, export publication/compensation/recovery, persistence round-trip and engineer GUI acceptance in an authorized environment.
+- [ ] Implement authenticated reviewer identity/authorization, revision-bound append-only approval evidence, governed rework/re-issue, multi-page CAD authoring/import and CAD-to-Panel Design integration.
+- **Verification:** source fetch-back/static inspection only. Tests are present but unexecuted; no imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or numerical checks are claimed.
+
+## 2026-12-27 — CAD-01 DWG foundation regression restoration and snapshot adapter correction
+
+- [x] Restore the 18 focused DWG regression modules from Madhuri PR #19 under the current canonical tests tree.
+- [x] Correct ApplicationDrawingSnapshotAdapter so it does not require a project_id field absent from NetworkReadModel; retain Application lifecycle project identity, revision and activation-generation fences.
+- [x] Update atomic publication tests for the current exclusive no-overwrite behavior.
+- [x] Update Control snapshot tests to supply explicit fingerprint-reviewed ControlCoordinateTransform mappings.
+- [ ] Execute restored DWG foundation tests and the new Application Drawing Register / UI tests in an authorized verification environment.
+- [ ] Validate actual ODA publication, round-trip integrity, failure recovery, Application commit/compensation and project persistence.
+- **Verification:** source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or persistence checks were run.
