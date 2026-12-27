@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from dataclasses import replace
 
 from core.application.bootstrap import create_application
 from core.application.events import DrawingRegisterChanged
@@ -105,16 +106,7 @@ def test_drawing_register_read_model_rejects_cross_project_entries():
 
 def test_drawing_register_read_model_requires_deterministic_entry_order():
     first = _entry("project-a")
-    second = DrawingRegisterEntry(
-        **{
-            **{
-                name: getattr(first, name)
-                for name in first.__dataclass_fields__
-            },
-            "record_id": "export-000:sld",
-        }
-    )
-    from core.application.application import Application
+    second = replace(first, record_id="export-000:sld")
 
     def project(entry: DrawingRegisterEntry) -> DrawingRegisterEntryReadModel:
         return DrawingRegisterEntryReadModel(
