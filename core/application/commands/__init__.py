@@ -78,6 +78,7 @@ from .sld_commands import (
     SET_SLD_NODE_PRESENTATION, SET_SLD_CONNECTION_ROUTE, SET_SLD_NODE_PROPERTIES,
     SET_SLD_ANNOTATION_BLOCKS, SetSLDNodePresentationCommand,
     SetSLDConnectionRouteCommand, SetSLDNodePropertiesCommand,
+    SET_SLD_CT_FEEDER_ROOT, SetSLDCTFeederRootCommand,
     SetSLDAnnotationBlocksCommand,
     CREATE_SLD_LAYER, UPDATE_SLD_LAYER, DELETE_SLD_LAYER, REORDER_SLD_LAYERS,
     CreateSLDLayerCommand, UpdateSLDLayerCommand, DeleteSLDLayerCommand,
