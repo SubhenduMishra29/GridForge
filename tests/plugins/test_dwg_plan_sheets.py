@@ -36,6 +36,8 @@ def _sheet(
     center: tuple[float, float] = (0.0, 0.0),
     height: float = 1000.0,
     scale: str = "1:1",
+    orientation: str = "landscape",
+    model_extents: tuple[float, float, float, float] | None = None,
 ) -> DrawingSheet:
     return DrawingSheet(
         sheet_id=sheet_id,
@@ -46,10 +48,13 @@ def _sheet(
         scale=scale,
         view_center=center,
         view_height=height,
+        orientation=orientation,
+        model_extents=model_extents,
     )
 
 
 def _plan(sheets: tuple[DrawingSheet, ...], *, revision: str = "R0") -> DrawingPlan:
+    schema_version = 4 if sheets and all(sheet.model_extents is not None for sheet in sheets) else 3
     return DrawingPlan(
         project_id="project-001",
         export_id=f"export-{revision}",
@@ -57,7 +62,7 @@ def _plan(sheets: tuple[DrawingSheet, ...], *, revision: str = "R0") -> DrawingP
         symbol_profile=SymbolProfile.IEC_60617,
         drawing_types=("sld",),
         entities=(),
-        schema_version=3,
+        schema_version=schema_version,
         document_metadata=_metadata(),
         sheets=sheets,
     )
@@ -242,3 +247,64 @@ def test_oda_backend_creates_one_layout_viewport_and_title_block_per_sheet():
     assert first.viewports[0]["view_height"] == 1200.0
     assert second.viewports[0]["view_center_point"] == (800.0, 0.0)
     assert any(item.value == "Sheet 02" for item, _attrs in second.texts)
+
+
+def test_schema_v4_serializes_explicit_orientation_and_model_extents():
+    sheet = _sheet(
+        "sheet-001", 1, "01",
+        height=506.0,
+        orientation="LANDSCAPE",
+        model_extents=(-400.0, -200.0, 400.0, 200.0),
+    )
+
+    plan = _plan((sheet,))
+    payload = drawing_plan_to_dict(plan)
+
+    assert plan.schema_version == 4
+    assert payload["sheets"][0]["orientation"] == "landscape"
+    assert payload["sheets"][0]["model_extents"] == [-400.0, -200.0, 400.0, 200.0]
+
+
+def test_schema_v4_rejects_horizontal_model_extents_outside_viewport():
+    import pytest
+
+    with pytest.raises(ValueError, match="do not fit"):
+        _plan((
+            _sheet(
+                "sheet-wide", 1, "01",
+                height=506.0,
+                model_extents=(-420.0, -200.0, 420.0, 200.0),
+            ),
+        ))
+
+
+def test_schema_v4_uses_portrait_page_dimensions_for_viewport_fit():
+    document = _FakeDocument()
+    sheet = _sheet(
+        "sheet-portrait", 1, "P01",
+        height=753.0,
+        orientation="portrait",
+        model_extents=(-250.0, -300.0, 250.0, 300.0),
+    )
+    plan = _plan((sheet,))
+
+    ODAFileConverterBackend._add_drawing_title_block(document, _metadata(), plan.sheets)
+
+    layout = document.layouts.values["GRIDFORGE_SHEET_001"]
+    assert plan.schema_version == 4
+    assert layout.page == ((594.0, 841.0), (0, 0, 0, 0))
+    assert layout.viewports[0]["size"] == (574.0, 753.0)
+    assert layout.viewports[0]["view_height"] == 753.0
+
+
+def test_schema_v4_rejects_invalid_orientation_and_model_extents():
+    import pytest
+
+    with pytest.raises(ValueError, match="orientation"):
+        _sheet("bad-orientation", 1, "01", orientation="diagonal")
+
+    with pytest.raises(ValueError, match="positive width and height"):
+        _sheet(
+            "bad-extents", 1, "01",
+            model_extents=(10.0, 0.0, 5.0, 10.0),
+        )
