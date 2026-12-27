@@ -66,7 +66,7 @@ class ApplicationDrawingSnapshot:
 
 
 class DrawingPlanFactory:
-    """Assemble and validate a DrawingPlan from a detached Application snapshot."""
+    """Assemble a DrawingPlan; optional schema-3 sheets are explicit presentation metadata."""
 
     @staticmethod
     def from_snapshot(
