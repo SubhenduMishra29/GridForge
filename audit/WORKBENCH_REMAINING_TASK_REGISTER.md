@@ -1,3 +1,15 @@
+
+### PR #1937 / issue #836 — selective worker API integration — 2026-12-27
+
+- [x] Added the explicit opt-in `IsolatedPluginContainer` / `PluginContainerSpec` worker supervisor to the Plugin SDK and exported the public API.
+- [x] Added bounded JSON-byte IPC, request correlation, recursive configuration detachment/freezing, finite timeout validation, stale worker-handle cleanup and safe pipe cleanup when process startup fails.
+- [x] Documented the non-sandbox boundary and confirmed no default activation in EngineeringPluginHost or UI PluginManager.
+- [ ] Add canonical Application-owned worker lifecycle/telemetry integration only after defining plugin result schemas and command authorization.
+- [ ] Implement Windows Job Objects, filesystem allowlisting, dedicated low-privilege OS identity, network egress denial, subprocess restrictions and deployment-level isolation.
+- [ ] Complete security review, negative protocol tests, cross-platform lifecycle acceptance and resource-limit evidence.
+- **Disposition:** PR #1937 remains open/draft; only the unique worker API was integrated. The 300-file branch was not merged wholesale due broad overlap with newer #2022 source. Issue #836 remains PARTIAL and NOT SECURITY ACCEPTED.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/security checks were run.
+
 ## 2026-12-27 — PR #1937 isolated worker source integration
 
 - [x] Added explicit `core/plugin_sdk/isolated_container.py` worker supervisor and public SDK exports.
