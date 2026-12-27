@@ -73,6 +73,49 @@ class DrawingDocumentMetadata:
 
 
 @dataclass(frozen=True, slots=True)
+class DrawingSheet:
+    """One explicit paper-space sheet viewing a declared region of shared modelspace."""
+
+    sheet_id: str
+    sequence: int
+    sheet_number: str
+    title: str
+    sheet_size: str
+    scale: str
+    view_center: tuple[float, float]
+    view_height: float
+
+    def __post_init__(self) -> None:
+        for name in ("sheet_id", "sheet_number", "title", "sheet_size", "scale"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+            object.__setattr__(self, name, value.strip())
+        if isinstance(self.sequence, bool) or not isinstance(self.sequence, int) or self.sequence < 1:
+            raise ValueError("sequence must be a positive integer")
+        size = self.sheet_size.upper()
+        if size not in {"A0", "A1", "A2", "A3", "A4"}:
+            raise ValueError(f"Unsupported drawing sheet size: {self.sheet_size!r}")
+        object.__setattr__(self, "sheet_size", size)
+        center = tuple(self.view_center)
+        if len(center) != 2 or any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
+            for value in center
+        ):
+            raise ValueError("view_center must contain two finite world-coordinate values")
+        object.__setattr__(self, "view_center", tuple(float(value) for value in center))
+        if (
+            isinstance(self.view_height, bool)
+            or not isinstance(self.view_height, (int, float))
+            or not math.isfinite(float(self.view_height))
+            or self.view_height <= 0
+        ):
+            raise ValueError("view_height must be finite and positive")
+        object.__setattr__(self, "view_height", float(self.view_height))
+
+
+@dataclass(frozen=True, slots=True)
 class DrawingEntity:
     """One CAD-neutral primitive with a stable GridForge identity."""
     entity_id: str
@@ -96,7 +139,7 @@ class DrawingEntity:
 
 @dataclass(frozen=True, slots=True)
 class DrawingPlan:
-    """Versioned immutable snapshot consumed by CAD export backends."""
+    """Versioned immutable CAD snapshot; schema 3 adds explicit multi-page sheets."""
     project_id: str
     export_id: str
     source_revision: str
@@ -110,6 +153,7 @@ class DrawingPlan:
     source_id: str | None = None
     source_document_id: str | None = None
     document_metadata: DrawingDocumentMetadata | None = None
+    sheets: tuple[DrawingSheet, ...] = ()
 
     def __post_init__(self) -> None:
         for name in ("project_id", "export_id", "source_revision", "units", "coordinate_system"):
@@ -133,20 +177,46 @@ class DrawingPlan:
                 raise ValueError("Control export plans require source_id as the program identity")
             if self.source_document_id is not None:
                 raise ValueError("Control export plans must not carry an SLD document identity")
-        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version not in {1, 2}:
-            raise ValueError("schema_version must be 1 or 2")
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version not in {1, 2, 3}:
+            raise ValueError("schema_version must be 1, 2 or 3")
         if self.document_metadata is not None:
             if not isinstance(self.document_metadata, DrawingDocumentMetadata):
                 raise TypeError("document_metadata must be DrawingDocumentMetadata")
             if self.document_metadata.project_id != self.project_id:
                 raise ValueError("drawing metadata project_id must match the drawing plan")
             if self.schema_version < 2:
-                raise ValueError("document metadata requires drawing plan schema_version 2")
+                raise ValueError("document metadata requires drawing plan schema_version 2 or later")
         if not isinstance(self.symbol_profile, SymbolProfile):
             try:
                 object.__setattr__(self, "symbol_profile", SymbolProfile(self.symbol_profile))
             except (TypeError, ValueError) as exc:
                 raise ValueError("symbol_profile must be ansi_ieee or iec_60617") from exc
+        sheets = tuple(self.sheets)
+        if any(not isinstance(item, DrawingSheet) for item in sheets):
+            raise TypeError("sheets must contain only DrawingSheet values")
+        if self.schema_version == 3 and (self.document_metadata is None or not sheets):
+            raise ValueError("drawing plan schema_version 3 requires document metadata and at least one sheet")
+        if self.schema_version < 3 and sheets:
+            raise ValueError("multi-page sheets require drawing plan schema_version 3")
+        if sheets:
+            sheet_ids = [item.sheet_id.casefold() for item in sheets]
+            sheet_numbers = [item.sheet_number.casefold() for item in sheets]
+            sequences = [item.sequence for item in sheets]
+            if len(sheet_ids) != len(set(sheet_ids)):
+                raise ValueError("DrawingPlan contains duplicate sheet_id values")
+            if len(sheet_numbers) != len(set(sheet_numbers)):
+                raise ValueError("DrawingPlan contains duplicate sheet_number values")
+            if len(sequences) != len(set(sequences)):
+                raise ValueError("DrawingPlan contains duplicate sheet sequence values")
+            sheets = tuple(sorted(sheets, key=lambda item: item.sequence))
+            if self.document_metadata is not None:
+                primary_sheet = sheets[0]
+                if (
+                    self.document_metadata.sheet_size != primary_sheet.sheet_size
+                    or self.document_metadata.scale != primary_sheet.scale
+                ):
+                    raise ValueError("drawing-level metadata must describe the primary sheet")
+        object.__setattr__(self, "sheets", sheets)
         drawing_types = tuple(self.drawing_types)
         if not drawing_types or any(not isinstance(item, str) or not item.strip() for item in drawing_types):
             raise ValueError("drawing_types must contain non-empty names")
@@ -174,7 +244,7 @@ def drawing_plan_to_dict(plan: DrawingPlan) -> dict[str, Any]:
     """Return the canonical, stable representation of a validated plan."""
     if not isinstance(plan, DrawingPlan):
         raise TypeError("plan must be a DrawingPlan")
-    return {
+    result = {
         "schema_version": plan.schema_version,
         "project_id": plan.project_id,
         "export_id": plan.export_id,
@@ -210,6 +280,21 @@ def drawing_plan_to_dict(plan: DrawingPlan) -> dict[str, Any]:
             for entity in plan.entities
         ],
     }
+    if plan.schema_version >= 3:
+        result["sheets"] = [
+            {
+                "sheet_id": sheet.sheet_id,
+                "sequence": sheet.sequence,
+                "sheet_number": sheet.sheet_number,
+                "title": sheet.title,
+                "sheet_size": sheet.sheet_size,
+                "scale": sheet.scale,
+                "view_center": list(sheet.view_center),
+                "view_height": sheet.view_height,
+            }
+            for sheet in plan.sheets
+        ]
+    return result
 
 
 def serialize_drawing_plan(plan: DrawingPlan) -> str:
@@ -224,6 +309,6 @@ def serialize_drawing_plan(plan: DrawingPlan) -> str:
 
 
 __all__ = [
-    "DrawingDocumentMetadata", "DrawingEntity", "DrawingPlan", "SymbolProfile",
+    "DrawingDocumentMetadata", "DrawingSheet", "DrawingEntity", "DrawingPlan", "SymbolProfile",
     "drawing_plan_to_dict", "serialize_drawing_plan",
 ]
