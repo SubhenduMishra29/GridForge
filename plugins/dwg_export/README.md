@@ -268,3 +268,28 @@ builders before export can be enabled. The original 18 DWG regression modules
 from Madhuri PR #19 are restored under `tests/`; the NetworkReadModel adapter
 contract and no-overwrite publication expectations were reconciled to the
 current source. These tests have not been executed.
+
+## Multi-page drawing plans
+
+Drawing-plan schema version 3 supports one immutable drawing issue with multiple
+explicit paper-space sheets. Each `DrawingSheet` has a stable sheet ID, unique
+sequence and sheet number, title, paper size, scale, and an explicit modelspace
+view center and view height. The plan rejects duplicate sheet identities,
+numbers and sequence values, and canonicalizes sheet order by sequence.
+
+The ODA backend emits one paper-space layout and one viewport per sheet while
+keeping the engineering entities in the shared modelspace exactly once. Each
+viewport uses the declared view center and height; the exporter does not guess
+page breaks, split engineering objects, infer drawing extents, or create
+additional electrical semantics. Each layout receives a separate title block
+and page setup. Legacy schema 1/2 plans retain the original single-layout
+behavior and deterministic serialization.
+
+Construct schema 3 through `DrawingPlanFactory.from_snapshot(..., document_metadata=..., sheets=...)`.
+The drawing-level `sheet_size` and `scale` in `DrawingDocumentMetadata` summarize
+the primary sheet and must match it; each `DrawingSheet` carries its own paper
+size and scale. Multi-page layout is presentation metadata over the detached
+plan; it does not mutate Application/Core state. The existing DWG-to-DXF
+round-trip comparison includes all paper-space layout entities, including
+viewport definitions. This remains an ODA same-tool round-trip check, not
+independent AutoCAD/BricsCAD interoperability approval.
