@@ -71,6 +71,12 @@ class ControlSurfaceHost(QWidget):
         equipment_registry: Any | None = None,
         tool_manager: Any | None = None,
         control_explorer: QWidget | None = None,
+        control_inspector: QWidget | None = None,
+        control_status: QWidget | None = None,
+        protection_explorer: QWidget | None = None,
+        protection_inspector: QWidget | None = None,
+        protection_diagnostics: QWidget | None = None,
+        protection_status: QWidget | None = None,
         project_selection_handler: Any | None = None,
         tool_activation_handler: Any | None = None,
         parent: QWidget | None = None,
@@ -87,8 +93,17 @@ class ControlSurfaceHost(QWidget):
             raise TypeError("All workspace surfaces must be QWidget instances.")
         if any(not isinstance(item, ToolDefinition) for item in tool_definitions):
             raise TypeError("tool_definitions must contain ToolDefinition objects.")
-        if control_explorer is not None and not isinstance(control_explorer, QWidget):
-            raise TypeError("control_explorer must be a QWidget when supplied.")
+        for name, widget in (
+            ("control_explorer", control_explorer),
+            ("control_inspector", control_inspector),
+            ("control_status", control_status),
+            ("protection_explorer", protection_explorer),
+            ("protection_inspector", protection_inspector),
+            ("protection_diagnostics", protection_diagnostics),
+            ("protection_status", protection_status),
+        ):
+            if widget is not None and not isinstance(widget, QWidget):
+                raise TypeError(f"{name} must be a QWidget when supplied.")
 
         activators = dict(tool_activators or {})
         if tool_activator is not None:
@@ -167,6 +182,8 @@ class ControlSurfaceHost(QWidget):
                 ControlEditor(
                     surface=normalized["control"],
                     explorer=control_explorer,
+                    inspector=control_inspector,
+                    status=control_status,
                     tool_shelf=make_tool_shelf("control", self._host),
                     parent=self._host,
                 ),
@@ -176,6 +193,10 @@ class ControlSurfaceHost(QWidget):
                 "protection-editor",
                 ProtectionEditor(
                     surface=normalized["protection"],
+                    explorer=protection_explorer,
+                    inspector=protection_inspector,
+                    diagnostics=protection_diagnostics,
+                    status=protection_status,
                     tool_shelf=make_tool_shelf("protection", self._host),
                     parent=self._host,
                 ),
