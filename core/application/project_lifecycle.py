@@ -762,9 +762,14 @@ class ProjectLifecycleService:
             project_history_archive=merged_archive,
         )
         presentation, collection = self._presentation_for_loaded(loaded)
-        activated = self._activate_candidate(
+        return self._activate_candidate(
             loaded.context,
-            loaded
+            loaded,
+            loaded.network,
+            presentation,
+            presentation_collection=collection,
+        )
+
     def discard_project_changes(self) -> ProjectContext:
         """Restore the persisted project state without manipulating command history."""
         self._ensure_not_disposed()
