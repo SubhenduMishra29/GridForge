@@ -538,3 +538,14 @@ The FBD reference family (including the dedicated function-block editor referenc
 - Existing widget instances, signal connections, Application command dispatch, read-model projection and engineering behavior are retained.
 
 **Disposition:** source composition correction integrated on the #2022 continuation branch. It is not a claim of visual equivalence; actual window proportions, narrow-window behavior, clipping, focus order and interaction remain unverified until authorized GUI comparison. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SLD header control hierarchy correction
+
+The SLD editor header previously placed identity, three acquisition/terminal selectors, three canvas toggles, four panel toggles and Restore in one horizontal layout. This creates an unnecessarily dense control strip and leaves no semantic distinction between canvas behavior and workspace composition.
+
+- Split the header into an identity/acquisition-settings row and a canvas/panel-actions row.
+- Added explicit Canvas and Panels group labels, styled through the canonical stylesheet tokens.
+- Preserved the existing combo boxes, toggle buttons, object names, keyboard shortcuts/actions, signal handlers, accessibility descriptions and explicit focus/tab-order sequence.
+- No duplicate control state, alternate action route or new settings owner was introduced.
+
+**Disposition:** source composition correction integrated on the #2022 continuation branch. This is not rendered acceptance: compare at supported window widths, verify no clipping, and confirm keyboard/focus behavior in the authorized GUI session. SH-11 remains PARTIAL; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
