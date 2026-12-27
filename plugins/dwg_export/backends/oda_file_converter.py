@@ -189,9 +189,92 @@ class ODAFileConverterBackend:
         )
 
     @staticmethod
-    def _add_drawing_title_block(document: Any, metadata: Any) -> None:
-        """Render the controlled drawing identity in a dedicated paper-space layout."""
+    def _add_multi_page_sheet_title_block(document: Any, metadata: Any, sheet: Any) -> None:
+        """Create one paper-space layout with an explicit modelspace viewport and title block."""
+        sheet_dimensions = {
+            "A0": (1189.0, 841.0),
+            "A1": (841.0, 594.0),
+            "A2": (594.0, 420.0),
+            "A3": (420.0, 297.0),
+            "A4": (297.0, 210.0),
+        }
+        width, height = sheet_dimensions[sheet.sheet_size]
+        title_layer = "GF-TITLE-BLOCK"
+        viewport_layer = "GF-VIEWPORT"
+        if title_layer not in document.layers:
+            document.layers.new(title_layer, dxfattribs={"color": 7})
+        if viewport_layer not in document.layers:
+            document.layers.new(viewport_layer, dxfattribs={"color": 8})
+        layout_name = f"GRIDFORGE_SHEET_{sheet.sequence:03d}"
+        if layout_name in document.layouts:
+            raise ValueError(f"Drawing already contains reserved layout {layout_name!r}")
+        layout = document.layouts.new(layout_name)
+
+        left, bottom = 10.0, 10.0
+        block_width, block_height = min(180.0, width - 20.0), 56.0
+        right, top = left + block_width, bottom + block_height
+        vertical = left + block_width * 0.52
+        fields = (
+            ("PROJECT", metadata.project_name, "DRAWING TITLE", metadata.title),
+            ("DRAWING NUMBER", metadata.drawing_number, "REVISION", metadata.revision),
+            ("DISCIPLINE", metadata.discipline, "STATUS", metadata.status),
+            ("SHEET", f"{sheet.sheet_number} / {sheet.sheet_size}", "SCALE", sheet.scale),
+            ("SHEET TITLE", sheet.title, "SHEET ID", sheet.sheet_id),
+        )
+        row_height = block_height / len(fields)
+        for start, end in (
+            ((left, bottom), (right, bottom)),
+            ((left, top), (right, top)),
+            ((left, bottom), (left, top)),
+            ((right, bottom), (right, top)),
+            ((vertical, bottom), (vertical, top)),
+        ):
+            layout.add_line(start, end, dxfattribs={"layer": title_layer})
+        for row in range(1, len(fields)):
+            y = top - row * row_height
+            layout.add_line((left, y), (right, y), dxfattribs={"layer": title_layer})
+        cell_y = top - 2.8
+        label_height = 1.35
+        value_height = 1.8 if sheet.sheet_size == "A4" else 2.1
+        for left_label, left_value, right_label, right_value in fields:
+            layout.add_text(left_label, dxfattribs={
+                "layer": title_layer, "height": label_height,
+            }).set_placement((left + 2.0, cell_y))
+            layout.add_text(left_value, dxfattribs={
+                "layer": title_layer, "height": value_height,
+            }).set_placement((left + 2.0, cell_y - 3.0))
+            layout.add_text(right_label, dxfattribs={
+                "layer": title_layer, "height": label_height,
+            }).set_placement((vertical + 2.0, cell_y))
+            layout.add_text(right_value, dxfattribs={
+                "layer": title_layer, "height": value_height,
+            }).set_placement((vertical + 2.0, cell_y - 3.0))
+            cell_y -= row_height
+        layout.page_setup(size=(width, height), margins=(0, 0, 0, 0))
+
+        viewport_bottom = bottom + block_height + 12.0
+        viewport_top = height - 10.0
+        viewport_width = width - 20.0
+        viewport_height = viewport_top - viewport_bottom
+        if viewport_width <= 0 or viewport_height <= 0:
+            raise ValueError(f"Sheet {sheet.sheet_id!r} has no usable paper-space viewport area")
+        layout.add_viewport(
+            center=(width / 2.0, (viewport_bottom + viewport_top) / 2.0),
+            size=(viewport_width, viewport_height),
+            view_center_point=sheet.view_center,
+            view_height=sheet.view_height,
+            status=2,
+            dxfattribs={"layer": viewport_layer},
+        )
+
+    @staticmethod
+    def _add_drawing_title_block(document: Any, metadata: Any, sheets: tuple[Any, ...] = ()) -> None:
+        """Render legacy single-sheet or explicit multi-sheet paper-space layouts."""
         if metadata is None:
+            return
+        if sheets:
+            for sheet in sheets:
+                ODAFileConverterBackend._add_multi_page_sheet_title_block(document, metadata, sheet)
             return
         sheet_dimensions = {
             "A0": (1189.0, 841.0),
@@ -388,7 +471,7 @@ class ODAFileConverterBackend:
         mapping_fingerprint = next(iter(mapping_records), None)
         mapping_details = mapping_records.get(mapping_fingerprint) if mapping_fingerprint else None
         plan_digest = hashlib.sha256(serialize_drawing_plan(plan).encode("utf-8")).hexdigest()
-        return {
+        manifest = {
             "manifest_schema_version": 1,
             "export_id": plan.export_id,
             "project_id": plan.project_id,
@@ -420,6 +503,22 @@ class ODAFileConverterBackend:
             "target_version": target_version,
             "entity_count": len(plan.entities),
         }
+        if plan.schema_version >= 3:
+            manifest["drawing_plan_schema_version"] = plan.schema_version
+            manifest["sheets"] = [
+                {
+                    "sheet_id": sheet.sheet_id,
+                    "sequence": sheet.sequence,
+                    "sheet_number": sheet.sheet_number,
+                    "title": sheet.title,
+                    "sheet_size": sheet.sheet_size,
+                    "scale": sheet.scale,
+                    "view_center": list(sheet.view_center),
+                    "view_height": sheet.view_height,
+                }
+                for sheet in plan.sheets
+            ]
+        return manifest
 
     @staticmethod
     def _attach_identity(
@@ -804,7 +903,7 @@ class ODAFileConverterBackend:
             doc.header["$PROJECTNAME"] = plan.project_id[:255]
             artifact_manifest = self._build_export_manifest(plan, self._symbols, version)
             manifest_digest = self._attach_export_manifest(doc, artifact_manifest)
-            self._add_drawing_title_block(doc, plan.document_metadata)
+            self._add_drawing_title_block(doc, plan.document_metadata, plan.sheets)
             defined_blocks: set[str] = set()
             for entity in plan.entities:
                 if entity.layer not in doc.layers:
