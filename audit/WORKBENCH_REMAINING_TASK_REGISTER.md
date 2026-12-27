@@ -2381,6 +2381,25 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - **Verification:** Core source change and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. SLD-15 remains open for Application/SLD workflow integration and acceptance.
 - [x] Expose the Core sequence through an Application facade that requires an active project, valid/current topology and matching project/activation/topology provenance; the UI receives the detached Core sequence only.
 
+## 2026-12-27 — SLD-15 explicit feeder-root persistence
+- [x] Add `SetSLDCTFeederRootCommand` to author or clear a feeder-specific root endpoint using a canonical `TopologyEndpointReference` mapping.
+- [x] Persist the root registry (`ct_feeder_roots`) in SLD document metadata and mutate it through `SLDService` inside the Application transaction with an identity-checked inverse for undo/rollback.
+- [x] Expose controller methods to set/read the root and resolve the ordered CT sequence through the Application facade; root selection remains an explicit engineer/controller input, never inferred from P1/P2 or insertion ancestry.
+- [ ] Connect an actual SLD terminal/bus selection interaction to `set_ct_feeder_root`, including clear/reassign behavior and operator feedback.
+- [ ] Add tests for command validation, persistence/reopen, undo/redo, stale root rejection, and multiple feeder IDs; tests remain deferred under the current restriction.
+- [ ] Verify complete CT first/middle/last journeys and rendered sequence presentation when runtime/GUI checks are authorized.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-27 — SLD-15 SelectTool feeder-root endpoint picking
+- [x] Add an explicit SelectTool arm operation scoped to a named feeder and the active SLD document; the next canvas click is reserved for root selection rather than ordinary selection/drag.
+- [x] Reuse the existing typed canvas hit and exact snap resolver for committed equipment terminals and committed Bus attachments. Convert only canonical Core EndpointReference values into TopologyEndpointReference; draft and presentation-only endpoints fail closed.
+- [x] Persist through SLDController.set_ct_feeder_root(), hence the existing Application command/history boundary; provide explicit clear operation, Escape cancellation, document-switch cancellation and operator status feedback.
+- [ ] Bind the arm/clear operations to the SLD Inspector or feeder-management surface so the engineer can choose a feeder identity and invoke the operation without a programmatic tool call.
+- [ ] Add tests for terminal/Bus selection, ambiguous/draft/stale hits, document switching, Escape, clear/reassign, undo/redo and save/reopen; tests remain deferred.
+- [ ] Resolve and display the ordered CT sequence after root assignment, and complete first/middle/last insertion journeys.
+- **Verification:** SelectTool source updated and fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks; visual acceptance remains open.
+
 
 ## 2026-12-27 — CAD-03E Drawing Register read projection and Libraries workspace
 - [x] Add immutable detached DrawingRegisterEntryReadModel / DrawingRegisterReadModel with active project identity, activation generation, deterministic entry ordering and artifact-integrity provenance.
