@@ -10297,22 +10297,12 @@ class Application:
             replacement_register = command.payload.get("replacement_register")
             if expected_register is None or replacement_register is None:
                 raise RuntimeError("Drawing Register semantic event lacks immutable before/after snapshots.")
+            expected_entries = {item.record_id: item for item in expected_register.entries}
+            replacement_entries = {item.record_id: item for item in replacement_register.entries}
             changed_record_ids = tuple(sorted(
-                {
-                    item.record_id for item in expected_register.entries
-                } ^ {
-                    item.record_id for item in replacement_register.entries
-                }
-                | {
-                    record_id
-                    for record_id in {
-                        item.record_id for item in expected_register.entries
-                    } & {
-                        item.record_id for item in replacement_register.entries
-                    }
-                    if next(item for item in expected_register.entries if item.record_id == record_id)
-                    != next(item for item in replacement_register.entries if item.record_id == record_id)
-                }
+                record_id
+                for record_id in expected_entries.keys() | replacement_entries.keys()
+                if expected_entries.get(record_id) != replacement_entries.get(record_id)
             ))
             self._event_bus.publish(DrawingRegisterChanged(
                 operation=operation,
