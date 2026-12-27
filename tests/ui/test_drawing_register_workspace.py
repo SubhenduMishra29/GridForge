@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+from core.application.bootstrap import create_application
+from core.cad.drawing_register import DrawingRegisterEntry
+from core.network.network import Network
+from ui.editors.library.library_editor import LibraryEditor
+from ui.editors.library.library_workspace_view import LibraryWorkspaceView
+from ui.equipment.equipment_registry import EquipmentRegistry
+
+
+class _ToolManager:
+    active_tool_id = None
+
+    def activate(self, tool_id: str, *, cancel_active_creation: bool = False):
+        return type("Tool", (), {"tool_id": tool_id})()
+
+
+def _drawing_entry(project_id: str) -> DrawingRegisterEntry:
+    return DrawingRegisterEntry(
+        record_id="export-001:sld",
+        project_id=project_id,
+        drawing_type="sld",
+        drawing_number="GF-EL-001",
+        title="Main Single Line Diagram",
+        discipline="Electrical",
+        revision="A",
+        status="For Review",
+        sheet_size="A1",
+        scale="1:1",
+        export_id="export-001",
+        source_revision="0",
+        output_location="/drawings/GF-EL-001.dwg",
+        format="dwg",
+        entity_count=12,
+        backend_id="test-backend",
+        artifact_size=128,
+        artifact_sha256="a" * 64,
+        source_kind="sld_export_snapshot",
+        source_id="SLD-MAIN",
+        source_document_id="SLD-MAIN",
+    )
+
+
+def test_libraries_workspace_projects_drawing_register_events_and_provenance(qapp):
+    application = create_application(Network())
+    surface = LibraryWorkspaceView(
+        application=application,
+        equipment_registry=EquipmentRegistry.create_default(),
+        tool_manager=_ToolManager(),
+    )
+    editor = LibraryEditor(surface=surface)
+    project_id = application.project_lifecycle.context.project_id
+
+    assert surface._tabs.count() == 5
+    assert surface._drawing_register_table.rowCount() == 0
+
+    result = application.drawing_register_service.add_entry(_drawing_entry(project_id))
+
+    assert result.success is True
+    assert surface._drawing_register_table.rowCount() == 1
+    assert surface._drawing_register_table.item(0, 0).text() == "GF-EL-001"
+
+    surface._drawing_register_table.selectRow(0)
+    details = [surface._drawing_register_details.item(i).text()
+               for i in range(surface._drawing_register_details.count())]
+    assert any("Output artifact: /drawings/GF-EL-001.dwg" in value for value in details)
+    assert any(f"SHA-256: {'a' * 64}" in value for value in details)
+
+    editor._navigation.setCurrentRow(4)
+    assert surface._tabs.currentIndex() == 4
+
+    editor.dispose_editor()
+    editor.close()
+    surface.close()
