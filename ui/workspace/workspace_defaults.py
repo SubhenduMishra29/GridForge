@@ -58,7 +58,8 @@ SLD_EDITOR_REGIONS = (
     RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=120),
     RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=False, minimum_size=180, preferred_size=220),
     RegionDefinition(OVERLAY_REGION, OVERLAY_REGION, visible=False, minimum_size=0, preferred_size=0),
-    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=110, preferred_size=160),
+    RegionDefinition("elements", "elements", visible=False, minimum_size=100, preferred_size=140),
+    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=100, preferred_size=160),
     RegionDefinition(STATUS_REGION, STATUS_REGION, minimum_size=24, preferred_size=26),
 )
 
