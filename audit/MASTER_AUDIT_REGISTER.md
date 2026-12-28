@@ -2842,3 +2842,13 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Schema-v4 plan validation rejects incomplete extents, invalid orientation, non-world/non-mm coordinates and horizontal/vertical extents outside the declared viewport window before backend writes.
 - ODA output writes orientation-specific paper/viewport geometry and manifest schema v2 records per-sheet orientation/extents and the drawing-plan digest. Existing numeric scale validation from PR #2084 remains in place and applies to orientation-specific viewport height.
 - Source-only integration; contributor test additions were deferred under the tests-later restriction. Focused plan/backend tests, ODA conversion, round-trip, persistence and independent CAD interoperability remain open.
+
+
+## GF-MASTER-0191 — Application-wide messages, dialogs, popups and auxiliary interaction audit — AUDIT IN PROGRESS
+
+- Created `audit/AUXILIARY_INTERACTION_AUDIT.md` as the working inventory for message boxes, dialogs, confirmations, file pickers, context menus, command palette, Messages/diagnostics, status notifications, tooltips, progress and auxiliary windows.
+- Source reviewed on the #2022 continuation branch includes `main.py`, `ui/main_window.py`, `ui/plugins/{menu_plugin,shell_plugin,status_plugin}.py`, `ui/control/control_surface_host.py`, `ui/panels/study_cases_panel.py`, `ui/panels/messages_panel.py`, `ui/panels/voltage_transformer_secondary_circuit_panel.py`, `ui/editors/library/drawing_manager_dialog.py`, `ui/canvas/graphics_view.py`, `ui/sld/items/sld_connection_item.py` and Protection authoring/workspace source.
+- Confirmed patterns to preserve: PT/CVT deletion describes exact retained carrier/terminal/accessory records and defaults to No; Drawing Manager explicitly distinguishes register-record removal from artifact deletion and protects Approved/As Built records; Command Palette and Protection Function Authoring expose useful keyboard/accessibility metadata.
+- Confirmed concerns: raw exception text is exposed in several modal critical/warning boxes; routine success and unavailable-configuration states use repeated modal information boxes; Study completion/failure is surfaced mainly through button text/tooltip; project search opens a modal result after selecting the first match; context-menu accessibility and consistent action feedback are uneven.
+- Remaining: exhaustive call-site inventory, shared interaction/error contract, file overwrite/cancel/recovery review, progress/cancellation coverage, focus restoration and screen-reader announcements, then authorized GUI acceptance.
+- **Evidence boundary:** source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
