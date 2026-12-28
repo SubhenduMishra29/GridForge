@@ -2946,3 +2946,21 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Complete the full native menu hierarchy from the canonical action inventory; do not add redundant menus.
 - [ ] Reconcile the duplicate SLD equipment-tool projection between contextual toolbar and Tool Shelf.
 - [ ] Complete the cross-surface inventory of zoom/fit/reset actions and keyboard shortcuts.
+
+## 2026-12-28 — User-approved Edit Mode / Study Mode contract
+
+- [x] Edit Mode is the only mode that permits base engineering data authoring across SLD, Control and Protection.
+- [x] Study Mode prohibits base-model changes but preserves project navigation, equipment selection/inspection and read-only properties.
+- [x] Study Mode permits study-case creation/re-authoring, validation, supported execution, result inspection/comparison/archive and reports; study artifacts/results remain separate from the source engineering model.
+- [x] Both top toolbar rows must adapt to operating mode and active discipline from one state source.
+- [ ] Add validated Edit/Study operating state to the existing EngineeringContextStore; keep discipline/workspace independent.
+- [ ] Replace Edit Mode's SLD navigation callback with a state-only transition.
+- [ ] Normalize the Study Mode visible alias `studies` to canonical workspace ID `study`.
+- [ ] Derive Row 1 and Row 2 actions from canonical action definitions and mode/discipline; remove full SLD tool catalogue duplication from Row 2.
+- [ ] Enforce mode policy in UIActionRouter for tool/shortcut/menu surfaces.
+- [ ] Enumerate every public Application mutation API and Command type; add Application-level enforcement that rejects base-model mutations in Study Mode while permitting study-only artifact/result operations.
+- [ ] Verify nested commands/transactions and lifecycle methods cannot bypass the Application guard.
+- [ ] Cancel transient uncommitted canvas interactions on mode changes; preserve read-only inspection, navigation and selection.
+- [ ] Complete mode transition, toolbar, study isolation and base-mutation acceptance criteria before GUI acceptance.
+
+**Governing rule:** Edit Mode = base engineering authoring; Study Mode = analysis/study authoring with immutable base engineering data. This is user-approved and supersedes the prior open question about the non-edit state.
