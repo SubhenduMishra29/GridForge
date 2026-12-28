@@ -335,3 +335,75 @@ The generic navigation context menu was removed from `EngineeringCanvasView` on 
 - **Confirmed:** the full SLD equipment ToolDefinition list is projected into the contextual toolbar while the Tool Shelf remains the full catalogue.
 - **Open:** inventory every command/action across project toolbar, contextual toolbar, utility rail, keyboard shortcuts, command palette and discipline tool shelves before removing other controls.
 - **Open:** decide which top-level menus are genuinely needed and assign each action to exactly one primary menu/category. Toolbar shortcuts may project the same canonical action where they serve a distinct high-frequency workflow; they must not create another owner.
+
+## 14. User-approved Edit Mode / Study Mode operating contract — 2026-12-28
+
+The user has now resolved the previously open mode-policy question. This section supersedes the earlier open question about the complementary non-edit state.
+
+### 14.1 Mode definitions
+
+**Edit Mode — base engineering authoring**
+- Edit Mode is the only mode in which base engineering data may be changed.
+- It applies to every engineering canvas: SLD, Control, and Protection. It is not an SLD-only mode.
+- The active discipline remains independently selected through Study Mode's discipline/workspace selector; choosing Edit Mode must not navigate to SLD.
+- All base-model authoring interactions and their contextual tools are available only in Edit Mode, subject to domain/Application validation.
+- Studies workspace may remain navigable/inspectable, but study execution is not the defining Edit Mode workflow.
+
+**Study Mode — analysis and study workflows**
+- Study Mode prohibits all mutation of base engineering data across SLD, Control and Protection.
+- Study Mode still permits read-only equipment inspection, project navigation, object selection for inspection, property viewing, topology/context navigation and reading existing engineering documents.
+- Study workflows are permitted: create/re-author study cases and their study-specific configuration, validate and execute supported studies, inspect/compare/archive results, and produce reports. These operations may update study artifacts/results but must not modify the source engineering model.
+- Study-specific changes must remain isolated in Study Case/configuration/result records and must be tied to the source project revision/provenance.
+- UI disabling is not the security/consistency boundary. Application command/API validation must reject base-model mutations while Study Mode is active, including direct command calls that bypass the UIActionRouter.
+- Read operations remain available in both modes.
+
+### 14.2 Toolbar row contract
+
+The first and second top toolbar rows are mode-aware, discipline-aware projections of canonical actions. They are not static duplicates of menu entries or tool catalogues.
+
+- **Row 1:** application/project-level commands and the small set of mode/workspace-independent actions. Its available actions and labels/state must adapt to the selected mode and active project context.
+- **Row 2:** contextual engineering actions for the active discipline and selected mode. In Edit Mode it exposes authoring tools/commands for SLD, Control or Protection. In Study Mode it exposes study workflow actions, inspection/navigation actions and result/report commands; it must not expose base-model mutation tools.
+- The exact action list is derived from the canonical ActionDefinition/action-router metadata and existing ToolDefinitions. Do not create new handlers or another tool registry.
+- Full equipment/tool discovery remains in the relevant Tool Shelf; the second toolbar is a curated high-frequency set, not a second full equipment catalogue.
+- When mode or discipline changes, both rows refresh from the same state source. Keyboard shortcuts, menus, utility controls and toolbar actions must all honor the same enabled-state policy.
+- Tool shelves in Study Mode may remain visible for discovery/reference only if their mutating tools are disabled and cannot be activated. Do not show an apparently active authoring palette.
+
+### 14.3 State and authority
+
+- Edit/Study operating mode is independent from the active discipline/workspace.
+- Reuse one authoritative state owner. The existing `EngineeringContextStore` is the leading UI presentation-state candidate; the Application must independently enforce the current operating policy at its command/API boundary.
+- Do not repurpose `ToolMode`, which describes individual tool interactions.
+- Do not let MainWindow own a separate boolean or allow toolbar rows to keep independent mode state.
+- Mode transition must cancel transient uncommitted creation/connection/drag previews through their existing interaction owners. It must never commit or silently discard persisted data.
+- Selection, navigation and Inspector visibility should remain available in Study Mode; selection is not an authorization to edit.
+- Study workspace canonical ID remains `study`; visible navigation alias `studies` must normalize to it.
+
+### 14.4 Mode acceptance matrix
+
+| Acceptance scenario | Edit Mode | Study Mode |
+|---|---|---|
+| Navigate SLD / Control / Protection | Allowed | Allowed |
+| Select equipment and view Inspector | Allowed | Allowed, read-only |
+| Place/move/delete SLD equipment | Allowed, subject to command validation | Rejected by UI and Application |
+| Change Control Ladder/FBD base logic | Allowed, subject to command validation | Rejected by UI and Application |
+| Change Protection settings/measurement bindings | Allowed, subject to command validation | Rejected by UI and Application |
+| Create/re-author Study Case | Not the primary mode workflow | Allowed |
+| Execute/compare/archive Study results | Not the primary mode workflow | Allowed |
+| Export engineering/study reports | Allowed where supported | Allowed where supported |
+| Save study artifacts/results | Allowed where supported | Allowed |
+| Change source project engineering revision | Allowed through validated authoring lifecycle | Prohibited |
+
+**Implementation gate:** before marking Study Mode enforcement complete, enumerate every public mutating Application method and every Command type; classify each as base-model mutation, study-artifact mutation, project/lifecycle mutation, or read-only. Enforce at the Application boundary with an explicit allow policy for study-only operations, not a brittle blanket UI disable. Ensure nested command/transaction paths cannot bypass the guard.
+
+### 14.5 Implementation sequence
+
+1. Extend the existing EngineeringContextStore with a validated operating-mode field (Edit/Study), preserving discipline as an independent field.
+2. Wire the Modes menu to update the mode state only; Study Mode discipline submenu continues to activate the selected workspace. Normalize the `studies` alias.
+3. Build a single mode-aware toolbar projection contract for both existing toolbar rows. Derive Row 1 and Row 2 contents from the canonical action catalogue, active discipline and mode; remove the full SLD equipment-catalogue duplication from Row 2.
+4. Update UIActionRouter enabled-state policy so all base authoring actions are disabled in Study Mode, while inspection/navigation/study/report actions remain available.
+5. Implement Application-level base-model mutation guard and an explicit allowlist for study-case/result operations. Audit all public mutation APIs, nested command execution and lifecycle paths before finalizing the policy.
+6. Add transition cancellation hooks for each active transient interaction owner; preserve selection/Inspector/read access.
+7. Update engineer journey, modification and remaining-task registers.
+8. Only then request/perform the separately authorized verification and GUI acceptance.
+
+The user's mode policy is approved; no further clarification is required before implementing this contract.
