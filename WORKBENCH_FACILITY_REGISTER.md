@@ -440,3 +440,13 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Confirmed current diagnostics are recomputed from a detached authoring snapshot and Core promotion independently revalidates trusted contracts before mutation. Post-placement edits do not rely on transient CreationContext.
 - Migration must preserve typed parameter metadata, command/undo semantics, scope fencing, diagnostics, specialist Inspector editors and stable SLD identity. Add explicit creation-contract/schema versioning. Keep ordinary save of incomplete drawing separate from Core electrical promotion.
 - Save/reopen restoration is supported by the previously traced DraftNetworkCollection persistence/bootstrap design but remains runtime-unverified. Status PARTIAL; no production code changed or runtime checks run.
+
+
+## 26. 2026-12-28 — terminal identity, snapping and endpoint resolution
+
+- Added `audit/SLD_TERMINAL_IDENTITY_SNAPPING_ENDPOINT_STUDY_2026-12-28.md`.
+- Confirmed terminal-role reconciliation across EquipmentDefinition, CreationDefinition, SymbolDefinition anchors and Core terminal roles. Symbol anchors remain local presentation geometry, not electrical identity.
+- Confirmed committed and draft symbols map terminal anchors through their active graphics transforms into scene coordinates. MouseEventAdapter converts the 10-DIP viewport acquisition radius to scene tolerance using the inverse affine transform's maximum singular value, supporting zoom/affine-aware endpoint acquisition.
+- Confirmed Canvas hit testing detects overlapping terminal ambiguity and wire crossing ties without choosing by stacking order. SnapSystem resolves exact committed/draft terminals and Bus attachments; EndpointIdentityAdapter discards UI terminal_id and produces canonical Core EndpointReference or scoped DraftEndpointReference.
+- Confirmed WireTool rejects grid-only positions as electrical endpoints, binds the gesture to the active SLD document, uses Application preflight and submits explicit endpoint references. Route geometry remains presentation metadata.
+- Migration must preserve terminal-role/schema reconciliation, stable draft-to-Core identity mapping, transformed anchor/index refresh, visibility/layer policy, ambiguity correction UX and separate Bus attachment identity. Full Core handler/movement lifecycle/runtime verification remains pending. Status PARTIAL; no production code changed or runtime checks run.
