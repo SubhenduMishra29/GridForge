@@ -3449,6 +3449,22 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Execute authorized regression, GUI, keyboard/accessibility and engineering acceptance only after source implementation is complete.
 - **Disposition:** Phase 0 source inventory recorded; no production implementation started; schema approval/freeze and all runtime acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks performed.
 
+
+### SLD no-Draft authoring lifecycle — approved schema freeze (2026-12-28)
+- [x] User approved all six schema defaults and the single canonical SLDModel node/connection structure.
+- [x] Freeze SLD v5 node/connection contract, typed endpoint unions, nullable Core bindings, route ownership, designation/interface ownership and monotonic revision semantics.
+- [x] Freeze staged SLD v4→v5 and project v13→v14 migration contract, including deterministic reconciliation, migration quarantine, idempotence and fail-closed behavior.
+- [x] Record all decisions in `audit/SLD_NO_DRAFT_OUTCOME_ANALYSIS_AND_IMPLEMENTATION_PLAN_2026-12-28.md`, Sections 23–25.
+- [ ] Author migration fixtures for every required legacy/edge case before production cutover.
+- [ ] Prepare Phase A source patch plan and dependency-specific implementation commits.
+- [ ] Implement schema/model changes only after fixture definitions and patch plan are reviewed.
+- [ ] Continue to defer test execution, imports, compilation, CI/workflows, startup/runtime, GUI/accessibility and numerical checks until explicitly authorized.
+- **Disposition:** design approved and schema/migration specification frozen; production implementation not started.
+
+
+- [x] Prepare Phase A file-by-file source patch plan covering typed contracts, SLDNode/SLDConnection, SLDDocument revisions, strict v5 validation and coordinated package version cutover; recorded in plan Section 26.
+- [ ] Begin Phase A implementation in small reviewable commits after the patch plan and migration fixture definitions are accepted; do not change version constants ahead of complete serializer/validator/migration paths.
+
 ## 2026-12-28 — SH-11 SLD-08 reconnect preview orientation
 
 - [x] Correct direct-route fallback preview ordering for source-end replacement (new source → elbow → unchanged target).
