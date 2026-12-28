@@ -262,8 +262,17 @@ class SLDEditor(QWidget):
         inspector_region.set_widget(inspector or QWidget(self))
         inspector_region.setMinimumWidth(180)
 
-        # The workbench keeps the drawing surface central, with independent
-        # left tool/explorer, right inspector and lower Elements/Messages regions.
+        # The left workstation column stacks Project Explorer above the
+        # engineering Tool Shelf, avoiding two competing full-height columns.
+        left = QSplitter(Qt.Orientation.Vertical, self)
+        left.setChildrenCollapsible(True)
+        left.addWidget(explorer_region)
+        left.addWidget(shelf_region)
+        left.setStretchFactor(0, 3)
+        left.setStretchFactor(1, 2)
+        left.setSizes([200, 132])
+
+        # The drawing surface remains the dominant central region.
         center = QSplitter(Qt.Orientation.Vertical, self)
         center.setChildrenCollapsible(True)
         center.addWidget(settings_region)
@@ -285,17 +294,15 @@ class SLDEditor(QWidget):
 
         body = QSplitter(Qt.Orientation.Horizontal, self)
         body.setChildrenCollapsible(True)
-        body.addWidget(shelf_region)
-        body.addWidget(explorer_region)
+        body.addWidget(left)
         body.addWidget(center)
         body.addWidget(sidebar)
         body.setStretchFactor(0, 0)
-        body.setStretchFactor(1, 0)
-        body.setStretchFactor(2, 1)
-        body.setStretchFactor(3, 0)
-        # Dedicated tool rail, independently resizable project explorer,
-        # dominant drawing surface, and independently resizable inspector.
-        body.setSizes([132, 200, 900, 220])
+        body.setStretchFactor(1, 1)
+        body.setStretchFactor(2, 0)
+        # One compact left workstation column, the largest possible drawing
+        # surface, and a right-side properties/inspector region.
+        body.setSizes([260, 900, 240])
 
         elements_region = EditorRegionFrame("Elements", parent=self)
         elements_region.set_widget(elements or QWidget(self))
@@ -353,6 +360,7 @@ class SLDEditor(QWidget):
         self._editor_context = None
         self._region_splitters = {
             "body": body,
+            "left": left,
             "center": center,
             "sidebar": sidebar,
             "bottom": bottom,
@@ -561,11 +569,12 @@ class SLDEditor(QWidget):
                         False if self._presentation_maximized else effective_visible
                     )
                 minimum = int(getattr(region, "minimum_size", 0) or 0)
-                if region_id in {"tool_shelf", "explorer", "sidebar"}:
-                    # Workspace definitions may raise a region's minimum,
-                    # but must not erase the editor's hard usability floor.
+                        if region_id == "sidebar":
+                    # The right inspector is a width-constrained side region.
                     frame.setMinimumWidth(max(frame.minimumWidth(), minimum))
-                elif region_id in {"header", "canvas", "tool_settings", "overlay", "elements", "diagnostics", "status"}:
+                elif region_id in {"tool_shelf", "explorer", "header", "canvas", "tool_settings", "overlay", "elements", "diagnostics", "status"}:
+                    # Explorer and Tool Shelf are vertically stacked in one
+                    # left column; their Region minimums therefore constrain height.
                     frame.setMinimumHeight(max(frame.minimumHeight(), minimum))
                 if previous_definition_visibility is not None and previous_definition_visibility != visible:
                     affected.add(region_id)
@@ -590,6 +599,9 @@ class SLDEditor(QWidget):
             )
             if self._initial_sizes_pending:
                 self._initial_sizes_pending = not self._splitters_have_geometry()
+        self._region_splitters["left"].setVisible(
+            not self._region_widgets["explorer"].isHidden() or not self._region_widgets["tool_shelf"].isHidden()
+        )
         self._region_widgets["elements"].setVisible(
             False if self._presentation_maximized else self._region_user_visibility.get("elements", not self._region_widgets["elements"].isHidden())
         )
@@ -610,6 +622,11 @@ class SLDEditor(QWidget):
         # initial layout. A hidden sidebar/overlay may legitimately have no
         # geometry and must not hold initialization pending forever.
         required = [self._region_splitters["body"], self._region_splitters["center"]]
+        if (
+            not self._region_widgets["explorer"].isHidden()
+            or not self._region_widgets["tool_shelf"].isHidden()
+        ):
+            required.append(self._region_splitters["left"])
         if (
             not self._region_widgets["sidebar"].isHidden()
             or not self._region_widgets["overlay"].isHidden()
@@ -657,20 +674,22 @@ class SLDEditor(QWidget):
     def _capture_last_visible_splitter_sizes(self) -> None:
         """Remember non-collapsed user sizes before a panel is hidden."""
         body_sizes = self._region_splitters["body"].sizes()
-        for region_id, index in (("tool_shelf", 0), ("explorer", 1)):
+        if (
+            (not self._region_widgets["explorer"].isHidden() or not self._region_widgets["tool_shelf"].isHidden())
+            and body_sizes and body_sizes[0] > 0
+        ):
+            self._last_visible_region_sizes["left"] = int(body_sizes[0])
+        left_sizes = self._region_splitters["left"].sizes()
+        for region_id, index in (("explorer", 0), ("tool_shelf", 1)):
             frame = self._region_widgets[region_id]
-            if not frame.isHidden() and index < len(body_sizes) and body_sizes[index] > 0:
-                self._last_visible_region_sizes[region_id] = int(body_sizes[index])
+            if not frame.isHidden() and index < len(left_sizes) and left_sizes[index] > 0:
+                self._last_visible_region_sizes[region_id] = int(left_sizes[index])
 
         if (
-            (
-                not self._region_widgets["sidebar"].isHidden()
-                or not self._region_widgets["overlay"].isHidden()
-            )
-            and len(body_sizes) > 3
-            and body_sizes[3] > 0
+            (not self._region_widgets["sidebar"].isHidden() or not self._region_widgets["overlay"].isHidden())
+            and len(body_sizes) > 2 and body_sizes[2] > 0
         ):
-            self._last_visible_region_sizes["sidebar"] = int(body_sizes[3])
+            self._last_visible_region_sizes["sidebar"] = int(body_sizes[2])
 
         center_sizes = self._region_splitters["center"].sizes()
         settings = self._region_widgets["tool_settings"]
@@ -711,23 +730,20 @@ class SLDEditor(QWidget):
         )
 
     @staticmethod
-    def _default_sld_region_widths(available: int) -> tuple[int, int, int]:
-        """Resolve responsive tool, explorer and inspector widths.
+    def _default_sld_region_widths(available: int) -> tuple[int, int]:
+        """Resolve compact left-workstation and right-inspector widths.
 
-        The drawing surface receives the remaining width and remains the
-        dominant region. Defaults scale with the actual editor geometry while
-        respecting the minimum usable widths of the surrounding docks.
+        Explorer and Tool Shelf share one vertical column. The central canvas
+        receives all remaining width, with a hard 420-DIP drawing allowance.
         """
         available = max(1, int(available))
-        minimums = (112, 160, 180)
+        minimums = (180, 180)
         targets = (
-            max(minimums[0], round(available * 0.10)),
-            max(minimums[1], round(available * 0.16)),
-            max(minimums[2], round(available * 0.18)),
+            min(320, max(minimums[0], round(available * 0.18))),
+            min(320, max(minimums[1], round(available * 0.18))),
         )
         budget = max(0, available - 420)
-        total = sum(targets)
-        if total <= budget:
+        if sum(targets) <= budget:
             return targets
         minimum_total = sum(minimums)
         if budget <= minimum_total:
@@ -741,10 +757,8 @@ class SLDEditor(QWidget):
             minimum + round(extra_budget * extra / extra_total)
             for minimum, extra in zip(minimums, extras)
         )
-        # Rounding may differ by a pixel; assign the remainder to the inspector
-        # so the canvas allocation remains deterministic.
         remainder = budget - sum(scaled)
-        return scaled[0], scaled[1], scaled[2] + remainder
+        return scaled[0], scaled[1] + remainder
 
     def _apply_splitter_sizes(
         self,
@@ -760,63 +774,70 @@ class SLDEditor(QWidget):
         body = self._region_splitters["body"]
         if body.width() > 0 and affected.intersection({"tool_shelf", "explorer", "sidebar", "overlay"}):
             current = body.sizes()
-            shelf_visible = not self._region_widgets["tool_shelf"].isHidden()
-            explorer_visible = not self._region_widgets["explorer"].isHidden()
+            left_visible = (
+                not self._region_widgets["tool_shelf"].isHidden()
+                or not self._region_widgets["explorer"].isHidden()
+            )
             sidebar_visible = (
                 not self._region_widgets["sidebar"].isHidden()
                 or not self._region_widgets["overlay"].isHidden()
             )
             handles = body.handleWidth() * max(0, body.count() - 1)
             available = max(1, body.width() - handles)
-            responsive_shelf, responsive_explorer, responsive_sidebar = (
-                self._default_sld_region_widths(available)
+            responsive_left, responsive_sidebar = self._default_sld_region_widths(available)
+            left_default = self._restore_region_size("left", preferred, preferred_regions, responsive_left)
+            sidebar_default = self._restore_region_size("sidebar", preferred, preferred_regions, responsive_sidebar)
+            left_size = (
+                left_default
+                if "left" in preferred_regions
+                or (affected.intersection({"tool_shelf", "explorer"}) and left_visible and "left" in self._last_visible_region_sizes)
+                else current[0] if left_visible and len(current) > 0 and current[0] > 0
+                else left_default if left_visible else 0
             )
-            shelf_default = self._restore_region_size(
-                "tool_shelf", preferred, preferred_regions, responsive_shelf
-            )
-            explorer_default = self._restore_region_size(
-                "explorer", preferred, preferred_regions, responsive_explorer
-            )
-            sidebar_default = self._restore_region_size(
-                "sidebar", preferred, preferred_regions, responsive_sidebar
-            )
-            # Preserve live splitter widths for unaffected regions. Visibility
-            # changes collapse only the requested column and restore its default.
-            shelf = (
-                shelf_default
-                if "tool_shelf" in preferred_regions
-                or (
-                    "tool_shelf" in affected
-                    and shelf_visible
-                    and "tool_shelf" in self._last_visible_region_sizes
-                )
-                else current[0] if shelf_visible and len(current) > 0 and current[0] > 0
-                else shelf_default if shelf_visible else 0
-            )
-            explorer = (
-                explorer_default
-                if "explorer" in preferred_regions
-                or (
-                    "explorer" in affected
-                    and explorer_visible
-                    and "explorer" in self._last_visible_region_sizes
-                )
-                else current[1] if explorer_visible and len(current) > 1 and current[1] > 0
-                else explorer_default if explorer_visible else 0
-            )
-            sidebar = (
+            sidebar_size = (
                 sidebar_default
                 if preferred_regions.intersection({"sidebar", "overlay"})
-                or (
-                    "sidebar" in affected
-                    and sidebar_visible
-                    and "sidebar" in self._last_visible_region_sizes
-                )
-                else current[3] if sidebar_visible and len(current) > 3 and current[3] > 0
+                or ("sidebar" in affected and sidebar_visible and "sidebar" in self._last_visible_region_sizes)
+                else current[2] if sidebar_visible and len(current) > 2 and current[2] > 0
                 else sidebar_default if sidebar_visible else 0
             )
-            center_size = max(1, available - shelf - explorer - sidebar)
-            body.setSizes([shelf, explorer, center_size, sidebar])
+            center_size = max(1, available - left_size - sidebar_size)
+            self._region_splitters["left"].setVisible(left_visible)
+            body.setSizes([left_size, center_size, sidebar_size])
+
+        left = self._region_splitters["left"]
+        left_visible = (
+            not self._region_widgets["explorer"].isHidden()
+            or not self._region_widgets["tool_shelf"].isHidden()
+        )
+        left.setVisible(left_visible)
+        if left_visible and affected.intersection({"tool_shelf", "explorer"}):
+            current = left.sizes()
+            available = max(1, left.height() - left.handleWidth())
+            explorer_visible = not self._region_widgets["explorer"].isHidden()
+            shelf_visible = not self._region_widgets["tool_shelf"].isHidden()
+            explorer_default = self._restore_region_size(
+                "explorer", preferred, preferred_regions, max(1, round(available * 0.58))
+            )
+            shelf_default = self._restore_region_size(
+                "tool_shelf", preferred, preferred_regions, max(1, available - explorer_default)
+            )
+            if explorer_visible and shelf_visible:
+                explorer_size = (
+                    explorer_default if "explorer" in preferred_regions
+                    else current[0] if len(current) > 0 and current[0] > 0
+                    else explorer_default
+                )
+                shelf_size = (
+                    shelf_default if "tool_shelf" in preferred_regions
+                    else current[1] if len(current) > 1 and current[1] > 0
+                    else shelf_default
+                )
+            elif explorer_visible:
+                explorer_size, shelf_size = available, 0
+            else:
+                explorer_size, shelf_size = 0, available
+            left.setSizes([explorer_size, shelf_size])
 
         bottom = self._region_splitters["bottom"]
         bottom_visible = (
@@ -924,6 +945,11 @@ class SLDEditor(QWidget):
         if was_visible and not visible:
             self._capture_last_visible_splitter_sizes()
         frame.setVisible(visible)
+        if region_id in {"tool_shelf", "explorer"}:
+            self._region_splitters["left"].setVisible(
+                not self._region_widgets["tool_shelf"].isHidden()
+                or not self._region_widgets["explorer"].isHidden()
+            )
         if region_id in {"elements", "diagnostics"}:
             self._region_splitters["bottom"].setVisible(
                 not self._region_widgets["elements"].isHidden()
