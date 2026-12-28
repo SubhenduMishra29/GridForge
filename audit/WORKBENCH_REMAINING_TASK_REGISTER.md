@@ -343,7 +343,7 @@ The 339-file PR #1696 foundation is now on main through reconciled PR #2021. The
 - [ ] PRO-01 Complete Protection activation, navigation, Explorer, Canvas/diagram and Inspector in shared shell. **Status: IMPLEMENTED—UNACCEPTED — registered in default workspace navigation; shared shell surfaces and contextual tools wired; Explorer/Canvas/Inspector/Diagnostics/Status use canonical Application and SelectionManager; queued events and disposal reconciled. GUI acceptance remains pending.**
 - [ ] PRO-02 Complete protection device catalog, settings editors, commissioning and explicit CT/PT/CVT association. **Status: PARTIAL — CT current and PT/CVT voltage binding authoring, physical endpoint validation, project-scoped CT commissioning evidence record/command/persistence foundation, and catalog-driven creation/settings for supported functions are implemented. ANSI 50N/51N/64 residual-current source and multi-CT commissioning authoring remain; commissioning capture, calibration/approval policy and runtime acceptance remain pending.**
 - [ ] PRO-03 Complete source instrument, terminal, polarity, phase and unit validation for each supported relay function. **Status: IMPLEMENTED—UNACCEPTED — function input contracts and Application validation enforce signal/phase/unit/quality; physical binding validates CT/PT/CVT identity, ratio, source endpoint and secondary terminal; CT topology and P1/P2 identity are persisted; commissioning validates explicit polarity and phase. Per-function field commissioning acceptance remains pending.**
-- [ ] PRO-04 Complete protection zone/connectivity authoring with project-scoped references.
+- [ ] PRO-04 Complete protection zone/connectivity authoring with project-scoped references. **PARTIAL — SOURCE (2026-12-28):** added the Protection workspace Zones Inspector tab; explicit protected-object/relay/element/measurement/trip-target membership is submitted through the existing Application command and transactional Core configuration path. Inventory reads are activation-scoped and fail closed on stale/cross-project data. New zones remain disabled and uncommissioned. Remaining: richer multi-select/diagram authoring, update/delete workflows, connectivity visualization, commissioning integration and authorized GUI/persistence acceptance.
 - [ ] PRO-05 Complete fault scenario authoring, fault type/phase/ground configuration and validation.
 - [ ] PRO-06 Complete evaluation lifecycle, queue/cancellation/failure handling and stale dependency detection.
 - [ ] PRO-07 Complete relay settings, trip logic, interlocks and Control command integration within ownership boundaries.
@@ -2899,3 +2899,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Added validation for canonical IDs, expected scalar state, numeric tolerance, unique feedback action IDs, and references to configured action bindings.
 - [x] Added optional serialization/deserialization for feedback bindings so older Control packages without the field remain readable.
 - [ ] Local startup/import and Control readback journey verification remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### 2026-12-28 — PRO-04 Protection Zone authoring surface (PARTIAL)
+
+- Added `ui/protection/protection_zone_panel.py` and integrated the Zones tab into `ProtectionWorkspace` Inspector.
+- Zone creation collects explicit canonical identities for the protected Core object, relay membership, Protection element membership, optional measurement bindings and trip targets. Topology revision is captured from the active Application revision.
+- Creation routes only through `CreateProtectionZoneCommand` and `Application.execute()`; existing Core project-membership/target validation and Application transaction/undo remain authoritative.
+- The panel reads immutable zone snapshots under an active project identity + activation-generation fence and withholds stale or cross-project results. It never marks a new zone commissioned or enabled.
+- Remaining: richer multi-select and diagram/connectivity authoring, update/delete workflows, zone commissioning integration, save/reopen/undo acceptance and authorized GUI review. Source-only fetch-back; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
