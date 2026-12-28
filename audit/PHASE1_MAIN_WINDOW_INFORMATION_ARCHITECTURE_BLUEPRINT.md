@@ -1,7 +1,7 @@
 # Phase 1 — Main-Window Information Architecture Blueprint
 
 **Date:** 2026-12-28  
-**Baseline:** PR #2022 head `5bf9e25ee1c5010b14a63a01ac8690a5a09c5abe`; implementation branch `workbench/study-mode-enforcement-final-2026-12-28`  
+**Baseline:** PR #2022 head `1cac67f13f5860b7264a744b6c4f2e1f80541949`; implementation branch `workbench/study-mode-enforcement-final-2026-12-28`  
 **Status:** Source-informed blueprint for the next implementation tranche; not visual acceptance.
 
 ## 1. Design objective
@@ -114,7 +114,7 @@ Application owns the global Edit/Study state. Active discipline is independent. 
 
 ## 9. Current source disposition
 
-The current branch already has the Area → Editor → Region shell, one Modes menu, two toolbar rows, right utility rail, six canonical panels, discipline ToolDefinitions, Application-owned operating mode, and initial mode-aware action filtering. The blueprint does not claim these surfaces satisfy all visual/interaction criteria. Source-only gaps remain in exhaustive action enumeration, preferences round-trip, direct mutation path audit, Study source-revision isolation, report coverage and actual GUI comparison.
+The current branch already has the Area → Editor → Region shell, one Modes menu, two toolbar rows, right utility rail, six canonical panels, discipline ToolDefinitions, Application-owned operating mode, and initial mode-aware action filtering. The blueprint does not claim these surfaces satisfy all visual/interaction criteria. Source-only gaps remain in exhaustive action enumeration, exhaustive direct mutation path audit, Study source-revision isolation, report coverage and actual GUI comparison. Pane visibility/splitter preference persistence is already implemented through the single UI-owned WorkspacePreferenceStore + WorkspaceController + WorkspaceRealizer path and editor capture/apply/reset contracts in all four disciplines; do not create another preference owner. The remaining pane work is source-edge-case audit and authorized round-trip/visual acceptance, not a new store.
 
 
 ## 10. Menu taxonomy correction — 2026-12-28
@@ -122,3 +122,16 @@ The current branch already has the Area → Editor → Region shell, one Modes m
 The source menu audit has now fixed the native menu structure. One shared QMenuBar contains File, Edit, Modes, View, Network, Studies and Help. Modes is owned by MainWindow and remains the only discipline/mode selector. MenuPlugin reuses the existing bar and removes only its own menus during teardown.
 
 There is no separate Workspaces menu and no full-catalogue Tools menu. The four discipline destinations live under Modes → Study Mode. Full tool discovery remains in each discipline Tool Shelf; Command Palette is the cross-workbench search surface. Topology/Map are under View → Network Views, and Reports is under Studies. This menu taxonomy supersedes any generic proposal to add a Workspaces or Tools menu.
+
+
+## 11. Pane preference ownership audit — 2026-12-28
+
+The Phase 1 source audit confirms that pane visibility and splitter preferences already have one canonical implementation. Do not build another persistence layer or parallel pane-state manager.
+
+- `ui/workspace/workspace_preference_store.py`: UI-owned QSettings persistence, schema version 1, canonical workspace-scoped records for SLD, Control, Protection and Study. It validates workspace identity, supported region/splitter IDs, bounded dimensions, proportions and structural-region visibility; invalid/stale/cross-workspace values are ignored safely.
+- `ui/workspace/workspace_controller.py`: persists the active workspace before switching, loads the target workspace's preferences, resets incompatible records safely, captures editor presentation on visibility/splitter signals, saves and syncs, and exposes an explicit reset path.
+- `ui/workspace/workspace_realizer.py`: applies stored preferences after activating the canonical Area → Editor → Region host and captures current editor presentation for rollback.
+- `SLDEditor`, `ControlEditor`, `ProtectionEditor` and `StudyEditor`: each expose region visibility capture, splitter-size capture, preference application and reset contracts; splitter movement emits the shared preference-change signal.
+- `ViewportPreferenceStore` remains separate and scoped to logical canvas viewport identity; it is not a competing pane store.
+
+**Disposition:** pane persistence is SOURCE-IMPLEMENTED across all four disciplines. Remaining work is audit of visibility toggles/reset actions and edge cases (hidden/zero-sized children, window resize, workspace activation rollback, corrupt settings and schema evolution), followed by separately authorized round-trip and GUI acceptance. No duplicate preference store is authorized.
