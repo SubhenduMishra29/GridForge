@@ -279,3 +279,34 @@ Reconcile with canonical development; review all mapped references; assess keybo
 This Phase 0 work is based on GitHub source inspection and the previously supplied reference archive. No tests, imports, compilation, CI/workflows, application startup, runtime, GUI screenshot capture or numerical checks were performed. No visual acceptance is claimed.
 
 The source findings above must be refreshed against the latest PR #2022 and PR #2090 heads before every implementation batch. PR #2022 remains the canonical continuation baseline; the SH-11 contribution remains open and must be reconciled rather than merged or rewritten wholesale.
+
+## 12. Edit Mode state-owner audit — 2026-12-28
+
+A focused source audit was completed on the pending SH-11 candidate branch.
+
+| Existing construct | Actual responsibility | Can it directly own application Edit Mode? |
+|---|---|---|
+| `ToolMode` in `ui/tools/tool_mode.py` | Per-tool interaction semantics such as SELECT, CREATE, CONNECT, EDIT, PREVIEW, PAN and ZOOM | **No.** It is explicitly a tool interaction mode and must not be conflated with an application editing state. |
+| `EditorContext.tool_mode` | The active tool's interaction mode inside one editor context | **No.** It is editor/tool scoped, not application-wide. |
+| `EngineeringContext` | Immutable presentation context containing project/document/study identity, discipline, active tool, selected IDs and viewport state | **Candidate, not yet approved.** It already represents cross-discipline engineering context, but currently has no application editing-state field. |
+| `EngineeringContextStore` | Single presentation-side store for `EngineeringContext`, with observer publication | **Potential existing owner.** Extending it may avoid a parallel state manager, provided all relevant editor transitions and mutating UI entry points consume the same field. |
+| `UIActionRouter` | Canonical action routing, enabled-state and checked-state providers | **No.** It projects/dispatches actions; it is not the source of application mode state. |
+| `MainWindow` | Qt menu/toolbar presentation and workspace navigation projection | **No.** It must not own application mode state or mutate domain state. |
+
+### Result
+
+No dedicated application-wide editing-state owner was found in the audited path. The existing `EngineeringContextStore` is the strongest candidate for a single presentation-state owner, but its extension is not yet authorized as a final design. Before coding, verify every mutating entry path (SLD tools, Control Ladder/FBD, Protection tools, study authoring, toolbar/menu/shortcut/command palette) and determine whether the same context state can be consulted without creating a second policy authority.
+
+### Required Edit Mode state contract
+
+- Store an explicit application editing state independently from `EngineeringContext.discipline` and the canonical active workspace ID.
+- The menu action changes that state only; it must not call the workspace activation callback.
+- The active discipline is retained when the state changes.
+- Every mutating editor interaction must be consistently enabled/disabled from the same state projection, while Application command validation remains authoritative.
+- Transient previews are cancelled through their existing interaction owners on a state transition; no automatic commit or persistence mutation occurs.
+- Checked menu state and editor status are projections of the one state owner, not separately stored booleans.
+- `ToolMode.EDIT` remains a tool-level interaction value and is not a substitute for application Edit Mode.
+
+### Unresolved user policy decision
+
+The user has approved Edit Mode as a genuine editing-state selection but has not selected the state that is active when editing is off. Do not silently interpret it as read-only, review, study execution, or navigation mode. The smallest complete state model must be presented for user approval after the mutating-entry-point audit.
