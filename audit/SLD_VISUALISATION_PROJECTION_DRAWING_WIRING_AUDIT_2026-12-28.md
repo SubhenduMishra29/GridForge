@@ -246,3 +246,12 @@ Static source inspection only. The separate Core/SLD persistence boundary, endpo
 **Source correction applied:** in ui/canvas/sld_canvas_render_system.py, the committed-connection realization exception path now retires the previous committed connection realization through the existing _remove_realized() lifecycle before recording the current realization failure diagnostic. The old route is no longer left visible as if it represented the latest endpoint/obstacle projection after replacement fails. Canonical connection identity, endpoint descriptors and Core topology are untouched. The existing cleanup helper hides the item first and retains ownership for cleanup retry if an unregister/detach step fails.
 
 **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Forced route failure, cleanup retry and recovery on the next successful projection remain unverified.
+
+
+## 2026-12-28 — VIS-DRAW-04 canonical symbol bounds correction
+
+The built-in catalogue uses a 56×40 declared logical frame while line primitives can reach x=±28. The visible pen therefore extends outside the frame, and EquipmentItem's larger line-selection stroker extends farther. Before this correction, SymbolPreviewItem.boundingRect used only the declared frame, EquipmentItem.boundingRect used its hit-path bounds, and PaletteSymbolAdapter scaled only against width/height. Those three consumers could clip or disagree about the same symbol's outer extent.
+
+Added SymbolDefinition.local_bounds as a renderer-neutral union of the declared frame, primitive geometry, paint pen expansion, committed line-hit stroker envelope and antialias allowance. EquipmentItem and SymbolPreviewItem now return that same local rectangle; PaletteSymbolAdapter scales and centers against it. EquipmentItem.shape() remains the precise existing hit path. No symbol primitive coordinates, terminal anchors, catalogue identities, Core equipment or electrical endpoints were changed.
+
+Status: source implementation and fetch-back only. Catalogue-wide visual/clipping acceptance, high-DPI palette checks, collision spacing and text glyph review remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
