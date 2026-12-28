@@ -360,3 +360,101 @@ The criteria for the second path must be domain-defined (required parameters, mi
 
 **Phase 0 conclusion:** ordinary placement has a clear migration seam and an existing typed Core-first transaction to reuse. The next source trace must follow the Inspector hand-off and cross-workspace terminal/interface read models before freezing placement readiness and terminal contracts.
 
+
+
+## 11. Phase 0 source trace — Inspector and terminal/interface availability (2026-12-28)
+
+**Inspection type:** static source fetch on the same PR #2022 working branch. No runtime, GUI, imports, tests or compilation.
+
+### 11.1 Inspector currently has two different editing authorities
+
+The PropertiesPanel supports both:
+- creation mode, where it renders the active transient `CreationDraft`;
+- selection mode, where it renders a detached `ProjectionState` for a selected object.
+
+For a selected `identity_kind == "draft"`, the Inspector displays Draft status, placement, terminal contract and acquired endpoint references. Draft terminals and Bus attachments have their own draft-specific identity details.
+
+`EngineeringParameterEditor.submit()` branches on identity kind:
+- draft identity → `Application.prepare_draft_engineering_update()`;
+- otherwise → `Application.prepare_engineering_update()`.
+
+Both paths execute through Application, but the draft path mutates DraftNetwork while the committed path updates canonical Core equipment.
+
+**Finding:** Inspector already has a typed, generic parameter-intent editor. The no-draft migration should preserve this UI and eliminate the identity-kind branch by making the selected authoring element's state and optional Core binding explicit in one document read model. Before Core binding, edits update the persistent SLD authoring element. After Core binding, engineering updates use the canonical Core command path and update the same SLD element's binding/presentation. Stale selection/document/revision checks must remain.
+
+### 11.2 Creation-mode placement is distinct from post-placement Inspector editing
+
+`PropertiesPanelWidget.set_creation_draft()` clears the selected projection target and renders the transient CreationDraft. The final placement action is exposed through the same Inspector Apply control, which is wired to the placement callback in creation mode.
+
+After placement, selected DraftEquipment is projected with draft identity and Draft-specific terminal details. The normal Inspector Apply path then submits `EngineeringConfigurationIntent` against the draft identity.
+
+**Finding:** the target design needs one coherent Inspector interaction model with clear states:
+- transient placement preview configuration;
+- persistent authoring element configuration;
+- Core-bound equipment configuration.
+
+These are not three object identities. The transient preview is a session; the two persistent states refer to the same stable document element with or without a Core binding.
+
+### 11.3 Core equipment read model already exposes detached terminal inventory
+
+`core/application/read_service.py` contains `NetworkReadService._terminal_inventory(model)`. It extracts, for each Core equipment terminal:
+- canonical terminal ID;
+- semantic terminal role;
+- endpoint ID, when present;
+- phase / phase ID;
+- conductor / conductor ID.
+
+`NetworkReadService._to_read_model()` attaches this inventory to `ElementReadModel.attributes["terminal_inventory"]`, alongside `terminal_connectivity` and the equipment's other detached attributes.
+
+`ElementReadModel` freezes its attributes and is an immutable, UI-neutral snapshot.
+
+**Finding:** Core-backed equipment already has a detached terminal inventory read model suitable for SLD/other workspace projections. It is not yet proof that every equipment family creates all required terminals at the instant of Core equipment creation. Equipment families with no terminal objects or partial terminal materialization must be identified before declaring this contract complete.
+
+### 11.4 Instrumentation already has explicit physical source-terminal identity
+
+The Application read model `MeasurementChannelConfigurationReadModel` carries:
+- `source_id`;
+- `source_equipment_type`;
+- `source_terminal_reference`.
+
+The instrumentation endpoint resolver validates that:
+- a MeasurementChannel has an explicit physical source equipment identity;
+- its source-terminal reference is a Core terminal endpoint;
+- the endpoint's equipment identity matches the channel source ID;
+- declared equipment type and endpoint equipment type do not conflict.
+
+`SignalEndpointResolutionReadModel` carries detached physical sink-terminal and physical-route information. `InstrumentationWiringService` owns a separate, explicit `InstrumentationWiringInventory` for physical wiring records such as terminal blocks, terminal points, carriers and routes.
+
+**Finding:** Instrumentation already distinguishes physical terminal identity, MeasurementChannel association, signal-consumer endpoint and explicit wiring inventory. The no-draft work must not replace these with generic SLD terminal visibility or synthesize a cable/core/terminal-block record merely because a terminal is shown in the Instrumentation workspace.
+
+### 11.5 Control and Instrumentation are not simple mirrors of SLD terminals
+
+Current evidence establishes:
+- Core terminal inventory is exposed through Application read models.
+- Instrumentation uses explicit MeasurementChannel source-terminal references and explicit wiring inventory.
+- Signal endpoint resolution validates Control input bindings against the active ControlSignalMapping; a visible Control input without an exact mapping remains unresolved.
+
+**Architecture consequence:** the same canonical equipment identity may be projected into several discipline workspaces, but each workspace must consume typed interfaces and maintain its own discipline-specific binding/wiring semantics. A physical Core terminal, a Control logical pin, a MeasurementChannel, a ControlSignalMapping, a Protection input, and a physical instrumentation carrier are different concepts and must not be conflated.
+
+**Open source trace:** identify the exact Control workspace component/pin projection and whether it currently consumes physical terminal inventory, logical Control pins, or both. Also inventory how equipment-specific terminal contracts map into eligible Control I/O and Instrumentation source/sink offers.
+
+### 11.6 Updated Phase 0 status
+
+| Item | Status |
+|---|---|
+| Ordinary placement to DraftNetwork | CONFIRMED |
+| Existing Core-first typed creation and atomic SLD projection | CONFIRMED |
+| Inspector creation-mode transient draft | CONFIRMED |
+| Inspector post-placement DraftNetwork editing branch | CONFIRMED |
+| Generic typed engineering update intent | CONFIRMED |
+| Core equipment detached terminal inventory | CONFIRMED |
+| MeasurementChannel physical source-terminal identity | CONFIRMED |
+| Instrumentation explicit wiring inventory | CONFIRMED |
+| Control input binding validation | CONFIRMED |
+| Terminal materialization for every equipment family | OPEN |
+| Exact Control physical/logical pin projection | OPEN |
+| Equipment terminal contract → Control/Instrumentation offers | OPEN |
+| Full project save/load migration path | OPEN |
+| Full DraftNetwork consumer inventory | OPEN |
+
+**Next source-audit action:** trace the Control component/pin model and its Application read models; map each equipment family's canonical terminal contract to actual Core terminal inventory and discipline-eligible interfaces; then trace the normal project serializer/load/recovery path. No implementation should begin until these three maps and the remaining DraftNetwork consumer inventory are reconciled.
