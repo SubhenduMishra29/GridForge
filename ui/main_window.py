@@ -685,6 +685,11 @@ class MainWindow(QMainWindow):
             pass
         elif workspace_id in self._workspace_actions:
             self._active_navigation_id = workspace_id
+        elif workspace_id in self._study_mode_actions:
+            # Study Mode selection is represented only in the Modes menu.
+            # Do not falsely highlight the Project focused-surface shortcut
+            # merely because both are hosted by the SLD workspace.
+            self._active_navigation_id = None
         else:
             self._active_navigation_id = next(
                 (
