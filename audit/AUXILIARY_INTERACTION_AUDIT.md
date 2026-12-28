@@ -145,3 +145,14 @@ GridForge currently mixes modal QMessageBox feedback, workspace-local QLabel sta
 **Source correction applied:** main.py::_close_sld_document() now maps only the explicit Save button to save and only the explicit Don't Save button to discard. Cancel, Escape, window-close and any unrecognized/no-click outcome return without closing the document. The Save default remains unchanged. This removes the previously identified fall-through from a dismissed dialog to destructive discard.
 
 **Verification:** GitHub source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were performed. Escape/window-close behavior and the complete document-close engineer journey remain pending authorized GUI acceptance.
+
+
+## Pass 5 implementation follow-through — 2026-12-28
+
+**FBD variable input retention corrected:** `FBDWorkspaceView._add_variable_clicked()` now clears the variable name and initial-value fields only when `_execute(UpsertFBDVariable(...))` returns True. The existing `_execute()` method returns False for Application rejection and exceptions, so failed submissions retain the engineer's entered data. This reuses the already-established success-gated node-creation pattern.
+
+**FBD accessibility metadata added:** the page selector/name, block type/instance/configuration, selected-node fields, connection endpoint selectors, connection selector, variable table/fields/scope/owner and shared status label now have explicit accessible names and descriptions. The shared status label wraps its text and identifies its role.
+
+**Protection physical-wiring navigation corrected:** `ProtectionWorkspace._locate_selected_wiring()` now reports a recoverable inline message when no eligible selection/navigator exists, catches navigator exceptions instead of allowing them to escape the button handler, preserves the technical exception in the status tooltip, and clears stale diagnostic tooltip text after success. Physical-wiring and dependency-baseline status labels now have accessible names; the physical-wiring status wraps text.
+
+**Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run. FBD field focus behavior, Messages integration for diagnostics and Protection navigation acceptance remain open.
