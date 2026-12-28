@@ -3106,3 +3106,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Keep #836, #1649 and #1496 open; their outstanding security, dynamics and release-readiness criteria are not met.
 
 **Status:** CONTRIBUTOR PR QUEUE CLOSED; CANONICAL #2022 CONTINUATION STILL DRAFT / NOT MERGED TO MAIN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, numerical or security checks were run.
+
+
+### 2026-12-28 — Application-wide dialogs, messages, popups and auxiliary interaction audit (AUX-UI-01)
+- [x] Establish dedicated source-level audit artifact `audit/AUXILIARY_INTERACTION_AUDIT.md` and record current inventory/evidence.
+- [x] Inventory project lifecycle file dialogs, clone/fork and revision comparison; Study result/report exports and run/cancel feedback; Drawing Manager removal/export/source navigation; PT/CVT circuit deletion; SLD terminal chooser, canvas and route context menus; command palette; project search; Messages/diagnostics; Protection function authoring; shared menu/status/toolbar accessibility metadata.
+- [ ] Complete exhaustive source enumeration of all dialog/message/menu/tooltip/status/notification/progress call sites across every workspace and auxiliary component.
+- [ ] Define and apply common interaction contracts for severity, human-readable errors, diagnostic details, recovery, confirmation defaults, overwrite protection, progress/cancellation, focus restoration and keyboard/screen-reader announcements.
+- [ ] Reconcile modal success/unavailable-state notices with non-blocking status or inline feedback where appropriate; retain modal decisions for destructive or consequential operations.
+- [ ] Audit native file-dialog filters, suffix handling, overwrite semantics, invalid destinations, cancellation and atomic publication across all export workflows.
+- [ ] Complete GUI/keyboard/accessibility engineer-journey acceptance only after explicit authorization.
+- **Confirmed source concerns:** multiple export/report paths show raw `str(exc)` in critical/warning boxes; repeated modal information notices for routine success and unconfigured operations; Study run outcome is placed in button text/tooltip and may lack durable/announced feedback; project search shows a modal result after selecting the first match; SLD and route context menus lack a clearly shared accessibility/tooltip contract; Drawing Manager and PT/CVT deletion have stronger explicit data-scope warnings and safe No defaults and should be retained as positive patterns.
+- **Status:** AUDIT IN PROGRESS / SOURCE-ONLY. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
