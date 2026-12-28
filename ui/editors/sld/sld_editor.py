@@ -392,11 +392,12 @@ class SLDEditor(QWidget):
         self._presentation_maximized = False
         self._maximize_callback = None
 
-        # The first-run SLD workspace must expose the real engineering
-        # navigation, Properties and Messages panels. Tool Settings remains
-        # contextual until the active tool contributes editable settings.
+        # Start with the drawing surface unobstructed, matching the SLD-first
+        # desktop workflow. Explorer, Inspector and Messages remain available
+        # through the persistent panel controls and are opened contextually.
+        # Tool Settings stays hidden until the active tool contributes settings.
         for region_id in ("explorer", "sidebar", "diagnostics"):
-            self.set_region_visible(region_id, True, user=False)
+            self.set_region_visible(region_id, False, user=False)
         self.set_region_visible("tool_settings", False, user=False)
 
     def deactivate_workspace(self) -> None:
@@ -896,11 +897,10 @@ class SLDEditor(QWidget):
 
     def update_contextual_regions(self) -> None:
         selected = getattr(getattr(self._editor_context, "engineering", None), "selected_ids", ()) or ()
-        # Selection is a useful reason to surface the inspector. An explicit
-        # user visibility choice always wins over contextual automation.
+        # Selection is a useful reason to surface the Inspector on demand.
+        # An explicit user visibility choice always wins over contextual
+        # automation; with no selection the drawing-first default is retained.
         if "sidebar" not in self._region_user_overrides and selected:
-            # Keep the default Inspector dock visible when selection clears.
-            # A deliberate user hide remains authoritative.
             self.set_region_visible("sidebar", True, user=False)
         self._sync_panel_buttons()
 
