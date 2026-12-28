@@ -116,6 +116,8 @@ class MainWindow(QMainWindow):
         self._utility_rail: QToolBar | None = None
         self._utility_rail_action_ids: dict[str, tuple[str, ...]] = {}
         self._utility_rail_actions: dict[str, QAction] = {}
+        self._project_command_toolbar: QToolBar | None = None
+        self._project_command_actions: dict[str, QAction] = {}
 
     def configure_engineering_chrome(
         self,
@@ -177,14 +179,19 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        toolbar.setIconSize(QSize(20, 20))
-        toolbar.setMinimumHeight(36)
-        toolbar.setMaximumHeight(38)
+        toolbar.setIconSize(QSize(14, 14))
+        toolbar.setMinimumHeight(29)
+        toolbar.setMaximumHeight(32)
+        toolbar_layout = toolbar.layout()
+        if toolbar_layout is not None:
+            toolbar_layout.setSpacing(1)
         group = QActionGroup(self)
         group.setExclusive(True)
         actions: dict[str, QAction] = {}
         self._workspace_activation_handler = activate_workspace
         for navigation_index, (workspace_id, label) in enumerate(normalized, start=1):
+            if workspace_id == "project":
+                toolbar.addSeparator()
             action = QAction(label, self)
             action.setObjectName(f"GridForgeWorkspace_{workspace_id}")
             action.setCheckable(True)
@@ -217,7 +224,8 @@ class MainWindow(QMainWindow):
         state_label = QLabel("No project", toolbar)
         state_label.setObjectName("GridForgeProjectState")
         state_label.setProperty("saveState", "inactive")
-        state_label.setMinimumWidth(resolve_style_tokens().project_state_min_width_px)
+        state_label.setMinimumWidth(110)
+        state_label.setMaximumWidth(220)
         state_label.setAccessibleName("Project, revision and save state")
         state_label.setAccessibleDescription("Read-only active project identity, revision and persistence status.")
         toolbar.addWidget(state_label)
@@ -229,6 +237,89 @@ class MainWindow(QMainWindow):
         self._navigation_workspace_ids = normalized_targets
         self._active_navigation_id = None
         self.set_active_workspace(active_workspace_id)
+
+    def configure_project_command_toolbar(
+        self,
+        action_router: Any,
+        action_ids: tuple[str, ...],
+        *,
+        icon_provider: Callable[[Any], Any | None] | None = None,
+    ) -> None:
+        """Place frequent project commands beside workspace navigation.
+
+        This is a presentation projection of existing routed actions. It does
+        not introduce project command handlers or a second command authority.
+        """
+        if not callable(getattr(action_router, "dispatch", None)):
+            raise TypeError("action_router must expose canonical dispatch().")
+        if not isinstance(action_ids, tuple) or not action_ids:
+            raise ValueError("action_ids must be a non-empty tuple.")
+        if len(set(action_ids)) != len(action_ids):
+            raise ValueError("Project command action IDs must be unique.")
+        missing = tuple(action_id for action_id in action_ids if not action_router.has(action_id))
+        if missing:
+            raise KeyError(f"Project commands are not routed: {missing!r}")
+
+        if self._project_command_toolbar is not None:
+            self.removeToolBar(self._project_command_toolbar)
+            self._project_command_toolbar.deleteLater()
+
+        toolbar = QToolBar("Project Commands", self)
+        toolbar.setObjectName("GridForgeProjectCommands")
+        toolbar.setAccessibleName("Project commands")
+        toolbar.setAccessibleDescription("Save the active project and undo or redo project-level changes.")
+        toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        toolbar.setMovable(False)
+        toolbar.setFloatable(False)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        toolbar.setIconSize(QSize(14, 14))
+        toolbar.setMinimumHeight(29)
+        toolbar.setMaximumHeight(32)
+        toolbar_layout = toolbar.layout()
+        if toolbar_layout is not None:
+            toolbar_layout.setSpacing(1)
+
+        labels = {"project.save": "Save", "undo_project": "Undo", "redo_project": "Redo"}
+        actions: dict[str, QAction] = {}
+        for action_id in action_ids:
+            definition = action_router.definition(action_id)
+            label = labels.get(action_id, definition.title)
+            action = QAction(label, self)
+            if icon_provider is not None:
+                icon = icon_provider(definition)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
+            action.setObjectName(f"GridForgeProjectCommand_{action_id.replace('.', '_')}")
+            action.setToolTip(label)
+            action.setStatusTip(definition.description or label)
+            action.setAccessibleName(label)
+            action.setAccessibleDescription(definition.description or label)
+            action.triggered.connect(lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id))
+            toolbar.addAction(action)
+            button = toolbar.widgetForAction(action)
+            if button is not None:
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if not action.icon().isNull() else Qt.ToolButtonStyle.ToolButtonTextOnly)
+                button.setAccessibleName(label)
+                button.setAccessibleDescription(definition.description or label)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            actions[action_id] = action
+
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
+        self._project_command_toolbar = toolbar
+        self._project_command_actions = actions
+        self.refresh_project_command_toolbar(action_router)
+
+    def refresh_project_command_toolbar(self, action_router: Any | None = None) -> None:
+        """Refresh project-command availability from the canonical action router."""
+        if action_router is None:
+            action_router = self._contextual_action_router
+        if action_router is None:
+            return
+        for action_id, action in self._project_command_actions.items():
+            try:
+                action.setEnabled(bool(action_router.is_enabled(action_id)))
+            except (KeyError, RuntimeError, TypeError, ValueError):
+                action.setEnabled(False)
 
     def configure_contextual_toolbar(
         self,
@@ -273,9 +364,9 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        toolbar.setIconSize(QSize(16, 16))
-        toolbar.setMinimumHeight(34)
-        toolbar.setMaximumHeight(38)
+        toolbar.setIconSize(QSize(14, 14))
+        toolbar.setMinimumHeight(30)
+        toolbar.setMaximumHeight(33)
         toolbar_layout = toolbar.layout()
         if toolbar_layout is not None:
             toolbar_layout.setSpacing(2)
@@ -592,9 +683,7 @@ class MainWindow(QMainWindow):
             identity_text = f"ID: {identity[:8]}" if identity else "ID: —"
             revision_text = f"Revision: {revision}" if revision is not None else "Revision: —"
             save_text = "Unsaved changes" if dirty else "Saved"
-            self._project_state_label.setText(
-                f"{name}  |  {identity_text}  |  {revision_text}  |  {save_text}"
-            )
+            self._project_state_label.setText(f"{name}  •  {save_text}")
             state = (
                 "inactive"
                 if name.casefold() == "no project" and identity is None
