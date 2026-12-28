@@ -1465,3 +1465,206 @@ Before removing DraftNetwork authority, implementation must also replace:
 The exact target-branch source confirms project schema 13 and SLD schema 4, with strict canonical field validation and sequential migration registries. The no-Draft design therefore requires an SLD 4→5 migration and, because the persisted project-level DraftNetwork collection is being removed, a project 13→14 migration. The project migration must reconcile legacy DraftNetwork records with each document's SLD nodes and connections before the old keys are dropped.
 
 **Freeze recommendation:** adopt the Section 19.1 defaults and Section 19 refined canonical structure, subject to explicit user approval. Preserve one SLDModel node/connection collection; keep route geometry only on SLDConnection; create Core equipment as soon as the trusted equipment creation contract is complete without requiring connectivity; keep staged parameter changes explicit; keep non-power interfaces in their owning domain aggregates; use monotonic document/engineering/presentation revisions; quarantine unresolved migration records in the package. No production implementation has started and no schema decision is marked approved by this audit.
+
+
+## 23. Architecture approval and schema freeze — approved 2026-12-28
+
+**User approval recorded:** all six defaults in Section 19.1 and the refined canonical SLDModel node/connection structure in Section 19 are approved. This freezes the design baseline for implementation. It authorizes schema specification and migration preparation, not runtime/test execution or a change to the source-only restrictions.
+
+### 23.1 Frozen ownership boundaries
+
+1. **SLDDocument / SLDModel:** persistent document identity, symbol/document nodes, connection intent, endpoint intent, presentation and route geometry, layers, annotations, authoring-only equipment configuration, provenance and document revisions. Renderer-neutral; it owns no Core equipment or topology truth.
+2. **Core:** authoritative equipment objects, physical terminal objects, committed electrical topology, connectivity validation state and engineering model values after binding.
+3. **Application:** all mutations, trusted creation contracts, connection validation/promotion, transaction boundaries, Core/document binding, command history, events, read models, lifecycle and persistence orchestration.
+4. **UI:** transient placement/wire previews and detached projections only. A preview is not persisted until an accepted Application command commits.
+5. **Control, Measurement, Instrumentation, Protection and IEC 61850:** retain their own typed domain aggregates and interface identities. SLD may hold presentation references but is not their data authority.
+
+### 23.2 Frozen node contract — SLD schema v5
+
+The one canonical node collection remains model.nodes[]. No parallel authoring.elements[] collection is permitted.
+
+Required v5 node fields:
+- node_id: immutable document-scoped SLD element identity, stable across Core binding, save/reopen, undo/redo, clone/fork and migration.
+- x, y: logical document coordinates.
+- presentation: renderer-neutral symbol presentation payload or null.
+- properties: declared presentation/extension properties only; not a substitute for typed authoring configuration.
+- layer_id: owning presentation layer.
+- authoring: required typed authoring record for equipment nodes; null only for an explicitly supported non-equipment/presentation-only node.
+- core_binding: nullable typed Core equipment binding.
+
+Authoring record:
+- kind: equipment or explicitly registered presentation-only kind.
+- equipment_type: canonical registry type for equipment nodes; null for presentation-only nodes.
+- creation_contract_id and creation_contract_version: trusted contract provenance, never executable serialized code.
+- configuration: canonical versioned equipment creation/configuration values, preserving field dispositions and units.
+- terminal_interfaces: semantic terminal role descriptors, phase/conductor context and explicit required/optional status. These are not Core Terminal objects and contain no Qt anchors.
+- designation: stable canonical equipment designation plus separate editable display label; uniqueness scope and provenance are explicit.
+- provenance: source command, legacy source identity/hash where applicable, and creation/import origin.
+
+Core binding:
+- kind: fixed discriminator equipment.
+- equipment_id: canonical Core equipment ID.
+- binding_revision: Core/project revision at which binding was established.
+- Null until the Application transaction creates/resolves Core equipment and binds it. No duplicate Core object payload is stored in SLD.
+- The legacy v4 equipment_id is consumed by v4→v5 migration into core_binding.equipment_id. It is not retained as a second independently writable authority in v5. Temporary in-memory compatibility accessors may exist during source migration, but serialization has one binding owner.
+
+A node with a complete trusted equipment creation contract is Core-created immediately, even when no terminal is connected. An authoring-only equipment node is permitted only when its Core creation contract is incomplete or it is a supported presentation-only construct without a Core equipment type. Connectivity is never a prerequisite for equipment existence.
+
+### 23.3 Frozen connection contract — SLD schema v5
+
+The one canonical connection collection remains model.connections[]. No parallel authoring.connection_intents[] collection is permitted.
+
+Existing stable fields remain: connection_id, source_node_id, target_node_id, source_endpoint, target_endpoint, route, properties and layer_id, with v5 typed semantics. Add:
+- intent: required typed record containing connection kind, lifecycle state, authoring provenance and validation evidence.
+- core_binding: nullable typed Core topology binding.
+
+Connection intent:
+- kind: explicit semantic intent such as power_connection, bus_attachment or registered drawing_only. Never infer kind from visual line style.
+- state: incomplete, ready, invalid or bound.
+- provenance: authoring command and endpoint/route origin.
+- validation: latest detached validation result, diagnostics and exact document/Core revision token. Recompute when its source token is stale.
+- Incomplete and invalid intents are valid persisted editable content, not Core connectivity.
+- Ready is not yet Core connectivity. Only a typed Application/Core transaction may promote it.
+
+Typed endpoint union:
+- authoring_terminal: document node ID + semantic terminal role + optional phase/conductor/terminal-block context, used before Core binding.
+- core_terminal: document node ID + equipment ID + Core terminal ID + semantic role; must resolve to a terminal owned by the bound equipment.
+- bus_attachment: document node ID + Core bus ID + attachment identity and required terminal-point identity.
+- control_pin, measurement_channel, instrumentation_endpoint, protection_endpoint and iec61850_endpoint are distinct typed references only where their domain service owns and validates the identity. Never coerce them to physical power terminals.
+- Each endpoint has exactly one discriminator and only fields required by it. Reject ambiguous mixed unions, display-label-only references and anchor-coordinate identity.
+
+Core connection binding contains a discriminator for the Core topology record type, canonical connection/attachment ID, exact source/target terminal or bus-attachment identities, and Core source revision. It is null for incomplete, invalid and merely ready intents.
+
+**Route ownership:** SLDConnection.route remains the sole persisted geometry owner, retaining routing_mode, ownership and finite points. No duplicate route points in intent, Core binding, renderer projection or clipboard payload as a second authority. A route is never proof of electrical connectivity.
+
+### 23.4 Frozen document revision contract
+
+SLD v5 adds a required revisions object:
+- document_revision increments once per successful outer authoring/document transaction.
+- engineering_revision increments once when equipment configuration, terminal/interface contract, connection intent, Core binding or engineering-relevant provenance changes.
+- presentation_revision increments once when geometry, route, layer, annotation or visual presentation changes.
+- A mixed transaction increments each affected sub-revision once and document_revision once.
+- Revisions are monotonic. Undo/redo restores semantic content and stable identities but never rewinds counters.
+- Pure layout changes do not invalidate numerical study results. Study freshness is fenced by engineering revision and relevant Core network/model/topology source revisions.
+- Every command includes project/document identity, activation generation and expected document revision. Stale commands fail before mutation.
+- Save captures a detached immutable snapshot with revision tokens. Dirty state clears only if the live document still matches the exact saved token.
+- Every successful mutation, undo and redo marks exactly its owning document dirty and updates project dirty state.
+
+### 23.5 Frozen designation and interface contract
+
+- Canonical equipment and terminal identities are stable IDs, never display strings.
+- Automatic terminal designation derives from canonical equipment ID + semantic terminal role, with phase/conductor/terminal-block context where required. Display formatting is a projection; user-editable labels are separate and collision-checked in a defined scope.
+- Allocation/reservation/release is an Application transaction and participates in undo/redo, save/load, clone/fork and migration.
+- Core physical terminals remain distinct from terminal role descriptors on an unbound SLD node.
+- Control logical pins, MeasurementChannels, Instrumentation carriers/terminal points/routes, Protection inputs and IEC 61850 logical-node references remain in their domain aggregates. Cross-workspace discovery joins stable equipment/terminal identities through typed mappings.
+
+### 23.6 Frozen migration quarantine contract
+
+Unresolved legacy content remains in the .gridforge package under a versioned project-level migration_quarantine envelope until explicitly resolved/exported:
+- quarantine schema/version and stable entry ID;
+- source project/document/DraftNetwork identity;
+- original lossless JSON payload and content hash;
+- target document ID when known;
+- migration rule/version and deterministic diagnostics;
+- resolution state and explicit resolution provenance.
+
+Quarantine is durable project data, not a transient log. It is not silently dropped, auto-promoted to Core or automatically expired. Preserve it through save/reopen, clone/fork and project merge. Destructive removal is blocked until explicit resolution/export policy is satisfied.
+
+### 23.7 Frozen version and package contract
+
+- SLD schema v4→v5.
+- Project schema v13→v14 because canonical project writes cease persisting draft_networks and legacy draft_network, and add the quarantine envelope.
+- Presentation collection remains v1 unless its own envelope changes.
+- Core serialization remains v1 and connectivity serialization remains v4 unless independently justified.
+- New v14 writes contain unified SLD authoring records and never write DraftNetwork fields.
+- Legacy readers remain for a declared compatibility window.
+- Package remains manifest.json + project.json; no external dependency or third package member is introduced.
+
+## 24. Frozen migration specification — SLD v4→v5 and project v13→v14
+
+### 24.1 Required migration ordering
+
+Current migration order is project schema → presentation collection → individual SLD. The v13→v14 step must therefore be staged:
+1. Project 13→14 establishes the v14 envelope and preserves legacy DraftNetwork payloads in a lossless pending migration source section; it must not delete them before SLD conversion.
+2. Presentation migration invokes SLD v4→v5 for every document and preserves document IDs.
+3. A post-presentation reconciliation pass matches each legacy DraftNetwork to exactly one SLD document using project ID + document ID + source snapshot identity. Convert records into v5 nodes/connections or quarantine.
+4. Validate the complete v14 candidate, including Core binding references, presentation IDs, terminal ownership and quarantine integrity.
+5. Only after every legacy record has a deterministic destination may canonical v14 output omit draft_networks and draft_network.
+6. Migration runs on a detached candidate. Ambiguous identity or unsafe conflict is quarantined; structural corruption that cannot be preserved losslessly fails closed and leaves the original package untouched.
+7. Migration is deterministic and idempotent. Re-running on v14 must not allocate new IDs, duplicate records or change hashes/revisions.
+
+### 24.2 SLD v4→v5 deterministic mapping
+
+- Preserve document_id, project_id, document_type, name, metadata, layers, annotations, node IDs, connection IDs, coordinates, symbol presentation, properties, layer membership, endpoint descriptors and route points.
+- Convert legacy node equipment_id into nullable typed core_binding. Create v5 authoring configuration from trusted equipment type/configuration only when source is authoritative and complete. Never infer type from symbol family or display name alone.
+- If a legacy SLD equipment binding cannot be verified against migrated Core, retain source reference in provenance/quarantine and leave core_binding null; do not fabricate Core equipment.
+- Convert existing endpoints to typed endpoint unions only when identity is unambiguous and resolves to owning node/equipment/terminal. Ambiguous endpoints remain editable quarantined intent, never promoted topology.
+- Preserve SLDConnection.route except existing canonical finite-point/duplicate-consecutive-point normalization. Do not duplicate route geometry.
+- Initialize revision counters deterministically from trustworthy source revisions. If no per-document history exists, record the derivation and do not misrepresent project revision as exact document revision.
+- Validate all v5 typed fields and references before accepting the document.
+
+### 24.3 DraftNetwork-to-SLD reconciliation mapping
+
+- DraftEquipment: map to matching stable SLD node when exact source ID/binding exists. Otherwise derive deterministic node ID from project ID + document ID + DraftEquipment ID. Preserve type, tag, parameters, terminal contract, field dispositions, placement, orientation, layer and provenance. Create Core equipment only if trusted creation contract is complete and migration can safely create/bind it; otherwise preserve authoring-only.
+- Draft terminal roles: map to Core Terminal ID only after verifying equipment ownership and semantic role. Otherwise preserve document-scoped authoring terminal descriptors. Never generate fake Core terminal IDs.
+- Draft Bus attachment: bind to canonical Core bus/attachment only after exact validation; otherwise preserve typed bus-attachment intent.
+- DraftConnection/Simple Wire: map by exact identity when available; otherwise derive deterministic connection ID from source document and DraftConnection identity. Preserve endpoints, intent kind, route, direction, layer and provenance. Incomplete/invalid records remain unbound. Ready records are not promoted by migration alone.
+- Draft route: copy to the single SLDConnection.route field; do not retain a second route copy outside quarantine provenance.
+- Draft engineering data: preserve in node authoring configuration with units, field dispositions and source revision. For Core-bound nodes, Core remains authoritative; conflicting legacy values become explicit proposed-configuration overlay or quarantine with base revision and diagnostics, never silently overwrite Core.
+- Draft validation: migrate diagnostics/provenance as historical evidence; recompute current validation against v5 document and current Core revisions.
+- Draft undo/history: do not replay in-memory inverse closures. Preserve history/archive bytes and verification; mark historical Draft command entries as legacy history. New edits use only Application CommandManager.
+- Draft snapshot/revision/generation tokens: retain as provenance/quarantine evidence; new commands use document revision + Core source revision + activation generation.
+- Draft candidate study: preserve study case/source snapshot evidence. Rebuild isolated candidate Network from unified authoring only through Application candidate snapshot builder; incomplete intents are never treated as committed connectivity.
+- Draft async commit executor/UI: no v14 equivalent; replace with per-element Application transactions.
+
+### 24.4 Project v13→v14 payload rules
+
+- Retain manifest/project envelope, Core network, measurement/study/protection/instrumentation/control aggregates, presentation collection, history/archive and other existing aggregates.
+- Remove draft_networks and draft_network from canonical v14 output only after successful reconciliation.
+- Add migration_quarantine when unresolved records exist; its schema must explicitly define whether an empty envelope is omitted.
+- Preserve pending legacy source payload losslessly during detached migration; it must not become a second active authoring authority in successful v14 output.
+- Reject duplicate/ambiguous document ownership, duplicate stable IDs, dangling Core bindings, mismatched terminal ownership, malformed endpoint unions and conflicting route ownership.
+- Clone/fork preserves node/connection IDs and geometry, rebinds project provenance and invalidates only source-dependent validation tokens.
+- Merge compares node/connection IDs and typed field-level changes, detects endpoint/route/config/Core-binding conflicts and requires explicit resolution before activation.
+- Recovery includes v5 authoring state and quarantine, but remains diagnostic/read-only unless an explicit recovery workflow validates a replacement project.
+
+### 24.5 Required migration fixtures and invariants before production cutover
+
+Fixtures must cover:
+1. v4 SLD with Core-bound nodes and committed Core wires.
+2. v4 SLD with presentation nodes and no Core equipment.
+3. Draft-only equipment with complete trusted creation configuration and unattached terminals.
+4. Draft-only equipment with incomplete required configuration.
+5. Duplicate node/equipment references reconcilable by stable IDs.
+6. Ambiguous/orphaned DraftEquipment, endpoints and document ownership requiring quarantine.
+7. Incomplete, invalid, ready and already Core-bound DraftConnection records.
+8. Bus attachment and CT/PT/CVT primary/secondary terminal contracts plus measurement descriptors.
+9. Engineer-owned/manual routes, automatic routes, layers and branch-replacement provenance.
+10. Conflicting Draft/Core engineering values and proposed-configuration overlays.
+11. Multi-document project with active/background SLDs and separate DraftNetwork entries.
+12. Clone/fork, three-way merge, history archive and recovery snapshot.
+13. Candidate Power Flow and Short-Circuit studies based on Draft candidate topology.
+14. Empty/populated quarantine, repeated migration and already-v14 no-op.
+15. Optional Motor Dynamics-created motor and bus connection.
+16. Legacy project aliases and all supported older project/SLD schema paths.
+
+Invariants:
+- no authored node, connection intent, route, annotation, parameter, terminal role, provenance or unknown legacy payload is silently lost;
+- no invalid/incomplete intent becomes Core connectivity;
+- no Core equipment/terminal is fabricated from display labels or presentation anchors;
+- every Core binding resolves to exactly one authoritative object with correct ownership;
+- route geometry has exactly one persisted owner;
+- document/connection identities are deterministic and unique;
+- migration is deterministic, idempotent, detached and all-or-nothing;
+- original package remains untouched on migration failure;
+- v14 writer never emits DraftNetwork keys;
+- no new DraftNetwork command/event/snapshot is created after cutover.
+
+## 25. Approval and freeze status
+
+- User approval: all six Section 19.1 defaults and the refined single-collection SLDModel structure approved on 2026-12-28.
+- Schema design: FROZEN per Sections 23–24.
+- Migration specification: FROZEN as the required contract; implementation fixtures remain to be authored.
+- Production implementation: NOT STARTED.
+- Tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks: NOT RUN under the source-only restriction.
+- Next permitted work: source-only preparation of migration fixtures/specification details and Phase A implementation patch plan. Production edits and test execution remain separate authorization gates.
