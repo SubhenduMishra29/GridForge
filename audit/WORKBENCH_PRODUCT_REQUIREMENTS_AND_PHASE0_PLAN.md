@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-28  
 **Status:** Approved product direction; detailed requirements baseline for review  
-**Canonical engineering baseline:** SubhenduMishra29/GridForge PR #2022, head `6c4744fd6dca53c063c8ac3bddad474d69ab0821`  
-**Current SH-11 review candidate:** Madhuri fork branch `ui/sld-first-screen-etap-arrangement-2026-12-28`, head `a1033599ab8fba45d7ed88e20ad70bbce38dd686`  
-**This artifact branch:** `workbench/phase-0-requirements-2026-12-28`, based on the PR #2022 head above.
+**Canonical engineering baseline:** SubhenduMishra29/GridForge PR #2022, working branch `balance/engineering-workbench-continuation-2026-12-25`; the `6c4744fd6dca53c063c8ac3bddad474d69ab0821` SHA below is the historical snapshot used by the incoming Phase 0 contribution, not the current branch head.  
+**SH-11 contribution:** Madhuri branch `ui/sld-first-screen-etap-arrangement-2026-12-28`, head `a1033599ab8fba45d7ed88e20ad70bbce38dd686`, selectively integrated by PR #2090 into the #2022 continuation.  
+**Artifact origin:** Madhuri branch `workbench/phase-0-requirements-2026-12-28`; requirements are now maintained on the #2022 continuation.
 
 This document records the product requirements, verified source findings, explicit exclusions, open decisions, and implementation sequence for the integrated GridForge engineering workbench. It is a Phase 0 design artifact, not a claim that the UI has been visually accepted.
 
