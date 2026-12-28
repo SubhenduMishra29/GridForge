@@ -3189,3 +3189,23 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Preserve report document/package provenance, explicit section availability states and Study export atomicity.
 - [ ] Complete authorized GUI/accessibility/export-collision/partial-publication and long-running export acceptance.
 - **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+## 2026-12-28 — Persistent SLD authoring and Core boundary architecture outcome
+
+- [x] Establish the architectural decision: one persistent SLD authoring document and one editing workflow; no separate Draft SLD document/lifecycle.
+- [x] Preserve all authored drawing state—including incomplete/unbound symbols, connections and geometry—in the persistent SLD document so it can be saved before electrical completeness.
+- [x] Establish ownership boundaries: SLD owns drawing presentation (symbols, geometry, routes, layers); Core owns electrical equipment, terminals, connectivity, topology and validated study inputs; Application owns translation, stable identity binding, commands, validation, transaction/rollback and coordinated persistence.
+- [x] Confirm that the complete SLD drawing is not passed into Core and that graphical proximity/route geometry alone must not create electrical connectivity.
+- [x] Record migration dependencies already identified: DraftNetworkCollection/DraftNetwork, draft placement and wire commands, draft canvas projections/rendering, selection/Inspector projections, bootstrap restoration/handlers, CommitNetwork boundary and DraftStudyNetworkBuilder.
+- [x] Record persistence evidence: ProjectPersistenceService persists `presentations` and serialized Core `network` as distinct project structures; Core network serialization/reconstruction and topology rebuild are separate from SLD presentation serialization.
+- [x] Record study evidence: StudyExecutionContext requires project/activation/revision/topology provenance; the existing detached candidate-network builder uses DraftNetwork and must be migrated to consume persistent SLD engineering intent instead.
+- [ ] Trace downstream consumers in source: load-flow inputs; short-circuit fault-location resolution; protection coordination/relay/equipment identity; transient-stability model associations; Control/FBD signal-to-equipment/measurement mapping; Reports result and source-revision provenance.
+- [ ] Define the persistent SLD engineering-intent schema and explicit unbound/bound/needs-attention states without creating a second document lifecycle.
+- [ ] Design and implement Application-owned candidate construction, electrical validation, atomic Core commit, SLD/Core identity binding, coordinated save/recovery and migration away from DraftNetwork.
+- [ ] Reconcile presentation revision versus electrical/topology revision so geometry-only edits do not unnecessarily invalidate engineering studies.
+- [ ] Complete source correction and fetch-back before any authorized tests/runtime/GUI acceptance.
+
+**Decision:** SLD is the persistent authoring document; it is not the Core electrical network. The Application translates validated engineering intent into Core commands and coordinates the transaction. Incomplete work remains saveable in SLD and does not create phantom Core equipment or connectivity. The existing DraftNetwork path is a migration dependency, not an approved parallel workflow.
+
+**Status:** ARCHITECTURE OUTCOME RECORDED / DOWNSTREAM TRACE AND IMPLEMENTATION OPEN. No production code changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
