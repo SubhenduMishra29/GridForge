@@ -3128,3 +3128,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete recovery/DWG/merge dialog accessible names, descriptions, focus order, error presentation and result contracts.
 - [ ] Define transient status-message timeout/priority/announcement semantics and reconcile single-click diagnostic navigation with the explicit Navigate button.
 - **Status:** AUX-UI-01 AUDIT IN PROGRESS; CRITICAL DATA-LOSS RISK IDENTIFIED. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+
+### 2026-12-28 — AUX-UI-01 Pass 3: discipline editors and local status feedback
+- [x] Inspect CT measurement-channel, CT transient model, Transformer configuration, phase-domain conductor, Protection measurement-binding, Control Inspector and Control workspace interaction surfaces.
+- [x] Record positive patterns: accessible field descriptions, project/document fencing, explicit staged Apply/Discard for Transformer data, field-level status and engineering-specific validation.
+- [x] Record status fragmentation: shared StatusPlugin, ControlStatusBar, local panel status labels, button text/tooltips and Messages are parallel feedback surfaces; ControlStatusBar labels lack explicit accessible metadata in inspected source.
+- [ ] Inspect FBD editor interactions and all field-level validation/focus behavior in specialist editors.
+- [ ] Establish shared severity/persistence/announcement rules and ensure consequential errors are retained in Messages with provenance.
+- **Status:** AUX-UI-01 AUDIT IN PROGRESS. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
