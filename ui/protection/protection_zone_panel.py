@@ -80,10 +80,10 @@ class ProtectionZonePanel(QGroupBox):
         self._delete.setEnabled(False)
         self._delete.clicked.connect(self._delete_zone)
 
-        self._table = QTableWidget(0, 7, self)
+        self._table = QTableWidget(0, 8, self)
         self._table.setObjectName("ProtectionZoneInventory")
         self._table.setHorizontalHeaderLabels(
-            ("Zone", "Protected object", "Relays", "Elements", "Bindings", "Trip targets", "State")
+            ("Zone", "Protected object", "Relays", "Elements", "Bindings", "Trip targets", "State", "Topology")
         )
         self._table.setAccessibleName("Protection zone inventory")
         self._table.setAccessibleDescription(
@@ -189,6 +189,8 @@ class ProtectionZonePanel(QGroupBox):
                 ", ".join(zone.measurement_binding_ids),
                 ", ".join(zone.trip_target_ids),
                 state,
+                "CURRENT" if zone.topology_revision == self._application.revision.topology_revision
+                else f"STALE · stored {zone.topology_revision}",
             )
             for column, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
@@ -218,12 +220,19 @@ class ProtectionZonePanel(QGroupBox):
         self._binding_ids.setText(", ".join(zone.measurement_binding_ids))
         self._trip_target_ids.setText(", ".join(zone.trip_target_ids))
         editable = not zone.enabled and not zone.commissioned
-        self._update.setEnabled(editable)
+        fresh = zone.topology_revision == self._application.revision.topology_revision
+        self._update.setEnabled(editable and fresh)
         self._delete.setEnabled(editable)
-        self._status.setText(
-            f"Selected zone {zone.zone_id}." if editable
-            else f"Zone {zone.zone_id} is commissioned or enabled; edit/delete are withheld."
-        )
+        if not editable:
+            message = f"Zone {zone.zone_id} is commissioned or enabled; edit/delete are withheld."
+        elif not fresh:
+            message = (
+                f"Zone {zone.zone_id} has stale topology revision {zone.topology_revision}; "
+                "editing is withheld pending topology/coverage reconciliation. Deletion remains available."
+            )
+        else:
+            message = f"Selected zone {zone.zone_id}; topology revision is current."
+        self._status.setText(message)
 
     def _build_replacement(self, existing: ProtectionZoneConfiguration) -> ProtectionZoneConfiguration:
         scope = self._scope
