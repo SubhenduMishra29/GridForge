@@ -4053,3 +4053,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - GraphicsView.keyPressEvent now recognizes Escape only while its viewport-owned palette-drag session is active, delegates cleanup to _finish_palette_drag(restore_previous_tool=True), and accepts the event. The existing InteractionManager remains the owner of ordinary wire/terminal/tool cancellation.
 - FBD has no transient canvas preview state in the audited implementation; node movement is committed through its existing callback. Study actions are discrete workflows, and Escape is deliberately not bound to cancel_study().
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Phase 1D — context-sensitive canvas navigation (2026-12-28)
+- Engineer journey: right-clicking a Control Ladder, Control FBD or Protection diagram opens the same navigation menu close to the working pointer: Zoom In, Zoom Out, Fit to Content, Reset View.
+- All actions call the existing EngineeringCanvasView methods backed by its NavigationController. SLD keeps its established selection-aware context menu and is not wrapped in a duplicate generic menu.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). GUI right-click and focus acceptance remains pending; no tests, imports, compilation, CI/workflows, startup, runtime or numerical checks were run.
