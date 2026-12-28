@@ -2911,3 +2911,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Reconcile native menu/application toolbar/workspace navigation/contextual toolbar order and compact icon density against the reference.
 - [ ] Obtain authorized GUI comparison for rail widths, canvas proportions, labels, status/scroll behavior and responsive sizing.
 - **Disposition:** source correction only on a dedicated contribution branch based exactly on #2022 head `6c4744fd6dca53c063c8ac3bddad474d69ab0821`. SH-11 remains PARTIAL; no pixel-perfect or runtime/GUI acceptance is claimed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 right-side utility rail — 2026-12-28
+- [x] Add a narrow right-edge utility rail in the existing MainWindow, configured by the composition root.
+- [x] Route zoom/fit and view toggles through the existing canonical UIActionRouter; scope visibility by active workspace and project the router's enabled/checked state.
+- [x] Keep MainWindow as a mechanical Qt host; no second action router, shell or workspace state owner.
+- [ ] Reconcile exact menu/top-toolbar ordering and icon density against the ETAP reference.
+- [ ] Obtain authorized GUI comparison for actual rail width, glyph rendering, canvas proportions and responsive behavior.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
