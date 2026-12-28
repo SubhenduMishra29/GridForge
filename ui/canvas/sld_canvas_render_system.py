@@ -1512,6 +1512,12 @@ class SLDCanvasRenderSystem:
             except Exception as exc:
                 if item is not None:
                     self._unbind_route_edit_item(item)
+                if previous_item is not None:
+                    # A failed replacement must never leave the old committed
+                    # route visible as though it still matches the latest
+                    # endpoint/obstacle projection. Retire the prior
+                    # realization before publishing the failure diagnostic.
+                    self._remove_realized(connection.connection_id)
                 self._record_connection_failure(
                     connection, "CONNECTION_REALIZATION_FAILED",
                     f"{type(exc).__name__}: {exc}"
