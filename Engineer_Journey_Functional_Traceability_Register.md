@@ -4079,3 +4079,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - New and updated zones remain disabled and uncommissioned. Enabled/commissioned zones are not editable/deletable through this panel; stale-topology zones cannot be edited until reconciliation. Panel disposal clears its Application reference and project snapshot.
 - Remaining: diagram-based authoring, topology/coverage validation, trip-path/coordination integration, commissioning and GUI acceptance.
 - Status: SOURCE INTEGRATED — UNACCEPTED / PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### CAD-03H — Multi-page drawing orientation and viewport-fit evidence (2026-12-28)
+- Engineer journey: prepare a multi-sheet DWG plan with an explicit page orientation and declared model-space extents for each sheet; reject a sheet when its model extents cannot fit its actual paper-space viewport.
+- DrawingPlan schema v4 now captures `orientation` and `model_extents` per sheet. Schema-v3 plans retain landscape compatibility; v4-only data cannot be silently serialized under schema v3. A shared geometry contract drives plan validation and ODA layout output, and the v4 manifest records orientation/extents with the drawing-plan digest.
+- Existing declared numeric scale validation from PR #2084 is preserved and applied against the orientation-specific viewport height.
+- Remaining: targeted regression tests, ODA conversion, DWG/DXF round-trip, persistence/recovery, GUI output review and independent AutoCAD/BricsCAD interoperability acceptance.
+- Status: SOURCE INTEGRATED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or numerical checks were run.
