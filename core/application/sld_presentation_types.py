@@ -371,7 +371,9 @@ class SLDEndpointReference:
             value = values[name]
             if name in required:
                 object.__setattr__(self, name, _require_non_empty_sld_text(value, name))
-            elif value is not None:
+            elif name in allowed and value is not None:
+                object.__setattr__(self, name, _require_non_empty_sld_text(value, name))
+            elif name not in allowed and value is not None:
                 raise ValueError(f"{self.kind} endpoint cannot carry {name}")
 
     def to_dict(self) -> Dict[str, Any]:
