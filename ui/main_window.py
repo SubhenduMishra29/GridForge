@@ -59,6 +59,7 @@ from ui.core.qt import (
     QLabel,
     QMainWindow,
     QToolBar,
+    QSize,
     Qt,
     QWidget,
 )
@@ -176,6 +177,9 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setIconSize(QSize(16, 16))
+        toolbar.setMinimumHeight(34)
+        toolbar.setMaximumHeight(38)
         group = QActionGroup(self)
         group.setExclusive(True)
         actions: dict[str, QAction] = {}
@@ -267,7 +271,13 @@ class MainWindow(QMainWindow):
         toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
-        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setIconSize(QSize(16, 16))
+        toolbar.setMinimumHeight(34)
+        toolbar.setMaximumHeight(38)
+        toolbar_layout = toolbar.layout()
+        if toolbar_layout is not None:
+            toolbar_layout.setSpacing(2)
         actions: dict[str, QAction] = {}
         all_ids = tuple(dict.fromkeys(
             action_id
@@ -276,7 +286,8 @@ class MainWindow(QMainWindow):
         ))
         for action_id in all_ids:
             definition = action_router.definition(action_id)
-            action = QAction(definition.title, self)
+            compact_title = {"select":"Select","move":"Move","sld_wire":"Wire","zoom_in":"Zoom +","zoom_out":"Zoom −","fit_view":"Fit","copy":"Copy","paste":"Paste","delete":"Delete","undo":"Undo","redo":"Redo","edit.rotate":"Rotate","edit.rotate_ccw":"Rotate −","sld.rotate_symbol_cw":"Symbol ↻","sld.rotate_symbol_ccw":"Symbol ↺","undo_project":"Undo Project","redo_project":"Redo Project","view.maximize_editor":"Maximize","view.toggle_explorer":"Explorer","view.toggle_inspector":"Inspector","view.toggle_messages":"Messages","view.toggle_tool_settings":"Tool Settings"}.get(action_id, definition.title)
+            action = QAction(compact_title, self)
             action.setObjectName(f"GridForgeAction_{action_id.replace('.', '_')}")
             tooltip = definition.description or definition.title
             if definition.shortcut:
@@ -301,6 +312,9 @@ class MainWindow(QMainWindow):
         ]
         for previous, current in zip(contextual_buttons, contextual_buttons[1:]):
             QWidget.setTabOrder(previous, current)
+        # Keep the application/tool + workspace-navigation strip on row one;
+        # place the active discipline command strip on row two.
+        self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
         self._contextual_toolbar = toolbar
         self._contextual_action_router = action_router
