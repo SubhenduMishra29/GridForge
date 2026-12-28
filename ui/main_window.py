@@ -177,8 +177,8 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        toolbar.setIconSize(QSize(16, 16))
-        toolbar.setMinimumHeight(34)
+        toolbar.setIconSize(QSize(20, 20))
+        toolbar.setMinimumHeight(36)
         toolbar.setMaximumHeight(38)
         group = QActionGroup(self)
         group.setExclusive(True)
@@ -236,6 +236,7 @@ class MainWindow(QMainWindow):
         workspace_action_ids: dict[str, tuple[str, ...]],
         *,
         active_workspace_id: str | None = None,
+        icon_provider: Callable[[Any], Any | None] | None = None,
     ) -> None:
         """Build the workspace toolbar from canonical routed action definitions."""
         if not callable(getattr(action_router, "dispatch", None)):
@@ -288,6 +289,10 @@ class MainWindow(QMainWindow):
             definition = action_router.definition(action_id)
             compact_title = {"select":"Select","move":"Move","sld_wire":"Wire","zoom_in":"Zoom +","zoom_out":"Zoom −","fit_view":"Fit","copy":"Copy","paste":"Paste","delete":"Delete","undo":"Undo","redo":"Redo","edit.rotate":"Rotate","edit.rotate_ccw":"Rotate −","sld.rotate_symbol_cw":"Symbol ↻","sld.rotate_symbol_ccw":"Symbol ↺","undo_project":"Undo Project","redo_project":"Redo Project","view.maximize_editor":"Maximize","view.toggle_explorer":"Explorer","view.toggle_inspector":"Inspector","view.toggle_messages":"Messages","view.toggle_tool_settings":"Tool Settings"}.get(action_id, definition.title)
             action = QAction(compact_title, self)
+            if icon_provider is not None:
+                icon = icon_provider(definition)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
             action.setObjectName(f"GridForgeAction_{action_id.replace('.', '_')}")
             tooltip = definition.description or definition.title
             if definition.shortcut:
@@ -301,6 +306,11 @@ class MainWindow(QMainWindow):
             toolbar.addAction(action)
             action_button = toolbar.widgetForAction(action)
             if action_button is not None:
+                action_button.setToolButtonStyle(
+                    Qt.ToolButtonStyle.ToolButtonIconOnly
+                    if not action.icon().isNull()
+                    else Qt.ToolButtonStyle.ToolButtonTextOnly
+                )
                 action_button.setAccessibleName(definition.title)
                 action_button.setAccessibleDescription(definition.description or definition.title)
                 action_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -328,6 +338,7 @@ class MainWindow(QMainWindow):
         workspace_action_ids: dict[str, tuple[str, ...]],
         *,
         active_workspace_id: str | None = None,
+        icon_provider: Callable[[Any], Any | None] | None = None,
     ) -> None:
         """Install a compact right-side rail backed by canonical routed actions.
 
@@ -379,6 +390,7 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setIconSize(QSize(20, 20))
         toolbar.setMinimumWidth(44)
         toolbar.setMaximumWidth(52)
 
@@ -393,6 +405,10 @@ class MainWindow(QMainWindow):
                 toolbar.addSeparator()
             definition = action_router.definition(action_id)
             action = QAction(glyphs.get(action_id, definition.title[:2]), self)
+            if icon_provider is not None:
+                icon = icon_provider(definition)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
             action.setObjectName(f"GridForgeUtility_{action_id.replace('.', '_')}")
             action.setToolTip(definition.description or definition.title)
             action.setStatusTip(definition.description or definition.title)
@@ -403,6 +419,11 @@ class MainWindow(QMainWindow):
             toolbar.addAction(action)
             button = toolbar.widgetForAction(action)
             if button is not None:
+                button.setToolButtonStyle(
+                    Qt.ToolButtonStyle.ToolButtonIconOnly
+                    if not action.icon().isNull()
+                    else Qt.ToolButtonStyle.ToolButtonTextOnly
+                )
                 button.setAccessibleName(definition.title)
                 button.setAccessibleDescription(definition.description or definition.title)
                 button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
