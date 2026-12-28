@@ -1963,3 +1963,41 @@ Implemented in `core/application/sld_presentation_types.py` on the #2022 working
 - Source-only review was limited to the changed module and contract structure. No tests, imports, compilation, CI/workflows, startup/runtime, GUI, accessibility or engineering checks were run.
 - Contract fixture source files are not yet authored. Do not claim runtime correctness or acceptance.
 - Next: author the A1 contract fixture payloads and expected outcomes as source-only test changes when authorized; then review API exports and proceed to A2 SLDNode/SLDConnection integration without changing schema version constants until the complete migration path is ready.
+
+
+## 30. Phase A2 — canonical SLD collection integration and v4 compatibility adapter
+
+**Disposition:** SOURCE IMPLEMENTED; persistence cutover and acceptance remain blocked.
+
+### 30.1 Canonical collection integration
+
+- Extended the existing `SLDNode` record with optional typed `authoring` (`SLDEquipmentAuthoring`) and `core_binding` (`SLDCoreEquipmentBinding`) fields.
+- Extended the existing `SLDConnection` record with typed `source_reference`, `target_reference`, `intent` and `core_binding` fields.
+- Did not add parallel authoring-node or authoring-connection collections. `SLDModel._nodes` and `SLDModel._connections` remain the sole identity-keyed collections.
+- Preserved `SLDConnection.route` as the only route geometry field and serializer owner. No route was added to endpoint, intent or Core binding contracts.
+- Added strict `to_v5_dict` / `from_v5_dict` entry points for nodes, connections and the model. Existing `to_dict` / `from_dict` methods remain the legacy v4 shape; schema constants and package writers were not changed.
+- Legacy `SLDNode.equipment_id` remains accepted by the v4 API. A v5 node cannot serialize a legacy equipment ID until a typed Core binding is explicitly reconciled; the field is not emitted as a second v5 identity.
+- V5 connection serialization requires a typed persistent intent; a connection marked bound must also carry a typed Core connection binding.
+
+### 30.2 Explicit v4 compatibility adapter
+
+Added `ui/sld/sld_v4_compatibility.py` with detached `SLDV4CompatibilityAdapter.adapt_model` conversion.
+
+- Strictly accepts the v4 model/node/connection field sets; unknown or missing fields fail closed.
+- Resolves legacy equipment IDs only through an injected authoritative Core binding resolver. Unresolved IDs are quarantined with the complete source payload and stable reason code.
+- Resolves legacy endpoint descriptors only through an injected typed endpoint resolver, or reconciles them from a verified Core connection binding. Conflicting endpoint/Core identities fail closed.
+- Converts v4 connections to typed v5 intent states (`incomplete`, `ready`, or `bound`) without promoting incomplete intent to Core topology.
+- Copies route data unchanged exactly once into the v5 `SLDConnection.route` field.
+- Returns quarantined unresolved source records alongside the detached v5 model payload. The adapter does not create Core objects, mutate project state, write packages or discard unresolved data.
+
+### 30.3 Compatibility and cutover boundary
+
+- V4 readers/writers remain unchanged; v5 serializers are explicit opt-in methods only.
+- No SLD schema version constant, project schema version, migration registry, package writer, Core model, UI renderer or DraftNetwork lifecycle was changed in this phase.
+- The adapter is a conversion primitive, not yet wired into the project migration pipeline. The project coordinator must preserve quarantine records in package scope and commit the v5 model only after whole-project reconciliation succeeds.
+- Resolver contracts still require source-level review against real Core terminal and connection inventories. No fallback may synthesize terminal IDs, binding revisions or topology identity.
+- A2 source has been fetched back after each update. No tests, imports, compilation, CI, startup/runtime, GUI, accessibility or engineering checks were run. No migration fixture source files have yet been authored or executed.
+
+### 30.4 Next dependency
+
+Before A3 document revision ownership, author the migration fixture payload builders and golden expected outputs from Section 27, then review A1/A2 API exports and all existing constructors/consumers. Keep project/SLD version cutover blocked until the detached adapter is integrated with complete migration coverage.
