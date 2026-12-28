@@ -3162,3 +3162,17 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete accessible metadata for Protection Inspector status labels.
 - [ ] Perform authorized GUI, keyboard, screen-reader and failure-path acceptance after source correction.
 - **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 6: Studies, archive and transient playback
+
+- [ ] Add recoverable local feedback around synchronous Study run submission failure; preserve selected case and authoring state.
+- [ ] Add cancellation-handler exception handling and restore a safe Cancel control state; distinguish request acceptance from terminal cancellation.
+- [ ] Publish durable execution lifecycle/progress/terminal status beyond Run button labels/tooltips, with run identity and diagnostic routing.
+- [ ] Normalize async Study errors and archive-verification failures; retain technical diagnostics separately.
+- [ ] Add exception handling to archived execution comparison; preserve both selected records on failure.
+- [ ] Normalize Study export failure feedback and report successful export/path non-modally; retain cancellation as no-op.
+- [ ] Make archive integrity details and selected record provenance available without relying on tooltips.
+- [ ] Give transient playback failures consistent persistent status and diagnostic routing while retaining result context.
+- [ ] Complete authorized GUI, keyboard, screen-reader, progress, cancellation and export failure-path acceptance.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
