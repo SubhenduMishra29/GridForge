@@ -4107,3 +4107,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 **Authority:** Application owns operating mode; UIActionRouter, toolbars and Inspectors are projections. Active discipline is orthogonal. Edit Mode permits base-model authoring only; Study Mode permits study artifact/result mutation only.
 
 **Open acceptance:** exhaustive direct-mutator/shortcut/plugin audit; source revision isolation; project-switch DISCARD behavior; complete GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Edit/Study mode — Application mutation boundary audit (2026-12-28)
+- Phase-domain conductor authoring now fails immediately outside Edit Mode at the public Application entrypoint; canonical command execution retains its independent Edit Mode guard.
+- Instrumentation wiring and Protection configuration mutation facades delegate to canonical Application commands, which enforce Edit Mode centrally.
+- Detached SLD DraftNetwork setters are lifecycle/recovery state APIs and do not alter Core. Draft promotion is guarded in both synchronous and asynchronous commit paths; Study Mode cannot promote the draft into the base network.
+- Report catalog restoration and solver/control runtime configuration are treated as composition/lifecycle responsibilities, not engineer-facing authoring controls. Their alternate entrypoint ownership remains part of the plugin/lifecycle audit.
+- Status: BOUNDED SOURCE AUDIT COMPLETE; plugin/shortcut/UI bypass audit and base-revision isolation acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
