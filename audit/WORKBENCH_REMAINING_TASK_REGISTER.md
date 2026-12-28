@@ -2917,3 +2917,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Added explicit-confirmation deletion through `DeleteProtectionZoneCommand`.
 - Editing and deletion are intentionally withheld for commissioned or enabled zones; no implicit decommissioning or enablement transition is performed.
 - Remaining: multi-select catalog-backed membership pickers, SLD/topology connectivity visualization, stale-topology/coverage validation policy, commissioning integration, save/reopen/undo acceptance and authorized GUI review. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### PRO-04 topology freshness guard — 2026-12-28
+- Zone editing now compares the stored zone topology revision with the active Application topology revision and refuses stale edits. It does not silently rewrite the revision to make stale membership appear current.
+- Explicit topology/coverage reconciliation remains open; no stale-zone validation or connectivity acceptance is claimed.
