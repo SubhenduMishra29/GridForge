@@ -751,6 +751,7 @@ class ControlSurfaceHost(QWidget):
         explorer: QWidget | None = None,
         inspector: QWidget | None = None,
         diagnostics: QWidget | None = None,
+        elements: QWidget | None = None,
         status: QWidget | None = None,
         tool_settings: QWidget | None = None,
     ) -> None:
@@ -761,6 +762,7 @@ class ControlSurfaceHost(QWidget):
         widgets = {
             "explorer": explorer,
             "sidebar": inspector,
+            "elements": elements,
             "diagnostics": diagnostics,
             "status": status,
             "tool_settings": tool_settings,
