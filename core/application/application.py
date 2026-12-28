@@ -140,6 +140,7 @@ from .validation import ValidationResult
 from .solver_provider import MultiPluginSolverOrchestrator, SolverProviderRegistry
 from .study_solver_runtime import StudySolverComposition, StudySolverScope
 from .simulation_session import SimulationSessionService
+from .workbench_mode import WorkbenchMode
 
 
 class Application:
@@ -191,6 +192,9 @@ class Application:
         # Opaque capability retained only by this Application and injected into its active runtimes.
         self._directional_snapshot_issuance_capability = object()
         self._command_manager = command_manager
+        # Application owns the operating policy because command authorization
+        # must remain effective when callers bypass the UI action router.
+        self._workbench_mode = WorkbenchMode.EDIT
         self._command_manager.set_history_scope_provider(self._command_history_scope)
         self._read_service = read_service
         self._protection_read_service = protection_read_service
@@ -348,6 +352,30 @@ class Application:
     def terminal_roles_by_type(self) -> Mapping[str, tuple[str, ...]]:
         """Return the immutable Core-derived terminal-role contract."""
         return self.TERMINAL_ROLES_BY_TYPE
+
+    @property
+    def workbench_mode(self) -> WorkbenchMode:
+        """Return the session operating mode used by Application authorization."""
+        return self._workbench_mode
+
+    def set_workbench_mode(self, mode: WorkbenchMode | str) -> WorkbenchMode:
+        """Change operating policy without changing the active engineering discipline."""
+        self._ensure_active()
+        try:
+            selected = mode if isinstance(mode, WorkbenchMode) else WorkbenchMode(str(mode).strip().lower())
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Workbench mode must be 'edit' or 'study'.") from exc
+        with self._execution_lock:
+            self._reject_during_async_commit()
+            self._workbench_mode = selected
+        return selected
+
+    def _require_edit_mode(self, operation: str) -> None:
+        """Reject base engineering authoring while the workbench is in Study Mode."""
+        if self._workbench_mode is WorkbenchMode.STUDY:
+            raise RuntimeError(
+                f"{operation} is unavailable in Study Mode; switch to Edit Mode to change base engineering data."
+            )
 
     @property
     def integrity_state(self) -> str:
@@ -706,6 +734,7 @@ class Application:
     def set_draft_network(self, draft_network: DraftNetwork | None) -> None:
         """Install a detached draft snapshot for the active document or pre-document activation."""
         self._ensure_active()
+        self._require_edit_mode("DraftNetwork authoring")
         if draft_network is not None and not isinstance(draft_network, DraftNetwork):
             raise TypeError("draft_network must be a DraftNetwork or None.")
         with self._execution_lock:
@@ -5056,6 +5085,7 @@ class Application:
     def discard_project_changes(self) -> ProjectContext:
         """Discard active-project changes through the existing lifecycle transaction."""
         self._ensure_active()
+        self._require_edit_mode("Discarding base project changes")
         self._study_service.ensure_no_active_studies()
         return self._run_project_transition(self.project_lifecycle.discard_project_changes)
 
@@ -5191,6 +5221,7 @@ class Application:
 
     def activate_project_merge(self, validated_candidate: Any) -> ProjectContext:
         self._ensure_active()
+        self._require_edit_mode("Activating a project merge")
         from .project_merge_validation import ValidatedProjectMergeCandidate
         if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
             raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
@@ -7392,7 +7423,9 @@ class Application:
         }
 
     def mark_project_persisted(self) -> ProjectRevision: return self._revision_service.mark_persisted()
-    def record_presentation_change(self) -> ProjectRevision: return self._revision_service.record_presentation_change()
+    def record_presentation_change(self) -> ProjectRevision:
+        self._require_edit_mode("Changing base engineering presentation")
+        return self._revision_service.record_presentation_change()
 
     def validate_project(self) -> ValidationResult:
         context = self.project_lifecycle.context
@@ -8437,6 +8470,7 @@ class Application:
         self._ensure_active()
         if not isinstance(command, Command):
             raise TypeError("Application.execute requires a Command.")
+        self._require_edit_mode(f"Command {command.command_type}")
         # Check the commit gate before waiting for the execution lock. The
         # worker intentionally holds that lock for the full Core transaction;
         # without this preflight, UI-originated commands would block behind it
@@ -8668,6 +8702,7 @@ class Application:
         raise ValueError("scope_kind must be 'document' or 'project'.")
 
     def undo(self, *, scope_kind: str = "document") -> ApplicationResult | None:
+        self._require_edit_mode("Undo")
         # Fail fast while an asynchronous DraftNetwork commit owns the
         # execution lock; retain the in-lock check for race-safe serialization.
         self._reject_during_async_commit()
@@ -8718,6 +8753,7 @@ class Application:
 
 
     def redo(self, *, scope_kind: str = "document") -> ApplicationResult | None:
+        self._require_edit_mode("Redo")
         # Fail fast while an asynchronous DraftNetwork commit owns the
         # execution lock; retain the in-lock check for race-safe serialization.
         self._reject_during_async_commit()
