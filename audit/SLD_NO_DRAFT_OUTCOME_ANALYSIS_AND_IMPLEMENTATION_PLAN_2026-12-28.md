@@ -1897,3 +1897,38 @@ A record-level issue may be quarantined only when the remaining candidate can st
 - Production serializer/validator/version changes: NOT STARTED.
 - Test execution and all runtime/GUI/engineering acceptance: NOT AUTHORIZED and NOT RUN.
 - Next source-only step: author fixture payload builders and expected-output golden data in the existing persistence test conventions, without executing them; then review fixture coverage before changing production migration code.
+
+
+## 28. Phase A1 source preflight — renderer-neutral contract boundary
+
+The exact target-branch source was fetched for `core/application/sld_presentation_types.py`, `ui/sld/sld_model.py`, `ui/sld/sld_document.py` and `core/persistence/migration.py`. This section records compatibility constraints before the first source patch.
+
+### 28.1 Existing source facts
+
+- `core/application/sld_presentation_types.py` currently contains `SLDPresentationLayer` and the legacy `SLDEndpointKind`/`SLDEndpoint` contract. The legacy endpoint union supports only equipment and bus forms and carries the v4 fields `equipment_id`, `terminal_role`, `bus_id`, `attachment_id` and optional `terminal_point_id`.
+- `ui/sld/sld_model.py` imports `SymbolBase` and the legacy endpoint types. `SLDNode` currently persists `equipment_id` independently; `SLDConnection` owns `source_endpoint`, `target_endpoint`, and the single `route` object.
+- `SLDModel` already owns exactly one ID-keyed node dictionary and one ID-keyed connection dictionary. Add operations reject duplicate IDs. This is the correct structural foundation; no collection replacement is required.
+- Current v4 node and connection deserializers use strict allow-lists and require the complete legacy field set. They must remain usable by the explicit migration adapter and must not silently accept v5 fields.
+- `SLDDocument` currently binds its schema constant to `SLD_SCHEMA_VERSION`, owns model/layers/annotations and uses the existing document dirty mechanism. Revision fields and transaction-owned mutation APIs are not yet present.
+- `core/persistence/migration.py` is explicitly detached from Application, Core mutation and Qt/UI state. It is the migration boundary; it must not import the SLD renderer/model or create Core objects during deserialization.
+
+### 28.2 A1 patch constraints
+
+1. Add new typed authoring, binding, intent and endpoint contracts in the Qt-free Application contract layer. Do not change or repurpose legacy `SLDEndpoint` in the first contract patch.
+2. Keep v4 endpoint parsing and serialization behavior stable until the explicit v4→v5 migration adapter is implemented.
+3. New endpoint types must use one discriminator and a strict discriminator-specific field set. Domain endpoints (control pin, measurement channel, instrumentation endpoint, protection endpoint and IEC 61850 endpoint) must remain distinct; no generic physical-terminal coercion.
+4. New authoring records must distinguish equipment and presentation-only kinds; complete trusted creation-contract provenance must be represented without serializing executable code.
+5. Terminal-interface descriptors must be document-level semantic descriptors only. They must not instantiate or imitate Core Terminal objects and must not contain renderer anchors.
+6. Configuration/provenance/validation payloads must be detached JSON-compatible values with finite numeric values, string keys and deterministic serialization. Mutable caller-owned mappings must not be retained by reference.
+7. Keep Core equipment binding and Core connection binding as separate types with explicit source revisions and ownership validation.
+8. Preserve `SLDConnection.route` as the sole route field when A2 extends the model. Do not add route geometry to intent, binding or endpoint payloads.
+9. Keep migration deserialization pure. Trusted Core creation belongs to a detached Application migration transaction, not to `from_dict` or the persistence migration module.
+10. Do not change schema constants, strict v4 allow-lists, package writers or migration registry in A1.
+
+### 28.3 Compatibility and implementation gate
+
+- A1 is constrained to renderer-neutral typed contracts and serialization helpers.
+- A2 must add v5 fields to the existing SLDNode/SLDConnection and preserve v4 compatibility only at migration boundaries.
+- A3 owns document revision/mutation semantics; UI/projection subscribers must not increment revisions.
+- A4–A5 remain blocked on authored migration fixture source files and full v5 serializer/validator/migration coverage.
+- Current source fetch confirms the planned insertion points, but no production source has been changed in this preflight and no tests/imports/compilation/runtime checks have been run.
