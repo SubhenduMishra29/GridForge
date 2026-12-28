@@ -582,3 +582,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - PRs #2092, #2093, #2094, #2095, #2096, #2097, #2098 and #2099 were closed without merging their fork histories after their unique reviewed source/audit contributions were selectively integrated into the #2022 working branch. #2095 was a duplicate of #2096. #2093/#2094/#2096/#2097/#2098/#2099 each have their distinct SH-11 source and acceptance records.
 - #2022 remains open/Draft against `main`; do not merge it into `main` as part of this work. GitHub reports `mergeable=false` / `mergeable_state=dirty` against `main`. This is an integration-base condition, not a reason to rewrite/reset the branch. Preserve history and reconcile the base delta as a separate explicit step; do not use mergeability as permission to force or rewrite the integration branch.
 - All source and register changes in this pass were fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard, screen-reader or numerical checks were run. Visual/interaction acceptance and the five-commit base reconciliation remain open.
+
+### SH-11 SLD-08 — direct-wire reconnect preview direction
+- **Surface:** Select tool reconnect workflow for committed and draft Simple Wires.
+- **Implemented:** source-end and target-end direct-route preview fallbacks now preserve source-to-target point ordering and use the correct orthogonal elbow for the replaced endpoint. Authored bends remain untouched.
+- **Ownership:** transient UI preview only; endpoint identity/topology and persistent route changes remain under Application/Core command authority.
+- **Acceptance pending:** both endpoint directions, collinear/orthogonal routes, invalid/ambiguous targets, cancel cleanup and unaffected endpoint/bend preservation against the 57-image reference pack. No tests or GUI/runtime checks were run.
