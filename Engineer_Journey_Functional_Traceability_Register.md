@@ -4046,3 +4046,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Protection: `ProtectionGraphicsSurface.keyPressEvent` routes Escape to `ProtectionInteractionController.cancel()`, clears the preview line and returns to Select without mutating the canonical selected object.
 - SLD retains its specialized keyboard path through `GraphicsView` and its interaction manager. FBD and Studies require a focused interaction-lifecycle review before adding key handlers; no no-op or unrelated study-run cancellation was introduced.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Phase 1C — SLD palette-drag Escape completion (2026-12-28)
+- Engineer journey: while dragging an equipment item from the Tool Shelf onto the SLD canvas, Escape must discard the uncommitted placement preview and restore the tool that was active before the drag.
+- GraphicsView.keyPressEvent now recognizes Escape only while its viewport-owned palette-drag session is active, delegates cleanup to _finish_palette_drag(restore_previous_tool=True), and accepts the event. The existing InteractionManager remains the owner of ordinary wire/terminal/tool cancellation.
+- FBD has no transient canvas preview state in the audited implementation; node movement is committed through its existing callback. Study actions are discrete workflows, and Escape is deliberately not bound to cancel_study().
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
