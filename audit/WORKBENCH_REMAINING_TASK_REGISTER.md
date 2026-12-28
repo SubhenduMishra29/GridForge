@@ -2939,3 +2939,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Verify actual icon coverage, clarity, sizing, ordering and density in the running GUI.
 - [ ] Reconcile missing icons only against canonical SymbolDefinitions / ToolDefinition metadata, not ad hoc glyph artwork.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 engineering toolbar category grouping — 2026-12-28
+- [x] Derive SLD quick-action order from the canonical ordered `sld_tool_definitions`, not global action-map iteration.
+- [x] Insert native separators at actual electrical category boundaries.
+- [x] Preserve canonical tool IDs, icon adapter resolution, UIActionRouter dispatch and accessibility metadata.
+- [ ] Confirm category grouping, icon coverage, spacing, overflow and proportions in authorized GUI comparison.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
