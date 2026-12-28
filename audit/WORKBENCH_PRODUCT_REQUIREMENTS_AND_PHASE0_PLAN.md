@@ -456,3 +456,17 @@ The companion artifact `audit/PHASE0_FUNCTION_OWNERSHIP_AND_ACTION_SURFACE_INVEN
 The inventory follows UI entry → canonical action/tool → controller/interaction owner → Application command/service/lifecycle → Core engineering owner → read projection/report. It explicitly distinguishes shared action access points from competing handlers, and identifies source-present-but-unaccepted work separately from source gaps and deferred scope.
 
 **Phase 0 result:** the source-level requirements, reference-family classification, mode/architecture contract, action-surface responsibilities and initial four-discipline ownership/gap baseline are now recorded. The inspected surfaces have a declared role and authority. Exhaustive enumeration of every menu-plugin item, dynamically registered ToolDefinition, shortcut, command-palette result and specialist context menu remains open, as do complete nested command/Core call-path review, Study Mode isolation proof, per-reference GUI comparison and visual/interaction acceptance. Phase 0 is therefore **source-level baseline complete for inspected surfaces**, not overall product acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 17. Native menu ownership and duplicate-menu correction — 2026-12-28
+
+The earlier Section 13 statement that the source audit did not establish a competing Workspaces menu was incomplete. A deeper inspection of ui/plugins/menu_plugin.py::default_menus found that MenuPlugin did create a Workspaces menu duplicating the four discipline destinations under the MainWindow Modes menu. It also created a Tools menu by enumerating all routed ToolDefinitions, duplicating the full Tool Shelf catalogue. In addition, MenuPlugin replaced the QMenuBar after MainWindow had created its Modes menu, and its shutdown cleared/deleted the entire bar.
+
+These defects are corrected on the current Madhuri continuation:
+- MenuPlugin reuses the host QMenuBar and removes only its own top-level menus on shutdown.
+- The single Modes menu is retained and ordered after File/Edit, before View.
+- The duplicate Workspaces menu and duplicate SLD/Control/Protection/Study action definitions/routes are removed.
+- The duplicate full-catalogue Tools menu and its dynamic builder are removed; Tool Shelves remain the full discipline catalogue.
+- Topology/Map are under View → Network Views; Reports is under Studies; Libraries remains a focused navigation destination.
+
+This correction supersedes the earlier incomplete native-menu inventory statement in Section 13. The source is fetched back, but no tests, imports, compilation, CI/workflows, startup, runtime or GUI acceptance were performed. The final menu behavior and plugin teardown/reinitialization still require authorized runtime/GUI acceptance.
