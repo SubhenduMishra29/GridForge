@@ -447,3 +447,12 @@ This section supersedes the earlier Phase 0 suggestion to extend EngineeringCont
 - Confirm Study workflows do not advance the source engineering revision or mutate source topology/equipment/logic/settings.
 - Confirm project switching in Study Mode follows SAVE/CANCEL and rejects DISCARD of dirty base data.
 - Complete GUI acceptance of both toolbar rows, all three read-only engineering Inspectors and Study Case controls. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were performed in the current source-only batch.
+
+
+## 16. Phase 0 source-level ownership and action-surface closeout — 2026-12-28
+
+The companion artifact `audit/PHASE0_FUNCTION_OWNERSHIP_AND_ACTION_SURFACE_INVENTORY.md` records the source-inspected native Modes menu, navigation aliases, both toolbar rows, utility rail, canonical action catalogue, shortcuts, command palette entry, Tool Shelves, six default panels, and the four-discipline function ownership map.
+
+The inventory follows UI entry → canonical action/tool → controller/interaction owner → Application command/service/lifecycle → Core engineering owner → read projection/report. It explicitly distinguishes shared action access points from competing handlers, and identifies source-present-but-unaccepted work separately from source gaps and deferred scope.
+
+**Phase 0 result:** the source-level requirements, reference-family classification, mode/architecture contract, action-surface responsibilities and initial four-discipline ownership/gap baseline are now recorded. The inspected surfaces have a declared role and authority. Exhaustive enumeration of every menu-plugin item, dynamically registered ToolDefinition, shortcut, command-palette result and specialist context menu remains open, as do complete nested command/Core call-path review, Study Mode isolation proof, per-reference GUI comparison and visual/interaction acceptance. Phase 0 is therefore **source-level baseline complete for inspected surfaces**, not overall product acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
