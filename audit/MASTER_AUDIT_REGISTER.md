@@ -2875,3 +2875,13 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Command Palette and Getting Started dispatch callbacks have no local failure feedback/retry path; an exception can escape the UI event handler. Preserve query/guide and report failure without dismissing the surface.
 - Drawing Manager protects Approved/As Built records and clearly states that removing a register record does not delete the exported artifact; retain this behaviour.
 - Source-only inspection on #2022 continuation. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility checks performed.
+
+
+## GF-MASTER-0193 — Control FBD input retention and Protection navigation feedback — AUDIT OPEN
+
+- Confirmed FBD input-loss defect: `_add_variable_clicked()` ignores the boolean result from `_execute(UpsertFBDVariable(...))` and clears variable name/initial-value fields even when the Application command reports failure. Retain input unless the command succeeds; node creation already follows the correct success-gated pattern.
+- FBD authoring controls and its shared status label lack explicit accessible names/descriptions in the inspected view. Raw exception text is surfaced through the status label. Improve field-specific validation/focus and diagnostic persistence.
+- FBD route-blocking details currently appear in connection tooltips; verify persistent discoverability in Messages/Inspector.
+- Protection's measurement-binding navigation catches failures, but physical-wiring navigation does not; add consistent recoverable error feedback. Several Protection Inspector status labels need accessible metadata.
+- Positive patterns: Protection function dialog has explicit field metadata, tab order and missing-channel gating; staged Protection Apply/Discard is clearly described.
+- Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
