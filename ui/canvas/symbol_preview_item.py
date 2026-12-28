@@ -203,12 +203,26 @@ class SymbolPreviewItem(QGraphicsItem):
     def is_draft_presentation(self) -> bool:
         return self._draft_id is not None
 
+    def _bus_attachment_definition(self) -> SLDBusPresentationDefinition:
+        """Return Bus attachment geometry in symbol-local coordinates.
+
+        DraftSLDCanvasNode.rotation is already sourced from the creation
+        presentation's orientation and is applied by this graphics item.
+        Reusing that same orientation inside SLDBusPresentationDefinition
+        would rotate attachment anchors once here and a second time through
+        mapToScene(). Keep the local Bus span unrotated; the parent item owns
+        the single presentation rotation for both drawing and attachment
+        coordinates.
+        """
+        local_state = dict(self._presentation_state)
+        local_state["orientation"] = 0.0
+        local_state["orientation_deg"] = 0.0
+        return SLDBusPresentationDefinition.from_mapping(local_state)
+
     def _create_endpoint_markers(self) -> tuple[DraftEndpointMarkerItem, ...]:
         markers = []
         if self._element_type.strip().lower() == "bus":
-            bus_definition = SLDBusPresentationDefinition.from_mapping(
-                self._presentation_state
-            )
+            bus_definition = self._bus_attachment_definition()
             for index in range(bus_definition.attachment_count):
                 attachment_id = f"attachment-{index}"
                 anchor = bus_definition.attachment_position(attachment_id)
@@ -296,9 +310,7 @@ class SymbolPreviewItem(QGraphicsItem):
             # Bus placement is represented by electrical attachment
             # boundaries, not by the Core Bus terminal role "bus". Use the
             # same presentation state as the visible endpoint markers.
-            definition = SLDBusPresentationDefinition.from_mapping(
-                self._presentation_state
-            )
+            definition = self._bus_attachment_definition()
             points = []
             for index in range(definition.attachment_count):
                 attachment_id = f"attachment-{index}"
