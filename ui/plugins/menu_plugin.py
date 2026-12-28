@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Optional, TypeAlias
 
 from ui.core.qt import QAction, QMainWindow, QMenu, QMenuBar, QObject, Qt
-from ui.core.action_definition import ActionDefinition
 from ui.core.action_router import UIActionRouter
 from ui.plugins.plugin_context import PluginContext
 
@@ -63,6 +62,7 @@ class MenuPlugin(QObject):
         self._menus: dict[str, QMenu] = {}
         self._actions: dict[str, QAction] = {}
         self._shortcut_owners: dict[tuple[str, str], str] = {}
+        self._owned_top_level_menus: list[QMenu] = []
         self._initialized = False
 
     @property
@@ -88,11 +88,12 @@ class MenuPlugin(QObject):
         if not isinstance(router, UIActionRouter):
             raise TypeError("MenuPlugin requires PluginContext.action_router.")
 
-        menu_bar = QMenuBar(main_window)
+        # MainWindow owns the menu bar and its Modes menu. The plugin adds and
+        # removes only its own top-level menus.
+        menu_bar = main_window.menuBar()
         menu_bar.setObjectName("GridForgeMenuBar")
         menu_bar.setAccessibleName("GridForge application menu")
-        menu_bar.setAccessibleDescription("Application commands grouped by project, editing, view, tools and help.")
-        main_window.setMenuBar(menu_bar)
+        menu_bar.setAccessibleDescription("Application commands grouped by project, editing, view, studies and help.")
         self._context = context
         self._menu_bar = menu_bar
         try:
@@ -102,10 +103,18 @@ class MenuPlugin(QObject):
                 menu.setAccessibleName(spec.title)
                 menu.setAccessibleDescription(f"{spec.title} commands")
                 self._menus[spec.menu_id] = menu
-                if spec.menu_id == "tools":
-                    self._populate_tool_menu(menu, router)
-                else:
-                    self._populate_menu(menu, spec.actions, router)
+                self._owned_top_level_menus.append(menu)
+                self._populate_menu(menu, spec.actions, router)
+            # Keep the MainWindow-owned Modes menu before View.
+            modes_action = next((
+                action for action in menu_bar.actions()
+                if action.menu() is not None
+                and action.menu().objectName() == "GridForgeModesMenu"
+            ), None)
+            view_menu = self._menus.get("view")
+            if modes_action is not None and view_menu is not None:
+                menu_bar.removeAction(modes_action)
+                menu_bar.insertMenu(view_menu.menuAction(), modes_action)
             self._initialized = True
             return menu_bar
         except Exception:
@@ -179,64 +188,6 @@ class MenuPlugin(QObject):
             menu.addAction(action)
             self._actions[item.action_id] = action
 
-    def _populate_tool_menu(self, menu: QMenu, router: UIActionRouter) -> None:
-        """Build discipline/category submenus from canonical routed tool actions."""
-        grouped: dict[str, dict[str, list[ActionDefinition]]] = {}
-        for definition in router.definitions.values():
-            if not definition.action_id.startswith("tool."):
-                continue
-            if not router.has(definition.action_id):
-                continue
-            editor_type = str(definition.metadata.get("editor_type") or definition.scope or "general")
-            category = str(definition.category or "General")
-            grouped.setdefault(editor_type, {}).setdefault(category, []).append(definition)
-
-        if not grouped:
-            return
-
-        editor_titles = {
-            "sld": "SLD",
-            "control": "Control",
-            "protection": "Protection",
-            "study": "Study",
-            "editor": "General",
-            "global": "General",
-        }
-        editor_order = ("sld", "control", "protection", "study", "editor", "global")
-        editor_types = sorted(
-            grouped,
-            key=lambda value: editor_order.index(value) if value in editor_order else len(editor_order),
-        )
-        editor_items: list[MenuSubmenuSpec] = []
-        for editor_type in editor_types:
-            category_items: list[MenuSubmenuSpec] = []
-            categories = grouped[editor_type]
-            for category, definitions in categories.items():
-                actions = tuple(
-                    MenuActionSpec(
-                        action_id=definition.action_id,
-                        text=definition.title,
-                        shortcut=definition.shortcut,
-                    )
-                    for definition in definitions
-                )
-                category_items.append(
-                    MenuSubmenuSpec(
-                        menu_id=f"tools.{self._menu_slug(editor_type)}.{self._menu_slug(category)}",
-                        title=category,
-                        items=actions,
-                    )
-                )
-            editor_items.append(
-                MenuSubmenuSpec(
-                    menu_id=f"tools.{self._menu_slug(editor_type)}",
-                    title=editor_titles.get(editor_type, editor_type.replace("_", " ").title()),
-                    items=tuple(category_items),
-                )
-            )
-
-        self._populate_menu(menu, tuple(editor_items), router)
-
     @staticmethod
     def _normalize_shortcut(shortcut: str) -> str:
         """Normalize modifier order and case for deterministic collision checks."""
@@ -253,16 +204,14 @@ class MenuPlugin(QObject):
         normalized_modifiers = [name for name in modifier_order if name in supplied]
         return "+".join((*normalized_modifiers, parts[-1]))
 
-    @staticmethod
-    def _menu_slug(value: str) -> str:
-        """Create a stable menu ID fragment from a human-readable category."""
-        normalized = "".join(character.lower() if character.isalnum() else "_" for character in value)
-        return "_".join(part for part in normalized.split("_") if part)
-
     def shutdown(self) -> None:
+        # Remove only menus created by this plugin. Preserve MainWindow's
+        # menu bar and its Application-owned Modes menu across teardown/retry.
         if self._menu_bar is not None:
-            self._menu_bar.clear()
-            self._menu_bar.deleteLater()
+            for menu in tuple(self._owned_top_level_menus):
+                self._menu_bar.removeAction(menu.menuAction())
+                menu.deleteLater()
+        self._owned_top_level_menus.clear()
         self._actions.clear()
         self._menus.clear()
         self._shortcut_owners.clear()
@@ -365,24 +314,18 @@ def default_menus() -> tuple[MenuSpec, ...]:
                 a("view.zoom_out", "Zoom Out"),
                 a("view.pan", "Pan"),
             ),
+            sub("view.network", "Network Views",
+                a("view.topology", "Network Topology"),
+                a("view.map", "Geographic / Layout Map"),
+            ),
             a("view.maximize_editor", "Maximize Editor", "Ctrl+Space"),
         )),
-        MenuSpec("workspaces", "Workspaces", (
-            a("view.sld_workspace", "SLD Workspace"),
-            a("view.control_workspace", "Control Workspace"),
-            a("view.protection_workspace", "Protection Workspace"),
-            a("view.study_workspace", "Study Workspace"),
-            a("view.libraries_workspace", "Libraries", separator_before=True),
-            a("view.topology", "Network Topology", separator_before=True),
-            a("view.map", "Geographic / Layout Map"),
-            a("view.reports", "Study Reports"),
-        )),
-        MenuSpec("tools", "Tools", ()),
         MenuSpec("network", "Network", (
             a("network.commit_draft", "Commit Network Draft", "Ctrl+Shift+Enter"),
         )),
         MenuSpec("study", "Studies", (
             a("study.cases", "Study Cases"),
+            a("view.reports", "Reports", separator_before=True),
         )),
         MenuSpec("help", "Help", (
             a("help.command_palette", "Command Palette", "Ctrl+K"),
