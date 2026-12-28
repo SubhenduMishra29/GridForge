@@ -407,3 +407,67 @@ The first and second top toolbar rows are mode-aware, discipline-aware projectio
 8. Only then request/perform the separately authorized verification and GUI acceptance.
 
 The user's mode policy is approved; no further clarification is required before implementing this contract.
+
+
+## 15. Final operating-mode contract and source implementation — 2026-12-28
+
+This section supersedes the earlier Phase 0 suggestion to extend EngineeringContextStore as the mode owner. The mode governs command authorization and therefore belongs to the Application session. UI stores and menus are projections only.
+
+### Exclusive modes
+- **Edit Mode:** the only mode for base engineering authoring across SLD, Control and Protection. Study Case authoring/re-authoring and study execution are unavailable. Existing results may remain readable/exportable as evidence where supported.
+- **Study Mode:** the only mode for Study Case authoring/re-authoring, supported study execution, result inspection/comparison/archive and Study reports. Base engineering data, Control logic, Protection settings/bindings and live Control/Protection runtime operations are immutable/unavailable.
+- **Both modes:** project and discipline navigation, equipment/object selection for inspection, properties viewing and non-mutating viewport navigation remain available.
+- Edit Mode is global, not SLD-specific. Study Mode is global, not synonymous with the Studies workspace; it can retain SLD, Control, Protection or Studies as the active surface.
+- Study Case records/configuration/results are study artifacts separate from the source engineering model and may be changed only in Study Mode.
+
+### Single authority
+- Application owns the validated WorkbenchMode (Edit/Study), defaults to Edit, and exposes the current mode to UI projections.
+- MainWindow does not own a second mode boolean. The active discipline/workspace remains a separate identity.
+- UIActionRouter filters menu/toolbar/tool actions; Application command/API guards are authoritative when a direct caller bypasses the router.
+- ToolMode remains a per-tool interaction concept and is not repurposed.
+
+### Two toolbar rows
+- Row 1 project/application commands refresh by operating mode; base Undo/Redo are available only in Edit Mode. Project save/navigation remains available where safe.
+- Row 2 contextual commands refresh by mode and active discipline. Edit Mode exposes base authoring tools; Study Mode exposes Study tools only in the Studies workspace and read-only selection/navigation on SLD/Control/Protection.
+- The full SLD equipment catalogue remains in the Tool Shelf, not duplicated into Row 2. Study tools are hidden in Edit Mode; base authoring tools are hidden in Study Mode.
+
+### Inspector and canvas behavior
+- Control and Protection Inspector editors/mutation controls are disabled in Study Mode; read-model details, selection and wiring/provenance navigation remain available.
+- Study Case authoring and run controls are disabled in Edit Mode; cancellation and existing result inspection remain available.
+- Study Editor Tool Shelf/settings are enabled only in Study Mode.
+- Mode transitions cancel transient SLD palette/creation, Control Ladder and Protection connection previews. A running Control scheduler is stopped before entering Study Mode; Application also rejects a direct transition while it remains running/paused.
+
+### Application enforcement currently implemented
+- Generic Application command execution, undo/redo, synchronous/asynchronous draft commit, project discard/merge and SLD presentation mutation are guarded against Study Mode.
+- Control cycles/scheduling/reset, live Protection cycles, Control feedback evaluation, field feedback recording and instrumentation tag allocation are Edit-only.
+- Study Case create/update/submit/execute, Protection snapshot studies and differential Protection study evaluation are Study-only.
+- Project navigation remains allowed; DISCARD of dirty base data is rejected in Study Mode.
+
+### Acceptance still open
+- Exhaustively audit every public Application mutator, lifecycle adapter, plugin and shortcut path for direct base-model mutation bypasses.
+- Confirm Study workflows do not advance the source engineering revision or mutate source topology/equipment/logic/settings.
+- Confirm project switching in Study Mode follows SAVE/CANCEL and rejects DISCARD of dirty base data.
+- Complete GUI acceptance of both toolbar rows, all three read-only engineering Inspectors and Study Case controls. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were performed in the current source-only batch.
+
+
+## 16. Phase 0 source-level ownership and action-surface closeout — 2026-12-28
+
+The companion artifact `audit/PHASE0_FUNCTION_OWNERSHIP_AND_ACTION_SURFACE_INVENTORY.md` records the source-inspected native Modes menu, navigation aliases, both toolbar rows, utility rail, canonical action catalogue, shortcuts, command palette entry, Tool Shelves, six default panels, and the four-discipline function ownership map.
+
+The inventory follows UI entry → canonical action/tool → controller/interaction owner → Application command/service/lifecycle → Core engineering owner → read projection/report. It explicitly distinguishes shared action access points from competing handlers, and identifies source-present-but-unaccepted work separately from source gaps and deferred scope.
+
+**Phase 0 result:** the source-level requirements, reference-family classification, mode/architecture contract, action-surface responsibilities and initial four-discipline ownership/gap baseline are now recorded. The inspected surfaces have a declared role and authority. Exhaustive enumeration of every menu-plugin item, dynamically registered ToolDefinition, shortcut, command-palette result and specialist context menu remains open, as do complete nested command/Core call-path review, Study Mode isolation proof, per-reference GUI comparison and visual/interaction acceptance. Phase 0 is therefore **source-level baseline complete for inspected surfaces**, not overall product acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 17. Native menu ownership and duplicate-menu correction — 2026-12-28
+
+The earlier Section 13 statement that the source audit did not establish a competing Workspaces menu was incomplete. A deeper inspection of ui/plugins/menu_plugin.py::default_menus found that MenuPlugin did create a Workspaces menu duplicating the four discipline destinations under the MainWindow Modes menu. It also created a Tools menu by enumerating all routed ToolDefinitions, duplicating the full Tool Shelf catalogue. In addition, MenuPlugin replaced the QMenuBar after MainWindow had created its Modes menu, and its shutdown cleared/deleted the entire bar.
+
+These defects are corrected on the current Madhuri continuation:
+- MenuPlugin reuses the host QMenuBar and removes only its own top-level menus on shutdown.
+- The single Modes menu is retained and ordered after File/Edit, before View.
+- The duplicate Workspaces menu and duplicate SLD/Control/Protection/Study action definitions/routes are removed.
+- The duplicate full-catalogue Tools menu and its dynamic builder are removed; Tool Shelves remain the full discipline catalogue.
+- Topology/Map are under View → Network Views; Reports is under Studies; Libraries remains a focused navigation destination.
+
+This correction supersedes the earlier incomplete native-menu inventory statement in Section 13. The source is fetched back, but no tests, imports, compilation, CI/workflows, startup, runtime or GUI acceptance were performed. The final menu behavior and plugin teardown/reinitialization still require authorized runtime/GUI acceptance.
