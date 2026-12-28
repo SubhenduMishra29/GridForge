@@ -435,6 +435,7 @@ class Application:
     def set_draft_network_collection(self, collection: DraftNetworkCollection | None) -> None:
         """Replace the complete document-scoped draft collection atomically."""
         self._ensure_active()
+        self._require_edit_mode("DraftNetwork collection authoring")
         if collection is not None and not isinstance(collection, DraftNetworkCollection):
             raise TypeError("collection must be a DraftNetworkCollection or None.")
         with self._execution_lock:
@@ -8191,6 +8192,7 @@ class Application:
         from changing the live draft between snapshot capture and commit.
         """
         self._ensure_active()
+        self._require_edit_mode("Asynchronous DraftNetwork commit")
         with self._execution_lock:
             self._reject_during_async_commit()
             lifecycle = self.project_lifecycle
