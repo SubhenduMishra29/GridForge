@@ -420,3 +420,13 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Target remains one persistent SLD authoring document. Incomplete/unbound drawing elements must persist; Core receives only explicit, validated electrical operations through Application transactions. Geometry and route shape do not establish connectivity.
 - Detailed placement, terminal identity, wire/reconnect, geometry, insertion, deletion/history, persistence/recovery and downstream-consumer traces remain open. Status: PARTIAL; no SLD drawing acceptance claimed.
 - Source-only review. No production code changed; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 24. 2026-12-28 — equipment placement/configuration/binding trace
+
+- Added `audit/SLD_EQUIPMENT_PLACEMENT_CONFIGURATION_BINDING_STUDY_2026-12-28.md` with the placement lifecycle from transient CreationContext through persistent DraftEquipment, validation, Core command preparation and transactional promotion.
+- Confirmed position-first placement is intentional: an incomplete equipment symbol can be placed before all engineering parameters and terminal connections are ready. The trusted Application creation-contract registry, not UI metadata, governs eventual Core creation.
+- Confirmed endpoint resolution at promotion uses actual DraftConnection incidence; DraftEquipment endpoint declarations do not independently create topology. Core identities are deterministically derived and collision-checked; equipment commands are dependency-ordered and prepared before mutation.
+- Current architecture has three state layers: transient creation session, persistent DraftNetwork authoring aggregate, and persistent SLD presentation document. The first should remain transient; the second is the migration target to absorb into the single persistent SLD authoring document/Application boundary.
+- Open: SLDController.add_node reconciliation, Inspector updates/reload, durable diagnostic recomputation, binding record semantics, saveability without Core promotion, and commit undo/redo/recovery. Status remains PARTIAL; no production implementation or runtime acceptance claimed.
+- Source-only study. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
