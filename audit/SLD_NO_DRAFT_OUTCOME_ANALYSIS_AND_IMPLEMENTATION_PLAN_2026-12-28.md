@@ -233,3 +233,130 @@ Only after all prior gates pass:
 Perform Phase 0's ordinary placement trace and complete DraftNetwork consumer inventory, then freeze the schema/identity invariants. Do not begin by deleting DraftNetwork or by adding an unreviewed authoring dictionary to SLDDocument. The first production implementation batch should be the renderer-neutral document-owned authoring aggregate plus its Application transaction/read-model boundary; placement and Inspector then migrate onto that foundation.
 
 **Current status:** decision accepted; architecture reconciled; implementation plan recorded; no production implementation started; no runtime acceptance claimed.
+
+
+---
+
+## 10. Phase 0 source trace — ordinary equipment placement (2026-12-28)
+
+**Branch inspected:** `balance/engineering-workbench-continuation-2026-12-25`  
+**Inspection type:** GitHub source fetch and static control-flow review only. No imports, tests, compilation, runtime or GUI checks were run.
+
+### 10.1 Actual placement path confirmed
+
+The current ordinary `ModelPlacementTool` path is:
+
+`Palette / ToolManager → CreationContext / CreationDraft → snapped placement preview → ModelPlacementTool.place_creation_draft() → AddDraftEquipmentCommand → Application.execute() → DraftNetwork`
+
+Source evidence:
+
+- `ui/creation/creation_context.py`: `CreationDraft` is explicitly transient UI creation intent. It holds values, placement, orientation, acquired endpoints, preview state and validation state. `CreationContext` owns the active session.
+- `ui/tools/model_placement_tool.py`: `place_creation_draft()` resolves the Application-owned trusted creation contract, collects terminal contract, engineering data, endpoint references, placement, presentation and command mapping metadata, then constructs `AddDraftEquipmentCommand`.
+- The same method explicitly states that this command does not cross the DraftNetwork-to-Core boundary. It ends the transient interaction while the authoritative draft identity remains in `Application.draft_network`.
+- `ui/core/tool_manager.py` and `ui/core/controller.py` expose and forward the `place_creation_draft()` action. Their current docstrings and call chain still name DraftNetwork as the persistence destination.
+- `core/application/draft/handlers.py` prepares Core creation commands from DraftEquipment only during the later whole-network commit. It resolves endpoints, prepares all equipment commands before the first mutation, and carries presentation coordinates and deterministic SLD node IDs into commit metadata.
+
+**Conclusion:** the first accepted ordinary placement is not a Core equipment creation and is not merely an SLDDocument node creation. It creates a persistent Application DraftEquipment record. The separate Commit Network action later creates Core equipment and reconciles SLD presentation. This is the central ordinary-placement migration seam.
+
+### 10.2 Trusted creation contract is reusable
+
+The current Application creation contract infrastructure is suitable for reuse:
+
+- `core/application/creation.py` defines the Application-owned `CreationContractRegistry`, immutable `CreationCommitIntent` and `CreationCommandPreparer`.
+- `Application.prepare_creation_command(intent)` resolves the trusted contract and prepares the canonical typed Core command.
+- `ui/creation/command_factory.py` can build a `CreationCommitIntent` from `CreationDraft`, but it calls `validate_for_commit()`, which currently requires the initial endpoint conditions and treats wiring as a DraftNetwork graph responsibility.
+- The creation contract validates command ID field, engineering parameter mapping, endpoint mapping, terminal requirements, and command field dispositions.
+
+**Conclusion:** reuse the trusted Application contract and immutable intent/preparation boundary. Do not persist the UI CreationDraft or let UI supply trusted schema mappings. However, the current `CreationCommandFactory.build()` is not by itself the final placement solution: its validation and endpoint semantics must be separated into equipment-creation readiness versus optional/incomplete connection authoring.
+
+### 10.3 A second, already-existing Core-first placement path also exists
+
+The Application pre-commit hook `Application._coordinate_pre_commit()` already handles ordinary typed `model.create_*` commands:
+
+1. The originating typed Core command mutates Core within the Application transaction.
+2. The hook reads the transaction-visible created object from `ApplicationResult.value`.
+3. It verifies the returned Core identity against the command identity.
+4. If explicit presentation coordinates exist, it adds a deterministic SLD node through `AddSLDNodeCommand` / `SLDService` inside the same transaction.
+5. The originating Core command remains the single history record; the SLD projection does not create a second command/history boundary.
+
+The hook explicitly accepts `presentation_x/presentation_y`; Bus creation also supports its `x/y` fields. If no explicit coordinates exist, the hook does not invent a placement location. It preserves an already engineer-owned SLD presentation rather than replacing it.
+
+`Application.prepare_creation_command(intent)` already prepares typed create commands from the trusted registry. The direct Core-first architecture is therefore not hypothetical: its command preparation and atomic SLD reconciliation mechanisms are present.
+
+**Critical reconciliation:** the repository currently contains two incompatible ordinary placement lifecycles:
+- generic ModelPlacementTool persists DraftEquipment and requires later Commit Network;
+- typed Core-first Application creation commands can create Core equipment and SLD node in one transaction when explicit presentation coordinates are supplied.
+
+Do not add a third path. The migration should converge the normal user-facing placement action on the existing typed Core-first Application transaction, while introducing the document-owned authoring record only for engineering configuration or connection intent that legitimately remains uncommitted. The precise boundary between immediately creatable Core equipment and incomplete authoring-only equipment must be frozen in Phase 1; it cannot be inferred from whether a required wire has been drawn.
+
+### 10.4 Existing SLD document commands and projection
+
+- `core/application/commands/sld_commands.py` provides `AddSLDNodeCommand` and related presentation commands.
+- `core/application/services/sld_service.py` owns the SLD document mutation handlers.
+- `ui/sld/sld_controller.py` exposes `add_node()` through Application execution and marks document state dirty.
+- Application pre-commit reconciliation creates the SLD node from the authoritative Core result in the same Core transaction.
+
+This is a reusable atomic Core-to-SLD projection path. It does not yet prove that a durable, not-yet-Core-bound authoring element can be represented in the same document model; that is a separate schema/API requirement.
+
+### 10.5 Terminal and endpoint contract implications
+
+The placement method copies the trusted contract's `terminal_contract`, `endpoint_mapping`, `required_connection_terminals`, parameter contract, conditional requirements and field dispositions into DraftEquipment. Endpoint acquisitions are converted into typed DraftEndpointReference records with explicit `draft` or `core` scope.
+
+The Application creation registry validates that terminal requirement records cover the terminal contract exactly once and that endpoint mappings target declared terminal roles and valid typed command fields.
+
+**Finding:** the source already contains substantial terminal semantics, but the current representation is embedded in the DraftEquipment lifecycle. Migration must transfer the semantic terminal/interface declaration to a stable, renderer-neutral document/equipment read-model contract. Symbol anchor coordinates must remain presentation metadata; terminal role and endpoint identity must remain semantic data.
+
+**Not yet established:** this inspection does not prove that every Core equipment family creates all physical terminal objects at creation time, nor that every terminal is currently exposed to Control and Instrumentation. The cross-workspace terminal inventory remains an open Phase 0 trace.
+
+### 10.6 Placement dependency matrix — current evidence
+
+| Source | Current responsibility | Target responsibility | Migration disposition |
+|---|---|---|---|
+| `ui/creation/creation_context.py` | Transient parameters, placement, orientation, endpoint acquisition and preview validation | Transient interaction only | Retain; separate readiness predicates from graph completeness |
+| `ui/creation/command_factory.py` | Build immutable CreationCommitIntent | Prepare typed creation intent | Retain/revise; do not require completed wiring to create equipment |
+| `core/application/creation.py` | Trusted contract and typed command preparation | Canonical equipment creation contract | Retain and extend only if contract gaps are proven |
+| `ui/tools/model_placement_tool.py` | Preview plus DraftEquipment persistence | Preview plus Application typed create/document transaction | Migrate; remove AddDraftEquipmentCommand call from normal placement |
+| `ui/core/tool_manager.py` | Tool lifecycle and draft placement forwarding | Tool lifecycle and transient preview forwarding | Retain lifecycle authority; remove draft-specific placement API |
+| `ui/core/controller.py` | Exposes draft placement and whole-network commit | Expose canonical placement command; no whole-network commit UI | Migrate and later retire commit wrappers |
+| `core/application/draft/handlers.py` | Deferred Core equipment preparation/commit | Legacy migration adapter until retired | Retain only during compatibility window |
+| `core/application/application.py::_coordinate_pre_commit` | Core mutation + atomic SLD projection | Core mutation + stable document binding/projection | Reuse; reconcile with document-owned authoring transaction |
+| `core/application/commands/sld_commands.py` | Persistent SLD presentation commands | Persistent document presentation commands | Retain and extend only for document-owned authoring records |
+| `core/application/services/sld_service.py` | SLD document transaction service | Unified document transaction boundary | Retain/reconcile |
+
+### 10.7 Identity and transaction decision refined
+
+The existing direct Core-first path uses canonical Core equipment ID plus a deterministic SLD node ID. The target no-draft architecture must not create a temporary draft ID and later replace it with a different visual node.
+
+For equipment that can be created immediately:
+- generate/allocate the canonical equipment ID at the Application command boundary;
+- create Core equipment and its SLD node under one Application transaction/history record;
+- preserve the same SLD node through later engineering configuration and connection edits.
+
+For equipment that cannot yet be represented as valid Core equipment:
+- persist a renderer-neutral authoring element in the SLD document with one stable authoring ID;
+- do not fabricate a Core equipment object or physical terminal;
+- bind a Core ID only when a valid typed creation transaction succeeds;
+- preserve the same authoring element and visual identity through binding/promotion.
+
+The criteria for the second path must be domain-defined (required parameters, minimum equipment validity, terminal/operating constraints), not based on a generic “Draft SLD” mode.
+
+### 10.8 Phase 0 status after this trace
+
+| Item | Status |
+|---|---|
+| CreationDefinition / trusted contract resolution | Source path identified |
+| Preview-to-place boundary | Source path identified |
+| DraftEquipment creation | Confirmed in ModelPlacementTool |
+| SLD node creation on Core-first path | Confirmed in Application pre-commit |
+| Separate whole-network commit | Confirmed in Application draft handler and Controller |
+| CreationContext transient ownership | Confirmed |
+| Core command transaction/history behavior | Static source path confirmed |
+| Terminal contract capture | Confirmed in DraftEquipment creation |
+| Full Core terminal materialization by equipment family | OPEN |
+| Control/Instrumentation terminal projections | OPEN |
+| Inspector hand-off and post-placement edit identity | OPEN |
+| Save/load migration and multi-document restoration | OPEN |
+| All DraftNetwork consumers | OPEN |
+
+**Phase 0 conclusion:** ordinary placement has a clear migration seam and an existing typed Core-first transaction to reuse. The next source trace must follow the Inspector hand-off and cross-workspace terminal/interface read models before freezing placement readiness and terminal contracts.
+
