@@ -2936,3 +2936,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Recommended canonical structure: extend existing SLDModel node/connection records; one stable document element/connection identity; explicit typed nullable Core bindings; route geometry remains solely on SLDConnection; physical terminals and discipline-specific logical interfaces remain distinct. Recommended defaults are documented in the linked plan but are not approved/frozen.
 - Dependency-ordered phases A–F are recorded in `audit/SLD_NO_DRAFT_OUTCOME_ANALYSIS_AND_IMPLEMENTATION_PLAN_2026-12-28.md`.
 - **Disposition:** AUDIT COMPLETE / SCHEMA DESIGN APPROVAL PENDING. No production code changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, accessibility or numerical checks executed. Do not delete DraftNetwork or start schema cutover before design approval and migration fixtures are prepared.
+
+
+## GF-MASTER-0198 — No-Draft SLD authoring dependency closure and schema migration — DESIGN APPROVED / SCHEMA FROZEN
+
+- User approved all six schema defaults and the refined single canonical SLDModel node/connection design on 2026-12-28.
+- Frozen design and migration contract: `audit/SLD_NO_DRAFT_OUTCOME_ANALYSIS_AND_IMPLEMENTATION_PLAN_2026-12-28.md`, Sections 23–25.
+- SLD v5: stable document node/connection IDs; typed authoring data and nullable Core bindings; one canonical node/connection collection; SLDConnection.route is sole route owner; incomplete/invalid connection intents persist but are not Core topology; trusted complete equipment contracts create Core equipment without waiting for connectivity; typed non-power interfaces remain in domain aggregates; monotonic document/engineering/presentation revisions.
+- Project v14: staged v13→v14 migration reconciles legacy DraftNetwork with migrated SLD documents before omitting legacy keys; unresolved content is preserved in versioned migration_quarantine. Migration must be deterministic, idempotent, detached and lossless; fail closed on structural corruption.
+- **Disposition:** DESIGN APPROVED / SCHEMA FROZEN / MIGRATION SPECIFICATION RECORDED. Production implementation and migration fixtures are not yet started. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks executed. Continue source-only; implementation/test execution remain separate gates.
