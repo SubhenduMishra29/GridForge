@@ -3079,3 +3079,20 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Version v4 export manifests to preserve orientation/extents and drawing-plan digest; retain PR #2084 scale-ratio enforcement.
 - [ ] Integrate the contributor's schema-v4 regression source after the tests-later restriction is lifted; run focused tests, ODA conversion, DWG/DXF round-trip and independent CAD review.
 - **Status:** SOURCE INTEGRATED / ENGINEERING ACCEPTANCE OPEN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or interoperability checks were run.
+
+### Incoming PR reconciliation — closeout ledger (2026-12-28)
+- [x] #2083 — DWG export host composition was already selectively integrated into the #2022 branch; duplicate PR disposition is superseded by canonical source.
+- [x] #2084 — declared scale/viewport-ratio validation was already selectively integrated; #2088 adds schema-v4 orientation/extent fit on top of that invariant.
+- [x] #2088 — schema-v4 page orientation, explicit extents, shared viewport geometry, validation, manifest and documentation integrated; contributor tests remain deferred.
+- [x] #2089 — project-scoped Protection Zone inventory/create/update/delete source tranche integrated; PRO-04 remains partial.
+- [x] #2091 — Phase 0 product/architecture requirements artifact integrated and its baseline provenance corrected.
+- [x] #1628 — physical instrumentation domain types/service/commands selectively reconciled; do not merge its alternate DAE/dynamic component contract over canonical #1694.
+- [x] #1682 — stale overlapping source contribution reviewed against newer #2022 source; preserve canonical versions and do not replay older full-file replacements.
+- [x] #1937 — process-isolation worker API/security traceability already exist in a more developed #2022 form; no claim of hostile-code sandbox completion.
+- [ ] #2087 — test-only Drawing Manager regression contribution deferred under the active tests-later restriction; retain contributor branch and integrate after authorization.
+- [ ] #2022 — reconcile its five-commit main-behind state and remaining merge conflicts before merging the continuation to main.
+- [ ] Keep issue #836 open until OS-level sandboxing, Windows enforcement, filesystem/network restrictions, telemetry and security acceptance are complete.
+- [ ] Keep issue #1649 open until a canonical-contract incremental generator SolverPlugin and validated generator/load/motor/transformer coupling are implemented.
+- [ ] Keep PRO-04 and CAD-03H acceptance tasks open for their remaining engineering/GUI/ODA/interoperability work.
+
+**Disposition:** All nine incoming contributor PRs have been assigned an explicit integrate/supersede/defer path; the #2022 continuation remains the sole active integration PR. Closing a contributor PR does not close its still-open engineering issue or claim release acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence, numerical or security checks were run.
