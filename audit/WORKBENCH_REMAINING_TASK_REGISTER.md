@@ -3164,3 +3164,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Perform separately authorized GUI comparison and acceptance against the 54 unique reference images.
 
 **Status:** PHASE 1 INFORMATION-ARCHITECTURE BLUEPRINT RECORDED; implementation and visual acceptance remain open.
+
+
+### Native menu ownership correction — 2026-12-28
+- [x] Reuse the MainWindow-owned QMenuBar in MenuPlugin; do not replace it after Modes menu construction.
+- [x] Restrict MenuPlugin teardown to its own top-level menus; preserve host-owned Modes menu and QMenuBar.
+- [x] Remove duplicate Workspaces menu and duplicate SLD/Control/Protection/Study workspace action definitions/routes.
+- [x] Remove the dynamic Tools menu that duplicated the full Tool Shelf catalogue.
+- [x] Move Topology/Map under View → Network Views and Reports under Studies; retain Libraries as focused navigation.
+- [ ] Confirm final native menu order, mode check-state, action enabled-state and plugin teardown/reinitialization in authorized runtime/GUI acceptance.
+- [ ] Complete exhaustive dynamic ToolDefinition, shortcut and specialist context-menu enumeration.
+
+**Status:** SOURCE CORRECTED / GUI AND PLUGIN-LIFECYCLE ACCEPTANCE OPEN.
