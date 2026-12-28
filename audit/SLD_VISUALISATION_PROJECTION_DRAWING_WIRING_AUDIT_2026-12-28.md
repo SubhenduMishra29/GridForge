@@ -133,7 +133,7 @@ Both paths derive attachment IDs as `attachment-N` and map local attachment coor
 ## Updated implementation order
 
 1. Establish a shared preview/commit transform and geometry contract; verify equipment and Bus endpoint parity.
-2. Correct committed-wire stale-realization handling (VIS-WIRE-01).
+2. Accept committed-wire stale-realization cleanup and recovery (VIS-WIRE-01 source correction).
 3. Make wire and bend interaction tolerances viewport-stable (VIS-WIRE-02 and VIS-DRAW-02).
 4. Validate symbol catalogue primitive extents against declared bounds (VIS-DRAW-04).
 5. Replace silent critical-label suppression with deterministic alternate placement/overflow behaviour (VIS-DRAW-01).
@@ -223,9 +223,9 @@ Static source inspection only. Shared CT preview/commit terminal mapping, explic
 
 ### Remaining risks and acceptance boundaries
 
-1. **VIS-WIRE-01 remains open — failed committed-wire realization may leave an obsolete prior graphic visible.**
-   - The committed connection reconciliation exception path records `CONNECTION_REALIZATION_FAILED` but does not remove `previous_item` in that catch branch. The prior route may therefore remain on screen after the latest snapshot cannot be realized. This is the same previously recorded finding, now reconfirmed against the persistence/reconstruction path; it is not a new issue.
-   - Required correction remains: remove/unregister the stale prior realization or replace it with an unmistakably non-connective diagnostic presentation. Never display an old route as if it represented the current committed connection.
+1. **VIS-WIRE-01 source correction integrated — failure-recovery acceptance remains open.**
+   - The committed connection reconciliation exception path retires `previous_item` through `_remove_realized()` and clears the obsolete render signature before recording `CONNECTION_REALIZATION_FAILED`. This prevents the prior route from remaining visible as current after the latest snapshot cannot be realized.
+   - Required acceptance: inject route/graphics realization failure, verify the old route is hidden and removed from selection/snap indexes, exercise cleanup retry, and verify a later successful projection restores the current committed route. Never display an old route as if it represented the current committed connection.
 
 2. **VIS-WIRE-04 — Reopen acceptance must distinguish authored bends from automatic route regeneration.**
    - The persistence contract correctly stores both routing mode and ownership. However, automatic route geometry is intentionally recalculated from the reopened scene's obstacle geometry, while engineer-owned orthogonal bends are retained. A screenshot-only equality check would therefore be invalid for auto routes and insufficient for authored routes.
@@ -240,3 +240,9 @@ Static source inspection only. Shared CT preview/commit terminal mapping, explic
 ### Pass 4 validation status
 
 Static source inspection only. The separate Core/SLD persistence boundary, endpoint-and-route serialization, project document rehydration, immutable projection transfer and authored-versus-automatic rendering behavior are source-present. VIS-WIRE-04 and VIS-WIRE-05 remain acceptance gaps. VIS-WIRE-01 is reconfirmed and remains open. No production code changed; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## VIS-WIRE-01 implementation follow-through — 2026-12-28
+
+**Source correction applied:** in ui/canvas/sld_canvas_render_system.py, the committed-connection realization exception path now retires the previous committed connection realization through the existing _remove_realized() lifecycle before recording the current realization failure diagnostic. The old route is no longer left visible as if it represented the latest endpoint/obstacle projection after replacement fails. Canonical connection identity, endpoint descriptors and Core topology are untouched. The existing cleanup helper hides the item first and retains ownership for cleanup retry if an unregister/detach step fails.
+
+**Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Forced route failure, cleanup retry and recovery on the next successful projection remain unverified.
