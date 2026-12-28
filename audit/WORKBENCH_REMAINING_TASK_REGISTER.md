@@ -3034,3 +3034,10 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] SLD retains its existing selection-aware SLDCanvasContextMenu; no duplicate SLD menu added.
 - [ ] GUI acceptance: verify menu opens on right-click, action labels/ordering, and fit/reset behavior on all supported canvas types.
 - **Status:** SOURCE IMPLEMENTED / ACCEPTANCE PENDING. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### 2026-12-28 — Generic canvas context-menu removal
+- [x] Removed the generic shared navigation context menu from `EngineeringCanvasView`; it repeated Zoom In/Out, Fit and Reset outside their primary command surfaces.
+- [x] Retained the shared viewport navigation methods and NavigationController contract.
+- [x] Preserved SLD's separate selection-aware context menu and domain-specific context actions.
+- [ ] Complete the remaining zoom/fit/reset access-point inventory before any further control removal.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
