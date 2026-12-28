@@ -459,17 +459,19 @@ class MainWindow(QMainWindow):
             raise TypeError("action_router must expose canonical dispatch().")
         if not isinstance(workspace_action_ids, dict):
             raise TypeError("workspace_action_ids must be a dictionary.")
+        # Short, readable labels avoid platform-dependent Unicode glyphs in
+        # the narrow pane rail. Each action retains its full accessible title.
         glyphs = {
-            "zoom_in": "＋",
+            "zoom_in": "+",
             "zoom_out": "−",
-            "fit_view": "⌂",
-            "view.maximize_editor": "□",
-            "view.toggle_explorer": "▤",
-            "view.toggle_tool_shelf": "T",
-            "view.toggle_elements": "EL",
-            "view.toggle_inspector": "ⓘ",
-            "view.toggle_messages": "≡",
-            "view.toggle_tool_settings": "⚙",
+            "fit_view": "Fit",
+            "view.maximize_editor": "Max",
+            "view.toggle_explorer": "Exp",
+            "view.toggle_tool_shelf": "Tool",
+            "view.toggle_elements": "Elm",
+            "view.toggle_inspector": "Ins",
+            "view.toggle_messages": "Msg",
+            "view.toggle_tool_settings": "Set",
         }
         normalized: dict[str, tuple[str, ...]] = {}
         for workspace_id, action_ids in workspace_action_ids.items():
