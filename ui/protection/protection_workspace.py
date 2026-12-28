@@ -47,6 +47,7 @@ from .protection_engineering_panels import (
     ProtectionCoordinationStudyPanel,
 )
 from .protection_measurement_binding_editor import ProtectionMeasurementBindingEditor
+from .protection_zone_panel import ProtectionZonePanel
 from .protection_workbench_status import ProtectionDiagnosticsPanel, ProtectionStatusPanel
 
 
@@ -2295,6 +2296,8 @@ class ProtectionWorkspace(QWidget):
             application=application, parent=self
         )
         self._inspector_tabs.addTab(self._binding_editor, "Measurement Bindings")
+        self._zone_panel = ProtectionZonePanel(application=application, parent=self)
+        self._inspector_tabs.addTab(self._zone_panel, "Zones")
         self._inspector.bind_measurement_binding_navigator(
             self._navigate_to_measurement_bindings
         )
@@ -2446,6 +2449,7 @@ class ProtectionWorkspace(QWidget):
         self._canvas.refresh()
         self._inspector.refresh()
         self._binding_editor.refresh()
+        self._zone_panel.refresh()
         self._function_catalog.refresh()
         self._tcc_panel.refresh()
         self._analysis_coverage.refresh()
