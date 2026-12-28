@@ -723,3 +723,152 @@ However, the source inspected in this pass does not yet fetch every concrete Cor
 | Close/dirty/recovery lifecycle and history compatibility | OPEN |
 
 **Next action:** complete the exhaustive Application-level DraftNetwork symbol inventory and fetch concrete Core creation handlers/factories for all terminal-bearing equipment types. Then build a record-by-record migration disposition table and freeze the unified SLDDocument schema before implementation.
+
+
+## 14. Phase 0 source trace — Core terminal materialization and Application/Study DraftNetwork lifecycle (2026-12-28)
+
+### 14.1 Core terminal materialization is confirmed for the major equipment families
+
+Static constructor inspection on the PR #2022 branch confirms that terminal objects are materialized as part of equipment construction, not deferred until the first wire is drawn.
+
+| Core model family | Constructor terminal materialization | Canonical roles |
+|---|---|---|
+| Bus | Owns one Terminal | `bus` |
+| Grid, Generator, Load, Motor, Shunt, Reactor, Solar, Battery | Each constructs one Terminal | `terminal` |
+| Line, Cable, Transformer | Inherited from Branch; Branch constructs two Terminals | `FROM`, `TO` |
+| Switch, Breaker, Disconnector, Fuse | Each constructs two Terminals | `from`, `to` |
+| CurrentTransformer | Constructs four Terminals | `P1`, `P2`, `S1`, `S2` |
+| PT | Constructs four Terminals | `primary_a`, `primary_b`, `secondary_a`, `secondary_b` |
+| CVT | Constructs four Terminals | `H1`, `H2`, `X1`, `X2` |
+
+Files inspected include:
+- `core/model/bus.py`, `grid.py`, `generator.py`, `load.py`, `motor.py`, `shunt.py`, `reactor.py`, `solar.py`, `battery.py`;
+- `core/model/branch.py`, `line.py`, `cable.py`, `transformer.py`;
+- `core/model/switch.py`, `breaker.py`, `disconnector.py`, `fuse.py`;
+- `core/model/ct.py`, `pt.py`, `cvt.py`;
+- `core/model/base.py`, `terminal.py`.
+
+The constructors create Terminal objects with no endpoint attached when no endpoint is supplied. Terminal endpoint attachment is separate from terminal existence. This directly supports the required workflow: create equipment and expose its stable terminals immediately; let later SLD, Control, Protection and Instrumentation activities establish their own appropriate typed relationships.
+
+### 14.2 Critical distinction: terminal materialization is not automatic workspace wiring
+
+Core constructors materialize physical terminals, but do not automatically create:
+- Simple Wire connectivity;
+- MeasurementChannels;
+- Instrumentation terminal-block/carrier routes;
+- Control logical pins or MeasurementChannel-to-Control input mappings;
+- Protection input bindings or IEC 61850 logical-node mappings.
+
+Those remain separate typed Application/Core contracts. The unified SLD document/read model should publish a canonical terminal inventory as soon as the Core equipment exists. Each discipline workspace then projects only interfaces valid for that discipline and exposes its own unresolved/binding state.
+
+**Automatic terminal numbering and identification target:** terminal identity and displayed designation must be deterministic from canonical equipment ID + semantic role (and, where required, phase/conductor/terminal-block context). Never allocate a new physical Core terminal because a different canvas is opened. The UI label is a projection of the canonical identity, not a new authority.
+
+### 14.3 Study dependencies on DraftNetwork are material and explicitly scoped
+
+Files:
+- `core/application/application.py`
+- `core/application/draft/study_snapshot.py`
+- `core/application/bootstrap.py`
+
+There are two distinct study execution paths:
+
+**Committed study path**
+- Uses the active committed Core Network.
+- Captures detached ProjectSnapshot and canonical TopologySnapshot.
+- Study preparation consumes the committed snapshot.
+- No DraftNetwork candidate is needed.
+
+**Draft-scoped candidate study path**
+- `submit_draft_study_case()` captures the active document's exact DraftNetwork snapshot ID and revision.
+- It currently supports Power Flow and Short-Circuit only.
+- Application checks project ID, activation generation, source revision, document ID and draft version token.
+- `DraftStudyNetworkBuilder` clones the committed Network through persistence DTO round-trip, then reuses the canonical `CommitNetworkHandler` to translate the draft into the isolated candidate Network.
+- The candidate Network is rebuilt and validated; candidate topology provenance is checked before a StudyExecutionContext is created.
+- Incomplete or invalid electrical candidate content is rejected; it is not silently admitted to numerical studies.
+- The live project Network and live DraftNetwork are not mutated by candidate preparation.
+- Study request/result acceptance is fenced by the same document/snapshot/revision token to reject stale candidate results.
+
+**Migration consequence:** the new architecture must explicitly decide how the existing candidate-study capability is preserved. Recommended replacement is an Application-owned candidate snapshot builder over the unified SLDDocument + Core binding state. It must:
+1. capture the committed Core project snapshot;
+2. capture the exact SLD document revision and authoring element/connection-intent revision;
+3. resolve only eligible authoring elements and valid electrical connection intents into an isolated candidate Network;
+4. apply the same trusted CreationContract, endpoint, terminal and Simple Wire validation;
+5. reject incomplete/invalid candidate topology with actionable diagnostics;
+6. bind the candidate to exact project, activation generation, document ID, document revision and source Core revision;
+7. prevent stale candidate study results from being published.
+
+Do not remove draft studies as an accidental side effect of removing DraftNetwork. Also do not imply all Studies workspaces can simulate arbitrary uncommitted authoring; current support is specifically Power Flow and Short-Circuit.
+
+### 14.4 Application DraftNetwork API inventory — direct symbols confirmed
+
+File: `core/application/application.py` (11,223 lines at inspected revision)
+
+The direct Application-level lifecycle/API surface includes:
+
+| Method / state | Current responsibility | Target |
+|---|---|---|
+| `_draft_network`, `_draft_network_collection` | Legacy and document-scoped state | Retire after migration |
+| `draft_network_collection`, `set_draft_network_collection()` | Collection ownership and detached copy | SLDDocument collection lifecycle |
+| `draft_network`, `_draft_network_for_command()` | Active/document draft lookup | Unified SLD authoring read/write model |
+| `capture_draft_network_snapshot()`, `read_draft_network()` | Detached snapshot projection | `read_sld_document()` / revisioned document snapshot |
+| `set_draft_network()`, `remove_draft_document()` | Mutate/remove draft document state | Document lifecycle commands |
+| `draft_document_has_pending()` | Dirty/pending predicate | Document/project dirty-state aggregation |
+| `_draft_version_token_for_document()` | Draft freshness token | Document revision token |
+| `resolve_connection_preview()` and draft preflight path | Project/document/draft-scoped preview validation | Unified document + Core candidate preflight |
+| `read_draft_validation_diagnostics()` | Detached draft validation diagnostics | Unified engineering diagnostics |
+| `prepare_draft_engineering_update()` | Draft Inspector parameter update | Unified element configuration command |
+| `commit_draft_network()`, `commit_draft_network_async()`, `complete_async_commit()` | Whole-network commit and asynchronous completion | Remove whole-network commit boundary; keep normal Application transaction execution |
+| `_draft_study_request_is_current()`, `_study_result_scope_is_current()` | Draft-scoped Study freshness | Document-revision-scoped Study freshness |
+| `submit_draft_study_case()`, `_build_draft_study_execution_context()` | Candidate Study capture/build | Preserve through unified candidate snapshot builder |
+| `_draft_network_for_command()` consumers in handlers/bootstrap | Command execution and lifecycle | Unified document command handlers |
+| recovery snapshot serialization keys `draft_networks` / `draft_network` | Recovery payload | Versioned unified document state |
+
+Other direct integration points confirmed:
+- `core/application/bootstrap.py`: DraftCommandHandlers registration, `draft_provider`, project activation/rollback restoration, project load/save injection, initial empty DraftNetwork setup.
+- `core/application/draft/study_snapshot.py`: isolated candidate Network builder.
+- `core/application/draft/handlers.py`: aggregate commit translation.
+- `core/application/draft/collection.py`: document-scoped collection and legacy migration.
+- `ui/canvas/draft_sld_projection.py`: DraftChanged subscription and projection.
+- UI selection, route-edit, graphics view, Inspector, and main window call sites already recorded in Section 13.
+
+This is a direct symbol inventory from the fetched Application source, not yet a complete repository-wide call graph. Continue to search all references, including lifecycle recovery, test fixtures and any plugin/extension code before removing the API.
+
+### 14.5 Migration disposition matrix — first source-grounded draft
+
+| Existing DraftNetwork record/state | Required destination | Conversion rule |
+|---|---|---|
+| DraftEquipment | Persistent SLDDocument authoring element; optional Core object binding | Preserve stable authoring ID, type, parameters, position, orientation, layer and provenance. If valid for Core creation, create/bind through a typed Application transaction; otherwise retain as non-Core authoring element. |
+| Draft terminal roles | Canonical Core Terminal reference when bound; document-scoped semantic terminal descriptor before binding | Reuse Core terminal identity after binding. Do not fabricate independent Core terminal IDs or confuse terminal anchors with Core Terminal objects. |
+| Draft Bus attachment | Core topology attachment when valid; otherwise explicit SLD connection intent | Preserve target Bus ID, terminal role, attachment identity and validation evidence. Never promote an unresolved attachment. |
+| DraftConnection / Simple Wire intent | Persistent SLD connection-intent record; Core Simple Wire binding only after validation | Preserve endpoint refs, kind, route, layer, validation state and stable ID. Invalid/incomplete intent remains editable but is not Core topology. |
+| Draft route geometry | SLDDocument route geometry | Preserve engineer-owned geometry, routing mode and endpoint association; geometry does not imply electrical connectivity. |
+| Draft validation state | Unified Application diagnostics/provenance | Recompute derived validation against current Core/document revisions; retain historical diagnostics only as provenance, not current truth. |
+| Draft engineering data | Persistent authoring-element configuration; Core update after binding | Apply trusted CreationDefinition and typed update contracts; preserve field dispositions and stale-selection checks. |
+| Draft undo/redo history | One Application CommandManager history | Translate historical commands/records where safe; never create a second SLD-only history. Preserve ordering, transaction boundaries and rollback semantics. |
+| Draft snapshot/revision token | SLDDocument revision + Core source revision + project activation generation | Candidate studies and previews must be fenced by all source revisions. |
+| Draft collection/document ownership | Project presentation/document collection | Preserve all documents and stable document IDs; active-document state must not determine which authoring records survive. |
+| Draft study candidate | Application-owned detached candidate snapshot | Preserve supported Power Flow and Short-Circuit workflow using unified document revision and existing Core validation. |
+| Draft async commit state | No direct equivalent | Retire commit executor/single-flight UI; all normal creation/mutation uses typed Application transactions with ordinary command completion. |
+| Legacy schema / clone / fork / recovery | Versioned migration envelope then canonical document schema | Preserve original source payload, record conversion results and actionable conflicts; no silent data loss. |
+
+### 14.6 Updated Phase 0 status
+
+| Item | Status |
+|---|---|
+| Core terminal materialization: Bus, single-terminal families | CONFIRMED |
+| Core terminal materialization: Branch families | CONFIRMED |
+| Core terminal materialization: switching families | CONFIRMED |
+| Core terminal materialization: CT/PT/CVT | CONFIRMED |
+| Terminal existence independent of endpoint attachment | CONFIRMED |
+| Discipline-specific wiring/mapping remains separate | CONFIRMED |
+| Committed Study path uses Core snapshot | CONFIRMED |
+| Draft Study candidate builder and scope checks | CONFIRMED |
+| Draft Study support scope (Power Flow / Short-Circuit) | CONFIRMED |
+| Application direct DraftNetwork API inventory | CONFIRMED — direct symbols |
+| Repository-wide DraftNetwork call graph | OPEN |
+| Undo/redo command migration and history compatibility | OPEN |
+| Full recovery/close/save dirty-state migration | OPEN |
+| Unified SLDDocument authoring schema | OPEN |
+| Migration of all existing saved project records | OPEN |
+
+**Phase 0 conclusion:** physical terminal availability is already supported by Core constructor design. The missing architectural capability is not terminal creation; it is a unified, stable cross-workspace read model and disciplined typed projections/mappings. The main retirement risk is the extensive Application command, persistence, selection, lifecycle and Study candidate dependency surface. The next step is to finish the repository-wide consumer/history/recovery call graph, then freeze the unified document schema and migration compatibility policy.
