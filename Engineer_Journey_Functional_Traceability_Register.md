@@ -4001,3 +4001,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Engineer journey: find electrical placement tools by discipline category in a compact, symbol-led second toolbar row.
 - Implementation: use the already category-sorted SLD ToolDefinition sequence to select existing `tool.sld.*` routed actions. MainWindow adds native toolbar separators at category transitions and keeps category context in tooltip/presentation metadata. The visible groups follow the established taxonomy (Drawing, Conductors, Switchgear, Transformers, Generation, Loads & Drives, Reactive Power, Energy Storage, Sources, Measurements, Protection, Placement), omitting empty categories.
 - No duplicate catalogue, action authority or runtime tool state is introduced. Source-only; visual acceptance remains pending.
+
+
+### SH-11 — engineering icon coverage traceability (2026-12-28)
+- Engineer journey: toolbar placement actions should show the matching electrical equipment symbol rather than an arbitrary icon.
+- Static reconciliation confirms matching exact icon/symbol IDs for the 23 built-in SLD identities listed in the SH-11 reference matrix. ToolIconAdapter uses declared icon_id and the canonical SymbolRegistry/PaletteSymbolAdapter; unknown identities are not silently mapped to another device.
+- Battery is a special metadata case: its tool class omits a SYMBOL_ID constant, while the default ToolDefinition derives icon ID from tool ID; the built-in battery symbol exists. No extra mapping was added.
+- Standards note: catalogue identity is not certification. IEC candidate geometry and terminal anchors remain in review/unreviewed, so toolbar use must not advertise standards compliance.
+- Visual GUI acceptance and source-backed standards review remain open.
