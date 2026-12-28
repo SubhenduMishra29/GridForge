@@ -3464,3 +3464,13 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 
 - [x] Prepare Phase A file-by-file source patch plan covering typed contracts, SLDNode/SLDConnection, SLDDocument revisions, strict v5 validation and coordinated package version cutover; recorded in plan Section 26.
 - [ ] Begin Phase A implementation in small reviewable commits after the patch plan and migration fixture definitions are accepted; do not change version constants ahead of complete serializer/validator/migration paths.
+
+
+### No-Draft SLD migration fixture preparation — 2026-12-28
+
+- [x] Specify the 16-case migration fixture matrix and expected outcomes in plan Section 27.
+- [x] Specify identity, ownership, topology, route, engineering, discipline-boundary, quarantine, atomicity, idempotence, package and revision assertions.
+- [x] Specify stable migration failure reason codes and detached staged migration sequence.
+- [ ] Author fixture payload builders and expected-output golden data using existing persistence test conventions; do not execute tests.
+- [ ] Review fixture completeness and source compatibility before changing production migration registry or version constants.
+- [ ] Keep production implementation and test/runtime/GUI/engineering acceptance gates separate; no tests or runtime checks have been run.
