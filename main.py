@@ -2300,9 +2300,9 @@ def _build_application_impl(
     # Pane visibility and editor maximize have one presentation home:
     # the right-side utility rail. Do not repeat these controls in the
     # contextual toolbar; that creates duplicate pane toggles in the shell.
-    shared_contextual_actions = (
-        "undo_project", "redo_project",
-    )
+    # Project-level history commands live beside Save in the compact first row;
+    # the discipline toolbar is reserved for editor-local commands and tools.
+    shared_contextual_actions: tuple[str, ...] = ()
     contextual_actions_by_workspace: dict[str, tuple[str, ...]] = {
         "sld": (
             "select", "move", "sld_wire", "zoom_in", "zoom_out", "fit_view",
@@ -2367,6 +2367,12 @@ def _build_application_impl(
     contextual_actions_by_workspace["sld"] = (
         *contextual_actions_by_workspace["sld"],
         *sld_equipment_action_ids,
+    )
+
+    window.configure_project_command_toolbar(
+        action_router,
+        ("project.save", "undo_project", "redo_project"),
+        icon_provider=_action_icon,
     )
 
     window.configure_contextual_toolbar(
@@ -2775,6 +2781,7 @@ def _build_application_impl(
         # Selection/tool/project changes must refresh the contextual toolbar
         # as well as menu and primary-toolbar enabled/checked state.
         window.refresh_contextual_toolbar()
+        window.refresh_project_command_toolbar(action_router)
         for plugin_id in ("menu", "toolbar"):
             entry = plugin_registry.get_entry(plugin_id)
             plugin = entry.plugin if entry is not None else None
