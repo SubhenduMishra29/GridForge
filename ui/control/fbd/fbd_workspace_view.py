@@ -14,10 +14,11 @@ from core.application.commands.control_commands import (
 )
 from core.control.fbd import FBDConnection, FBDDocument, FBDNode, FBDPage, FBDVariable
 from ui.core.qt import (
-    QComboBox, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QSplitter, QTabWidget, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget, Qt,
 )
 from ui.styling.presentation_style import resolve_style_tokens
+from ui.canvas.engineering_canvas_view import EngineeringCanvasView
 from .fbd_canvas import FBDCanvas
 
 
@@ -79,9 +80,8 @@ class FBDWorkspaceView(QWidget):
 
         self._canvas = FBDCanvas()
         self._canvas.set_position_committed_handler(self._canvas_node_position_committed)
-        self._view = QGraphicsView(self._canvas, self)
+        self._view = EngineeringCanvasView(self._canvas, self)
         self._view.setObjectName("FBDCanvasView")
-        self._view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
 
         self._variables = QTableWidget(0, 6, self)
         self._variables.setObjectName("FBDVariablesTable")
