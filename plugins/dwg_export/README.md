@@ -274,30 +274,43 @@ current source. These tests have not been executed.
 Drawing-plan schema version 3 supports one immutable drawing issue with multiple
 explicit paper-space sheets. Each `DrawingSheet` has a stable sheet ID, unique
 sequence and sheet number, title, paper size, scale, and an explicit modelspace
-view center and view height. The plan rejects duplicate sheet identities,
-numbers and sequence values, and canonicalizes sheet order by sequence.
+view center and view height. Schema 3 retains the original landscape-page
+default and declared vertical viewport scale contract.
+
+Schema version 4 adds an explicit `orientation` (`landscape` or `portrait`)
+and per-sheet `model_extents` in world millimetres, ordered as
+`(min_x, min_y, max_x, max_y)`. A schema-4 plan requires extents for every
+sheet. The plan derives the actual viewport width from the declared page
+orientation, title-block reservation, and viewport aspect ratio, then rejects
+a sheet whose declared model extents do not fit the viewport window. This
+validates horizontal and vertical fit before any backend writes.
 
 The ODA backend emits one paper-space layout and one viewport per sheet while
-keeping the engineering entities in the shared modelspace exactly once. Each
-viewport uses the declared view center and height; the exporter does not guess
-page breaks, split engineering objects, infer drawing extents, or create
-additional electrical semantics. Each layout receives a separate title block
-and page setup. Legacy schema 1/2 plans retain the original single-layout
-behavior and deterministic serialization.
+keeping engineering entities in the shared modelspace exactly once. Page setup,
+viewport dimensions and the extent-fit calculation share the same physical
+paper geometry, so portrait/landscape orientation cannot silently diverge
+between validation and output. The exporter still does not guess page breaks,
+split engineering objects, infer sheet extents, or create additional
+electrical semantics. Each layout receives a separate title block and page
+setup. Legacy schema 1/2 plans retain the original single-layout behavior;
+schema 3 remains supported without new extent declarations.
 
-Construct schema 3 through `DrawingPlanFactory.from_snapshot(..., document_metadata=..., sheets=...)`.
-The drawing-level `sheet_size` and `scale` in `DrawingDocumentMetadata` summarize
-the primary sheet and must match it; each `DrawingSheet` carries its own paper
-size and scale. Multi-page layout is presentation metadata over the detached
-plan; it does not mutate Application/Core state. The existing DWG-to-DXF
-round-trip comparison includes all paper-space layout entities, including
-viewport definitions. This remains an ODA same-tool round-trip check, not
-independent AutoCAD/BricsCAD interoperability approval.
+Construct schema 3 through
+`DrawingPlanFactory.from_snapshot(..., document_metadata=..., sheets=...)`
+when no per-sheet extents are supplied. Supply `model_extents` for every
+sheet to select schema 4; mixed extent declarations are rejected. The drawing-level
+`sheet_size` and `scale` in `DrawingDocumentMetadata` summarize the primary
+sheet and must match it; each `DrawingSheet` carries its own paper size, scale
+and orientation. Multi-page layout remains presentation metadata over the
+detached plan; it does not mutate Application/Core state. The existing
+DWG-to-DXF round-trip comparison includes all paper-space layout entities,
+including viewport definitions. This remains an ODA same-tool round-trip
+check, not independent AutoCAD/BricsCAD interoperability approval.
 
 
 ## Multi-page declared-scale enforcement
 
-For schema-v3 multi-page plans, numeric sheet scales use the
+For schema-v3/v4 multi-page plans, numeric sheet scales use the
 `numerator:denominator` form (for example `1:100`). Because the ODA backend
 uses millimetres for both model coordinates and paper dimensions, it verifies
 that `view_height = paper_viewport_height × denominator / numerator` before
@@ -305,8 +318,9 @@ creating the paper-space viewport. A mismatch fails the export before ODA
 conversion or publication. `NTS`, `N.T.S.`, `NOT TO SCALE`, and `AS NOTED`
 are explicit non-numeric labels and do not claim a numeric viewport ratio.
 
-This check validates the vertical viewport ratio; it does not yet prove that
-the selected view extents fit the viewport horizontally, that the page
-orientation matches an engineer's intended sheet, or that the displayed
-geometry has been independently accepted in CAD. Those remain open
-engineering acceptance items.
+Schema 3 validates the declared vertical ratio only. Schema 4 additionally
+requires explicit model extents and page orientation, and validates the
+resulting horizontal/vertical viewport window before output. Schema-4 export
+manifests use manifest schema version 2 and preserve each sheet's orientation
+and extents alongside the drawing-plan digest. Independent AutoCAD/BricsCAD
+interoperability and live ODA round-trip acceptance remain open.
