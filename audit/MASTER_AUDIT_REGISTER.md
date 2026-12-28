@@ -2866,3 +2866,12 @@ No code correction, tests, imports, compilation, CI/workflows, startup, runtime 
 ## GF-MASTER-0191 — AUX-UI-01 Pass 3: discipline-specific feedback and editor surfaces
 
 Reviewed CT secondary-channel and transient-model editors, Transformer staged configuration, phase-domain conductor authoring, Protection measurement binding, Control Inspector and Control workspace. Positive patterns include accessible field descriptions, project/document activation fencing, explicit Apply/Discard staging for Transformer edits and inline engineering validation. A cross-cutting concern is fragmented feedback ownership across StatusPlugin/QStatusBar, ControlStatusBar, per-panel status labels, button text/tooltips and Messages; important failures may be visible only in one local/transient surface. `ControlStatusBar` labels lack explicit accessible names/descriptions in inspected source. FBD and field-level validation/focus acceptance remain open. No source changes or execution checks were performed.
+
+
+## GF-MASTER-0192 — Auxiliary interaction audit: merge sandbox, DWG submission and command dispatch — AUDIT OPEN
+
+- Project merge: detached read-only comparison and explicit per-conflict source choices are positive. Accessibility/focus metadata is incomplete across head selection and sandbox controls; merge failures expose raw exception text. The current main callback validates then activates and raises on failure, so the success message is consistent for this caller; callback contract should be made explicit.
+- DWG: export form accepts on any non-raising callback return; Drawing Manager treats Accepted as completed export. Current callback convention appears exception-on-failure, but a future structured failure return could be misreported. Require an explicit success contract/result. Transactional staging, collision refusal, digest verification, recovery journal and compensation in `DWGExportWorkflow` are positive and must be preserved.
+- Command Palette and Getting Started dispatch callbacks have no local failure feedback/retry path; an exception can escape the UI event handler. Preserve query/guide and report failure without dismissing the surface.
+- Drawing Manager protects Approved/As Built records and clearly states that removing a register record does not delete the exported artifact; retain this behaviour.
+- Source-only inspection on #2022 continuation. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility checks performed.
