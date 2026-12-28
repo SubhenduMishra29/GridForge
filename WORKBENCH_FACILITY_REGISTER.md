@@ -582,3 +582,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - PRs #2092, #2093, #2094, #2095, #2096, #2097, #2098 and #2099 were closed without merging their fork histories after their unique reviewed source/audit contributions were selectively integrated into the #2022 working branch. #2095 was a duplicate of #2096. #2093/#2094/#2096/#2097/#2098/#2099 each have their distinct SH-11 source and acceptance records.
 - #2022 remains open/Draft against `main`; do not merge it into `main` as part of this work. GitHub reports `mergeable=false` / `mergeable_state=dirty` against `main`. This is an integration-base condition, not a reason to rewrite/reset the branch. Preserve history and reconcile the base delta as a separate explicit step; do not use mergeability as permission to force or rewrite the integration branch.
 - All source and register changes in this pass were fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard, screen-reader or numerical checks were run. Visual/interaction acceptance and the five-commit base reconciliation remain open.
+
+### SH-11 VIS-DRAW-01 — SLD annotation/equipment collision avoidance
+
+- **Surface:** SLD canvas annotation layout and dense-diagram readability.
+- **Implemented:** transient annotation reflow now considers visible committed/draft equipment scene bounds, excluding only the annotation's own equipment. Existing label priority/density/zoom and scale-down/hide behavior remains intact.
+- **Ownership:** renderer-only presentation correction; no duplicate layout authority, persisted coordinate mutation or Core/Application state change.
+- **Acceptance pending:** dense equipment/annotation layouts, multiple labels per node, hidden layers and zoom; separately inspect annotation-vs-wire overlap and viewport-edge clipping. No tests or runtime/GUI checks were run.
