@@ -1932,3 +1932,34 @@ The exact target-branch source was fetched for `core/application/sld_presentatio
 - A3 owns document revision/mutation semantics; UI/projection subscribers must not increment revisions.
 - A4–A5 remain blocked on authored migration fixture source files and full v5 serializer/validator/migration coverage.
 - Current source fetch confirms the planned insertion points, but no production source has been changed in this preflight and no tests/imports/compilation/runtime checks have been run.
+
+
+## 29. Phase A1 implementation — renderer-neutral typed contracts
+
+Implemented in `core/application/sld_presentation_types.py` on the #2022 working branch.
+
+### 29.1 Contracts added
+
+- `SLDCoreEquipmentBinding`: typed equipment discriminator, canonical equipment ID and binding revision.
+- `SLDAuthoringTerminalInterface`: semantic role, required/optional status and optional phase/conductor/terminal-block context; explicitly not a Core Terminal or renderer anchor.
+- `SLDEquipmentAuthoring`: equipment versus presentation-only kind, trusted creation-contract identity/version, detached configuration, terminal descriptors, designation and provenance.
+- `SLDEndpointReference`: strict discriminated endpoint forms for authoring terminals, Core terminals, bus attachments, Control pins, MeasurementChannels, Instrumentation endpoints, Protection endpoints and IEC 61850 endpoints.
+- `SLDCoreConnectionBinding`: committed topology record identity, source revision and typed source/target endpoint references.
+- `SLDConnectionIntent`: semantic intent kind, incomplete/ready/invalid/bound lifecycle, provenance and validation evidence.
+
+### 29.2 Contract safeguards
+
+- Legacy `SLDEndpoint` and its v4 equipment/bus serialization remain unchanged.
+- Endpoint payloads reject unknown fields, missing required fields and fields belonging to another discriminator. Optional phase/conductor/terminal-block context is accepted only for authoring-terminal references.
+- Configuration, designation, provenance and validation mappings are recursively detached and frozen; non-string mapping keys, unsupported Python objects and non-finite numeric values are rejected. Serialization returns detached JSON-compatible dictionaries/lists.
+- Equipment creation-contract provenance is data only; no executable code is serialized or loaded.
+- Core equipment and Core connection bindings are separate types with explicit revision tokens.
+- Domain-specific endpoints remain distinct; they cannot be coerced into physical Core terminals by the contract layer.
+- No SLDNode/SLDConnection v5 fields, schema constants, strict v4 serializers, project writers or migration registry were changed in A1.
+
+### 29.3 Verification boundary and next gate
+
+- Exact target-branch file was fetched back after the final source update; all six new contract classes and the unchanged legacy endpoint class were confirmed present.
+- Source-only review was limited to the changed module and contract structure. No tests, imports, compilation, CI/workflows, startup/runtime, GUI, accessibility or engineering checks were run.
+- Contract fixture source files are not yet authored. Do not claim runtime correctness or acceptance.
+- Next: author the A1 contract fixture payloads and expected outcomes as source-only test changes when authorized; then review API exports and proceed to A2 SLDNode/SLDConnection integration without changing schema version constants until the complete migration path is ready.
