@@ -731,3 +731,12 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Removed SLD, Control, Protection and Studies from the persistent top navigation toolbar to avoid duplicate selectors. Project, Libraries and Reports remain separate focused destinations.
 - Study Mode check state follows the active canonical workspace. No new workspace/action authority was added.
 - Source-level implementation only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual menu spacing and interaction acceptance remain pending.
+
+
+### SH-11 VIS-WIRE-01 — committed-wire stale realization correction (2026-12-28)
+
+- [x] On committed connection route/graphics realization failure, retire the previous visible route through the renderer's ownership-aware cleanup path.
+- [x] Clear the obsolete render signature so a later synchronization retries realization instead of reusing a stale graphic.
+- [x] Preserve the canonical Core connection, source/target endpoint identities and topology; report CONNECTION_REALIZATION_FAILED after retirement.
+- [ ] Verify failed route calculation, failed graphics construction, snap/selection unregistration retry and subsequent successful synchronization in the authorized GUI/test tranche.
+- **Disposition:** source correction integrated on the #2022 working branch; runtime/GUI acceptance remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
