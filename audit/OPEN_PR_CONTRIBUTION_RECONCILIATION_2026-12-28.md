@@ -134,3 +134,11 @@ The PR has 82 commits and 21 changed files; compare against current integration 
 
 
 [2026-12-28 — PR #2099 disposition] SLD Study Mode presentation correction is integrated and fetched back on the #2022 working branch. `SLDEditor.set_workbench_mode()` gates Tool Shelf/Tool Settings while preserving SLD inspection/navigation; main.py projects the Application-owned mode into the SLD editor during transitions and initial composition. Engineer Journey, SH-11 matrix and remaining-task records were updated. PR #2099 was closed (not merged) after verification; no fork history was merged or rewritten. Read-only SLD GUI/keyboard/shortcut acceptance remains open.
+
+
+## Final open-PR inventory and #2022 preservation — 2026-12-28
+
+- Open PR inventory rechecked after contribution reconciliation: **#2022 is the only remaining open PR** in `SubhenduMishra29/GridForge`.
+- PRs #2092, #2093, #2094, #2095, #2096, #2097, #2098 and #2099 were closed without merging their fork histories after their unique reviewed source/audit contributions were selectively integrated into the #2022 working branch. #2095 was a duplicate of #2096. #2093/#2094/#2096/#2097/#2098/#2099 each have their distinct SH-11 source and acceptance records.
+- #2022 remains open/Draft against `main`; do not merge it into `main` as part of this work. Current PR head is `a5db8c6fb8c339c71876af9c3f2e7c2e6d71b211`; current base SHA is `9f959515d1d4a4778d82ead94eccd02cbc68d2ef`. GitHub reports `mergeable=false` / `mergeable_state=dirty`; compare against `main` reports 1,068 commits ahead and 5 behind. This is an integration-base condition, not a reason to rewrite/reset the branch. Preserve history and reconcile the five-behind delta as a separate explicit step.
+- All source and register changes in this pass were fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard, screen-reader or numerical checks were run. Visual/interaction acceptance and the five-commit base reconciliation remain open.
