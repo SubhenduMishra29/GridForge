@@ -133,7 +133,7 @@ Both paths derive attachment IDs as `attachment-N` and map local attachment coor
 ## Updated implementation order
 
 1. Establish a shared preview/commit transform and geometry contract; verify equipment and Bus endpoint parity.
-2. Correct committed-wire stale-realization handling (VIS-WIRE-01).
+2. Accept committed-wire stale-realization cleanup and recovery (VIS-WIRE-01 source correction).
 3. Make wire and bend interaction tolerances viewport-stable (VIS-WIRE-02 and VIS-DRAW-02).
 4. Validate symbol catalogue primitive extents against declared bounds (VIS-DRAW-04).
 5. Replace silent critical-label suppression with deterministic alternate placement/overflow behaviour (VIS-DRAW-01).
@@ -141,6 +141,105 @@ Both paths derive attachment IDs as `attachment-N` and map local attachment coor
 
 No new production-code defect is asserted for transform parity, Bus parity or primitive bounds until the catalogue and command serialization paths are traced completely.
 
+## Pass 3 — Electrical insertion, CT/PT/CVT drawing and endpoint reconnection
+
+### Confirmed positive contracts to preserve
+
+1. **Application-owned CT insertion preview resolution:** `ui/tools/electrical_insertion_tool.py` calls `Application.resolve_electrical_insertion_preview(connection_id, equipment_type)` for both hover preview and release-time command construction. `core/application/application.py` delegates to `ElectricalInsertionService.resolve_preview()`. The UI receives detached terminal-role values; it does not calculate CT polarity itself. This is the shared preview/commit mapping authority needed to prevent the former class of CT polarity discrepancy.
+2. **CT polarity orientation is explicit:** `ElectricalInsertionService._resolve_ct_insertion_terminal_mapping()` applies ordered endpoint-aware P1/P2 mapping and rejects equal-polarity CT-to-CT boundaries with `INSERTION_CT_PRIMARY_ORIENTATION_CONFLICT`. The source-level four-case mapping is documented in `audit/SLD_CT_PRIMARY_ORIENTATION_MATRIX.md`.
+3. **Insertion preview uses actual terminal anchors:** `ElectricalInsertionTool._show_preview()` obtains the Application-resolved terminal mapping, rotates the symbol's terminal anchors, and splits the displayed polyline at the selected segment. The two preview leads terminate at the equipment's input/output anchors, not at the symbol centre.
+4. **Release re-resolves the insertion target:** `on_mouse_release()` independently resolves the current committed wire segment; the prior hover target is not accepted as authority for topology mutation. It carries the current connection ID, segment index, route geometry, insertion position, orientation and terminal anchors into the immutable Application command.
+5. **PT/CVT shunt authoring is explicit and distinct from series insertion:** the tool captures two distinct canonical primary endpoints, requires an explicit primary arrangement and conductor roles, and commits `AttachVoltageInstrumentShuntCommand`. The preview draws separate leads from the symbol's primary anchors to the selected endpoints. It does not split the feeder or silently infer neutral/earth.
+6. **SLD endpoint reconnection has a transactional presentation companion:** `SLDService.reconcile_simple_wire_endpoint_reconnection()` updates only the selected source or target endpoint and records an inverse. The opposite endpoint object, route geometry, route ownership, layer and Core binding remain unchanged. Missing or duplicate SLD companions fail closed so the Core reconnect can roll back rather than leave a stale SLD document.
+7. **Source/target reconnect selection is explicit:** `SelectTool` has separate source/target endpoint choices and context freshness checks. The Application/Core reconnect and SLD reconciliation paths retain the unchanged endpoint and route.
+
+### Remaining gaps and acceptance boundaries
+
+1. **VIS-DRAW-06 — Insertion preview/commit geometry parity remains only partially established**
+   - Sources: `ui/tools/electrical_insertion_tool.py`, `core/application/application.py`, `core/application/services/electrical_insertion_service.py`, `core/application/services/sld_service.py`.
+   - The preview and command use the same Application-resolved CT terminal mapping, and preview splits the selected route at the selected segment. However, this source pass has not yet established that every persisted insertion presentation, transformed terminal anchor, replacement route endpoint and rendered committed connection is coordinate-identical to the transient preview for all symbol rotations/mirroring/scales and route segment orientations.
+   - Required acceptance: compare preview and committed coordinates for both inserted terminal anchors and both replacement-wire polylines, including reversed route direction, every segment index, 0/90/180/270-degree orientation, mirrored/scaled symbols and non-default symbol definitions. Confirm the same endpoint identities and route ownership survive commit, undo/redo and reopen.
+   - Priority: Critical for electrical insertion drawing trust.
+
+2. **VIS-WIRE-03 — Reconnection source evidence is stronger than the complete interaction acceptance**
+   - Sources: `ui/tools/select_tool.py`, `core/application/services/sld_service.py`, and the Core/Application reconnect command path.
+   - Source and target are separate reconnect choices; SLD reconciliation preserves the opposite endpoint and route and records an inverse. This pass did not yet trace every pointer-hit adapter and command preflight branch for both directions, nor confirm that the route remains visually attached after projection refresh and save/reopen.
+   - Required acceptance: trace exact terminal/Bus hit identity through source-end and target-end reconnect; verify invalid/ambiguous endpoint rejection, same-equipment/domain constraints, stale project/document rejection, Core and SLD rollback, unchanged opposite endpoint, unchanged route points/ownership, undo/redo and save/reopen.
+   - Priority: High.
+
+3. **VIS-DRAW-07 — PT/CVT primary shunt preview still requires full projected-geometry parity acceptance**
+   - Sources: `ui/tools/electrical_insertion_tool.py`, `core/application/commands/insertion_commands.py`, and PT/CVT insertion/Application projection paths.
+   - The tool explicitly selects primary endpoint identities and conductor roles, and preview uses the symbol's primary terminal anchors. This pass has not established that the committed PT/CVT symbol transform, terminal anchor coordinates, primary conductor arrangement and projected connection geometry are identical to the preview for all supported phase-to-phase and phase-to-neutral arrangements.
+   - Phase-to-earth must remain unavailable unless a dedicated explicit earth-domain endpoint and conductor contract exists; do not render a guessed earth/neutral lead.
+   - Required acceptance: compare preview and committed terminal/lead coordinates and identities for PT and CVT separately, each supported arrangement, rotation/mirroring/scale, undo/redo and save/reopen.
+   - Priority: Critical for PT/CVT drawing trust.
+
+4. **VIS-DRAW-08 — Multi-CT insertion is not yet an accepted end-to-end drawing journey**
+   - Sources: `core/application/services/electrical_insertion_service.py`, `core/network/phase_domain_conductor_network.py`, `audit/SLD_CT_PRIMARY_ORIENTATION_MATRIX.md`, and `audit/SLD_ELECTRICAL_CONNECTION_INSERTION_MATRIX_SLD42.md`.
+   - Source contains endpoint-aware CT orientation and explicit intermediate-conductor projection. The source-level topology projection distinguishes CT P1/P2 terminal nodes, a CT primary intermediate conductor and each Simple Wire's own intermediate segment/incidences. PT/CVT primary terminals remain independent shunt nodes without implicit continuity.
+   - This does not prove complete first/middle/last feeder insertion, deterministic CT lineage/adjacency, visual route continuity, rollback compensation, deletion, undo/redo or persisted projection recovery. Existing register statements that no intermediate-conductor model exists are stale; the correct status is source-present, integration/acceptance-pending.
+   - Required acceptance: complete one-, two- and three-CT feeder journeys at first/middle/last positions; verify lineage and ordered P1/P2 incidence, all replacement routes, Bus attachment release/rebind, rollback after each failure boundary, deletion, undo/redo and save/reopen.
+   - Priority: Critical.
+
+### Updated drawing and connection implementation order
+
+1. Complete insertion preview-versus-committed coordinate/identity parity for CT, breaker, disconnector and transformer.
+2. Complete PT/CVT shunt preview-versus-committed primary geometry for supported arrangements; keep earth unavailable without explicit topology.
+3. Complete first/middle/last multi-CT feeder drawing and projection lifecycle, including deterministic lineage and intermediate conductor incidence.
+4. Complete both source-end and target-end reconnection through hit testing, Application/Core mutation, SLD reconciliation, undo/redo and reopen.
+5. Continue route persistence and projection recovery review, including stale committed-wire realization failure already recorded as VIS-WIRE-01.
+
+### Pass 3 validation status
+
+Static source inspection only. Shared CT preview/commit terminal mapping, explicit CT polarity rules, explicit PT/CVT endpoint/arrangement capture, and transactional source/target SLD endpoint reconciliation are source-present. VIS-DRAW-06, VIS-WIRE-03, VIS-DRAW-07 and VIS-DRAW-08 remain acceptance gaps, not claims of observed runtime defects. No production code changed; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## Pass 4 — Route persistence, document rehydration and renderer reconstruction
+
+### Confirmed persistence/projection contracts
+
+1. **Core and SLD presentation state are serialized independently.**
+   - Source: `core/persistence/network_serializer.py`.
+   - Core Network serialization stores equipment models, canonical Simple Wire relationships, junctions, phase-domain conductor nodes and phase-domain conductor connections. It does not take ownership of SLD route bends or Qt graphics.
+   - Source: `ui/sld/sld_document.py`, `ui/sld/sld_model.py`.
+   - SLD document serialization stores the structural presentation model independently, including node/equipment identities and positions, symbol presentation, connection identity, source/target endpoint descriptors, route state, connection properties, layers and annotation configuration.
+   - This split is architecturally correct: Core owns electrical connectivity; SLD owns drawing geometry and route presentation.
+
+2. **Connection endpoint identity and authored route state survive the SLD document serialization contract.**
+   - `SLDConnection.to_dict()` serializes both endpoint descriptors and `SLDRoute.to_dict()`; `from_dict()` reconstructs the descriptors and route object. Endpoint node IDs are validated against the connection's source/target node IDs.
+   - `SLDRoute` persists routing mode, ownership and interior points. This prevents Qt scene coordinates or graphics-item identity from becoming persistence authority.
+
+3. **Project package load validates and reconstructs both aggregates.**
+   - Source: `core/persistence/project_persistence.py`, `main.py`.
+   - The package loader migrates and validates canonical project data, reconstructs Core Network through `deserialize_network()`, and normalizes the presentation-document collection. The shell's SLD deserializer calls `SLDDocument.from_dict()` with the symbol-presentation factory; it does not silently materialize a missing persisted symbol presentation.
+   - The canonical canvas then projects the restored SLD document and current Application read models.
+
+4. **Projection preserves route and endpoint descriptors without mutating them.**
+   - Source: `ui/canvas/sld_canvas_projection.py`.
+   - `_project_connection()` passes through connection ID, source/target node IDs, source/target endpoint descriptors and the SLD route into the immutable canvas snapshot. Connection properties and layer state are frozen into projection data.
+
+5. **Renderer uses canonical endpoint anchors and distinguishes authored from automatic routes.**
+   - Source: `ui/canvas/sld_canvas_render_system.py`.
+   - The renderer resolves source and target terminal geometry before signature comparison. Engineer-owned orthogonal routes retain authored intermediate bends, with presentation-only elbow points added where transformed endpoint anchors require orthogonal joins. Auto-owned routes are recalculated using current realized obstacles and existing routes as routing costs. Neither route mode changes Core endpoint identity.
+
+### Remaining risks and acceptance boundaries
+
+1. **VIS-WIRE-01 remains open — failed committed-wire realization may leave an obsolete prior graphic visible.**
+   - The committed connection reconciliation exception path now retires `previous_item` through `_remove_realized()` before recording `CONNECTION_REALIZATION_FAILED`. This prevents the prior route from remaining visible as current after the latest snapshot cannot be realized. Failure injection, cleanup retry and subsequent successful projection recovery remain unverified.
+   - Required acceptance: inject route/graphics realization failure, verify the old route is hidden and removed from selection/snap indexes, exercise cleanup retry, and verify a later successful projection restores the current committed route. Never display an old route as if it represented the current committed connection.
+
+2. **VIS-WIRE-04 — Reopen acceptance must distinguish authored bends from automatic route regeneration.**
+   - The persistence contract correctly stores both routing mode and ownership. However, automatic route geometry is intentionally recalculated from the reopened scene's obstacle geometry, while engineer-owned orthogonal bends are retained. A screenshot-only equality check would therefore be invalid for auto routes and insufficient for authored routes.
+   - Required acceptance: for engineer-owned routes, compare persisted bend coordinates, route ownership, endpoint descriptors and final realized endpoint joins before save and after reopen. For auto routes, compare electrical endpoint identities and routing validity/clearance/continuity, not exact bend-coordinate equality. Verify the renderer never converts auto-generated bends into engineer-owned authored state during reconstruction.
+   - Priority: High.
+
+3. **VIS-WIRE-05 — Full route-edit lifecycle is not yet source-accepted end-to-end.**
+   - This pass confirms route state is serializable and the renderer consumes it, but does not complete the trace of every route-edit gesture through the Application command, document dirty state, inverse journal, project save, reopen and renderer refresh.
+   - Required acceptance: edit, insert and remove bends; undo/redo each operation; save and reopen; verify route mode/ownership, bend order, endpoint identities, layer membership and final rendered geometry. Confirm failed/stale edits leave both model and visible route unchanged.
+   - Priority: High.
+
+### Pass 4 validation status
+
+Static source inspection only. The separate Core/SLD persistence boundary, endpoint-and-route serialization, project document rehydration, immutable projection transfer and authored-versus-automatic rendering behavior are source-present. VIS-WIRE-04 and VIS-WIRE-05 remain acceptance gaps. VIS-WIRE-01 is source-corrected; failure-recovery acceptance remains open. No production code changed; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 ## VIS-WIRE-01 implementation follow-through — 2026-12-28
 
