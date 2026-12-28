@@ -539,3 +539,6 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ### 2026-12-28 — SH-11 VIS-DRAW-03 preview rendering parity
 - Corrected the transient SLD SymbolPreviewItem text primitive path to use the committed EquipmentItem local counter-reflection behavior for X-only and combined X+Y mirror states.
 - Source implementation only; visual preview → placed draft → committed acceptance across mirror/rotation combinations remains pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+[2026-12-28 — PR #2095/#2096 disposition] The final VIS-DRAW-03 mirrored preview-text correction from #2096 and all unique SH-11/Workbench register entries are integrated and fetched back on the #2022 working branch. PR #2096 was closed (not merged) after integration. PR #2095 was confirmed as an older duplicate of the same source correction and closed (not merged). No contribution histories were merged or rewritten. Visual mirror/rotation acceptance remains open.
