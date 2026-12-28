@@ -126,8 +126,17 @@ class SLDV4CompatibilityAdapter:
             binding = None
             if connection_binding_resolver is not None:
                 binding = connection_binding_resolver(source)
-            if binding is not None and binding.connection_id != connection_id:
-                raise ValueError(f"v4 connection[{index}] resolver returned a conflicting connection identity")
+            if binding is not None:
+                if binding.connection_id != connection_id:
+                    raise ValueError(f"v4 connection[{index}] resolver returned a conflicting connection identity")
+                bound_endpoints = (binding.source_endpoint, binding.target_endpoint)
+                for endpoint_index, bound_endpoint in enumerate(bound_endpoints):
+                    if references[endpoint_index] is not None and references[endpoint_index] != bound_endpoint:
+                        raise ValueError(f"v4 connection[{index}] endpoint conflicts with authoritative Core binding")
+                    references[endpoint_index] = bound_endpoint
+                if binding.source_endpoint.node_id != source["source_node_id"] or binding.target_endpoint.node_id != source["target_node_id"]:
+                    raise ValueError(f"v4 connection[{index}] Core binding node identities conflict with the SLD record")
+                unresolved = False
             state = "bound" if binding is not None else ("incomplete" if unresolved else "ready")
             intent = SLDConnectionIntent(
                 kind="legacy_v4_connection",
