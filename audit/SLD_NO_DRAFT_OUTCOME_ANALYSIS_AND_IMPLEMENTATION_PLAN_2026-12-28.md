@@ -458,3 +458,133 @@ Current evidence establishes:
 | Full DraftNetwork consumer inventory | OPEN |
 
 **Next source-audit action:** trace the Control component/pin model and its Application read models; map each equipment family's canonical terminal contract to actual Core terminal inventory and discipline-eligible interfaces; then trace the normal project serializer/load/recovery path. No implementation should begin until these three maps and the remaining DraftNetwork consumer inventory are reconciled.
+
+
+## 12. Phase 0 source trace — Control logical interfaces, equipment terminal catalogue and project persistence (2026-12-28)
+
+**Inspection type:** static source fetch on PR #2022 working branch. No code execution, imports, tests, compilation or GUI.
+
+### 12.1 Control workspace is a separate logical execution domain
+
+Files inspected:
+- `core/control/component_capabilities.py`
+- `core/application/services/control_service.py`
+- `ui/control/control_workspace.py`
+
+The canonical Control component capability registry derives each component's input/output port contract from the Core component's `input_definition()` and `output_definition()`. Port contracts carry port name and value type. The Application Control service exposes a detached `ControlProgramReadModel` with:
+- component ID and component type;
+- input/output logical pin names;
+- input/output signal data types;
+- component state and configuration;
+- Ladder rung and position;
+- logical connections and dependencies;
+- action bindings and interlocks.
+
+Control component instances are incarnation-fenced. The workspace's canonical selection and mutation flows preserve the Control component instance UUID.
+
+**Finding:** Control canvas ports are logical Control execution pins, not physical electrical terminals. The Control workspace does not simply mirror the SLD equipment terminal list. It has its own Core component model, typed ports, logical connection graph, action bindings and signal mappings.
+
+### 12.2 Physical equipment-to-Control boundary is explicit mapping, not automatic pin cloning
+
+Control action bindings identify a source Control component/output and a target equipment identity/type/action. ControlSignalMapping separately binds a canonical MeasurementChannel/source identity to a Control destination input and validates signal type, phase/basis, units, quality/availability and freshness.
+
+**Target rule:**
+- SLD/Power canvas projects canonical physical equipment and electrical terminal identities.
+- Control canvas projects logical Control components and logical pins.
+- Instrumentation workspace projects MeasurementChannels, physical source/sink terminal references, terminal-block/cable/carrier records and wiring.
+- Cross-domain relations are explicit Application-owned typed bindings (e.g. MeasurementChannel → Control input; Control action → target equipment/action).
+- Do not create a Control pin for every physical terminal. Do not create a physical terminal for every Control pin.
+- Where a physical terminal must feed a Control input, require a typed measurement/source contract and explicit mapping with provenance.
+
+This is a correction to the earlier broad phrase “same equipment and terminal inventory available in all canvases”: shared canonical equipment identity and appropriate discipline interfaces are required, but the actual interface objects and connectivity semantics remain discipline-specific.
+
+### 12.3 Equipment creation catalogue — exact declared terminal roles
+
+File: `core/application/creation_schema.py`
+
+The built-in creation catalogue declares the following terminal names. This is the Application creation contract, not proof that each Core factory materializes all declared terminal records at creation time.
+
+| Equipment family | Declared terminal roles | Creation/topology semantics |
+|---|---|---|
+| Bus | `bus` | Core Bus owns one authoritative Bus terminal; attachments remain a separate connectivity form |
+| Grid, Generator, Load, Shunt, Capacitor, Reactor, Solar, Battery, Motor, Synchronous Machine | `terminal` | Single-terminal equipment endpoint |
+| Line, Cable, Transformer | `FROM`, `TO` | Two-ended branch; both topology endpoints required for validated network connection |
+| Switch, Breaker, Disconnector, Fuse | `from`, `to` | Two-ended switching device |
+| Current Transformer | `P1`, `P2`, `S1`, `S2` | P1/P2 are primary electrical endpoints; S1/S2 are measurement/protection interfaces, not required Simple Wire endpoints |
+| Potential Transformer | `primary_a`, `primary_b`, `secondary_a`, `secondary_b` | Primary endpoints participate in electrical topology; secondary terminals are measurement interfaces |
+| CVT | `H1`, `H2`, `X1`, `X2` | H1/H2 are primary electrical endpoints; X1/X2 are measurement interfaces |
+| Relay | none in this creation contract | Relay creation is not a physical terminal inventory contract |
+
+The `_terminals()` helper explicitly marks measurement terminals optional, with no generic electrical connection types and no initial endpoint requirement. Creation topology requirements are separate from the complete declared terminal inventory.
+
+**Finding:** the contract already captures a crucial engineering distinction between electrical topology endpoints and measurement/protection interfaces. This distinction must survive the no-draft migration. A terminal's existence does not mean it must be wired before equipment can be created.
+
+**Open item:** inspect Core equipment factories and terminal constructors family-by-family. Confirm which declared roles become actual Core `Terminal` objects, endpoint identities, phases/conductors, and how branch/switch endpoints differ from terminal records. Reconcile any mismatch between creation catalogue, Core model, and `NetworkReadService._terminal_inventory()`.
+
+### 12.4 Normal project save/load path definitively persists DraftNetwork
+
+Files:
+- `core/persistence/project_persistence.py`
+- `core/persistence/project_package.py`
+- `core/persistence/migration.py` (migration pipeline is invoked by ProjectPersistenceService)
+
+**Load path confirmed:**
+1. `ProjectPersistenceService.load()` reads `manifest.json` and `project.json`.
+2. It runs project schema migration and canonical validation.
+3. It deserializes the Core Network and normalizes the presentation collection/document identities.
+4. It reads `draft_networks` or legacy `draft_network`.
+5. It reconstructs a `DraftNetworkCollection` scoped to the persisted SLD document IDs and activation generation.
+6. It selects the active document's DraftNetwork, or constructs an empty one.
+7. `LoadedProject` returns both `draft_network` and `draft_network_collection`.
+
+**Save path confirmed:**
+1. `ProjectPersistenceService.save()` accepts DraftNetwork or DraftNetworkCollection as explicit inputs.
+2. It normalizes the collection against the canonical presentation document IDs.
+3. It writes the canonical Core network under `network` and presentation documents under `presentations`.
+4. It writes the DraftNetworkCollection under the separate top-level `project.json` key `draft_networks`.
+
+**Duplicate/clone path confirmed:** project duplication explicitly rebinds DraftNetwork activation generation, clears cached draft validation state, and preserves pending draft authoring content.
+
+**Canonical validation confirmed:** current project schema explicitly allows `draft_network` and `draft_networks`, validates their mapping shape, and rejects simultaneous legacy and collection forms. The project history snapshot covers the canonical project representation.
+
+**Critical conclusion:** DraftNetwork is part of the normal `.gridforge` project persistence contract, not only an ephemeral recovery sidecar. Eliminating DraftNetwork requires a versioned project schema migration and clone/fork/history compatibility work. Merely removing Application fields or hiding Commit Network would strand persisted project data and make load/save invalid or lossy.
+
+### 12.5 Persistence migration requirements refined
+
+The migration must address all of the following in one compatibility design:
+- old project schema versions with legacy `draft_network`;
+- current schema with document-scoped `draft_networks`;
+- all presentation document IDs, not only the active SLD document;
+- stable draft equipment, terminal, Bus attachment and connection IDs;
+- draft revision and validation diagnostics/provenance;
+- project clone/fork identity rebinding and activation-generation fencing;
+- project history snapshots and ancestry verification;
+- package load/save round trips;
+- interrupted save recovery and dirty-state behavior;
+- old clients/new schema compatibility policy.
+
+The migration must assign every draft record one explicit disposition: converted to Core equipment/topology, converted to persistent SLD authoring intent, retained in a temporary compatibility envelope, or rejected with a non-destructive actionable diagnostic. No silent discard is allowed.
+
+### 12.6 Updated Phase 0 status
+
+| Item | Status |
+|---|---|
+| Control component logical port model | CONFIRMED |
+| Control Application read model | CONFIRMED |
+| Control logical pins vs physical terminals distinction | CONFIRMED |
+| MeasurementChannel → Control input mapping boundary | CONFIRMED |
+| Control action → equipment target boundary | CONFIRMED |
+| Built-in equipment terminal role catalogue | CONFIRMED |
+| CT primary vs secondary role distinction | CONFIRMED |
+| PT/CVT primary vs measurement role distinction | CONFIRMED |
+| DraftNetwork normal project save path | CONFIRMED |
+| DraftNetwork normal project load path | CONFIRMED |
+| DraftNetwork clone/fork handling | CONFIRMED |
+| Project schema/history migration impact | CONFIRMED — detailed migration design OPEN |
+| Core terminal materialization by equipment family | OPEN |
+| Full project interrupted-save/recovery interaction with draft migration | OPEN |
+| Complete DraftNetwork consumer inventory | OPEN |
+
+**Phase 0 conclusion:** the target must not create a single undifferentiated cross-workspace terminal canvas. It must unify the persistent SLD document and Core electrical equipment/topology while retaining explicit typed interfaces into Control and Instrumentation. DraftNetwork is confirmed as first-class persisted project data, so its retirement is a versioned data migration, not a UI-only refactor.
+
+**Next source-audit action:** inspect Core model constructors/factories and terminal/endpoint identity for every catalogue equipment family; inspect all Application and UI consumers of DraftNetwork and all project lifecycle/recovery call sites; then produce the migration disposition matrix and freeze the target document schema. No production implementation is authorized by this audit.
