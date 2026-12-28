@@ -430,3 +430,13 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Current architecture has three state layers: transient creation session, persistent DraftNetwork authoring aggregate, and persistent SLD presentation document. The first should remain transient; the second is the migration target to absorb into the single persistent SLD authoring document/Application boundary.
 - Open: SLDController.add_node reconciliation, Inspector updates/reload, durable diagnostic recomputation, binding record semantics, saveability without Core promotion, and commit undo/redo/recovery. Status remains PARTIAL; no production implementation or runtime acceptance claimed.
 - Source-only study. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 25. 2026-12-28 — post-placement Inspector/configuration lifecycle
+
+- Added `audit/SLD_POST_PLACEMENT_INSPECTOR_CONFIGURATION_STUDY_2026-12-28.md`.
+- Confirmed selection resolves the persistent authoring item by exact draft ID, reconstructs parameter metadata from the canonical CreationDefinition and fences the Inspector target by project ID, activation generation and SLD document ID.
+- Confirmed Apply Draft Changes submits typed intent through EngineeringParameterEditor → Application.prepare_draft_engineering_update → UpdateDraftEquipmentCommand. The same DraftEquipment identity is updated; the transaction captures an inverse; the authoring revision changes; cached validation is invalidated; DraftChanged refreshes the Inspector projection.
+- Confirmed current diagnostics are recomputed from a detached authoring snapshot and Core promotion independently revalidates trusted contracts before mutation. Post-placement edits do not rely on transient CreationContext.
+- Migration must preserve typed parameter metadata, command/undo semantics, scope fencing, diagnostics, specialist Inspector editors and stable SLD identity. Add explicit creation-contract/schema versioning. Keep ordinary save of incomplete drawing separate from Core electrical promotion.
+- Save/reopen restoration is supported by the previously traced DraftNetworkCollection persistence/bootstrap design but remains runtime-unverified. Status PARTIAL; no production code changed or runtime checks run.
