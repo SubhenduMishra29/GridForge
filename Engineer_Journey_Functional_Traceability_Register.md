@@ -3976,3 +3976,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Stable zone identity and metadata are preserved. The replacement captures the current Application topology revision and remains disabled/uncommissioned. Commissioned or enabled zones are read-only in this authoring surface.
 - Deletion requires explicit user confirmation and routes through `DeleteProtectionZoneCommand` / `Application.execute()`; Core/Application transactional history remains authoritative.
 - Source-only fetch-back; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Multi-select catalog/diagram authoring, topology coverage validation, commissioning and interactive acceptance remain open.
+
+
+### PRO-04 topology freshness guard — 2026-12-28
+- Zone membership edits are rejected when the persisted topology revision differs from the active Application topology revision. The UI does not silently advance the stored revision; stale zones remain withheld from editing pending topology/coverage reconciliation.
+- Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
