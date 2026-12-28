@@ -559,3 +559,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 
 
 [2026-12-28 — PR #2092 disposition] Selectively reconciled all unique reviewed source and audit contributions into the #2022 working branch and fetched back the resulting files. PR #2092 was closed (not merged) because its 82-ahead/36-behind cross-fork history was not safe for wholesale merge. The only deliberately un-applied changes are deletion of legacy workspace action definitions/handlers and the related `_action_enabled` aliases; they remain for the live `ui/plugins/shell_plugin.py` consumer and are documented as a compatibility dependency. No history was rewritten or force-pushed. Exhaustive plugin/shortcut mutation-bypass and visual acceptance remain open.
+
+
+### 2026-12-28 — SH-11 VIS-DRAW-04 symbol bounds and clipping
+- Added one renderer-neutral SymbolDefinition.local_bounds contract including declared dimensions, primitive paint extents, line stroke expansion and committed hit-test envelope.
+- Applied the same bounds to committed EquipmentItem, transient SymbolPreviewItem and PaletteSymbolAdapter fitting. Precise committed selection shape and all symbol/terminal identities remain unchanged.
+- Source implementation only; catalogue-wide palette/preview/committed visual and high-DPI acceptance remains pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
