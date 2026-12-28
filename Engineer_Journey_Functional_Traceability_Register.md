@@ -3969,3 +3969,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Changed path: `core/application/application.py`.
+
+
+### Protection Zones — membership editing and lifecycle UI (2026-12-28)
+- The Zones Inspector now supports selecting an existing project-scoped zone, editing its protected object and explicit relay/element/measurement/trip-target memberships, and submitting the replacement through `UpdateProtectionZoneCommand` / `Application.execute()`.
+- Stable zone identity and metadata are preserved. The replacement captures the current Application topology revision and remains disabled/uncommissioned. Commissioned or enabled zones are read-only in this authoring surface.
+- Deletion requires explicit user confirmation and routes through `DeleteProtectionZoneCommand` / `Application.execute()`; Core/Application transactional history remains authoritative.
+- Source-only fetch-back; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Multi-select catalog/diagram authoring, topology coverage validation, commissioning and interactive acceptance remain open.
