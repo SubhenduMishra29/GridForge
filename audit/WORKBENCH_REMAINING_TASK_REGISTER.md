@@ -3106,3 +3106,21 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Keep #836, #1649 and #1496 open; their outstanding security, dynamics and release-readiness criteria are not met.
 
 **Status:** CONTRIBUTOR PR QUEUE CLOSED; CANONICAL #2022 CONTINUATION STILL DRAFT / NOT MERGED TO MAIN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, numerical or security checks were run.
+
+## 2026-12-28 — Study Mode Inspector and Study Case enforcement
+
+- [x] Reconcile to latest canonical PR #2022 head 5bf9e25ee1c5010b14a63a01ac8690a5a09c5abe; preserve the newer DWG and Protection Zone changes.
+- [x] Application-owned Edit/Study mode is independent of active discipline/workspace.
+- [x] Edit Mode permits base SLD/Control/Protection authoring; Study Case authoring/execution is disabled.
+- [x] Study Mode permits Study Case authoring/execution; base-model and live Control/Protection operations are blocked.
+- [x] Control/Protection Inspector mutation controls disabled in Study Mode; read-only inspection/navigation remains.
+- [x] Study Case authoring/run controls and Study Editor Tool Shelf/settings disabled in Edit Mode.
+- [x] Both toolbar rows adapt to mode/discipline; Study tools are Study-only; base editing tools and Undo/Redo are Edit-only.
+- [x] Cancel transient canvas interactions and stop Control scheduler before entering Study Mode.
+- [ ] Exhaustively audit public Application mutators, lifecycle, plugin, shortcut and alternate UI routes for direct mutation bypasses.
+- [ ] Verify Study workflows never alter source engineering revision/topology/equipment/logic/settings.
+- [ ] Verify project switching in Study Mode permits SAVE/CANCEL and rejects DISCARD of dirty base data.
+- [ ] Complete SLD Inspector, all discipline Inspector and toolbar GUI acceptance.
+- [ ] Perform authorized tests/GUI verification; none was run in this source-only batch.
+
+**Status:** substantial source implementation; not yet accepted.
