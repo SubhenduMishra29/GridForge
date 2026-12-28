@@ -4115,3 +4115,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Detached SLD DraftNetwork setters are lifecycle/recovery state APIs and do not alter Core. Draft promotion is guarded in both synchronous and asynchronous commit paths; Study Mode cannot promote the draft into the base network.
 - Report catalog restoration and solver/control runtime configuration are treated as composition/lifecycle responsibilities, not engineer-facing authoring controls. Their alternate entrypoint ownership remains part of the plugin/lifecycle audit.
 - Status: BOUNDED SOURCE AUDIT COMPLETE; plugin/shortcut/UI bypass audit and base-revision isolation acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 0 function ownership and action-surface baseline — 2026-12-28
+- Added the source-level matrix mapping SLD, Control, Protection, Studies, reporting and cross-workbench journeys from UI entry point through canonical controller/tool and Application boundary to engineering owner and read projection/report.
+- Recorded the roles of the Modes menu, workspace navigation aliases, both toolbar rows, utility rail, canonical action catalogue, shortcut metadata, command-palette entry, Tool Shelves and six canonical panels.
+- Clarified that menus/toolbars/utility rail/shortcuts/palette are alternate presentations of canonical action IDs, not separate command owners; Project Explorer and Equipment Browser remain distinct hierarchy vs catalogue responsibilities.
+- Recorded remaining acceptance: exhaustive dynamic action/shortcut/context-menu enumeration, nested command/Core path audit, Study Mode source-revision isolation, per-reference GUI comparison and interaction acceptance.
+- Status: PHASE 0 SOURCE-LEVEL BASELINE COMPLETE FOR INSPECTED SURFACES; engineering and visual acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
