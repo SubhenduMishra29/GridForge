@@ -698,3 +698,10 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Equipment icons resolve through ToolDefinition.icon_id -> ToolIconAdapter -> SymbolRegistry -> PaletteSymbolAdapter -> QIcon; generic interaction glyphs remain only for explicitly generic tools. Non-tool action icon IDs use exact registry/generic resolution and unknown IDs remain iconless rather than guessing.
 - Icon-bearing buttons use compact icon-first/icon-only presentation with accessible names/descriptions and existing router tooltips. Text remains for actions without artwork.
 - No duplicate symbol catalogue, icon registry, ToolManager or command handler is introduced. Source-level only; rendered completeness/legibility and GUI parity remain unverified.
+
+
+### SH-11 electrical tool grouping — 2026-12-28
+- Equipment quick actions now follow the canonical `_TOOL_CATEGORY_ORDER` already applied by `contextual_tool_definitions()`; the composition root projects that ordered SLD definition sequence to existing `tool.sld.<tool_id>` action IDs.
+- Native toolbar separators distinguish category groups. Categories present in the runtime tool set appear in this order: Drawing, Conductors, Switchgear, Transformers, Generation, Loads & Drives, Reactive Power, Energy Storage, Sources, Measurements, Protection, Placement.
+- Each icon action retains its canonical title/accessibility description and router tooltip; category is exposed as presentation metadata and tooltip context.
+- No duplicate taxonomy, tool catalogue or runtime authority is added. Source-only; visual density/overflow still requires GUI acceptance.
