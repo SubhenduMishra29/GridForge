@@ -4144,3 +4144,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The dirty-document close journey now requires an explicit Save or Don't Save decision. Cancel, Escape, window-close and any unrecognized result leave the document open and preserve unsaved changes.
 - Save remains the default; all three buttons retain accessible labels and descriptions.
 - Status: SOURCE CORRECTED; GUI acceptance of all decision/dismissal paths remains open. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Canonical continuation synchronization — 2026-12-28
+- Reconciled the latest canonical #2022 audit/register changes through merge commit a779b8ff6d7dca82da41422ebd4a2c9ea1ae6922.
+- The Study Mode, Phase 0 ownership matrix, Phase 1 shell blueprint, native menu correction and safe dirty-document close correction are preserved on the synchronized continuation branch.
+- Current PR #2092 comparison: 48 ahead / 0 behind; open Draft. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
