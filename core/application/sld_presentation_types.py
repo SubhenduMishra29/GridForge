@@ -319,14 +319,23 @@ class SLDEquipmentAuthoring:
 
 
 _SLD_ENDPOINT_FIELDS = {
-    "authoring_terminal": {"node_id", "semantic_role", "phase", "conductor", "terminal_block"},
-    "core_terminal": {"node_id", "equipment_id", "terminal_id", "semantic_role"},
-    "bus_attachment": {"node_id", "bus_id", "attachment_id", "terminal_point_id"},
-    "control_pin": {"node_id", "domain_id", "interface_id"},
-    "measurement_channel": {"node_id", "domain_id", "interface_id"},
-    "instrumentation_endpoint": {"node_id", "domain_id", "interface_id"},
-    "protection_endpoint": {"node_id", "domain_id", "interface_id"},
-    "iec61850_endpoint": {"node_id", "domain_id", "interface_id"},
+    "authoring_terminal": (
+        {"node_id", "semantic_role", "phase", "conductor", "terminal_block"},
+        {"node_id", "semantic_role"},
+    ),
+    "core_terminal": (
+        {"node_id", "equipment_id", "terminal_id", "semantic_role"},
+        {"node_id", "equipment_id", "terminal_id", "semantic_role"},
+    ),
+    "bus_attachment": (
+        {"node_id", "bus_id", "attachment_id", "terminal_point_id"},
+        {"node_id", "bus_id", "attachment_id", "terminal_point_id"},
+    ),
+    "control_pin": ({"node_id", "domain_id", "interface_id"}, {"node_id", "domain_id", "interface_id"}),
+    "measurement_channel": ({"node_id", "domain_id", "interface_id"}, {"node_id", "domain_id", "interface_id"}),
+    "instrumentation_endpoint": ({"node_id", "domain_id", "interface_id"}, {"node_id", "domain_id", "interface_id"}),
+    "protection_endpoint": ({"node_id", "domain_id", "interface_id"}, {"node_id", "domain_id", "interface_id"}),
+    "iec61850_endpoint": ({"node_id", "domain_id", "interface_id"}, {"node_id", "domain_id", "interface_id"}),
 }
 
 
@@ -352,12 +361,12 @@ class SLDEndpointReference:
         if self.kind not in _SLD_ENDPOINT_FIELDS:
             raise ValueError(f"unsupported SLD endpoint discriminator: {self.kind!r}")
         object.__setattr__(self, "node_id", _require_non_empty_sld_text(self.node_id, "node_id"))
-        allowed = _SLD_ENDPOINT_FIELDS[self.kind]
+        allowed, required_fields = _SLD_ENDPOINT_FIELDS[self.kind]
         values = {name: getattr(self, name) for name in (
             "semantic_role", "phase", "conductor", "terminal_block", "equipment_id",
             "terminal_id", "bus_id", "attachment_id", "terminal_point_id", "domain_id", "interface_id"
         )}
-        required = allowed - {"node_id"}
+        required = required_fields - {"node_id"}
         for name in values:
             value = values[name]
             if name in required:
@@ -382,9 +391,10 @@ class SLDEndpointReference:
         kind = data.get("kind")
         if kind not in _SLD_ENDPOINT_FIELDS:
             raise ValueError("SLD endpoint reference requires a supported kind")
-        allowed = _SLD_ENDPOINT_FIELDS[kind] | {"kind"}
+        allowed_fields, required_fields = _SLD_ENDPOINT_FIELDS[kind]
+        allowed = allowed_fields | {"kind"}
         unknown = sorted(set(data) - allowed)
-        missing = sorted(allowed - set(data))
+        missing = sorted((required_fields | {"kind"}) - set(data))
         if unknown or missing:
             raise ValueError("Invalid endpoint reference fields; unknown=" + ", ".join(unknown) + "; missing=" + ", ".join(missing))
         return cls(**dict(data))
