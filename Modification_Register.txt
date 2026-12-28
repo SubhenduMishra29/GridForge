@@ -25164,3 +25164,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 
 
 [2026-12-28 — PR #2092 audit/IA reconciliation] Added the Phase 0 function-ownership/action-surface inventory and Phase 1 main-window IA blueprint as separate audit artifacts. Reconciled the Edit/Study journey matrix and Application mutation-boundary audit into Engineer_Journey_Functional_Traceability_Register.md; appended the Study Mode, Phase 0/1 and native-menu ownership follow-through to the product requirements, remaining-task register and auxiliary-interaction audit; added the source corrections to Master Audit Register; updated the SLD visualization/wiring audit to reflect VIS-WIRE-01 source correction and its still-open failure-recovery acceptance. Added MainWindow Study Mode parent action so mode selection is independent of active workspace. Compatibility deviation retained: workspace action definitions/handlers remain because ShellPlugin still dispatches those IDs; duplicate menu exposure was removed, not the underlying compatibility routes. See the Phase 0 inventory reconciliation note. No tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader/numerical checks performed.
+
+## 2026-12-28 — SH-11 SLD authoring controls follow Application WorkbenchMode
+
+- Added SLDEditor.set_workbench_mode() as a presentation projection of the Application-owned Edit/Study mode.
+- In Study Mode, the SLD Tool Shelf and Tool Settings are disabled; the SLD canvas, selection/navigation, Project Explorer and read-only Inspector remain available.
+- Extended the composition-root mode projection to the canonical sld-editor, alongside Control, Protection and Study editors. No second mode state owner or command authorization path was introduced.
+- Application command authorization remains authoritative; this UI correction prevents ordinary SLD authoring entry points from appearing actionable in Study Mode.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SLD mode-state and visual acceptance remain open.
