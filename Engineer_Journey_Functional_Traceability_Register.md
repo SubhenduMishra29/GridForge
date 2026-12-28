@@ -4123,3 +4123,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Clarified that menus/toolbars/utility rail/shortcuts/palette are alternate presentations of canonical action IDs, not separate command owners; Project Explorer and Equipment Browser remain distinct hierarchy vs catalogue responsibilities.
 - Recorded remaining acceptance: exhaustive dynamic action/shortcut/context-menu enumeration, nested command/Core path audit, Study Mode source-revision isolation, per-reference GUI comparison and interaction acceptance.
 - Status: PHASE 0 SOURCE-LEVEL BASELINE COMPLETE FOR INSPECTED SURFACES; engineering and visual acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 1 main-window information architecture — 2026-12-28
+- Defined the target shell journey from project/navigation row through contextual engineering actions into the discipline's primary task surface, contextual Inspector and supporting diagnostics/results regions.
+- SLD remains drawing-first; Control retains Ladder/FBD; Protection retains relay/function/measurement/TCC/coordination; Studies retains study-case and chart/table/report surfaces.
+- Defined the mode-by-discipline interaction matrix, pane collapse/restore expectations, action authority rules and detailed acceptance checklist in `audit/PHASE1_MAIN_WINDOW_INFORMATION_ARCHITECTURE_BLUEPRINT.md`.
+- Status: DESIGN BLUEPRINT RECORDED; source implementation and visual/interaction acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
