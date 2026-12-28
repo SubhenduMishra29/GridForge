@@ -3137,3 +3137,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Inspect FBD editor interactions and all field-level validation/focus behavior in specialist editors.
 - [ ] Establish shared severity/persistence/announcement rules and ensure consequential errors are retained in Messages with provenance.
 - **Status:** AUX-UI-01 AUDIT IN PROGRESS. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 4: merge, DWG and command-dispatch audit
+
+- [ ] Add accessible names/descriptions and explicit keyboard/focus order to ProjectMergeHeadSelectionDialog and ProjectMergeSandboxDialog controls.
+- [ ] Normalize merge comparison/apply failures; preserve technical diagnostics without exposing raw exception text as the only feedback.
+- [ ] Make the DWG export callback result contract explicit; only close as successful after confirmed workflow success.
+- [ ] Normalize DWG export and Drawing Manager error feedback while retaining recovery-journal and artifact reconciliation details.
+- [ ] Add retryable local failure feedback to Command Palette and Getting Started action dispatch; preserve query/guide and focus.
+- [ ] Verify merge comparison-widget cleanup under exceptions and focus restoration after nested dialogs.
+- [ ] Perform GUI, keyboard, screen-reader and failure-path acceptance only after explicit authorization.
+- **Disposition:** source audit only; no production code changed; no runtime or automated checks performed.
