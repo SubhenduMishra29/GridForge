@@ -2930,3 +2930,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 **Artifact:** `audit/WORKBENCH_PRODUCT_REQUIREMENTS_AND_PHASE0_PLAN.md`.  
 **Branch:** `workbench/phase-0-requirements-2026-12-28` in the Madhuri fork, based on canonical PR #2022 head `6c4744fd6dca53c063c8ac3bddad474d69ab0821`.  
 **Verification:** GitHub source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+### Edit Mode ownership audit — 2026-12-28
+- [x] Confirmed `ToolMode` and `EditorContext.tool_mode` are tool/editor-scoped and must not be reused as application Edit Mode.
+- [x] Confirmed `UIActionRouter` owns canonical action routing and state projection, not the mode state itself.
+- [x] Identified `EngineeringContextStore` as a candidate single presentation-state owner; it currently has no application editing-state field.
+- [ ] Audit every mutating SLD, Control, Protection and Studies UI entry path before selecting the final state owner.
+- [ ] Obtain user decision on the complementary non-edit state and startup default.
+- [ ] Implement one mode state owner and derive all menu/editor/action state from it; no separate MainWindow boolean or duplicate manager.
