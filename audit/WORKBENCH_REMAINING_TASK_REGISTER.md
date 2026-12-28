@@ -2908,3 +2908,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - Creation routes only through `CreateProtectionZoneCommand` and `Application.execute()`; existing Core project-membership/target validation and Application transaction/undo remain authoritative.
 - The panel reads immutable zone snapshots under an active project identity + activation-generation fence and withholds stale or cross-project results. It never marks a new zone commissioned or enabled.
 - Remaining: richer multi-select and diagram/connectivity authoring, update/delete workflows, zone commissioning integration, save/reopen/undo acceptance and authorized GUI review. Source-only fetch-back; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### 2026-12-28 — PRO-04 Protection Zone membership editing and lifecycle UI (PARTIAL)
+
+- Added selected-zone loading from the immutable, project-scoped Application inventory.
+- Added membership update through `UpdateProtectionZoneCommand`; stable zone identity and metadata are retained, topology revision is refreshed from Application, and the edited zone remains disabled/uncommissioned.
+- Added explicit-confirmation deletion through `DeleteProtectionZoneCommand`.
+- Editing and deletion are intentionally withheld for commissioned or enabled zones; no implicit decommissioning or enablement transition is performed.
+- Remaining: multi-select catalog-backed membership pickers, SLD/topology connectivity visualization, stale-topology/coverage validation policy, commissioning integration, save/reopen/undo acceptance and authorized GUI review. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
