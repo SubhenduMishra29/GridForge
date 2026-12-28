@@ -3151,3 +3151,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete per-reference GUI comparison, visual acceptance and source-revision isolation acceptance; none is claimed by Phase 0 source review.
 
 **Status:** PHASE 0 SOURCE-LEVEL REQUIREMENTS AND OWNERSHIP BASELINE COMPLETE FOR INSPECTED SURFACES; EXHAUSTIVE ENUMERATION AND GUI/INTERACTION ACCEPTANCE OPEN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 1 main-window blueprint — 2026-12-28
+- [x] Define one shell hierarchy: native menus, compact Row 1, contextual Row 2, left Explorer/Tool Shelf, dominant central task surface, right Inspector, bottom information area and compact utility rail.
+- [x] Define discipline-specific composition for SLD, Control, Protection and Studies without flattening their engineering semantics.
+- [x] Define Edit/Study × discipline behavior and pane/action placement rules.
+- [x] Add detailed shell, action-authority, pane, read-only and GUI acceptance criteria in `audit/PHASE1_MAIN_WINDOW_INFORMATION_ARCHITECTURE_BLUEPRINT.md`.
+- [ ] Complete exhaustive action/menu/shortcut/ToolDefinition/context-menu inventory before removing additional access points.
+- [ ] Complete Study Mode source-revision isolation and plugin/shortcut mutation audit.
+- [ ] Implement pane preference round-trip and final mode-aware action projection refinements only after the ownership audit.
+- [ ] Perform separately authorized GUI comparison and acceptance against the 54 unique reference images.
+
+**Status:** PHASE 1 INFORMATION-ARCHITECTURE BLUEPRINT RECORDED; implementation and visual acceptance remain open.
