@@ -2395,13 +2395,12 @@ def _build_application_impl(
         "view.maximize_editor",
         "view.toggle_explorer",
         "view.toggle_tool_shelf",
-        "view.toggle_elements",
         "view.toggle_inspector",
         "view.toggle_messages",
         "view.toggle_tool_settings",
     )
     utility_actions_by_workspace = {
-        "sld": ("zoom_in", "zoom_out", "fit_view", *shared_utility_actions),
+        "sld": ("zoom_in", "zoom_out", "fit_view", "view.toggle_elements", *shared_utility_actions),
         "control": shared_utility_actions,
         "protection": shared_utility_actions,
         "studies": shared_utility_actions,
