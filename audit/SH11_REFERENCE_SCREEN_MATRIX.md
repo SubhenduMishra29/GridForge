@@ -658,3 +658,20 @@ Two drawing-system corrections were applied. First, the minor grid is now render
 - Deterministic candidate ordering is based on registered-item order and anchor rank.
 - Open: viewport-independent tolerance, visible alignment-guide feedback, collision/spacing assistance, 57-reference comparison and GUI acceptance.
 - Verification: source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## ETAP-style SLD main-window arrangement — reference ordinal 8 (2026-12-28)
+
+The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window arrangement reference for the SLD-first desktop shell. Its visible hierarchy is: native title bar; compact menu row; two compact horizontal command/tool rows; narrow left engineering tool rail; dominant white SLD canvas; narrow right utility rail; and a minimal bottom status/scroll region. It does not show permanent Project Explorer, Inspector or Messages panes consuming the drawing width.
+
+### GridForge source comparison and bounded correction
+- Canonical shell ownership remains `MainWindow` + `ShellPlugin` + `WorkspaceRealizer` + `EngineeringEditorHost`; no second QMainWindow, dock policy, workspace manager or UI state authority is introduced.
+- The SLD editor already has the menu/toolbar host, contextual toolbar, compact Tool Shelf, white canvas, and explicit Explorer/Inspector/Messages visibility controls. The existing Project/Equipment Explorer, Properties Inspector and Messages surfaces remain available and are not deleted.
+- The prior first-use SLD definition exposed Explorer, Inspector and Messages simultaneously, and `SLDEditor` re-opened all three during initialization. This reduced the central drawing area compared with reference ordinal 8.
+- Source correction on the dedicated continuation branch changes the SLD first-use defaults to hide Explorer, Inspector and Messages; the existing panel controls still reveal them. Selecting an engineering object may surface the Inspector contextually, and an explicit user visibility choice remains authoritative. Tool Settings and Overlay remain contextual. Other discipline workspaces are unchanged.
+
+### Remaining visual parity work
+- Implement/confirm a narrow right-side utility/action rail using existing canonical routed actions; do not duplicate ActionRouter or toolbar-plugin ownership.
+- Reconcile exact top-row ordering and icon density across native menus, application toolbar, workspace navigation and contextual actions.
+- Compare the reference's left/right rail widths, canvas margins, white drawing surface, document tabs, status/scroll behavior and responsive proportions against the actual GridForge GUI when authorized.
+- Do not claim pixel-perfect equivalence from source inspection. SH-11 remains PARTIAL pending the remaining shell work and authorized GUI acceptance.
