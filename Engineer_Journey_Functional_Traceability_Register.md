@@ -4130,3 +4130,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - SLD remains drawing-first; Control retains Ladder/FBD; Protection retains relay/function/measurement/TCC/coordination; Studies retains study-case and chart/table/report surfaces.
 - Defined the mode-by-discipline interaction matrix, pane collapse/restore expectations, action authority rules and detailed acceptance checklist in `audit/PHASE1_MAIN_WINDOW_INFORMATION_ARCHITECTURE_BLUEPRINT.md`.
 - Status: DESIGN BLUEPRINT RECORDED; source implementation and visual/interaction acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Main menu and command-discovery correction — 2026-12-28
+- One host QMenuBar is shared by MainWindow and MenuPlugin; MenuPlugin no longer replaces or deletes the host bar.
+- Modes is the only discipline/mode selector; the duplicate Workspaces menu and redundant SLD/Control/Protection/Study action routes are removed.
+- The full dynamic Tools menu is removed because the discipline Tool Shelves are the full catalogue. Command Palette remains search over canonical actions/tools.
+- Topology/Map are View → Network Views; Reports is under Studies; Libraries remains a focused navigation destination.
+- Source-level menu ownership is corrected; final rendered order, action state and plugin lifecycle remain pending GUI/runtime acceptance.
