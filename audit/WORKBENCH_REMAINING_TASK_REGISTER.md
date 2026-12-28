@@ -3149,3 +3149,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Verify merge comparison-widget cleanup under exceptions and focus restoration after nested dialogs.
 - [ ] Perform GUI, keyboard, screen-reader and failure-path acceptance only after explicit authorization.
 - **Disposition:** source audit only; no production code changed; no runtime or automated checks performed.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 5: FBD authoring and Protection Inspector
+
+- [ ] Correct FBD variable-entry retention: clear name/initial-value fields only after successful `_execute(UpsertFBDVariable(...))`.
+- [ ] Add accessible names/descriptions and deterministic focus order for FBD authoring controls and status.
+- [ ] Normalize FBD command/validation feedback; identify affected page/node/variable/port and retain technical diagnostics.
+- [ ] Ensure FBD route-blocking diagnostics are persistently discoverable beyond canvas tooltips.
+- [ ] Review FBD removal consequences against undo/redo before deciding whether confirmation is needed.
+- [ ] Add recoverable exception handling to Protection physical-wiring navigation and normalize endpoint reconciliation errors.
+- [ ] Complete accessible metadata for Protection Inspector status labels.
+- [ ] Perform authorized GUI, keyboard, screen-reader and failure-path acceptance after source correction.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
