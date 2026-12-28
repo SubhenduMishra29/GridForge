@@ -4059,3 +4059,8 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Engineer journey: right-clicking a Control Ladder, Control FBD or Protection diagram opens the same navigation menu close to the working pointer: Zoom In, Zoom Out, Fit to Content, Reset View.
 - All actions call the existing EngineeringCanvasView methods backed by its NavigationController. SLD keeps its established selection-aware context menu and is not wrapped in a duplicate generic menu.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). GUI right-click and focus acceptance remains pending; no tests, imports, compilation, CI/workflows, startup, runtime or numerical checks were run.
+
+### 2026-12-28 — Shared canvas navigation access policy
+- Generic navigation context menu removed from `EngineeringCanvasView`; common zoom/fit/reset methods remain available through the existing viewport contract.
+- SLD selection-aware context actions are unchanged. Context menus are reserved for object-/discipline-specific actions with contextual value.
+- **Status:** source correction integrated in the SH-11 contribution branch; exact primary access points for Zoom/Fit/Reset across menus, toolbars, utility rail and shortcuts remain under Phase 0 inventory. No GUI acceptance claimed.
