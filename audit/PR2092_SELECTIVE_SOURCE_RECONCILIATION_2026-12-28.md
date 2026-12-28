@@ -83,3 +83,6 @@ Register/audit changes are append-only reconciliation work. Do not copy PR versi
 
 
 [2026-12-28 — PR #2093 enhanced VIS-WIRE-01 reconciliation] The PR #2093 variant adds an essential retry safeguard beyond the overlapping #2092 change: after retiring the old realized route, clear `_render_signatures[connection_id]` so the next synchronization cannot reuse the obsolete signature and skip reconstruction. Integrated in `ui/canvas/sld_canvas_render_system.py` commit `754fe561ff48264f7c060ee4be807147362e693d`. #2093 also proposes SH-11 reference-matrix and remaining-task traceability entries; these are being reconciled append-only. PR #2093 remains open until the source and records are fetched back and the duplicate disposition is confirmed.
+
+
+[2026-12-28 — PR #2093 disposition] All unique #2093 source behavior is integrated into the #2022 working branch, including the enhanced stale render-signature invalidation after ownership-aware route retirement. Its SH-11 matrix and remaining-task traceability entries were reconciled append-only and fetched back. PR #2093 was closed (not merged) after source/record verification; no contribution history was merged or rewritten. Runtime/GUI acceptance remains open.
