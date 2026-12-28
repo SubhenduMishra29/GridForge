@@ -816,7 +816,7 @@ class FBDWorkspaceView(QWidget):
     def _project_page(self, index: int) -> None:
         page = self._pages[index]
         self._canvas.project(self._read_model, page.page_id)
-        self._view.fitInView(self._canvas.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+        self._view.fit_content()
 
 
 __all__ = ["FBDWorkspaceView"]
