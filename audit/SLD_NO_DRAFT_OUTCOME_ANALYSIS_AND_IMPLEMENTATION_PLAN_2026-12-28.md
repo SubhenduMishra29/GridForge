@@ -588,3 +588,138 @@ The migration must assign every draft record one explicit disposition: converted
 **Phase 0 conclusion:** the target must not create a single undifferentiated cross-workspace terminal canvas. It must unify the persistent SLD document and Core electrical equipment/topology while retaining explicit typed interfaces into Control and Instrumentation. DraftNetwork is confirmed as first-class persisted project data, so its retirement is a versioned data migration, not a UI-only refactor.
 
 **Next source-audit action:** inspect Core model constructors/factories and terminal/endpoint identity for every catalogue equipment family; inspect all Application and UI consumers of DraftNetwork and all project lifecycle/recovery call sites; then produce the migration disposition matrix and freeze the target document schema. No production implementation is authorized by this audit.
+
+
+## 13. Phase 0 source trace — Core terminal identity and duplicate SLD authoring/projection consumers (2026-12-28)
+
+### 13.1 Canonical Core terminal model and role contract
+
+File: `core/model/terminal.py`
+
+Core `Terminal` is a domain object owned by exactly one Equipment object. It has:
+- canonical semantic `role`;
+- optional endpoint until connected;
+- canonical `attach()` / `detach()` mutation;
+- network membership fencing for endpoint attachment.
+
+The type-level `ROLE_CONTRACT_BY_TYPE` declares the same major role families as the Application creation catalogue:
+- Bus: `bus`;
+- single-terminal injection/load/source families: `terminal`;
+- branch: `FROM`, `TO`;
+- switching: `from`, `to`;
+- CT: `P1`, `P2`, `S1`, `S2`;
+- PT: `primary_a`, `primary_b`, `secondary_a`, `secondary_b`;
+- CVT: `H1`, `H2`, `X1`, `X2`;
+- Relay: no physical terminal roles in this contract.
+It also includes RTD and thermocouple roles beyond the built-in SLD creation catalogue.
+
+**Important:** role strings are case-sensitive canonical identifiers. `FROM` and `from` are distinct and must not be normalized into one another.
+
+### 13.2 Existing terminal-contract reconciler is a strong migration guard
+
+Files:
+- `ui/equipment/terminal_contract.py`
+- `ui/equipment/equipment_registry.py`
+- `ui/equipment/equipment_definition.py`
+
+The Qt-free `reconcile_terminal_contract()` compares:
+1. EquipmentDefinition terminal roles;
+2. Application CreationDefinition terminal requirements;
+3. SymbolDefinition terminal anchors;
+4. optional supplied Core terminal roles.
+
+It explicitly does not create or own Core terminal identity. EndpointReference remains the cross-boundary endpoint identity.
+
+The default EquipmentRegistry includes the built-in SLD equipment catalogue including CT, PT, CVT and Relay. Its normal `validate_terminal_contracts()` path supplies no Core role map unless the caller explicitly passes `core_roles_by_type`.
+
+**Finding:** the presentation/creation/symbol role reconciliation exists, but the static call path inspected does not itself establish that all actual Core factory terminal roles were supplied and compared. The Core role map must become mandatory at the authoritative composition/acceptance boundary, or a separate Core audit must provide equivalent evidence. Never silently treat an omitted Core role map as a successful Core reconciliation.
+
+### 13.3 Electrical domain isolation is already explicit
+
+File: `core/network/electrical_boundary.py`
+
+Ordinary Simple Wire topology validation:
+- resolves canonical topology endpoint references;
+- rejects same-endpoint connections;
+- validates terminal references against the active Network;
+- rejects measurement-secondary terminals from ordinary Simple Wire;
+- requires dedicated Signal/Measurement wiring contracts for instrumentation signal terminals;
+- permits only primary power terminal topology for ordinary Simple Wire.
+
+This is a critical existing boundary to preserve when replacing DraftConnection. A no-draft persistent SLD connection-intent record must not weaken the later Core validation contract.
+
+### 13.4 Current canvas is a composite of two authoring/projection systems
+
+File: `ui/canvas/draft_sld_projection.py`
+
+`DraftSLDProjection` is a separate document-keyed UI projection of Application DraftNetwork snapshots. It owns immutable `DraftSLDCanvasNode` / `DraftSLDCanvasConnection` snapshots and subscribes to DraftChanged, ProjectLoaded and ProjectClosed.
+
+The persistent SLD projection path in `ui/sld/sld_controller.py` separately reads:
+- canonical Core Network;
+- persistent SLDDocument presentation;
+- Application DraftNetwork;
+and reconciles those into the visible SLD.
+
+**Finding:** the user-visible SLD is currently a composite projection of committed Core-bound objects plus a separate DraftNetwork authoring projection. Removing only the “Draft SLD” label or commit button leaves the second projection and identity domain intact.
+
+**Target:** one SLDDocument-owned authoring collection and one coherent SLD projection snapshot. That projection may display Core-bound equipment and not-yet-Core-bound authoring elements together, but every element has one stable document element ID and explicit optional Core binding. No separate DraftSLDCanvasSnapshot/DraftNetwork projection is needed after migration.
+
+### 13.5 Additional active DraftNetwork consumers confirmed
+
+The repository search and targeted source fetch identified the following direct dependencies:
+
+| Source | DraftNetwork responsibility | Required migration |
+|---|---|---|
+| `ui/canvas/draft_sld_projection.py` | Separate immutable Draft SLD canvas projection and event subscriptions | Merge into unified SLD projection |
+| `ui/sld/sld_controller.py` | Reads Core Network + DraftNetwork to reconcile visible nodes/connections | Read unified document plus Core binding/read models |
+| `ui/sld/sld_route_edit_controller.py` | Updates DraftConnection route separately from committed SLD/Core route | One document-owned route geometry command; optional Core identity binding |
+| `ui/tools/select_tool.py` | Draft endpoint snapping, draft wire reconnect, draft equipment move/update | Canonical document element and connection-intent commands |
+| `ui/canvas/graphics_view.py` | Draft equipment selection/rotation, draft wire actions, branch replacement | Unified SLD element selection and document commands |
+| `ui/projection/selection_projection_coordinator.py` | Separate draft terminal and Bus attachment selection identity projection | One stable element/terminal reference with optional Core binding |
+| `core/application/bootstrap.py` | Selection move batch explicitly coordinates Core SLD and DraftNetwork placements | One Application transaction over document elements and Core-bound effects |
+| `ui/panels/default_panels.py` | Draft validation diagnostics, Draft Inspector details and Commit Network state | Unified validation/Inspector and remove whole-network commit UI |
+| `main.py` | Async Commit Network action and close/dirty prompt draft inspection | Remove commit action; replace dirty-state prompt with unified document/project dirty-state |
+| `core/persistence/project_persistence.py` | Normal project save/load/clone of DraftNetworkCollection | Versioned migration into SLD document schema |
+| `core/application/application.py` | Draft state, revisions, snapshots, preflight, commit and recovery | Retire only after all consumers are migrated |
+
+Additional targeted evidence:
+- GraphicsView contextual rotation resolves selected DraftEquipment and executes `UpdateDraftEquipmentCommand`.
+- SelectTool imports DraftNetwork-specific endpoint references and reconnect/update commands.
+- SLD route editing has separate branches for physical instrumentation routes, DraftConnection routes and Core-bound SLD route geometry.
+- SelectionProjectionCoordinator translates draft terminal identity separately from Core equipment terminal identity.
+- Bootstrap selection movement explicitly batches Core SLD and DraftNetwork placements.
+
+**Conclusion:** there is no single DraftNetwork dependency. It spans rendering/projection, geometry, snapping, selection, Inspector, route editing, command/history, project persistence and lifecycle/UI entry points. Phase 0 inventory remains open until all Application methods and references are enumerated, including study consumers and tests/fixtures.
+
+### 13.6 Core factory materialization status — evidence boundary
+
+The Core Terminal model and immutable role contract are confirmed. The NetworkReadService returns terminal inventory from actual model. The SLD equipment registry reconciler can compare against supplied Core roles.
+
+However, the source inspected in this pass does not yet fetch every concrete Core equipment factory/constructor. Therefore:
+- the role catalogue is a canonical declared contract;
+- the `NetworkReadService` inventory is a live-object projection when terminals exist;
+- exact per-family factory materialization and endpoint creation remain to be source-verified;
+- do not claim that every terminal is physically materialized merely because a role appears in the catalogue.
+
+### 13.7 Phase 0 status update
+
+| Item | Status |
+|---|---|
+| Core Terminal ownership and endpoint semantics | CONFIRMED |
+| Core canonical terminal role map | CONFIRMED |
+| Case-sensitive role contract | CONFIRMED |
+| Equipment/creation/symbol role reconciler | CONFIRMED |
+| Core role comparison at default registry call path | OPTIONAL — GAP |
+| Measurement-secondary Simple Wire rejection | CONFIRMED |
+| Separate DraftSLDProjection | CONFIRMED |
+| Persistent SLD controller reading Core + DraftNetwork | CONFIRMED |
+| Draft-specific select/move/rotate/reconnect | CONFIRMED |
+| Draft-specific route editing | CONFIRMED |
+| Draft-specific Inspector/diagnostics/commit UI | CONFIRMED |
+| Bootstrap combined selection-move transaction | CONFIRMED |
+| Full Application DraftNetwork method/consumer inventory | OPEN |
+| Core factory terminal materialization by family | OPEN |
+| Study draft snapshot consumers | OPEN |
+| Close/dirty/recovery lifecycle and history compatibility | OPEN |
+
+**Next action:** complete the exhaustive Application-level DraftNetwork symbol inventory and fetch concrete Core creation handlers/factories for all terminal-bearing equipment types. Then build a record-by-record migration disposition table and freeze the unified SLDDocument schema before implementation.
