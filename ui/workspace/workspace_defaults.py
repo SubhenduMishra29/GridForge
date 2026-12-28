@@ -75,7 +75,9 @@ LIBRARY_EDITOR_DEFINITION = EditorDefinition(
         RegionDefinition(HEADER_REGION, HEADER_REGION, minimum_size=34, preferred_size=38),
         RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=220),
         RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=180),
-        RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=True, minimum_size=90, preferred_size=120),
+        # Diagnostics are presented by the single shared MainWindow Messages pane.
+        # Keep the structural region hidden to avoid a second empty/duplicate pane.
+        RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=0, preferred_size=0),
         RegionDefinition(STATUS_REGION, STATUS_REGION, minimum_size=24, preferred_size=28),
     ),
 )
