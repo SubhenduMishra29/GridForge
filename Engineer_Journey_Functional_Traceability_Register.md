@@ -4150,3 +4150,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Reconciled the latest canonical #2022 audit/register changes through merge commit a779b8ff6d7dca82da41422ebd4a2c9ea1ae6922.
 - The Study Mode, Phase 0 ownership matrix, Phase 1 shell blueprint, native menu correction and safe dirty-document close correction are preserved on the synchronized continuation branch.
 - Current PR #2092 comparison: 48 ahead / 0 behind; open Draft. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### AUX-UI-01 — FBD variable authoring and Protection wiring navigation (2026-12-28)
+- FBD variable authoring retains name and initial-value entries unless the Application command reports success; failed submissions no longer erase uncommitted engineering input.
+- Main FBD authoring controls and status surface now expose accessible names/descriptions.
+- Protection physical-wiring navigation reports recoverable local feedback on missing context or navigator failure; technical detail remains available in the status tooltip.
+- Protection wiring/dependency status labels expose accessible names.
+- Status: SOURCE CORRECTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
