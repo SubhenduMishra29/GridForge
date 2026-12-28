@@ -2969,3 +2969,14 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Preserved legacy v4 `SLDEndpoint` behavior; no schema constants, SLD model fields, package writers or migration registry changed.
 - Exact source fetched back after update. **No tests/imports/compilation/CI/runtime/GUI/engineering checks run.**
 - **Disposition:** A1 CONTRACT SOURCE IMPLEMENTED; fixture authoring and source review remain; A2 model integration is next.
+
+
+### GF-MASTER-0198 — Phase A2 canonical SLD integration (2026-12-28)
+
+- Integrated typed authoring and Core binding onto the existing SLDNode; integrated typed endpoint references, connection intent and Core binding onto the existing SLDConnection.
+- Preserved one canonical SLDModel node collection and one connection collection. SLDConnection.route remains the only persisted route geometry owner.
+- Added explicit v5 model serialization/deserialization methods; legacy v4 serialization methods and schema constants remain unchanged.
+- Added detached strict v4 compatibility adapter with resolver-based reconciliation, conflict rejection and quarantine of unresolved legacy identities.
+- Adapter does not create Core objects or perform package migration. Migration fixture source and whole-project migration integration remain pending.
+- Changed source files fetched back. No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+- Disposition: A2 SOURCE IMPLEMENTED; source/API review and migration fixture authoring remain open.
