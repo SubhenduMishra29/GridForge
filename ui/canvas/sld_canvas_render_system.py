@@ -1775,7 +1775,22 @@ class SLDCanvasRenderSystem:
             sync_metrics["annotation_realizations"] = int(sync_metrics["annotation_realizations"]) + 1
 
         annotation_reflow_started = perf_counter()
-        self._reflow_annotation_layout()
+        # Only committed/draft equipment graphics are collision obstacles.
+        # Each annotation keeps its own equipment clear so an engineer's
+        # authored offset is not rejected merely for being near its anchor.
+        annotation_node_ids = {node.node_id for node in committed.nodes}
+        annotation_node_ids.update(
+            self._draft_render_id(node.draft_id) for node in draft.nodes
+        )
+        annotation_owners = {
+            self._annotation_render_id(annotation.block_id): annotation.node_id
+            for annotation in committed.annotations
+        }
+        self._reflow_annotation_layout(
+            realized,
+            annotation_node_ids,
+            annotation_owners,
+        )
         sync_metrics["annotation_reflow_seconds"] = max(0.0, perf_counter() - annotation_reflow_started)
         if self._selection_manager is not None:
             reconcile_selection = getattr(self._selection_manager, "sync_graphics", None)
@@ -1787,9 +1802,27 @@ class SLDCanvasRenderSystem:
         sync_metrics["synchronize_seconds"] = max(0.0, perf_counter() - sync_started)
         self._last_sync_metrics = sync_metrics
 
-    def _reflow_annotation_layout(self) -> None:
-        """Resolve label collisions using rendered scene bounds and transient scaling."""
+    def _reflow_annotation_layout(
+        self,
+        realized_nodes: dict[str, Any],
+        node_render_ids: set[str],
+        annotation_owners: dict[str, str],
+    ) -> None:
+        """Place annotations around other equipment and higher-priority labels.
+
+        The annotation's own equipment is deliberately excluded: its persisted
+        anchor/offset may legitimately place a label close to that symbol.
+        Collision geometry is read from the currently realized scene items;
+        no model coordinates or persisted annotation positions are rewritten.
+        """
         occupied = []
+        for node_id in sorted(node_render_ids):
+            item = realized_nodes.get(node_id)
+            if item is None or not item.isVisible():
+                continue
+            bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+            occupied.append(bounds)
+
         candidates = sorted(
             self._annotation_priorities,
             key=lambda render_id: (self._annotation_priorities[render_id], render_id),
