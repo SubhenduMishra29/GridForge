@@ -156,3 +156,12 @@ Source inspected:
 Static source confirms semantic endpoint attachment, movement/transform command paths, transactional group transform, route re-resolution, auto/manual ownership distinction, draft route geometry invalidation and spatial snap index refresh subscriptions. Single-symbol transform UI, manual route policy, all projection lifecycle cleanup and runtime acceptance remain open.
 
 No production code changed. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run. Status PARTIAL.
+
+
+## 13. 2026-12-28 — VIS-DRAW-05 draft Bus attachment transform correction
+
+A source re-trace identified a draft-only transform duplication. CreationDraft writes its orientation into presentation state; DraftSLDProjection also exposes that value as DraftSLDCanvasNode.rotation; DraftPresentationFactory passes the node rotation to SymbolPreviewItem, which applies it as the parent graphics transform. The Bus-specific attachment definition was independently reading the same presentation orientation before mapToScene() applied the parent transform, so draft Bus attachment markers and snap points received the orientation twice.
+
+Correction: SymbolPreviewItem now builds Bus attachment geometry in local coordinates by preserving geometry dimensions/cardinality while neutralizing the definition's orientation fields. The existing parent transform applies the rotation once to both symbol and attachment coordinates. Both marker creation and snap_points() share this resolver. The committed BusItem and PresentationBootstrap paths remain unchanged: they source Bus geometry from SLDNode.properties and combine it with the separately persisted SymbolBase transform.
+
+Status: source correction only. Validate draft preview → persistent authoring Bus → committed Bus at 0°, 90°, 180°, 270°, non-default Bus span/cardinality, scale/mirror combinations, and wire attachment to each boundary. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
