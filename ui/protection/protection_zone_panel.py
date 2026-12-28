@@ -237,12 +237,17 @@ class ProtectionZonePanel(QGroupBox):
         element_ids = self._identities(self._element_ids.text(), required=True, field_name="Protection element IDs")
         binding_ids = self._identities(self._binding_ids.text(), required=False, field_name="Measurement binding IDs")
         trip_ids = self._identities(self._trip_target_ids.text(), required=False, field_name="Trip target IDs")
+        current_topology_revision = self._application.revision.topology_revision
+        if current_topology_revision != existing.topology_revision:
+            raise RuntimeError(
+                "Zone topology revision is stale; reconcile topology/coverage before editing this zone."
+            )
         return ProtectionZoneConfiguration(
             zone_id=existing.zone_id, project_id=scope[0],
             protected_object_type=target_type, protected_object_id=target_id,
             relay_ids=relay_ids, protection_element_ids=element_ids,
             measurement_binding_ids=binding_ids,
-            topology_revision=self._application.revision.topology_revision,
+            topology_revision=existing.topology_revision,
             trip_target_ids=trip_ids, enabled=False, commissioned=False,
             metadata=existing.metadata,
         )
