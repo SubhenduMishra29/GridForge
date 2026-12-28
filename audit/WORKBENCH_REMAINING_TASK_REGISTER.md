@@ -3209,3 +3209,10 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 **Decision:** SLD is the persistent authoring document; it is not the Core electrical network. The Application translates validated engineering intent into Core commands and coordinates the transaction. Incomplete work remains saveable in SLD and does not create phantom Core equipment or connectivity. The existing DraftNetwork path is a migration dependency, not an approved parallel workflow.
 
 **Status:** ARCHITECTURE OUTCOME RECORDED / DOWNSTREAM TRACE AND IMPLEMENTATION OPEN. No production code changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-28 — SH-11 SLD VIS-DRAW-05 Bus attachment transform parity
+- [x] Correct draft Bus attachment markers and snap points to use unrotated local Bus geometry when the parent SymbolPreviewItem already owns the creation/draft orientation.
+- [x] Route both marker construction and snap_points() through one shared local-geometry resolver, preserving attachment count and half-length.
+- [x] Leave committed BusItem rendering, Core Bus identity and BusID + attachment-N endpoint contracts unchanged.
+- [ ] Visually verify Bus preview, placed authoring element and committed Bus at 0°, 90°, 180°, 270°, with non-default half-length/cardinality, mirror/scale combinations and wires attached at every boundary.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
