@@ -3217,3 +3217,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Preserve the canonical Core connection, source/target endpoint identities and topology; report CONNECTION_REALIZATION_FAILED after retirement.
 - [ ] Verify failed route calculation, failed graphics construction, snap/selection unregistration retry and subsequent successful synchronization in the authorized GUI/test tranche.
 - **Disposition:** source correction integrated on the #2022 working branch; not runtime/GUI accepted. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-28 — SH-11 SLD VIS-WIRE-02 viewport-stable wire acquisition
+- [x] Separate Simple Wire selection tolerance from the visible wire stroke and fixed scene-space graphics shape.
+- [x] Query a conservative candidate envelope using the inverse viewport transform, then enforce the final 6-DIP distance in viewport coordinates.
+- [x] Preserve terminal/node priority, route identity, segment metadata and fail-closed equal-distance crossing behavior.
+- [ ] Confirm selection feel at minimum/maximum supported zoom, non-uniform scaling/rotation, dense crossings, overlapping routes and high-DPI displays in the GUI.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. VIS-WIRE-02 is not considered accepted until interactive zoom-level verification is authorized.
