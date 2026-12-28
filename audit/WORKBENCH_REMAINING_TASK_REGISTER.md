@@ -3124,3 +3124,18 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Perform authorized tests/GUI verification; none was run in this source-only batch.
 
 **Status:** substantial source implementation; not yet accepted.
+
+
+### Study Mode Application mutation boundary audit — 2026-12-28
+- [x] Confirm `Application.execute()` rejects all command execution in Study Mode and repeats the check inside the execution lock.
+- [x] Confirm synchronous and asynchronous DraftNetwork promotion are Edit-only; async commit is also fenced against concurrent mode changes while in flight.
+- [x] Confirm Undo/Redo, Control runtime/scheduler/reset/feedback, live Protection evaluation/feedback, project DISCARD/merge and presentation revision changes have explicit mode guards.
+- [x] Confirm phase-domain conductor commands are now explicitly Edit-only at `execute_phase_domain_command()` before validation/dispatch; the delegated generic execute guard remains the final authority.
+- [x] Confirm instrumentation-wiring and Protection configuration mutation wrappers delegate to guarded canonical commands rather than mutating Core directly.
+- [x] Classify `set_draft_network()` / `set_draft_network_collection()` as detached Application draft lifecycle/recovery state, not Core mutation; their commit/promotion path is guarded.
+- [ ] Continue exhaustive audit of plugin callbacks, keyboard shortcuts, alternate UI handlers and direct service references.
+- [ ] Verify Study workflows do not change base engineering revision, topology, equipment, Control logic or Protection configuration.
+- [ ] Verify SAVE/CANCEL/DISCARD project-transition behavior and all Inspector/toolbar read-only paths.
+- [ ] Complete visual/interaction acceptance and any separately authorized verification.
+
+**Audit result:** no unguarded Core mutation path was found in the inspected Application methods. This is a bounded source audit, not proof that all extension/UI paths are closed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
