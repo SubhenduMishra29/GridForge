@@ -2925,3 +2925,14 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - This prevents obsolete endpoint/obstacle geometry from remaining visible as a current committed wire when replacement realization fails. Canonical connection identity, endpoint descriptors and Core topology remain unchanged.
 - Existing cleanup semantics hide first and retain objects for retry if unregister/detach cleanup fails.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Injected route failure, cleanup retry and successful recovery remain unverified.
+
+
+## GF-MASTER-0198 — No-Draft SLD authoring dependency closure and schema migration — AUDIT COMPLETE / DESIGN APPROVAL PENDING
+
+- Target branch: `balance/engineering-workbench-continuation-2026-12-25` (#2022 working integration line).
+- Confirmed persisted schema baseline: project 13, presentation collection 1, SLD 4, Core serialization 1, connectivity 4. Project migration pipeline is ordered project schema → presentation collection → individual SLD; project migrations currently reach 13 and SLD migrations reach 4. Strict SLD field allow-lists require a v4→v5 migration for typed authoring/binding fields. Removal of persisted `draft_networks`/`draft_network` requires a versioned project 13→14 migration after per-document reconciliation.
+- Additional production dependencies: electrical insertion rejects DraftNetwork Simple Wire until Commit Network; canvas composition and canvas plugin combine SLDDocument with DraftNetwork; batch selection moves Core SLD nodes and DraftNetwork equipment together; StudyService fences queued/running results against DraftNetwork revision; snapping, selection, rotation, route editing, insertion and branch replacement have Draft-specific paths.
+- Compatibility dependencies: public `core.application.draft` exports; draft commands exported from `core.application.commands`; Motor Dynamics service/plugin; runtime engineering smoke script; current architecture/operator documentation; Draft-specific regression fixtures.
+- Recommended canonical structure: extend existing SLDModel node/connection records; one stable document element/connection identity; explicit typed nullable Core bindings; route geometry remains solely on SLDConnection; physical terminals and discipline-specific logical interfaces remain distinct. Recommended defaults are documented in the linked plan but are not approved/frozen.
+- Dependency-ordered phases A–F are recorded in `audit/SLD_NO_DRAFT_OUTCOME_ANALYSIS_AND_IMPLEMENTATION_PLAN_2026-12-28.md`.
+- **Disposition:** AUDIT COMPLETE / SCHEMA DESIGN APPROVAL PENDING. No production code changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, accessibility or numerical checks executed. Do not delete DraftNetwork or start schema cutover before design approval and migration fixtures are prepared.
