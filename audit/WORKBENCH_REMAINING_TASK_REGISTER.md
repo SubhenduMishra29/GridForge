@@ -3009,3 +3009,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] GUI acceptance across all four workspaces remains pending.
 
 Status: PARTIAL — Protection stale-selection correction committed. Source-only verification; no runtime or GUI acceptance.
+
+- [x] Control Ladder Escape cancels active placement, wire and rung-reorder previews through the existing `LadderInteraction.cancel()` owner; canonical selection is retained.
+- [x] Protection Escape cancels the active Protection tool/measurement-connection session and clears the transient preview line; canonical object selection is retained.
+- [ ] Verify SLD Escape routing against every active tool/terminal-acquisition state and confirm focus-safe behavior.
+- [ ] Define and implement Escape semantics for FBD only if an actual transient interaction lifecycle requires cancellation; do not add a no-op key handler.
+- [ ] Define Study workspace keyboard cancellation for dialogs/forms versus diagram interactions; do not cancel study execution when Escape is pressed in an unrelated control.
+
+Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Studies keyboard-focus acceptance remains open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
