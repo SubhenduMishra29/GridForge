@@ -23,7 +23,7 @@ Rules:
 | Native Modes menu | `ui/main_window.py::configure_engineering_chrome` | Edit Mode state action plus Study Mode submenu for SLD, Control, Protection and Studies | One mode/navigation menu. Edit is state-only; Study submenu selects discipline. Application owns operating mode; MainWindow projects it. |
 | Study Mode destinations | `ui/main_window.py::_select_study_workspace`, `_sync_study_mode_menu`; `ui/workspace/workspace_defaults.py` | Select one active discipline; normalize visible `studies` alias to canonical `study` workspace | WorkspaceController/host owns activation; no second workspace owner. |
 | Focused navigation aliases | `MainWindow.configure_engineering_chrome`, `main.py` workspace composition | Project, Libraries, Reports and other focused surfaces route into canonical workspaces | Navigation aliases, not separate engineering domains. Keep only where their focus target is distinct and clear. |
-| Other native menu categories | Menu/toolbar plugin and action catalog composition | Surface canonical routed actions | Full item-by-item native menu hierarchy still requires a dedicated menu-plugin inventory; do not infer a File/Edit/View/Tools hierarchy from proposed designs. |
+| Native menu categories | `ui/plugins/menu_plugin.py::default_menus` plus MainWindow Modes menu | File, Edit, Modes, View, Network, Studies and Help share one QMenuBar; Modes is MainWindow-owned, categorized menus are MenuPlugin-owned | Duplicate Workspaces and full-catalogue Tools menus removed; Topology/Map are under View → Network Views and Reports under Studies. |
 
 ## 3. Toolbar and command surfaces
 
@@ -130,7 +130,8 @@ The six canonical default panel IDs are `project`, `equipment`, `properties`, `e
 - [x] Canonical menu/navigation, two toolbar rows, utility rail, action catalogue, shortcut, ToolShelf and panel responsibilities are inventoried at source level.
 - [x] Four-discipline function ownership and initial required/important/optional/unnecessary/deferred classification are recorded.
 - [x] Legitimate aliases and repeated access points are distinguished from duplicate command ownership.
-- [ ] Exhaustive item-by-item menu-plugin, dynamically registered ToolDefinition, every shortcut, command-palette result and every specialist context-menu enumeration.
+- [x] Enumerate the static MenuPlugin top-level categories and nested menu actions; remove duplicate Workspaces and Tools catalogues.
+- [ ] Exhaustively enumerate dynamically registered ToolDefinitions, every shortcut collision/context, command-palette results and every specialist context-menu route.
 - [ ] Verify every row in the ownership matrix against complete command/service/Core/read-model call paths, including nested transactions.
 - [ ] Complete per-reference screen-by-screen comparison and authorized GUI acceptance.
 - [ ] Complete Study Mode direct-mutator/plugin/shortcut audit and source-revision isolation acceptance.
