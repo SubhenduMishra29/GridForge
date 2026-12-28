@@ -2874,3 +2874,34 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Preserved Save as the default and retained accessible button labels/descriptions.
 - This removes the critical source path that previously interpreted a dismissed dialog as DISCARD.
 - Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. Explicit button and dismissal behavior remains to be accepted in GUI.
+
+## GF-MASTER-0192 — Auxiliary interaction audit: merge sandbox, DWG submission and command dispatch — AUDIT OPEN
+
+- Project merge: detached read-only comparison and explicit per-conflict source choices are positive. Accessibility/focus metadata is incomplete across head selection and sandbox controls; merge failures expose raw exception text. The current main callback validates then activates and raises on failure, so the success message is consistent for this caller; callback contract should be made explicit.
+- DWG: export form accepts on any non-raising callback return; Drawing Manager treats Accepted as completed export. Current callback convention appears exception-on-failure, but a future structured failure return could be misreported. Require an explicit success contract/result. Transactional staging, collision refusal, digest verification, recovery journal and compensation in `DWGExportWorkflow` are positive and must be preserved.
+- Command Palette and Getting Started dispatch callbacks have no local failure feedback/retry path; an exception can escape the UI event handler. Preserve query/guide and report failure without dismissing the surface.
+- Drawing Manager protects Approved/As Built records and clearly states that removing a register record does not delete the exported artifact; retain this behaviour.
+- Source-only inspection on #2022 continuation. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility checks performed.
+
+
+## GF-MASTER-0193 — Control FBD input retention and Protection navigation feedback — AUDIT OPEN
+
+- Confirmed FBD input-loss defect: `_add_variable_clicked()` ignores the boolean result from `_execute(UpsertFBDVariable(...))` and clears variable name/initial-value fields even when the Application command reports failure. Retain input unless the command succeeds; node creation already follows the correct success-gated pattern.
+- FBD authoring controls and its shared status label lack explicit accessible names/descriptions in the inspected view. Raw exception text is surfaced through the status label. Improve field-specific validation/focus and diagnostic persistence.
+- FBD route-blocking details currently appear in connection tooltips; verify persistent discoverability in Messages/Inspector.
+- Protection's measurement-binding navigation catches failures, but physical-wiring navigation does not; add consistent recoverable error feedback. Several Protection Inspector status labels need accessible metadata.
+- Positive patterns: Protection function dialog has explicit field metadata, tab order and missing-channel gating; staged Protection Apply/Discard is clearly described.
+- Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
+
+
+## GF-MASTER-0194 — Studies execution, archive and transient playback feedback — AUDIT OPEN
+
+- `_start_run()` calls the submission handler without a local exception boundary before establishing Future/polling state; synchronous submission errors can escape without recoverable workspace feedback.
+- `_cancel_active_study()` disables Cancel before calling the handler and has no exception boundary; handler failure can leave cancellation disabled. Preserve request-accepted versus terminal-cancelled distinction.
+- Future exceptions are shown verbatim in the Run button tooltip; terminal progress feedback is button-local and may not persist in Inspector/Results/Messages.
+- Archive verification correctly distinguishes missing/empty/partial/verified and archive filtering clears stale selection/export state. Verification failures currently surface raw error text in label/tooltip.
+- Archive comparison handler has no local exception boundary; preserve selected records and provide retryable feedback on failure.
+- Study export cancellation is a safe no-op, but export failures show raw exception text in a modal warning and successful export has no explicit non-modal feedback/path confirmation.
+- Transient playback correctly restricts playback to completed/current/non-historical/full-source results and stops/invalidate timers/sessions when context is replaced. Several playback failure paths silently clear/stop without consistent reason or persistent diagnostic.
+- Extensive Study and Transient accessible metadata is a positive baseline; GUI/screen-reader acceptance remains unverified.
+- Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
