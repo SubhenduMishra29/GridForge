@@ -481,9 +481,23 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
         super().mousePressEvent(event)
 
     def _on_scene_selection(self) -> None:
-        selected = [item for item in self._scene.selectedItems() if isinstance(item, ProtectionGraphicsNode)]
-        if selected and self._interaction.active_tool == "select":
-            self._selection_manager.select_single(selected[0].object_id, domain=self._selection_manager.PROTECTION)
+        """Keep canvas and canonical Protection selection in both directions."""
+        if self._interaction.active_tool != "select":
+            return
+        selected = [
+            item
+            for item in self._scene.selectedItems()
+            if isinstance(item, ProtectionGraphicsNode)
+        ]
+        if not selected:
+            # Deselecting the last canvas node must also clear the Inspector's
+            # canonical selection; otherwise stale relay settings remain active.
+            self._selection_manager.clear(domain=self._selection_manager.PROTECTION)
+            return
+        self._selection_manager.select_single(
+            selected[0].object_id,
+            domain=self._selection_manager.PROTECTION,
+        )
 
     def _on_canonical_selection(self, _selection_state: object) -> None:
         selected = {
