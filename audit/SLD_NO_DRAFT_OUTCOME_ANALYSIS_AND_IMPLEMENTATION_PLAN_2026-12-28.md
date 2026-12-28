@@ -1396,3 +1396,72 @@ The repository-wide inventory is substantially complete across native UI, Applic
 Remaining Phase 0 items: final test/fixture/public-export scan for additional DraftNetwork references; confirm third-party plugin contracts outside this repository; user approval of the six recommended defaults in Section 19.1; freeze the v5 canonical node/connection field contract and project migration envelope.
 
 Current status: architecture and dependency plan prepared; schema not frozen; production implementation not started.
+
+
+## 22. Final compatibility scan — migration versions, public surface and test fixtures
+
+### 22.1 Exact schema baseline and migration mechanics
+
+Target-branch files fetched:
+- `core/persistence/project_package.py`
+- `core/persistence/migration.py`
+- `ui/sld/sld_document.py`
+
+Confirmed version constants on this branch:
+- Project package schema: 13.
+- Presentation collection schema: 1.
+- SLD document schema: 4.
+- Core serialization schema: 1.
+- Connectivity serialization schema: 4.
+
+`ProjectPersistenceMigration` runs migrations in a fixed order: project schema, presentation collection, then each SLD document. The project migration registry currently has sequential steps 1→2 through 12→13. The SLD registry currently has 1→2, 2→3 and 3→4. Canonical SLD v4 validation is strict: document, node, connection, endpoint and route fields are allow-listed; unknown fields are rejected. `SLDDocument` imports the SLD schema constant and invokes canonical validation during serialization/deserialization boundaries.
+
+**Migration consequence:** the new authoring/binding fields cannot simply be added to `SLDNode` or `SLDConnection` without updating the strict field sets and canonical validator. A v4→v5 SLD migration is required. A project 13→14 migration is required only if the top-level package contract or migration envelope changes; adding fields inside SLD documents may be carried by the SLD v5 migration while the project schema remains unchanged, but removing `draft_networks` from the canonical project payload is a project-schema-level contract change and should be versioned as 13→14. These two migrations must be ordered and tested together.
+
+No existing migration step currently converts DraftNetwork/DraftNetworkCollection records into SLD authoring nodes and connection intents. The present project migration normalizes the presentation collection and SLD documents, while DraftNetwork is independently reconstructed by persistence and merge validation. The migration must therefore reconcile both detached payloads before the legacy fields can be retired.
+
+### 22.2 Additional production and public-surface references
+
+The target-branch scan confirmed additional dependencies beyond Sections 13–18:
+- `ui/tools/electrical_insertion_tool.py`: series insertion rejects an uncommitted DraftNetwork Simple Wire and reports that Commit Network is required. This is a direct workflow blocker for the requested no-draft experience.
+- `ui/canvas/canvas_composition.py` and `ui/canvas/sld_canvas_projection.py`: the visible canvas is explicitly composed from committed Core state plus uncommitted DraftNetwork state.
+- `ui/plugins/canvas_plugin.py`: plugin canvas refresh reconstructs the composite snapshot from SLDDocument + DraftNetwork.
+- `core/application/commands/selection_commands.py`: MoveSelectionBatchCommand combines Core SLD nodes and DraftNetwork equipment in one document transaction; the replacement must preserve this mixed selection atomicity.
+- `core/application/study.py`: queued/running study completion is fenced against DraftNetwork changes and discards stale numerical/partial results. Replace the token with unified document engineering revision + Core source revisions, not presentation revision.
+- `ui/core/snap_system.py`, `ui/canvas/graphics_view.py`, `ui/core/tool_manager.py`, `ui/tools/branch_replacement_tool.py`, `ui/tools/electrical_insertion_tool.py`, `ui/tools/select_tool.py`, `ui/sld/sld_controller.py` and `ui/sld/sld_route_edit_controller.py` contain Draft-specific snapping, selection, rotation, insertion, route or tool-state paths.
+- `core/application/draft/__init__.py` publicly exports DraftNetwork, DraftNetworkCollection, DraftCommandHandlers, CommitNetworkHandler and DraftStudyNetworkBuilder. `core/application/commands/__init__.py` publicly exports draft reconnect, paste and route-update commands. These exports need an explicit deprecation/compatibility policy; deleting implementation modules before updating exports breaks import contracts.
+- `plugins/motor_dynamics/commands.py`, `core/application/services/motor_dynamics_service.py` and `plugins/motor_dynamics/README.md` define the optional extension's DraftNetwork composition contract.
+- `core/application/README.md`, `ui/connections/README.md`, `docs/architecture/SLD_ELECTRICAL_CONNECTION_TERMINOLOGY.md`, engineering workbench docs and historical audit registers contain normative DraftNetwork/Commit Network descriptions. Update current architecture/operator docs at cutover; retain historical audit records as immutable history and annotate them as superseded rather than rewriting history.
+- `scripts/runtime_engineering_smoke.py` imports CommitNetworkCommand, captures a DraftNetwork snapshot, then executes the aggregate commit. Replace it with smoke coverage for immediate persistent placement, per-element Core binding, incomplete connection persistence and save/reopen. Do not leave the old script as the only engineering smoke route.
+
+### 22.3 Regression fixture inventory confirmed on the target branch
+
+Fetched target-branch files include:
+- `tests/core/application/test_draft_core_commit_boundary.py` — extensive DraftNetwork commit, rollback, branch replacement, route, stale snapshot and detached snapshot coverage.
+- `tests/core/application/test_draft_inspector_update.py` — Inspector updates target DraftEquipment and assert DraftChanged/event/revision behavior.
+- `tests/core/application/test_draft_wire_reconnect.py` — endpoint identity, route/layer preservation, stale endpoint and generation fencing, rollback.
+- `tests/core/application/test_document_scoped_history.py` — document-scoped undo/redo history and DraftNetwork collection interactions.
+- `tests/core/persistence/test_project_persistence_sld.py` — DraftNetwork save/reopen, generation rebasing, collection/document ownership, clone/fork persistence and malformed payload validation.
+- `tests/ui/sld/items/test_sld_connection_item.py` — explicitly treats Core, DraftNetwork and instrumentation route identities as separate edit authorities.
+- `tests/ui/test_commit_diagnostic_terminal_identity.py` — Draft commit diagnostics retain equipment/terminal identity and navigate to the exact terminal.
+- `tests/application/test_sld_command_lifecycle.py` — canonical SLD command lifecycle and committed Core connectivity operations; it will become an important no-Draft baseline.
+
+Search also surfaced workflow references in `.github/workflows/targeted-remediation.yml`; workflow/CI execution remains prohibited in the current source-only phase. The test inventory is evidence of known fixtures, not proof that every test or external consumer has been found. No test was executed.
+
+### 22.4 Revised cutover conditions
+
+Before removing DraftNetwork authority, implementation must also replace:
+1. Electrical insertion's Commit Network prerequisite.
+2. Mixed Core/Draft selection transforms with one document-authoring transaction.
+3. Study stale-result fencing with engineering revision tokens.
+4. Plugin canvas composition and extension service contracts.
+5. Public package exports and import compatibility.
+6. Runtime engineering smoke script.
+7. Current operator/architecture documentation, while preserving historical audit records.
+8. Existing Draft-specific regression tests with equivalent persistent-authoring, binding, transaction, migration and recovery assertions.
+
+### 22.5 Phase 0 status and freeze recommendation
+
+The exact target-branch source confirms project schema 13 and SLD schema 4, with strict canonical field validation and sequential migration registries. The no-Draft design therefore requires an SLD 4→5 migration and, because the persisted project-level DraftNetwork collection is being removed, a project 13→14 migration. The project migration must reconcile legacy DraftNetwork records with each document's SLD nodes and connections before the old keys are dropped.
+
+**Freeze recommendation:** adopt the Section 19.1 defaults and Section 19 refined canonical structure, subject to explicit user approval. Preserve one SLDModel node/connection collection; keep route geometry only on SLDConnection; create Core equipment as soon as the trusted equipment creation contract is complete without requiring connectivity; keep staged parameter changes explicit; keep non-power interfaces in their owning domain aggregates; use monotonic document/engineering/presentation revisions; quarantine unresolved migration records in the package. No production implementation has started and no schema decision is marked approved by this audit.
