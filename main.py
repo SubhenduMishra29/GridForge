@@ -2297,11 +2297,11 @@ def _build_application_impl(
     # The contextual toolbar is a projection of canonical ActionDefinitions.
     # Every visible command dispatches through UIActionRouter, and each editor
     # receives only actions declared for its own discipline.
+    # Pane visibility and editor maximize have one presentation home:
+    # the right-side utility rail. Do not repeat these controls in the
+    # contextual toolbar; that creates duplicate pane toggles in the shell.
     shared_contextual_actions = (
         "undo_project", "redo_project",
-        "view.maximize_editor",
-        "view.toggle_explorer", "view.toggle_inspector",
-        "view.toggle_messages", "view.toggle_tool_settings",
     )
     contextual_actions_by_workspace: dict[str, tuple[str, ...]] = {
         "sld": (
