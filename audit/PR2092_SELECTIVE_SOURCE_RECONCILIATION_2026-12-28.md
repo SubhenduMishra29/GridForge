@@ -1,0 +1,74 @@
+# PR #2092 — Selective Source Reconciliation Against the #2022 Integration Base
+
+Date: 2026-12-28
+Target: balance/engineering-workbench-continuation-2026-12-25
+Recovery point: recovery/pre-pr-reconciliation-2026-12-28 at d915276a908791d824a69ab2998c5dbade463aa1
+PR head: fork madhuri196mishra-cpu/GridForge, branch workbench/study-mode-enforcement-final-2026-12-28, SHA e5825c2ee64cbcd795e808ede0f8b125698031b6
+Status: SOURCE PATCH REVIEW IN PROGRESS — NO PR #2092 SOURCE PATCHES APPLIED IN THIS PASS
+Verification: GitHub metadata, changed-file list, source fetches and PR patch inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+## 1. Recovery point
+Created recovery/pre-pr-reconciliation-2026-12-28 from exact integration head d915276a908791d824a69ab2998c5dbade463aa1. This preserves the pre-reconciliation state without rewriting or force-pushing the integration branch.
+
+## 2. PR identity and divergence
+PR #2092 head is hosted in the Madhuri fork, not the main repository. Its head SHA is e5825c2ee64cbcd795e808ede0f8b125698031b6. Its merge base with the integration branch is 9bea7d2dac830bcad6e752c555c007f2cc436c20; compare metadata reports 82 commits ahead and 36 behind the integration head. PR remains open/Draft; current mergeability is unknown. This is a cross-fork, stale-base contribution; wholesale merge or file replacement is not approved.
+
+## 3. Changed-file inventory
+PR #2092 changes 21 files.
+
+Production/source (12):
+- core/application/application.py
+- main.py
+- ui/canvas/sld_canvas_render_system.py
+- ui/control/control_inspector.py
+- ui/control/control_workspace.py
+- ui/control/fbd/fbd_workspace_view.py
+- ui/core/action_catalog.py
+- ui/editors/study/study_editor.py
+- ui/main_window.py
+- ui/panels/study_cases_panel.py
+- ui/plugins/menu_plugin.py
+- ui/protection/protection_workspace.py
+
+Product requirements, audit and registers (9):
+- Engineer_Journey_Functional_Traceability_Register.md
+- Modification_Register.txt
+- audit/AUXILIARY_INTERACTION_AUDIT.md
+- audit/MASTER_AUDIT_REGISTER.md
+- audit/PHASE0_FUNCTION_OWNERSHIP_AND_ACTION_SURFACE_INVENTORY.md
+- audit/PHASE1_MAIN_WINDOW_INFORMATION_ARCHITECTURE_BLUEPRINT.md
+- audit/SLD_VISUALISATION_PROJECTION_DRAWING_WIRING_AUDIT_2026-12-28.md
+- audit/WORKBENCH_PRODUCT_REQUIREMENTS_AND_PHASE0_PLAN.md
+- audit/WORKBENCH_REMAINING_TASK_REGISTER.md
+
+## 4. Source patch themes and reconciliation requirements
+
+### Application mode authority and enforcement
+Patch adds/extends scheduler-running/paused rejection on Study Mode transition; _require_study_mode() and Study Mode guards for Study Case create/update/submit/execute and Study evaluation; Edit Mode guards for live Control cycles, scheduler operations, Protection evaluation/field feedback, instrumentation tag allocation and phase-domain authoring. Reconcile against current Application implementation before applying. Retain one authoritative guard per public mutation boundary and defensive lower-level checks only where they close a real bypass. Ensure Study Mode cannot mutate base engineering revision and Edit Mode cannot author/run Study artifacts. Preserve lifecycle/recovery APIs that are not engineer-facing mutation routes.
+
+### Composition root and mode projection
+main.py patch stops active/paused Control scheduler before Study Mode; cancels SLD, Control and Protection transient interactions; propagates mode to Control, Protection and Study Editor projections; disables Study actions/tools in Edit Mode; removes duplicate workspace/panel action routes; applies initial mode to Study Editor; and fixes dirty SLD close so only explicit Save or Don't Save proceeds. Cancel/Escape/window-close/unknown result preserves the document. Preserve the dirty-close fix. Reconcile action IDs with current ActionCatalog/MainWindow ownership before deleting aliases; do not remove routes still used by shortcuts, command palette, plugins or navigation.
+
+### SLD renderer recovery
+ui/canvas/sld_canvas_render_system.py removes the previous realized connection route if a replacement route cannot be realized, avoiding stale geometry that no longer matches current endpoint/obstacle projection. Keep canonical connection identity and Core topology untouched. The same correction is present in PR #2093; integrate exactly once.
+
+### Control and Study Inspector/workspace behavior
+Mode-aware read-only behavior is added to Control Inspector, Control workspace and Study Case panel/editor; read-only inspection and result access remain; mutation controls are gated; transient operations are cancelled. Reconcile enable-state recomputation so refresh cannot accidentally re-enable mutation controls in Study Mode. Preserve safety cancellation actions.
+
+### FBD and Protection usability/accessibility
+FBD variable inputs are retained after failed Application commands and accessible names/descriptions are added. Protection wiring navigation gains recoverable local feedback and accessible status metadata. Keep messages actionable and do not expose raw exception text as the only feedback.
+
+### Menu and action catalogue ownership
+MenuPlugin reuses MainWindow's existing QMenuBar, avoids deleting host-owned menu state during shutdown, removes duplicate Workspaces/Tools catalogues and moves network/report entries into View/Studies. Reconcile with current MainWindow-owned Modes menu and canonical action catalogue; shutdown must remove only plugin-owned menus.
+
+## 5. Integration decision
+Do not merge PR #2092 wholesale while it is 36 commits behind and mergeability is unknown. Do not replace current files with fork snapshots. Apply source changes in small functional groups against latest integration files: Application authority; composition/mode projection; Inspector/Study/FBD/Protection; menu/action ownership; SLD renderer correction. Preserve current base file and apply only reviewed hunks. If a hunk does not match cleanly, stop and reconcile manually rather than forcing it.
+
+Register/audit changes are append-only reconciliation work. Do not copy PR versions of Modification Register, Workbench Remaining Task Register, Master Audit Register or Engineer Journey register over newer canonical content. Merge unique findings into current files and retain existing history.
+
+## 6. Current state and next operation
+- Recovery branch created at exact pre-reconciliation head.
+- PR #2092 fork identity, head SHA, merge base, 82-ahead/36-behind divergence and all 21 changed paths recorded.
+- Source patch themes reviewed; 12 source files and nine register/audit/product files classified.
+- No PR #2092 source changes applied in this pass; no PR status changed; no PR closed or merged.
+- Next: compare current Application guards with PR Application patch and apply only missing, non-overlapping public-boundary guards. Then reconcile main.py mode propagation and dirty-SLD close behavior.
