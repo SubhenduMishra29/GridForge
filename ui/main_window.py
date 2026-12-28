@@ -54,6 +54,7 @@ from typing import Any
 from ui.core.qt import (
     QAction,
     QActionGroup,
+    QMenu,
     QKeySequence,
     QDockWidget,
     QLabel,
@@ -117,6 +118,8 @@ class MainWindow(QMainWindow):
         self._utility_rail_actions: dict[str, QAction] = {}
         self._project_command_toolbar: QToolBar | None = None
         self._project_command_actions: dict[str, QAction] = {}
+        self._modes_menu: QMenu | None = None
+        self._study_mode_actions: dict[str, QAction] = {}
 
     def configure_engineering_chrome(
         self,
@@ -166,6 +169,47 @@ class MainWindow(QMainWindow):
                 raise ValueError("Navigation targets must be non-empty workspace IDs.")
             normalized_targets[navigation_id] = target_workspace_id
 
+        # Consolidate discipline selection into one native Modes menu.
+        mode_workspace_ids = {"sld", "control", "protection", "studies"}
+        mode_labels = {workspace_id: label for workspace_id, label in normalized if workspace_id in mode_workspace_ids}
+        missing_modes = mode_workspace_ids.difference(mode_labels)
+        if missing_modes:
+            raise KeyError(f"Missing required Study Mode destinations: {tuple(sorted(missing_modes))!r}")
+        if self._modes_menu is not None:
+            self.menuBar().removeAction(self._modes_menu.menuAction())
+            self._modes_menu.deleteLater()
+        modes_menu = self.menuBar().addMenu("Modes")
+        modes_menu.setObjectName("GridForgeModesMenu")
+        modes_menu.setAccessibleName("Application modes")
+        edit_action = QAction("Edit Mode", self)
+        edit_action.setObjectName("GridForgeEditMode")
+        edit_action.setToolTip("Open the SLD drawing workspace for editing.")
+        edit_action.setStatusTip("Open the SLD drawing workspace.")
+        edit_action.triggered.connect(lambda _checked=False: self._activate_workspace_from_navigation("sld"))
+        modes_menu.addAction(edit_action)
+        modes_menu.addSeparator()
+        study_menu = modes_menu.addMenu("Study Mode")
+        study_menu.setObjectName("GridForgeStudyModeMenu")
+        study_menu.setAccessibleName("Study Mode workspaces")
+        study_group = QActionGroup(self)
+        study_group.setExclusive(True)
+        study_actions: dict[str, QAction] = {}
+        for workspace_id in ("sld", "control", "protection", "studies"):
+            action = QAction(mode_labels[workspace_id], self)
+            action.setObjectName(f"GridForgeStudyMode_{workspace_id}")
+            action.setCheckable(True)
+            action.setToolTip(f"Open the {mode_labels[workspace_id]} study workspace.")
+            action.setStatusTip(f"Switch to the {mode_labels[workspace_id]} study workspace.")
+            action.triggered.connect(
+                lambda _checked=False, selected_id=workspace_id: self._activate_workspace_from_navigation(selected_id)
+            )
+            study_group.addAction(action)
+            study_menu.addAction(action)
+            study_actions[workspace_id] = action
+        self._modes_menu = modes_menu
+        self._study_mode_actions = study_actions
+        toolbar_workspaces = tuple(item for item in normalized if item[0] not in mode_workspace_ids)
+
         if self._workspace_navigation_toolbar is not None:
             self.removeToolBar(self._workspace_navigation_toolbar)
             self._workspace_navigation_toolbar.deleteLater()
@@ -188,7 +232,7 @@ class MainWindow(QMainWindow):
         group.setExclusive(True)
         actions: dict[str, QAction] = {}
         self._workspace_activation_handler = activate_workspace
-        for navigation_index, (workspace_id, label) in enumerate(normalized, start=1):
+        for navigation_index, (workspace_id, label) in enumerate(toolbar_workspaces, start=1):
             if workspace_id == "project":
                 toolbar.addSeparator()
             action = QAction(label, self)
@@ -651,7 +695,14 @@ class MainWindow(QMainWindow):
                 None,
             )
         self._sync_workspace_navigation()
+        self._sync_study_mode_menu()
         self._refresh_contextual_toolbar()
+
+    def _sync_study_mode_menu(self) -> None:
+        """Reflect the active canonical workspace in the Study Mode submenu."""
+        active = self._active_workspace_id
+        for workspace_id, action in self._study_mode_actions.items():
+            action.setChecked(workspace_id == active)
 
     def set_workspace_navigation_enabled(
         self,
