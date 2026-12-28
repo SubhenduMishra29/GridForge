@@ -682,3 +682,11 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - SLD rail exposes zoom in/out, fit and shared view controls; Control, Protection and Studies expose the shared view controls only. Visibility is scoped to the active workspace and enabled/checked state is re-projected from the existing router.
 - The composition root configures the rail; no duplicate command handlers, workspace manager, shell, or action authority is introduced.
 - Source-level only. Toolbar glyph appearance, exact spacing/proportions and interactive GUI parity remain unverified. SH-11 remains PARTIAL.
+
+
+### SH-11 two-row top command arrangement — source implementation (2026-12-28)
+- The application/tool and workspace-navigation chrome remain on the first top row.
+- Added a native toolbar break before the contextual toolbar so discipline-specific commands occupy the second top row.
+- Navigation and contextual toolbars use compact 16px icon metrics and 34–38px height bounds; contextual action labels are concise, while full descriptions and shortcuts remain available through tooltips/status tips.
+- All actions still dispatch through the canonical UIActionRouter. No duplicate action or toolbar authority is introduced.
+- Icon artwork, actual text overflow, rendered density and proportions remain unverified pending authorized GUI comparison.
