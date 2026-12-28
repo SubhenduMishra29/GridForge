@@ -3051,3 +3051,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Compare rendered MainWindow dimensions, toolbar density, pane proportions, icon legibility and canvas allocation against the 57-image reference pack.
 
 **Status:** SOURCE CORRECTED / VISUAL AND INTERACTION ACCEPTANCE PENDING. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### PR #2091 — Phase 0 requirements baseline selectively integrated (2026-12-28)
+- [x] Preserve the integrated four-discipline product direction, Core/Application/UI ownership rules, SLD drawing-first requirement, Studies analysis-surface distinction, and single-authority constraints in `audit/WORKBENCH_PRODUCT_REQUIREMENTS_AND_PHASE0_PLAN.md`.
+- [x] Preserve the source-audit distinction between Edit Mode and Study Mode; application-wide Edit Mode state ownership and startup default remain unresolved and are not invented.
+- [x] Retain the corrected reference-pack accounting (57 archive entries, 54 unique image payloads) and avoid replacing the newer canonical SH-11 matrix with the older contributor copy.
+- [ ] Implement and accept the outstanding Edit Mode state contract and remaining SH-11 rendering/interaction work.
+- **Disposition:** Requirements artifact integrated; no production source behavior claimed by this PR. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks.
