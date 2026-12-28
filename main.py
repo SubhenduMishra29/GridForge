@@ -2799,9 +2799,15 @@ def _build_application_impl(
             box.setDefaultButton(save_button)
             box.exec()
             clicked = box.clickedButton()
-            if clicked is cancel_button:
+            if clicked is save_button:
+                decision = "save"
+            elif clicked is discard_button:
+                decision = "discard"
+            else:
+                # Cancel, Escape, window-close and any unrecognized dialog
+                # outcome must preserve the dirty document. Never infer
+                # destructive intent from the absence of a clicked button.
                 return
-            decision = "save" if clicked is save_button else "discard"
         else:
             decision = "discard"
         try:
