@@ -3297,3 +3297,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Verify forced route/graphics realization failure, selection/snap cleanup retry, diagnostic visibility and recovery on the next successful projection.
 - [ ] Continue VIS-WIRE-02 viewport-stable wire hit tolerance, VIS-DRAW-01 annotation collision/overflow and VIS-DRAW-02 bend targeting.
 - **Disposition:** SOURCE CORRECTED / FAILURE-RECOVERY ACCEPTANCE OPEN; no automated/runtime checks performed.
+
+
+### Canonical PR #2022 reconciliation closeout — 2026-12-28
+- [x] Reconcile latest canonical head 9bea7d2dac830bcad6e752c555c007f2cc436c20 into the continuation through two-parent merge commit 81cb4eea1b5e88d70cbabcb9c1987b62668b6076.
+- [x] Source-compare the 20 intervening canonical commits; the plugin/DWG/Drawing Manager/isolation production files were already byte-identical; other commits were audit/register updates.
+- [x] Integrate AUX-UI-01 Passes 6/7 and SLD visualisation audit Passes 3/4; preserve branch-specific source corrections.
+- [x] Confirm PR #2092 is open Draft, GitHub mergeable=true, 79 ahead / 0 behind canonical #2022.
+- [ ] Continue VIS-DRAW-06/07/08 preview-versus-committed insertion geometry and VIS-WIRE-03 reconnect interaction/source-revision acceptance.
+- [ ] Continue VIS-WIRE-02 viewport-stable wire hit tolerance and VIS-DRAW-01/02 annotation/bend behavior.
+- [ ] Complete Application direct mutation/Study revision isolation audit and AUX-UI-01 Passes 6/7 implementation.
+- [ ] Complete separately authorized failure-injection, preference round-trip, GUI, keyboard and screen-reader acceptance.
+
+**Status:** SOURCE CORRECTIONS SYNCHRONIZED TO #2022 HEAD 9BEA7D; OPEN DRAFT; SOURCE-ONLY ACCEPTANCE REMAINS.
