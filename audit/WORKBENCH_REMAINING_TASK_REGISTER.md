@@ -2947,3 +2947,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Preserve canonical tool IDs, icon adapter resolution, UIActionRouter dispatch and accessibility metadata.
 - [ ] Confirm category grouping, icon coverage, spacing, overflow and proportions in authorized GUI comparison.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 canonical toolbar icon coverage — 2026-12-28
+- [x] Cross-check built-in symbol IDs against SLD placement tool IDs and the ToolDefinition default icon-ID policy.
+- [x] Confirm exact matching identities for bus, line, cable, transformer, switch, breaker, disconnector, fuse, load, generator, synchronous_machine, motor, shunt, capacitor, reactor, solar, battery, grid, current_transformer, potential_transformer, cvt and relay.
+- [x] Preserve exact-ID resolution; do not add fuzzy lookup or substitute unrelated electrical symbols.
+- [ ] Review icon legibility/optical balance at actual toolbar size in GUI.
+- [ ] Validate standards claims and any geometry corrections against approved licensed/authoritative symbol sources; catalogue entries marked in_review/unreviewed are not standards-certified artwork.
+- Verification: source inspection/fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
