@@ -50,13 +50,15 @@ SLD_EDITOR_REGIONS = (
     RegionDefinition(HEADER_REGION, HEADER_REGION, minimum_size=34, preferred_size=38),
     RegionDefinition(TOOL_SHELF_REGION, TOOL_SHELF_REGION, minimum_size=112, preferred_size=132),
     RegionDefinition(TOOL_SETTINGS_REGION, TOOL_SETTINGS_REGION, visible=False, minimum_size=0, preferred_size=42),
-    # The default SLD layout exposes the populated engineering panels while
-    # retaining a dominant canvas. Overlay and Tool Settings stay contextual.
-    RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=200),
+    # SLD opens as a drawing-first workstation: keep the electrical canvas
+    # unobstructed, with Explorer, Inspector and Messages available on demand
+    # through the editor's existing panel controls. Their preferred dimensions
+    # remain available when an engineer explicitly opens them.
+    RegionDefinition("explorer", "explorer", visible=False, minimum_size=160, preferred_size=200),
     RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=120),
-    RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=True, minimum_size=180, preferred_size=220),
+    RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=False, minimum_size=180, preferred_size=220),
     RegionDefinition(OVERLAY_REGION, OVERLAY_REGION, visible=False, minimum_size=0, preferred_size=0),
-    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=True, minimum_size=110, preferred_size=160),
+    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=110, preferred_size=160),
     RegionDefinition(STATUS_REGION, STATUS_REGION, minimum_size=24, preferred_size=26),
 )
 
