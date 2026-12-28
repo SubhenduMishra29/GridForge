@@ -3998,3 +3998,18 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Generic canvas navigation context menu is removed in SH-11 candidate PR #2090; SLD selection-aware context menu remains.
 - Full SLD tool catalogue is still projected both in contextual toolbar and Tool Shelf; curated toolbar reduction remains OPEN.
 - **Status:** source inventory partial; menu hierarchy, toolbar/utility/shortcut/command-palette access matrix remains OPEN.
+
+## 2026-12-28 — Operating-mode engineer journey contracts
+
+| Journey | Edit Mode | Study Mode | Required guard |
+|---|---|---|---|
+| Navigate disciplines and project | Allowed | Allowed | Navigation is non-mutating |
+| Select equipment and inspect properties | Allowed | Allowed, read-only | Selection/Inspector must not expose mutation paths |
+| Modify SLD base network | Allowed through validated commands | Prohibited | UIActionRouter plus Application command/API guard |
+| Modify Control base logic | Allowed through validated commands | Prohibited | UIActionRouter plus Application command/API guard |
+| Modify Protection settings/bindings | Allowed through validated commands | Prohibited | UIActionRouter plus Application command/API guard |
+| Author/re-author Study Case | Not primary workflow | Allowed | Study artifact must remain separate from base model |
+| Execute/compare/archive supported studies | Not primary workflow | Allowed | Source revision/freshness/provenance validation |
+| Read/export reports | Allowed where supported | Allowed where supported | Read-model-backed evidence |
+
+The mode state is orthogonal to active discipline. Edit Mode must not activate SLD. Study Mode must not disable inspection/navigation. Both toolbar rows must derive from the same mode and active-discipline state. Base-model mutation is prohibited in Study Mode at both UI and Application boundaries.
