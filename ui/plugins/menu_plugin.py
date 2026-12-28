@@ -63,6 +63,7 @@ class MenuPlugin(QObject):
         self._menus: dict[str, QMenu] = {}
         self._actions: dict[str, QAction] = {}
         self._shortcut_owners: dict[tuple[str, str], str] = {}
+        self._owned_top_level_menus: list[QMenu] = []
         self._initialized = False
 
     @property
@@ -88,11 +89,12 @@ class MenuPlugin(QObject):
         if not isinstance(router, UIActionRouter):
             raise TypeError("MenuPlugin requires PluginContext.action_router.")
 
-        menu_bar = QMenuBar(main_window)
+        # MainWindow may already have installed its Application-owned Modes menu.
+        # Reuse that menu bar; replacing it would silently orphan the Modes menu.
+        menu_bar = main_window.menuBar()
         menu_bar.setObjectName("GridForgeMenuBar")
         menu_bar.setAccessibleName("GridForge application menu")
-        menu_bar.setAccessibleDescription("Application commands grouped by project, editing, view, tools and help.")
-        main_window.setMenuBar(menu_bar)
+        menu_bar.setAccessibleDescription("Application commands grouped by project, editing, view, studies and help.")
         self._context = context
         self._menu_bar = menu_bar
         try:
@@ -102,6 +104,7 @@ class MenuPlugin(QObject):
                 menu.setAccessibleName(spec.title)
                 menu.setAccessibleDescription(f"{spec.title} commands")
                 self._menus[spec.menu_id] = menu
+                self._owned_top_level_menus.append(menu)
                 if spec.menu_id == "tools":
                     self._populate_tool_menu(menu, router)
                 else:
@@ -260,9 +263,13 @@ class MenuPlugin(QObject):
         return "_".join(part for part in normalized.split("_") if part)
 
     def shutdown(self) -> None:
+        # Remove only menus created by this plugin. The host menu bar and
+        # MainWindow-owned Modes menu must survive plugin teardown/retry.
         if self._menu_bar is not None:
-            self._menu_bar.clear()
-            self._menu_bar.deleteLater()
+            for menu in tuple(self._owned_top_level_menus):
+                self._menu_bar.removeAction(menu.menuAction())
+                menu.deleteLater()
+        self._owned_top_level_menus.clear()
         self._actions.clear()
         self._menus.clear()
         self._shortcut_owners.clear()
@@ -365,24 +372,18 @@ def default_menus() -> tuple[MenuSpec, ...]:
                 a("view.zoom_out", "Zoom Out"),
                 a("view.pan", "Pan"),
             ),
+            sub("view.network", "Network Views",
+                a("view.topology", "Network Topology"),
+                a("view.map", "Geographic / Layout Map"),
+            ),
             a("view.maximize_editor", "Maximize Editor", "Ctrl+Space"),
         )),
-        MenuSpec("workspaces", "Workspaces", (
-            a("view.sld_workspace", "SLD Workspace"),
-            a("view.control_workspace", "Control Workspace"),
-            a("view.protection_workspace", "Protection Workspace"),
-            a("view.study_workspace", "Study Workspace"),
-            a("view.libraries_workspace", "Libraries", separator_before=True),
-            a("view.topology", "Network Topology", separator_before=True),
-            a("view.map", "Geographic / Layout Map"),
-            a("view.reports", "Study Reports"),
-        )),
-        MenuSpec("tools", "Tools", ()),
         MenuSpec("network", "Network", (
             a("network.commit_draft", "Commit Network Draft", "Ctrl+Shift+Enter"),
         )),
         MenuSpec("study", "Studies", (
             a("study.cases", "Study Cases"),
+            a("view.reports", "Reports", separator_before=True),
         )),
         MenuSpec("help", "Help", (
             a("help.command_palette", "Command Palette", "Ctrl+K"),
