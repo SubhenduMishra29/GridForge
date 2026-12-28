@@ -3985,3 +3985,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 **Mode invariant:** workspace selection and editing state are orthogonal. Selecting a discipline must not implicitly enable editing; selecting Edit Mode must not change the discipline. UI availability is presentation policy only; Application command validation remains authoritative.
 
 **Verification boundary:** requirements/source traceability only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
+
+### Edit Mode state-owner traceability — 2026-12-28
+- `ToolMode` and `EditorContext.tool_mode` describe per-tool/per-editor interaction (SELECT/CREATE/CONNECT/EDIT/PREVIEW/PAN/ZOOM); they are not application Edit Mode.
+- `UIActionRouter` routes canonical actions and reads enabled/checked providers; it is not a state owner.
+- `EngineeringContextStore` is the existing single presentation-side engineering context store and is the strongest candidate for a cross-discipline editing-state field, but no such field exists today.
+- **Status:** design candidate identified; full mutating-entry-point audit and user decision on the complementary non-edit state/startup default remain OPEN. Do not implement a parallel mode manager or repurpose ToolMode.
