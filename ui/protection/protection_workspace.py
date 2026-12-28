@@ -124,6 +124,7 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
             except (RuntimeError, TypeError):
                 pass
             self._selection_bound = False
+        super().dispose()
 
     @property
     def presentation(self) -> ProtectionPresentationDocument:
@@ -470,7 +471,7 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
             if not self._interaction.session.connection_source_id:
                 self._clear_preview()
             if result == "fit":
-                self.fitInView(self._scene.itemsBoundingRect().adjusted(-30, -30, 30, 30))
+                self.fit_content()
             elif result == "diagnostics":
                 self._adapter.feedback(CanvasFeedback.NONE, "Protection diagnostics are read-side only.")
             event.accept()
