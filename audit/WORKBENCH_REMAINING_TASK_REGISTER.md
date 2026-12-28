@@ -2899,3 +2899,34 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Added validation for canonical IDs, expected scalar state, numeric tolerance, unique feedback action IDs, and references to configured action bindings.
 - [x] Added optional serialization/deserialization for feedback bindings so older Control packages without the field remain readable.
 - [ ] Local startup/import and Control readback journey verification remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-28 — Workbench Phase 0 requirements and design audit
+
+### Product requirements baseline
+- [x] Record the integrated workbench north star and the responsibilities of SLD, Control, Protection and Studies.
+- [x] Record the frozen Core / Application / UI ownership boundaries and prohibit duplicate authorities.
+- [x] Record the main-window information architecture, canvas-first policy, contextual Inspector, collapsible panels and discipline-specific layout requirements.
+- [x] Record the approved mode distinction: Edit Mode is an editing-state selection independent of workspace navigation; Study Mode selects SLD, Control, Protection or Studies.
+- [x] Record the open policy decision for Edit Mode's complementary non-edit state and startup default. Do not invent a second mode before the user approves its semantics.
+- [x] Correct the inaccurate duplicate-Workspaces-menu claim; distinguish navigation aliases from duplicate workspace owners.
+- [x] Correct the 57-image matrix family accounting by assigning ordinals 9 and 41 to Electrical CAD/Panel/Wiring (54 unique images total).
+
+### Confirmed source findings on pending SH-11 candidate
+- [ ] Replace Edit Mode's SLD navigation callback with a real editing-state transition after identifying/reusing the authoritative state owner.
+- [ ] Normalize `studies` navigation alias to canonical `study` when synchronizing Study Mode checked state.
+- [ ] Remove the full SLD equipment catalogue from the contextual toolbar; retain a curated set of frequent actions only after the complete action inventory is reconciled.
+- [ ] Remove the generic `EngineeringCanvasView` navigation context menu while preserving shared navigation methods/controller behavior.
+- [ ] Complete the cross-surface inventory of zoom/fit/reset access points before removing any additional entry point.
+- [ ] Reconcile SLD first-use visibility with RegionDefinition defaults, editor constructor behavior and saved-preference reset/restore behavior.
+- [ ] Complete the menu/action/panel ownership matrix and the per-discipline function/engineer-journey gap matrix.
+
+### Phase 0 acceptance still open
+- [ ] Map all 54 unique reference images to a screen family and a GridForge source surface; label hybrid references and evidence level.
+- [ ] Complete source inventory for all menu, toolbar, utility rail, shortcut, command palette, Tool Shelf, context-menu and panel entry points.
+- [ ] Complete four-discipline functional gap and ownership matrix, separating source-present from accepted functionality.
+- [ ] Finalize Edit Mode state lifecycle and transition policy with the user before implementation.
+- [ ] Obtain user approval of the detailed main-window blueprint and Phase 1 scope.
+
+**Artifact:** `audit/WORKBENCH_PRODUCT_REQUIREMENTS_AND_PHASE0_PLAN.md`.  
+**Branch:** `workbench/phase-0-requirements-2026-12-28` in the Madhuri fork, based on canonical PR #2022 head `6c4744fd6dca53c063c8ac3bddad474d69ab0821`.  
+**Verification:** GitHub source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
