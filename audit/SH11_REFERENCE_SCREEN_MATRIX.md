@@ -705,3 +705,12 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Native toolbar separators distinguish category groups. Categories present in the runtime tool set appear in this order: Drawing, Conductors, Switchgear, Transformers, Generation, Loads & Drives, Reactive Power, Energy Storage, Sources, Measurements, Protection, Placement.
 - Each icon action retains its canonical title/accessibility description and router tooltip; category is exposed as presentation metadata and tooltip context.
 - No duplicate taxonomy, tool catalogue or runtime authority is added. Source-only; visual density/overflow still requires GUI acceptance.
+
+
+### SH-11 canonical icon coverage audit — 2026-12-28
+- Audited the canonical built-in SLD symbol catalogue against concrete placement-tool identities and contextual_tool_definitions() icon policy.
+- Exact tool-ID / symbol-ID identity is available for the catalogue-backed SLD equipment set: bus, line, cable, transformer, switch, breaker, disconnector, fuse, load, generator, synchronous_machine, motor, shunt, capacitor, reactor, solar, battery, grid, current_transformer, potential_transformer, cvt and relay.
+- The catalogue registers renderer-neutral symbol definitions for these identities. ToolIconAdapter resolves only the declared icon ID; no fuzzy name matching or cross-equipment fallback is allowed.
+- Standards boundary: availability in the built-in catalogue does not mean standards approval. IEC candidate records are in-review and geometry/terminal anchors unreviewed. Toolbar artwork is reusable engineering artwork, not a claim of verified IEC 60617 conformity.
+- Battery tool implementation has no explicit SYMBOL_ID class constant, but the generic ToolDefinition policy declares the tool ID as icon ID; the matching battery catalogue entry exists. Keep this distinction documented rather than adding a second symbol mapping.
+- Remaining gap is rendered GUI review for line weight, small-size legibility, optical balance, and standards-source validation. Do not create replacement drawings until a concrete visual defect and source reference are established.
