@@ -1815,13 +1815,15 @@ class SLDCanvasRenderSystem:
         Collision geometry is read from the currently realized scene items;
         no model coordinates or persisted annotation positions are rewritten.
         """
-        occupied = []
+        node_bounds = {}
         for node_id in sorted(node_render_ids):
             item = realized_nodes.get(node_id)
             if item is None or not item.isVisible():
                 continue
-            bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
-            occupied.append(bounds)
+            node_bounds[node_id] = item.sceneBoundingRect().adjusted(
+                -4.0, -3.0, 4.0, 3.0
+            )
+        placed_annotation_bounds = []
 
         candidates = sorted(
             self._annotation_priorities,
@@ -1844,12 +1846,20 @@ class SLDCanvasRenderSystem:
                 item.setVisible(False)
                 continue
             item.setVisible(True)
+            # Exclude only this label's own symbol; every other visible node
+            # and each higher-priority placed label remains an obstacle.
+            owner_id = annotation_owners.get(render_id)
+            occupied = [
+                bounds for node_id, bounds in node_bounds.items()
+                if node_id != owner_id
+            ]
+            occupied.extend(placed_annotation_bounds)
             placed = False
             for scale in (1.0, 0.9, 0.8, 0.7, 0.6):
                 item.setScale(scale)
                 bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
                 if not any(bounds.intersects(other) for other in occupied):
-                    occupied.append(bounds)
+                    placed_annotation_bounds.append(bounds)
                     placed = True
                     break
             if not placed:
