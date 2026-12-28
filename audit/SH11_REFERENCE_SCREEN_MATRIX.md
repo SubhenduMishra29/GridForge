@@ -759,3 +759,10 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Added one `_bus_attachment_definition()` path that retains local Bus span/cardinality but neutralizes definition orientation. Both endpoint marker creation and snap_points() use it; the parent transform applies orientation once to visible symbol and attachments.
 - Committed BusItem / PresentationBootstrap paths remain unchanged.
 - **Disposition:** source implementation only. Compare preview, placed authoring Bus and committed Bus at cardinal orientations and across attachment indices; confirm wire endpoint alignment against the 57-reference SH-11 pack. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-04 symbol primitive bounds and clipping (2026-12-28)
+- The built-in catalogue declares a 56×40 logical frame while several line primitives terminate at x=±28; their visible pen and committed line-selection stroker extend outside that frame. Preview, committed scene indexing and palette fitting previously used different outer bounds.
+- Added SymbolDefinition.local_bounds: union of the declared frame, supported primitive geometry, paint-pen expansion and committed line-hit/antialias envelope. Committed and preview graphics now consume this same rectangle; PaletteSymbolAdapter fits and centers its pixmap using it as well.
+- EquipmentItem.shape() remains the existing precise semantic hit path; symbol primitives, terminal anchors, catalogue IDs and Core/endpoint identity are unchanged.
+- **Disposition:** source implementation only. Compare all built-in and selected variants at palette, placement preview and committed canvas sizes, including high-DPI, text glyphs, line caps, selection and obstacle spacing. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
