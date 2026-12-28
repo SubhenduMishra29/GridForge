@@ -140,3 +140,10 @@ Both paths derive attachment IDs as `attachment-N` and map local attachment coor
 6. Continue through CT/PT/CVT, Bus–Breaker–Bus and multi-feeder drawing journeys, including endpoint reconnection and save/reopen projection recovery.
 
 No new production-code defect is asserted for transform parity, Bus parity or primitive bounds until the catalogue and command serialization paths are traced completely.
+
+
+## VIS-WIRE-01 implementation follow-through — 2026-12-28
+
+**Source correction applied:** in ui/canvas/sld_canvas_render_system.py, the committed-connection realization exception path now retires the previous committed connection realization through the existing _remove_realized() lifecycle before recording the current realization failure diagnostic. The old route is no longer left visible as if it represented the latest endpoint/obstacle projection after replacement fails. Canonical connection identity, endpoint descriptors and Core topology are untouched. The existing cleanup helper hides the item first and retains ownership for cleanup retry if an unregister/detach step fails.
+
+**Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Forced route failure, cleanup retry and recovery on the next successful projection remain unverified.
