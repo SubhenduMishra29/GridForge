@@ -3118,3 +3118,13 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete GUI/keyboard/accessibility engineer-journey acceptance only after explicit authorization.
 - **Confirmed source concerns:** multiple export/report paths show raw `str(exc)` in critical/warning boxes; repeated modal information notices for routine success and unconfigured operations; Study run outcome is placed in button text/tooltip and may lack durable/announced feedback; project search shows a modal result after selecting the first match; SLD and route context menus lack a clearly shared accessibility/tooltip contract; Drawing Manager and PT/CVT deletion have stronger explicit data-scope warnings and safe No defaults and should be retained as positive patterns.
 - **Status:** AUDIT IN PROGRESS / SOURCE-ONLY. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### 2026-12-28 — AUX-UI-01 Pass 2: project/document close and recovery interactions
+- [x] Trace project-level Save / Discard / Cancel prompt and document-level SLD Save / Don't Save / Cancel prompt.
+- [x] Record CRITICAL source risk in `main.py::_close_sld_document()`: a result with no clicked button falls through to `decision = "discard"`; unlike project-level transitions, unknown/dismissed outcomes are not mapped to Cancel. Correct before GUI acceptance.
+- [x] Review Recovery Artifact Manager, DWG Export metadata dialog, project revision comparison dialog, StatusPlugin transient message API, Messages diagnostic-click behavior and Study archive inspection feedback.
+- [ ] Correct the SLD document-close fallback so every non-explicit Save/Don't Save outcome cancels; verify X/Escape only when GUI acceptance is authorized.
+- [ ] Complete recovery/DWG/merge dialog accessible names, descriptions, focus order, error presentation and result contracts.
+- [ ] Define transient status-message timeout/priority/announcement semantics and reconcile single-click diagnostic navigation with the explicit Navigate button.
+- **Status:** AUX-UI-01 AUDIT IN PROGRESS; CRITICAL DATA-LOSS RISK IDENTIFIED. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
