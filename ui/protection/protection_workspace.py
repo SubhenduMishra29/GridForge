@@ -2720,6 +2720,16 @@ class ProtectionWorkspace(QWidget):
         except ValueError:
             pass
 
+    def cancel_transient_interactions(self) -> None:
+        """Cancel uncommitted Protection tool and measurement-connection previews."""
+        self._interaction.cancel()
+        preview_line = getattr(self._canvas, "_preview_line", None)
+        if preview_line is not None:
+            scene = getattr(self._canvas, "_scene", None)
+            if scene is not None:
+                scene.removeItem(preview_line)
+            self._canvas._preview_line = None
+
     def dispose(self) -> None:
         """Release workspace observers and children, retaining failed steps for retry."""
         if self._disposed and self._dispose_pending_steps == []:
