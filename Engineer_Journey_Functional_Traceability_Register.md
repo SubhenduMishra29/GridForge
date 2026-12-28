@@ -4164,3 +4164,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - When a committed route cannot be re-realized against the latest projection, the renderer retires the previous visible route and records the current realization diagnostic rather than presenting stale geometry as valid.
 - Canonical connection identity, endpoint descriptors and Core topology are not changed by the presentation cleanup.
 - Status: SOURCE CORRECTED — UNACCEPTED. Failure injection, cleanup retry and recovery acceptance remain open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Canonical continuation sync — #2022 head 9bea7d2 (2026-12-28)
+- The Phase 0 ownership inventory, Phase 1 shell blueprint, native menu ownership correction, Application-owned Edit/Study mode enforcement, FBD input-retention/accessibility correction, Protection physical-wiring navigation recovery, and SLD stale-route retirement are preserved on the synchronized continuation.
+- Existing pane preference persistence is shared across SLD, Control, Protection and Studies through WorkspacePreferenceStore/WorkspaceController/WorkspaceRealizer; no duplicate owner was introduced.
+- PR #2092 remains open Draft; comparison 79 ahead / 0 behind; GitHub mergeable=true.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard, screen-reader or numerical checks were run.
