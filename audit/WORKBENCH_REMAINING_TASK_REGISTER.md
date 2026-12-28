@@ -3207,3 +3207,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete exhaustive dynamic ToolDefinition, shortcut and specialist context-menu enumeration.
 
 **Status:** SOURCE CORRECTED / GUI AND PLUGIN-LIFECYCLE ACCEPTANCE OPEN.
+
+
+### AUX-UI-01 critical dirty-document close correction — 2026-12-28
+- [x] Fix main.py::_close_sld_document(): explicit Save → SAVE; explicit Don't Save → DISCARD; Cancel/Escape/window-close/unknown result → CANCEL (leave document open).
+- [x] Preserve the Save default and accessible button names/descriptions.
+- [ ] Verify Escape, window-close, explicit Cancel, Save and Don't Save in authorized GUI acceptance; no runtime checks were performed.
+- [ ] Continue AUX-UI-01 audit of dialog accessibility/focus, file overwrite/cancel semantics, progress/cancellation and status/diagnostic ownership.
+
+**Status:** CRITICAL SOURCE FALL-THROUGH CORRECTED / GUI ACCEPTANCE OPEN.
