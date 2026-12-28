@@ -14,6 +14,52 @@ class SymbolProfile(str, Enum):
     IEC_60617 = "iec_60617"
 
 
+_SHEET_DIMENSIONS_MM = {
+    "A0": (1189.0, 841.0),
+    "A1": (841.0, 594.0),
+    "A2": (594.0, 420.0),
+    "A3": (420.0, 297.0),
+    "A4": (297.0, 210.0),
+}
+_SHEET_MARGIN_MM = 10.0
+_TITLE_BLOCK_HEIGHT_MM = 56.0
+_VIEWPORT_TITLE_BLOCK_GAP_MM = 12.0
+
+
+def _sheet_paper_dimensions(sheet_size: str, orientation: str) -> tuple[float, float]:
+    """Return physical paper width/height in the explicitly declared orientation."""
+    width, height = _SHEET_DIMENSIONS_MM[sheet_size]
+    if orientation == "portrait" and width > height:
+        return height, width
+    if orientation == "landscape" and height > width:
+        return height, width
+    return width, height
+
+
+def _sheet_viewport_dimensions(sheet_size: str, orientation: str) -> tuple[float, float]:
+    """Return the exact paper-space viewport dimensions used by the ODA layout."""
+    width, height = _sheet_paper_dimensions(sheet_size, orientation)
+    viewport_width = width - 2.0 * _SHEET_MARGIN_MM
+    viewport_height = (
+        height - _SHEET_MARGIN_MM
+        - (_SHEET_MARGIN_MM + _TITLE_BLOCK_HEIGHT_MM + _VIEWPORT_TITLE_BLOCK_GAP_MM)
+    )
+    if viewport_width <= 0 or viewport_height <= 0:
+        raise ValueError(
+            f"Sheet {sheet_size} {orientation} has no usable paper-space viewport area"
+        )
+    return viewport_width, viewport_height
+
+
+def _sheet_viewport_center(sheet_size: str, orientation: str) -> tuple[float, float]:
+    """Return the viewport center after reserving the bottom title-block region."""
+    width, height = _sheet_paper_dimensions(sheet_size, orientation)
+    return (
+        width / 2.0,
+        (height + _TITLE_BLOCK_HEIGHT_MM + _VIEWPORT_TITLE_BLOCK_GAP_MM) / 2.0,
+    )
+
+
 def _freeze_json(value: Any, *, path: str) -> Any:
     """Freeze JSON-compatible values and reject unsupported objects."""
     if value is None or isinstance(value, (str, bool, int)):
@@ -84,6 +130,8 @@ class DrawingSheet:
     scale: str
     view_center: tuple[float, float]
     view_height: float
+    orientation: str = "landscape"
+    model_extents: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
         for name in ("sheet_id", "sheet_number", "title", "sheet_size", "scale"):
@@ -113,6 +161,52 @@ class DrawingSheet:
         ):
             raise ValueError("view_height must be finite and positive")
         object.__setattr__(self, "view_height", float(self.view_height))
+        if not isinstance(self.orientation, str) or not self.orientation.strip():
+            raise ValueError("orientation must be 'landscape' or 'portrait'")
+        orientation = self.orientation.strip().casefold()
+        if orientation not in {"landscape", "portrait"}:
+            raise ValueError("orientation must be 'landscape' or 'portrait'")
+        object.__setattr__(self, "orientation", orientation)
+        if self.model_extents is not None:
+            extents = tuple(self.model_extents)
+            if len(extents) != 4 or any(
+                isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                for value in extents
+            ):
+                raise ValueError("model_extents must contain four finite world-coordinate values")
+            min_x, min_y, max_x, max_y = (float(value) for value in extents)
+            if min_x >= max_x or min_y >= max_y:
+                raise ValueError("model_extents must have positive width and height")
+            object.__setattr__(self, "model_extents", (min_x, min_y, max_x, max_y))
+
+    def validate_viewport_fit(self) -> None:
+        """Require declared sheet model extents to fit inside its physical viewport."""
+        if self.model_extents is None:
+            raise ValueError(f"Sheet {self.sheet_id!r} requires model_extents for schema 4")
+        viewport_width, viewport_height = _sheet_viewport_dimensions(
+            self.sheet_size, self.orientation
+        )
+        model_view_width = self.view_height * viewport_width / viewport_height
+        center_x, center_y = self.view_center
+        view_bounds = (
+            center_x - model_view_width / 2.0,
+            center_y - self.view_height / 2.0,
+            center_x + model_view_width / 2.0,
+            center_y + self.view_height / 2.0,
+        )
+        min_x, min_y, max_x, max_y = self.model_extents
+        tolerance = max(1e-6, max(abs(value) for value in (*view_bounds, *self.model_extents)) * 1e-9)
+        if (
+            min_x < view_bounds[0] - tolerance
+            or min_y < view_bounds[1] - tolerance
+            or max_x > view_bounds[2] + tolerance
+            or max_y > view_bounds[3] + tolerance
+        ):
+            raise ValueError(
+                f"Sheet {self.sheet_id!r} model_extents {self.model_extents!r} do not fit "
+                f"its {self.orientation} viewport bounds {view_bounds!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,7 +233,7 @@ class DrawingEntity:
 
 @dataclass(frozen=True, slots=True)
 class DrawingPlan:
-    """Versioned immutable CAD snapshot; schema 3 adds explicit multi-page sheets."""
+    """Versioned immutable CAD snapshot; schemas 3/4 add explicit multi-page sheets and fit evidence."""
     project_id: str
     export_id: str
     source_revision: str
@@ -177,8 +271,8 @@ class DrawingPlan:
                 raise ValueError("Control export plans require source_id as the program identity")
             if self.source_document_id is not None:
                 raise ValueError("Control export plans must not carry an SLD document identity")
-        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version not in {1, 2, 3}:
-            raise ValueError("schema_version must be 1, 2 or 3")
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version not in {1, 2, 3, 4}:
+            raise ValueError("schema_version must be 1, 2, 3 or 4")
         if self.document_metadata is not None:
             if not isinstance(self.document_metadata, DrawingDocumentMetadata):
                 raise TypeError("document_metadata must be DrawingDocumentMetadata")
@@ -194,11 +288,17 @@ class DrawingPlan:
         sheets = tuple(self.sheets)
         if any(not isinstance(item, DrawingSheet) for item in sheets):
             raise TypeError("sheets must contain only DrawingSheet values")
-        if self.schema_version == 3 and (self.document_metadata is None or not sheets):
-            raise ValueError("drawing plan schema_version 3 requires document metadata and at least one sheet")
+        if self.schema_version in {3, 4} and (self.document_metadata is None or not sheets):
+            raise ValueError(f"drawing plan schema_version {self.schema_version} requires document metadata and at least one sheet")
         if self.schema_version < 3 and sheets:
-            raise ValueError("multi-page sheets require drawing plan schema_version 3")
+            raise ValueError("multi-page sheets require drawing plan schema_version 3 or later")
         if sheets:
+            has_extents = tuple(item.model_extents is not None for item in sheets)
+            has_non_landscape = any(item.orientation != "landscape" for item in sheets)
+            if self.schema_version == 3 and (any(has_extents) or has_non_landscape):
+                raise ValueError("explicit model_extents and non-default orientation require schema_version 4")
+            if self.schema_version == 4 and not all(has_extents):
+                raise ValueError("schema_version 4 requires model_extents on every sheet")
             sheet_ids = [item.sheet_id.casefold() for item in sheets]
             sheet_numbers = [item.sheet_number.casefold() for item in sheets]
             sequences = [item.sequence for item in sheets]
@@ -216,6 +316,9 @@ class DrawingPlan:
                     or self.document_metadata.scale != primary_sheet.scale
                 ):
                     raise ValueError("drawing-level metadata must describe the primary sheet")
+            if self.schema_version == 4:
+                for sheet in sheets:
+                    sheet.validate_viewport_fit()
         object.__setattr__(self, "sheets", sheets)
         drawing_types = tuple(self.drawing_types)
         if not drawing_types or any(not isinstance(item, str) or not item.strip() for item in drawing_types):
@@ -291,6 +394,10 @@ def drawing_plan_to_dict(plan: DrawingPlan) -> dict[str, Any]:
                 "scale": sheet.scale,
                 "view_center": list(sheet.view_center),
                 "view_height": sheet.view_height,
+                **({
+                    "orientation": sheet.orientation,
+                    "model_extents": list(sheet.model_extents),
+                } if plan.schema_version >= 4 else {}),
             }
             for sheet in plan.sheets
         ]
