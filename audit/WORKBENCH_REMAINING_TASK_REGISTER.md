@@ -2974,3 +2974,26 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Keep workspace activation and active selection synchronized through the existing composition callback and MainWindow projection.
 - [ ] Confirm menu layout, keyboard navigation and active-state behavior in the running GUI when authorized.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks were run.
+
+
+## 2026-12-28 — Phase 1: common engineering canvas interaction foundation
+
+**Objective:** Make SLD, Control, Protection and Studies canvases coherent to operate while retaining discipline-specific engineering semantics.
+
+- [x] Add a domain-neutral `EngineeringCanvasView` presentation adapter over the existing `NavigationController`; it owns only viewport navigation mechanics.
+- [x] Adopt the shared viewport in Control Ladder.
+- [x] Adopt the shared viewport in Control FBD.
+- [x] Adopt the shared viewport in Protection.
+- [x] Route Protection fit actions and FBD fit-to-content through the common fit contract.
+- [x] Preserve domain-specific selection, tool activation, node/component movement, typed connections, Protection relay/function interaction and Application command boundaries.
+- [x] Keep SLD's specialized `GraphicsView` intact; it already uses `NavigationController` and has SLD-only terminal acquisition, symbol transforms, palette drag and electrical connection behavior. Do not force those into the generic view.
+- [ ] Align common keyboard navigation/escape semantics and standard context-menu entry points across the four disciplines.
+- [ ] Align canvas status/zoom feedback and toolbar/utility-rail exposure through the canonical action router.
+- [ ] Reconcile Study result canvases (plots, tables and hybrid SLD result views) with the common navigation affordance only where the surface is genuinely spatial; do not wrap ordinary charts/tables in a diagram viewport.
+- [ ] Confirm the canonical shared viewport contract and adoption plan for future diagram canvases.
+- [ ] Complete source-only lifecycle/ownership review for every adopted view and update the acceptance matrix.
+- [ ] Obtain authorized GUI acceptance with representative SLD, ladder/FBD, Protection logic and Study result screens.
+
+**Architecture boundary:** `EngineeringCanvasView` delegates zoom/pan/fit/reset to the existing `NavigationController`. It does not own selection, tools, scene projection, domain state, commands, persistence or engineering calculations. SLD's specialized `GraphicsView` remains authoritative for its own electrical interactions and continues to use the same navigation service.
+
+**Status:** PARTIAL — first viewport-navigation adoption committed on the SH-11 continuation branch. Source fetch-back/static review only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Do not claim visual or interactive acceptance.
