@@ -272,6 +272,26 @@ class SLDNode:
         }
 
     @classmethod
+    def from_v5_dict(cls, data: Mapping[str, Any]) -> "SLDNode":
+        """Deserialize a typed v5 node without accepting the legacy equipment_id alias."""
+        if not isinstance(data, Mapping):
+            raise TypeError("SLD v5 node payload must be a mapping")
+        allowed = {"node_id", "x", "y", "presentation", "properties", "layer_id", "authoring", "core_binding"}
+        if set(data) != allowed:
+            raise ValueError("Invalid SLD v5 node fields")
+        return cls(
+            node_id=data["node_id"],
+            equipment_id=None,
+            x=data["x"],
+            y=data["y"],
+            presentation=data["presentation"],
+            properties=dict(data["properties"]),
+            layer_id=data["layer_id"],
+            authoring=data["authoring"],
+            core_binding=data["core_binding"],
+        )
+
+    @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "SLDNode":
         """Deserialize a canonical SLD node without silently dropping fields."""
         if not isinstance(data, Mapping):
@@ -459,6 +479,32 @@ class SLDConnection:
             "properties": dict(self.properties),
             "layer_id": self.layer_id,
         }
+
+    @classmethod
+    def from_v5_dict(cls, data: Mapping[str, Any]) -> "SLDConnection":
+        """Deserialize a typed v5 connection; route geometry has one owner."""
+        if not isinstance(data, Mapping):
+            raise TypeError("SLD v5 connection payload must be a mapping")
+        allowed = {
+            "connection_id", "source_node_id", "target_node_id", "source_reference",
+            "target_reference", "intent", "core_binding", "route", "properties", "layer_id",
+        }
+        if set(data) != allowed:
+            raise ValueError("Invalid SLD v5 connection fields")
+        return cls(
+            connection_id=data["connection_id"],
+            source_node_id=data["source_node_id"],
+            target_node_id=data["target_node_id"],
+            source_endpoint=None,
+            target_endpoint=None,
+            route=SLDRoute.from_dict(data["route"]),
+            properties=dict(data["properties"]),
+            layer_id=data["layer_id"],
+            source_reference=data["source_reference"],
+            target_reference=data["target_reference"],
+            intent=data["intent"],
+            core_binding=data["core_binding"],
+        )
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "SLDConnection":
@@ -768,6 +814,20 @@ class SLDModel:
             "nodes": [node.to_v5_dict() for node in self._nodes.values()],
             "connections": [connection.to_v5_dict() for connection in self._connections.values()],
         }
+
+    @classmethod
+    def from_v5_dict(cls, data: Mapping[str, Any]) -> "SLDModel":
+        """Load typed v5 records into the same canonical node/connection collections."""
+        if not isinstance(data, Mapping) or set(data) != {"nodes", "connections"}:
+            raise ValueError("SLD v5 model requires exactly nodes and connections")
+        if not isinstance(data["nodes"], list) or not isinstance(data["connections"], list):
+            raise TypeError("SLD v5 model nodes and connections must be arrays")
+        model = cls()
+        for node_data in data["nodes"]:
+            model.add_node(SLDNode.from_v5_dict(node_data))
+        for connection_data in data["connections"]:
+            model.add_connection(SLDConnection.from_v5_dict(connection_data))
+        return model
 
     @classmethod
     def from_dict(
