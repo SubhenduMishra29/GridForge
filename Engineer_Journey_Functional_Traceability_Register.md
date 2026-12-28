@@ -4086,3 +4086,24 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Existing declared numeric scale validation from PR #2084 is preserved and applied against the orientation-specific viewport height.
 - Remaining: targeted regression tests, ODA conversion, DWG/DXF round-trip, persistence/recovery, GUI output review and independent AutoCAD/BricsCAD interoperability acceptance.
 - Status: SOURCE INTEGRATED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or numerical checks were run.
+
+## 2026-12-28 — Edit/Study mode journey traceability
+
+| Engineer journey | Edit Mode | Study Mode | Enforcement |
+|---|---|---|---|
+| Navigate project and all disciplines | Allowed | Allowed | Workspace navigation independent of mode |
+| Select equipment and inspect properties | Allowed | Allowed, read-only | Canonical selection/read models; Control/Protection Inspector editing disabled |
+| Modify SLD network/equipment/connections | Allowed | Prohibited | Application command, history, draft commit and presentation guards |
+| Modify Control logic/configuration | Allowed | Prohibited | Application command guard; Control Inspector and embedded toolbar disabled |
+| Modify Protection settings/bindings | Allowed | Prohibited | Application command guard; Protection Inspector mutation controls disabled |
+| Run live Control/Protection operations | Allowed where supported | Prohibited | Application guards for runtime/scheduler/reset/live Protection |
+| Create/re-author/run Study Cases | Prohibited | Allowed | StudyCasesPanelWidget plus Application Study Mode guards |
+| Run Protection snapshot/differential studies | Prohibited | Allowed | Application Study Mode guards |
+| Inspect/export existing results | Read-only where supported | Allowed | Read models and result export remain available |
+| Base Undo/Redo | Allowed | Prohibited | Project toolbar hides; Application guards |
+| Cancel running Study | Safety cancellation | Allowed | Cancellation remains available in either mode |
+| Switch project | Allowed | Allowed with SAVE/CANCEL | DISCARD of dirty base data blocked; edge acceptance open |
+
+**Authority:** Application owns operating mode; UIActionRouter, toolbars and Inspectors are projections. Active discipline is orthogonal. Edit Mode permits base-model authoring only; Study Mode permits study artifact/result mutation only.
+
+**Open acceptance:** exhaustive direct-mutator/shortcut/plugin audit; source revision isolation; project-switch DISCARD behavior; complete GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
