@@ -4191,3 +4191,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The composition root projects the same Application-owned mode into the SLD editor as it already does for Control, Protection and Studies.
 - Application command guards remain the final protection against mutation through alternate routes; this is a presentation/interaction correction, not a replacement authorization layer.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. GUI inspection, keyboard/shortcut bypass review and end-to-end read-only acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### SH-11 SLD-08 — reconnect preview direction (2026-12-28)
+- Engineer journey: replace either end of a direct Simple Wire and receive a preview that follows the selected source-to-target direction, while the opposite endpoint remains fixed.
+- The empty-route preview now distinguishes source replacement from target replacement. Source reconnect begins at the new source and uses the target-X/source-Y elbow; target reconnect begins at the unchanged source and uses the target-X/source-Y elbow. Authored intermediate bends remain in order.
+- The change is preview-only; Core/DraftNetwork endpoint identity, topology, persisted route data and Application commit authority are unchanged.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Verify committed/draft routes, invalid/ambiguous targets and cancel behavior against the 57-image pack. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
