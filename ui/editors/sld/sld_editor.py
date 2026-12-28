@@ -755,7 +755,7 @@ class SLDEditor(QWidget):
     ) -> None:
         preferred = preferred or {}
         preferred_regions = set(preferred) if preferred_regions is None else preferred_regions
-        all_regions = {"tool_shelf", "explorer", "sidebar", "overlay", "tool_settings"}
+        all_regions = {"tool_shelf", "explorer", "sidebar", "overlay", "tool_settings", "elements", "diagnostics"}
         affected = all_regions if affected is None else affected
         body = self._region_splitters["body"]
         if body.width() > 0 and affected.intersection({"tool_shelf", "explorer", "sidebar", "overlay"}):
@@ -824,7 +824,7 @@ class SLDEditor(QWidget):
             or not self._region_widgets["diagnostics"].isHidden()
         )
         bottom.setVisible(bottom_visible)
-        if bottom_visible and bottom.height() > 0 and affected.intersection({"elements", "diagnostics"}):
+        if bottom_visible and affected.intersection({"elements", "diagnostics"}):
             current = bottom.sizes()
             elements_visible = not self._region_widgets["elements"].isHidden()
             diagnostics_visible = not self._region_widgets["diagnostics"].isHidden()
