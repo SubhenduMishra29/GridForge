@@ -667,25 +667,28 @@ class MainWindow(QMainWindow):
         }
         for action_id, action in self._contextual_actions.items():
             visible = action_id in visible_ids
-            if visible and self._workbench_mode == "study":
+            if visible:
                 try:
                     definition = router.definition(action_id)
                     editor_type = definition.metadata.get("editor_type")
-                    is_selection_tool = (
-                        definition.tool_id == "select"
-                        and editor_type in {"sld", "control", "protection"}
-                    )
                     is_study_workflow = (
                         editor_type == "study"
                         or action_id.startswith("study.")
                     )
-                    visible = (
-                        action_id in read_only_canvas_actions
-                        or is_selection_tool
-                        or is_study_workflow
-                    )
+                    if self._workbench_mode == "study":
+                        is_selection_tool = (
+                            definition.tool_id == "select"
+                            and editor_type in {"sld", "control", "protection"}
+                        )
+                        visible = (
+                            action_id in read_only_canvas_actions
+                            or is_selection_tool
+                            or is_study_workflow
+                        )
+                    elif is_study_workflow:
+                        visible = False
                 except (KeyError, RuntimeError, TypeError, ValueError):
-                    visible = False
+                    visible = action_id in read_only_canvas_actions
             action.setVisible(visible)
             if not visible:
                 continue
