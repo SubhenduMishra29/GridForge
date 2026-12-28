@@ -3070,3 +3070,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] GUI acceptance and authorized source regression validation.
 
 **Status:** SOURCE TRANCHE INTEGRATED / PRO-04 REMAINS PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### 2026-12-28 — CAD-03H schema-v4 multi-page orientation and viewport fit (PR #2088)
+- [x] Add per-sheet landscape/portrait orientation and required world-millimetre model extents to DrawingPlan schema v4.
+- [x] Preserve schema-v3 compatibility and reject non-default orientation/extents in schema v3 rather than silently dropping them.
+- [x] Share A0–A4 page, title-block and viewport geometry between plan validation and ODA layout generation.
+- [x] Reject incomplete extents, invalid orientation/units and horizontal/vertical viewport overflow before backend writes.
+- [x] Version v4 export manifests to preserve orientation/extents and drawing-plan digest; retain PR #2084 scale-ratio enforcement.
+- [ ] Integrate the contributor's schema-v4 regression source after the tests-later restriction is lifted; run focused tests, ODA conversion, DWG/DXF round-trip and independent CAD review.
+- **Status:** SOURCE INTEGRATED / ENGINEERING ACCEPTANCE OPEN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence or interoperability checks were run.
