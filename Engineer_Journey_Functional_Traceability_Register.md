@@ -4031,3 +4031,5 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - SLD's `GraphicsView` was intentionally not replaced: it already owns a `NavigationController` and carries additional SLD-only terminal zoom, electrical palette drag, symbol transforms and connection acquisition behavior. The shared viewport contract is being adopted without flattening these semantics.
 - Remaining: keyboard/escape parity, canonical routed view actions, context-menu parity, Study spatial-result surfaces, and full four-discipline GUI acceptance.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Lifecycle refinement: Control workspace disposal now releases both Ladder and FBD navigation controllers; FBD clears its node-position callback first. Protection view disposal disconnects its selection observer and disposes inherited navigation bindings. No additional state owner is introduced.
