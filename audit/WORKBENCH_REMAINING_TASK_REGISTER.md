@@ -2899,3 +2899,145 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Added validation for canonical IDs, expected scalar state, numeric tolerance, unique feedback action IDs, and references to configured action bindings.
 - [x] Added optional serialization/deserialization for feedback bindings so older Control packages without the field remain readable.
 - [ ] Local startup/import and Control readback journey verification remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-28 — SH-11 ETAP-style SLD first-screen arrangement (PARTIAL)
+
+- [x] Map the supplied ETAP Load Flow Analysis screenshot to direct SLD main-window reference ordinal 8; record its menu row, compact horizontal tool rows, left/right tool rails, dominant white canvas and minimal bottom status region.
+- [x] Reconcile existing canonical ownership: MainWindow hosts the root shell; ShellPlugin composes already-created widgets; WorkspaceRealizer realizes Area → Editor → Region; SLDEditor owns SLD region visibility and splitter preferences.
+- [x] Change SLD first-use defaults so Explorer, Inspector and Messages do not permanently consume the initial drawing area. Keep their existing visibility controls; selection may surface Inspector contextually; explicit user visibility choices remain authoritative.
+- [x] Preserve Tool Shelf, canvas, document tabs, status region, Application/Core boundaries and all other discipline workspaces.
+- [ ] Add/confirm a narrow right-side utility/action rail through existing canonical routed actions without creating duplicate action or toolbar authority.
+- [ ] Reconcile native menu/application toolbar/workspace navigation/contextual toolbar order and compact icon density against the reference.
+- [ ] Obtain authorized GUI comparison for rail widths, canvas proportions, labels, status/scroll behavior and responsive sizing.
+- **Disposition:** source correction only on a dedicated contribution branch based exactly on #2022 head `6c4744fd6dca53c063c8ac3bddad474d69ab0821`. SH-11 remains PARTIAL; no pixel-perfect or runtime/GUI acceptance is claimed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 right-side utility rail — 2026-12-28
+- [x] Add a narrow right-edge utility rail in the existing MainWindow, configured by the composition root.
+- [x] Route zoom/fit and view toggles through the existing canonical UIActionRouter; scope visibility by active workspace and project the router's enabled/checked state.
+- [x] Keep MainWindow as a mechanical Qt host; no second action router, shell or workspace state owner.
+- [ ] Reconcile exact menu/top-toolbar ordering and icon density against the ETAP reference.
+- [ ] Obtain authorized GUI comparison for actual rail width, glyph rendering, canvas proportions and responsive behavior.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 top toolbar row arrangement — 2026-12-28
+- [x] Keep application/tool and workspace-navigation chrome on top row one.
+- [x] Add a native toolbar break so discipline contextual actions occupy top row two.
+- [x] Apply compact toolbar metrics and concise labels without changing canonical action IDs or routing.
+- [ ] Provide/align canonical icon artwork for toolbar actions where the current presentation catalog supports it.
+- [ ] Verify rendered order, overflow, icon/text density and canvas proportions through authorized GUI comparison.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 real engineering icon artwork — 2026-12-28
+- [x] Reuse the existing ToolIconAdapter and canonical SymbolRegistry/PaletteSymbolAdapter for toolbar artwork.
+- [x] Add existing SLD tool actions to the icon-first contextual toolbar; do not create duplicate tools or handlers.
+- [x] Resolve explicit action icon IDs only; unknown IDs do not borrow unrelated equipment artwork.
+- [x] Keep toolbar actions routed through UIActionRouter and retain accessible labels/tooltips.
+- [ ] Verify actual icon coverage, clarity, sizing, ordering and density in the running GUI.
+- [ ] Reconcile missing icons only against canonical SymbolDefinitions / ToolDefinition metadata, not ad hoc glyph artwork.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 engineering toolbar category grouping — 2026-12-28
+- [x] Derive SLD quick-action order from the canonical ordered `sld_tool_definitions`, not global action-map iteration.
+- [x] Insert native separators at actual electrical category boundaries.
+- [x] Preserve canonical tool IDs, icon adapter resolution, UIActionRouter dispatch and accessibility metadata.
+- [ ] Confirm category grouping, icon coverage, spacing, overflow and proportions in authorized GUI comparison.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 canonical toolbar icon coverage — 2026-12-28
+- [x] Cross-check built-in symbol IDs against SLD placement tool IDs and the ToolDefinition default icon-ID policy.
+- [x] Confirm exact matching identities for bus, line, cable, transformer, switch, breaker, disconnector, fuse, load, generator, synchronous_machine, motor, shunt, capacitor, reactor, solar, battery, grid, current_transformer, potential_transformer, cvt and relay.
+- [x] Preserve exact-ID resolution; do not add fuzzy lookup or substitute unrelated electrical symbols.
+- [ ] Review icon legibility/optical balance at actual toolbar size in GUI.
+- [ ] Validate standards claims and any geometry corrections against approved licensed/authoritative symbol sources; catalogue entries marked in_review/unreviewed are not standards-certified artwork.
+- Verification: source inspection/fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+[2026-12-28] SH-11 / duplicate pane-control reconciliation — consolidated Explorer, Inspector, Messages and Tool Shelf visibility controls into the canonical MainWindow right utility rail. Removed the duplicate SLD editor-header panel toggle set and removed pane/maximize toggles from the contextual toolbar's shared action list; contextual toolbar retains project undo/redo while the utility rail remains the single presentation surface for pane visibility/maximize. SLD region widgets, WorkspaceSurfaceHost visibility state, user preferences and UIActionRouter command dispatch remain authoritative and unchanged. No second dock manager or pane state was introduced. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual verification remains pending.
+
+[2026-12-28] SH-11 / duplicate diagnostics pane reconciliation — removed the second Library MessagesPanelWidget and its mirrored ApplicationEventMessagesProjection and ValidationProjection. Engineering feedback, routed Control/Protection diagnostics, action failures, targeted diagnostics and validation now have one Messages presentation/projection rather than being broadcast into duplicate SLD and Library message panes. Library workspace diagnostics region remains structural but is hidden by default and points users to the shared MainWindow Messages pane; no duplicate content widget is mounted. Removed obsolete Library diagnostics binding from ControlSurfaceHost. The single SLD Messages panel remains the authoritative diagnostics view. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+[2026-12-28] SH-11 / legacy dock-wrapper reconciliation — confirmed Control Explorer is mounted once inside ControlEditor; Protection Explorer/Inspector are mounted once inside ProtectionEditor; Study Cases navigation is the Study Explorer while specialized results and authoring/commands are intentionally split into Study workspace results and Inspector functions. These are discipline/function-specific regions, not duplicate dock copies. All six built-in PanelsPlugin widgets (project, equipment, properties, element_list, messages, study_cases) are detached from legacy QDockWidget wrappers before Region hosting. Added a composition-time invariant that fails closed if any legacy panel dock remains after detachment, preventing hidden/restored duplicate dock surfaces. No engineering widget or capability removed. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / compact engineering chrome — reduced workspace-navigation and contextual-toolbar heights/icon sizes; constrained the project status label and shortened visible status to project name plus save state while retaining full project identity/revision in tooltip and accessibility metadata. Added a first-row Project Commands strip using existing UIActionRouter routes for Save, project Undo and project Redo; removed project-level history actions from the discipline contextual toolbar. Project command enabled state refreshes from the canonical router. SLD, Control, Protection and Studies remain the primary engineering destinations; secondary Project/Libraries/Reports navigation remains available. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / complete SLD pane visibility coverage — added canonical routed `view.toggle_tool_shelf` action and wired it through the action catalog, MainWindow utility rail, active-workspace enabled/checked projections and the existing `ControlSurfaceHost` region visibility API. Tool Shelf can now be independently hidden/restored instead of remaining a permanent left-side width tax; maximize/restore continues to preserve the pane visibility snapshot. Existing Explorer, Inspector, Messages and Tool Settings routes remain unchanged. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / reference-aligned SLD pane composition — reviewed the 57-image reference archive and GridForge UI architecture/power-system diagram drawings. Recomposed the SLD body as a compact stacked left workstation column (Project Explorer above Tool Shelf), dominant central drawing canvas and independently collapsible right Inspector. Added a dedicated bottom splitter with independently hideable Elements and Messages panes; moved the existing Element List widget out of Explorer tabs into the bottom Elements pane. Added canonical UIActionRouter actions `view.toggle_tool_shelf` and `view.toggle_elements`, with active-workspace enabled/checked state and utility-rail presentation. Explorer and Inspector are visible by default, bottom Elements/Messages are hidden until requested, and editor maximize collapses all surrounding panes while preserving each pane's restore visibility and splitter proportions. Workspace preference persistence now recognizes SLD `left` and `bottom` splitters and migrates legacy four-column `body` sizes to the new three-column body. Utility rail uses short readable labels rather than platform-dependent glyphs. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual acceptance remains pending an actual application screenshot.
+
+
+### SH-11 application mode navigation — source implementation (2026-12-28)
+- [x] Consolidate Edit Mode and Study Mode destinations under one native Modes menu.
+- [x] Route Edit Mode to the SLD drawing workspace; expose SLD, Control, Protection and Studies under Study Mode.
+- [x] Remove the four discipline selectors from the persistent navigation toolbar; retain Project, Libraries and Reports focused destinations.
+- [x] Keep workspace activation and active selection synchronized through the existing composition callback and MainWindow projection.
+- [ ] Confirm menu layout, keyboard navigation and active-state behavior in the running GUI when authorized.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks were run.
+
+
+## 2026-12-28 — Phase 1: common engineering canvas interaction foundation
+
+**Objective:** Make SLD, Control, Protection and Studies canvases coherent to operate while retaining discipline-specific engineering semantics.
+
+- [x] Add a domain-neutral `EngineeringCanvasView` presentation adapter over the existing `NavigationController`; it owns only viewport navigation mechanics.
+- [x] Adopt the shared viewport in Control Ladder.
+- [x] Adopt the shared viewport in Control FBD.
+- [x] Adopt the shared viewport in Protection.
+- [x] Route Protection fit actions and FBD fit-to-content through the common fit contract.
+- [x] Preserve domain-specific selection, tool activation, node/component movement, typed connections, Protection relay/function interaction and Application command boundaries.
+- [x] Keep SLD's specialized `GraphicsView` intact; it already uses `NavigationController` and has SLD-only terminal acquisition, symbol transforms, palette drag and electrical connection behavior. Do not force those into the generic view.
+- [ ] Align common keyboard navigation/escape semantics and standard context-menu entry points across the four disciplines.
+- [ ] Align canvas status/zoom feedback and toolbar/utility-rail exposure through the canonical action router.
+- [ ] Reconcile Study result canvases (plots, tables and hybrid SLD result views) with the common navigation affordance only where the surface is genuinely spatial; do not wrap ordinary charts/tables in a diagram viewport.
+- [ ] Confirm the canonical shared viewport contract and adoption plan for future diagram canvases.
+- [ ] Complete source-only lifecycle/ownership review for every adopted view and update the acceptance matrix.
+- [ ] Obtain authorized GUI acceptance with representative SLD, ladder/FBD, Protection logic and Study result screens.
+
+**Architecture boundary:** `EngineeringCanvasView` delegates zoom/pan/fit/reset to the existing `NavigationController`. It does not own selection, tools, scene projection, domain state, commands, persistence or engineering calculations. SLD's specialized `GraphicsView` remains authoritative for its own electrical interactions and continues to use the same navigation service.
+
+**Status:** PARTIAL — first viewport-navigation adoption committed on the SH-11 continuation branch. Source fetch-back/static review only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Do not claim visual or interactive acceptance.
+
+- [x] Add explicit disposal for adopted Control FBD and Protection viewports; Control workspace teardown disposes both Ladder and FBD navigation controllers, and Protection releases its selection observer plus viewport navigation bindings.
+
+### Phase 1B — contextual selection consistency
+- [x] Protection canvas deselection clears the canonical Protection selection domain so the Inspector cannot retain stale relay/function context.
+- [ ] Review Control canvas deselection and multi-selection semantics against its canonical SelectionManager bridge.
+- [ ] Verify SLD Inspector and Properties projection consistently clear on deselection and project transitions.
+- [ ] Connect Study case/result selection to a single explicit context model without treating result tables as diagram objects.
+- [ ] Define consistent empty-selection Inspector state and contextual action availability across all four disciplines.
+- [ ] GUI acceptance across all four workspaces remains pending.
+
+Status: PARTIAL — Protection stale-selection correction committed. Source-only verification; no runtime or GUI acceptance.
+
+- [x] Control Ladder Escape cancels active placement, wire and rung-reorder previews through the existing `LadderInteraction.cancel()` owner; canonical selection is retained.
+- [x] Protection Escape cancels the active Protection tool/measurement-connection session and clears the transient preview line; canonical object selection is retained.
+- [ ] Verify SLD Escape routing against every active tool/terminal-acquisition state and confirm focus-safe behavior.
+- [ ] Define and implement Escape semantics for FBD only if an actual transient interaction lifecycle requires cancellation; do not add a no-op key handler.
+- [ ] Define Study workspace keyboard cancellation for dialogs/forms versus diagram interactions; do not cancel study execution when Escape is pressed in an unrelated control.
+
+Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Studies keyboard-focus acceptance remains open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+### Phase 1C — SLD/FBD/Studies keyboard cancellation audit
+- [x] SLD Escape cancels viewport-owned Tool Shelf palette-drag previews and restores the previously active tool via the existing _finish_palette_drag() owner.
+- [x] Existing SLD InteractionManager Escape routing remains authoritative for wire/terminal acquisition and active tool interactions; no second general cancellation authority added.
+- [x] FBD canvas audited: node movement is committed through its existing position-committed callback; no live connector/placement preview lifecycle was found, so no no-op Escape handler added.
+- [x] Study Editor and StudyToolRuntime audited: tool actions dispatch discrete Application workflows; Escape is not mapped to cancel_study() because that would risk cancelling execution from unrelated focus contexts.
+- [ ] Confirm SLD palette-drag Escape and keyboard focus behaviour in authorized GUI acceptance.
+- [ ] Define FBD transient interaction semantics only if a future preview/drag/connection session is introduced.
+- **Status:** SOURCE IMPLEMENTED / ACCEPTANCE PENDING. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### Phase 1D — shared engineering canvas context menu
+- [x] Added a single context-menu implementation to EngineeringCanvasView: Zoom In, Zoom Out, Fit to Content and Reset View.
+- [x] Menu callbacks delegate to the existing viewport methods and NavigationController; no duplicate navigation controller, state, or command handler.
+- [x] Control Ladder, Control FBD and Protection inherit the same menu through their shared viewport base.
+- [x] SLD retains its existing selection-aware SLDCanvasContextMenu; no duplicate SLD menu added.
+- [ ] GUI acceptance: verify menu opens on right-click, action labels/ordering, and fit/reset behavior on all supported canvas types.
+- **Status:** SOURCE IMPLEMENTED / ACCEPTANCE PENDING. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### 2026-12-28 — Generic canvas context-menu removal
+- [x] Removed the generic shared navigation context menu from `EngineeringCanvasView`; it repeated Zoom In/Out, Fit and Reset outside their primary command surfaces.
+- [x] Retained the shared viewport navigation methods and NavigationController contract.
+- [x] Preserved SLD's separate selection-aware context menu and domain-specific context actions.
+- [ ] Complete the remaining zoom/fit/reset access-point inventory before any further control removal.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.

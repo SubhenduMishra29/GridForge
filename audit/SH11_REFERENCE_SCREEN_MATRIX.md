@@ -658,3 +658,76 @@ Two drawing-system corrections were applied. First, the minor grid is now render
 - Deterministic candidate ordering is based on registered-item order and anchor rank.
 - Open: viewport-independent tolerance, visible alignment-guide feedback, collision/spacing assistance, 57-reference comparison and GUI acceptance.
 - Verification: source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## ETAP-style SLD main-window arrangement — reference ordinal 8 (2026-12-28)
+
+The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window arrangement reference for the SLD-first desktop shell. Its visible hierarchy is: native title bar; compact menu row; two compact horizontal command/tool rows; narrow left engineering tool rail; dominant white SLD canvas; narrow right utility rail; and a minimal bottom status/scroll region. It does not show permanent Project Explorer, Inspector or Messages panes consuming the drawing width.
+
+### GridForge source comparison and bounded correction
+- Canonical shell ownership remains `MainWindow` + `ShellPlugin` + `WorkspaceRealizer` + `EngineeringEditorHost`; no second QMainWindow, dock policy, workspace manager or UI state authority is introduced.
+- The SLD editor already has the menu/toolbar host, contextual toolbar, compact Tool Shelf, white canvas, and explicit Explorer/Inspector/Messages visibility controls. The existing Project/Equipment Explorer, Properties Inspector and Messages surfaces remain available and are not deleted.
+- The prior first-use SLD definition exposed Explorer, Inspector and Messages simultaneously, and `SLDEditor` re-opened all three during initialization. This reduced the central drawing area compared with reference ordinal 8.
+- Source correction on the dedicated continuation branch changes the SLD first-use defaults to hide Explorer, Inspector and Messages; the existing panel controls still reveal them. Selecting an engineering object may surface the Inspector contextually, and an explicit user visibility choice remains authoritative. Tool Settings and Overlay remain contextual. Other discipline workspaces are unchanged.
+
+### Remaining visual parity work
+- Implement/confirm a narrow right-side utility/action rail using existing canonical routed actions; do not duplicate ActionRouter or toolbar-plugin ownership.
+- Reconcile exact top-row ordering and icon density across native menus, application toolbar, workspace navigation and contextual actions.
+- Compare the reference's left/right rail widths, canvas margins, white drawing surface, document tabs, status/scroll behavior and responsive proportions against the actual GridForge GUI when authorized.
+- Do not claim pixel-perfect equivalence from source inspection. SH-11 remains PARTIAL pending the remaining shell work and authorized GUI acceptance.
+
+
+### SH-11 right-side utility rail — source implementation (2026-12-28)
+- Added `MainWindow.configure_utility_rail()` and a narrow, fixed-width right-edge toolbar using the existing canonical `UIActionRouter`.
+- SLD rail exposes zoom in/out, fit and shared view controls; Control, Protection and Studies expose the shared view controls only. Visibility is scoped to the active workspace and enabled/checked state is re-projected from the existing router.
+- The composition root configures the rail; no duplicate command handlers, workspace manager, shell, or action authority is introduced.
+- Source-level only. Toolbar glyph appearance, exact spacing/proportions and interactive GUI parity remain unverified. SH-11 remains PARTIAL.
+
+
+### SH-11 two-row top command arrangement — source implementation (2026-12-28)
+- The application/tool and workspace-navigation chrome remain on the first top row.
+- Added a native toolbar break before the contextual toolbar so discipline-specific commands occupy the second top row.
+- Navigation and contextual toolbars use compact 16px icon metrics and 34–38px height bounds; contextual action labels are concise, while full descriptions and shortcuts remain available through tooltips/status tips.
+- All actions still dispatch through the canonical UIActionRouter. No duplicate action or toolbar authority is introduced.
+- Icon artwork, actual text overflow, rendered density and proportions remain unverified pending authorized GUI comparison.
+
+
+### SH-11 real engineering toolbar artwork — 2026-12-28
+- Connected the MainWindow contextual toolbar and right utility rail to the composition root's existing ToolIconAdapter provider.
+- Existing SLD tool actions are projected into the second toolbar row (excluding duplicate Select/Move/Wire); no new ToolDefinition or runtime tool is created.
+- Equipment icons resolve through ToolDefinition.icon_id -> ToolIconAdapter -> SymbolRegistry -> PaletteSymbolAdapter -> QIcon; generic interaction glyphs remain only for explicitly generic tools. Non-tool action icon IDs use exact registry/generic resolution and unknown IDs remain iconless rather than guessing.
+- Icon-bearing buttons use compact icon-first/icon-only presentation with accessible names/descriptions and existing router tooltips. Text remains for actions without artwork.
+- No duplicate symbol catalogue, icon registry, ToolManager or command handler is introduced. Source-level only; rendered completeness/legibility and GUI parity remain unverified.
+
+
+### SH-11 electrical tool grouping — 2026-12-28
+- Equipment quick actions now follow the canonical `_TOOL_CATEGORY_ORDER` already applied by `contextual_tool_definitions()`; the composition root projects that ordered SLD definition sequence to existing `tool.sld.<tool_id>` action IDs.
+- Native toolbar separators distinguish category groups. Categories present in the runtime tool set appear in this order: Drawing, Conductors, Switchgear, Transformers, Generation, Loads & Drives, Reactive Power, Energy Storage, Sources, Measurements, Protection, Placement.
+- Each icon action retains its canonical title/accessibility description and router tooltip; category is exposed as presentation metadata and tooltip context.
+- No duplicate taxonomy, tool catalogue or runtime authority is added. Source-only; visual density/overflow still requires GUI acceptance.
+
+
+### SH-11 canonical icon coverage audit — 2026-12-28
+- Audited the canonical built-in SLD symbol catalogue against concrete placement-tool identities and contextual_tool_definitions() icon policy.
+- Exact tool-ID / symbol-ID identity is available for the catalogue-backed SLD equipment set: bus, line, cable, transformer, switch, breaker, disconnector, fuse, load, generator, synchronous_machine, motor, shunt, capacitor, reactor, solar, battery, grid, current_transformer, potential_transformer, cvt and relay.
+- The catalogue registers renderer-neutral symbol definitions for these identities. ToolIconAdapter resolves only the declared icon ID; no fuzzy name matching or cross-equipment fallback is allowed.
+- Standards boundary: availability in the built-in catalogue does not mean standards approval. IEC candidate records are in-review and geometry/terminal anchors unreviewed. Toolbar artwork is reusable engineering artwork, not a claim of verified IEC 60617 conformity.
+- Battery tool implementation has no explicit SYMBOL_ID class constant, but the generic ToolDefinition policy declares the tool ID as icon ID; the matching battery catalogue entry exists. Keep this distinction documented rather than adding a second symbol mapping.
+- Remaining gap is rendered GUI review for line weight, small-size legibility, optical balance, and standards-source validation. Do not create replacement drawings until a concrete visual defect and source reference are established.
+
+[2026-12-28] SH-11 / duplicate pane-control reconciliation — consolidated Explorer, Inspector, Messages and Tool Shelf visibility controls into the canonical MainWindow right utility rail. Removed the duplicate SLD editor-header panel toggle set and removed pane/maximize toggles from the contextual toolbar's shared action list; contextual toolbar retains project undo/redo while the utility rail remains the single presentation surface for pane visibility/maximize. SLD region widgets, WorkspaceSurfaceHost visibility state, user preferences and UIActionRouter command dispatch remain authoritative and unchanged. No second dock manager or pane state was introduced. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual verification remains pending.
+
+[2026-12-28] SH-11 / duplicate diagnostics pane reconciliation — removed the second Library MessagesPanelWidget and its mirrored ApplicationEventMessagesProjection and ValidationProjection. Engineering feedback, routed Control/Protection diagnostics, action failures, targeted diagnostics and validation now have one Messages presentation/projection rather than being broadcast into duplicate SLD and Library message panes. Library workspace diagnostics region remains structural but is hidden by default and points users to the shared MainWindow Messages pane; no duplicate content widget is mounted. Removed obsolete Library diagnostics binding from ControlSurfaceHost. The single SLD Messages panel remains the authoritative diagnostics view. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+[2026-12-28] SH-11 / legacy dock-wrapper reconciliation — confirmed Control Explorer is mounted once inside ControlEditor; Protection Explorer/Inspector are mounted once inside ProtectionEditor; Study Cases navigation is the Study Explorer while specialized results and authoring/commands are intentionally split into Study workspace results and Inspector functions. These are discipline/function-specific regions, not duplicate dock copies. All six built-in PanelsPlugin widgets (project, equipment, properties, element_list, messages, study_cases) are detached from legacy QDockWidget wrappers before Region hosting. Added a composition-time invariant that fails closed if any legacy panel dock remains after detachment, preventing hidden/restored duplicate dock surfaces. No engineering widget or capability removed. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / compact engineering chrome — reduced workspace-navigation and contextual-toolbar heights/icon sizes; constrained the project status label and shortened visible status to project name plus save state while retaining full project identity/revision in tooltip and accessibility metadata. Added a first-row Project Commands strip using existing UIActionRouter routes for Save, project Undo and project Redo; removed project-level history actions from the discipline contextual toolbar. Project command enabled state refreshes from the canonical router. SLD, Control, Protection and Studies remain the primary engineering destinations; secondary Project/Libraries/Reports navigation remains available. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / complete SLD pane visibility coverage — added canonical routed `view.toggle_tool_shelf` action and wired it through the action catalog, MainWindow utility rail, active-workspace enabled/checked projections and the existing `ControlSurfaceHost` region visibility API. Tool Shelf can now be independently hidden/restored instead of remaining a permanent left-side width tax; maximize/restore continues to preserve the pane visibility snapshot. Existing Explorer, Inspector, Messages and Tool Settings routes remain unchanged. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / reference-aligned SLD pane composition — reviewed the 57-image reference archive and GridForge UI architecture/power-system diagram drawings. Recomposed the SLD body as a compact stacked left workstation column (Project Explorer above Tool Shelf), dominant central drawing canvas and independently collapsible right Inspector. Added a dedicated bottom splitter with independently hideable Elements and Messages panes; moved the existing Element List widget out of Explorer tabs into the bottom Elements pane. Added canonical UIActionRouter actions `view.toggle_tool_shelf` and `view.toggle_elements`, with active-workspace enabled/checked state and utility-rail presentation. Explorer and Inspector are visible by default, bottom Elements/Messages are hidden until requested, and editor maximize collapses all surrounding panes while preserving each pane's restore visibility and splitter proportions. Workspace preference persistence now recognizes SLD `left` and `bottom` splitters and migrates legacy four-column `body` sizes to the new three-column body. Utility rail uses short readable labels rather than platform-dependent glyphs. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual acceptance remains pending an actual application screenshot.
+
+
+### SH-11 Modes menu consolidation — 2026-12-28
+- Added a single native **Modes** menu containing **Edit Mode** and a **Study Mode** submenu with SLD, Control, Protection and Studies.
+- Edit Mode invokes the existing SLD workspace activation route; Study Mode submenu entries reuse the same existing workspace-navigation callback.
+- Removed SLD, Control, Protection and Studies from the persistent top navigation toolbar to avoid duplicate selectors. Project, Libraries and Reports remain separate focused destinations.
+- Study Mode check state follows the active canonical workspace. No new workspace/action authority was added.
+- Source-level implementation only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual menu spacing and interaction acceptance remain pending.

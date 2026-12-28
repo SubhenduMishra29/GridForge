@@ -16,7 +16,7 @@ from uuid import uuid4
 from ui.styling.presentation_style import resolve_style_tokens
 
 from ui.core.qt import (
-    QDoubleValidator, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
+    QDoubleValidator, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QListWidget, QPushButton, QTabWidget, QTimer, QVBoxLayout,
     QWidget, Qt,
 )
@@ -31,7 +31,7 @@ from core.application.commands.control_commands import (
     SetLadderRungEnabled,
 )
 from ui.canvas.control_canvas import ControlCanvas
-from ui.canvas.navigation_controller import NavigationController
+from ui.canvas.engineering_canvas_view import EngineeringCanvasView
 from .control_tool_palette import ControlToolDescriptor, ControlToolRegistry
 from .control_inspector import ControlInspector
 from .control_status_bar import ControlStatusBar
@@ -43,47 +43,36 @@ from .control_explorer import ControlExplorer
 from .fbd import FBDWorkspaceView
 
 
-class _LadderView(QGraphicsView):
+class _LadderView(EngineeringCanvasView):
+    """Control ladder interaction on the shared engineering viewport."""
+
     def __init__(self, *, interaction: LadderInteraction, scene: ControlCanvas, parent: QWidget | None = None) -> None:
         super().__init__(scene, parent)
         self.setObjectName("ControlLadderView")
         self._interaction = interaction
-        self._navigation = NavigationController(self)
-        self.setMouseTracking(True)
-        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
-        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
-        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+    def keyPressEvent(self, event) -> None:
+        """Cancel an active Ladder tool/preview with the common Escape gesture."""
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and (
+                self._interaction.active_tool is not None
+                or self._interaction.rung_reorder_active
+            )
+        ):
+            self._interaction.cancel()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
         scene = self.scene()
         if scene is not None and scene.items():
-            self._navigation.fit_content()
-
-    def wheelEvent(self, event) -> None:
-        if self._navigation.handle_wheel(event):
-            return
-        super().wheelEvent(event)
-
-    def zoom_in(self) -> None:
-        self._navigation.zoom_in()
-
-    def zoom_out(self) -> None:
-        self._navigation.zoom_out()
-
-    def fit_content(self) -> None:
-        self._navigation.fit_content()
-
-    def dispose(self) -> None:
-        self._navigation.dispose()
+            self.fit_content()
 
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MiddleButton:
-            self._navigation.start_pan(event.position())
-            event.accept()
-            return
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             point = self.mapToScene(event.position().toPoint())
             if self._interaction.active_tool is not None:
                 self._interaction.place(point.x(), point.y())
@@ -92,15 +81,15 @@ class _LadderView(QGraphicsView):
                 self._interaction.begin_rung_reorder(point.x(), point.y())
             event.accept()
             return
+        # Middle-button pan and all other viewport navigation are shared.
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        if self._navigation.is_panning:
-            self._navigation.update_pan(event.position())
-            event.accept()
+        if self.is_panning:
+            super().mouseMoveEvent(event)
             return
         point = self.mapToScene(event.position().toPoint())
-        if self._interaction.rung_reorder_active and event.buttons() & Qt.LeftButton:
+        if self._interaction.rung_reorder_active and event.buttons() & Qt.MouseButton.LeftButton:
             self._interaction.preview_rung_reorder(point.y())
             event.accept()
             return
@@ -108,11 +97,7 @@ class _LadderView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
-        if event.button() == Qt.MiddleButton and self._navigation.is_panning:
-            self._navigation.end_pan()
-            event.accept()
-            return
-        if event.button() == Qt.LeftButton and self._interaction.rung_reorder_active:
+        if event.button() == Qt.MouseButton.LeftButton and self._interaction.rung_reorder_active:
             self._interaction.commit_rung_reorder()
             event.accept()
             return
@@ -1774,6 +1759,10 @@ class ControlWorkspace(QWidget):
                 # release Future ownership, but do not present stale UI feedback.
                 pass
 
+    def cancel_transient_interactions(self) -> None:
+        """Cancel uncommitted Ladder placement/connection previews on mode change."""
+        self._interaction.cancel()
+
     def dispose(self) -> None:
         """Release Control workspace resources and retain failed steps for retry."""
         if self._disposed and self._dispose_pending_steps == []:
@@ -1794,6 +1783,7 @@ class ControlWorkspace(QWidget):
                 ),
                 ("Control interaction state", self._interaction.clear_project_state),
                 ("Control view", self._view.dispose),
+                ("Control FBD view", self._fbd_editor.dispose),
                 ("Control projection coordinator", self._coordinator.dispose),
             ]
 

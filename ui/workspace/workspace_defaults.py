@@ -50,13 +50,16 @@ SLD_EDITOR_REGIONS = (
     RegionDefinition(HEADER_REGION, HEADER_REGION, minimum_size=34, preferred_size=38),
     RegionDefinition(TOOL_SHELF_REGION, TOOL_SHELF_REGION, minimum_size=112, preferred_size=132),
     RegionDefinition(TOOL_SETTINGS_REGION, TOOL_SETTINGS_REGION, visible=False, minimum_size=0, preferred_size=42),
-    # The default SLD layout exposes the populated engineering panels while
-    # retaining a dominant canvas. Overlay and Tool Settings stay contextual.
+    # Match the reference engineering workstation: Project Explorer and the
+    # Tool Shelf share a compact left column, Properties/Inspector sits on the
+    # right, and Elements/Messages remain independently available below the
+    # drawing. Every surrounding pane can be collapsed to reclaim canvas area.
     RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=200),
     RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=120),
     RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=True, minimum_size=180, preferred_size=220),
     RegionDefinition(OVERLAY_REGION, OVERLAY_REGION, visible=False, minimum_size=0, preferred_size=0),
-    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=True, minimum_size=110, preferred_size=160),
+    RegionDefinition("elements", "elements", visible=False, minimum_size=100, preferred_size=140),
+    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=100, preferred_size=160),
     RegionDefinition(STATUS_REGION, STATUS_REGION, minimum_size=24, preferred_size=26),
 )
 
@@ -73,7 +76,9 @@ LIBRARY_EDITOR_DEFINITION = EditorDefinition(
         RegionDefinition(HEADER_REGION, HEADER_REGION, minimum_size=34, preferred_size=38),
         RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=220),
         RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=180),
-        RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=True, minimum_size=90, preferred_size=120),
+        # Diagnostics are presented by the single shared MainWindow Messages pane.
+        # Keep the structural region hidden to avoid a second empty/duplicate pane.
+        RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=0, preferred_size=0),
         RegionDefinition(STATUS_REGION, STATUS_REGION, minimum_size=24, preferred_size=28),
     ),
 )

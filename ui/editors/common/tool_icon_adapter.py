@@ -74,6 +74,27 @@ class ToolIconAdapter:
         )
         return self._fallback_icon(definition.tool_id)
 
+    def icon_for_icon_id(self, icon_id: str) -> QIcon | None:
+        """Resolve an explicit action icon ID through the canonical icon policy.
+
+        Generic interaction glyphs are considered first; otherwise the exact
+        SymbolRegistry identity is used. Unknown IDs return None rather than
+        displaying unrelated equipment artwork.
+        """
+        if not isinstance(icon_id, str) or not icon_id.strip():
+            raise ValueError("icon_id must be a non-empty string.")
+        normalized = icon_id.strip()
+        generic = self._generic_icon(normalized)
+        if generic is not None:
+            return generic
+        return self._symbol_icon(normalized)
+
+    def icon_for_symbol(self, symbol_id: str) -> QIcon | None:
+        """Render one exact canonical engineering symbol as a QIcon."""
+        if not isinstance(symbol_id, str) or not symbol_id.strip():
+            raise ValueError("symbol_id must be a non-empty string.")
+        return self._symbol_icon(symbol_id.strip())
+
     def _symbol_icon(self, symbol_id: str) -> QIcon | None:
         try:
             if not self._symbol_registry.contains(symbol_id):

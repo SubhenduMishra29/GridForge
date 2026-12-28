@@ -41,7 +41,7 @@ class LibraryEditor(QWidget):
         canvas.set_widget(surface)
         diagnostics = EditorRegionFrame("Library Diagnostics", parent=self)
         diagnostics.set_widget(QLabel(
-            "Application event and validation projections are shared with the other workspaces.",
+            "Application events and validation are available in the shared MainWindow Messages pane.",
             diagnostics,
         ))
         status = EditorRegionFrame("Library Status", parent=self)

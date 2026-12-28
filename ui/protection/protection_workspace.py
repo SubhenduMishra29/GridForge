@@ -28,10 +28,11 @@ from core.application.events import (
     StudyStarted, StudyCompleted, StudyFailed, StudyCancelled,
 )
 from ui.canvas.canvas_framework import CanvasStateMachine
+from ui.canvas.engineering_canvas_view import EngineeringCanvasView
 from ui.canvas.engineering_canvas_contract import CanvasFeedback, CanvasInteractionAdapter
 from ui.core.qt import (
     QAction, QGraphicsLineItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem,
-    QGraphicsView, QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
+    QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
     QVBoxLayout, QWidget, QComboBox, QLineEdit, QPushButton, QFormLayout, QCheckBox, QDoubleValidator,
     QDialog, QDialogButtonBox, QIntValidator, QScrollArea, Qt, Signal,
 )
@@ -85,7 +86,7 @@ class ProtectionGraphicsNode(QGraphicsRectItem):
         self.setToolTip(f"{self.title}\nID: {self.object_id}")
 
 
-class ProtectionGraphicsSurface(QGraphicsView):
+class ProtectionGraphicsSurface(EngineeringCanvasView):
     """Projection-only Protection canvas; no Core mutation or persistence authority."""
 
     def __init__(self, *, application: Any, selection_manager: SelectionManager,
@@ -123,6 +124,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
             except (RuntimeError, TypeError):
                 pass
             self._selection_bound = False
+        super().dispose()
 
     @property
     def presentation(self) -> ProtectionPresentationDocument:
@@ -299,7 +301,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
                 row_y += row_height
 
         if self._scene.items():
-            self.fitInView(self._scene.itemsBoundingRect().adjusted(-30, -30, 30, 30))
+            self.fit_content()
 
     def _add_node(self, object_id: str, title: str, x: float, y: float, width: float = 150.0,
                   **metadata: Any) -> ProtectionGraphicsNode:
@@ -332,7 +334,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
     def fit_to_content(self) -> None:
         items = self._scene.itemsBoundingRect()
         if not items.isNull():
-            self.fitInView(items.adjusted(-30, -30, 30, 30))
+            self.fit_content()
 
     def show_diagnostics(self) -> None:
         """Project Protection dependency integrity and durable cycle evidence."""
@@ -460,6 +462,24 @@ class ProtectionGraphicsSurface(QGraphicsView):
                 f"Protection diagnostics unavailable: {type(exc).__name__}: {exc}",
             )
 
+    def keyPressEvent(self, event: Any) -> None:
+        """Cancel Protection connection/inspection previews without changing selection."""
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and (
+                self._interaction.active_tool != "select"
+                or self._preview_line is not None
+                or self._interaction.session.connection_source_id is not None
+            )
+        ):
+            self._interaction.cancel()
+            if self._preview_line is not None:
+                self._scene.removeItem(self._preview_line)
+                self._preview_line = None
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def mousePressEvent(self, event: Any) -> None:
         item = self.itemAt(event.position().toPoint())
         if isinstance(item, QGraphicsTextItem):
@@ -469,7 +489,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
             if not self._interaction.session.connection_source_id:
                 self._clear_preview()
             if result == "fit":
-                self.fitInView(self._scene.itemsBoundingRect().adjusted(-30, -30, 30, 30))
+                self.fit_content()
             elif result == "diagnostics":
                 self._adapter.feedback(CanvasFeedback.NONE, "Protection diagnostics are read-side only.")
             event.accept()
@@ -479,9 +499,23 @@ class ProtectionGraphicsSurface(QGraphicsView):
         super().mousePressEvent(event)
 
     def _on_scene_selection(self) -> None:
-        selected = [item for item in self._scene.selectedItems() if isinstance(item, ProtectionGraphicsNode)]
-        if selected and self._interaction.active_tool == "select":
-            self._selection_manager.select_single(selected[0].object_id, domain=self._selection_manager.PROTECTION)
+        """Keep canvas and canonical Protection selection in both directions."""
+        if self._interaction.active_tool != "select":
+            return
+        selected = [
+            item
+            for item in self._scene.selectedItems()
+            if isinstance(item, ProtectionGraphicsNode)
+        ]
+        if not selected:
+            # Deselecting the last canvas node must also clear the Inspector's
+            # canonical selection; otherwise stale relay settings remain active.
+            self._selection_manager.clear(domain=self._selection_manager.PROTECTION)
+            return
+        self._selection_manager.select_single(
+            selected[0].object_id,
+            domain=self._selection_manager.PROTECTION,
+        )
 
     def _on_canonical_selection(self, _selection_state: object) -> None:
         selected = {
@@ -2685,6 +2719,16 @@ class ProtectionWorkspace(QWidget):
             self._subscriptions.remove((event_type, handler))
         except ValueError:
             pass
+
+    def cancel_transient_interactions(self) -> None:
+        """Cancel uncommitted Protection tool and measurement-connection previews."""
+        self._interaction.cancel()
+        preview_line = getattr(self._canvas, "_preview_line", None)
+        if preview_line is not None:
+            scene = getattr(self._canvas, "_scene", None)
+            if scene is not None:
+                scene.removeItem(preview_line)
+            self._canvas._preview_line = None
 
     def dispose(self) -> None:
         """Release workspace observers and children, retaining failed steps for retry."""

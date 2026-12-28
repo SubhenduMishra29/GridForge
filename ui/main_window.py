@@ -54,18 +54,19 @@ from typing import Any
 from ui.core.qt import (
     QAction,
     QActionGroup,
+    QMenu,
     QKeySequence,
     QDockWidget,
     QLabel,
     QMainWindow,
     QToolBar,
+    QSize,
     Qt,
     QWidget,
 )
 
 from ui.core.controller import Controller
 from ui.plugins.plugin_registry import PluginRegistry
-from ui.styling.presentation_style import resolve_style_tokens
 
 from collections.abc import Callable
 
@@ -112,6 +113,17 @@ class MainWindow(QMainWindow):
         self._active_workspace_id: str | None = None
         self._active_navigation_id: str | None = None
         self._navigation_workspace_ids: dict[str, str] = {}
+        self._utility_rail: QToolBar | None = None
+        self._utility_rail_action_ids: dict[str, tuple[str, ...]] = {}
+        self._utility_rail_actions: dict[str, QAction] = {}
+        self._project_command_toolbar: QToolBar | None = None
+        self._project_command_actions: dict[str, QAction] = {}
+        self._modes_menu: QMenu | None = None
+        self._study_mode_actions: dict[str, QAction] = {}
+        self._edit_mode_action: QAction | None = None
+        self._study_mode_menu_action: QAction | None = None
+        self._set_workbench_mode_handler: Callable[[str], Any] | None = None
+        self._workbench_mode = "edit"
 
     def configure_engineering_chrome(
         self,
@@ -120,6 +132,8 @@ class MainWindow(QMainWindow):
         activate_workspace: Callable[[str], None],
         active_workspace_id: str | None = None,
         navigation_workspace_ids: dict[str, str] | None = None,
+        set_workbench_mode: Callable[[str], Any] | None = None,
+        workbench_mode: str = "edit",
     ) -> None:
         """Install persistent navigation aliases and project-state chrome.
 
@@ -161,6 +175,62 @@ class MainWindow(QMainWindow):
                 raise ValueError("Navigation targets must be non-empty workspace IDs.")
             normalized_targets[navigation_id] = target_workspace_id
 
+        if set_workbench_mode is not None and not callable(set_workbench_mode):
+            raise TypeError("set_workbench_mode must be callable or None.")
+        normalized_mode = str(workbench_mode).strip().lower()
+        if normalized_mode not in {"edit", "study"}:
+            raise ValueError("workbench_mode must be 'edit' or 'study'.")
+
+        # Consolidate operating-mode selection and discipline navigation into
+        # one native Modes menu. Edit Mode never changes the active workspace.
+        mode_workspace_ids = {"sld", "control", "protection", "studies"}
+        mode_labels = {workspace_id: label for workspace_id, label in normalized if workspace_id in mode_workspace_ids}
+        missing_modes = mode_workspace_ids.difference(mode_labels)
+        if missing_modes:
+            raise KeyError(f"Missing required Study Mode destinations: {tuple(sorted(missing_modes))!r}")
+        if self._modes_menu is not None:
+            self.menuBar().removeAction(self._modes_menu.menuAction())
+            self._modes_menu.deleteLater()
+        modes_menu = self.menuBar().addMenu("Modes")
+        modes_menu.setObjectName("GridForgeModesMenu")
+        modes_menu.setAccessibleName("Application modes")
+        study_menu = modes_menu.addMenu("Study Mode")
+        study_menu.setObjectName("GridForgeStudyModeMenu")
+        study_menu.setAccessibleName("Study Mode workspaces")
+        study_group = QActionGroup(self)
+        study_group.setExclusive(True)
+        study_actions: dict[str, QAction] = {}
+        for workspace_id in ("sld", "control", "protection", "studies"):
+            action = QAction(mode_labels[workspace_id], self)
+            action.setObjectName(f"GridForgeStudyMode_{workspace_id}")
+            action.setCheckable(True)
+            action.setToolTip(f"Open the {mode_labels[workspace_id]} study workspace.")
+            action.setStatusTip(f"Switch to the {mode_labels[workspace_id]} study workspace.")
+            action.triggered.connect(
+                lambda _checked=False, selected_id=workspace_id: self._select_study_workspace(selected_id)
+            )
+            study_group.addAction(action)
+            study_menu.addAction(action)
+            study_actions[workspace_id] = action
+        edit_action = QAction("Edit Mode", self)
+        edit_action.setObjectName("GridForgeEditMode")
+        edit_action.setCheckable(True)
+        edit_action.setToolTip("Enable base engineering authoring across SLD, Control and Protection.")
+        edit_action.setStatusTip("Switch to Edit Mode without changing the active discipline.")
+        edit_action.triggered.connect(lambda _checked=False: self._select_workbench_mode("edit"))
+        modes_menu.insertAction(study_menu.menuAction(), edit_action)
+        modes_menu.insertSeparator(study_menu.menuAction())
+        study_menu.menuAction().setCheckable(True)
+        study_menu.menuAction().setToolTip("Study workflows with base engineering data protected from modification.")
+        self._modes_menu = modes_menu
+        self._study_mode_actions = study_actions
+        self._edit_mode_action = edit_action
+        self._study_mode_menu_action = study_menu.menuAction()
+        self._set_workbench_mode_handler = set_workbench_mode
+        self._workbench_mode = normalized_mode
+        self._sync_workbench_mode_menu()
+        toolbar_workspaces = tuple(item for item in normalized if item[0] not in mode_workspace_ids)
+
         if self._workspace_navigation_toolbar is not None:
             self.removeToolBar(self._workspace_navigation_toolbar)
             self._workspace_navigation_toolbar.deleteLater()
@@ -168,16 +238,24 @@ class MainWindow(QMainWindow):
         toolbar = QToolBar("Engineering Workspaces", self)
         toolbar.setObjectName("GridForgeEngineeringNavigation")
         toolbar.setAccessibleName("Engineering workspace navigation")
-        toolbar.setAccessibleDescription("Use Tab to move between workspaces; Alt+1 through Alt+7 activates the corresponding navigation entry.")
+        toolbar.setAccessibleDescription(f"Use Tab to move between focused destinations; Alt+1 through Alt+{len(toolbar_workspaces)} activates the corresponding destination.")
         toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setIconSize(QSize(14, 14))
+        toolbar.setMinimumHeight(29)
+        toolbar.setMaximumHeight(32)
+        toolbar_layout = toolbar.layout()
+        if toolbar_layout is not None:
+            toolbar_layout.setSpacing(1)
         group = QActionGroup(self)
         group.setExclusive(True)
         actions: dict[str, QAction] = {}
         self._workspace_activation_handler = activate_workspace
-        for navigation_index, (workspace_id, label) in enumerate(normalized, start=1):
+        for navigation_index, (workspace_id, label) in enumerate(toolbar_workspaces, start=1):
+            if workspace_id == "project":
+                toolbar.addSeparator()
             action = QAction(label, self)
             action.setObjectName(f"GridForgeWorkspace_{workspace_id}")
             action.setCheckable(True)
@@ -210,7 +288,8 @@ class MainWindow(QMainWindow):
         state_label = QLabel("No project", toolbar)
         state_label.setObjectName("GridForgeProjectState")
         state_label.setProperty("saveState", "inactive")
-        state_label.setMinimumWidth(resolve_style_tokens().project_state_min_width_px)
+        state_label.setMinimumWidth(110)
+        state_label.setMaximumWidth(220)
         state_label.setAccessibleName("Project, revision and save state")
         state_label.setAccessibleDescription("Read-only active project identity, revision and persistence status.")
         toolbar.addWidget(state_label)
@@ -223,12 +302,104 @@ class MainWindow(QMainWindow):
         self._active_navigation_id = None
         self.set_active_workspace(active_workspace_id)
 
+    def configure_project_command_toolbar(
+        self,
+        action_router: Any,
+        action_ids: tuple[str, ...],
+        *,
+        icon_provider: Callable[[Any], Any | None] | None = None,
+    ) -> None:
+        """Place frequent project commands beside workspace navigation.
+
+        This is a presentation projection of existing routed actions. It does
+        not introduce project command handlers or a second command authority.
+        """
+        if not callable(getattr(action_router, "dispatch", None)):
+            raise TypeError("action_router must expose canonical dispatch().")
+        if not isinstance(action_ids, tuple) or not action_ids:
+            raise ValueError("action_ids must be a non-empty tuple.")
+        if len(set(action_ids)) != len(action_ids):
+            raise ValueError("Project command action IDs must be unique.")
+        missing = tuple(action_id for action_id in action_ids if not action_router.has(action_id))
+        if missing:
+            raise KeyError(f"Project commands are not routed: {missing!r}")
+
+        if self._project_command_toolbar is not None:
+            self.removeToolBar(self._project_command_toolbar)
+            self._project_command_toolbar.deleteLater()
+
+        toolbar = QToolBar("Project Commands", self)
+        toolbar.setObjectName("GridForgeProjectCommands")
+        toolbar.setAccessibleName("Project commands")
+        toolbar.setAccessibleDescription("Save the active project and undo or redo project-level changes.")
+        toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        toolbar.setMovable(False)
+        toolbar.setFloatable(False)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        toolbar.setIconSize(QSize(14, 14))
+        toolbar.setMinimumHeight(29)
+        toolbar.setMaximumHeight(32)
+        toolbar_layout = toolbar.layout()
+        if toolbar_layout is not None:
+            toolbar_layout.setSpacing(1)
+
+        labels = {"project.save": "Save", "undo_project": "Undo", "redo_project": "Redo"}
+        actions: dict[str, QAction] = {}
+        for action_id in action_ids:
+            definition = action_router.definition(action_id)
+            label = labels.get(action_id, definition.title)
+            action = QAction(label, self)
+            if icon_provider is not None:
+                icon = icon_provider(definition)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
+            action.setObjectName(f"GridForgeProjectCommand_{action_id.replace('.', '_')}")
+            action.setToolTip(label)
+            action.setStatusTip(definition.description or label)
+            action.setAccessibleName(label)
+            action.setAccessibleDescription(definition.description or label)
+            action.triggered.connect(lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id))
+            toolbar.addAction(action)
+            button = toolbar.widgetForAction(action)
+            if button is not None:
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if not action.icon().isNull() else Qt.ToolButtonStyle.ToolButtonTextOnly)
+                button.setAccessibleName(label)
+                button.setAccessibleDescription(definition.description or label)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            actions[action_id] = action
+
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
+        self._project_command_toolbar = toolbar
+        self._project_command_actions = actions
+        self.refresh_project_command_toolbar(action_router)
+
+    def refresh_project_command_toolbar(self, action_router: Any | None = None) -> None:
+        """Refresh project-command availability from the canonical action router."""
+        if action_router is None:
+            action_router = self._contextual_action_router
+        if action_router is None:
+            return
+        for action_id, action in self._project_command_actions.items():
+            visible = not (
+                self._workbench_mode == "study"
+                and action_id in {"undo_project", "redo_project"}
+            )
+            action.setVisible(visible)
+            if not visible:
+                action.setEnabled(False)
+                continue
+            try:
+                action.setEnabled(bool(action_router.is_enabled(action_id)))
+            except (KeyError, RuntimeError, TypeError, ValueError):
+                action.setEnabled(False)
+
     def configure_contextual_toolbar(
         self,
         action_router: Any,
         workspace_action_ids: dict[str, tuple[str, ...]],
         *,
         active_workspace_id: str | None = None,
+        icon_provider: Callable[[Any], Any | None] | None = None,
     ) -> None:
         """Build the workspace toolbar from canonical routed action definitions."""
         if not callable(getattr(action_router, "dispatch", None)):
@@ -264,8 +435,16 @@ class MainWindow(QMainWindow):
         toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
-        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setIconSize(QSize(14, 14))
+        toolbar.setMinimumHeight(30)
+        toolbar.setMaximumHeight(33)
+        toolbar_layout = toolbar.layout()
+        if toolbar_layout is not None:
+            toolbar_layout.setSpacing(2)
         actions: dict[str, QAction] = {}
+        previous_equipment_category: str | None = None
+        equipment_group_started = False
         all_ids = tuple(dict.fromkeys(
             action_id
             for action_ids in normalized.values()
@@ -273,9 +452,31 @@ class MainWindow(QMainWindow):
         ))
         for action_id in all_ids:
             definition = action_router.definition(action_id)
-            action = QAction(definition.title, self)
+            is_sld_equipment = (
+                definition.metadata.get("editor_type") == "sld"
+                and definition.tool_id is not None
+                and definition.tool_id not in {"select", "move", "wire"}
+            )
+            if is_sld_equipment:
+                category = definition.category or "Engineering"
+                if not equipment_group_started:
+                    toolbar.addSeparator()
+                    equipment_group_started = True
+                elif category != previous_equipment_category:
+                    toolbar.addSeparator()
+                previous_equipment_category = category
+            compact_title = {"select":"Select","move":"Move","sld_wire":"Wire","zoom_in":"Zoom +","zoom_out":"Zoom −","fit_view":"Fit","copy":"Copy","paste":"Paste","delete":"Delete","undo":"Undo","redo":"Redo","edit.rotate":"Rotate","edit.rotate_ccw":"Rotate −","sld.rotate_symbol_cw":"Symbol ↻","sld.rotate_symbol_ccw":"Symbol ↺","undo_project":"Undo Project","redo_project":"Redo Project","view.maximize_editor":"Maximize","view.toggle_explorer":"Explorer","view.toggle_inspector":"Inspector","view.toggle_messages":"Messages","view.toggle_tool_settings":"Tool Settings"}.get(action_id, definition.title)
+            action = QAction(compact_title, self)
+            if icon_provider is not None:
+                icon = icon_provider(definition)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
             action.setObjectName(f"GridForgeAction_{action_id.replace('.', '_')}")
+            action.setProperty("gridforge.category", definition.category)
+            action.setProperty("gridforge.editor_type", definition.metadata.get("editor_type"))
             tooltip = definition.description or definition.title
+            if is_sld_equipment:
+                tooltip = f"{definition.category} · {tooltip}"
             if definition.shortcut:
                 tooltip = f"{tooltip} ({definition.shortcut})"
             action.setToolTip(tooltip)
@@ -287,6 +488,11 @@ class MainWindow(QMainWindow):
             toolbar.addAction(action)
             action_button = toolbar.widgetForAction(action)
             if action_button is not None:
+                action_button.setToolButtonStyle(
+                    Qt.ToolButtonStyle.ToolButtonIconOnly
+                    if not action.icon().isNull()
+                    else Qt.ToolButtonStyle.ToolButtonTextOnly
+                )
                 action_button.setAccessibleName(definition.title)
                 action_button.setAccessibleDescription(definition.description or definition.title)
                 action_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -298,6 +504,9 @@ class MainWindow(QMainWindow):
         ]
         for previous, current in zip(contextual_buttons, contextual_buttons[1:]):
             QWidget.setTabOrder(previous, current)
+        # Keep the application/tool + workspace-navigation strip on row one;
+        # place the active discipline command strip on row two.
+        self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
         self._contextual_toolbar = toolbar
         self._contextual_action_router = action_router
@@ -305,15 +514,119 @@ class MainWindow(QMainWindow):
         self._contextual_actions = actions
         self.set_active_workspace(active_workspace_id)
 
-    def refresh_contextual_toolbar(self) -> None:
-        """Re-project enabled and checked states from the canonical action router."""
-        self._refresh_contextual_toolbar()
+    def configure_utility_rail(
+        self,
+        action_router: Any,
+        workspace_action_ids: dict[str, tuple[str, ...]],
+        *,
+        active_workspace_id: str | None = None,
+        icon_provider: Callable[[Any], Any | None] | None = None,
+    ) -> None:
+        """Install a compact right-side rail backed by canonical routed actions.
 
-    def _refresh_contextual_toolbar(self) -> None:
+        The rail owns only Qt presentation. It reuses the same action IDs and
+        router as the contextual toolbar; it does not create command handlers,
+        workspace state or a second action authority.
+        """
+        if not callable(getattr(action_router, "dispatch", None)):
+            raise TypeError("action_router must expose canonical dispatch().")
+        if not isinstance(workspace_action_ids, dict):
+            raise TypeError("workspace_action_ids must be a dictionary.")
+        # Short, readable labels avoid platform-dependent Unicode glyphs in
+        # the narrow pane rail. Each action retains its full accessible title.
+        glyphs = {
+            "zoom_in": "+",
+            "zoom_out": "−",
+            "fit_view": "Fit",
+            "view.maximize_editor": "Max",
+            "view.toggle_explorer": "Exp",
+            "view.toggle_tool_shelf": "Tool",
+            "view.toggle_elements": "Elm",
+            "view.toggle_inspector": "Ins",
+            "view.toggle_messages": "Msg",
+            "view.toggle_tool_settings": "Set",
+        }
+        normalized: dict[str, tuple[str, ...]] = {}
+        for workspace_id, action_ids in workspace_action_ids.items():
+            if not isinstance(workspace_id, str) or not workspace_id.strip():
+                raise ValueError("Workspace IDs must be non-empty strings.")
+            if not isinstance(action_ids, tuple) or any(
+                not isinstance(action_id, str) or not action_id.strip()
+                for action_id in action_ids
+            ):
+                raise ValueError("Each utility-rail action list must be a tuple of action IDs.")
+            if len(set(action_ids)) != len(action_ids):
+                raise ValueError(f"Duplicate utility-rail action in {workspace_id!r}.")
+            missing = tuple(action_id for action_id in action_ids if not action_router.has(action_id))
+            if missing:
+                raise KeyError(f"Utility-rail actions are not routed: {missing!r}")
+            normalized[workspace_id] = action_ids
+
+        if self._utility_rail is not None:
+            self.removeToolBar(self._utility_rail)
+            self._utility_rail.deleteLater()
+
+        toolbar = QToolBar("Engineering Utilities", self)
+        toolbar.setObjectName("GridForgeEngineeringUtilityRail")
+        toolbar.setAccessibleName("Engineering utility rail")
+        toolbar.setAccessibleDescription(
+            "Compact view and navigation actions for the active engineering workspace."
+        )
+        toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        toolbar.setMovable(False)
+        toolbar.setFloatable(False)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setIconSize(QSize(20, 20))
+        toolbar.setMinimumWidth(44)
+        toolbar.setMaximumWidth(52)
+
+        actions: dict[str, QAction] = {}
+        all_ids = tuple(dict.fromkeys(
+            action_id
+            for action_ids in normalized.values()
+            for action_id in action_ids
+        ))
+        for index, action_id in enumerate(all_ids):
+            if index in (3,):
+                toolbar.addSeparator()
+            definition = action_router.definition(action_id)
+            action = QAction(glyphs.get(action_id, definition.title[:2]), self)
+            if icon_provider is not None:
+                icon = icon_provider(definition)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
+            action.setObjectName(f"GridForgeUtility_{action_id.replace('.', '_')}")
+            action.setToolTip(definition.description or definition.title)
+            action.setStatusTip(definition.description or definition.title)
+            action.setCheckable(definition.checkable)
+            action.triggered.connect(
+                lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id)
+            )
+            toolbar.addAction(action)
+            button = toolbar.widgetForAction(action)
+            if button is not None:
+                button.setToolButtonStyle(
+                    Qt.ToolButtonStyle.ToolButtonIconOnly
+                    if not action.icon().isNull()
+                    else Qt.ToolButtonStyle.ToolButtonTextOnly
+                )
+                button.setAccessibleName(definition.title)
+                button.setAccessibleDescription(definition.description or definition.title)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            actions[action_id] = action
+
+        self.addToolBar(Qt.ToolBarArea.RightToolBarArea, toolbar)
+        self._utility_rail = toolbar
+        self._utility_rail_action_ids = normalized
+        self._utility_rail_actions = actions
+        self._refresh_contextual_toolbar()
+        self.set_active_workspace(active_workspace_id)
+
+    def _refresh_utility_rail(self) -> None:
         router = self._contextual_action_router
         active = self._active_workspace_id
-        visible_ids = set(self._contextual_action_ids.get(active or "", ()))
-        for action_id, action in self._contextual_actions.items():
+        visible_ids = set(self._utility_rail_action_ids.get(active or "", ()))
+        for action_id, action in self._utility_rail_actions.items():
             visible = action_id in visible_ids
             action.setVisible(visible)
             if not visible:
@@ -326,6 +639,68 @@ class MainWindow(QMainWindow):
                 action.setEnabled(False)
                 if action.isCheckable():
                     action.setChecked(False)
+
+    def refresh_contextual_toolbar(self) -> None:
+        """Re-project enabled and checked states from the canonical action router."""
+        self._refresh_contextual_toolbar()
+
+    def _contextual_workspace_key(self) -> str | None:
+        active = self._active_workspace_id
+        if active in self._contextual_action_ids:
+            return active
+        return next(
+            (
+                navigation_id
+                for navigation_id, target in self._navigation_workspace_ids.items()
+                if target == active and navigation_id in self._contextual_action_ids
+            ),
+            active,
+        )
+
+    def _refresh_contextual_toolbar(self) -> None:
+        router = self._contextual_action_router
+        active_key = self._contextual_workspace_key()
+        visible_ids = set(self._contextual_action_ids.get(active_key or "", ()))
+        read_only_canvas_actions = {
+            "select", "sld_select", "control_select", "protection_select",
+            "pan", "zoom_in", "zoom_out", "fit_view",
+        }
+        for action_id, action in self._contextual_actions.items():
+            visible = action_id in visible_ids
+            if visible:
+                try:
+                    definition = router.definition(action_id)
+                    editor_type = definition.metadata.get("editor_type")
+                    is_study_workflow = (
+                        editor_type == "study"
+                        or action_id.startswith("study.")
+                    )
+                    if self._workbench_mode == "study":
+                        is_selection_tool = (
+                            definition.tool_id == "select"
+                            and editor_type in {"sld", "control", "protection"}
+                        )
+                        visible = (
+                            action_id in read_only_canvas_actions
+                            or is_selection_tool
+                            or is_study_workflow
+                        )
+                    elif is_study_workflow:
+                        visible = False
+                except (KeyError, RuntimeError, TypeError, ValueError):
+                    visible = action_id in read_only_canvas_actions
+            action.setVisible(visible)
+            if not visible:
+                continue
+            try:
+                action.setEnabled(bool(router.is_enabled(action_id)))
+                if action.isCheckable():
+                    action.setChecked(bool(router.is_checked(action_id)))
+            except (KeyError, RuntimeError, TypeError, ValueError):
+                action.setEnabled(False)
+                if action.isCheckable():
+                    action.setChecked(False)
+        self._refresh_utility_rail()
 
     def _activate_workspace_from_navigation(self, workspace_id: str) -> None:
         handler = self._workspace_activation_handler
@@ -347,7 +722,7 @@ class MainWindow(QMainWindow):
         """Move keyboard focus to the active workspace's first available action."""
         toolbar = self._contextual_toolbar
         if toolbar is not None and toolbar.isVisible():
-            for action_id in self._contextual_action_ids.get(self._active_workspace_id or "", ()):
+            for action_id in self._contextual_action_ids.get(self._contextual_workspace_key() or "", ()):
                 action = self._contextual_actions.get(action_id)
                 if action is None or not action.isVisible() or not action.isEnabled():
                     continue
@@ -378,6 +753,11 @@ class MainWindow(QMainWindow):
             pass
         elif workspace_id in self._workspace_actions:
             self._active_navigation_id = workspace_id
+        elif workspace_id in self._study_mode_actions:
+            # Study Mode selection is represented only in the Modes menu.
+            # Do not falsely highlight the Project focused-surface shortcut
+            # merely because both are hosted by the SLD workspace.
+            self._active_navigation_id = None
         else:
             self._active_navigation_id = next(
                 (
@@ -388,7 +768,62 @@ class MainWindow(QMainWindow):
                 None,
             )
         self._sync_workspace_navigation()
+        self._sync_study_mode_menu()
         self._refresh_contextual_toolbar()
+
+    def _sync_study_mode_menu(self) -> None:
+        """Reflect the active canonical workspace in the Study Mode submenu."""
+        active = self._active_workspace_id
+        for workspace_id, action in self._study_mode_actions.items():
+            canonical_target = self._navigation_workspace_ids.get(workspace_id, workspace_id)
+            action.setChecked(canonical_target == active)
+
+    def _sync_workbench_mode_menu(self) -> None:
+        if self._edit_mode_action is not None:
+            self._edit_mode_action.setChecked(self._workbench_mode == "edit")
+        if self._study_mode_menu_action is not None:
+            self._study_mode_menu_action.setChecked(self._workbench_mode == "study")
+
+    def _select_workbench_mode(self, mode: str) -> None:
+        handler = self._set_workbench_mode_handler
+        if handler is None:
+            return
+        previous = self._workbench_mode
+        handler(mode)
+        self._workbench_mode = mode
+        self._sync_workbench_mode_menu()
+        self._refresh_contextual_toolbar()
+        self.refresh_project_command_toolbar()
+
+    def _select_study_workspace(self, workspace_id: str) -> None:
+        handler = self._set_workbench_mode_handler
+        previous = self._workbench_mode
+        if handler is not None and previous != "study":
+            handler("study")
+        try:
+            self._activate_workspace_from_navigation(workspace_id)
+        except Exception:
+            if handler is not None and previous != "study":
+                handler(previous)
+            self._workbench_mode = previous
+            self._sync_workbench_mode_menu()
+            self._refresh_contextual_toolbar()
+            self.refresh_project_command_toolbar()
+            raise
+        self._workbench_mode = "study"
+        self._sync_workbench_mode_menu()
+        self._refresh_contextual_toolbar()
+        self.refresh_project_command_toolbar()
+
+    def set_workbench_mode_display(self, mode: str) -> None:
+        """Refresh Qt projections after the Application changes operating mode."""
+        normalized = str(mode).strip().lower()
+        if normalized not in {"edit", "study"}:
+            raise ValueError("workbench mode must be 'edit' or 'study'.")
+        self._workbench_mode = normalized
+        self._sync_workbench_mode_menu()
+        self._refresh_contextual_toolbar()
+        self.refresh_project_command_toolbar()
 
     def set_workspace_navigation_enabled(
         self,
@@ -423,9 +858,7 @@ class MainWindow(QMainWindow):
             identity_text = f"ID: {identity[:8]}" if identity else "ID: —"
             revision_text = f"Revision: {revision}" if revision is not None else "Revision: —"
             save_text = "Unsaved changes" if dirty else "Saved"
-            self._project_state_label.setText(
-                f"{name}  |  {identity_text}  |  {revision_text}  |  {save_text}"
-            )
+            self._project_state_label.setText(f"{name}  •  {save_text}")
             state = (
                 "inactive"
                 if name.casefold() == "no project" and identity is None

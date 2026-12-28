@@ -1807,18 +1807,43 @@ def _build_application_impl(
             return
         _activate_workspace(*target)
 
+    def _set_workbench_mode(mode: str) -> None:
+        """Change the Application-owned mode after cancelling transient editor work."""
+        normalized = str(mode).strip().lower()
+        if normalized not in {"edit", "study"}:
+            raise ValueError("Workbench mode must be 'edit' or 'study'.")
+        if normalized != gridforge_application.workbench_mode.value:
+            # A mode transition must not leave an equipment placement, wire,
+            # Ladder connection/reorder, or Protection binding preview active.
+            tool_manager.cancel()
+            palette_finish = getattr(canvas_composition.view, "_finish_palette_drag", None)
+            if (
+                callable(palette_finish)
+                and getattr(canvas_composition.view, "_palette_drag_equipment_type", None) is not None
+            ):
+                palette_finish(restore_previous_tool=True)
+            for editor_id in ("control", "protection"):
+                editor = workspace_surface_host.widget(editor_id)
+                cancel = getattr(editor, "cancel_transient_interactions", None)
+                if callable(cancel):
+                    cancel()
+        gridforge_application.set_workbench_mode(normalized)
+        window.set_workbench_mode_display(normalized)
+
     window.configure_engineering_chrome(
         (
-            ("project", "Project"),
             ("sld", "SLD"),
             ("control", "Control"),
             ("protection", "Protection"),
             ("studies", "Studies"),
             ("libraries", "Libraries"),
             ("reports", "Reports"),
+            ("project", "Project"),
         ),
         activate_workspace=_navigate_from_application_chrome,
         active_workspace_id=workspace_controller.active_workspace_id,
+        set_workbench_mode=_set_workbench_mode,
+        workbench_mode=gridforge_application.workbench_mode.value,
         navigation_workspace_ids={
             "project": SLD_WORKSPACE_ID,
             "libraries": LIBRARY_WORKSPACE_ID,
@@ -1985,6 +2010,8 @@ def _build_application_impl(
         "view.reports": lambda: _navigate_from_application_chrome("reports"),
         "view.maximize_editor": _toggle_active_editor_maximize,
         "view.toggle_explorer": lambda: _toggle_active_region("explorer"),
+        "view.toggle_tool_shelf": lambda: _toggle_active_region("tool_shelf"),
+        "view.toggle_elements": lambda: _toggle_active_region("elements"),
         "view.toggle_inspector": lambda: _toggle_active_region("sidebar"),
         "view.toggle_messages": lambda: _toggle_active_region("diagnostics"),
         "view.toggle_tool_settings": lambda: _toggle_active_region("tool_settings"),
@@ -2135,6 +2162,32 @@ def _build_application_impl(
         selected = bool(context.selected_ids)
         active_tool = context.active_tool
         discipline = context.discipline
+        study_mode = gridforge_application.workbench_mode.value == "study"
+
+        # Study Mode permits inspection/navigation and Study-workflow actions,
+        # but never exposes base-model authoring, editing history or commits.
+        if study_mode:
+            if action_id in {
+                "move", "sld_wire", "paste", "delete", "edit.select_all",
+                "edit.cut", "edit.box_select", "edit.move", "edit.drag_move",
+                "edit.rotate", "edit.rotate_ccw", "sld.rotate_symbol_cw",
+                "sld.rotate_symbol_ccw", "edit.mirror_horizontal",
+                "edit.mirror_vertical", "undo", "redo", "undo_project",
+                "redo_project", "network.commit_draft",
+            }:
+                return False
+            if action_id.startswith("tool."):
+                try:
+                    definition = action_router.definition(action_id)
+                except (KeyError, RuntimeError, ValueError):
+                    return False
+                editor_type = definition.metadata.get("editor_type") or definition.scope
+                if editor_type in {"sld", "control", "protection"}:
+                    return definition.tool_id == "select"
+                if editor_type == "study":
+                    return project_active
+            if action_id.startswith(("edit.", "sld.", "control.", "protection.")):
+                return False
         # These routed handlers operate on the SLD canvas/selection manager.
         # Do not advertise them as available while another editor owns focus;
         # otherwise a shortcut or menu action can mutate the hidden SLD.
@@ -2149,10 +2202,12 @@ def _build_application_impl(
         if action_id in sld_only_actions and (not project_active or discipline != "sld"):
             return False
 
-        if action_id in {"view.toggle_explorer", "view.toggle_inspector",
+        if action_id in {"view.toggle_explorer", "view.toggle_tool_shelf", "view.toggle_elements", "view.toggle_inspector",
                          "view.toggle_messages", "view.toggle_tool_settings"}:
             region_id = {
                 "view.toggle_explorer": "explorer",
+                "view.toggle_tool_shelf": "tool_shelf",
+                "view.toggle_elements": "elements",
                 "view.toggle_inspector": "sidebar",
                 "view.toggle_messages": "diagnostics",
                 "view.toggle_tool_settings": "tool_settings",
@@ -2271,6 +2326,8 @@ def _build_application_impl(
             )
         region_by_action = {
             "view.toggle_explorer": "explorer",
+            "view.toggle_tool_shelf": "tool_shelf",
+            "view.toggle_elements": "elements",
             "view.toggle_inspector": "sidebar",
             "view.toggle_messages": "diagnostics",
             "view.toggle_tool_settings": "tool_settings",
@@ -2297,12 +2354,12 @@ def _build_application_impl(
     # The contextual toolbar is a projection of canonical ActionDefinitions.
     # Every visible command dispatches through UIActionRouter, and each editor
     # receives only actions declared for its own discipline.
-    shared_contextual_actions = (
-        "undo_project", "redo_project",
-        "view.maximize_editor",
-        "view.toggle_explorer", "view.toggle_inspector",
-        "view.toggle_messages", "view.toggle_tool_settings",
-    )
+    # Pane visibility and editor maximize have one presentation home:
+    # the right-side utility rail. Do not repeat these controls in the
+    # contextual toolbar; that creates duplicate pane toggles in the shell.
+    # Project-level history commands live beside Save in the compact first row;
+    # the discipline toolbar is reserved for editor-local commands and tools.
+    shared_contextual_actions: tuple[str, ...] = ()
     contextual_actions_by_workspace: dict[str, tuple[str, ...]] = {
         "sld": (
             "select", "move", "sld_wire", "zoom_in", "zoom_out", "fit_view",
@@ -2330,10 +2387,63 @@ def _build_application_impl(
             *workspace_tool_actions,
             *shared_contextual_actions,
         )
+    # Resolve action artwork through the same ToolIconAdapter used by the
+    # engineering Tool Shelf. Equipment actions therefore reuse their exact
+    # ToolDefinition.icon_id -> SymbolRegistry -> PaletteSymbolAdapter path.
+    _tool_definitions_by_scope = {
+        (editor_type, definition.tool_id): definition
+        for definition in contextual_tool_definitions_all
+        for editor_type in (definition.editor_types or ("sld",))
+    }
+
+    def _action_icon(definition):
+        editor_type = definition.metadata.get("editor_type")
+        tool_definition = None
+        if definition.tool_id:
+            tool_definition = _tool_definitions_by_scope.get(
+                (editor_type or "sld", definition.tool_id)
+            )
+        if tool_definition is not None:
+            return _tool_icon_adapter.icon_for(tool_definition)
+        if definition.icon_id:
+            return _tool_icon_adapter.icon_for_icon_id(definition.icon_id)
+        return None
+
+    window.configure_project_command_toolbar(
+        action_router,
+        ("project.save", "undo_project", "redo_project"),
+        icon_provider=_action_icon,
+    )
+
     window.configure_contextual_toolbar(
         action_router,
         contextual_actions_by_workspace,
         active_workspace_id=workspace_controller.active_workspace_id,
+        icon_provider=_action_icon,
+    )
+
+    # Keep frequent navigation/display actions within reach on the right edge,
+    # matching the compact utility rail in the ETAP main-window reference.
+    # Every entry remains a projection of the existing canonical action router.
+    shared_utility_actions = (
+        "view.maximize_editor",
+        "view.toggle_explorer",
+        "view.toggle_tool_shelf",
+        "view.toggle_inspector",
+        "view.toggle_messages",
+        "view.toggle_tool_settings",
+    )
+    utility_actions_by_workspace = {
+        "sld": ("zoom_in", "zoom_out", "fit_view", "view.toggle_elements", *shared_utility_actions),
+        "control": shared_utility_actions,
+        "protection": shared_utility_actions,
+        "studies": shared_utility_actions,
+    }
+    window.configure_utility_rail(
+        action_router,
+        utility_actions_by_workspace,
+        active_workspace_id=workspace_controller.active_workspace_id,
+        icon_provider=_action_icon,
     )
 
     # Install editor-owned shortcuts only after the complete canonical action
@@ -2499,11 +2609,10 @@ def _build_application_impl(
             )
             # Re-project aggregate validation after document activation. Only
             # diagnostics carrying this exact document identity are navigable.
-            for projection_key in ("validation_projection", "library_validation_projection"):
-                projection = resources.get(projection_key)
-                refresh = getattr(projection, "refresh_from_application", None)
-                if callable(refresh):
-                    refresh()
+            projection = resources.get("validation_projection")
+            refresh = getattr(projection, "refresh_from_application", None)
+            if callable(refresh):
+                refresh()
 
         def update_properties_panel() -> None:
             properties_panel = panels_plugin.get_panel("properties")
@@ -2713,6 +2822,7 @@ def _build_application_impl(
         # Selection/tool/project changes must refresh the contextual toolbar
         # as well as menu and primary-toolbar enabled/checked state.
         window.refresh_contextual_toolbar()
+        window.refresh_project_command_toolbar(action_router)
         for plugin_id in ("menu", "toolbar"):
             entry = plugin_registry.get_entry(plugin_id)
             plugin = entry.plugin if entry is not None else None
@@ -2736,16 +2846,11 @@ def _build_application_impl(
     properties_panel = panels_plugin.get_panel("properties"); project_panel = panels_plugin.get_panel("project"); equipment_panel = panels_plugin.get_panel("equipment"); element_list_panel = panels_plugin.get_panel("element_list"); messages_panel = panels_plugin.get_panel("messages"); study_cases_panel = panels_plugin.get_panel("study_cases")
     for panel_id, panel in (("properties", properties_panel), ("project", project_panel), ("equipment", equipment_panel), ("element_list", element_list_panel), ("messages", messages_panel), ("study_cases", study_cases_panel)):
         if panel is None: raise RuntimeError(f"PanelsPlugin did not create required {panel_id!r} presentation.")
-    library_messages_panel = MessagesPanelWidget(parent=window)
-    resources["library_messages_panel"] = library_messages_panel
-    workspace_surface_host.bind_library_diagnostics(library_messages_panel)
-
-    properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
+     properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
     # Preserve transient tool/status feedback in the persistent engineering diagnostics region.
     def _report_engineering_feedback(message: str) -> None:
         messages_panel.append_message(f"Engineering feedback: {message}")
-        library_messages_panel.append_message(f"Engineering feedback: {message}")
-
+ 
     controller.status_message_reported.connect(_report_engineering_feedback)
 
     def _report_action_failure(action_id: str, error: Exception) -> None:
@@ -2760,8 +2865,7 @@ def _build_application_impl(
         if cause is not None:
             diagnostic += f" | Cause: {cause}"
         messages_panel.append_message(diagnostic)
-        library_messages_panel.append_message(diagnostic)
-
+ 
     action_router.set_error_handler(_report_action_failure)
     # Utility panels are physically re-homed into editor Regions. Their
     # QDockWidget wrappers remain compatibility-only.
@@ -2770,6 +2874,16 @@ def _build_application_impl(
         widget = panels_plugin.detach_panel(panel_id)
         if widget is not None:
             detached[panel_id] = widget
+    # Every built-in panel is now hosted by an Area -> Editor -> Region.
+    # Do not leave compatibility QDockWidget wrappers attached to MainWindow:
+    # even hidden legacy docks create a second pane surface and can reappear
+    # through restored Qt dock state.
+    remaining_legacy_docks = tuple(panels_plugin.docks())
+    if remaining_legacy_docks:
+        names = ", ".join(sorted(str(dock.objectName()) for dock in remaining_legacy_docks))
+        raise RuntimeError(
+            "Legacy panel docks remain after Region composition: " + names
+        )
     explorer_tabs = QTabWidget(window)
     explorer_tabs.setObjectName("GridForgeExplorerTabs")
     explorer_tabs.setDocumentMode(True)
@@ -2788,18 +2902,17 @@ def _build_application_impl(
         explorer_tabs.addTab(detached["project"], "Project")
     if "equipment" in detached:
         explorer_tabs.addTab(detached["equipment"], "Equipment")
-    if "element_list" in detached:
-        explorer_tabs.addTab(detached["element_list"], "Elements")
     explorer_tabs.addTab(layer_manager_panel, "Layers")
     workspace_surface_host.set_region_widgets(
         "sld",
         explorer=explorer_tabs,
         inspector=detached.get("properties"),
+        elements=detached.get("element_list"),
         diagnostics=detached.get("messages"),
     )
     workspace_surface_host.validate_required_region_widgets(
         "sld",
-        ("tool_shelf", "explorer", "canvas", "sidebar", "diagnostics"),
+        ("tool_shelf", "explorer", "canvas", "sidebar", "elements", "diagnostics"),
     )
     workspace_surface_host.set_region_widgets(
         "control",
@@ -3009,14 +3122,12 @@ def _build_application_impl(
     control_workspace.bind_diagnostic_navigation_router(diagnostic_navigation_router)
     protection_workspace.bind_diagnostic_navigation_router(diagnostic_navigation_router)
     messages_panel.bind_diagnostic_navigation_router(diagnostic_navigation_router)
-    library_messages_panel.bind_diagnostic_navigation_router(diagnostic_navigation_router)
-    def _publish_shared_diagnostics(source: str, entries: object) -> None:
+     def _publish_shared_diagnostics(source: str, entries: object) -> None:
         messages_panel.set_routed_diagnostics(source, entries)
-        library_messages_panel.set_routed_diagnostics(source, entries)
-
+ 
     control_workspace.bind_diagnostic_sink(_publish_shared_diagnostics)
     protection_workspace.bind_diagnostic_sink(_publish_shared_diagnostics)
-    for diagnostic_panel in (messages_panel, library_messages_panel):
+    for diagnostic_panel in (messages_panel,):
         diagnostic_panel.bind_routed_diagnostic_handler(
             "control", control_workspace.navigate_diagnostic_target
         )
@@ -3036,14 +3147,8 @@ def _build_application_impl(
         _activate_workspace(SLD_WORKSPACE_ID, "sld")
         return _focus_draft_diagnostic_target(identity, domain)
 
-    library_messages_panel.bind_diagnostic_navigation(
-        canvas_composition.selection_manager,
-        _focus_library_diagnostic_target,
-        document_activator=_activate_diagnostic_document,
-    )
-    controller.targeted_diagnostic_reported.connect(messages_panel.append_targeted_diagnostic)
-    controller.targeted_diagnostic_reported.connect(library_messages_panel.append_targeted_diagnostic)
-    workspace_controller.activate_default()
+     controller.targeted_diagnostic_reported.connect(messages_panel.append_targeted_diagnostic)
+     workspace_controller.activate_default()
     _refresh_action_presentations(engineering_context.current)
     # Initial workspace activation may not publish a ProjectWorkspaceChanged
     # event; explicitly synchronize the annotation inspector after binding.
@@ -3251,14 +3356,9 @@ def _build_application_impl(
             "activation_generation",
             None,
         ),
-    ); library_event_messages_projection = ApplicationEventMessagesProjection(
-        panel=library_messages_panel,
-        project_id_provider=lambda: getattr(getattr(gridforge_application.project_lifecycle, "context", None), "project_id", None),
-        activation_generation_provider=lambda: getattr(gridforge_application.project_lifecycle, "activation_generation", None),
-    ); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); library_validation_projection = ValidationProjection(application=gridforge_application, panel=library_messages_panel)
+    ); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel)
     resources["validation_projection"] = validation_projection
-    resources["library_validation_projection"] = library_validation_projection
-    study_projection = StudyProjection(
+     study_projection = StudyProjection(
         application=gridforge_application,
         panel=study_cases_panel,
         result_changed=_update_study_result_overlay,
@@ -3272,7 +3372,7 @@ def _build_application_impl(
 
     workspace_surface_host.bind_transient_result_provider(_transient_result_for_study)
     study_cases_panel.set_contingency_navigation_handler(_navigate_contingency_to_sld)
-    projection_coordinator = UIProjectionCoordinator(projections=(sld_update_coordinator, control_update_coordinator, selection_projection, element_list_projection, event_messages_projection, library_event_messages_projection, project_hierarchy_projection, validation_projection, library_validation_projection, study_projection)); resources["ui_projection_coordinator"] = projection_coordinator
+    projection_coordinator = UIProjectionCoordinator(projections=(sld_update_coordinator, control_update_coordinator, selection_projection, element_list_projection, event_messages_projection, project_hierarchy_projection, validation_projection, study_projection)); resources["ui_projection_coordinator"] = projection_coordinator
     ui_update_boundary = UIUpdateBoundary(event_bus=gridforge_application.event_bus, projection_coordinator=projection_coordinator, queued=True); resources["ui_update_boundary"] = ui_update_boundary; ui_update_boundary.subscribe()
     bind_event_delivery_metrics = getattr(
         canvas_plugin, "bind_ui_event_delivery_metrics_provider", None
@@ -3284,7 +3384,7 @@ def _build_application_impl(
     bind_event_delivery_metrics(lambda: ui_update_boundary.delivery_metrics)
     sld_update_coordinator.reconcile_current_state()
     control_workspace.refresh()
-    element_list_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"})); event_messages_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"})); library_event_messages_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"})); validation_projection.refresh_from_application(); library_validation_projection.refresh_from_application(); selection_projection.refresh()
+    element_list_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"})); event_messages_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"})); validation_projection.refresh_from_application(); selection_projection.refresh()
     # Project close is already completed by MainWindow.closeEvent before
     # UILifecycle.shutdown. Shutdown must only release remaining presentation
     # document state; it must never re-run the Application project transition

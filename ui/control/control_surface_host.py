@@ -595,14 +595,6 @@ class ControlSurfaceHost(QWidget):
             if isinstance(widget, MapWorkspaceView):
                 widget.set_document(self._sld_document)
 
-    def bind_library_diagnostics(self, widget: QWidget) -> None:
-        """Bind an independent Messages/Validation projection to Libraries."""
-        editor = self._host.widget("library-editor")
-        bind = getattr(editor, "bind_diagnostics_widget", None) if editor is not None else None
-        if not callable(bind):
-            raise RuntimeError("Libraries editor is not configured.")
-        bind(widget)
-
     def bind_transient_result_provider(self, provider: Any) -> None:
         """Bind Study Cases immutable transient presentation data to Reports."""
         if self._study_reports_view is None:
@@ -759,6 +751,7 @@ class ControlSurfaceHost(QWidget):
         explorer: QWidget | None = None,
         inspector: QWidget | None = None,
         diagnostics: QWidget | None = None,
+        elements: QWidget | None = None,
         status: QWidget | None = None,
         tool_settings: QWidget | None = None,
     ) -> None:
@@ -769,6 +762,7 @@ class ControlSurfaceHost(QWidget):
         widgets = {
             "explorer": explorer,
             "sidebar": inspector,
+            "elements": elements,
             "diagnostics": diagnostics,
             "status": status,
             "tool_settings": tool_settings,
