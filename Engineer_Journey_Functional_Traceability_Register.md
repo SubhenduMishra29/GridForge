@@ -4033,3 +4033,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 - Lifecycle refinement: Control workspace disposal now releases both Ladder and FBD navigation controllers; FBD clears its node-position callback first. Protection view disposal disconnects its selection observer and disposes inherited navigation bindings. No additional state owner is introduced.
+
+### Phase 1B — contextual selection consistency (2026-12-28)
+- Engineer journey: when an operator deselects the last Protection canvas object, the Inspector must return to its empty/context-neutral state rather than showing stale relay/function settings.
+- Implementation: ProtectionGraphicsSurface._on_scene_selection now clears the existing canonical SelectionManager.PROTECTION domain when Select mode is active and no Protection node remains selected. The SelectionManager remains the only selection authority and its existing subscribers drive Inspector synchronization.
+- Remaining: audit equivalent Control and SLD clear paths; establish explicit Study case/result selection context; align empty-selection and contextual action states; GUI acceptance pending.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
