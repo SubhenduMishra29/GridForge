@@ -53,7 +53,13 @@ class _LadderView(EngineeringCanvasView):
 
     def keyPressEvent(self, event) -> None:
         """Cancel an active Ladder tool/preview with the common Escape gesture."""
-        if event.key() == Qt.Key.Key_Escape:
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and (
+                self._interaction.active_tool is not None
+                or self._interaction.rung_reorder_active
+            )
+        ):
             self._interaction.cancel()
             event.accept()
             return
