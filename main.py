@@ -1985,6 +1985,7 @@ def _build_application_impl(
         "view.reports": lambda: _navigate_from_application_chrome("reports"),
         "view.maximize_editor": _toggle_active_editor_maximize,
         "view.toggle_explorer": lambda: _toggle_active_region("explorer"),
+        "view.toggle_tool_shelf": lambda: _toggle_active_region("tool_shelf"),
         "view.toggle_inspector": lambda: _toggle_active_region("sidebar"),
         "view.toggle_messages": lambda: _toggle_active_region("diagnostics"),
         "view.toggle_tool_settings": lambda: _toggle_active_region("tool_settings"),
@@ -2149,10 +2150,11 @@ def _build_application_impl(
         if action_id in sld_only_actions and (not project_active or discipline != "sld"):
             return False
 
-        if action_id in {"view.toggle_explorer", "view.toggle_inspector",
+        if action_id in {"view.toggle_explorer", "view.toggle_tool_shelf", "view.toggle_inspector",
                          "view.toggle_messages", "view.toggle_tool_settings"}:
             region_id = {
                 "view.toggle_explorer": "explorer",
+                "view.toggle_tool_shelf": "tool_shelf",
                 "view.toggle_inspector": "sidebar",
                 "view.toggle_messages": "diagnostics",
                 "view.toggle_tool_settings": "tool_settings",
@@ -2271,6 +2273,7 @@ def _build_application_impl(
             )
         region_by_action = {
             "view.toggle_explorer": "explorer",
+            "view.toggle_tool_shelf": "tool_shelf",
             "view.toggle_inspector": "sidebar",
             "view.toggle_messages": "diagnostics",
             "view.toggle_tool_settings": "tool_settings",
@@ -2388,6 +2391,7 @@ def _build_application_impl(
     shared_utility_actions = (
         "view.maximize_editor",
         "view.toggle_explorer",
+        "view.toggle_tool_shelf",
         "view.toggle_inspector",
         "view.toggle_messages",
         "view.toggle_tool_settings",
