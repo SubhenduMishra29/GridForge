@@ -25038,3 +25038,12 @@ Date: 2026-12-26
 - Corrected the earlier inaccurate duplicate-Workspaces-menu claim: the inspected candidate has one Modes menu and focused-surface navigation aliases; aliases are not evidence of duplicate workspace ownership.
 - Corrected `audit/SH11_REFERENCE_SCREEN_MATRIX.md`: ordinals 9 and 41 are assigned to Electrical CAD/Panel/Wiring, yielding six families totaling 54 unique screenshots (57 archive entries less three exact duplicate aliases).
 - No application source behavior changed in this Phase 0 documentation batch. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. This is a source/documentation audit, not visual acceptance.
+
+## 2026-12-28 — Edit Mode state-owner audit
+
+- Audited `ui/tools/tool_mode.py`, `ui/workspace/engineering_context.py`, `ui/core/action_router.py`, `ui/control/control_surface_host.py` and the pending SH-11 MainWindow composition.
+- Confirmed `ToolMode` and `EditorContext.tool_mode` are per-tool/per-editor interaction states, not application Edit Mode.
+- Confirmed UIActionRouter owns action routing and enabled/checked projections, not application mode state.
+- Identified `EngineeringContextStore` as the strongest existing single presentation-state owner candidate; its current `EngineeringContext` does not yet include an application editing-state field.
+- No dedicated application-wide Edit Mode owner was found in the audited path. A complete mutating-entry-point audit and user decision on the complementary non-edit state/startup default remain required before implementation.
+- No source behavior changed; source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
