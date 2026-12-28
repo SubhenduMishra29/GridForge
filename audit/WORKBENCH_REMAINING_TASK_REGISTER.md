@@ -3432,3 +3432,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Apply the mode projection to sld-editor from the existing composition-root transition, alongside Control, Protection and Study editors.
 - [ ] Confirm the Tool Shelf/Tool Settings disabled presentation, SLD selection and Inspector read-only behavior across all four discipline destinations in the GUI.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Application remains the authorization authority. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-28 — SH-11 VIS-DRAW-06 palette/canvas stroke-weight parity
+
+- [x] Trace explicit `stroke_width` metadata from canonical `SymbolDefinition` through committed `EquipmentItem` and transient `SymbolPreviewItem`.
+- [x] Correct `PaletteSymbolAdapter` so explicitly weighted line primitives (including the built-in 3.6-width Busbar) use their catalogue stroke width instead of the generic palette pen width.
+- [x] Scope the pen override to that line draw and restore painter state; leave ordinary line widths and rectangle/circle/text palette behavior unchanged.
+- [ ] Compare Busbar and ordinary conductor palette icons against placement preview and committed canvas in normal/active/selected/disabled states and high-DPI displays.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
