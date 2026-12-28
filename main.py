@@ -1819,6 +1819,8 @@ def _build_application_impl(
         ),
         activate_workspace=_navigate_from_application_chrome,
         active_workspace_id=workspace_controller.active_workspace_id,
+        set_workbench_mode=gridforge_application.set_workbench_mode,
+        workbench_mode=gridforge_application.workbench_mode.value,
         navigation_workspace_ids={
             "project": SLD_WORKSPACE_ID,
             "libraries": LIBRARY_WORKSPACE_ID,
@@ -2137,6 +2139,32 @@ def _build_application_impl(
         selected = bool(context.selected_ids)
         active_tool = context.active_tool
         discipline = context.discipline
+        study_mode = gridforge_application.workbench_mode.value == "study"
+
+        # Study Mode permits inspection/navigation and Study-workflow actions,
+        # but never exposes base-model authoring, editing history or commits.
+        if study_mode:
+            if action_id in {
+                "move", "sld_wire", "paste", "delete", "edit.select_all",
+                "edit.cut", "edit.box_select", "edit.move", "edit.drag_move",
+                "edit.rotate", "edit.rotate_ccw", "sld.rotate_symbol_cw",
+                "sld.rotate_symbol_ccw", "edit.mirror_horizontal",
+                "edit.mirror_vertical", "undo", "redo", "undo_project",
+                "redo_project", "network.commit_draft",
+            }:
+                return False
+            if action_id.startswith("tool."):
+                try:
+                    definition = action_router.definition(action_id)
+                except (KeyError, RuntimeError, ValueError):
+                    return False
+                editor_type = definition.metadata.get("editor_type") or definition.scope
+                if editor_type in {"sld", "control", "protection"}:
+                    return definition.tool_id == "select"
+                if editor_type == "study":
+                    return project_active
+            if action_id.startswith(("edit.", "sld.", "control.", "protection.")):
+                return False
         # These routed handlers operate on the SLD canvas/selection manager.
         # Do not advertise them as available while another editor owns focus;
         # otherwise a shortcut or menu action can mutate the hidden SLD.
@@ -2357,23 +2385,6 @@ def _build_application_impl(
         if definition.icon_id:
             return _tool_icon_adapter.icon_for_icon_id(definition.icon_id)
         return None
-
-    # Expose the existing SLD equipment tools as icon-first quick actions.
-    # These are existing routed tool actions, not new tool definitions or
-    # direct ToolManager calls from MainWindow.
-    # contextual_tool_definitions() already applies the canonical electrical
-    # category order. Project that ordered list into routed action IDs instead
-    # of relying on dictionary iteration order from the global action catalog.
-    sld_equipment_action_ids = tuple(
-        f"tool.sld.{definition.tool_id}"
-        for definition in sld_tool_definitions
-        if definition.tool_id not in {"select", "move", "wire"}
-        and action_router.has(f"tool.sld.{definition.tool_id}")
-    )
-    contextual_actions_by_workspace["sld"] = (
-        *contextual_actions_by_workspace["sld"],
-        *sld_equipment_action_ids,
-    )
 
     window.configure_project_command_toolbar(
         action_router,
