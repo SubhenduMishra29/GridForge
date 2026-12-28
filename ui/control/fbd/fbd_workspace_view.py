@@ -818,5 +818,10 @@ class FBDWorkspaceView(QWidget):
         self._canvas.project(self._read_model, page.page_id)
         self._view.fit_content()
 
+    def dispose(self) -> None:
+        """Release the shared viewport navigation bindings."""
+        self._canvas.set_position_committed_handler(None)
+        self._view.dispose()
+
 
 __all__ = ["FBDWorkspaceView"]
