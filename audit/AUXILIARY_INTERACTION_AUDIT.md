@@ -177,3 +177,33 @@ GridForge currently mixes modal QMessageBox feedback, workspace-local QLabel sta
 ### Pass-4 status
 
 Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
+
+
+## Pass 5 — Control FBD authoring and Protection Inspector feedback (2026-12-28)
+
+### Control FBD authoring surface
+
+**Sources:** `ui/control/fbd/fbd_workspace_view.py`, `ui/control/fbd/fbd_canvas.py`.
+
+- The FBD workspace uses one local status label for project state, command outcomes, validation and canvas refresh. The inspected FBD view does not assign accessible names/descriptions to that status surface or its numerous authoring controls (page selector, block type/configuration, node/port selectors, variable fields and action buttons). This is a significant gap relative to the more fully labelled Control Inspector and Protection authoring surfaces.
+- The status label receives raw exception text from generic command execution and most authoring handlers. Normalize user-facing explanations, identify the affected FBD page/node/variable/connection, and preserve technical details in a diagnostic record.
+- **Confirmed input-loss defect:** `_execute()` returns a boolean indicating command success. In `_add_variable_clicked()`, the caller ignores that return value and clears the variable name and initial-value fields immediately after calling `_execute(UpsertFBDVariable(...))`. A rejected/failed Application command therefore erases the user's entered values even though no variable was committed. Clear those fields only when `_execute()` returns True; retain the data on failure.
+- Other FBD authoring paths provide a useful contrast: node creation clears its fields only when `_execute()` returns True. Preserve this success-gated pattern consistently.
+- Type-mismatch connection feedback is clear and domain-specific; variable parsing identifies IEC type constraints. Improve the path from validation failure to the exact field/port and focus it for correction.
+- `fbd_canvas.py` attaches routing failures to connection tooltips. Confirm that a tooltip alone is sufficient for a persistent engineering diagnostic; route-blocking errors should also be discoverable in Messages/Inspector without requiring hover.
+- No FBD confirmation dialogs were observed for page/node/connection/variable removal in inspected handlers. Determine whether these are intentionally reversible through canonical undo/redo and whether dependent-object consequences are shown before destructive removal; do not add modal prompts without checking transaction/undo semantics.
+
+### Protection Inspector cross-workspace navigation
+
+**Source:** `ui/protection/protection_workspace.py`.
+
+- Protection Function Authoring is a positive accessibility pattern: dialog and field labels/descriptions, strong focus policy, explicit tab order, and disabled Create when required compatible channels are missing.
+- Several Protection Inspector status surfaces are labelled and staged settings explicitly describe Apply/Discard semantics.
+- `_review_selected_measurement_bindings()` catches navigation exceptions and reports them inline. In contrast, `_locate_selected_wiring()` calls the instrumentation navigator directly without a local exception boundary. A stale/missing target or navigator failure can escape the button handler instead of becoming recoverable feedback. Bring the two navigation paths under a consistent failure/reporting contract.
+- Endpoint reconciliation errors and measurement-binding navigation errors include exception type/message in user-visible labels/list entries. Provide concise actionable text and preserve the technical cause in Messages/diagnostics.
+- The Protection Inspector includes several status labels but not all have explicit accessible names/descriptions in the inspected constructor (notably editor, dependency-baseline and physical-wiring status labels). Complete the status announcement contract.
+- The explicit Apply/Discard staged-edit boundary is positive and should remain; no discard confirmation is required solely for unsubmitted staged values if the UI continues to clearly label them as uncommitted.
+
+### Pass-5 status
+
+Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
