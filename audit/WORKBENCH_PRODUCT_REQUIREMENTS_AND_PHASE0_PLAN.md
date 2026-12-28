@@ -310,3 +310,28 @@ No dedicated application-wide editing-state owner was found in the audited path.
 ### Unresolved user policy decision
 
 The user has approved Edit Mode as a genuine editing-state selection but has not selected the state that is active when editing is off. Do not silently interpret it as read-only, review, study execution, or navigation mode. The smallest complete state model must be presented for user approval after the mutating-entry-point audit.
+
+## 13. Main-menu and context-menu inventory correction — 2026-12-28
+
+### Native menu inventory
+
+The source audit of the pending SH-11 candidate inspected `ui/main_window.py`, `main.py`, `ui/plugins/shell_plugin.py` and `ui/core/action_catalog.py`.
+
+- `MainWindow.configure_engineering_chrome()` explicitly creates one native `Modes` menu and its `Study Mode` submenu.
+- `main.py` configures project/navigation and contextual toolbars; it does not create additional native menus in the inspected composition path.
+- `ShellPlugin` composes the central header/canvas/status surface; it does not create native menus.
+- `action_catalog.py` defines action metadata and routes, not menu-bar structure.
+- Therefore the earlier claim of two competing native Workspaces menus was incorrect, and the proposed File/Edit/View/Tools/Studies/Help hierarchy is a **future design proposal**, not a description of the current implemented menu bar.
+- The complete desired native menu hierarchy must be designed from the actual action inventory; do not add a menu merely to match a proposed list.
+
+### Context-menu correction status
+
+The generic navigation context menu was removed from `EngineeringCanvasView` on the SH-11 contribution branch in commit `72231ff9e5cd1ac1c79b496650113200ea9dd351`. The shared NavigationController and explicit zoom/fit/reset methods remain. SLD's selection-aware context menu is unchanged. The correction is source-present on PR #2090 and remains subject to PR review/reconciliation.
+
+### Current menu/action findings
+
+- **Confirmed:** Edit Mode still activates the SLD navigation alias; this must become a state-only transition.
+- **Confirmed:** Study Mode's `studies` alias must be normalized to canonical workspace ID `study` before checked-state comparison.
+- **Confirmed:** the full SLD equipment ToolDefinition list is projected into the contextual toolbar while the Tool Shelf remains the full catalogue.
+- **Open:** inventory every command/action across project toolbar, contextual toolbar, utility rail, keyboard shortcuts, command palette and discipline tool shelves before removing other controls.
+- **Open:** decide which top-level menus are genuinely needed and assign each action to exactly one primary menu/category. Toolbar shortcuts may project the same canonical action where they serve a distinct high-frequency workflow; they must not create another owner.
