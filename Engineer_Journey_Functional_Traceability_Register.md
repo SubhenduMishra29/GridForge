@@ -3969,3 +3969,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Changed path: `core/application/application.py`.
+
+
+### SH-11 — ETAP-style SLD main-window first-use arrangement (2026-12-28)
+- Reference: supplied ETAP Load Flow Analysis main-window screenshot, mapped to direct SLD reference ordinal 8 in `audit/SH11_REFERENCE_SCREEN_MATRIX.md`.
+- Expected engineer journey: open the project into a drawing-first SLD surface; the canvas is the dominant white workspace; compact tools remain reachable; Project/Equipment Explorer, Properties Inspector and Messages can be opened from existing panel controls; selecting an object can reveal the Inspector without changing Core/Application state.
+- Source correction: SLD workspace defaults and SLDEditor initialization now keep Explorer, Inspector and Messages hidden on first open. Existing panel controls, selection-driven Inspector behavior, user overrides, Tool Shelf, document tabs and status remain in place.
+- Architecture: no second shell, dock manager, workspace state model, action router or engineering-state authority was introduced. MainWindow/ShellPlugin/WorkspaceRealizer/EngineeringEditorHost remain canonical.
+- Remaining: right-side utility/action rail, exact menu/toolbar ordering and density, full visual proportions, and authorized interactive GUI acceptance. Status: IMPLEMENTED — UNACCEPTED (SOURCE); SH-11 remains PARTIAL. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
