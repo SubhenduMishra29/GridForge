@@ -494,3 +494,7 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Transient cursor/gesture previews remain transient. Explicit per-element/subgraph promotion validates detached Core candidates and atomically updates Core plus SLD bindings while retaining the same visual node.
 - Legacy `draft_networks`/`draft_network` payloads must migrate losslessly to their exact SLD documents before new serialization omits the old keys. Preserve project-history and recovery semantics.
 - Next: complete DraftNetwork consumer/field matrix and define canonical SLD authoring schema before deleting any legacy class/consumer. No production code changed; implementation/runtime acceptance pending.
+
+### 2026-12-28 — SH-11 VIS-DRAW-05 Bus attachment geometry
+- Corrected draft Bus attachment marker and snap-point projection so the orientation stored in the creation state is applied once by the parent SymbolPreviewItem transform, not once by both the Bus geometry definition and parent transform.
+- Preserved Bus attachment identity/cardinality and left committed Bus/Core paths unchanged. Source implementation only; cardinal-orientation and wire-attachment GUI acceptance remains pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
