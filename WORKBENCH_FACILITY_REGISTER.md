@@ -471,3 +471,11 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Confirmed renderer route signatures include resolved endpoint coordinates, so node movement or symbol transform invalidates prior route projection. Automatic routes recalculate around current obstacles. Engineer-owned orthogonal routes retain authored bends and add transient endpoint elbows. Manual routes retain bends without the orthogonal-elbow guarantee.
 - Confirmed draft wire projection signatures include resolved endpoint positions, preventing stale geometry after draft equipment movement. Reconnection remains a separate electrical mutation and preserves the opposite endpoint/connection identity.
 - Open: single-symbol transform UI path, manual route movement policy, mixed draft group transforms, listener cleanup, transform-order parity and runtime acceptance. Status PARTIAL; no production code changed or runtime checks run.
+
+
+### 2026-12-28 — Cross-workspace equipment terminal availability
+- Recorded requirement that insertion of one canonical equipment instance automatically exposes its applicable power terminals in Power/SLD, control interfaces in Control, and measurement/instrument interfaces in Instrumentation.
+- Preserved the distinction between shared canonical identity and workspace-specific projection: equipment ID plus semantic terminal role remains authoritative; display numbering/designations are deterministic, scoped labels and must not become endpoint identity.
+- Source evidence: EquipmentDefinition/CreationDefinition/SymbolDefinition/Core terminal-role reconciliation; MeasurementChannel source-terminal validation; SLD physical instrumentation carrier and terminal-block-point projection; documented Application transactional insertion flow.
+- Not yet source-proven: automatic discovery/rendering of newly inserted interfaces in Control and dedicated Instrumentation canvases, general interface-domain taxonomy, numbering allocator and cross-workspace reload/undo behavior.
+- Required next: trace InsertEquipmentIntoConnectionCommand/ElectricalInsertionService, transaction rollback/history, semantic event publication, and each workspace's read-model/projection consumer. Status PARTIAL/source-only; no production code changed or runtime checks run.
