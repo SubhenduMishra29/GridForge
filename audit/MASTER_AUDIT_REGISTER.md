@@ -2842,3 +2842,27 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Schema-v4 plan validation rejects incomplete extents, invalid orientation, non-world/non-mm coordinates and horizontal/vertical extents outside the declared viewport window before backend writes.
 - ODA output writes orientation-specific paper/viewport geometry and manifest schema v2 records per-sheet orientation/extents and the drawing-plan digest. Existing numeric scale validation from PR #2084 remains in place and applies to orientation-specific viewport height.
 - Source-only integration; contributor test additions were deferred under the tests-later restriction. Focused plan/backend tests, ODA conversion, round-trip, persistence and independent CAD interoperability remain open.
+
+
+## GF-MASTER-0191 — Application-wide messages, dialogs, popups and auxiliary interaction audit — AUDIT IN PROGRESS
+
+- Created `audit/AUXILIARY_INTERACTION_AUDIT.md` as the working inventory for message boxes, dialogs, confirmations, file pickers, context menus, command palette, Messages/diagnostics, status notifications, tooltips, progress and auxiliary windows.
+- Source reviewed on the #2022 continuation branch includes `main.py`, `ui/main_window.py`, `ui/plugins/{menu_plugin,shell_plugin,status_plugin}.py`, `ui/control/control_surface_host.py`, `ui/panels/study_cases_panel.py`, `ui/panels/messages_panel.py`, `ui/panels/voltage_transformer_secondary_circuit_panel.py`, `ui/editors/library/drawing_manager_dialog.py`, `ui/canvas/graphics_view.py`, `ui/sld/items/sld_connection_item.py` and Protection authoring/workspace source.
+- Confirmed patterns to preserve: PT/CVT deletion describes exact retained carrier/terminal/accessory records and defaults to No; Drawing Manager explicitly distinguishes register-record removal from artifact deletion and protects Approved/As Built records; Command Palette and Protection Function Authoring expose useful keyboard/accessibility metadata.
+- Confirmed concerns: raw exception text is exposed in several modal critical/warning boxes; routine success and unavailable-configuration states use repeated modal information boxes; Study completion/failure is surfaced mainly through button text/tooltip; project search opens a modal result after selecting the first match; context-menu accessibility and consistent action feedback are uneven.
+- Remaining: exhaustive call-site inventory, shared interaction/error contract, file overwrite/cancel/recovery review, progress/cancellation coverage, focus restoration and screen-reader announcements, then authorized GUI acceptance.
+- **Evidence boundary:** source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+## GF-MASTER-0191 — AUX-UI-01 Pass 2: project/document close and auxiliary dialogs
+
+**CRITICAL finding:** `main.py::_close_sld_document()` maps every dialog outcome other than the explicit Save button or Cancel button to `decision = "discard"`. A dismissal yielding no clicked button can therefore discard a dirty SLD document. The project-level Save/Discard/Cancel provider correctly maps all unrecognized outcomes to Cancel; reuse that fail-safe rule for document closure. GUI confirmation remains pending.
+
+Additional source findings: RecoveryArtifactManagerDialog has strong explicit No-default destructive confirmations and retention recheck but lacks explicit accessibility metadata/focus sequencing; DWGExportDialog lacks explicit accessibility metadata/focus sequencing and accepts on any non-raising workflow callback result; ProjectMergeHeadSelectionDialog lacks explicit accessibility metadata/focus sequencing and presents raw exception text inline; StatusPlugin transient `showMessage` has no explicit timeout/priority contract; MessagesPanel single-click and activation both trigger navigation despite a separate Navigate button. Preserve positive inline archive feedback and exact data-scope warnings.
+
+No code correction, tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were performed.
+
+
+## GF-MASTER-0191 — AUX-UI-01 Pass 3: discipline-specific feedback and editor surfaces
+
+Reviewed CT secondary-channel and transient-model editors, Transformer staged configuration, phase-domain conductor authoring, Protection measurement binding, Control Inspector and Control workspace. Positive patterns include accessible field descriptions, project/document activation fencing, explicit Apply/Discard staging for Transformer edits and inline engineering validation. A cross-cutting concern is fragmented feedback ownership across StatusPlugin/QStatusBar, ControlStatusBar, per-panel status labels, button text/tooltips and Messages; important failures may be visible only in one local/transient surface. `ControlStatusBar` labels lack explicit accessible names/descriptions in inspected source. FBD and field-level validation/focus acceptance remain open. No source changes or execution checks were performed.
