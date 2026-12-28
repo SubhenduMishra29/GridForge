@@ -1759,6 +1759,10 @@ class ControlWorkspace(QWidget):
                 # release Future ownership, but do not present stale UI feedback.
                 pass
 
+    def cancel_transient_interactions(self) -> None:
+        """Cancel uncommitted Ladder placement/connection previews on mode change."""
+        self._interaction.cancel()
+
     def dispose(self) -> None:
         """Release Control workspace resources and retain failed steps for retry."""
         if self._disposed and self._dispose_pending_steps == []:
