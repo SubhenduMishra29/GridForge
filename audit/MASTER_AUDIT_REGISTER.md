@@ -2885,3 +2885,16 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Protection's measurement-binding navigation catches failures, but physical-wiring navigation does not; add consistent recoverable error feedback. Several Protection Inspector status labels need accessible metadata.
 - Positive patterns: Protection function dialog has explicit field metadata, tab order and missing-channel gating; staged Protection Apply/Discard is clearly described.
 - Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
+
+
+## GF-MASTER-0194 — Studies execution, archive and transient playback feedback — AUDIT OPEN
+
+- `_start_run()` calls the submission handler without a local exception boundary before establishing Future/polling state; synchronous submission errors can escape without recoverable workspace feedback.
+- `_cancel_active_study()` disables Cancel before calling the handler and has no exception boundary; handler failure can leave cancellation disabled. Preserve request-accepted versus terminal-cancelled distinction.
+- Future exceptions are shown verbatim in the Run button tooltip; terminal progress feedback is button-local and may not persist in Inspector/Results/Messages.
+- Archive verification correctly distinguishes missing/empty/partial/verified and archive filtering clears stale selection/export state. Verification failures currently surface raw error text in label/tooltip.
+- Archive comparison handler has no local exception boundary; preserve selected records and provide retryable feedback on failure.
+- Study export cancellation is a safe no-op, but export failures show raw exception text in a modal warning and successful export has no explicit non-modal feedback/path confirmation.
+- Transient playback correctly restricts playback to completed/current/non-historical/full-source results and stops/invalidate timers/sessions when context is replaced. Several playback failure paths silently clear/stop without consistent reason or persistent diagnostic.
+- Extensive Study and Transient accessible metadata is a positive baseline; GUI/screen-reader acceptance remains unverified.
+- Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
