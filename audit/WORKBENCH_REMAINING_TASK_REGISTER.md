@@ -3460,3 +3460,7 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Implement schema/model changes only after fixture definitions and patch plan are reviewed.
 - [ ] Continue to defer test execution, imports, compilation, CI/workflows, startup/runtime, GUI/accessibility and numerical checks until explicitly authorized.
 - **Disposition:** design approved and schema/migration specification frozen; production implementation not started.
+
+
+- [x] Prepare Phase A file-by-file source patch plan covering typed contracts, SLDNode/SLDConnection, SLDDocument revisions, strict v5 validation and coordinated package version cutover; recorded in plan Section 26.
+- [ ] Begin Phase A implementation in small reviewable commits after the patch plan and migration fixture definitions are accepted; do not change version constants ahead of complete serializer/validator/migration paths.
