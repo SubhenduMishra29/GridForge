@@ -486,3 +486,7 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - ControlUpdateCoordinator refreshes the Control read model for its declared Control/MeasurementChannel/InstrumentationWiring events but excludes equipment insertion, ElementCreated, TopologyChanged and NetworkChanged. Automatic equipment terminal discovery in the Control canvas is not source-proven.
 - InstrumentationWiringService owns a separate explicit physical wiring inventory and terminal-point/tag allocation. Electrical insertion does not automatically create terminal-block points, physical wiring records or MeasurementChannels. SLD instrumentation projection consumes existing inventory and does not create connectivity.
 - Next design increment: typed interface semantics on canonical equipment terminals; enriched Application read model; consistent equipment/interface change event; Control and Instrumentation projection consumers; explicit physical record/channel authoring; deterministic scope-aware designation allocation; undo/redo and reload reconciliation. Status PARTIAL/source-only; no production changes/runtime checks.
+
+### 2026-12-28 — SH-11 VIS-DRAW-03 preview rendering parity
+- Corrected the transient SLD SymbolPreviewItem text primitive path to use the committed EquipmentItem local counter-reflection behavior for X-only and combined X+Y mirror states.
+- Source implementation only; visual preview → placed draft → committed acceptance across mirror/rotation combinations remains pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
