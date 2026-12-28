@@ -630,9 +630,11 @@ class FBDWorkspaceView(QWidget):
                 scope_owner_id=str(owner_id) if owner_id else None,
                 initial_value=self._parse_initial_value(data_type, self._variable_initial.text()),
             )
-            self._execute(UpsertFBDVariable(variable=variable.to_dict()))
-            self._variable_name.clear()
-            self._variable_initial.clear()
+            if self._execute(UpsertFBDVariable(variable=variable.to_dict())):
+                # Preserve the engineer's entry unless Application confirms
+                # that the variable command was committed successfully.
+                self._variable_name.clear()
+                self._variable_initial.clear()
         except Exception as exc:
             self._status.setText(f"Variable rejected: {exc}")
 
