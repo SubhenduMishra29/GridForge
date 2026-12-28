@@ -112,6 +112,9 @@ class MainWindow(QMainWindow):
         self._active_workspace_id: str | None = None
         self._active_navigation_id: str | None = None
         self._navigation_workspace_ids: dict[str, str] = {}
+        self._utility_rail: QToolBar | None = None
+        self._utility_rail_action_ids: dict[str, tuple[str, ...]] = {}
+        self._utility_rail_actions: dict[str, QAction] = {}
 
     def configure_engineering_chrome(
         self,
@@ -305,6 +308,117 @@ class MainWindow(QMainWindow):
         self._contextual_actions = actions
         self.set_active_workspace(active_workspace_id)
 
+    def configure_utility_rail(
+        self,
+        action_router: Any,
+        workspace_action_ids: dict[str, tuple[str, ...]],
+        *,
+        active_workspace_id: str | None = None,
+    ) -> None:
+        """Install a compact right-side rail backed by canonical routed actions.
+
+        The rail owns only Qt presentation. It reuses the same action IDs and
+        router as the contextual toolbar; it does not create command handlers,
+        workspace state or a second action authority.
+        """
+        if not callable(getattr(action_router, "dispatch", None)):
+            raise TypeError("action_router must expose canonical dispatch().")
+        if not isinstance(workspace_action_ids, dict):
+            raise TypeError("workspace_action_ids must be a dictionary.")
+        glyphs = {
+            "zoom_in": "＋",
+            "zoom_out": "−",
+            "fit_view": "⌂",
+            "view.maximize_editor": "□",
+            "view.toggle_explorer": "▤",
+            "view.toggle_inspector": "ⓘ",
+            "view.toggle_messages": "≡",
+            "view.toggle_tool_settings": "⚙",
+        }
+        normalized: dict[str, tuple[str, ...]] = {}
+        for workspace_id, action_ids in workspace_action_ids.items():
+            if not isinstance(workspace_id, str) or not workspace_id.strip():
+                raise ValueError("Workspace IDs must be non-empty strings.")
+            if not isinstance(action_ids, tuple) or any(
+                not isinstance(action_id, str) or not action_id.strip()
+                for action_id in action_ids
+            ):
+                raise ValueError("Each utility-rail action list must be a tuple of action IDs.")
+            if len(set(action_ids)) != len(action_ids):
+                raise ValueError(f"Duplicate utility-rail action in {workspace_id!r}.")
+            missing = tuple(action_id for action_id in action_ids if not action_router.has(action_id))
+            if missing:
+                raise KeyError(f"Utility-rail actions are not routed: {missing!r}")
+            normalized[workspace_id] = action_ids
+
+        if self._utility_rail is not None:
+            self.removeToolBar(self._utility_rail)
+            self._utility_rail.deleteLater()
+
+        toolbar = QToolBar("Engineering Utilities", self)
+        toolbar.setObjectName("GridForgeEngineeringUtilityRail")
+        toolbar.setAccessibleName("Engineering utility rail")
+        toolbar.setAccessibleDescription(
+            "Compact view and navigation actions for the active engineering workspace."
+        )
+        toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        toolbar.setMovable(False)
+        toolbar.setFloatable(False)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setMinimumWidth(44)
+        toolbar.setMaximumWidth(52)
+
+        actions: dict[str, QAction] = {}
+        all_ids = tuple(dict.fromkeys(
+            action_id
+            for action_ids in normalized.values()
+            for action_id in action_ids
+        ))
+        for index, action_id in enumerate(all_ids):
+            if index in (3,):
+                toolbar.addSeparator()
+            definition = action_router.definition(action_id)
+            action = QAction(glyphs.get(action_id, definition.title[:2]), self)
+            action.setObjectName(f"GridForgeUtility_{action_id.replace('.', '_')}")
+            action.setToolTip(definition.description or definition.title)
+            action.setStatusTip(definition.description or definition.title)
+            action.setCheckable(definition.checkable)
+            action.triggered.connect(
+                lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id)
+            )
+            toolbar.addAction(action)
+            button = toolbar.widgetForAction(action)
+            if button is not None:
+                button.setAccessibleName(definition.title)
+                button.setAccessibleDescription(definition.description or definition.title)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            actions[action_id] = action
+
+        self.addToolBar(Qt.ToolBarArea.RightToolBarArea, toolbar)
+        self._utility_rail = toolbar
+        self._utility_rail_action_ids = normalized
+        self._utility_rail_actions = actions
+        self._refresh_contextual_toolbar()
+        self.set_active_workspace(active_workspace_id)
+
+    def _refresh_utility_rail(self) -> None:
+        router = self._contextual_action_router
+        active = self._active_workspace_id
+        visible_ids = set(self._utility_rail_action_ids.get(active or "", ()))
+        for action_id, action in self._utility_rail_actions.items():
+            visible = action_id in visible_ids
+            action.setVisible(visible)
+            if not visible:
+                continue
+            try:
+                action.setEnabled(bool(router.is_enabled(action_id)))
+                if action.isCheckable():
+                    action.setChecked(bool(router.is_checked(action_id)))
+            except (KeyError, RuntimeError, TypeError, ValueError):
+                action.setEnabled(False)
+                if action.isCheckable():
+                    action.setChecked(False)
+
     def refresh_contextual_toolbar(self) -> None:
         """Re-project enabled and checked states from the canonical action router."""
         self._refresh_contextual_toolbar()
@@ -326,6 +440,7 @@ class MainWindow(QMainWindow):
                 action.setEnabled(False)
                 if action.isCheckable():
                     action.setChecked(False)
+        self._refresh_utility_rail()
 
     def _activate_workspace_from_navigation(self, workspace_id: str) -> None:
         handler = self._workspace_activation_handler
