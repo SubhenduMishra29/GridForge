@@ -3969,3 +3969,19 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
 - Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
 - Changed path: `core/application/application.py`.
+
+## 2026-12-28 — Workbench mode and four-discipline requirements traceability
+
+| Journey / contract | Required behavior | Current evidence | Status / acceptance gap |
+|---|---|---|---|
+| Select Edit Mode | Changes a genuine editing-state value independent of active workspace; does not navigate to SLD | Pending SH-11 candidate `ui/main_window.py::configure_engineering_chrome` currently binds Edit Mode to SLD navigation | OPEN — locate/reuse canonical state owner; define complementary non-edit state and startup default with user; verify safe transient-interaction transitions |
+| Select Study Mode discipline | Selects exactly one of SLD, Control, Protection or Studies without changing editing-state semantics | Pending candidate provides a Study Mode submenu and navigation callback | PARTIAL — canonical Study workspace ID is `study`, visible alias is `studies`; checked-state synchronization must normalize the alias |
+| SLD engineer journey | Discover equipment, place/configure, connect, inspect, validate, save/reopen and produce evidence | SLD editor, Tool Shelf, Inspector, Application commands and report projections are source-present | OPEN — complete function-to-owner traceability and engineer-journey acceptance; visual comparison remains separate |
+| Control engineer journey | Author Ladder/FBD, configure components, connect typed ports, undo/redo, persist and inspect execution feedback | Control workspace, typed command/service paths, Inspector and execution projections are source-present | OPEN — complete journey and identify remaining function gaps; do not infer acceptance from source presence |
+| Protection engineer journey | Configure relay functions/settings, bind CT/PT/CVT measurements, connect/validate, coordinate and export evidence | Protection workspace, ANSI function catalogue, measurement binding, TCC/coordination and provenance surfaces are source-present | OPEN — complete function-contract/provenance/coordination traceability and engineer acceptance |
+| Studies engineer journey | Author study cases, validate/execute supported solvers, inspect fresh results, compare/archive and report | Study workspace, study-case authoring, result/archive/comparison and report projections are source-present | OPEN — reconcile workspace identity and complete result/report journey; chart/table surfaces remain distinct from diagram canvases |
+| Cross-discipline handoff | Preserve project identity, revision, provenance and canonical object references when navigating between disciplines | Existing Application read models and instrumentation navigation composition are source-present | OPEN — end-to-end identity, stale-reference, selection handoff, save/reopen and project-switch acceptance |
+
+**Mode invariant:** workspace selection and editing state are orthogonal. Selecting a discipline must not implicitly enable editing; selecting Edit Mode must not change the discipline. UI availability is presentation policy only; Application command validation remains authoritative.
+
+**Verification boundary:** requirements/source traceability only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed.
