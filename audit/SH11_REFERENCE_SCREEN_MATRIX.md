@@ -774,3 +774,10 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Study Mode disables these authoring-only controls while preserving the drawing canvas, equipment selection/navigation, Project Explorer and Inspector for read-only inspection.
 - This is an interaction-policy requirement complementary to the reference layout; it does not claim pixel-level visual parity.
 - Source fetch-back only. Confirm disabled-state legibility, available inspection/navigation actions and all responsive layouts in an authorized GUI session. SH-11 remains PARTIAL.
+
+### SH-11 SLD — VIS-DRAW-01 annotation versus equipment collision correction (2026-12-28)
+
+- `SLDCanvasRenderSystem._reflow_annotation_layout()` previously built its occupied region only from annotations already placed. It could therefore place a label over a neighbouring equipment symbol even when no two labels intersected.
+- Reflow now receives the current committed/draft realized-node map, captures visible node scene bounds with a small spacing envelope, and treats those bounds as obstacles. For each annotation it excludes only that annotation's own `node_id`, preserving the engineer-authored anchor/offset around its owning symbol. Other equipment and higher-priority placed labels remain obstacles; the existing priority, density, zoom and scale-down/hide policy is retained.
+- The correction is transient presentation only: no annotation coordinates, SLD document values, equipment identities, terminal anchors, Core topology or persisted geometry are changed.
+- **Acceptance boundary:** source implementation/fetch-back only. Render dense diagrams with adjacent equipment, multiple labels on one node, hidden layers, zoom changes and crowded terminal blocks; inspect viewport-edge clipping separately. Annotation-vs-wire overlap and viewport-edge overflow are not claimed resolved. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
