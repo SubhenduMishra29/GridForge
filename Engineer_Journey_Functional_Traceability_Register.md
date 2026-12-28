@@ -4138,3 +4138,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The full dynamic Tools menu is removed because the discipline Tool Shelves are the full catalogue. Command Palette remains search over canonical actions/tools.
 - Topology/Map are View → Network Views; Reports is under Studies; Libraries remains a focused navigation destination.
 - Source-level menu ownership is corrected; final rendered order, action state and plugin lifecycle remain pending GUI/runtime acceptance.
+
+
+### Project/document lifecycle — safe dirty SLD close (2026-12-28)
+- The dirty-document close journey now requires an explicit Save or Don't Save decision. Cancel, Escape, window-close and any unrecognized result leave the document open and preserve unsaved changes.
+- Save remains the default; all three buttons retain accessible labels and descriptions.
+- Status: SOURCE CORRECTED; GUI acceptance of all decision/dismissal paths remains open. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
