@@ -1809,11 +1809,11 @@ def _build_application_impl(
 
     window.configure_engineering_chrome(
         (
-            ("project", "Project"),
             ("sld", "SLD"),
             ("control", "Control"),
             ("protection", "Protection"),
             ("studies", "Studies"),
+            ("project", "Project"),
             ("libraries", "Libraries"),
             ("reports", "Reports"),
         ),
