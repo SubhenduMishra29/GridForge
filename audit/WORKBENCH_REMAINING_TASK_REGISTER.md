@@ -3475,6 +3475,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Review fixture completeness and source compatibility before changing production migration registry or version constants.
 - [ ] Keep production implementation and test/runtime/GUI/engineering acceptance gates separate; no tests or runtime checks have been run.
 
+
+### Phase A1 source preflight — 2026-12-28
+
+- [x] Fetch exact target-branch Application SLD contract, SLD model, SLD document and persistence migration sources.
+- [x] Record legacy v4 endpoint/parser compatibility constraints and existing single-collection SLDModel ownership.
+- [x] Record A1/A2/A3 source boundaries and A4/A5 migration-fixture gate in plan Section 28.
+- [ ] Implement Qt-free typed authoring/binding/endpoint/intent contracts without changing v4 parsing or package schema constants.
+- [ ] Add contract fixture source files when the deferred test-authoring gate is lifted; do not execute tests.
+
 ## 2026-12-28 — SH-11 SLD-08 reconnect preview orientation
 
 - [x] Correct direct-route fallback preview ordering for source-end replacement (new source → elbow → unchanged target).
