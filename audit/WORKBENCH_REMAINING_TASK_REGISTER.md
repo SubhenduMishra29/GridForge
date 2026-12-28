@@ -3017,3 +3017,12 @@ Status: PARTIAL — Protection stale-selection correction committed. Source-only
 - [ ] Define Study workspace keyboard cancellation for dialogs/forms versus diagram interactions; do not cancel study execution when Escape is pressed in an unrelated control.
 
 Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Studies keyboard-focus acceptance remains open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+### Phase 1C — SLD/FBD/Studies keyboard cancellation audit
+- [x] SLD Escape cancels viewport-owned Tool Shelf palette-drag previews and restores the previously active tool via the existing _finish_palette_drag() owner.
+- [x] Existing SLD InteractionManager Escape routing remains authoritative for wire/terminal acquisition and active tool interactions; no second general cancellation authority added.
+- [x] FBD canvas audited: node movement is committed through its existing position-committed callback; no live connector/placement preview lifecycle was found, so no no-op Escape handler added.
+- [x] Study Editor and StudyToolRuntime audited: tool actions dispatch discrete Application workflows; Escape is not mapped to cancel_study() because that would risk cancelling execution from unrelated focus contexts.
+- [ ] Confirm SLD palette-drag Escape and keyboard focus behaviour in authorized GUI acceptance.
+- [ ] Define FBD transient interaction semantics only if a future preview/drag/connection session is introduced.
+- **Status:** SOURCE IMPLEMENTED / ACCEPTANCE PENDING. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
