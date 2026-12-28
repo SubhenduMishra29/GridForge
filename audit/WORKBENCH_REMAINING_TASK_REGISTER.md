@@ -3289,3 +3289,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Preserve report document/package provenance, explicit section availability states and Study export atomicity.
 - [ ] Complete authorized GUI/accessibility/export-collision/partial-publication and long-running export acceptance.
 - **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+### SLD visualisation — VIS-WIRE-01 source correction (2026-12-28)
+- [x] On committed connection realization failure, retire the previous route through _remove_realized() before publishing the failure diagnostic; do not leave stale wire geometry visible as current.
+- [x] Preserve canonical connection/endpoint identity and Core topology; reuse existing cleanup/retry ownership.
+- [ ] Verify forced route/graphics realization failure, selection/snap cleanup retry, diagnostic visibility and recovery on the next successful projection.
+- [ ] Continue VIS-WIRE-02 viewport-stable wire hit tolerance, VIS-DRAW-01 annotation collision/overflow and VIS-DRAW-02 bend targeting.
+- **Disposition:** SOURCE CORRECTED / FAILURE-RECOVERY ACCEPTANCE OPEN; no automated/runtime checks performed.
