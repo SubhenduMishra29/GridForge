@@ -872,3 +872,225 @@ This is a direct symbol inventory from the fetched Application source, not yet a
 | Migration of all existing saved project records | OPEN |
 
 **Phase 0 conclusion:** physical terminal availability is already supported by Core constructor design. The missing architectural capability is not terminal creation; it is a unified, stable cross-workspace read model and disciplined typed projections/mappings. The main retirement risk is the extensive Application command, persistence, selection, lifecycle and Study candidate dependency surface. The next step is to finish the repository-wide consumer/history/recovery call graph, then freeze the unified document schema and migration compatibility policy.
+
+
+## 15. Phase 0 source trace — command history, close/dirty state and recovery (2026-12-28)
+
+**Branch inspected:** `balance/engineering-workbench-continuation-2026-12-25`  
+**Inspection type:** targeted source fetch and static call-flow inspection only. No tests or runtime actions were performed.
+
+### 15.1 Draft authoring commands already participate in the canonical Application history
+
+Files:
+- `core/application/commands/draft_commands.py`
+- `core/application/draft/handlers.py`
+- `core/application/command_manager.py`
+- `core/application/history.py`
+
+Confirmed behavior:
+- Draft equipment, engineering update, removal, connection creation/removal, route update, reconnect, clipboard paste, branch replacement and whole-network commit are represented as immutable Application Commands.
+- Draft handlers register inverse operations on the active transaction. The handler source explicitly snapshots exact immutable DraftNetwork objects for rollback/undo; compound reconnect, branch replacement and paste operations use one captured snapshot as the inverse boundary.
+- `CommandManager.execute()` owns the normal handler → transaction commit → history sequence. Aggregate handlers can call `execute_in_transaction()` so child commands share one outer transaction and one history record.
+- `CommandHistory` is a state-only container; it does not execute commands or mutate Core. `CommandManager` executes inverse journals in reverse order.
+- Undo restores the inverse journal and moves the record from undo to redo. Redo re-executes the original immutable command through the normal execution path, creating a fresh transaction and fresh undo journal.
+- History is scoped by project/document identity and activation generation. Document-scoped commands require a persistent document ID; redo rejects stale project/document activation scope.
+- The history implementation retains at most 100 undo records. Records contain command objects and in-memory inverse closures; this is not a durable serialized command log.
+
+**Implication:** do not create a separate SLDDocument history stack. Migrate Draft authoring commands into the existing Application command/history boundary, preserving document scope, transaction composition, inverse behavior, redo re-execution and the current history retention policy unless separately redesigned. Existing in-memory command records cannot simply be assumed to survive process restart; persisted project history is a distinct mechanism.
+
+### 15.2 Promotion metadata is a special compatibility dependency
+
+`CommandManager` currently retains frozen `created_elements` history metadata for `network.commit_draft`. Undo publishes that metadata so the selection/projection layer can restore the prior authoring identity; redo re-executes the command and receives a fresh mapping.
+
+**Migration requirement:** replace this special case with a general authoring-element/Core-binding identity map carried by ordinary create/promote transactions. Undo/redo must preserve the same document element and SLD node IDs while reversing/reapplying only the Core binding and Core objects. Do not keep a whole-network commit command merely to preserve identity metadata.
+
+### 15.3 Recovery snapshots are durable diagnostics, not command replay
+
+Files:
+- `core/application/command_manager.py`
+- `core/application/recovery.py`
+- `core/application/bootstrap.py`
+- `core/application/project_lifecycle.py`
+- `core/persistence/project_persistence.py`
+
+Confirmed behavior:
+- When a transaction/history boundary becomes degraded, CommandManager asks its configured recovery snapshot provider for a mapping, hashes the snapshot, and can atomically write a versioned `gridforge.recovery-snapshot.v2` JSON artifact.
+- Recovery artifact inspection validates the envelope and digests. Its contract is read-only; it does not activate a project or replay unsaved data.
+- Application recovery composes a replacement Application and presentation-aware shell, loads the canonical project package, synchronizes and validates the replacement, then commits the replacement only after checks pass.
+- Recovery composition explicitly states that unsaved recovery artifacts are not replayed as project truth.
+- Bootstrap installs/restores CommandManager history-scope and recovery providers as project/application composition changes.
+- The project package separately persists Core network, SLD presentations, DraftNetworkCollection, project history and history archive. These are different persistence/recovery mechanisms.
+
+**Migration requirement:** the unified SLD authoring document must be included in the canonical Application recovery snapshot and in the replacement Application's presentation contract. Recovery artifacts must remain inspectable diagnostic snapshots unless a separately designed, validated recovery-import workflow is approved. Never replay raw draft payloads directly into Core.
+
+### 15.4 Document close currently has a Draft-specific save prohibition
+
+Files:
+- `ui/workspace/project_workspace_adapter.py`
+- `ui/workspace/document_manager.py`
+- `ui/workspace/document.py`
+- `main.py`
+- `ui/main_window.py`
+
+Confirmed behavior:
+- `DocumentManager` is the runtime dirty-state authority for open documents. It tracks document modified callbacks plus manager-owned dirty reasons such as document ordering.
+- `ProjectWorkspaceAdapter.is_dirty` combines Application project dirty state, dirty document IDs and document-collection dirty state.
+- `close_document()` checks `Application.draft_document_has_pending(document_id)`. If pending authoring exists, Save is rejected with a message requiring Commit Network first; Discard is allowed. This is the exact lifecycle gate that contradicts the desired save-any-state behavior.
+- For a dirty SLD document, close Save persists the project package before removal; Save As cancellation preserves the open dirty document. Discard removes the document without prematurely clearing dirty state. Lifecycle and draft collection state are restored if the close transaction fails. Draft state is removed only after the close publication boundary succeeds.
+- The main window's document-close handler presents Save / Don't Save / Cancel and delegates to this adapter.
+- MainWindow.closeEvent delegates shutdown to a configured close handler and fails closed if no handler is installed.
+
+**Migration requirement:** remove the Draft-specific Save prohibition. The document dirty contract must include all unified authoring mutations, so Save persists incomplete elements and connection intents. Save/Discard/Cancel semantics remain. A document with authoring content must not be closable as “clean” merely because no Core promotion occurred.
+
+**Open verification point:** the inspected adapter's `is_dirty` aggregation is explicit, but this pass has not yet traced every event/dirty callback from each Draft command through Application lifecycle to prove that all pending Draft mutations set project dirty state. The new authoring command API must make dirty marking explicit and atomic; this is a required acceptance invariant.
+
+### 15.5 Multi-document and project lifecycle requirements
+
+- DraftNetworkCollection is document-scoped and currently participates in project activation, rollback, document creation/removal, save/load and clone/fork.
+- The workspace adapter preserves the prior collection and collection-dirty state when document creation/removal fails.
+- Closing a document removes its DraftNetwork only after the close publication boundary; this ordering must be preserved for the unified authoring collection.
+- Project save and project-history snapshot are composed from the current Application state. Save must capture the same document revision that was marked clean; if a newer edit arrives during save, dirty state must remain set.
+- Project lifecycle source contains explicit save-time dirty-state race protection and transition rollback. The unified document aggregate must participate in that same snapshot/revision fencing rather than introducing an independent save lifecycle.
+
+### 15.6 Current history/persistence distinction
+
+| Mechanism | Current authority | What it preserves | Migration target |
+|---|---|---|---|
+| Command undo/redo | CommandManager + CommandHistory | In-process command/inverse behavior, scoped by project/document/generation | Same history, new document authoring commands |
+| Project history/archive | ProjectHistoryRecord / ProjectHistoryArchive + canonical package snapshots | Persisted project revisions and parent lineage | Include canonical unified SLD authoring records in each snapshot |
+| Recovery artifact | CommandManager recovery snapshot provider | Diagnostic snapshot and integrity hashes after degraded boundary | Include unified authoring state; do not auto-replay |
+| Document dirty state | DocumentManager + ProjectWorkspaceAdapter | Save prompt and per-document dirty tracking | Every authoring mutation marks the document dirty |
+| Draft pending gate | Application.draft_document_has_pending + adapter close path | Blocks save-close until whole-network commit | Retire; Save must persist any authoring state |
+
+### 15.7 Updated Phase 0 status
+
+| Item | Status |
+|---|---|
+| Draft commands use canonical Application transaction/history | CONFIRMED |
+| Compound Draft handlers use one inverse snapshot | CONFIRMED |
+| Undo executes inverse journal; redo re-executes original command | CONFIRMED |
+| Project/document/activation history scope fencing | CONFIRMED |
+| In-memory command history is bounded and closure-based | CONFIRMED |
+| Commit-specific created-element identity metadata | CONFIRMED — migration dependency |
+| Recovery artifact is inspectable snapshot, not replay | CONFIRMED |
+| Recovery replacement composes presentation-aware Application | CONFIRMED |
+| Document close Save is blocked by pending DraftNetwork | CONFIRMED — behavior to remove |
+| Save/Discard/Cancel rollback semantics | CONFIRMED |
+| Every Draft mutation marks project/document dirty | OPEN — trace all event/dirty paths |
+| Complete repository-wide DraftNetwork consumer inventory | OPEN |
+| Schema/migration freeze | OPEN |
+
+## 16. Unified SLDDocument schema — proposed freeze candidate
+
+This is a schema-level proposal for review, not production code. It resolves the ownership and identity questions discovered so far while keeping the existing SLDDocument presentation schema and Core network authority distinct.
+
+### 16.1 Persisted document envelope
+
+The canonical SLD document should contain:
+
+- `schema`: independent SLD schema version (the current persisted field name; avoid a second competing `schema_version` key).
+- `document_id`, `project_id`, `document_type`, `name`, `metadata`.
+- `document_revision`: monotonic authoring/document revision.
+- `engineering_revision`: increments when engineering-relevant authoring intent or Core binding changes.
+- `presentation_revision`: increments for geometry, route layout, symbol presentation, layers and annotation changes.
+- `model`: existing SLDModel-compatible symbol nodes, route connections and presentation structure during the compatibility transition.
+- `authoring`: one renderer-neutral authoring aggregate, with `elements`, `connection_intents`, `designation_registry`, `migration_diagnostics` and optional extension payloads.
+- `annotation_blocks`, `layers`: existing SLDDocument structures retained.
+
+The three revisions are distinct invalidation domains. A presentation-only move must not invalidate a power-flow candidate if the engineering topology/parameters are unchanged; an authoring parameter or connection-intent edit must invalidate candidate studies. A single monotonic document revision still fences save, undo/redo, activation and stale UI commands.
+
+### 16.2 Authoring element record
+
+Each `elements[]` record should have:
+- `element_id`: stable document-scoped authoring identity; survives promotion and Core recreation through undo/redo.
+- `equipment_type`: canonical type identifier.
+- `display_tag` / `display_name`: presentation labels, never identity.
+- `creation_contract_id` and `creation_contract_version`: identify the trusted creation schema used to interpret parameters.
+- `configuration`: versioned, typed authoring values. Once Core-bound, Core remains authority for committed engineering parameters; this field is then only a migration/provenance or uncommitted-edit overlay if explicitly modelled, not a second mutable copy.
+- `terminal_contract`: semantic terminal/interface declarations keyed by stable role, including domain, direction, phase/conductor/basis where applicable, and a source/version reference.
+- `core_binding`: nullable typed reference containing `equipment_id`, canonical equipment type and binding provenance.
+- `sld_node_id`: stable visual node binding; one element maps to one SLD symbol node unless a documented composite symbol contract says otherwise.
+- `placement`: position, orientation and transform in document coordinates; `layer_id`.
+- `validation`: last-known state and source revisions; derived current diagnostics are recomputed.
+- `provenance`: creation/migration lineage and source Draft IDs where needed.
+
+Do not persist live Core objects, Qt objects, SymbolBase instances, callbacks, registry objects or derived read-model instances.
+
+### 16.3 Terminal identity and discipline interface record
+
+Terminal references must be discriminated, not free-form strings:
+
+- Authoring terminal: `{kind: "authoring_terminal", element_id, role, interface_id?}`.
+- Core physical terminal: `{kind: "core_terminal", equipment_id, terminal_id, role}`.
+- Logical Control pin: `{kind: "control_pin", control_program_id, component_id, pin_id, direction, signal_type}`.
+- Measurement interface: `{kind: "measurement_channel", channel_id, source_equipment_id, source_terminal_id, quantity, phase, basis, unit}`.
+- Instrumentation endpoint: `{kind: "instrumentation_endpoint", installation_id, terminal_point_id, carrier_id?}`.
+- Protection/IEC 61850 endpoints must use their own typed IDs and mapping contracts; they must not be represented as physical Core terminals.
+
+An authoring terminal role is a stable semantic reference before Core creation. On Core binding, the Application resolves the role to the Core Terminal object and stores an explicit mapping/provenance record. Do not require authoring and Core terminal IDs to be identical. Never infer the mapping from symbol anchor coordinates or display labels.
+
+The equipment-level interface read model is the common discovery contract across Power, Control and Instrumentation. It exposes eligible interfaces from canonical equipment identity, while each workspace still owns its own logical pins, measurement mappings, terminal blocks, carriers, physical wiring and Protection/IEC 61850 associations.
+
+### 16.4 Connection intent record
+
+Each `connection_intents[]` record should have:
+- `connection_id`: stable document-scoped identity.
+- `kind`: explicit discriminator such as power/electrical, bus_attachment, control_signal_reference, measurement_reference or annotation-only link. Only kinds with a defined Core command may be promoted.
+- `source` and `target`: typed endpoint union; no ambiguous owner/role strings.
+- `route`: route geometry and routing mode, or a reference to the existing SLDModel connection route. There must be exactly one authoritative route owner.
+- `layer_id`.
+- `state`: `incomplete`, `ready`, `invalid` or `bound`; the state is not a substitute for fresh validation.
+- `core_binding`: nullable typed Core connection/topology identity.
+- `validation_provenance`: validator/version and source document/Core revisions.
+
+A graphical route is never sufficient evidence of electrical topology. A valid power intent is promoted through the canonical typed Application/Core connectivity command; incomplete/invalid intents remain editable and saveable.
+
+### 16.5 Designation and numbering
+
+The designation registry allocates deterministic, collision-safe labels from stable equipment identity + semantic terminal role, with phase/conductor/terminal-block context where required. It must:
+- distinguish immutable identity from editable display designation;
+- enforce uniqueness in the correct project/equipment/workspace scope;
+- reserve/allocate/release designations transactionally;
+- preserve designations through undo/redo, save/load, clone/fork and migration;
+- avoid allocating a second physical terminal when another workspace projects the same equipment;
+- permit workspace-specific labels without changing Core terminal identity.
+
+### 16.6 Revision, dirty-state and history invariants
+
+- Every successful authoring mutation increments `document_revision` exactly once per outer Application transaction.
+- Engineering-relevant mutations increment `engineering_revision`; pure presentation mutations increment `presentation_revision`.
+- A mixed transaction increments each affected revision once, not once per child command.
+- Commands carry expected document revision and project/document activation scope; stale commands fail before mutation.
+- Undo/redo restore content and identity but revisions remain monotonic; never rewind a revision counter.
+- Save captures a detached snapshot with exact revision tokens. Dirty flags clear only if the live document still matches the saved snapshot.
+- The Application CommandManager remains the only undo/redo authority. No persisted SLD-local command stack.
+- Core promotion and document binding updates share one transaction/inverse. A failed binding or Core mutation leaves both sides unchanged.
+
+### 16.7 Legacy migration and compatibility policy
+
+Current source constants are project schema 13 and SLD schema 4. Project migration has a sequential 1→13 pipeline; SLD migration has a sequential 1→4 pipeline. Therefore the unified authoring format requires a new SLD schema version and a new project schema version only if top-level package structure changes. Do not change schema constants until the record conversion and source fixtures are complete.
+
+Proposed migration contract:
+1. Load the complete legacy package detached; preserve original history/archive verification against the original bytes before transforming the canonical view.
+2. For every SLD document, match its DraftNetwork by exact document_id. Preserve all documents, not only the active one.
+3. Reconcile existing SLDModel nodes/connections with DraftEquipment/DraftConnection by stable IDs and explicit source mappings. If an existing symbol maps to an equipment identity, bind the authoring element to that node rather than create a duplicate.
+4. Preserve original Draft IDs as provenance. Build deterministic mappings from old Draft IDs to new document element/connection IDs and from terminal roles to canonical Core terminal IDs when Core objects already exist.
+5. For equipment not yet Core-bound, preserve complete authoring configuration and semantic terminal declarations. Do not fabricate Core equipment merely because a DraftEquipment record exists.
+6. For Core-bound equipment, reconcile canonical Core values/terminal IDs; never overwrite Core truth with stale duplicate Draft fields.
+7. Convert every DraftConnection to an editable connection intent. Promote only if a typed Core command validates its endpoint identities, roles, domain and topology against the migrated Core snapshot. Invalid/incomplete/unresolvable connections remain unbound and retain diagnostics.
+8. Preserve route mode, route ownership, bends, layers, annotations, terminal contracts, field dispositions, provenance, validation history and unknown extension data.
+9. Preserve supported candidate Study capability by rebuilding detached candidate snapshots against the unified document revision and Core source revision.
+10. Migration is deterministic, idempotent and all-or-nothing at the package boundary. If a record cannot be safely converted, retain its original payload in a migration quarantine/envelope with source document, source IDs, reason and remediation. Never drop, guess or silently promote.
+11. Clone/fork and recovery snapshots use the same canonical authoring aggregate. Clone/fork rebind project/document scope and activation generation without changing stable document element IDs; recovery inspection remains non-replaying.
+12. New package writes omit `draft_networks` only after every legacy record has a durable destination and the new reader/writer path is accepted. Keep the legacy reader/migrator for a declared compatibility window; do not remove it in the first migration release.
+
+### 16.8 Decisions still required before calling the schema frozen
+
+1. **Authoring versus Core creation policy:** confirm which equipment types can exist as persistent authoring-only elements and what minimum trusted configuration is required before Core materialization. The architecture should not make a complete electrical network a prerequisite for creating a Core equipment object with unattached terminals.
+2. **Single route owner:** choose whether the canonical route payload remains in `SLDModel.connections` with authoring connection records referencing it, or moves into `authoring.connection_intents` with SLDModel becoming a projection. Do not duplicate route geometry in both.
+3. **Core-bound parameter overlay:** define whether edits to an already Core-bound element are immediately Core transactions or may be staged as a document-owned proposed configuration with explicit pending status.
+4. **Non-power links:** define which Control/Measurement/Instrumentation/Protection references are stored in this SLD document versus their owning discipline/project aggregates. Avoid cross-domain ownership leakage.
+5. **Revision granularity:** confirm document, engineering and presentation revision semantics and how SLD symbol geometry affects study-result freshness.
+6. **Migration quarantine persistence:** decide whether quarantined legacy payloads remain in the project package indefinitely, or are exported to a separate recovery artifact after successful user resolution.
+
+**Status:** proposed schema candidate; not frozen. Phase 0 remains open until the complete repository-wide consumer inventory and dirty-state event trace are closed, and the six decisions above are resolved.
