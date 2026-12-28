@@ -1,7 +1,7 @@
 # Phase 1 — Main-Window Information Architecture Blueprint
 
 **Date:** 2026-12-28  
-**Baseline:** PR #2022 head `1cac67f13f5860b7264a744b6c4f2e1f80541949`; implementation branch `workbench/study-mode-enforcement-final-2026-12-28`  
+**Baseline:** PR #2022 head `2cb9fedd5ad9b079372a32a20a2178ff8b3bef2a`; implementation branch `workbench/study-mode-enforcement-final-2026-12-28`  
 **Status:** Source-informed blueprint for the next implementation tranche; not visual acceptance.
 
 ## 1. Design objective
@@ -135,3 +135,16 @@ The Phase 1 source audit confirms that pane visibility and splitter preferences 
 - `ViewportPreferenceStore` remains separate and scoped to logical canvas viewport identity; it is not a competing pane store.
 
 **Disposition:** pane persistence is SOURCE-IMPLEMENTED across all four disciplines. Remaining work is audit of visibility toggles/reset actions and edge cases (hidden/zero-sized children, window resize, workspace activation rollback, corrupt settings and schema evolution), followed by separately authorized round-trip and GUI acceptance. No duplicate preference store is authorized.
+
+
+## 12. SLD visualisation audit integration — 2026-12-28
+
+Canonical #2022 added a focused source audit of SLD projection, drawing and wire interaction. Its first critical finding (VIS-WIRE-01) is now corrected on this branch: a failed committed-route replacement retires the previous realization before recording the current failure diagnostic, so obsolete geometry is not left visible as current.
+
+The next SLD priorities remain:
+1. Prove one renderer-neutral preview/commit transform contract for equipment and Bus terminals.
+2. Make wire and bend acquisition tolerances viewport-stable.
+3. Validate symbol primitive paint extents against declared catalogue bounds.
+4. Replace silent high-priority annotation suppression with deterministic alternate placement/overflow feedback.
+
+These are not all confirmed defects. Preview/commit parity and catalogue bounds are explicit acceptance gaps pending complete source tracing and authorized validation.
