@@ -5,13 +5,17 @@ from uuid import uuid4
 
 from core.application.commands.protection_configuration_commands import (
     CreateProtectionZoneCommand,
+    UpdateProtectionZoneCommand,
+    DeleteProtectionZoneCommand,
 )
 from core.protection.project_configuration import ProtectionZoneConfiguration
 from ui.core.qt import (
     QFormLayout,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -29,6 +33,8 @@ class ProtectionZonePanel(QGroupBox):
             raise TypeError("ProtectionZonePanel requires Application.execute().")
         self._application = application
         self._scope: tuple[str, int] | None = None
+        self._zones_by_id: dict[str, ProtectionZoneConfiguration] = {}
+        self._selected_zone_id: str | None = None
 
         self._target_type = QLineEdit(self)
         self._target_type.setObjectName("ProtectionZoneTargetType")
@@ -65,6 +71,14 @@ class ProtectionZonePanel(QGroupBox):
             "using explicit Core object, relay, element and measurement identities."
         )
         self._create.clicked.connect(self._create_zone)
+        self._update = QPushButton("Update selected zone", self)
+        self._update.setObjectName("UpdateProtectionZone")
+        self._update.setEnabled(False)
+        self._update.clicked.connect(self._update_zone)
+        self._delete = QPushButton("Delete selected zone", self)
+        self._delete.setObjectName("DeleteProtectionZone")
+        self._delete.setEnabled(False)
+        self._delete.clicked.connect(self._delete_zone)
 
         self._table = QTableWidget(0, 7, self)
         self._table.setObjectName("ProtectionZoneInventory")
@@ -76,6 +90,7 @@ class ProtectionZonePanel(QGroupBox):
             "Read-only list of project-scoped Protection zones and their explicit memberships."
         )
         self._table.setWordWrap(True)
+        self._table.cellClicked.connect(self._select_zone)
 
         self._status = QLabel(
             "Zone authoring is disabled until an active project is available.", self
@@ -85,7 +100,11 @@ class ProtectionZonePanel(QGroupBox):
 
         layout = QVBoxLayout(self)
         layout.addLayout(form)
-        layout.addWidget(self._create)
+        actions = QHBoxLayout()
+        actions.addWidget(self._create)
+        actions.addWidget(self._update)
+        actions.addWidget(self._delete)
+        layout.addLayout(actions)
         layout.addWidget(self._table, 1)
         layout.addWidget(self._status)
         self.refresh()
@@ -126,7 +145,11 @@ class ProtectionZonePanel(QGroupBox):
         scope = self._active_scope()
         self._scope = scope
         self._table.setRowCount(0)
+        self._zones_by_id = {}
+        self._selected_zone_id = None
         self._create.setEnabled(scope is not None)
+        self._update.setEnabled(False)
+        self._delete.setEnabled(False)
         if scope is None:
             self._status.setText("No active project; Protection zone authoring is unavailable.")
             return
@@ -147,6 +170,14 @@ class ProtectionZonePanel(QGroupBox):
             self._status.setText("A Protection zone belongs to a different project; inventory withheld.")
             return
         for zone in zones:
+            if not isinstance(zone, ProtectionZoneConfiguration) or zone.zone_id in self._zones_by_id:
+                self._scope = None
+                self._create.setEnabled(False)
+                self._status.setText("Invalid or duplicate zone identity; inventory withheld.")
+                self._table.setRowCount(0)
+                self._zones_by_id = {}
+                return
+            self._zones_by_id[zone.zone_id] = zone
             row = self._table.rowCount()
             self._table.insertRow(row)
             state = "ENABLED" if zone.enabled else "COMMISSIONED" if zone.commissioned else "UNCOMMISSIONED"
@@ -168,6 +199,97 @@ class ProtectionZonePanel(QGroupBox):
             f"Project {scope[0]} · activation {scope[1]} · "
             f"{len(zones)} configured Protection zone(s). New zones are created disabled and uncommissioned."
         )
+
+    def _select_zone(self, row: int, _column: int) -> None:
+        item = self._table.item(row, 0)
+        zone_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        zone = self._zones_by_id.get(zone_id)
+        if zone is None or self._active_scope() != self._scope:
+            self._selected_zone_id = None
+            self._update.setEnabled(False)
+            self._delete.setEnabled(False)
+            self._status.setText("Selected zone is stale; refresh the inventory.")
+            return
+        self._selected_zone_id = zone.zone_id
+        self._target_type.setText(zone.protected_object_type)
+        self._target_id.setText(zone.protected_object_id)
+        self._relay_ids.setText(", ".join(zone.relay_ids))
+        self._element_ids.setText(", ".join(zone.protection_element_ids))
+        self._binding_ids.setText(", ".join(zone.measurement_binding_ids))
+        self._trip_target_ids.setText(", ".join(zone.trip_target_ids))
+        editable = not zone.enabled and not zone.commissioned
+        self._update.setEnabled(editable)
+        self._delete.setEnabled(editable)
+        self._status.setText(
+            f"Selected zone {zone.zone_id}." if editable
+            else f"Zone {zone.zone_id} is commissioned or enabled; edit/delete are withheld."
+        )
+
+    def _build_replacement(self, existing: ProtectionZoneConfiguration) -> ProtectionZoneConfiguration:
+        scope = self._scope
+        if scope is None or self._active_scope() != scope:
+            raise RuntimeError("Project activation is stale; refresh before changing a zone.")
+        target_type = self._target_type.text().strip().lower()
+        target_id = self._target_id.text().strip()
+        if not target_type or not target_id:
+            raise ValueError("Protected object type and exact Core object ID are required.")
+        relay_ids = self._identities(self._relay_ids.text(), required=True, field_name="Relay IDs")
+        element_ids = self._identities(self._element_ids.text(), required=True, field_name="Protection element IDs")
+        binding_ids = self._identities(self._binding_ids.text(), required=False, field_name="Measurement binding IDs")
+        trip_ids = self._identities(self._trip_target_ids.text(), required=False, field_name="Trip target IDs")
+        return ProtectionZoneConfiguration(
+            zone_id=existing.zone_id, project_id=scope[0],
+            protected_object_type=target_type, protected_object_id=target_id,
+            relay_ids=relay_ids, protection_element_ids=element_ids,
+            measurement_binding_ids=binding_ids,
+            topology_revision=self._application.revision.topology_revision,
+            trip_target_ids=trip_ids, enabled=False, commissioned=False,
+            metadata=existing.metadata,
+        )
+
+    def _update_zone(self) -> None:
+        zone = self._zones_by_id.get(self._selected_zone_id or "")
+        if zone is None or zone.enabled or zone.commissioned:
+            self._status.setText("Select an editable, uncommissioned zone before updating.")
+            return
+        try:
+            replacement = self._build_replacement(zone)
+            if self._active_scope() != self._scope:
+                raise RuntimeError("Project activation changed before update submission.")
+            result = self._application.execute(UpdateProtectionZoneCommand(zone=replacement))
+            if not getattr(result, "success", False):
+                self._status.setText(str(getattr(result, "message", None) or "Zone update rejected."))
+                return
+            self._status.setText(f"Updated zone {zone.zone_id}; it remains disabled and uncommissioned.")
+            self.refresh()
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._status.setText(f"Protection zone was not updated: {exc}")
+
+    def _delete_zone(self) -> None:
+        zone = self._zones_by_id.get(self._selected_zone_id or "")
+        if zone is None or zone.enabled or zone.commissioned:
+            self._status.setText("Select an editable, uncommissioned zone before deleting.")
+            return
+        answer = QMessageBox.question(
+            self, "Delete Protection zone",
+            f"Delete uncommissioned Protection zone {zone.zone_id}?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        if self._active_scope() != self._scope:
+            self._status.setText("Project activation is stale; refresh before deletion.")
+            return
+        try:
+            result = self._application.execute(DeleteProtectionZoneCommand(zone_id=zone.zone_id))
+            if not getattr(result, "success", False):
+                self._status.setText(str(getattr(result, "message", None) or "Zone deletion rejected."))
+                return
+            self._status.setText(f"Deleted Protection zone {zone.zone_id}.")
+            self.refresh()
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._status.setText(f"Protection zone was not deleted: {exc}")
 
     def _create_zone(self) -> None:
         scope = self._scope
