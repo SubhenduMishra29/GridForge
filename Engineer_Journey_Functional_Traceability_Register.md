@@ -3977,3 +3977,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Source correction: SLD workspace defaults and SLDEditor initialization now keep Explorer, Inspector and Messages hidden on first open. Existing panel controls, selection-driven Inspector behavior, user overrides, Tool Shelf, document tabs and status remain in place.
 - Architecture: no second shell, dock manager, workspace state model, action router or engineering-state authority was introduced. MainWindow/ShellPlugin/WorkspaceRealizer/EngineeringEditorHost remain canonical.
 - Remaining: right-side utility/action rail, exact menu/toolbar ordering and density, full visual proportions, and authorized interactive GUI acceptance. Status: IMPLEMENTED — UNACCEPTED (SOURCE); SH-11 remains PARTIAL. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 — right-side engineering utility rail (2026-12-28)
+- Engineer journey: keep zoom/fit and panel visibility actions reachable on the right edge while the SLD canvas remains the dominant central surface.
+- Implementation: `MainWindow.configure_utility_rail()` is configured by the existing composition root and dispatches through the canonical UIActionRouter. SLD receives zoom-in, zoom-out and fit plus shared view actions; Control, Protection and Studies receive shared view actions. Action enabled/checked state and workspace visibility are projected from existing providers.
+- No duplicate action handlers, command authority, shell or workspace state model was introduced. Source implementation only; rendered icon/glyph density and GUI behavior remain unaccepted. SH-11 remains PARTIAL.
