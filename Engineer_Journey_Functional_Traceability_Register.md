@@ -3983,3 +3983,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Engineer journey: keep zoom/fit and panel visibility actions reachable on the right edge while the SLD canvas remains the dominant central surface.
 - Implementation: `MainWindow.configure_utility_rail()` is configured by the existing composition root and dispatches through the canonical UIActionRouter. SLD receives zoom-in, zoom-out and fit plus shared view actions; Control, Protection and Studies receive shared view actions. Action enabled/checked state and workspace visibility are projected from existing providers.
 - No duplicate action handlers, command authority, shell or workspace state model was introduced. Source implementation only; rendered icon/glyph density and GUI behavior remain unaccepted. SH-11 remains PARTIAL.
+
+
+### SH-11 — two-row top command arrangement (2026-12-28)
+- Engineer journey: retain application tools and workspace navigation in the first horizontal toolbar row; place active-discipline actions in a second row, matching the supplied ETAP window's two-tier command hierarchy.
+- Implementation: MainWindow inserts a native toolbar break before the canonical contextual toolbar, applies compact toolbar metrics and concise labels, and preserves full action descriptions/tooltips. All action activation remains routed through UIActionRouter.
+- No new command/action authority or toolbar plugin is introduced. Source-only implementation; actual rendered icon artwork, overflow and visual proportions remain unaccepted. SH-11 remains PARTIAL.
