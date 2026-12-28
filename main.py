@@ -2336,6 +2336,28 @@ def _build_application_impl(
         active_workspace_id=workspace_controller.active_workspace_id,
     )
 
+    # Keep frequent navigation/display actions within reach on the right edge,
+    # matching the compact utility rail in the ETAP main-window reference.
+    # Every entry remains a projection of the existing canonical action router.
+    shared_utility_actions = (
+        "view.maximize_editor",
+        "view.toggle_explorer",
+        "view.toggle_inspector",
+        "view.toggle_messages",
+        "view.toggle_tool_settings",
+    )
+    utility_actions_by_workspace = {
+        "sld": ("zoom_in", "zoom_out", "fit_view", *shared_utility_actions),
+        "control": shared_utility_actions,
+        "protection": shared_utility_actions,
+        "studies": shared_utility_actions,
+    }
+    window.configure_utility_rail(
+        action_router,
+        utility_actions_by_workspace,
+        active_workspace_id=workspace_controller.active_workspace_id,
+    )
+
     # Install editor-owned shortcuts only after the complete canonical action
     # catalogue and its enabled-state provider are available.
     canvas_composition.view.bind_action_router(action_router)
