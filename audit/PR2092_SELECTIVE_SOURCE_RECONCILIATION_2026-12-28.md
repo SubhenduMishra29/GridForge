@@ -92,3 +92,6 @@ Register/audit changes are append-only reconciliation work. Do not copy PR versi
 
 
 [2026-12-28 — PR #2094 disposition] VIS-WIRE-02 source correction and its SH-11 reference-matrix/remaining-task traceability entries are integrated and fetched back on the #2022 working branch. PR #2094 was closed (not merged) after source/record verification; contribution history was not merged or rewritten. Zoom-level, transform and high-DPI interaction acceptance remains open.
+
+
+[2026-12-28 — PR #2096 VIS-DRAW-03 integration] Integrated `ui/canvas/symbol_preview_item.py` commit `20eb0fd1aade7b417cce6db5ec0857ed24831ef5`. Preview text primitives now use the committed EquipmentItem local counter-reflection behavior for X-only and combined X+Y mirror states, preserving mirrored symbol geometry and readable labels. Canonical SymbolDefinition primitive data, preview transform, terminal anchors and endpoint identity remain unchanged. SH-11 reference matrix, Workbench Remaining Task Register and Workbench Facility Register were reconciled append-only. PR #2095 is an older duplicate of the same source correction; close it only after #2096 source and record fetch-back. Mirror/rotation visual acceptance remains open; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
