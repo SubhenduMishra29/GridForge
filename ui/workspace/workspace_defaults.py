@@ -50,10 +50,10 @@ SLD_EDITOR_REGIONS = (
     RegionDefinition(HEADER_REGION, HEADER_REGION, minimum_size=34, preferred_size=38),
     RegionDefinition(TOOL_SHELF_REGION, TOOL_SHELF_REGION, minimum_size=112, preferred_size=132),
     RegionDefinition(TOOL_SETTINGS_REGION, TOOL_SETTINGS_REGION, visible=False, minimum_size=0, preferred_size=42),
-    # SLD opens as a drawing-first workstation: keep the electrical canvas
-    # unobstructed, with Explorer, Inspector and Messages available on demand
-    # through the editor's existing panel controls. Their preferred dimensions
-    # remain available when an engineer explicitly opens them.
+    # Match the reference engineering workstation: Project Explorer and the
+    # Tool Shelf share a compact left column, Properties/Inspector sits on the
+    # right, and Elements/Messages remain independently available below the
+    # drawing. Every surrounding pane can be collapsed to reclaim canvas area.
     RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=200),
     RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=120),
     RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=True, minimum_size=180, preferred_size=220),
