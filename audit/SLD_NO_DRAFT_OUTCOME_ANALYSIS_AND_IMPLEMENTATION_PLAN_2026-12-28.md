@@ -1094,3 +1094,79 @@ Proposed migration contract:
 6. **Migration quarantine persistence:** decide whether quarantined legacy payloads remain in the project package indefinitely, or are exported to a separate recovery artifact after successful user resolution.
 
 **Status:** proposed schema candidate; not frozen. Phase 0 remains open until the complete repository-wide consumer inventory and dirty-state event trace are closed, and the six decisions above are resolved.
+
+
+## 17. Phase 0 source trace — Draft mutation dirty-state propagation (2026-12-28)
+
+### 17.1 Project-level dirty tracking is present
+
+File: `core/application/revision_service.py`
+
+- `_MUTATING_COMMAND_PREFIXES` explicitly includes `draft.`.
+- A successful Draft command therefore advances `model_revision` through `record_command_success()`, even though it does not change the committed Core Network.
+- `RevisionService.is_dirty` compares current model/topology/presentation revisions against the persisted baseline. Thus a successful Draft command is represented as project-level dirty state.
+- `Application.is_dirty` includes `RevisionService.is_dirty`.
+- `ProjectWorkspaceAdapter.is_dirty` includes Application dirty state, DocumentManager dirty document IDs and document-collection dirty state. Its workspace dirty provider feeds the same dirty-document projection into project transition protection.
+
+**Finding:** project-level Save/transition protection does recognize Draft commands through Application model revision tracking. This is not equivalent to per-document dirty tracking.
+
+### 17.2 Per-document dirty propagation is not established for Draft commands
+
+Files:
+- `core/application/application.py`
+- `core/application/events.py`
+- `ui/events/sld_update_coordinator.py`
+- `ui/canvas/draft_sld_projection.py`
+- `ui/workspace/document_manager.py`
+- `ui/sld/sld_document.py`
+- `ui/workspace/project_workspace_adapter.py`
+
+Observed source path:
+1. Successful Draft command advances project model revision.
+2. Application publishes `DraftChanged` with project, activation-generation and document identity metadata.
+3. `SLDUpdateCoordinator` validates the event scope, refreshes the Draft projection and refreshes the canvas.
+4. The Draft projection rebuilds its detached snapshot from Application state.
+5. The inspected event consumer does not mark the SLDDocument modified and does not call `DocumentManager.mark_dirty(document_id)`.
+6. `DocumentManager` derives document dirty state from the document modified callback or explicit manager-owned `mark_dirty()`.
+7. `SLDDocument` modified state is set by its own presentation/annotation mutation methods; DraftNetwork commands mutate a separate Application aggregate.
+
+**Conclusion:** the source paths inspected prove project dirty tracking but do not prove per-document dirty tracking for Draft authoring. No DraftChanged-to-DocumentManager dirty callback was found in the inspected coordinator/projection path. This must be treated as a confirmed design gap unless another explicit subscriber is identified in the remaining repository-wide inventory.
+
+### 17.3 Consequence for Save/Discard/Cancel and multiple documents
+
+- Project-level Save can be required because Application model revision is dirty.
+- The active SLD document can nevertheless remain absent from `DocumentManager.dirty_document_ids`.
+- `close_document()` first applies a special Draft pending check. Save is rejected while pending Draft content exists. Discard can pass that check, but document dirty handling is then driven by DocumentManager's per-document dirty set.
+- Therefore current dirty-state semantics are split: Draft mutation dirties the project revision, while the corresponding document-level Save/Discard prompt is not demonstrably driven by that document's modified state.
+- With multiple SLD documents, project revision alone does not identify which document changed. A document-scoped authoring aggregate must mark its exact document dirty on every successful mutation and undo/redo, while the project aggregate remains dirty as well.
+- Save must persist all changed documents and clear only the exact document revisions included in the saved snapshot. A newer edit or another document's mutation during I/O must remain dirty.
+
+### 17.4 Required correction in the unified design
+
+Every document-scoped authoring command, including add/update/remove element, Inspector update, connection intent, route edit, reconnect, transform, designation allocation, migration repair and undo/redo, must:
+- carry `document_id` and expected document revision;
+- mutate the authoring aggregate through the Application transaction boundary;
+- advance the document revision exactly once per outer transaction;
+- mark the owning SLDDocument/DocumentManager dirty for that exact document;
+- publish one scoped semantic event after commit;
+- keep project-level dirty/revision state coherent;
+- restore dirty state correctly on undo/redo and clear it only after a matching persisted snapshot is confirmed.
+
+Do not solve this by making every SLD document dirty whenever any DraftChanged event occurs. Use the event's exact document identity and committed revision, and reconcile dirty state against the persisted snapshot.
+
+### 17.5 Updated Phase 0 status
+
+| Item | Status |
+|---|---|
+| Draft commands included in project mutation revision prefix | CONFIRMED |
+| Draft mutation advances project model revision | CONFIRMED |
+| DraftChanged event includes project/document scope | CONFIRMED |
+| SLD event coordinator refreshes Draft projection | CONFIRMED |
+| Inspected DraftChanged consumer marks SLDDocument modified | NOT FOUND |
+| Inspected DraftChanged consumer calls DocumentManager.mark_dirty | NOT FOUND |
+| Per-document Draft dirty tracking | GAP — must be closed |
+| Project-level dirty protection for Draft commands | CONFIRMED |
+| Close Save prohibition caused by pending Draft state | CONFIRMED — retire |
+| Repository-wide search for any additional dirty subscriber | OPEN |
+
+**Phase 0 update:** the save-any-state decision now has a specific source-level dirty-state correction requirement: unify authoring persistence and ensure exact per-document dirty tracking. The current project-level revision tracking alone is insufficient for reliable multi-document close/save behavior.
