@@ -495,8 +495,8 @@ class SLDConnection:
         }
         if set(data) != allowed:
             raise ValueError("Invalid SLD v5 connection fields")
-        if data["intent"] is None:
-            raise ValueError("v5 SLD connections require an explicit connection intent")
+        if not isinstance(data["intent"], Mapping):
+            raise ValueError("v5 SLD connections require an explicit connection intent mapping")
         if data["intent"].get("state") == "bound" and data["core_binding"] is None:
             raise ValueError("bound v5 SLD connections require a Core binding")
         return cls(
