@@ -109,6 +109,16 @@ class MenuPlugin(QObject):
                     self._populate_tool_menu(menu, router)
                 else:
                     self._populate_menu(menu, spec.actions, router)
+            # Keep the single Modes menu after File/Edit and before View.
+            modes_action = next((
+                action for action in menu_bar.actions()
+                if action.menu() is not None
+                and action.menu().objectName() == "GridForgeModesMenu"
+            ), None)
+            view_menu = self._menus.get("view")
+            if modes_action is not None and view_menu is not None:
+                menu_bar.removeAction(modes_action)
+                menu_bar.insertMenu(view_menu.menuAction(), modes_action)
             self._initialized = True
             return menu_bar
         except Exception:
