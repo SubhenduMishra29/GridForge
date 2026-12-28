@@ -2909,3 +2909,19 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Instrumentation schedule export has robust CSV validation, completeness-report requirement, staging, collision refusal and partial-publication rollback. Failure repeats raw exception text in label and modal; success repeats path/list in both label and modal. Prefer concise accessible non-modal feedback plus structured diagnostics. Directory-dialog cancellation is a safe no-op.
 - Instrumentation export status/button lack explicit accessible metadata; ProtectionStatusPanel summary lacks accessible name/description/status role and exposes raw exceptions, unlike the stronger ProtectionDiagnosticsPanel.
 - Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
+
+
+## GF-MASTER-0196 — AUX-UI-01 Pass 5 source corrections: FBD input retention and Protection navigation — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- FBD variable name and initial-value fields now clear only after `_execute(UpsertFBDVariable(...))` returns True; rejected/failed Application commands retain uncommitted input.
+- Added accessible names/descriptions to the principal FBD page, block, connection and variable controls plus the FBD status surface.
+- Protection physical-wiring navigation now has a recoverable local error boundary; it preserves technical exception detail in a tooltip, gives a concise inline message and clears stale tooltip detail after success.
+- Added accessible names to Protection physical-wiring and dependency-baseline status labels.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
+
+## GF-MASTER-0197 — VIS-WIRE-01 stale committed-wire realization — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- The committed SLD connection realization exception path now retires the prior visible route through the existing _remove_realized() lifecycle before recording the new CONNECTION_REALIZATION_FAILED diagnostic.
+- This prevents obsolete endpoint/obstacle geometry from remaining visible as a current committed wire when replacement realization fails. Canonical connection identity, endpoint descriptors and Core topology remain unchanged.
+- Existing cleanup semantics hide first and retain objects for retry if unregister/detach cleanup fails.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Injected route failure, cleanup retry and successful recovery remain unverified.
