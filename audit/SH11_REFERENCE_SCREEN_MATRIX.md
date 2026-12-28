@@ -752,3 +752,10 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Found a rendering mismatch: committed EquipmentItem counter-reflects text primitives for readability, but transient SymbolPreviewItem previously drew text under the parent mirror transform, making preview labels/numbers appear mirrored.
 - Updated SymbolPreviewItem to use the same mirror-state interpretation and local text-rectangle counter-reflection as EquipmentItem. X-only and combined X+Y states are handled consistently; symbol line/shape geometry remains mirrored.
 - **Disposition:** source implementation only. Compare preview, persistent draft and committed symbol against the 57-reference SH-11 pack for no mirror, X, Y, X+Y, rotation combinations, label placement and terminal-anchor alignment. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-05 Bus attachment transform parity (2026-12-28)
+- Draft Bus presentation stores orientation in creation state; DraftSLDProjection exposes it as DraftSLDCanvasNode.rotation and SymbolPreviewItem applies it as the parent graphics transform. The Bus attachment definition previously consumed the same orientation, rotating local attachment anchors a second time before mapToScene applied the parent transform.
+- Added one `_bus_attachment_definition()` path that retains local Bus span/cardinality but neutralizes definition orientation. Both endpoint marker creation and snap_points() use it; the parent transform applies orientation once to visible symbol and attachments.
+- Committed BusItem / PresentationBootstrap paths remain unchanged.
+- **Disposition:** source implementation only. Compare preview, placed authoring Bus and committed Bus at cardinal orientations and across attachment indices; confirm wire endpoint alignment against the 57-reference SH-11 pack. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
