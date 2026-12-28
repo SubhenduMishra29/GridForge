@@ -461,3 +461,13 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Confirmed committed Simple Wire mutates Core Network and Application pre-commit creates a deterministic independent SLD companion (`sld-wire-{core_id}`) in the same transaction. Core delete/reconnect reconciles companion; SLD-only deletion of projection-owned wire is rejected; route editing is presentation-only.
 - Confirmed Core Network, SLD presentation collection and DraftNetworkCollection persist separately and activation audits/reconciles Core-bound SLD companions.
 - Migration must move durable draft connection identity/endpoints/scope/route/layer/revision/preflight/validation/history/clipboard/branch-replacement and promotion mapping into persistent SLD authoring records. Open items include UI invocation coverage for route/reconnect, draft-commit route transfer, presentation-vs-topology revision classification, Junction SLD projection contract and runtime save/reopen acceptance. Status PARTIAL; no production code changed or runtime checks run.
+
+
+## 28. 2026-12-28 — equipment transforms and wire attachment
+
+- Added `audit/SLD_EQUIPMENT_TRANSFORM_WIRE_ATTACHMENT_STUDY_2026-12-28.md`.
+- Confirmed committed equipment movement uses Application `SetSLDNodePositions`; mixed Core/draft movement uses `MoveSelectionBatchCommand`; group rotation/scale/mirror uses `SetSLDNodeTransforms` after all-or-nothing selection preflight and commits with one identity-guarded transaction inverse.
+- Confirmed terminal anchor positions are resolved from stable semantic endpoint descriptors against transformed symbol snap points. EquipmentItem position/geometry signals refresh SnapSystem's spatial index.
+- Confirmed renderer route signatures include resolved endpoint coordinates, so node movement or symbol transform invalidates prior route projection. Automatic routes recalculate around current obstacles. Engineer-owned orthogonal routes retain authored bends and add transient endpoint elbows. Manual routes retain bends without the orthogonal-elbow guarantee.
+- Confirmed draft wire projection signatures include resolved endpoint positions, preventing stale geometry after draft equipment movement. Reconnection remains a separate electrical mutation and preserves the opposite endpoint/connection identity.
+- Open: single-symbol transform UI path, manual route movement policy, mixed draft group transforms, listener cleanup, transform-order parity and runtime acceptance. Status PARTIAL; no production code changed or runtime checks run.
