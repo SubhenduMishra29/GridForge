@@ -110,14 +110,38 @@ class PaletteSymbolAdapter:
     def _draw_primitive(painter: QPainter, primitive: Any, visual_state: VisualState) -> None:
         kind = primitive.get("kind")
         if kind == "line":
-            painter.drawLine(
-                QLineF(
-                    float(primitive["x1"]),
-                    float(primitive["y1"]),
-                    float(primitive["x2"]),
-                    float(primitive["y2"]),
+            # Preserve explicit catalogue stroke weight in the palette. The
+            # canvas preview and committed EquipmentItem already honour this
+            # metadata; without this scoped pen override, heavy busbars look
+            # like ordinary conductors in the equipment shelf.
+            if "stroke_width" in primitive:
+                painter.save()
+                try:
+                    painter.setPen(
+                        palette_visual_pen(
+                            visual_state,
+                            width=float(primitive["stroke_width"]),
+                        )
+                    )
+                    painter.drawLine(
+                        QLineF(
+                            float(primitive["x1"]),
+                            float(primitive["y1"]),
+                            float(primitive["x2"]),
+                            float(primitive["y2"]),
+                        )
+                    )
+                finally:
+                    painter.restore()
+            else:
+                painter.drawLine(
+                    QLineF(
+                        float(primitive["x1"]),
+                        float(primitive["y1"]),
+                        float(primitive["x2"]),
+                        float(primitive["y2"]),
+                    )
                 )
-            )
         elif kind == "rect":
             painter.drawRect(
                 QRectF(
