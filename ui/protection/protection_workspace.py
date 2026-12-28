@@ -462,6 +462,17 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
                 f"Protection diagnostics unavailable: {type(exc).__name__}: {exc}",
             )
 
+    def keyPressEvent(self, event: Any) -> None:
+        """Cancel Protection connection/inspection previews without changing selection."""
+        if event.key() == Qt.Key.Key_Escape:
+            self._interaction.cancel()
+            if self._preview_line is not None:
+                self._scene.removeItem(self._preview_line)
+                self._preview_line = None
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def mousePressEvent(self, event: Any) -> None:
         item = self.itemAt(event.position().toPoint())
         if isinstance(item, QGraphicsTextItem):
