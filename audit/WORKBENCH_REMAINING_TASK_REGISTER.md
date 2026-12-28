@@ -3240,3 +3240,176 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Leave committed BusItem rendering, Core Bus identity and BusID + attachment-N endpoint contracts unchanged.
 - [ ] Visually verify Bus preview, placed authoring element and committed Bus at 0°, 90°, 180°, 270°, with non-default half-length/cardinality, mirror/scale combinations and wires attached at every boundary.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-28 — Study Mode Inspector and Study Case enforcement
+
+- [x] Reconcile to latest canonical PR #2022 head 5bf9e25ee1c5010b14a63a01ac8690a5a09c5abe; preserve the newer DWG and Protection Zone changes.
+- [x] Application-owned Edit/Study mode is independent of active discipline/workspace.
+- [x] Edit Mode permits base SLD/Control/Protection authoring; Study Case authoring/execution is disabled.
+- [x] Study Mode permits Study Case authoring/execution; base-model and live Control/Protection operations are blocked.
+- [x] Control/Protection Inspector mutation controls disabled in Study Mode; read-only inspection/navigation remains.
+- [x] Study Case authoring/run controls and Study Editor Tool Shelf/settings disabled in Edit Mode.
+- [x] Both toolbar rows adapt to mode/discipline; Study tools are Study-only; base editing tools and Undo/Redo are Edit-only.
+- [x] Cancel transient canvas interactions and stop Control scheduler before entering Study Mode.
+- [ ] Exhaustively audit public Application mutators, lifecycle, plugin, shortcut and alternate UI routes for direct mutation bypasses.
+- [ ] Verify Study workflows never alter source engineering revision/topology/equipment/logic/settings.
+- [ ] Verify project switching in Study Mode permits SAVE/CANCEL and rejects DISCARD of dirty base data.
+- [ ] Complete SLD Inspector, all discipline Inspector and toolbar GUI acceptance.
+- [ ] Perform authorized tests/GUI verification; none was run in this source-only batch.
+
+**Status:** substantial source implementation; not yet accepted.
+
+
+### Study Mode Application mutation boundary audit — 2026-12-28
+- [x] Confirm `Application.execute()` rejects all command execution in Study Mode and repeats the check inside the execution lock.
+- [x] Confirm synchronous and asynchronous DraftNetwork promotion are Edit-only; async commit is also fenced against concurrent mode changes while in flight.
+- [x] Confirm Undo/Redo, Control runtime/scheduler/reset/feedback, live Protection evaluation/feedback, project DISCARD/merge and presentation revision changes have explicit mode guards.
+- [x] Confirm phase-domain conductor commands are now explicitly Edit-only at `execute_phase_domain_command()` before validation/dispatch; the delegated generic execute guard remains the final authority.
+- [x] Confirm instrumentation-wiring and Protection configuration mutation wrappers delegate to guarded canonical commands rather than mutating Core directly.
+- [x] Classify `set_draft_network()` / `set_draft_network_collection()` as detached Application draft lifecycle/recovery state, not Core mutation; their commit/promotion path is guarded.
+- [ ] Continue exhaustive audit of plugin callbacks, keyboard shortcuts, alternate UI handlers and direct service references.
+- [ ] Verify Study workflows do not change base engineering revision, topology, equipment, Control logic or Protection configuration.
+- [ ] Verify SAVE/CANCEL/DISCARD project-transition behavior and all Inspector/toolbar read-only paths.
+- [ ] Complete visual/interaction acceptance and any separately authorized verification.
+
+**Audit result:** no unguarded Core mutation path was found in the inspected Application methods. This is a bounded source audit, not proof that all extension/UI paths are closed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 0 source-level ownership baseline — 2026-12-28
+- [x] Add `audit/PHASE0_FUNCTION_OWNERSHIP_AND_ACTION_SURFACE_INVENTORY.md` mapping the inspected UI entry points to canonical actions/tools, controller owners, Application boundaries, engineering owners and read projections/reports.
+- [x] Inventory native Modes menu, workspace aliases, Row 1 project commands/navigation, Row 2 contextual actions, utility rail, canonical action catalogue, shortcut metadata, command-palette entry, discipline Tool Shelves and six canonical panels.
+- [x] Classify repeated action access as intentional projection vs duplicate ownership; record the remaining exhaustive menu/plugin/shortcut/context-menu enumeration explicitly.
+- [x] Record required/important/optional/unnecessary/deferred functional gaps across SLD, Control, Protection, Studies, reporting and cross-workbench lifecycle.
+- [x] Preserve the corrected 57-entry / 54-unique reference accounting and six-family mapping already present in SH-11 matrix.
+- [ ] Complete exhaustive item-level action/shortcut/ToolDefinition/context-menu enumeration and nested command/Core call-path audit.
+- [ ] Complete per-reference GUI comparison, visual acceptance and source-revision isolation acceptance; none is claimed by Phase 0 source review.
+
+**Status:** PHASE 0 SOURCE-LEVEL REQUIREMENTS AND OWNERSHIP BASELINE COMPLETE FOR INSPECTED SURFACES; EXHAUSTIVE ENUMERATION AND GUI/INTERACTION ACCEPTANCE OPEN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 1 main-window blueprint — 2026-12-28
+- [x] Define one shell hierarchy: native menus, compact Row 1, contextual Row 2, left Explorer/Tool Shelf, dominant central task surface, right Inspector, bottom information area and compact utility rail.
+- [x] Define discipline-specific composition for SLD, Control, Protection and Studies without flattening their engineering semantics.
+- [x] Define Edit/Study × discipline behavior and pane/action placement rules.
+- [x] Add detailed shell, action-authority, pane, read-only and GUI acceptance criteria in `audit/PHASE1_MAIN_WINDOW_INFORMATION_ARCHITECTURE_BLUEPRINT.md`.
+- [ ] Complete exhaustive action/menu/shortcut/ToolDefinition/context-menu inventory before removing additional access points.
+- [ ] Complete Study Mode source-revision isolation and plugin/shortcut mutation audit.
+- [ ] Implement pane preference round-trip and final mode-aware action projection refinements only after the ownership audit.
+- [ ] Perform separately authorized GUI comparison and acceptance against the 54 unique reference images.
+
+**Status:** PHASE 1 INFORMATION-ARCHITECTURE BLUEPRINT RECORDED; implementation and visual acceptance remain open.
+
+
+### Native menu ownership correction — 2026-12-28
+- [x] Reuse the MainWindow-owned QMenuBar in MenuPlugin; do not replace it after Modes menu construction.
+- [x] Restrict MenuPlugin teardown to its own top-level menus; preserve host-owned Modes menu and QMenuBar.
+- [x] Remove duplicate Workspaces menu and duplicate SLD/Control/Protection/Study workspace action definitions/routes.
+- [x] Remove the dynamic Tools menu that duplicated the full Tool Shelf catalogue.
+- [x] Move Topology/Map under View → Network Views and Reports under Studies; retain Libraries as focused navigation.
+- [ ] Confirm final native menu order, mode check-state, action enabled-state and plugin teardown/reinitialization in authorized runtime/GUI acceptance.
+- [ ] Complete exhaustive dynamic ToolDefinition, shortcut and specialist context-menu enumeration.
+
+**Status:** SOURCE CORRECTED / GUI AND PLUGIN-LIFECYCLE ACCEPTANCE OPEN.
+
+
+### AUX-UI-01 critical dirty-document close correction — 2026-12-28
+- [x] Fix main.py::_close_sld_document(): explicit Save → SAVE; explicit Don't Save → DISCARD; Cancel/Escape/window-close/unknown result → CANCEL (leave document open).
+- [x] Preserve the Save default and accessible button names/descriptions.
+- [ ] Verify Escape, window-close, explicit Cancel, Save and Don't Save in authorized GUI acceptance; no runtime checks were performed.
+- [ ] Continue AUX-UI-01 audit of dialog accessibility/focus, file overwrite/cancel semantics, progress/cancellation and status/diagnostic ownership.
+
+**Status:** CRITICAL SOURCE FALL-THROUGH CORRECTED / GUI ACCEPTANCE OPEN.
+
+
+### Canonical PR #2022 synchronization — 2026-12-28
+- [x] Reconcile the 12 canonical commits from #2022 head 0458f7d4d866abc9164333a9f616590be5abfe22; the intervening changes were limited to registers and the AUX-UI-01 audit artifact.
+- [x] Preserve this branch's Phase 0, Phase 1, Study Mode and menu source changes while integrating canonical Modification/Remaining Task/Master Audit register updates.
+- [x] Add the canonical AUXILIARY_INTERACTION_AUDIT.md and record its Pass 1–3 findings.
+- [x] Create merge commit a779b8ff6d7dca82da41422ebd4a2c9ea1ae6922 with canonical #2022 as second parent; fast-forward the existing branch without force push/reset.
+- [x] Confirm comparison is 48 commits ahead / 0 behind; PR #2092 remains open Draft.
+- [ ] Continue dynamic ToolDefinition/shortcut/context-menu enumeration, Application/plugin mutation-path audit, Study source-revision isolation and Phase 1 pane preference implementation.
+- [ ] Complete GUI/runtime acceptance only after separate authorization.
+
+**Status:** SYNCHRONIZED TO CANONICAL #2022 HEAD 0458F7D; SOURCE-ONLY, GUI/TEST ACCEPTANCE OPEN.
+
+## 2026-12-28 — AUX-UI-01 Pass 4: merge, DWG and command-dispatch audit
+
+- [ ] Add accessible names/descriptions and explicit keyboard/focus order to ProjectMergeHeadSelectionDialog and ProjectMergeSandboxDialog controls.
+- [ ] Normalize merge comparison/apply failures; preserve technical diagnostics without exposing raw exception text as the only feedback.
+- [ ] Make the DWG export callback result contract explicit; only close as successful after confirmed workflow success.
+- [ ] Normalize DWG export and Drawing Manager error feedback while retaining recovery-journal and artifact reconciliation details.
+- [ ] Add retryable local failure feedback to Command Palette and Getting Started action dispatch; preserve query/guide and focus.
+- [ ] Verify merge comparison-widget cleanup under exceptions and focus restoration after nested dialogs.
+- [ ] Perform GUI, keyboard, screen-reader and failure-path acceptance only after explicit authorization.
+- **Disposition:** source audit only; no production code changed; no runtime or automated checks performed.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 5: FBD authoring and Protection Inspector
+
+- [ ] Correct FBD variable-entry retention: clear name/initial-value fields only after successful `_execute(UpsertFBDVariable(...))`.
+- [ ] Add accessible names/descriptions and deterministic focus order for FBD authoring controls and status.
+- [ ] Normalize FBD command/validation feedback; identify affected page/node/variable/port and retain technical diagnostics.
+- [ ] Ensure FBD route-blocking diagnostics are persistently discoverable beyond canvas tooltips.
+- [ ] Review FBD removal consequences against undo/redo before deciding whether confirmation is needed.
+- [ ] Add recoverable exception handling to Protection physical-wiring navigation and normalize endpoint reconciliation errors.
+- [ ] Complete accessible metadata for Protection Inspector status labels.
+- [ ] Perform authorized GUI, keyboard, screen-reader and failure-path acceptance after source correction.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 6: Studies, archive and transient playback
+
+- [ ] Add recoverable local feedback around synchronous Study run submission failure; preserve selected case and authoring state.
+- [ ] Add cancellation-handler exception handling and restore a safe Cancel control state; distinguish request acceptance from terminal cancellation.
+- [ ] Publish durable execution lifecycle/progress/terminal status beyond Run button labels/tooltips, with run identity and diagnostic routing.
+- [ ] Normalize async Study errors and archive-verification failures; retain technical diagnostics separately.
+- [ ] Add exception handling to archived execution comparison; preserve both selected records on failure.
+- [ ] Normalize Study export failure feedback and report successful export/path non-modally; retain cancellation as no-op.
+- [ ] Make archive integrity details and selected record provenance available without relying on tooltips.
+- [ ] Give transient playback failures consistent persistent status and diagnostic routing while retaining result context.
+- [ ] Complete authorized GUI, keyboard, screen-reader, progress, cancellation and export failure-path acceptance.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+### AUX-UI-01 Pass 5 source correction — 2026-12-28
+- [x] Clear FBD variable name/initial-value fields only after the Application command succeeds; retain them on rejection/exception.
+- [x] Add accessible names/descriptions to FBD page, block, connection and variable controls and the shared status surface.
+- [x] Add recoverable exception feedback to Protection physical-wiring navigation; retain technical detail in tooltip and clear stale detail on success.
+- [x] Add accessible names to Protection physical-wiring and dependency-baseline status labels.
+- [ ] Review FBD removal consequences against canonical undo/redo and dependent-object semantics before deciding whether confirmation is needed.
+- [ ] Route important FBD/Protection failures into persistent Messages diagnostics with source/object provenance.
+- [ ] Perform authorized GUI, keyboard, screen-reader and failure-path acceptance.
+- **Disposition:** SOURCE CORRECTED / ACCEPTANCE OPEN; no automated or runtime checks performed.
+
+## 2026-12-28 — AUX-UI-01 Pass 7: Reports, status and schedule export
+
+- [ ] Trace the Application report facade and Reports workspace composition to identify the complete preview/generation/export/progress/cancel/stale-source workflow; do not duplicate report assembly in UI.
+- [ ] Define StatusPlugin transient-message duration, severity/priority, queue/replacement and ownership/clear semantics; protect important warnings/errors from unrelated replacement.
+- [ ] Align global status, discipline-local status and Messages/diagnostics responsibilities; route important failures persistently.
+- [ ] Normalize instrumentation schedule export errors and remove duplicate modal success/failure interruptions; retain destination and failed-artifact diagnostics.
+- [ ] Add accessible names/descriptions/status announcement to schedule export status and button.
+- [ ] Add accessible status metadata and normalized error presentation to ProtectionStatusPanel.
+- [ ] Preserve report document/package provenance, explicit section availability states and Study export atomicity.
+- [ ] Complete authorized GUI/accessibility/export-collision/partial-publication and long-running export acceptance.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+### SLD visualisation — VIS-WIRE-01 source correction (2026-12-28)
+- [x] On committed connection realization failure, retire the previous route through _remove_realized() before publishing the failure diagnostic; do not leave stale wire geometry visible as current.
+- [x] Preserve canonical connection/endpoint identity and Core topology; reuse existing cleanup/retry ownership.
+- [ ] Verify forced route/graphics realization failure, selection/snap cleanup retry, diagnostic visibility and recovery on the next successful projection.
+- [ ] Continue VIS-WIRE-02 viewport-stable wire hit tolerance, VIS-DRAW-01 annotation collision/overflow and VIS-DRAW-02 bend targeting.
+- **Disposition:** SOURCE CORRECTED / FAILURE-RECOVERY ACCEPTANCE OPEN; no automated/runtime checks performed.
+
+
+### Canonical PR #2022 reconciliation closeout — 2026-12-28
+- [x] Reconcile latest canonical head 9bea7d2dac830bcad6e752c555c007f2cc436c20 into the continuation through two-parent merge commit 81cb4eea1b5e88d70cbabcb9c1987b62668b6076.
+- [x] Source-compare the 20 intervening canonical commits; the plugin/DWG/Drawing Manager/isolation production files were already byte-identical; other commits were audit/register updates.
+- [x] Integrate AUX-UI-01 Passes 6/7 and SLD visualisation audit Passes 3/4; preserve branch-specific source corrections.
+- [x] Confirm PR #2092 is open Draft, GitHub mergeable=true, 79 ahead / 0 behind canonical #2022.
+- [ ] Continue VIS-DRAW-06/07/08 preview-versus-committed insertion geometry and VIS-WIRE-03 reconnect interaction/source-revision acceptance.
+- [ ] Continue VIS-WIRE-02 viewport-stable wire hit tolerance and VIS-DRAW-01/02 annotation/bend behavior.
+- [ ] Complete Application direct mutation/Study revision isolation audit and AUX-UI-01 Passes 6/7 implementation.
+- [ ] Complete separately authorized failure-injection, preference round-trip, GUI, keyboard and screen-reader acceptance.
+
+**Status:** SOURCE CORRECTIONS SYNCHRONIZED TO #2022 HEAD 9BEA7D; OPEN DRAFT; SOURCE-ONLY ACCEPTANCE REMAINS.
