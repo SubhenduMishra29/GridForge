@@ -4191,3 +4191,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The composition root projects the same Application-owned mode into the SLD editor as it already does for Control, Protection and Studies.
 - Application command guards remain the final protection against mutation through alternate routes; this is a presentation/interaction correction, not a replacement authorization layer.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. GUI inspection, keyboard/shortcut bypass review and end-to-end read-only acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### SH-11 VIS-DRAW-06 — consistent engineering line weight from palette to canvas (2026-12-28)
+
+- Engineer journey: identify a Busbar in the equipment shelf, choose it, position it on the SLD, and confirm its visual emphasis is retained when the preview becomes committed equipment.
+- Canonical Busbar `SymbolDefinition` declares a 3.6 logical line stroke. `EquipmentItem` and `SymbolPreviewItem` already consume this metadata; `PaletteSymbolAdapter` now applies it to palette line rendering through the existing palette visual-state pen factory.
+- The explicit pen override is scoped to the weighted line and painter state is restored immediately, so normal palette icon widths and unrelated primitive rendering are preserved.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Visual parity, high-DPI and all palette visual-state acceptance remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
