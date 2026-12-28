@@ -2905,3 +2905,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Transient playback correctly restricts playback to completed/current/non-historical/full-source results and stops/invalidate timers/sessions when context is replaced. Several playback failure paths silently clear/stop without consistent reason or persistent diagnostic.
 - Extensive Study and Transient accessible metadata is a positive baseline; GUI/screen-reader acceptance remains unverified.
 - Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
+
+
+## GF-MASTER-0195 — AUX-UI-01 Pass 5 source corrections: FBD input retention and Protection navigation — SOURCE CORRECTED, ACCEPTANCE OPEN
+
+- FBD variable name and initial-value fields now clear only after `_execute(UpsertFBDVariable(...))` returns True; rejected/failed Application commands retain uncommitted input.
+- Added accessible names/descriptions to the principal FBD page, block, connection and variable controls plus the FBD status surface.
+- Protection physical-wiring navigation now has a recoverable local error boundary; it preserves technical exception detail in a tooltip, gives a concise inline message and clears stale tooltip detail after success.
+- Added accessible names to Protection physical-wiring and dependency-baseline status labels.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
