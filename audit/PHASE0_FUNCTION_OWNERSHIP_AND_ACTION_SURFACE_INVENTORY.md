@@ -136,3 +136,24 @@ The six canonical default panel IDs are `project`, `equipment`, `properties`, `e
 - [ ] Complete Study Mode direct-mutator/plugin/shortcut audit and source-revision isolation acceptance.
 
 **Phase 0 status: SOURCE-LEVEL REQUIREMENTS AND OWNERSHIP BASELINE COMPLETE FOR THE INSPECTED SURFACES; EXHAUSTIVE ACTION ENUMERATION AND VISUAL/INTERACTION ACCEPTANCE REMAIN OPEN.**
+
+
+## 9. Native menu ownership correction and duplication removal — 2026-12-28
+
+A deeper inspection of ui/plugins/menu_plugin.py exposed two source defects missed by the earlier bounded menu pass:
+
+1. MenuPlugin.initialize() created a new QMenuBar and installed it on MainWindow after MainWindow.configure_engineering_chrome() had already created the Application-owned Modes menu. This could orphan the Modes menu. MenuPlugin.shutdown() also cleared and deleted the entire menu bar, including menus it did not own.
+2. default_menus() defined a separate Workspaces menu repeating SLD, Control, Protection and Study destinations already present in Modes → Study Mode. The Tools menu dynamically listed every routed ToolDefinition, duplicating the full discipline Tool Shelf catalogue.
+
+**Source correction applied:**
+- MenuPlugin now reuses MainWindow's existing menu bar and never replaces/deletes the host menu bar.
+- It tracks and removes only its own top-level menus during shutdown; MainWindow's Modes menu remains host-owned.
+- The single Modes menu is positioned after File/Edit and before View.
+- Removed the duplicate Workspaces top-level menu and its four duplicate discipline workspace action definitions/routes, plus the redundant Control/Protection panel aliases.
+- Removed the full dynamic Tools menu builder. Tool discovery remains in discipline Tool Shelves; command palette remains the universal search/dispatch surface.
+- Moved Topology and Map under View → Network Views; Reports is under Studies. Libraries remains a focused navigation destination.
+- The top-level menu composition is now File, Edit, Modes, View, Network, Studies and Help.
+
+**Ownership result:** MainWindow owns the Modes menu; MenuPlugin owns only its categorized menus; both share one QMenuBar. No second workspace selector or full tool catalogue menu is retained. Menus still dispatch canonical action IDs through UIActionRouter.
+
+**Verification:** source edits were fetched back from GitHub. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or screenshot checks were run. Visual menu order, platform behavior and plugin teardown/reinitialize behavior remain unaccepted until authorized GUI/runtime verification.
