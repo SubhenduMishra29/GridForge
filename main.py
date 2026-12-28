@@ -2826,6 +2826,16 @@ def _build_application_impl(
         widget = panels_plugin.detach_panel(panel_id)
         if widget is not None:
             detached[panel_id] = widget
+    # Every built-in panel is now hosted by an Area -> Editor -> Region.
+    # Do not leave compatibility QDockWidget wrappers attached to MainWindow:
+    # even hidden legacy docks create a second pane surface and can reappear
+    # through restored Qt dock state.
+    remaining_legacy_docks = tuple(panels_plugin.docks())
+    if remaining_legacy_docks:
+        names = ", ".join(sorted(str(dock.objectName()) for dock in remaining_legacy_docks))
+        raise RuntimeError(
+            "Legacy panel docks remain after Region composition: " + names
+        )
     explorer_tabs = QTabWidget(window)
     explorer_tabs.setObjectName("GridForgeExplorerTabs")
     explorer_tabs.setDocumentMode(True)
