@@ -217,7 +217,7 @@ class MainWindow(QMainWindow):
         toolbar = QToolBar("Engineering Workspaces", self)
         toolbar.setObjectName("GridForgeEngineeringNavigation")
         toolbar.setAccessibleName("Engineering workspace navigation")
-        toolbar.setAccessibleDescription("Use Tab to move between workspaces; Alt+1 through Alt+7 activates the corresponding navigation entry.")
+        toolbar.setAccessibleDescription(f"Use Tab to move between focused destinations; Alt+1 through Alt+{len(toolbar_workspaces)} activates the corresponding destination.")
         toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
