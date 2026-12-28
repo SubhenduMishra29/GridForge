@@ -4072,3 +4072,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Project Save/Undo/Redo action enabled state is refreshed on contextual action-state and project lifecycle updates.
 - SLD Tool Shelf remains the only full equipment-placement catalogue; the contextual SLD toolbar contains curated selection, movement, wire, navigation and edit commands, not a second full equipment list.
 - Status: SOURCE CORRECTED — UNACCEPTED. Running GUI navigation, Study Mode transition, command enablement and reference-based layout acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### PRO-04 — Protection Zone authoring (2026-12-28)
+- Engineer journey: inspect existing project-scoped Protection zones, create a new explicit zone from canonical relay/element/binding/breaker identities, and revise or delete only a disabled, uncommissioned zone.
+- The Protection Inspector now hosts a Zone panel backed by Application read models and the existing transactional Create/Update/DeleteProtectionZoneCommand handlers. The panel fences reads and submissions by project ID and activation generation, and checks topology revision before editing.
+- New and updated zones remain disabled and uncommissioned. Enabled/commissioned zones are not editable/deletable through this panel; stale-topology zones cannot be edited until reconciliation. Panel disposal clears its Application reference and project snapshot.
+- Remaining: diagram-based authoring, topology/coverage validation, trip-path/coordination integration, commissioning and GUI acceptance.
+- Status: SOURCE INTEGRATED — UNACCEPTED / PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
