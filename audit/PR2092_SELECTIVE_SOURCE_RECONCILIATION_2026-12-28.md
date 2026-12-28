@@ -86,3 +86,6 @@ Register/audit changes are append-only reconciliation work. Do not copy PR versi
 
 
 [2026-12-28 — PR #2093 disposition] All unique #2093 source behavior is integrated into the #2022 working branch, including the enhanced stale render-signature invalidation after ownership-aware route retirement. Its SH-11 matrix and remaining-task traceability entries were reconciled append-only and fetched back. PR #2093 was closed (not merged) after source/record verification; no contribution history was merged or rewritten. Runtime/GUI acceptance remains open.
+
+
+[2026-12-28 — PR #2094 VIS-WIRE-02 integration] Integrated `ui/canvas/mouse_event_adapter.py` commit `f5e586a7a127105d9f712f729f7c8f6d62141726`. Simple Wire selection now has a fixed 6-DIP acquisition tolerance, inverse-transform-derived broad-phase scene query, and exact closest-route-point distance in viewport coordinates. Existing terminal/node priority and fail-closed equal-distance crossings remain. SH-11 reference matrix and remaining-task entries were reconciled append-only; source and records are source-fetch verified only. Zoom/rotation/high-DPI GUI acceptance remains open; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
