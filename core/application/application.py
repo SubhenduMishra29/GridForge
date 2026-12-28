@@ -435,7 +435,6 @@ class Application:
     def set_draft_network_collection(self, collection: DraftNetworkCollection | None) -> None:
         """Replace the complete document-scoped draft collection atomically."""
         self._ensure_active()
-        self._require_edit_mode("DraftNetwork collection authoring")
         if collection is not None and not isinstance(collection, DraftNetworkCollection):
             raise TypeError("collection must be a DraftNetworkCollection or None.")
         with self._execution_lock:
@@ -735,7 +734,6 @@ class Application:
     def set_draft_network(self, draft_network: DraftNetwork | None) -> None:
         """Install a detached draft snapshot for the active document or pre-document activation."""
         self._ensure_active()
-        self._require_edit_mode("DraftNetwork authoring")
         if draft_network is not None and not isinstance(draft_network, DraftNetwork):
             raise TypeError("draft_network must be a DraftNetwork or None.")
         with self._execution_lock:
