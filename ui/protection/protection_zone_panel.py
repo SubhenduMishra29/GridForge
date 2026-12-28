@@ -141,6 +141,11 @@ class ProtectionZonePanel(QGroupBox):
             self._create.setEnabled(False)
             self._status.setText("Project activation changed while zones were loading; refresh required.")
             return
+        if any(getattr(zone, "project_id", None) != scope[0] for zone in zones):
+            self._scope = None
+            self._create.setEnabled(False)
+            self._status.setText("A Protection zone belongs to a different project; inventory withheld.")
+            return
         for zone in zones:
             row = self._table.rowCount()
             self._table.insertRow(row)
