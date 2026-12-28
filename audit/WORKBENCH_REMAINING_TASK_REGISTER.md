@@ -2999,3 +2999,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 **Status:** PARTIAL — first viewport-navigation adoption committed on the SH-11 continuation branch. Source fetch-back/static review only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Do not claim visual or interactive acceptance.
 
 - [x] Add explicit disposal for adopted Control FBD and Protection viewports; Control workspace teardown disposes both Ladder and FBD navigation controllers, and Protection releases its selection observer plus viewport navigation bindings.
+
+### Phase 1B — contextual selection consistency
+- [x] Protection canvas deselection clears the canonical Protection selection domain so the Inspector cannot retain stale relay/function context.
+- [ ] Review Control canvas deselection and multi-selection semantics against its canonical SelectionManager bridge.
+- [ ] Verify SLD Inspector and Properties projection consistently clear on deselection and project transitions.
+- [ ] Connect Study case/result selection to a single explicit context model without treating result tables as diagram objects.
+- [ ] Define consistent empty-selection Inspector state and contextual action availability across all four disciplines.
+- [ ] GUI acceptance across all four workspaces remains pending.
+
+Status: PARTIAL — Protection stale-selection correction committed. Source-only verification; no runtime or GUI acceptance.
