@@ -565,3 +565,6 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Added one renderer-neutral SymbolDefinition.local_bounds contract including declared dimensions, primitive paint extents, line stroke expansion and committed hit-test envelope.
 - Applied the same bounds to committed EquipmentItem, transient SymbolPreviewItem and PaletteSymbolAdapter fitting. Precise committed selection shape and all symbol/terminal identities remain unchanged.
 - Source implementation only; catalogue-wide palette/preview/committed visual and high-DPI acceptance remains pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+[2026-12-28 — PR #2098 disposition] VIS-DRAW-04 canonical primitive bounds are integrated across SymbolDefinition, EquipmentItem, SymbolPreviewItem and PaletteSymbolAdapter. SH-11 matrix, SLD visualisation/wiring audit and remaining-task acceptance criteria were updated and fetched back. PR #2098 body was corrected to remove the stale claim that #2097 remained open; #2098 was then closed (not merged) because its fork base was stale and all unique source/record changes are preserved on #2022. No history rewrite or force-push. Catalogue-wide visual/clipping/high-DPI acceptance remains open.
