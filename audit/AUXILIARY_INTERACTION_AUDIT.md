@@ -119,3 +119,22 @@ When a dirty SLD document is closed, the prompt offers Save / Don't Save / Cance
 - `ui/workspace/engineering_workspace_tabs.py` generally uses inline detail/status for archive inspection and comparison prerequisites rather than modal interruption. Preserve this approach; inspect exceptions and focus transitions for all result/archive actions.
 
 **Pass-2 status:** source findings recorded; no code correction or runtime acceptance performed.
+
+
+## Pass 3 — Discipline-specific editors and status surfaces (2026-12-28)
+
+### Source observations
+
+- **CT secondary measurement-channel editor** (`ui/panels/ct_secondary_channel_editor.py`): field-level accessible names/descriptions, explicit producer and timestamp-domain requirements, project/document scope fencing and inline status outcomes exist. Errors are displayed as raw exception text in the status label; inspect field-level error association/focus and confirm create/update/delete success feedback is persistent and unambiguous.
+- **CT transient model editor** (`ui/panels/ct_transient_model_editor.py`): accessible editor/status metadata and inline validation/project-scope feedback exist. Verify invalid excitation-curve field identification, retained edits after rejection, removal confirmation policy and status announcement.
+- **Transformer configuration editor** (`ui/panels/transformer_configuration_editor.py`): staged edits are explicitly separated from Apply and Discard; field/group accessibility metadata and engineering-specific hints exist. Discard restores the authoritative projection without a confirmation prompt; this may be acceptable because edits are staged and not yet submitted, but the UI must make that boundary unmistakable. Structured JSON/matrix validation currently reports through a status label; ensure the first invalid field/cell is identified and focused.
+- **Phase-domain conductor editor** (`ui/phase_domain/phase_domain_conductor_panel.py`): workflow tabs, field descriptions and per-node/per-segment validation status are present. Check whether invalid candidate messages map to exact controls and whether selection changes can abandon staged values without an explicit discard decision.
+- **Protection measurement-binding editor** (`ui/protection/protection_measurement_binding_editor.py`): accessible field names, commissioning evidence, explicit required-field status and project activation checks are present. Continue review of validation-to-field mapping, commissioning refusal detail, and Apply/Discard lifecycle.
+- **Control Inspector and Control workspace** (`ui/control/control_inspector.py`, `ui/control/control_workspace.py`): accessible editor controls and structured diagnostics exist; scheduler Start/Pause/Resume/Stop and manual-cycle failures use `ControlStatusBar` status text. `ControlStatusBar` (`ui/control/control_status_bar.py`) creates project/status labels without explicit accessible names/descriptions, unlike the shared shell and several other discipline panels. Control scheduler status is a separate local channel from StatusPlugin; clarify ownership, severity, persistence and whether critical outcomes are also retained in Messages.
+- **FBD workspace** (`ui/control/fbd/fbd_workspace_view.py`): initial search returned no direct dialog/accessibility matches. It still needs component-by-component inspection of node/connection properties, inline validation, selection/context actions and keyboard feedback; absence of dialog APIs is not evidence of complete usability.
+
+### Cross-cutting concern
+
+GridForge currently mixes modal QMessageBox feedback, workspace-local QLabel status, button text/tooltips, Messages/diagnostic rows and QStatusBar transient messages. The audit must establish a single severity and persistence contract while allowing discipline-owned details. Important operation failures should be retained in Messages with project/activation provenance rather than existing only in a transient or local label.
+
+**Pass-3 status:** inventory expanded; no production source changed; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
