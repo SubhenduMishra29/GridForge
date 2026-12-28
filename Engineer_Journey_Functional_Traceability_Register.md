@@ -3985,3 +3985,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 ### PRO-04 topology freshness visibility — 2026-12-28
 - Added a topology status column to the Zones Inspector inventory. Stale zones are visibly distinguished and membership editing is disabled; the update path independently rejects a stale topology revision. This is not a substitute for connectivity/coverage validation.
+
+
+### Protection Zone catalog-backed membership authoring — 2026-12-28
+- Zone authoring now uses checkable active-project catalogs for Relay, Protection-element, measurement-binding and Breaker trip-target identities, sourced only from Application read models.
+- Selected zone membership is restored exactly. Persisted references absent from current catalogs are surfaced as checked UNAVAILABLE entries, avoiding silent membership loss; explicit user unchecking is needed to remove them.
+- Creation and update still submit canonical checked identities through `Application.execute()`; Core/Application validation and transaction history remain authoritative.
+- Protected-object cataloging, relay/element dependency filtering, connectivity/coverage validation, commissioning and interactive acceptance remain open. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
