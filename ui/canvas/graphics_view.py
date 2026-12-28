@@ -1732,6 +1732,17 @@ class GraphicsView(QGraphicsView):
                 event.accept()
                 self._refresh_contextual_tool_strip()
                 return
+        # A palette drag temporarily activates an equipment tool and owns
+        # additional preview/restore state in this viewport. The generic
+        # InteractionManager can cancel the active tool, but it cannot release
+        # this viewport-owned drag session; handle Escape here before dispatch.
+        if (
+            key == Qt.Key.Key_Escape
+            and self._palette_drag_equipment_type is not None
+        ):
+            self._finish_palette_drag(restore_previous_tool=True)
+            event.accept()
+            return
         if self.interaction_manager is not None and self.interaction_manager.key_press(event):
             return
         super().keyPressEvent(event)
