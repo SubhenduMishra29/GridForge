@@ -101,3 +101,6 @@ Register/audit changes are append-only reconciliation work. Do not copy PR versi
 
 
 [2026-12-28 — PR #2097 VIS-DRAW-05 integration] Integrated `ui/canvas/symbol_preview_item.py` commit `4f6cce7d8d737ca0614579388adc43eee320e8ed`. A shared `_bus_attachment_definition()` now neutralizes the creation state's orientation in local Bus geometry; both visible draft attachment markers and `snap_points()` use it, leaving the parent SymbolPreviewItem transform as the single orientation owner. Attachment count/cardinality and identity remain intact; committed BusItem/Core paths are unchanged. Updated the SH-11 reference matrix, Workbench Remaining Task Register, Workbench Facility Register and the equipment-transform/wire-attachment study. Source fetch-back only; cardinal orientation, span/cardinality, mirror/scale and wire endpoint visual acceptance remain open. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
+
+
+[2026-12-28 — PR #2097 disposition] VIS-DRAW-05 draft Bus attachment transform correction and its SH-11/equipment-transform traceability updates are integrated and fetched back on the #2022 working branch. PR #2097 was closed (not merged) after source/record verification; contribution history was not merged or rewritten. Cardinal-orientation, attachment-index and wire endpoint visual acceptance remains open.
