@@ -547,3 +547,6 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ### 2026-12-28 — SH-11 VIS-DRAW-05 Bus attachment geometry
 - Corrected draft Bus attachment marker and snap-point projection so the orientation stored in the creation state is applied once by the parent SymbolPreviewItem transform, not once by both the Bus geometry definition and parent transform.
 - Preserved Bus attachment identity/cardinality and left committed Bus/Core paths unchanged. Source implementation only; cardinal-orientation and wire-attachment GUI acceptance remains pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+[2026-12-28 — PR #2097 disposition] VIS-DRAW-05 draft Bus attachment transform correction and its SH-11/equipment-transform traceability updates are integrated and fetched back on the #2022 working branch. PR #2097 was closed (not merged) after source/record verification; contribution history was not merged or rewritten. Cardinal-orientation, attachment-index and wire endpoint visual acceptance remains open.
