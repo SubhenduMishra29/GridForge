@@ -1,7 +1,7 @@
 # Phase 1 — Main-Window Information Architecture Blueprint
 
 **Date:** 2026-12-28  
-**Baseline:** PR #2022 head `2cb9fedd5ad9b079372a32a20a2178ff8b3bef2a`; implementation branch `workbench/study-mode-enforcement-final-2026-12-28`  
+**Baseline:** PR #2022 head `9bea7d2dac830bcad6e752c555c007f2cc436c20`; implementation branch `workbench/study-mode-enforcement-final-2026-12-28`  
 **Status:** Source-informed blueprint for the next implementation tranche; not visual acceptance.
 
 ## 1. Design objective
@@ -148,3 +148,10 @@ The next SLD priorities remain:
 4. Replace silent high-priority annotation suppression with deterministic alternate placement/overflow feedback.
 
 These are not all confirmed defects. Preview/commit parity and catalogue bounds are explicit acceptance gaps pending complete source tracing and authorized validation.
+
+
+## 13. Route persistence and reconstruction audit integration — 2026-12-28
+
+Canonical #2022 extended the SLD source audit through electrical insertion/reconnection and save/reopen route reconstruction. The source audit confirms that Core connectivity and SLD route presentation are serialized independently; endpoint descriptors and authored route ownership/bends are retained in the SLD document; the renderer re-resolves endpoint anchors and regenerates automatic routes from current scene obstacles.
+
+VIS-WIRE-01 is now source-corrected on this branch. Remaining high-value SLD work is not another pane or menu layer: it is exact preview/committed geometry parity for equipment, Bus, CT and PT/CVT insertion; source/target reconnection through save/reopen; viewport-stable hit tolerances; symbol primitive bounds; and deterministic annotation overflow. Treat these as explicit source/acceptance gaps, not presumed defects.
