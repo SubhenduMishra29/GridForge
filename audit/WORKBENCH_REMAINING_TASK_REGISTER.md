@@ -3139,3 +3139,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete visual/interaction acceptance and any separately authorized verification.
 
 **Audit result:** no unguarded Core mutation path was found in the inspected Application methods. This is a bounded source audit, not proof that all extension/UI paths are closed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 0 source-level ownership baseline — 2026-12-28
+- [x] Add `audit/PHASE0_FUNCTION_OWNERSHIP_AND_ACTION_SURFACE_INVENTORY.md` mapping the inspected UI entry points to canonical actions/tools, controller owners, Application boundaries, engineering owners and read projections/reports.
+- [x] Inventory native Modes menu, workspace aliases, Row 1 project commands/navigation, Row 2 contextual actions, utility rail, canonical action catalogue, shortcut metadata, command-palette entry, discipline Tool Shelves and six canonical panels.
+- [x] Classify repeated action access as intentional projection vs duplicate ownership; record the remaining exhaustive menu/plugin/shortcut/context-menu enumeration explicitly.
+- [x] Record required/important/optional/unnecessary/deferred functional gaps across SLD, Control, Protection, Studies, reporting and cross-workbench lifecycle.
+- [x] Preserve the corrected 57-entry / 54-unique reference accounting and six-family mapping already present in SH-11 matrix.
+- [ ] Complete exhaustive item-level action/shortcut/ToolDefinition/context-menu enumeration and nested command/Core call-path audit.
+- [ ] Complete per-reference GUI comparison, visual acceptance and source-revision isolation acceptance; none is claimed by Phase 0 source review.
+
+**Status:** PHASE 0 SOURCE-LEVEL REQUIREMENTS AND OWNERSHIP BASELINE COMPLETE FOR INSPECTED SURFACES; EXHAUSTIVE ENUMERATION AND GUI/INTERACTION ACCEPTANCE OPEN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
