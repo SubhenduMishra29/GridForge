@@ -2898,3 +2898,14 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Transient playback correctly restricts playback to completed/current/non-historical/full-source results and stops/invalidate timers/sessions when context is replaced. Several playback failure paths silently clear/stop without consistent reason or persistent diagnostic.
 - Extensive Study and Transient accessible metadata is a positive baseline; GUI/screen-reader acceptance remains unverified.
 - Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
+
+
+## GF-MASTER-0195 — Reports, status lifecycle and schedule-export feedback — AUDIT OPEN
+
+- Positive report contracts: immutable/versioned provenance-bound report documents; explicit available/empty/partial/unavailable sections; cross-discipline package checks project, activation, source and revision compatibility; archived Study lineage requires exact archive identity and timestamp. UI must consume Application report models rather than reassemble them.
+- Report package data contracts are present, but this source pass did not locate a complete Reports UI/controller workflow for preview, progress, export, cancellation, stale-source warnings and feedback. Trace the Application facade and workspace composition before UI design.
+- Study result export stages a complete payload before destination replacement; preserve atomicity and live/archive provenance.
+- StatusPlugin's `show_transient_status()` invokes `QStatusBar.showMessage(text)` with default zero timeout, so the supposedly transient message can persist until replaced/cleared. No explicit duration, priority/queue or ownership arbitration exists; define these contracts and prevent important failures from being overwritten/cleared by unrelated operations.
+- Instrumentation schedule export has robust CSV validation, completeness-report requirement, staging, collision refusal and partial-publication rollback. Failure repeats raw exception text in label and modal; success repeats path/list in both label and modal. Prefer concise accessible non-modal feedback plus structured diagnostics. Directory-dialog cancellation is a safe no-op.
+- Instrumentation export status/button lack explicit accessible metadata; ProtectionStatusPanel summary lacks accessible name/description/status role and exposes raw exceptions, unlike the stronger ProtectionDiagnosticsPanel.
+- Source-only audit; no implementation, tests, imports, compilation, CI/workflows, startup/runtime/GUI/accessibility checks performed.
