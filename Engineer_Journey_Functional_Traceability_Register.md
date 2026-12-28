@@ -4064,3 +4064,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Generic navigation context menu removed from `EngineeringCanvasView`; common zoom/fit/reset methods remain available through the existing viewport contract.
 - SLD selection-aware context actions are unchanged. Context menus are reserved for object-/discipline-specific actions with contextual value.
 - **Status:** source correction integrated in the SH-11 contribution branch; exact primary access points for Zoom/Fit/Reset across menus, toolbars, utility rail and shortcuts remain under Phase 0 inventory. No GUI acceptance claimed.
+
+### SH-11 — MainWindow utility rail and project command state reconciliation (2026-12-28)
+- Engineer journey: switch between SLD, Control, Protection and Studies while the right-side view/pane actions remain visible for the active discipline and accurately reflect canonical enabled/checked state.
+- MainWindow now resolves canonical editor IDs against focused navigation aliases for both contextual toolbar and utility rail. The canonical Study workspace ID (`study`) therefore activates the configured `studies` utility action set rather than leaving all rail actions hidden.
+- Utility rail retains its own UIActionRouter reference; it does not depend on incidental contextual-toolbar initialization. Missing router state disables actions instead of raising during projection.
+- Project Save/Undo/Redo action enabled state is refreshed on contextual action-state and project lifecycle updates.
+- SLD Tool Shelf remains the only full equipment-placement catalogue; the contextual SLD toolbar contains curated selection, movement, wire, navigation and edit commands, not a second full equipment list.
+- Status: SOURCE CORRECTED — UNACCEPTED. Running GUI navigation, Study Mode transition, command enablement and reference-based layout acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
