@@ -2952,3 +2952,11 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Added Section 27 to the frozen no-Draft SLD plan with 16 explicit fixture groups, required assertions, stable migration failure codes and the staged detached migration algorithm.
 - Fixture coverage now specified for legacy SLD/Core/Draft reconciliation, incomplete authoring intent, terminal/interface ownership, route provenance, multi-document projects, overlays, studies, clone/fork/merge/recovery, extensions, quarantine and idempotence.
 - **Disposition:** DESIGN AND MIGRATION FIXTURE SPECIFICATION RECORDED. Fixture source files have not yet been authored. Production implementation, test execution and runtime/GUI/engineering acceptance remain not started/not run.
+
+
+### GF-MASTER-0198 — Phase A1 source preflight (2026-12-28)
+
+- Exact target-branch source preflight recorded in plan Section 28.
+- Confirmed the Qt-free Application contract insertion point, legacy v4 endpoint compatibility boundary, existing single SLDModel node/connection collections, current SLDNode equipment_id duplication, SLDConnection sole route ownership, SLDDocument revision gap and detached persistence migration boundary.
+- A1 must add new typed contracts without repurposing legacy v4 endpoint parsing; A2 extends existing model collections; A3 owns revision semantics. A4–A5 remain blocked on authored migration fixture source files.
+- **Disposition:** SOURCE PREFLIGHT COMPLETE; production source changes not started; tests/imports/compilation/runtime checks not run.
