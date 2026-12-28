@@ -494,3 +494,11 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Transient cursor/gesture previews remain transient. Explicit per-element/subgraph promotion validates detached Core candidates and atomically updates Core plus SLD bindings while retaining the same visual node.
 - Legacy `draft_networks`/`draft_network` payloads must migrate losslessly to their exact SLD documents before new serialization omits the old keys. Preserve project-history and recovery semantics.
 - Next: complete DraftNetwork consumer/field matrix and define canonical SLD authoring schema before deleting any legacy class/consumer. No production code changed; implementation/runtime acceptance pending.
+
+### 2026-12-28 — Draft SLD field migration matrix and canonical document schema
+- Source-level field matrix completed: DraftEquipment, DraftConnection, DraftEndpointReference, DraftNetwork and DraftNetworkCollection mapped to document-owned SLD authoring records or Application session fences.
+- Proposed versioned `authoring` payload inside each SLDDocument. It contains stable authoring element/connection identities, typed terminal contracts/endpoints, engineering parameter values and provenance, creation command contracts, validation state and explicit bindings to visual SLD nodes/connections and optional Core entities.
+- SLDModel remains the visual geometry/presentation model; SLDDocument becomes the single persistent aggregate. Do not duplicate position or route authority. Terminal contracts declare roles; only semantic authoring connection records establish incidence. Geometry never implies topology.
+- Activation generation is a transient Application fence, not durable engineering identity. Preserve project/document scope and monotonic revisions; distinguish presentation revision from engineering-authoring revision.
+- Consumer transition matrix covers Tool Shelf placement, Inspector, WireTool/SnapSystem, deletion, transforms, route editing, insertion, canvas composition, persistence/recovery, undo/redo, studies and cross-workspace interfaces.
+- Detailed report: `audit/SLD_SINGLE_DOCUMENT_FIELD_MIGRATION_MATRIX_AND_SCHEMA_2026-12-28.md` (commit c502882). Status: design/source study only; no production implementation or runtime acceptance.
