@@ -120,6 +120,10 @@ class MainWindow(QMainWindow):
         self._project_command_actions: dict[str, QAction] = {}
         self._modes_menu: QMenu | None = None
         self._study_mode_actions: dict[str, QAction] = {}
+        self._edit_mode_action: QAction | None = None
+        self._study_mode_menu_action: QAction | None = None
+        self._set_workbench_mode_handler: Callable[[str], Any] | None = None
+        self._workbench_mode = "edit"
 
     def configure_engineering_chrome(
         self,
@@ -128,6 +132,8 @@ class MainWindow(QMainWindow):
         activate_workspace: Callable[[str], None],
         active_workspace_id: str | None = None,
         navigation_workspace_ids: dict[str, str] | None = None,
+        set_workbench_mode: Callable[[str], Any] | None = None,
+        workbench_mode: str = "edit",
     ) -> None:
         """Install persistent navigation aliases and project-state chrome.
 
@@ -169,7 +175,14 @@ class MainWindow(QMainWindow):
                 raise ValueError("Navigation targets must be non-empty workspace IDs.")
             normalized_targets[navigation_id] = target_workspace_id
 
-        # Consolidate discipline selection into one native Modes menu.
+        if set_workbench_mode is not None and not callable(set_workbench_mode):
+            raise TypeError("set_workbench_mode must be callable or None.")
+        normalized_mode = str(workbench_mode).strip().lower()
+        if normalized_mode not in {"edit", "study"}:
+            raise ValueError("workbench_mode must be 'edit' or 'study'.")
+
+        # Consolidate operating-mode selection and discipline navigation into
+        # one native Modes menu. Edit Mode never changes the active workspace.
         mode_workspace_ids = {"sld", "control", "protection", "studies"}
         mode_labels = {workspace_id: label for workspace_id, label in normalized if workspace_id in mode_workspace_ids}
         missing_modes = mode_workspace_ids.difference(mode_labels)
@@ -181,13 +194,6 @@ class MainWindow(QMainWindow):
         modes_menu = self.menuBar().addMenu("Modes")
         modes_menu.setObjectName("GridForgeModesMenu")
         modes_menu.setAccessibleName("Application modes")
-        edit_action = QAction("Edit Mode", self)
-        edit_action.setObjectName("GridForgeEditMode")
-        edit_action.setToolTip("Open the SLD drawing workspace for editing.")
-        edit_action.setStatusTip("Open the SLD drawing workspace.")
-        edit_action.triggered.connect(lambda _checked=False: self._activate_workspace_from_navigation("sld"))
-        modes_menu.addAction(edit_action)
-        modes_menu.addSeparator()
         study_menu = modes_menu.addMenu("Study Mode")
         study_menu.setObjectName("GridForgeStudyModeMenu")
         study_menu.setAccessibleName("Study Mode workspaces")
@@ -201,13 +207,28 @@ class MainWindow(QMainWindow):
             action.setToolTip(f"Open the {mode_labels[workspace_id]} study workspace.")
             action.setStatusTip(f"Switch to the {mode_labels[workspace_id]} study workspace.")
             action.triggered.connect(
-                lambda _checked=False, selected_id=workspace_id: self._activate_workspace_from_navigation(selected_id)
+                lambda _checked=False, selected_id=workspace_id: self._select_study_workspace(selected_id)
             )
             study_group.addAction(action)
             study_menu.addAction(action)
             study_actions[workspace_id] = action
+        edit_action = QAction("Edit Mode", self)
+        edit_action.setObjectName("GridForgeEditMode")
+        edit_action.setCheckable(True)
+        edit_action.setToolTip("Enable base engineering authoring across SLD, Control and Protection.")
+        edit_action.setStatusTip("Switch to Edit Mode without changing the active discipline.")
+        edit_action.triggered.connect(lambda _checked=False: self._select_workbench_mode("edit"))
+        modes_menu.insertAction(study_menu.menuAction(), edit_action)
+        modes_menu.insertSeparator(study_menu.menuAction())
+        study_menu.menuAction().setCheckable(True)
+        study_menu.menuAction().setToolTip("Study workflows with base engineering data protected from modification.")
         self._modes_menu = modes_menu
         self._study_mode_actions = study_actions
+        self._edit_mode_action = edit_action
+        self._study_mode_menu_action = study_menu.menuAction()
+        self._set_workbench_mode_handler = set_workbench_mode
+        self._workbench_mode = normalized_mode
+        self._sync_workbench_mode_menu()
         toolbar_workspaces = tuple(item for item in normalized if item[0] not in mode_workspace_ids)
 
         if self._workspace_navigation_toolbar is not None:
@@ -707,7 +728,55 @@ class MainWindow(QMainWindow):
         """Reflect the active canonical workspace in the Study Mode submenu."""
         active = self._active_workspace_id
         for workspace_id, action in self._study_mode_actions.items():
-            action.setChecked(workspace_id == active)
+            canonical_target = self._navigation_workspace_ids.get(workspace_id, workspace_id)
+            action.setChecked(canonical_target == active)
+
+    def _sync_workbench_mode_menu(self) -> None:
+        if self._edit_mode_action is not None:
+            self._edit_mode_action.setChecked(self._workbench_mode == "edit")
+        if self._study_mode_menu_action is not None:
+            self._study_mode_menu_action.setChecked(self._workbench_mode == "study")
+
+    def _select_workbench_mode(self, mode: str) -> None:
+        handler = self._set_workbench_mode_handler
+        if handler is None:
+            return
+        previous = self._workbench_mode
+        handler(mode)
+        self._workbench_mode = mode
+        self._sync_workbench_mode_menu()
+        self._refresh_contextual_toolbar()
+        self.refresh_project_command_toolbar()
+
+    def _select_study_workspace(self, workspace_id: str) -> None:
+        handler = self._set_workbench_mode_handler
+        previous = self._workbench_mode
+        if handler is not None and previous != "study":
+            handler("study")
+        try:
+            self._activate_workspace_from_navigation(workspace_id)
+        except Exception:
+            if handler is not None and previous != "study":
+                handler(previous)
+            self._workbench_mode = previous
+            self._sync_workbench_mode_menu()
+            self._refresh_contextual_toolbar()
+            self.refresh_project_command_toolbar()
+            raise
+        self._workbench_mode = "study"
+        self._sync_workbench_mode_menu()
+        self._refresh_contextual_toolbar()
+        self.refresh_project_command_toolbar()
+
+    def set_workbench_mode_display(self, mode: str) -> None:
+        """Refresh Qt projections after the Application changes operating mode."""
+        normalized = str(mode).strip().lower()
+        if normalized not in {"edit", "study"}:
+            raise ValueError("workbench mode must be 'edit' or 'study'.")
+        self._workbench_mode = normalized
+        self._sync_workbench_mode_menu()
+        self._refresh_contextual_toolbar()
+        self.refresh_project_command_toolbar()
 
     def set_workspace_navigation_enabled(
         self,
