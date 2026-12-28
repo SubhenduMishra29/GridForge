@@ -9621,6 +9621,7 @@ class Application:
     ) -> ApplicationResult:
         """Execute a phase-domain edit only against the exact previewed graph scope."""
         self._ensure_active()
+        self._require_edit_mode("Phase-domain conductor editing")
         allowed = {
             "connectivity.create_phase_domain_node",
             "connectivity.update_phase_domain_node",
