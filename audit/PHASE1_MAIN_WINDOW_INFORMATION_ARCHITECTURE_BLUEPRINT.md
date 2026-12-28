@@ -1,0 +1,117 @@
+# Phase 1 — Main-Window Information Architecture Blueprint
+
+**Date:** 2026-12-28  
+**Baseline:** PR #2022 head `5bf9e25ee1c5010b14a63a01ac8690a5a09c5abe`; implementation branch `workbench/study-mode-enforcement-final-2026-12-28`  
+**Status:** Source-informed blueprint for the next implementation tranche; not visual acceptance.
+
+## 1. Design objective
+
+One professional engineering workbench with a large task surface, stable navigation, compact command access and context-sensitive engineering properties. The shell must reduce duplicated controls without hiding essential engineering workflows. It must not make all four disciplines look or behave like the same editor.
+
+## 2. Global hierarchy
+
+1. **Native menu bar:** application/project, edit/history, view/panels, engineering/study tools and help categories only after a complete action inventory assigns each action one primary menu home. Retain the existing single Modes menu; do not create a competing Workspaces menu.
+2. **Row 1 — project and navigation:** compact project lifecycle commands, workspace/focused-surface navigation and a concise project/revision/save indicator. Keep high-frequency global actions here; do not turn it into a second menu.
+3. **Row 2 — contextual engineering actions:** curated actions for the active discipline, operating mode and selection. It is not a full tool catalogue.
+4. **Left engineering area:** Project Explorer and the active discipline's Tool Shelf/catalogue. Keep hierarchy navigation and equipment/tool discovery distinct.
+5. **Central task surface:** largest available region. SLD drawing, Control Ladder/FBD, Protection engineering view or Studies analysis/results view.
+6. **Right Inspector:** context-sensitive properties/settings/read-only details for the selected object, function or result. It must not be a second Explorer or a duplicate tool catalogue.
+7. **Bottom information area:** Elements and Messages/Diagnostics for SLD and other relevant workflows; Study Cases/results remain in their existing study-owned surface.
+8. **Right utility rail:** compact panel visibility and display utilities only. It may project canonical actions, but cannot own new behavior or duplicate full tool discovery.
+
+## 3. Discipline composition
+
+| Discipline | Left area | Central surface | Right area | Bottom / supporting |
+|---|---|---|---|---|
+| SLD | Project Explorer + full Equipment Tool Shelf | Large uninterrupted SLD canvas | Selected equipment Properties/Inspector | Elements + Messages; document tabs and status remain compact |
+| Control | Control project/logic explorer + Control Tool Shelf | Ladder or FBD editor | Component/port/configuration Inspector | Diagnostics, execution feedback and rung/block navigation where already owned |
+| Protection | Protection function/configuration catalogue and project context | Protection logic/settings/coordination workspace | Relay/function settings, measurement provenance and binding Inspector | TCC/coordination/evidence panels and Messages as appropriate |
+| Studies | Study Cases and study/result navigation | Study authoring or result-specific chart/table/report surface | Study configuration, parameters, provenance and result Inspector | Result catalogue/archive/diagnostics; no forced SLD graphics viewport |
+
+Discipline-specific subviews remain owned by their respective workspace. Shared shell geometry and navigation conventions do not justify duplicating domain data or forcing a shared editor widget.
+
+## 4. Mode × discipline behavior
+
+| Active discipline | Edit Mode | Study Mode |
+|---|---|---|
+| SLD | Base network authoring tools and properties enabled | Equipment selection/inspection, read-only properties and viewport navigation only |
+| Control | Ladder/FBD base logic authoring and configuration enabled; live runtime where supported | Logic inspection/navigation only; no base logic edits or live Control runtime |
+| Protection | Relay/function settings, measurement bindings and base configuration authoring enabled; live operations where supported | Read-only settings/provenance inspection; no base changes or live Protection operations |
+| Studies | Study execution/authoring controls unavailable; existing results may be read/exported where supported | Study Case authoring/configuration, supported execution, result inspection/comparison/archive/report enabled |
+
+Application owns the global Edit/Study state. Active discipline is independent. The Modes menu projects the state and provides discipline navigation. Both toolbar rows refresh from the same authoritative state. Study Mode tool shelves may be visible for reference only when every mutating tool is disabled and cannot be activated.
+
+## 5. Pane behavior and space allocation
+
+- The central task surface receives all space not required by visible supporting regions.
+- Left, right and bottom regions must be independently collapsible; the active task must not lose its identity or selection when a supporting region is hidden.
+- SLD defaults should show Explorer, Tool Shelf and Inspector, with Elements and Messages independently available/collapsible. This is a hierarchy decision, not a fixed pixel prescription.
+- Control/Protection defaults should expose only the explorer/tool and Inspector regions relevant to the active subview.
+- Studies should prioritize study-case/result navigation and chart/table readability over diagram-oriented panel defaults.
+- User splitter sizes and visibility preferences take precedence after initial defaults; reset-to-default must be a deliberate action.
+- Do not add a second dock manager or a parallel pane-state store. Use the existing Area → Editor → Region and preference ownership.
+- Do not invent permanent panel widths from reference screenshots. Derive minimums from content and validate at target window sizes when GUI acceptance is authorized.
+
+## 6. Action placement rules
+
+- Every function has one canonical action definition/handler and one Application/domain authority.
+- Menus are the primary categorized command home; Row 1/Row 2 are high-frequency projections; shortcuts and command palette are alternate access paths.
+- Full catalogue discovery belongs in the discipline Tool Shelf.
+- Utility rail owns only compact view/panel utilities.
+- Selection-specific context menus expose only actions whose applicability depends on selected object/capability.
+- No generic shared canvas navigation context menu.
+- Zoom/Pan/Fit/Reset use the existing NavigationController or discipline equivalent. Choose one primary visual access point per active workspace after the exhaustive overlap audit.
+- No placeholder, decorative or nonfunctional controls.
+
+## 7. Detailed acceptance criteria
+
+### Shell and navigation
+- [ ] Exactly one native Modes menu; no duplicate native Workspaces menu.
+- [ ] Edit Mode changes only Application mode; it does not activate SLD or change discipline.
+- [ ] Study Mode parent changes only operating mode; submenu changes discipline and mode with rollback on failed activation.
+- [ ] `studies` alias always normalizes to canonical `study`.
+- [ ] Project/Libraries/Reports aliases route to canonical workspaces and preserve project identity.
+- [ ] Project/revision/save state is read-only projection of Application/lifecycle state.
+
+### Toolbars and action authority
+- [ ] Row 1 contains only project/application and navigation actions; Row 2 only curated discipline/mode actions.
+- [ ] Both rows refresh enabled/visible/checked state on mode, discipline, selection, project and history changes.
+- [ ] No full SLD equipment catalogue in Row 2.
+- [ ] Utility rail and Row 2 reuse canonical action IDs; any repeated action has a documented distinct reachability purpose.
+- [ ] Every menu, toolbar, shortcut, palette and context-menu route dispatches the same canonical action and respects Application authorization.
+- [ ] No duplicate command handlers or parallel action/tool registries.
+
+### Panes and discipline surfaces
+- [ ] SLD has a dominant canvas and independently collapsible Explorer, Tool Shelf, Inspector, Elements and Messages.
+- [ ] Control Ladder and FBD retain their own editing semantics and contextual Inspector.
+- [ ] Protection retains specialist relay/function/measurement/TCC/coordination workflows.
+- [ ] Studies uses chart/table/report surfaces suited to analysis; it is not forced into the diagram canvas.
+- [ ] Hiding a pane does not destroy selection, project identity, active tool or persistent work.
+- [ ] Splitter/visibility preferences restore and reset through existing preference ownership.
+
+### Read-only Study Mode
+- [ ] SLD/Control/Protection remain navigable and inspectable.
+- [ ] Base model editors, tool activators, keyboard shortcuts and direct Application APIs reject base mutations.
+- [ ] Study Case changes/results are stored separately and tied to source project/revision.
+- [ ] No Study workflow advances the source engineering revision or changes source topology/equipment/logic/settings.
+- [ ] Inspector refresh callbacks cannot re-enable base editing controls while in Study Mode.
+
+### Visual and interaction acceptance
+- [ ] Capture actual GridForge screens for each discipline and mode at agreed window sizes.
+- [ ] Compare against the mapped reference ordinals for hierarchy, density, region proportions, typography, icon clarity, clipping and canvas/chart allocation.
+- [ ] Exercise keyboard focus, shortcuts, accessible names, Escape cancellation, selection handoff, pane collapse/restore and project SAVE/DISCARD/CANCEL.
+- [ ] Report source, automated test, runtime and GUI evidence separately; no source-only completion is called visual acceptance.
+
+## 8. Implementation order
+
+1. Finish exhaustive action/menu/shortcut/ToolDefinition/context-menu inventory.
+2. Close direct Application/plugin/shortcut mutation bypasses and prove Study result/source revision isolation.
+3. Complete the pane preference and mode-aware action projection contracts without adding new owners.
+4. Refine SLD first-screen hierarchy and actual symbol/icon artwork against mapped references.
+5. Apply equivalent shell conventions to Control and Protection while preserving specialist panels.
+6. Refine Studies result/analysis navigation and four-discipline reporting.
+7. Obtain separately authorized tests and GUI acceptance.
+
+## 9. Current source disposition
+
+The current branch already has the Area → Editor → Region shell, one Modes menu, two toolbar rows, right utility rail, six canonical panels, discipline ToolDefinitions, Application-owned operating mode, and initial mode-aware action filtering. The blueprint does not claim these surfaces satisfy all visual/interaction criteria. Source-only gaps remain in exhaustive action enumeration, preferences round-trip, direct mutation path audit, Study source-revision isolation, report coverage and actual GUI comparison.
