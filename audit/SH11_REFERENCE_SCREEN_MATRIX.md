@@ -774,3 +774,10 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Study Mode disables these authoring-only controls while preserving the drawing canvas, equipment selection/navigation, Project Explorer and Inspector for read-only inspection.
 - This is an interaction-policy requirement complementary to the reference layout; it does not claim pixel-level visual parity.
 - Source fetch-back only. Confirm disabled-state legibility, available inspection/navigation actions and all responsive layouts in an authorized GUI session. SH-11 remains PARTIAL.
+
+### SH-11 SLD — VIS-DRAW-06 palette/canvas stroke-weight parity (2026-12-28)
+
+- Source audit found that `SymbolDefinition` permits `stroke_width` only on line primitives; the built-in Busbar line explicitly declares a 3.6 logical stroke. Committed `EquipmentItem` and transient `SymbolPreviewItem` already consume that catalogue value, but `PaletteSymbolAdapter` previously drew every line with its generic palette-state pen width.
+- Updated the palette adapter to apply `palette_visual_pen(visual_state, width=stroke_width)` only around a line primitive that explicitly carries `stroke_width`, restoring the painter state immediately afterward. Ordinary line primitives retain their existing normal/active/selected/disabled palette widths; rectangle, circle and text rendering are unchanged.
+- This keeps palette busbar emphasis consistent with placement preview and committed SLD rendering without introducing a second catalogue, renderer authority, or changing the engineering symbol geometry.
+- **Disposition:** source implementation and fetch-back only. Compare Busbar and ordinary conductor icons at normal/active/selected/disabled states, high-DPI scaling, placement preview and committed canvas. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
