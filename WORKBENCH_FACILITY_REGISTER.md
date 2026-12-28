@@ -450,3 +450,14 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - Confirmed Canvas hit testing detects overlapping terminal ambiguity and wire crossing ties without choosing by stacking order. SnapSystem resolves exact committed/draft terminals and Bus attachments; EndpointIdentityAdapter discards UI terminal_id and produces canonical Core EndpointReference or scoped DraftEndpointReference.
 - Confirmed WireTool rejects grid-only positions as electrical endpoints, binds the gesture to the active SLD document, uses Application preflight and submits explicit endpoint references. Route geometry remains presentation metadata.
 - Migration must preserve terminal-role/schema reconciliation, stable draft-to-Core identity mapping, transformed anchor/index refresh, visibility/layer policy, ambiguity correction UX and separate Bus attachment identity. Full Core handler/movement lifecycle/runtime verification remains pending. Status PARTIAL; no production code changed or runtime checks run.
+
+
+## 27. 2026-12-28 — wire creation, routing, reconnection and persistence
+
+- Added `audit/SLD_WIRE_CREATION_ROUTING_RECONNECTION_PERSISTENCE_STUDY_2026-12-28.md`.
+- Confirmed WireTool captures two explicit canonical endpoints, holds only transient preview during pointer movement, captures active document/layer, rejects same-equipment terminal pairs, preflights and submits one Application command. Mixed draft/Core endpoints are represented as scoped DraftEndpointReference and remain authoring-only.
+- Confirmed ConnectionRouter generates orthogonal collision-aware scene-space paths. Route crossings never create electrical junctions. Route payload stores interior bends; endpoints are semantic references resolved from anchors.
+- Confirmed DraftConnection commands support create, route-only update, endpoint reconnect and remove with document/project/activation/revision fencing and transaction inverses. Route edits preserve incidence; reconnect preserves connection ID, route and layer.
+- Confirmed committed Simple Wire mutates Core Network and Application pre-commit creates a deterministic independent SLD companion (`sld-wire-{core_id}`) in the same transaction. Core delete/reconnect reconciles companion; SLD-only deletion of projection-owned wire is rejected; route editing is presentation-only.
+- Confirmed Core Network, SLD presentation collection and DraftNetworkCollection persist separately and activation audits/reconciles Core-bound SLD companions.
+- Migration must move durable draft connection identity/endpoints/scope/route/layer/revision/preflight/validation/history/clipboard/branch-replacement and promotion mapping into persistent SLD authoring records. Open items include UI invocation coverage for route/reconnect, draft-commit route transfer, presentation-vs-topology revision classification, Junction SLD projection contract and runtime save/reopen acceptance. Status PARTIAL; no production code changed or runtime checks run.
