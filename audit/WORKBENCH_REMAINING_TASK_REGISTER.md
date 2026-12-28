@@ -3432,3 +3432,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Apply the mode projection to sld-editor from the existing composition-root transition, alongside Control, Protection and Study editors.
 - [ ] Confirm the Tool Shelf/Tool Settings disabled presentation, SLD selection and Inspector read-only behavior across all four discipline destinations in the GUI.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Application remains the authorization authority. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-28 — SH-11 VIS-DRAW-01 annotation/equipment collision
+
+- [x] Feed current committed and draft realized-node scene bounds into transient annotation reflow.
+- [x] Exclude only the annotation's owning `node_id`; treat other visible equipment symbols and already placed higher-priority annotations as collision obstacles.
+- [x] Preserve annotation priority, density, zoom visibility, scale-down/hide policy and engineer-authored/persisted coordinates.
+- [ ] Verify dense layouts, multi-label terminal blocks, hidden layers, zoom changes and crowded neighbouring equipment in authorized GUI acceptance.
+- [ ] Separately assess annotation-vs-wire overlap and viewport-edge clipping/overflow; neither is claimed resolved by this change.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
