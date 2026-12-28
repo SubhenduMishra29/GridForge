@@ -66,7 +66,6 @@ from ui.core.qt import (
 
 from ui.core.controller import Controller
 from ui.plugins.plugin_registry import PluginRegistry
-from ui.styling.presentation_style import resolve_style_tokens
 
 from collections.abc import Callable
 
