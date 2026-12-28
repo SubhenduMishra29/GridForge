@@ -3497,6 +3497,22 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Review contract API exports and integrate fields into SLDNode/SLDConnection in A2.
 - [ ] Keep migration and package version cutover blocked until full migration fixtures/coverage are prepared.
 
+
+### Phase A2 — canonical SLD integration and v4 adapter
+
+- [x] Integrate typed equipment authoring and Core binding into existing SLDNode.
+- [x] Integrate typed endpoint references, connection intent and Core binding into existing SLDConnection.
+- [x] Preserve the single SLDModel node collection and single connection collection.
+- [x] Preserve SLDConnection.route as the sole route geometry owner.
+- [x] Add explicit v5 node/connection/model serializers and loaders without changing legacy v4 methods or schema constants.
+- [x] Add strict detached v4 adapter with injected authoritative resolvers, conflict rejection and quarantine of unresolved identities.
+- [x] Fetch back changed source files and record the boundary in plan Section 30.
+- [ ] Review all existing SLDNode/SLDConnection constructors and consumers for compatibility with the new in-memory fields.
+- [ ] Author migration fixture payload builders and golden expected outputs; do not execute tests.
+- [ ] Integrate adapter into detached project migration only after fixture coverage and resolver contracts are reviewed.
+- [ ] Keep schema version, package writer and persistence cutover blocked until full migration reconciliation is ready.
+- [ ] Keep tests/imports/compilation/CI/runtime/GUI/engineering acceptance separate and not run.
+
 ## 2026-12-28 — SH-11 SLD-08 reconnect preview orientation
 
 - [x] Correct direct-route fallback preview ordering for source-end replacement (new source → elbow → unchanged target).
