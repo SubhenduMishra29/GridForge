@@ -15,6 +15,8 @@ from ui.core.qt import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -42,26 +44,21 @@ class ProtectionZonePanel(QGroupBox):
         self._target_id = QLineEdit(self)
         self._target_id.setObjectName("ProtectionZoneTargetIdentity")
         self._target_id.setPlaceholderText("Exact Core object identity")
-        self._relay_ids = QLineEdit(self)
-        self._relay_ids.setObjectName("ProtectionZoneRelayMembership")
-        self._relay_ids.setPlaceholderText("Comma-separated canonical relay IDs")
-        self._element_ids = QLineEdit(self)
-        self._element_ids.setObjectName("ProtectionZoneElementMembership")
-        self._element_ids.setPlaceholderText("Comma-separated configured Protection element IDs")
-        self._binding_ids = QLineEdit(self)
-        self._binding_ids.setObjectName("ProtectionZoneMeasurementMembership")
-        self._binding_ids.setPlaceholderText("Optional comma-separated measurement binding IDs")
-        self._trip_target_ids = QLineEdit(self)
-        self._trip_target_ids.setObjectName("ProtectionZoneTripTargets")
-        self._trip_target_ids.setPlaceholderText("Optional comma-separated trip target IDs")
+        self._relay_ids = self._membership_list("ProtectionZoneRelayMembership")
+        self._element_ids = self._membership_list("ProtectionZoneElementMembership")
+        self._binding_ids = self._membership_list("ProtectionZoneMeasurementMembership")
+        self._trip_target_ids = self._membership_list("ProtectionZoneTripTargets")
+        self._membership_catalogs: dict[str, tuple[tuple[str, str], ...]] = {
+            "relay": (), "element": (), "binding": (), "breaker": (),
+        }
 
         form = QFormLayout()
         form.addRow("Protected object type", self._target_type)
         form.addRow("Protected object ID", self._target_id)
-        form.addRow("Relay IDs", self._relay_ids)
-        form.addRow("Protection element IDs", self._element_ids)
-        form.addRow("Measurement binding IDs", self._binding_ids)
-        form.addRow("Trip target IDs", self._trip_target_ids)
+        form.addRow("Relay membership (select all that apply)", self._relay_ids)
+        form.addRow("Protection elements (select all that apply)", self._element_ids)
+        form.addRow("Measurement bindings (optional)", self._binding_ids)
+        form.addRow("Breaker trip targets (optional)", self._trip_target_ids)
 
         self._create = QPushButton("Create uncommissioned zone", self)
         self._create.setObjectName("CreateProtectionZone")
@@ -130,6 +127,85 @@ class ProtectionZonePanel(QGroupBox):
             return None
 
     @staticmethod
+    def _membership_list(object_name: str) -> QListWidget:
+        widget = QListWidget()
+        widget.setObjectName(object_name)
+        widget.setSelectionMode(QListWidget.SelectionMode.NoSelection)
+        widget.setMaximumHeight(112)
+        widget.setAccessibleDescription("Check canonical identities from the active project catalog.")
+        return widget
+
+    @staticmethod
+    def _checked_identities(widget: QListWidget, *, required: bool, field_name: str) -> tuple[str, ...]:
+        values = tuple(
+            str(widget.item(index).data(Qt.ItemDataRole.UserRole))
+            for index in range(widget.count())
+            if widget.item(index).checkState() == Qt.CheckState.Checked
+        )
+        if required and not values:
+            raise ValueError(f"{field_name} requires at least one catalog identity.")
+        if len(values) != len(set(values)):
+            raise ValueError(f"{field_name} contains duplicate catalog identities.")
+        return values
+
+    @staticmethod
+    def _populate_membership_list(
+        widget: QListWidget, catalog: tuple[tuple[str, str], ...], selected: tuple[str, ...] = ()
+    ) -> None:
+        widget.clear()
+        selected_ids = set(selected)
+        for identity, label in catalog:
+            item = QListWidgetItem(f"{label}  [{identity}]")
+            item.setData(Qt.ItemDataRole.UserRole, identity)
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(
+                Qt.CheckState.Checked if identity in selected_ids else Qt.CheckState.Unchecked
+            )
+            widget.addItem(item)
+
+    def _load_membership_catalogs(self) -> None:
+        protection = self._application.read_protection()
+        configurations = tuple(self._application.read_protection_function_configurations())
+        bindings = tuple(self._application.read_protection_measurement_bindings())
+        network = self._application.read_network()
+        relay_ids = {
+            str(relay.object_id): str(relay.name or relay.object_id)
+            for relay in protection.relays
+        }
+        element_catalog = {
+            str(item.element_id): f"{item.function_code} · Relay {item.relay_id}"
+            for item in configurations
+            if str(item.relay_id) in relay_ids
+        }
+        binding_catalog = {
+            str(item.binding_id): f"{item.measurement_type} {item.phase_or_sequence} · {item.protection_element_id}"
+            for item in bindings
+            if str(item.protection_element_id) in element_catalog
+        }
+        breaker_catalog = {}
+        for item in network.elements:
+            kind = str(item.element_type).strip().upper()
+            if "BREAKER" in kind or kind in {"CB", "CIRCUITBREAKER"}:
+                breaker_catalog[str(item.object_id)] = str(
+                    item.labels.get("name") or item.labels.get("label") or item.object_id
+                )
+        self._membership_catalogs = {
+            "relay": tuple(sorted(relay_ids.items())),
+            "element": tuple(sorted(element_catalog.items())),
+            "binding": tuple(sorted(binding_catalog.items())),
+            "breaker": tuple(sorted(breaker_catalog.items())),
+        }
+
+    def _render_membership_catalogs(
+        self, *, relay_ids: tuple[str, ...] = (), element_ids: tuple[str, ...] = (),
+        binding_ids: tuple[str, ...] = (), trip_target_ids: tuple[str, ...] = (),
+    ) -> None:
+        self._populate_membership_list(self._relay_ids, self._membership_catalogs["relay"], relay_ids)
+        self._populate_membership_list(self._element_ids, self._membership_catalogs["element"], element_ids)
+        self._populate_membership_list(self._binding_ids, self._membership_catalogs["binding"], binding_ids)
+        self._populate_membership_list(self._trip_target_ids, self._membership_catalogs["breaker"], trip_target_ids)
+
+    @staticmethod
     def _identities(value: str, *, required: bool, field_name: str) -> tuple[str, ...]:
         if not isinstance(value, str):
             raise TypeError(f"{field_name} must be text.")
@@ -154,9 +230,12 @@ class ProtectionZonePanel(QGroupBox):
             self._status.setText("No active project; Protection zone authoring is unavailable.")
             return
         try:
+            self._load_membership_catalogs()
             zones = self._application.read_protection_zones()
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
-            self._status.setText(f"Protection zones could not be read: {exc}")
+            self._membership_catalogs = {"relay": (), "element": (), "binding": (), "breaker": ()}
+            self._render_membership_catalogs()
+            self._status.setText(f"Protection zone/catalog read failed: {exc}")
             self._create.setEnabled(False)
             return
         if self._active_scope() != scope:
@@ -215,10 +294,10 @@ class ProtectionZonePanel(QGroupBox):
         self._selected_zone_id = zone.zone_id
         self._target_type.setText(zone.protected_object_type)
         self._target_id.setText(zone.protected_object_id)
-        self._relay_ids.setText(", ".join(zone.relay_ids))
-        self._element_ids.setText(", ".join(zone.protection_element_ids))
-        self._binding_ids.setText(", ".join(zone.measurement_binding_ids))
-        self._trip_target_ids.setText(", ".join(zone.trip_target_ids))
+        self._render_membership_catalogs(
+            relay_ids=zone.relay_ids, element_ids=zone.protection_element_ids,
+            binding_ids=zone.measurement_binding_ids, trip_target_ids=zone.trip_target_ids,
+        )
         editable = not zone.enabled and not zone.commissioned
         fresh = zone.topology_revision == self._application.revision.topology_revision
         self._update.setEnabled(editable and fresh)
@@ -242,10 +321,10 @@ class ProtectionZonePanel(QGroupBox):
         target_id = self._target_id.text().strip()
         if not target_type or not target_id:
             raise ValueError("Protected object type and exact Core object ID are required.")
-        relay_ids = self._identities(self._relay_ids.text(), required=True, field_name="Relay IDs")
-        element_ids = self._identities(self._element_ids.text(), required=True, field_name="Protection element IDs")
-        binding_ids = self._identities(self._binding_ids.text(), required=False, field_name="Measurement binding IDs")
-        trip_ids = self._identities(self._trip_target_ids.text(), required=False, field_name="Trip target IDs")
+        relay_ids = self._checked_identities(self._relay_ids, required=True, field_name="Relay membership")
+        element_ids = self._checked_identities(self._element_ids, required=True, field_name="Protection element membership")
+        binding_ids = self._checked_identities(self._binding_ids, required=False, field_name="Measurement binding membership")
+        trip_ids = self._checked_identities(self._trip_target_ids, required=False, field_name="Breaker trip targets")
         current_topology_revision = self._application.revision.topology_revision
         if current_topology_revision != existing.topology_revision:
             raise RuntimeError(
@@ -316,15 +395,15 @@ class ProtectionZonePanel(QGroupBox):
             target_id = self._target_id.text().strip()
             if not target_type or not target_id:
                 raise ValueError("Protected object type and exact Core object ID are required.")
-            relay_ids = self._identities(self._relay_ids.text(), required=True, field_name="Relay IDs")
-            element_ids = self._identities(
-                self._element_ids.text(), required=True, field_name="Protection element IDs"
+            relay_ids = self._checked_identities(self._relay_ids, required=True, field_name="Relay membership")
+            element_ids = self._checked_identities(
+                self._element_ids, required=True, field_name="Protection element membership"
             )
-            binding_ids = self._identities(
-                self._binding_ids.text(), required=False, field_name="Measurement binding IDs"
+            binding_ids = self._checked_identities(
+                self._binding_ids, required=False, field_name="Measurement binding membership"
             )
-            trip_target_ids = self._identities(
-                self._trip_target_ids.text(), required=False, field_name="Trip target IDs"
+            trip_target_ids = self._checked_identities(
+                self._trip_target_ids, required=False, field_name="Breaker trip targets"
             )
             revision = self._application.revision
             topology_revision = revision.topology_revision
