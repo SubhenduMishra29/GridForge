@@ -3107,6 +3107,37 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 
 **Status:** CONTRIBUTOR PR QUEUE CLOSED; CANONICAL #2022 CONTINUATION STILL DRAFT / NOT MERGED TO MAIN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, numerical or security checks were run.
 
+
+### 2026-12-28 — Application-wide dialogs, messages, popups and auxiliary interaction audit (AUX-UI-01)
+- [x] Establish dedicated source-level audit artifact `audit/AUXILIARY_INTERACTION_AUDIT.md` and record current inventory/evidence.
+- [x] Inventory project lifecycle file dialogs, clone/fork and revision comparison; Study result/report exports and run/cancel feedback; Drawing Manager removal/export/source navigation; PT/CVT circuit deletion; SLD terminal chooser, canvas and route context menus; command palette; project search; Messages/diagnostics; Protection function authoring; shared menu/status/toolbar accessibility metadata.
+- [ ] Complete exhaustive source enumeration of all dialog/message/menu/tooltip/status/notification/progress call sites across every workspace and auxiliary component.
+- [ ] Define and apply common interaction contracts for severity, human-readable errors, diagnostic details, recovery, confirmation defaults, overwrite protection, progress/cancellation, focus restoration and keyboard/screen-reader announcements.
+- [ ] Reconcile modal success/unavailable-state notices with non-blocking status or inline feedback where appropriate; retain modal decisions for destructive or consequential operations.
+- [ ] Audit native file-dialog filters, suffix handling, overwrite semantics, invalid destinations, cancellation and atomic publication across all export workflows.
+- [ ] Complete GUI/keyboard/accessibility engineer-journey acceptance only after explicit authorization.
+- **Confirmed source concerns:** multiple export/report paths show raw `str(exc)` in critical/warning boxes; repeated modal information notices for routine success and unconfigured operations; Study run outcome is placed in button text/tooltip and may lack durable/announced feedback; project search shows a modal result after selecting the first match; SLD and route context menus lack a clearly shared accessibility/tooltip contract; Drawing Manager and PT/CVT deletion have stronger explicit data-scope warnings and safe No defaults and should be retained as positive patterns.
+- **Status:** AUDIT IN PROGRESS / SOURCE-ONLY. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### 2026-12-28 — AUX-UI-01 Pass 2: project/document close and recovery interactions
+- [x] Trace project-level Save / Discard / Cancel prompt and document-level SLD Save / Don't Save / Cancel prompt.
+- [x] Record CRITICAL source risk in `main.py::_close_sld_document()`: a result with no clicked button falls through to `decision = "discard"`; unlike project-level transitions, unknown/dismissed outcomes are not mapped to Cancel. Correct before GUI acceptance.
+- [x] Review Recovery Artifact Manager, DWG Export metadata dialog, project revision comparison dialog, StatusPlugin transient message API, Messages diagnostic-click behavior and Study archive inspection feedback.
+- [ ] Correct the SLD document-close fallback so every non-explicit Save/Don't Save outcome cancels; verify X/Escape only when GUI acceptance is authorized.
+- [ ] Complete recovery/DWG/merge dialog accessible names, descriptions, focus order, error presentation and result contracts.
+- [ ] Define transient status-message timeout/priority/announcement semantics and reconcile single-click diagnostic navigation with the explicit Navigate button.
+- **Status:** AUX-UI-01 AUDIT IN PROGRESS; CRITICAL DATA-LOSS RISK IDENTIFIED. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+
+### 2026-12-28 — AUX-UI-01 Pass 3: discipline editors and local status feedback
+- [x] Inspect CT measurement-channel, CT transient model, Transformer configuration, phase-domain conductor, Protection measurement-binding, Control Inspector and Control workspace interaction surfaces.
+- [x] Record positive patterns: accessible field descriptions, project/document fencing, explicit staged Apply/Discard for Transformer data, field-level status and engineering-specific validation.
+- [x] Record status fragmentation: shared StatusPlugin, ControlStatusBar, local panel status labels, button text/tooltips and Messages are parallel feedback surfaces; ControlStatusBar labels lack explicit accessible metadata in inspected source.
+- [ ] Inspect FBD editor interactions and all field-level validation/focus behavior in specialist editors.
+- [ ] Establish shared severity/persistence/announcement rules and ensure consequential errors are retained in Messages with provenance.
+- **Status:** AUX-UI-01 AUDIT IN PROGRESS. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
 ## 2026-12-28 — Study Mode Inspector and Study Case enforcement
 
 - [x] Reconcile to latest canonical PR #2022 head 5bf9e25ee1c5010b14a63a01ac8690a5a09c5abe; preserve the newer DWG and Protection Zone changes.
