@@ -138,3 +138,10 @@ When a dirty SLD document is closed, the prompt offers Save / Don't Save / Cance
 GridForge currently mixes modal QMessageBox feedback, workspace-local QLabel status, button text/tooltips, Messages/diagnostic rows and QStatusBar transient messages. The audit must establish a single severity and persistence contract while allowing discipline-owned details. Important operation failures should be retained in Messages with project/activation provenance rather than existing only in a transient or local label.
 
 **Pass-3 status:** inventory expanded; no production source changed; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+
+## Pass 2 correction — SLD document-close fail-safe (2026-12-28)
+
+**Source correction applied:** main.py::_close_sld_document() now maps only the explicit Save button to save and only the explicit Don't Save button to discard. Cancel, Escape, window-close and any unrecognized/no-click outcome return without closing the document. The Save default remains unchanged. This removes the previously identified fall-through from a dismissed dialog to destructive discard.
+
+**Verification:** GitHub source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were performed. Escape/window-close behavior and the complete document-close engineer journey remain pending authorized GUI acceptance.
