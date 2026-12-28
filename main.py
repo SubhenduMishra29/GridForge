@@ -2355,12 +2355,14 @@ def _build_application_impl(
     # Expose the existing SLD equipment tools as icon-first quick actions.
     # These are existing routed tool actions, not new tool definitions or
     # direct ToolManager calls from MainWindow.
+    # contextual_tool_definitions() already applies the canonical electrical
+    # category order. Project that ordered list into routed action IDs instead
+    # of relying on dictionary iteration order from the global action catalog.
     sld_equipment_action_ids = tuple(
-        action_id
-        for action_id, definition in action_router.definitions.items()
-        if definition.metadata.get("editor_type") == "sld"
-        and definition.tool_id is not None
-        and definition.tool_id not in {"select", "move", "wire"}
+        f"tool.sld.{definition.tool_id}"
+        for definition in sld_tool_definitions
+        if definition.tool_id not in {"select", "move", "wire"}
+        and action_router.has(f"tool.sld.{definition.tool_id}")
     )
     contextual_actions_by_workspace["sld"] = (
         *contextual_actions_by_workspace["sld"],
