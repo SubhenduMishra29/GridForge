@@ -3995,3 +3995,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Engineer journey: place frequently used electrical equipment directly from the compact second toolbar row using recognizable canonical equipment symbols, while retaining the left Tool Shelf and its existing activation behavior.
 - Implementation: MainWindow receives a presentation-only icon provider from main.py. It resolves existing SLD tool action IDs to their matching ToolDefinitions and calls the same ToolIconAdapter used by the Tool Shelf. The adapter reuses SymbolRegistry and PaletteSymbolAdapter; explicit action icon IDs are resolved exactly. Existing routed tool actions are exposed without creating new tools, commands or state owners.
 - Icon-bearing buttons show compact artwork and preserve accessible names/descriptions; actions without a valid icon retain text labels. All activations remain UIActionRouter dispatches. Source-only; visual acceptance remains pending.
+
+
+### SH-11 — grouped SLD engineering toolbar (2026-12-28)
+- Engineer journey: find electrical placement tools by discipline category in a compact, symbol-led second toolbar row.
+- Implementation: use the already category-sorted SLD ToolDefinition sequence to select existing `tool.sld.*` routed actions. MainWindow adds native toolbar separators at category transitions and keeps category context in tooltip/presentation metadata. The visible groups follow the established taxonomy (Drawing, Conductors, Switchgear, Transformers, Generation, Loads & Drives, Reactive Power, Energy Storage, Sources, Measurements, Protection, Placement), omitting empty categories.
+- No duplicate catalogue, action authority or runtime tool state is introduced. Source-only; visual acceptance remains pending.
