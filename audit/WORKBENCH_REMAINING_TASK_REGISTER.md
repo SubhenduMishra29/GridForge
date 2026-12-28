@@ -2899,3 +2899,15 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [x] Added validation for canonical IDs, expected scalar state, numeric tolerance, unique feedback action IDs, and references to configured action bindings.
 - [x] Added optional serialization/deserialization for feedback bindings so older Control packages without the field remain readable.
 - [ ] Local startup/import and Control readback journey verification remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-28 — SH-11 ETAP-style SLD first-screen arrangement (PARTIAL)
+
+- [x] Map the supplied ETAP Load Flow Analysis screenshot to direct SLD main-window reference ordinal 8; record its menu row, compact horizontal tool rows, left/right tool rails, dominant white canvas and minimal bottom status region.
+- [x] Reconcile existing canonical ownership: MainWindow hosts the root shell; ShellPlugin composes already-created widgets; WorkspaceRealizer realizes Area → Editor → Region; SLDEditor owns SLD region visibility and splitter preferences.
+- [x] Change SLD first-use defaults so Explorer, Inspector and Messages do not permanently consume the initial drawing area. Keep their existing visibility controls; selection may surface Inspector contextually; explicit user visibility choices remain authoritative.
+- [x] Preserve Tool Shelf, canvas, document tabs, status region, Application/Core boundaries and all other discipline workspaces.
+- [ ] Add/confirm a narrow right-side utility/action rail through existing canonical routed actions without creating duplicate action or toolbar authority.
+- [ ] Reconcile native menu/application toolbar/workspace navigation/contextual toolbar order and compact icon density against the reference.
+- [ ] Obtain authorized GUI comparison for rail widths, canvas proportions, labels, status/scroll behavior and responsive sizing.
+- **Disposition:** source correction only on a dedicated contribution branch based exactly on #2022 head `6c4744fd6dca53c063c8ac3bddad474d69ab0821`. SH-11 remains PARTIAL; no pixel-perfect or runtime/GUI acceptance is claimed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
