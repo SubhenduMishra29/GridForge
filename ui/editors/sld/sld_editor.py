@@ -573,7 +573,7 @@ class SLDEditor(QWidget):
                         False if self._presentation_maximized else effective_visible
                     )
                 minimum = int(getattr(region, "minimum_size", 0) or 0)
-                        if region_id == "sidebar":
+                if region_id == "sidebar":
                     # The right inspector is a width-constrained side region.
                     frame.setMinimumWidth(max(frame.minimumWidth(), minimum))
                 elif region_id in {"tool_shelf", "explorer", "header", "canvas", "tool_settings", "overlay", "elements", "diagnostics", "status"}:
@@ -1011,7 +1011,7 @@ class SLDEditor(QWidget):
         self._region_splitters["bottom"].setVisible(
             not self._region_widgets["elements"].isHidden() or not self._region_widgets["diagnostics"].isHidden()
         )
-        for region_id in ("explorer", "sidebar", "elements", "diagnostics", "tool_settings"):
+        for region_id in ("explorer", "tool_shelf", "sidebar", "elements", "diagnostics", "tool_settings"):
             self.region_visibility_changed.emit(
                 region_id, bool(self.region_visibility(region_id))
             )
