@@ -95,3 +95,27 @@ A source implementation is not evidence of rendered or accessible runtime behavi
 ## Verification boundary
 
 This audit is based on source inspection of the #2022 continuation branch. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were performed. No source implementation is marked runtime-accepted by this artifact.
+
+
+## Pass 2 — Project/document lifecycle, recovery and notification surfaces (2026-12-28)
+
+### High-priority finding: SLD document close dismissal can fall through to destructive discard
+
+**Source:** `main.py::_close_sld_document()` (current inspected range around lines 2770–2806).
+
+When a dirty SLD document is closed, the prompt offers Save / Don't Save / Cancel and sets Save as the default. After `box.exec()`, the code checks Cancel explicitly, then selects Save only if `clickedButton() is save_button`; every other result is treated as `decision = "discard"`. A dismissal that returns without a clicked button (notably a window-close path) therefore falls through to discarding the dirty document. The project-level transition prompt does not have this fallback: it maps all unrecognized outcomes to `ProjectTransitionDecision.CANCEL`.
+
+**Priority:** CRITICAL data-loss risk; source correction required before GUI acceptance. The document-close decision must explicitly map Save and Don't Save, and map every other outcome (including no clicked button) to Cancel. Preserve the existing safe Save default and accessible button descriptions. Runtime confirmation of Escape/window-close behavior remains unperformed.
+
+### Additional pass-2 findings
+
+- `main.py::project_transition_decision()` has a safer fallback: only Save and Discard are accepted; all other dialog results become Cancel. Keep this pattern.
+- `main.py::project_close_failure_handler()` displays the exception object directly after stating that the active project remains open. Replace raw exception disclosure with a concise operation-specific explanation and controlled technical details.
+- `ui/plugins/status_plugin.py::set_message()` calls `QStatusBar.showMessage(text)` without an explicit timeout or managed priority/queue. The API exposes `clear_message()`, but no lifetime/priority contract is evident in the inspected source. Audit message persistence, replacement and announcement so transient messages neither vanish too quickly nor remain indefinitely.
+- `ui/panels/messages_panel.py` connects both `itemClicked` and `itemActivated` to diagnostic navigation while also providing an explicit “Navigate to selected diagnostic” button. Single-click therefore navigates immediately rather than merely selecting/reviewing context; clarify and standardize the interaction so the explicit action is meaningful and keyboard use is predictable.
+- `ui/dialogs/recovery_artifact_manager.py` correctly separates diagnostic recovery artifacts from project recovery, makes discard and retention cleanup explicit, defaults destructive confirmations to No, rechecks retention preview and preserves unreadable artifacts. However, the dialog and its controls have no explicit accessible names/descriptions or focus sequence in the inspected source; error text also exposes exception class/message.
+- `ui/plugins/dwg_export_dialog.py` collects project identity and drawing metadata and restricts issue status to Preliminary/For Review, but its fields/buttons have no explicit accessible metadata/focus sequence in the inspected source. `_submit()` treats any non-raising callback return as success and accepts the dialog; `DrawingManagerDialog.start_export()` then reports completion based on `dialog.exec()`. The workflow result contract must be inspected to ensure a structured failure cannot be presented as a completed export.
+- `ui/dialogs/project_merge_head_selection.py` provides baseline/incoming selectors, validation and a detached comparison sandbox, but its selectors/status/actions have no explicit accessible metadata/focus sequence in the inspected source; comparison errors are rendered inline using raw exception text. Merge sandbox cancellation/apply outcome and cleanup need further review.
+- `ui/workspace/engineering_workspace_tabs.py` generally uses inline detail/status for archive inspection and comparison prerequisites rather than modal interruption. Preserve this approach; inspect exceptions and focus transitions for all result/archive actions.
+
+**Pass-2 status:** source findings recorded; no code correction or runtime acceptance performed.
