@@ -4039,3 +4039,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Implementation: ProtectionGraphicsSurface._on_scene_selection now clears the existing canonical SelectionManager.PROTECTION domain when Select mode is active and no Protection node remains selected. The SelectionManager remains the only selection authority and its existing subscribers drive Inspector synchronization.
 - Remaining: audit equivalent Control and SLD clear paths; establish explicit Study case/result selection context; align empty-selection and contextual action states; GUI acceptance pending.
 - Status: IMPLEMENTED — UNACCEPTED (SOURCE). No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### Phase 1C — Escape cancellation parity (2026-12-28)
+- Engineer journey: press Escape while placing/wiring/reordering in Control Ladder or connecting a Protection measurement channel; the transient interaction must cancel without clearing the currently selected engineering object or changing persistent project state.
+- Control Ladder: `_LadderView.keyPressEvent` routes Escape to the existing `LadderInteraction.cancel()` owner, clearing transient previews and active interaction state.
+- Protection: `ProtectionGraphicsSurface.keyPressEvent` routes Escape to `ProtectionInteractionController.cancel()`, clears the preview line and returns to Select without mutating the canonical selected object.
+- SLD retains its specialized keyboard path through `GraphicsView` and its interaction manager. FBD and Studies require a focused interaction-lifecycle review before adding key handlers; no no-op or unrelated study-run cancellation was introduced.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
