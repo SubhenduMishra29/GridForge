@@ -1,0 +1,281 @@
+# GridForge Workbench Product Requirements and Phase 0 Plan
+
+**Date:** 2026-12-28  
+**Status:** Approved product direction; detailed requirements baseline for review  
+**Canonical engineering baseline:** SubhenduMishra29/GridForge PR #2022, head `6c4744fd6dca53c063c8ac3bddad474d69ab0821`  
+**Current SH-11 review candidate:** Madhuri fork branch `ui/sld-first-screen-etap-arrangement-2026-12-28`, head `a1033599ab8fba45d7ed88e20ad70bbce38dd686`  
+**This artifact branch:** `workbench/phase-0-requirements-2026-12-28`, based on the PR #2022 head above.
+
+This document records the product requirements, verified source findings, explicit exclusions, open decisions, and implementation sequence for the integrated GridForge engineering workbench. It is a Phase 0 design artifact, not a claim that the UI has been visually accepted.
+
+---
+
+## 1. Product intent
+
+GridForge is one integrated electrical-engineering workbench with four connected engineering disciplines:
+
+1. **SLD** — electrical network authoring, equipment placement, connectivity, properties, validation and drawing review.
+2. **Control** — ladder and function-block authoring, typed signal connections, configuration, execution feedback and persistence.
+3. **Protection** — relay/function configuration, measurement binding, logic/coordination, settings, validation and engineering evidence.
+4. **Studies** — study-case authoring, execution, result inspection, comparison, archive and reporting.
+
+The product must feel like one professional engineering application without flattening the disciplines into identical editors.
+
+### North-star statement
+
+> One application, one authoritative owner for each engineering function, four connected disciplines, and a canvas or analysis surface that receives the space required by the active task.
+
+### Required user outcomes
+
+- Engineers can discover equipment and commands without searching through unrelated menus.
+- SLD receives a large, uninterrupted drawing surface.
+- Control and Protection use consistent navigation and selection conventions while preserving their own engineering interactions.
+- Studies presents analytical results in appropriate charts, tables, reports and study-case views; it is not forced into a diagram canvas.
+- Properties and results are contextual to the selected engineering object or study identity.
+- Project identity, revision, lifecycle, persistence and provenance remain coherent across all disciplines.
+- A function has one authoritative implementation and one authoritative owner. Multiple access points are allowed only when they serve distinct workflows and do not create competing behavior.
+- The UI never presents a placeholder or decorative control as an implemented engineering capability.
+
+## 2. Authority and reference discipline
+
+Use the following priority:
+
+1. Direct user-approved product decisions in this document.
+2. GridForge's existing Core / Application / UI architecture and canonical ownership contracts.
+3. The canonical PR #2022 continuation baseline.
+4. The current Madhuri SH-11 contribution PR #2090 as a pending contribution to inspect and reconcile.
+5. The 57-image archive as visual evidence and workflow inspiration, not as authority to copy another product's architecture or branding.
+
+The screenshots can guide information hierarchy, region allocation, density, tool discovery and engineering workflow. They do not authorize copying proprietary branding, assuming a one-to-one screen mapping, or changing engineering semantics to imitate a picture.
+
+## 3. Non-negotiable architecture
+
+- **Core:** engineering truth and state — equipment, identity, terminals, topology, measurements, protection configuration/execution/results and other domain contracts.
+- **Application:** lifecycle, revisions, persistence, transactions, CommandManager, immutable commands, orchestration and read models.
+- **UI:** presentation and interaction only.
+- Preserve the flow: UI → Controller/Tool → immutable Command → Application.execute() → CommandManager → Core → Event → Projection → editor document/layout → renderer.
+- No UI-to-Core mutation.
+- Core remains non-Qt; Qt access goes through `ui.core.qt`.
+- Preserve the existing Area → Editor → Region composition and the established MainWindow, ShellPlugin, WorkspaceRealizer, EngineeringEditorHost/SLDEditor, UIActionRouter and SAVE/DISCARD/CANCEL lifecycle.
+- Do not introduce a second dock manager, pane-state model, tool catalogue, icon registry, selection authority, navigation controller, report registry or command handler when an existing owner already provides that responsibility.
+- A visual access point may project an existing action, but it must not become a second command owner.
+
+## 4. Modes and workspace semantics — approved product contract
+
+The words **Edit Mode** and **Study Mode** must not be implemented as two names for workspace navigation.
+
+### 4.1 Edit Mode
+
+**Approved decision:** Edit Mode is a genuine editing-state selection. It must not activate SLD as a shortcut.
+
+Required semantics:
+
+- Edit Mode represents an application/editor interaction state, independent of the active discipline/workspace ID.
+- Selecting Edit Mode changes the editing state; it does not change the active workspace.
+- The selected state is visibly and accessibly represented in the Modes menu and, where useful, in the active editor status.
+- Its behavior applies consistently to the active SLD, Control or Protection editor. Studies authoring must use its own explicit Application workflows and must not be assumed to be a spatial canvas.
+- Edit Mode may expose only the editing actions valid for the active discipline and current object/project state.
+- Existing Application command validation and domain authorization remain authoritative. Hiding or disabling a UI action is not a substitute for command-side validation.
+- Entering or leaving an editing state must safely settle or cancel transient placement/connection previews using each discipline's existing interaction owner. It must not silently commit, discard persisted work, or mutate engineering state.
+- Selection and Inspector context should be preserved unless the active discipline's existing transition contract requires a deliberate reset.
+- The implementation must reuse an existing state owner if one exists. Audit `EngineeringContextStore`, `ToolMode`, editor context and UIActionRouter contracts before introducing any new state object. ToolMode is a tool-interaction concept and must not be repurposed as the application editing state without proof that its semantics match.
+
+**Open policy decision:** the approved request defines Edit Mode as a real state, but does not yet define the complementary non-edit state, its label, or whether the application starts in Edit Mode. Do not invent a Review, Inspect, Run or Read-only mode. Before implementation, inspect existing read-only/result workflows and present the smallest safe state model for approval. This does not weaken the requirement that Edit Mode be independent of workspace navigation.
+
+### 4.2 Study Mode
+
+**Approved decision:** Study Mode is the discipline/workspace selector with these destinations:
+
+- SLD
+- Control
+- Protection
+- Studies
+
+Required semantics:
+
+- The submenu selects the active engineering discipline/workspace; it does not itself grant edit permission or start numerical execution.
+- Exactly one discipline destination is selected at a time.
+- Selection reflects the canonical active workspace after a successful transition.
+- Navigation aliases must be normalized to canonical workspace IDs before comparing state.
+- The canonical Study workspace ID is `study`; the visible navigation alias is `studies`. The menu synchronization must compare the canonical target, not assume those strings are identical.
+- A failed workspace transition must leave the prior active discipline and checked state intact.
+- Switching discipline must not duplicate project identity, selection ownership, commands, reports or lifecycle state.
+
+### 4.3 Modes menu contract
+
+- Keep one native **Modes** menu.
+- Keep Edit Mode as an editing-state action, not a workspace navigation action.
+- Keep Study Mode as a submenu containing the four disciplines.
+- Do not add a second SLD entry under Edit Mode.
+- Do not add a second native Workspaces menu merely to mirror the same destinations.
+- Project, Libraries and Reports may remain focused-surface navigation aliases when they reveal the canonical owner; they are not automatically duplicate workspaces.
+- Final labels, checkability, shortcuts, and the complementary non-edit policy are frozen only after the mode-state owner and transition contract are identified.
+
+## 5. Main-window information architecture
+
+### 5.1 Target arrangement
+
+The default engineering window should be organized around the active task:
+
+- Native menu bar at the top.
+- One compact application/project command row.
+- One contextual engineering command row containing only high-frequency actions for the active discipline.
+- Left engineering area for Project Explorer and the active discipline's equipment/tool library.
+- Dominant central engineering surface.
+- Right contextual Inspector/Properties area.
+- Collapsible bottom Elements and Messages/Diagnostics area.
+- Compact right utility rail for panel visibility and canvas/display utilities where these are useful.
+
+The exact widths, heights and default visibility are to be decided from the reference matrix and source evidence. Do not freeze pixel dimensions from screenshots alone. User-resized splitter preferences must remain authoritative after initial defaults are established.
+
+### 5.2 Panel responsibilities
+
+| Surface | Responsibility | Policy |
+|---|---|---|
+| Project Explorer | Project/document/equipment hierarchy and navigation | One canonical hierarchy projection; do not duplicate catalogue search/indexing |
+| Equipment / Tool Shelf | Discover and activate registered engineering tools | One full catalogue per active discipline |
+| Central editor | Main drawing, logic or analysis task | Receives remaining usable space |
+| Inspector | Selected-object properties, validation and contextual actions | One canonical selected-object context per discipline |
+| Elements | Engineering element list/selection | Reuse existing projection/widget |
+| Messages | Diagnostics, validation and action feedback | One shared authoritative message projection where the architecture defines it |
+| Status | Project/save/revision and relevant editor status | Compact; detailed identity available through tooltip/accessibility or dedicated view |
+
+### 5.3 Discipline-specific layout
+
+- **SLD:** drawing-first. Project Explorer and Tool Shelf left; large canvas center; contextual Inspector right; Elements and Messages available below. All surrounding regions can be collapsed or maximized.
+- **Control:** coherent shell and navigation, but Ladder and FBD retain their own editing semantics, tools and contextual Inspector.
+- **Protection:** coherent shell and navigation, but relay configuration, measurement binding, logic, TCC and coordination retain their domain-specific panels and workflows.
+- **Studies:** study-case authoring, result catalogue, charts, tables, comparisons, archive and reports. Do not force charts/tables into a graphics viewport or duplicate study-result registries.
+
+## 6. Action, toolbar and context-menu policy
+
+### Required
+
+- One canonical action definition and route per function.
+- Contextual toolbar displays a curated subset of frequent commands for the active discipline.
+- Full engineering tool discovery remains in the discipline Tool Shelf/catalogue.
+- Utility rail is for compact panel/display utilities, not a second tool catalogue.
+- Keyboard shortcuts must resolve to the same canonical actions as menus and toolbars.
+- Selection-specific context menus may expose actions that genuinely depend on the selected engineering object and its capabilities.
+- Context menus must not become a second general command bar.
+
+### Explicitly unnecessary
+
+- Generic shared canvas navigation context menu.
+- Repeating the full SLD equipment Tool Shelf in the contextual toolbar.
+- Duplicating the same pane visibility controls in editor headers, toolbars and utility rails.
+- Duplicate Messages/Diagnostics widgets that mirror the same projection.
+- Permanent secondary panels that reduce the working surface without an active task.
+- Decorative controls, placeholder actions and generic context menus with no domain-specific value.
+
+### Navigation control policy
+
+Zoom, Pan, Fit and Reset are shared viewport capabilities where the surface is spatial. They should use the existing NavigationController or the discipline's existing equivalent. The exact primary access point must be selected once after auditing View menu, contextual toolbar, utility rail, shortcuts and existing per-editor controls. Do not add a new context menu to make the controls discoverable.
+
+Study charts/tables use their own scale/range/fit semantics and are not automatically part of the diagram viewport contract.
+
+## 7. Verified source findings — SH-11 review candidate
+
+The following findings were checked against the Madhuri SH-11 branch at head `a1033599ab8fba45d7ed88e20ad70bbce38dd686`. They describe that pending branch, not a claim that the changes are already part of PR #2022.
+
+| ID | Finding | Evidence | Disposition |
+|---|---|---|---|
+| P0-MODE-01 | Edit Mode is wired to activate the SLD navigation alias and has no independent editing-state contract | `ui/main_window.py::configure_engineering_chrome` | Confirmed design defect; replace with an actual state transition after locating the authoritative state owner |
+| P0-MODE-02 | Study workspace uses canonical ID `study`, while menu/navigation alias is `studies`; checked-state synchronization compares the visible key with the canonical ID | `ui/workspace/workspace_defaults.py`, `main.py`, `ui/main_window.py::_sync_study_mode_menu` | Confirmed source-level identity mismatch; normalize alias-to-canonical mapping |
+| P0-UI-01 | SLD equipment tool IDs are appended to the contextual toolbar while the full catalogue is also available through the SLD Tool Shelf | `main.py` construction of `sld_equipment_action_ids` and `ui/main_window.py::configure_contextual_toolbar` | Remove the full duplicated equipment catalogue from the toolbar; retain only a curated set of high-frequency commands after reviewing the action inventory |
+| P0-UI-02 | Shared `EngineeringCanvasView.contextMenuEvent` exposes Zoom In/Out, Fit and Reset on Control/FBD/Protection canvases | `ui/canvas/engineering_canvas_view.py` | Unnecessary generic context menu; remove the context-menu override while retaining shared navigation methods |
+| P0-UI-03 | Utility rail exposes SLD zoom/fit while the contextual toolbar/action catalog may also expose navigation actions | `main.py`, `ui/main_window.py`, `ui/core/action_catalog.py` | Full action-surface inventory required before removing any one access point |
+| P0-REF-01 | Reference family table omitted ordinals 9 and 41 from the six-family accounting | `audit/SH11_REFERENCE_SCREEN_MATRIX.md` | Correct the classification; do not count duplicate aliases 30, 36 or 52 as new screens |
+| P0-REF-02 | Earlier report described a duplicate native Workspaces menu; current source audit does not establish this | `ui/main_window.py`, `main.py` | Withdraw the claim. The current design has a Modes menu and navigation toolbar aliases; focused-surface aliases are not duplicate workspace owners |
+
+### Important source facts that are not automatically defects
+
+- Project, Libraries and Reports are navigation aliases routed to canonical SLD, Library and Study workspaces. Their presence in navigation does not prove duplicate workspace ownership.
+- Project Explorer and Equipment Library have different responsibilities. Separate hierarchy navigation and catalogue search are not duplicate search engines by default.
+- Control, Protection and Studies have discipline-specific explorers/inspectors/results. Do not remove these simply because SLD has similarly named regions.
+- The source-only audit cannot establish clipping, visual density, optical icon quality, responsive behavior or screenshot similarity.
+- The SLD region default-visibility question must be resolved by comparing the editor's constructor-time visibility with canonical RegionDefinition defaults and preference restore/reset paths. Do not change it based on a stale description.
+
+## 8. Initial requirements classification
+
+| Area | Required for first complete integrated workbench | Important | Optional / deferred |
+|---|---|---|---|
+| Application shell | Native menus, project identity, one discipline selector, one Edit Mode state, stable workspace host | Compact shortcuts and accessible focus order | User/role administration |
+| SLD | Equipment placement, electrical connections, properties, validation, document lifecycle, undo/redo, symbol catalogue and clear drawing | Alignment aids, searchable catalogue, configurable panes | Specialist CAD and 3D panel design |
+| Control | Ladder/FBD authoring, typed ports/connections, component Inspector, persistence, undo/redo, execution feedback and diagnostics | Efficient block/rung navigation and reusable templates | Advanced PLC vendor integrations |
+| Protection | Relay/function configuration, CT/PT/CVT measurement provenance, typed bindings, settings, coordination, validation and evidence | Advanced logic authoring and report templates | Vendor-specific relay programming adapters |
+| Studies | Study-case authoring, supported solver execution, validation, result freshness/provenance, comparison, archive and reports | Saved plot layouts and richer result navigation | Additional specialized studies not backed by validated contracts |
+| Reporting | SLD, Control, Protection and Studies reports from authoritative Application read models; revision/provenance; export | Custom report templates and batch export | External document-management integration |
+| Cross-workbench | Shared project identity, navigation, lifecycle, selection handoff, diagnostics and preference persistence | Command palette and cross-discipline trace navigation | Multi-user collaboration and access administration |
+
+"Required" means required product capability, not permission to present unimplemented functions as available. Each function must have a source owner, a user journey and acceptance evidence before it is marked complete.
+
+## 9. Implementation roadmap and gates
+
+### Phase 0 — reference, architecture and requirements audit
+
+**Objective:** establish a verified requirements baseline before additional UI changes.
+
+Work:
+1. Reconcile all 57 archive entries and 54 unique images; document exact duplicates.
+2. Map every unique reference to SLD, Control, Protection, Studies, Reports, Library/Administration, Electrical CAD or Panel Design. Mark hybrid references explicitly.
+3. Inventory menus, toolbars, utility rail, shortcuts, command palette, tool shelves, context menus and panel controls.
+4. Build a function ownership matrix: UI entry point → canonical action → controller/tool → Application command/service → Core owner → read projection/report.
+5. Audit Edit Mode state ownership, Study Mode navigation semantics and alias normalization.
+6. Inventory each discipline's user journeys and classify functions as Required, Important, Optional, Unnecessary or Deferred.
+7. Record gaps separately from source-present-but-unaccepted capabilities.
+8. Freeze the main-window blueprint and detailed acceptance criteria.
+
+**Acceptance:** every unique reference has a family and rationale; every menu/action/panel has one declared role; confirmed duplicates and legitimate aliases are distinguished; the mode-state contract has an identified owner and safe transition semantics; all four discipline backlogs are prioritized; no unsupported runtime/visual claims.
+
+### Phase 1 — main-window information architecture
+
+Finalize one coherent shell, mode/workspace navigation, command hierarchy, compact toolbar rows, panel ownership, default visibility, responsive layout and saved preferences.
+
+**Acceptance:** no duplicate command ownership or repeated full tool catalogues; SLD remains drawing-first; other disciplines preserve appropriate specialist layouts; panel visibility and splitter preferences restore consistently.
+
+### Phase 2 — shared interaction foundation
+
+Finalize navigation, selection, Escape cancellation, keyboard/accessibility, zoom feedback, contextual actions, editing-state transitions and Inspector context.
+
+**Acceptance:** shared conventions behave consistently; discipline-specific interactions are not flattened; transitions safely cancel transient previews; commands remain Application-authoritative.
+
+### Phase 3 — SLD functional completeness
+
+Complete equipment placement/configuration, terminal/wire connectivity, symbol artwork/anchors, selection, properties, validation, undo/redo, documents, persistence and engineering reports.
+
+**Acceptance:** end-to-end engineer journeys are documented and evidenced; symbol standards status is stated honestly; drawing clarity and layout are compared with mapped references.
+
+### Phase 4 — Control and Protection completeness
+
+Complete Control Ladder/FBD and Protection settings/logic/measurement/coordination workflows with their own typed contracts, persistence and diagnostics.
+
+**Acceptance:** no duplicated engineering authority; end-to-end authoring, validation, persistence and readback journeys have evidence.
+
+### Phase 5 — Studies and reporting completeness
+
+Complete supported study-case workflows, solver selection, execution lifecycle, result freshness, comparison/archive and four-discipline report generation/export.
+
+**Acceptance:** results are revision/provenance-linked; unsupported solvers/functions fail closed; reports derive from authoritative read models.
+
+### Phase 6 — cross-workbench acceptance
+
+Reconcile with canonical development; review all mapped references; assess keyboard, accessibility, preferences, project switching, save/reopen and engineer journeys.
+
+**Acceptance:** source presence, tests, runtime checks and GUI acceptance are reported as separate evidence categories. No phase is marked accepted merely because code exists.
+
+## 10. Phase 0 deliverables
+
+- This product requirements and implementation plan.
+- Corrected 57-image reference family matrix.
+- Main-window action/menu/panel duplication inventory.
+- Four-discipline functional gap and ownership matrix.
+- Edit Mode / Study Mode contract and unresolved policy decisions.
+- Prioritized implementation register with acceptance criteria.
+- Updated Modification Register and Engineer Journey Functional Traceability Register.
+
+## 11. Explicit verification boundary
+
+This Phase 0 work is based on GitHub source inspection and the previously supplied reference archive. No tests, imports, compilation, CI/workflows, application startup, runtime, GUI screenshot capture or numerical checks were performed. No visual acceptance is claimed.
+
+The source findings above must be refreshed against the latest PR #2022 and PR #2090 heads before every implementation batch. PR #2022 remains the canonical continuation baseline; the SH-11 contribution remains open and must be reconciled rather than merged or rewritten wholesale.
