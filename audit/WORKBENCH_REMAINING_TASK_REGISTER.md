@@ -2997,3 +2997,5 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 **Architecture boundary:** `EngineeringCanvasView` delegates zoom/pan/fit/reset to the existing `NavigationController`. It does not own selection, tools, scene projection, domain state, commands, persistence or engineering calculations. SLD's specialized `GraphicsView` remains authoritative for its own electrical interactions and continues to use the same navigation service.
 
 **Status:** PARTIAL — first viewport-navigation adoption committed on the SH-11 continuation branch. Source fetch-back/static review only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Do not claim visual or interactive acceptance.
+
+- [x] Add explicit disposal for adopted Control FBD and Protection viewports; Control workspace teardown disposes both Ladder and FBD navigation controllers, and Protection releases its selection observer plus viewport navigation bindings.
