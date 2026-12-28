@@ -103,6 +103,7 @@ class SLDV4CompatibilityAdapter:
             connection_ids.add(connection_id)
             references: list[SLDEndpointReference | None] = []
             unresolved = False
+            unresolved_endpoint_names: list[str] = []
             for endpoint_name in ("source_endpoint", "target_endpoint"):
                 raw_endpoint = source[endpoint_name]
                 if raw_endpoint is None:
@@ -112,15 +113,7 @@ class SLDV4CompatibilityAdapter:
                 endpoint = SLDEndpoint.from_dict(raw_endpoint)
                 reference = None if endpoint_reference_resolver is None else endpoint_reference_resolver(endpoint)
                 if reference is None:
-                    quarantine.append({
-                        "record_type": "connection_endpoint",
-                        "source_schema": 4,
-                        "source_index": index,
-                        "source_identity": connection_id,
-                        "endpoint": endpoint_name,
-                        "reason": "ENDPOINT_IDENTITY_UNRESOLVED",
-                        "source_payload": deepcopy(dict(source)),
-                    })
+                    unresolved_endpoint_names.append(endpoint_name)
                     unresolved = True
                 references.append(reference)
             binding = None
@@ -137,6 +130,17 @@ class SLDV4CompatibilityAdapter:
                 if binding.source_endpoint.node_id != source["source_node_id"] or binding.target_endpoint.node_id != source["target_node_id"]:
                     raise ValueError(f"v4 connection[{index}] Core binding node identities conflict with the SLD record")
                 unresolved = False
+            elif unresolved_endpoint_names:
+                for endpoint_name in unresolved_endpoint_names:
+                    quarantine.append({
+                        "record_type": "connection_endpoint",
+                        "source_schema": 4,
+                        "source_index": index,
+                        "source_identity": connection_id,
+                        "endpoint": endpoint_name,
+                        "reason": "ENDPOINT_IDENTITY_UNRESOLVED",
+                        "source_payload": deepcopy(dict(source)),
+                    })
             state = "bound" if binding is not None else ("incomplete" if unresolved else "ready")
             intent = SLDConnectionIntent(
                 kind="legacy_v4_connection",
