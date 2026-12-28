@@ -746,3 +746,9 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - The visible wire pen remains independent from the interaction envelope. MouseEventAdapter now uses a fixed 6-DIP wire selection tolerance, broadens candidate discovery with an inverse-transform-derived scene rectangle, and applies the final nearest-route distance in viewport coordinates.
 - Terminal acquisition and node stacking priority are unchanged. Distinct equally-near wire routes continue to fail closed rather than resolving by z-order or connection identity. The interaction result retains the original Core/draft connection and segment identities.
 - **Disposition:** source implementation only. Validate low/high zoom, rotated/non-uniform viewport transforms, dense crossings, overlapping wires and high-DPI displays against the 57-reference SH-11 pack in an authorized GUI session. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-03 preview/committed transform parity (2026-12-28)
+- Found a rendering mismatch: committed EquipmentItem counter-reflects text primitives for readability, but transient SymbolPreviewItem previously drew text under the parent mirror transform, making preview labels/numbers appear mirrored.
+- Updated SymbolPreviewItem to use the same mirror-state interpretation and local text-rectangle counter-reflection as EquipmentItem. X-only and combined X+Y states are handled consistently; symbol line/shape geometry remains mirrored.
+- **Disposition:** source implementation only. Compare preview, persistent draft and committed symbol against the 57-reference SH-11 pack for no mirror, X, Y, X+Y, rotation combinations, label placement and terminal-anchor alignment. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
