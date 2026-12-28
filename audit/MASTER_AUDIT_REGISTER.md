@@ -2852,3 +2852,12 @@ ShellPlugin header spacing, phase-domain conductor inspector inset, Control tool
 - Confirmed concerns: raw exception text is exposed in several modal critical/warning boxes; routine success and unavailable-configuration states use repeated modal information boxes; Study completion/failure is surfaced mainly through button text/tooltip; project search opens a modal result after selecting the first match; context-menu accessibility and consistent action feedback are uneven.
 - Remaining: exhaustive call-site inventory, shared interaction/error contract, file overwrite/cancel/recovery review, progress/cancellation coverage, focus restoration and screen-reader announcements, then authorized GUI acceptance.
 - **Evidence boundary:** source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+## GF-MASTER-0191 — AUX-UI-01 Pass 2: project/document close and auxiliary dialogs
+
+**CRITICAL finding:** `main.py::_close_sld_document()` maps every dialog outcome other than the explicit Save button or Cancel button to `decision = "discard"`. A dismissal yielding no clicked button can therefore discard a dirty SLD document. The project-level Save/Discard/Cancel provider correctly maps all unrecognized outcomes to Cancel; reuse that fail-safe rule for document closure. GUI confirmation remains pending.
+
+Additional source findings: RecoveryArtifactManagerDialog has strong explicit No-default destructive confirmations and retention recheck but lacks explicit accessibility metadata/focus sequencing; DWGExportDialog lacks explicit accessibility metadata/focus sequencing and accepts on any non-raising workflow callback result; ProjectMergeHeadSelectionDialog lacks explicit accessibility metadata/focus sequencing and presents raw exception text inline; StatusPlugin transient `showMessage` has no explicit timeout/priority contract; MessagesPanel single-click and activation both trigger navigation despite a separate Navigate button. Preserve positive inline archive feedback and exact data-scope warnings.
+
+No code correction, tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were performed.
