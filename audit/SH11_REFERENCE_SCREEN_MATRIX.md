@@ -766,3 +766,11 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Added SymbolDefinition.local_bounds: union of the declared frame, supported primitive geometry, paint-pen expansion and committed line-hit/antialias envelope. Committed and preview graphics now consume this same rectangle; PaletteSymbolAdapter fits and centers its pixmap using it as well.
 - EquipmentItem.shape() remains the existing precise semantic hit path; symbol primitives, terminal anchors, catalogue IDs and Core/endpoint identity are unchanged.
 - **Disposition:** source implementation only. Compare all built-in and selected variants at palette, placement preview and committed canvas sizes, including high-DPI, text glyphs, line caps, selection and obstacle spacing. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 mode-aware SLD authoring surface — 2026-12-28
+
+- The SLD Tool Shelf and Tool Settings are now projected from the Application-owned Edit/Study mode.
+- Study Mode disables these authoring-only controls while preserving the drawing canvas, equipment selection/navigation, Project Explorer and Inspector for read-only inspection.
+- This is an interaction-policy requirement complementary to the reference layout; it does not claim pixel-level visual parity.
+- Source fetch-back only. Confirm disabled-state legibility, available inspection/navigation actions and all responsive layouts in an authorized GUI session. SH-11 remains PARTIAL.
