@@ -3026,3 +3026,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Confirm SLD palette-drag Escape and keyboard focus behaviour in authorized GUI acceptance.
 - [ ] Define FBD transient interaction semantics only if a future preview/drag/connection session is introduced.
 - **Status:** SOURCE IMPLEMENTED / ACCEPTANCE PENDING. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### Phase 1D — shared engineering canvas context menu
+- [x] Added a single context-menu implementation to EngineeringCanvasView: Zoom In, Zoom Out, Fit to Content and Reset View.
+- [x] Menu callbacks delegate to the existing viewport methods and NavigationController; no duplicate navigation controller, state, or command handler.
+- [x] Control Ladder, Control FBD and Protection inherit the same menu through their shared viewport base.
+- [x] SLD retains its existing selection-aware SLDCanvasContextMenu; no duplicate SLD menu added.
+- [ ] GUI acceptance: verify menu opens on right-click, action labels/ordering, and fit/reset behavior on all supported canvas types.
+- **Status:** SOURCE IMPLEMENTED / ACCEPTANCE PENDING. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
