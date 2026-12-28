@@ -3266,3 +3266,14 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Give transient playback failures consistent persistent status and diagnostic routing while retaining result context.
 - [ ] Complete authorized GUI, keyboard, screen-reader, progress, cancellation and export failure-path acceptance.
 - **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+### AUX-UI-01 Pass 5 source correction — 2026-12-28
+- [x] Clear FBD variable name/initial-value fields only after the Application command succeeds; retain them on rejection/exception.
+- [x] Add accessible names/descriptions to FBD page, block, connection and variable controls and the shared status surface.
+- [x] Add recoverable exception feedback to Protection physical-wiring navigation; retain technical detail in tooltip and clear stale detail on success.
+- [x] Add accessible names to Protection physical-wiring and dependency-baseline status labels.
+- [ ] Review FBD removal consequences against canonical undo/redo and dependent-object semantics before deciding whether confirmation is needed.
+- [ ] Route important FBD/Protection failures into persistent Messages diagnostics with source/object provenance.
+- [ ] Perform authorized GUI, keyboard, screen-reader and failure-path acceptance.
+- **Disposition:** SOURCE CORRECTED / ACCEPTANCE OPEN; no automated or runtime checks performed.
