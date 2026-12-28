@@ -2920,3 +2920,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Reconcile exact menu/top-toolbar ordering and icon density against the ETAP reference.
 - [ ] Obtain authorized GUI comparison for actual rail width, glyph rendering, canvas proportions and responsive behavior.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 top toolbar row arrangement — 2026-12-28
+- [x] Keep application/tool and workspace-navigation chrome on top row one.
+- [x] Add a native toolbar break so discipline contextual actions occupy top row two.
+- [x] Apply compact toolbar metrics and concise labels without changing canonical action IDs or routing.
+- [ ] Provide/align canonical icon artwork for toolbar actions where the current presentation catalog supports it.
+- [ ] Verify rendered order, overflow, icon/text density and canvas proportions through authorized GUI comparison.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
