@@ -28,10 +28,11 @@ from core.application.events import (
     StudyStarted, StudyCompleted, StudyFailed, StudyCancelled,
 )
 from ui.canvas.canvas_framework import CanvasStateMachine
+from ui.canvas.engineering_canvas_view import EngineeringCanvasView
 from ui.canvas.engineering_canvas_contract import CanvasFeedback, CanvasInteractionAdapter
 from ui.core.qt import (
     QAction, QGraphicsLineItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem,
-    QGraphicsView, QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
+    QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
     QVBoxLayout, QWidget, QComboBox, QLineEdit, QPushButton, QFormLayout, QCheckBox, QDoubleValidator,
     QDialog, QDialogButtonBox, QIntValidator, QScrollArea, Qt, Signal,
 )
@@ -85,7 +86,7 @@ class ProtectionGraphicsNode(QGraphicsRectItem):
         self.setToolTip(f"{self.title}\nID: {self.object_id}")
 
 
-class ProtectionGraphicsSurface(QGraphicsView):
+class ProtectionGraphicsSurface(EngineeringCanvasView):
     """Projection-only Protection canvas; no Core mutation or persistence authority."""
 
     def __init__(self, *, application: Any, selection_manager: SelectionManager,
@@ -299,7 +300,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
                 row_y += row_height
 
         if self._scene.items():
-            self.fitInView(self._scene.itemsBoundingRect().adjusted(-30, -30, 30, 30))
+            self.fit_content()
 
     def _add_node(self, object_id: str, title: str, x: float, y: float, width: float = 150.0,
                   **metadata: Any) -> ProtectionGraphicsNode:
@@ -332,7 +333,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
     def fit_to_content(self) -> None:
         items = self._scene.itemsBoundingRect()
         if not items.isNull():
-            self.fitInView(items.adjusted(-30, -30, 30, 30))
+            self.fit_content()
 
     def show_diagnostics(self) -> None:
         """Project Protection dependency integrity and durable cycle evidence."""
