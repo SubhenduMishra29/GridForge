@@ -2922,3 +2922,7 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 ### PRO-04 topology freshness guard — 2026-12-28
 - Zone editing now compares the stored zone topology revision with the active Application topology revision and refuses stale edits. It does not silently rewrite the revision to make stale membership appear current.
 - Explicit topology/coverage reconciliation remains open; no stale-zone validation or connectivity acceptance is claimed.
+
+
+### PRO-04 topology freshness visibility — 2026-12-28
+- The zone inventory now displays CURRENT versus STALE relative to the active Application topology revision. Stale zones cannot be edited from the panel; the command path rechecks before submission. This does not establish connectivity or protection coverage.
