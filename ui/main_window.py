@@ -114,6 +114,7 @@ class MainWindow(QMainWindow):
         self._active_navigation_id: str | None = None
         self._navigation_workspace_ids: dict[str, str] = {}
         self._utility_rail: QToolBar | None = None
+        self._utility_rail_action_router: Any | None = None
         self._utility_rail_action_ids: dict[str, tuple[str, ...]] = {}
         self._utility_rail_actions: dict[str, QAction] = {}
         self._project_command_toolbar: QToolBar | None = None
@@ -617,19 +618,25 @@ class MainWindow(QMainWindow):
 
         self.addToolBar(Qt.ToolBarArea.RightToolBarArea, toolbar)
         self._utility_rail = toolbar
+        self._utility_rail_action_router = action_router
         self._utility_rail_action_ids = normalized
         self._utility_rail_actions = actions
-        self._refresh_contextual_toolbar()
+        self._refresh_utility_rail()
         self.set_active_workspace(active_workspace_id)
 
     def _refresh_utility_rail(self) -> None:
-        router = self._contextual_action_router
-        active = self._active_workspace_id
-        visible_ids = set(self._utility_rail_action_ids.get(active or "", ()))
+        router = self._utility_rail_action_router
+        active_key = self._workspace_action_key(self._utility_rail_action_ids)
+        visible_ids = set(self._utility_rail_action_ids.get(active_key or "", ()))
         for action_id, action in self._utility_rail_actions.items():
             visible = action_id in visible_ids
             action.setVisible(visible)
             if not visible:
+                continue
+            if router is None:
+                action.setEnabled(False)
+                if action.isCheckable():
+                    action.setChecked(False)
                 continue
             try:
                 action.setEnabled(bool(router.is_enabled(action_id)))
@@ -644,18 +651,25 @@ class MainWindow(QMainWindow):
         """Re-project enabled and checked states from the canonical action router."""
         self._refresh_contextual_toolbar()
 
-    def _contextual_workspace_key(self) -> str | None:
+    def _workspace_action_key(
+        self,
+        action_ids_by_workspace: dict[str, tuple[str, ...]],
+    ) -> str | None:
+        """Resolve canonical editor IDs and focused-navigation aliases uniformly."""
         active = self._active_workspace_id
-        if active in self._contextual_action_ids:
+        if active in action_ids_by_workspace:
             return active
         return next(
             (
                 navigation_id
                 for navigation_id, target in self._navigation_workspace_ids.items()
-                if target == active and navigation_id in self._contextual_action_ids
+                if target == active and navigation_id in action_ids_by_workspace
             ),
             active,
         )
+
+    def _contextual_workspace_key(self) -> str | None:
+        return self._workspace_action_key(self._contextual_action_ids)
 
     def _refresh_contextual_toolbar(self) -> None:
         router = self._contextual_action_router
@@ -701,6 +715,7 @@ class MainWindow(QMainWindow):
                 if action.isCheckable():
                     action.setChecked(False)
         self._refresh_utility_rail()
+        self.refresh_project_command_toolbar(router)
 
     def _activate_workspace_from_navigation(self, workspace_id: str) -> None:
         handler = self._workspace_activation_handler
@@ -878,6 +893,7 @@ class MainWindow(QMainWindow):
                 f"{revision_text}; {save_text}. This is read-only Application lifecycle state."
             )
         self.set_active_workspace(active_workspace_id)
+        self.refresh_project_command_toolbar()
 
     @property
     def controller(self) -> Controller | None:
