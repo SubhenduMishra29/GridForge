@@ -207,3 +207,42 @@ Source findings recorded. No production source changed. No tests, imports, compi
 ### Pass-5 status
 
 Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
+
+
+## Pass 6 — Studies execution, cancellation, archive and transient playback (2026-12-28)
+
+### Study execution lifecycle and progress feedback
+
+**Sources:** `ui/panels/study_cases_panel.py`, `ui/controllers/study_case_controller.py`, `ui/panels/study_inspector.py`.
+
+- Study Case authoring and result/archive controls have extensive accessible names/descriptions and explicit focus order. Study Inspector also exposes lifecycle, freshness, validation, convergence, numerical result and provenance surfaces. Preserve this baseline.
+- `_start_run()` invokes the run handler before establishing its Future/polling state and has no local exception boundary. A synchronous submission failure can escape the UI click handler without restoring controls or showing a local explanation. Catch submission failures, preserve selected case/form state, and report a retryable failure.
+- `_cancel_active_study()` disables Cancel before invoking the cancellation handler, but has no local exception boundary. A handler exception can leave Cancel disabled and leave the engineer without a status explanation. Restore a safe control state and report cancellation-request failure; do not claim cancellation until the service confirms its terminal state.
+- Future completion is polled on a 100 ms Qt timer and maps completed/cancelled/failed to button labels. This is a minimal progress indication rather than a durable execution-status surface: terminal text is attached to the Run button and may disappear when labels are reset/rebound. Ensure lifecycle status is also exposed in the Study Inspector/Results and Messages with run identity and terminal state.
+- Future exceptions are sent to the configured async error handler and also placed verbatim in the Run button tooltip. Keep detailed exception data in diagnostics; present a concise, actionable status in the workspace.
+- The Cancel control is correctly labelled as a request, and its text changes to “Cancellation Requested” only when the handler confirms request acceptance. Keep this distinction between request acceptance and terminal cancellation.
+
+### Archive verification, selection and comparison
+
+**Source:** `ui/panels/study_cases_panel.py`.
+
+- Archive verification distinguishes missing, empty, partial and verified archives; partial integrity details are available through a tooltip. This is a strong semantic distinction and must be retained.
+- Verification failure is shown as `Archive verification unavailable: {error}` and the raw error is also placed in a tooltip. Provide concise user-facing state plus structured record-level diagnostics; include a clear recovery action where possible.
+- Archive selection is preserved across filtering when the record remains visible; when filtered out, export is disabled and the selection handler is cleared. This is a positive stale-selection safeguard.
+- Comparison is enabled only for exactly two selected archive records, which is a clear interaction contract. However `_compare_selected_archives()` directly invokes its handler without a local exception boundary; add retryable feedback and preserve the two selected records on failure.
+- The export file dialog cancellation is a no-op, correctly avoiding a false success. But `_export_selected_result()` shows raw exception text in a modal warning and provides no non-modal success/status feedback after the handler returns. Normalize errors and report successful export with the chosen path in the shared status/notification surface.
+- Archive item provenance is detailed in tooltips, but ensure equivalent information is accessible without hover (selected record Inspector/details already appears to be the intended route; verify the complete Reports composition).
+
+### Transient result playback
+
+**Source:** `ui/panels/transient_result_view.py`.
+
+- Playback is correctly restricted to completed, current, non-historical full-source trajectories. Archived/historical and bounded display projections remain read-only and are not incorrectly playable. Keep this engineering safety boundary.
+- Play/pause/stop/step/seek/rate handlers catch selected RuntimeError/ValueError/IndexError paths, but most failures silently stop or clear playback. The view then displays “Playback unavailable” in some paths, but does not consistently identify the reason or expose it to Messages. Provide a concise persistent playback status and preserve the selected result/context.
+- Playback timer is explicitly stopped when the result is cleared/replaced/closed; sessions are invalidated when context is replaced. This lifecycle cleanup is positive and must remain.
+- The chart is described as read-only and keyboard navigation is routed through event list and playback controls. Verify actual chart accessibility/keyboard behaviour only in the authorized GUI acceptance phase; source metadata is not proof of screen-reader support.
+- Event timeline, solver-quality samples, discontinuity timeline and boundary comparisons expose substantial provenance and engineering detail. Ensure the selected event/boundary failure states remain visible without hover and that navigation errors have consistent feedback.
+
+### Pass-6 status
+
+Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
