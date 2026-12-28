@@ -467,6 +467,10 @@ class SLDConnection:
 
     def to_v5_dict(self) -> Dict[str, Any]:
         """Serialize typed intent/binding while preserving the sole route owner."""
+        if self.intent is None:
+            raise ValueError("v5 SLD connections require an explicit persistent connection intent")
+        if self.intent.state == "bound" and self.core_binding is None:
+            raise ValueError("bound v5 SLD connections require an explicit Core connection binding")
         return {
             "connection_id": self.connection_id,
             "source_node_id": self.source_node_id,
@@ -491,6 +495,10 @@ class SLDConnection:
         }
         if set(data) != allowed:
             raise ValueError("Invalid SLD v5 connection fields")
+        if data["intent"] is None:
+            raise ValueError("v5 SLD connections require an explicit connection intent")
+        if data["intent"].get("state") == "bound" and data["core_binding"] is None:
+            raise ValueError("bound v5 SLD connections require a Core binding")
         return cls(
             connection_id=data["connection_id"],
             source_node_id=data["source_node_id"],
