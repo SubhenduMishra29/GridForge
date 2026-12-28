@@ -465,6 +465,7 @@ class MainWindow(QMainWindow):
             "fit_view": "⌂",
             "view.maximize_editor": "□",
             "view.toggle_explorer": "▤",
+            "view.toggle_tool_shelf": "T",
             "view.toggle_inspector": "ⓘ",
             "view.toggle_messages": "≡",
             "view.toggle_tool_settings": "⚙",
