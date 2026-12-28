@@ -1321,9 +1321,24 @@ class ProtectionInspector(QGroupBox):
     def _locate_selected_wiring(self) -> None:
         navigator = self._instrumentation_navigator
         if navigator is None or not self._visible_element_ids:
+            self._locate_wiring_status.setText(
+                "Select a configured Protection function before locating its physical wiring."
+            )
             return
-        result = navigator.locate_protection_elements(self._visible_element_ids)
-        self._locate_wiring_status.setText(str(getattr(result, "message", result)))
+        try:
+            result = navigator.locate_protection_elements(self._visible_element_ids)
+        except Exception as exc:
+            self._locate_wiring_status.setText(
+                "Could not locate the selected Protection wiring. Check the project context and try again."
+            )
+            self._locate_wiring_status.setToolTip(
+                f"{type(exc).__name__}: {exc}"
+            )
+            return
+        self._locate_wiring_status.setToolTip("")
+        self._locate_wiring_status.setText(
+            str(getattr(result, "message", result) or "Physical wiring location opened in SLD.")
+        )
 
     def dispose(self) -> None:
         self._instrumentation_navigator = None
