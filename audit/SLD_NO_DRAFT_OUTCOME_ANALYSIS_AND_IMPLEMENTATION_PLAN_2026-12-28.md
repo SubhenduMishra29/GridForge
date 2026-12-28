@@ -1668,3 +1668,148 @@ Invariants:
 - Production implementation: NOT STARTED.
 - Tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks: NOT RUN under the source-only restriction.
 - Next permitted work: source-only preparation of migration fixtures/specification details and Phase A implementation patch plan. Production edits and test execution remain separate authorization gates.
+
+
+## 26. Phase A source implementation patch plan — prepared after approval
+
+This is the file-by-file implementation sequence for the first production phase. It is deliberately separated from the frozen schema contract. No production source has been edited in this phase.
+
+### A0. Preconditions and scope lock
+
+- Work only on the #2022 working integration branch named in this record.
+- Preserve all existing SLD v4 serialization and migration behavior as the v4 input contract.
+- Keep Core free of Qt, QGraphicsItem, SLD scene objects, renderer types and UI registry instances.
+- Do not add a parallel authoring element or connection collection.
+- Do not implement Core creation inside SLDDocument or migration deserializers. Application command handlers own creation/binding transactions.
+- Keep all new value types immutable or detached at read/persistence boundaries.
+- No project package writer may emit v5 fields until the v5 validator and serializer agree on the exact contract.
+- Migration fixtures must be authored before changing the production migration registry. Test execution remains deferred until separately authorized.
+
+### A1. Add renderer-neutral typed contracts
+
+Target files:
+- core/application/sld_presentation_types.py
+- core/application/__init__.py (only if public exports are required)
+- ui/sld/sld_model.py
+
+Patch:
+1. Add typed authoring-kind, connection-intent-kind/state and endpoint-kind value types in the Qt-free application contract module or a dedicated Qt-free SLD authoring contract module.
+2. Add strict immutable value objects for equipment authoring provenance, terminal-interface descriptors, designation, Core equipment binding, connection intent/validation evidence and Core connection binding.
+3. Model endpoint references as a discriminated union with one validated payload per endpoint kind. Reject extra/mixed fields and dangling discriminator payloads.
+4. Keep existing SLDEndpoint v4 parsing available to migration; v5 serialization uses the new typed endpoint representation.
+5. Add finite-number, non-empty identity, canonical enum, version and cross-field validation. Do not put symbol anchors, Qt objects or callbacks in these contracts.
+6. Define stable serialization methods with deterministic key/value normalization and strict unknown-field rejection.
+
+Source-level acceptance:
+- Value objects can be imported without Qt.
+- Endpoint unions reject ambiguous/mixed identities.
+- Core binding cannot be constructed without a canonical ID and valid binding revision.
+- A connection intent marked bound requires a valid Core binding; incomplete/invalid/ready intents cannot carry one.
+- Validation evidence is explicitly tied to source revision tokens.
+
+### A2. Extend SLDNode and SLDConnection without duplicating structure
+
+Target file:
+- ui/sld/sld_model.py
+
+Patch:
+1. Extend SLDNode with typed authoring and nullable Core equipment binding.
+2. Treat node_id as stable document element identity. Remove v5 serialized equipment_id duplication; migration consumes legacy equipment_id into core_binding.
+3. Preserve x/y, symbol presentation, properties and layer_id behavior.
+4. Extend SLDConnection with typed intent and nullable Core topology binding.
+5. Preserve connection_id, node IDs, endpoint descriptors, properties, layer and the existing SLDRoute object.
+6. Keep SLDConnection.route as the only persisted route geometry field.
+7. Update detached copy, equality/signature helpers, add/remove/update methods and SLDModel serialization/deserialization to preserve the typed payloads.
+8. Ensure node/connection deletion and identity lookup remain stable and reject duplicate IDs.
+9. Preserve compatibility parsing only at explicit migration/adapter boundaries; do not silently accept v4 shapes as v5 canonical data.
+
+Source-level acceptance:
+- One node collection and one connection collection remain.
+- A Core-unbound equipment node can serialize without fake equipment identity.
+- A Core-bound node resolves through exactly one typed binding.
+- Incomplete connection intent round-trips with its route and endpoints.
+- No second route or element collection exists.
+
+### A3. Extend SLDDocument envelope and revision ownership
+
+Target file:
+- ui/sld/sld_document.py
+
+Patch:
+1. Add required revisions state: document_revision, engineering_revision and presentation_revision.
+2. Add validated read-only accessors and an Application-owned mutation API; UI callers must not directly increment counters.
+3. Add one transaction-scoped revision application method so nested commands increment each affected counter once per outer transaction.
+4. Undo/redo restores semantic content and stable IDs while revision counters remain monotonic.
+5. Include revisions in to_dict/from_dict and reject missing/malformed v5 revisions after migration.
+6. Preserve existing annotation blocks, layer registry, metadata, route helpers and instrumentation layout compatibility.
+7. Ensure document modified/dirty notifications are emitted for every authoring mutation through the owning document manager/Application event path, not by projection subscribers.
+
+Source-level acceptance:
+- Detached round-trip preserves all revision counters.
+- Mixed authoring/presentation mutation increments document once and each affected sub-revision once.
+- A layout-only mutation does not change engineering_revision.
+- Deserialization is read-only and does not create Core objects or mutate document state.
+
+### A4. Update strict canonical schema v5 validation
+
+Target file:
+- core/persistence/migration.py
+
+Patch:
+1. Add v5 allow-lists for document, node, connection, authoring, designation, terminal-interface, Core binding, endpoint union, intent, validation and revision fields.
+2. Keep v4 allow-lists/validators isolated for migration input.
+3. Validate node and connection identity uniqueness, document/layer references, endpoint discriminator shape, Core binding shape, route ownership and finite coordinates.
+4. Validate connection state/Core binding consistency.
+5. Validate Core binding references against the detached Core network snapshot at project-candidate validation time, not by importing Core into SLD model value types.
+6. Reject unknown canonical v5 fields except those carried inside an explicitly versioned extension/quarantine envelope.
+7. Do not register the v4→v5 migration until fixture definitions cover all required v4 and DraftNetwork reconciliation cases.
+
+Source-level acceptance:
+- v4 data is accepted only by migration path.
+- v5 data is validated strictly.
+- malformed/dangling/ambiguous references fail closed.
+- no silent field dropping.
+
+### A5. Version constants and package boundary
+
+Target files:
+- core/persistence/project_package.py
+- core/persistence/project_persistence.py (only when serializer contract is ready)
+
+Patch:
+1. Set SLD schema version to 5 only in the same change set that provides v5 serializer, validator and migration path.
+2. Set project schema version to 14 only when the staged migration and post-presentation reconciliation pass exist.
+3. Keep presentation collection version 1 unless a separate collection envelope change is demonstrated.
+4. Keep Core and connectivity serialization versions unchanged.
+5. Ensure v14 writer serializes canonical v5 SLD documents and never writes draft_networks/draft_network.
+6. Preserve manifest.json + project.json package structure.
+
+Source-level acceptance:
+- no version constant points to a schema without a complete migration/validation/serialization implementation.
+- package round-trip has one authoring authority.
+- project v14 output contains no legacy DraftNetwork keys.
+
+### A6. Dependency order and commit boundaries
+
+Recommended small implementation commits:
+1. Typed Qt-free authoring/endpoint contracts and serialization unit fixtures.
+2. SLDNode/SLDConnection model extension and detached serialization fixtures.
+3. SLDDocument revision envelope and mutation semantics.
+4. Strict v5 canonical validator and migration fixture definitions.
+5. v4→v5 migration implementation.
+6. Staged project v13→v14 migration and DraftNetwork reconciliation.
+7. Persistence writer cutover after migration and fixture coverage.
+8. Follow-on Application command transactions and UI consumers (Phases B/C), not bundled into the schema patch.
+
+Each commit must be reviewed against the frozen Sections 23–24 contract. Do not combine the whole transition into one large patch. Do not delete DraftNetwork code while any production consumer or compatibility adapter remains.
+
+### A7. Explicit non-goals for Phase A
+
+- No Core equipment creation/connection promotion handlers yet.
+- No UI placement, Inspector, canvas, routing, clipboard or Commit Network removal yet.
+- No StudyService changes yet.
+- No Motor Dynamics/public API removal yet.
+- No DraftNetwork class or handler deletion.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical execution under the current restriction.
+
+**Phase A status:** patch plan prepared; implementation not started.
