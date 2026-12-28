@@ -25055,3 +25055,12 @@ Date: 2026-12-26
 - Generic shared canvas navigation context menu removed on PR #2090 in `ui/canvas/engineering_canvas_view.py`; NavigationController and explicit navigation methods remain. SLD selection-aware context menu remains unchanged.
 - Full SLD equipment ToolDefinition list remains projected into contextual toolbar while Tool Shelf remains the full catalogue; removal/curation remains open pending complete action inventory.
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-28 — User-approved Edit Mode / Study Mode operating contract
+
+- Edit Mode is the only mode that permits base engineering-data editing, across all SLD, Control and Protection canvases.
+- Study Mode is analysis-only with respect to the base model: engineers may navigate, select for inspection, inspect equipment and view properties, but may not change base equipment, connections, Control logic or Protection settings/bindings.
+- Study Mode permits study-case authoring/re-authoring, validation, supported execution, results/comparison/archive and reports. Study artifacts/results remain distinct from source engineering data and carry project revision/provenance.
+- The first and second toolbar rows must adapt to mode and active discipline, using one authoritative mode state and canonical action definitions. Row 2 is a curated contextual action set, not a duplicate full tool catalogue.
+- UIActionRouter must disable base authoring entry points in Study Mode; Application command/API validation must independently reject base-model mutation even when UI routing is bypassed.
+- Approved implementation sequence recorded in `audit/WORKBENCH_PRODUCT_REQUIREMENTS_AND_PHASE0_PLAN.md`. No source implementation in this documentation commit.
