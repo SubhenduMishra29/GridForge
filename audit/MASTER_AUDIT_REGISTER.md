@@ -2866,3 +2866,11 @@ No code correction, tests, imports, compilation, CI/workflows, startup, runtime 
 ## GF-MASTER-0191 — AUX-UI-01 Pass 3: discipline-specific feedback and editor surfaces
 
 Reviewed CT secondary-channel and transient-model editors, Transformer staged configuration, phase-domain conductor authoring, Protection measurement binding, Control Inspector and Control workspace. Positive patterns include accessible field descriptions, project/document activation fencing, explicit Apply/Discard staging for Transformer edits and inline engineering validation. A cross-cutting concern is fragmented feedback ownership across StatusPlugin/QStatusBar, ControlStatusBar, per-panel status labels, button text/tooltips and Messages; important failures may be visible only in one local/transient surface. `ControlStatusBar` labels lack explicit accessible names/descriptions in inspected source. FBD and field-level validation/focus acceptance remain open. No source changes or execution checks were performed.
+
+
+## GF-MASTER-0191 — AUX-UI-01 Pass 2: SLD dirty-document close fallback — SOURCE CORRECTED, GUI ACCEPTANCE OPEN
+
+- Corrected main.py::_close_sld_document(): only explicit Save and explicit Don't Save trigger those outcomes; Cancel, Escape, window-close and unknown/no-click results preserve the dirty document.
+- Preserved Save as the default and retained accessible button labels/descriptions.
+- This removes the critical source path that previously interpreted a dismissed dialog as DISCARD.
+- Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. Explicit button and dismissal behavior remains to be accepted in GUI.
