@@ -3225,3 +3225,10 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Preserve terminal/node priority, route identity, segment metadata and fail-closed equal-distance crossing behavior.
 - [ ] Confirm selection feel at minimum/maximum supported zoom, non-uniform scaling/rotation, dense crossings, overlapping routes and high-DPI displays in the GUI.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. VIS-WIRE-02 is not considered accepted until interactive zoom-level verification is authorized.
+
+
+## 2026-12-28 — SH-11 SLD VIS-DRAW-03 preview/committed mirror-text parity
+- [x] Align transient SymbolPreviewItem text handling with committed EquipmentItem: counter-reflect text locally for X-only and combined X+Y mirror states while retaining mirrored symbol geometry.
+- [x] Preserve canonical SymbolDefinition primitives, transform ownership and terminal/endpoint identity.
+- [ ] Visually accept preview → placed draft → committed symbol for unmirrored, X-mirrored, Y-mirrored, combined-mirror and rotated combinations; confirm text readability and terminal-anchor parity.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
