@@ -280,6 +280,8 @@ class MainWindow(QMainWindow):
         if toolbar_layout is not None:
             toolbar_layout.setSpacing(2)
         actions: dict[str, QAction] = {}
+        previous_equipment_category: str | None = None
+        equipment_group_started = False
         all_ids = tuple(dict.fromkeys(
             action_id
             for action_ids in normalized.values()
@@ -287,6 +289,19 @@ class MainWindow(QMainWindow):
         ))
         for action_id in all_ids:
             definition = action_router.definition(action_id)
+            is_sld_equipment = (
+                definition.metadata.get("editor_type") == "sld"
+                and definition.tool_id is not None
+                and definition.tool_id not in {"select", "move", "wire"}
+            )
+            if is_sld_equipment:
+                category = definition.category or "Engineering"
+                if not equipment_group_started:
+                    toolbar.addSeparator()
+                    equipment_group_started = True
+                elif category != previous_equipment_category:
+                    toolbar.addSeparator()
+                previous_equipment_category = category
             compact_title = {"select":"Select","move":"Move","sld_wire":"Wire","zoom_in":"Zoom +","zoom_out":"Zoom −","fit_view":"Fit","copy":"Copy","paste":"Paste","delete":"Delete","undo":"Undo","redo":"Redo","edit.rotate":"Rotate","edit.rotate_ccw":"Rotate −","sld.rotate_symbol_cw":"Symbol ↻","sld.rotate_symbol_ccw":"Symbol ↺","undo_project":"Undo Project","redo_project":"Redo Project","view.maximize_editor":"Maximize","view.toggle_explorer":"Explorer","view.toggle_inspector":"Inspector","view.toggle_messages":"Messages","view.toggle_tool_settings":"Tool Settings"}.get(action_id, definition.title)
             action = QAction(compact_title, self)
             if icon_provider is not None:
@@ -294,7 +309,11 @@ class MainWindow(QMainWindow):
                 if icon is not None and not icon.isNull():
                     action.setIcon(icon)
             action.setObjectName(f"GridForgeAction_{action_id.replace('.', '_')}")
+            action.setProperty("gridforge.category", definition.category)
+            action.setProperty("gridforge.editor_type", definition.metadata.get("editor_type"))
             tooltip = definition.description or definition.title
+            if is_sld_equipment:
+                tooltip = f"{definition.category} · {tooltip}"
             if definition.shortcut:
                 tooltip = f"{tooltip} ({definition.shortcut})"
             action.setToolTip(tooltip)
