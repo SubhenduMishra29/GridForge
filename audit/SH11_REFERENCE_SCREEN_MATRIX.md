@@ -690,3 +690,11 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Navigation and contextual toolbars use compact 16px icon metrics and 34–38px height bounds; contextual action labels are concise, while full descriptions and shortcuts remain available through tooltips/status tips.
 - All actions still dispatch through the canonical UIActionRouter. No duplicate action or toolbar authority is introduced.
 - Icon artwork, actual text overflow, rendered density and proportions remain unverified pending authorized GUI comparison.
+
+
+### SH-11 real engineering toolbar artwork — 2026-12-28
+- Connected the MainWindow contextual toolbar and right utility rail to the composition root's existing ToolIconAdapter provider.
+- Existing SLD tool actions are projected into the second toolbar row (excluding duplicate Select/Move/Wire); no new ToolDefinition or runtime tool is created.
+- Equipment icons resolve through ToolDefinition.icon_id -> ToolIconAdapter -> SymbolRegistry -> PaletteSymbolAdapter -> QIcon; generic interaction glyphs remain only for explicitly generic tools. Non-tool action icon IDs use exact registry/generic resolution and unknown IDs remain iconless rather than guessing.
+- Icon-bearing buttons use compact icon-first/icon-only presentation with accessible names/descriptions and existing router tooltips. Text remains for actions without artwork.
+- No duplicate symbol catalogue, icon registry, ToolManager or command handler is introduced. Source-level only; rendered completeness/legibility and GUI parity remain unverified.
