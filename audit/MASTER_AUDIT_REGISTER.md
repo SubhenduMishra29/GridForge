@@ -2945,3 +2945,10 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - SLD v5: stable document node/connection IDs; typed authoring data and nullable Core bindings; one canonical node/connection collection; SLDConnection.route is sole route owner; incomplete/invalid connection intents persist but are not Core topology; trusted complete equipment contracts create Core equipment without waiting for connectivity; typed non-power interfaces remain in domain aggregates; monotonic document/engineering/presentation revisions.
 - Project v14: staged v13→v14 migration reconciles legacy DraftNetwork with migrated SLD documents before omitting legacy keys; unresolved content is preserved in versioned migration_quarantine. Migration must be deterministic, idempotent, detached and lossless; fail closed on structural corruption.
 - **Disposition:** DESIGN APPROVED / SCHEMA FROZEN / MIGRATION SPECIFICATION RECORDED. Production implementation and migration fixtures are not yet started. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks executed. Continue source-only; implementation/test execution remain separate gates.
+
+
+### GF-MASTER-0198 — Migration fixture specification update (2026-12-28)
+
+- Added Section 27 to the frozen no-Draft SLD plan with 16 explicit fixture groups, required assertions, stable migration failure codes and the staged detached migration algorithm.
+- Fixture coverage now specified for legacy SLD/Core/Draft reconciliation, incomplete authoring intent, terminal/interface ownership, route provenance, multi-document projects, overlays, studies, clone/fork/merge/recovery, extensions, quarantine and idempotence.
+- **Disposition:** DESIGN AND MIGRATION FIXTURE SPECIFICATION RECORDED. Fixture source files have not yet been authored. Production implementation, test execution and runtime/GUI/engineering acceptance remain not started/not run.
