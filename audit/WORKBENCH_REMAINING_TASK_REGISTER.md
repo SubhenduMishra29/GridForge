@@ -3041,3 +3041,13 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Preserved SLD's separate selection-aware context menu and domain-specific context actions.
 - [ ] Complete the remaining zoom/fit/reset access-point inventory before any further control removal.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+### SH-11 — MainWindow integration reconciliation (2026-12-28)
+- [x] Resolve canonical workspace IDs and focused-navigation aliases consistently for contextual toolbar and right utility rail; `study` now resolves to the `studies` action-map entry.
+- [x] Keep the utility rail bound to its own canonical UIActionRouter reference and disable actions fail-closed if that reference is unavailable.
+- [x] Refresh project Save/Undo/Redo enabled state whenever contextual action state and project lifecycle chrome are refreshed.
+- [x] Verify current SLD contextual actions do not enumerate the full equipment catalogue; Tool Shelf remains the single full equipment-placement catalogue, avoiding duplicate access surfaces.
+- [ ] Verify all navigation, mode transitions, toolbar enabled/checked state, utility rail visibility and project command state in the running GUI.
+- [ ] Compare rendered MainWindow dimensions, toolbar density, pane proportions, icon legibility and canvas allocation against the 57-image reference pack.
+
+**Status:** SOURCE CORRECTED / VISUAL AND INTERACTION ACCEPTANCE PENDING. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
