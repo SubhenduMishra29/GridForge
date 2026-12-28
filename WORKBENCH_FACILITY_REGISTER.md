@@ -410,3 +410,13 @@ Baseline: #1696 head 799aa57b97f2555b2f61d318febaf02f78866cf8.
 - LibraryEditor now publishes visibility and splitter-preference signals. Its splitter movement and user visibility changes feed the existing WorkspaceController/QSettings persistence path, rather than waiting only for a later workspace transition.
 - WB-008 and WB-009 remain PARTIALLY IMPLEMENTED; interactive splitter/visibility/maximize/restore/restart acceptance remains required.
 - Static source/fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 23. 2026-12-28 — SLD drawing activity lifecycle study
+
+- Added `audit/SLD_DRAWING_ACTIVITY_HOW_WHY_STUDY_2026-12-28.md` as the source-trace record for how drawing actions work and why their engineering invariants exist.
+- Confirmed that the SLD controller already has persistent presentation commands, while equipment placement and some wire authoring still use Application-owned DraftNetwork state. DraftNetwork is persistent authoring state, not merely a transient preview.
+- Confirmed that selection/deletion currently reconciles SLD presentation, Core Network and DraftNetwork identities and dependencies. This is a material migration dependency for eliminating the separate Draft SLD lifecycle.
+- Target remains one persistent SLD authoring document. Incomplete/unbound drawing elements must persist; Core receives only explicit, validated electrical operations through Application transactions. Geometry and route shape do not establish connectivity.
+- Detailed placement, terminal identity, wire/reconnect, geometry, insertion, deletion/history, persistence/recovery and downstream-consumer traces remain open. Status: PARTIAL; no SLD drawing acceptance claimed.
+- Source-only review. No production code changed; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks were run.
