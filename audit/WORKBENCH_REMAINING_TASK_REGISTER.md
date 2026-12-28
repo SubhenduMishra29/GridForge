@@ -2938,3 +2938,11 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Audit every mutating SLD, Control, Protection and Studies UI entry path before selecting the final state owner.
 - [ ] Obtain user decision on the complementary non-edit state and startup default.
 - [ ] Implement one mode state owner and derive all menu/editor/action state from it; no separate MainWindow boolean or duplicate manager.
+
+### Main-menu and context-menu inventory refinement — 2026-12-28
+- [x] Corrected the earlier duplicate-Workspaces-menu claim; source inspection found one explicitly constructed native Modes menu in the audited MainWindow composition.
+- [x] Recorded that the proposed File/Edit/View/Tools/Studies/Help hierarchy is a design target, not current implementation evidence.
+- [x] Generic shared canvas navigation context menu removed in SH-11 candidate PR #2090; shared navigation methods retained.
+- [ ] Complete the full native menu hierarchy from the canonical action inventory; do not add redundant menus.
+- [ ] Reconcile the duplicate SLD equipment-tool projection between contextual toolbar and Tool Shelf.
+- [ ] Complete the cross-surface inventory of zoom/fit/reset actions and keyboard shortcuts.
