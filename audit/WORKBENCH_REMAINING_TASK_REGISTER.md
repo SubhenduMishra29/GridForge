@@ -3176,3 +3176,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Give transient playback failures consistent persistent status and diagnostic routing while retaining result context.
 - [ ] Complete authorized GUI, keyboard, screen-reader, progress, cancellation and export failure-path acceptance.
 - **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 7: Reports, status and schedule export
+
+- [ ] Trace the Application report facade and Reports workspace composition to identify the complete preview/generation/export/progress/cancel/stale-source workflow; do not duplicate report assembly in UI.
+- [ ] Define StatusPlugin transient-message duration, severity/priority, queue/replacement and ownership/clear semantics; protect important warnings/errors from unrelated replacement.
+- [ ] Align global status, discipline-local status and Messages/diagnostics responsibilities; route important failures persistently.
+- [ ] Normalize instrumentation schedule export errors and remove duplicate modal success/failure interruptions; retain destination and failed-artifact diagnostics.
+- [ ] Add accessible names/descriptions/status announcement to schedule export status and button.
+- [ ] Add accessible status metadata and normalized error presentation to ProtectionStatusPanel.
+- [ ] Preserve report document/package provenance, explicit section availability states and Study export atomicity.
+- [ ] Complete authorized GUI/accessibility/export-collision/partial-publication and long-running export acceptance.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
