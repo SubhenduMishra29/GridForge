@@ -158,3 +158,8 @@ A deeper inspection of ui/plugins/menu_plugin.py exposed two source defects miss
 **Ownership result:** MainWindow owns the Modes menu; MenuPlugin owns only its categorized menus; both share one QMenuBar. No second workspace selector or full tool catalogue menu is retained. Menus still dispatch canonical action IDs through UIActionRouter.
 
 **Verification:** source edits were fetched back from GitHub. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or screenshot checks were run. Visual menu order, platform behavior and plugin teardown/reinitialize behavior remain unaccepted until authorized GUI/runtime verification.
+
+
+## Integration reconciliation note — legacy workspace action compatibility (2026-12-28)
+
+The duplicate Workspaces menu and duplicate menu exposure are removed, but the legacy workspace action IDs and MainWindow handler registrations are deliberately retained for compatibility: `ui/plugins/shell_plugin.py` still maps its workspace switcher to `view.sld_workspace`, `view.control_workspace`, `view.protection_workspace` and `view.study_workspace`, and dispatches through UIActionRouter. Do not remove their ActionDefinition/handler registrations until ShellPlugin is migrated or retired and every consumer is reconciled. The Phase 0 menu taxonomy is therefore applied as a presentation change, not a claim that those compatibility routes no longer exist.
