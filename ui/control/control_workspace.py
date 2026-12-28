@@ -51,6 +51,14 @@ class _LadderView(EngineeringCanvasView):
         self.setObjectName("ControlLadderView")
         self._interaction = interaction
 
+    def keyPressEvent(self, event) -> None:
+        """Cancel an active Ladder tool/preview with the common Escape gesture."""
+        if event.key() == Qt.Key.Key_Escape:
+            self._interaction.cancel()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
         scene = self.scene()
