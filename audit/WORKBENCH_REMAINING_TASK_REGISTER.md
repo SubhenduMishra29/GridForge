@@ -3216,3 +3216,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Continue AUX-UI-01 audit of dialog accessibility/focus, file overwrite/cancel semantics, progress/cancellation and status/diagnostic ownership.
 
 **Status:** CRITICAL SOURCE FALL-THROUGH CORRECTED / GUI ACCEPTANCE OPEN.
+
+
+### Canonical PR #2022 synchronization — 2026-12-28
+- [x] Reconcile the 12 canonical commits from #2022 head 0458f7d4d866abc9164333a9f616590be5abfe22; the intervening changes were limited to registers and the AUX-UI-01 audit artifact.
+- [x] Preserve this branch's Phase 0, Phase 1, Study Mode and menu source changes while integrating canonical Modification/Remaining Task/Master Audit register updates.
+- [x] Add the canonical AUXILIARY_INTERACTION_AUDIT.md and record its Pass 1–3 findings.
+- [x] Create merge commit a779b8ff6d7dca82da41422ebd4a2c9ea1ae6922 with canonical #2022 as second parent; fast-forward the existing branch without force push/reset.
+- [x] Confirm comparison is 48 commits ahead / 0 behind; PR #2092 remains open Draft.
+- [ ] Continue dynamic ToolDefinition/shortcut/context-menu enumeration, Application/plugin mutation-path audit, Study source-revision isolation and Phase 1 pane preference implementation.
+- [ ] Complete GUI/runtime acceptance only after separate authorization.
+
+**Status:** SYNCHRONIZED TO CANONICAL #2022 HEAD 0458F7D; SOURCE-ONLY, GUI/TEST ACCEPTANCE OPEN.
