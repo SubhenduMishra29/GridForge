@@ -675,3 +675,10 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Reconcile exact top-row ordering and icon density across native menus, application toolbar, workspace navigation and contextual actions.
 - Compare the reference's left/right rail widths, canvas margins, white drawing surface, document tabs, status/scroll behavior and responsive proportions against the actual GridForge GUI when authorized.
 - Do not claim pixel-perfect equivalence from source inspection. SH-11 remains PARTIAL pending the remaining shell work and authorized GUI acceptance.
+
+
+### SH-11 right-side utility rail — source implementation (2026-12-28)
+- Added `MainWindow.configure_utility_rail()` and a narrow, fixed-width right-edge toolbar using the existing canonical `UIActionRouter`.
+- SLD rail exposes zoom in/out, fit and shared view controls; Control, Protection and Studies expose the shared view controls only. Visibility is scoped to the active workspace and enabled/checked state is re-projected from the existing router.
+- The composition root configures the rail; no duplicate command handlers, workspace manager, shell, or action authority is introduced.
+- Source-level only. Toolbar glyph appearance, exact spacing/proportions and interactive GUI parity remain unverified. SH-11 remains PARTIAL.
