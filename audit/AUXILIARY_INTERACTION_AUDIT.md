@@ -156,3 +156,82 @@ GridForge currently mixes modal QMessageBox feedback, workspace-local QLabel sta
 **Protection physical-wiring navigation corrected:** `ProtectionWorkspace._locate_selected_wiring()` now reports a recoverable inline message when no eligible selection/navigator exists, catches navigator exceptions instead of allowing them to escape the button handler, preserves the technical exception in the status tooltip, and clears stale diagnostic tooltip text after success. Physical-wiring and dependency-baseline status labels now have accessible names; the physical-wiring status wraps text.
 
 **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run. FBD field focus behavior, Messages integration for diagnostics and Protection navigation acceptance remain open.
+
+## Pass 6 — Studies execution, cancellation, archive and transient playback (2026-12-28)
+
+### Study execution lifecycle and progress feedback
+
+**Sources:** `ui/panels/study_cases_panel.py`, `ui/controllers/study_case_controller.py`, `ui/panels/study_inspector.py`.
+
+- Study Case authoring and result/archive controls have extensive accessible names/descriptions and explicit focus order. Study Inspector also exposes lifecycle, freshness, validation, convergence, numerical result and provenance surfaces. Preserve this baseline.
+- `_start_run()` invokes the run handler before establishing its Future/polling state and has no local exception boundary. A synchronous submission failure can escape the UI click handler without restoring controls or showing a local explanation. Catch submission failures, preserve selected case/form state, and report a retryable failure.
+- `_cancel_active_study()` disables Cancel before invoking the cancellation handler, but has no local exception boundary. A handler exception can leave Cancel disabled and leave the engineer without a status explanation. Restore a safe control state and report cancellation-request failure; do not claim cancellation until the service confirms its terminal state.
+- Future completion is polled on a 100 ms Qt timer and maps completed/cancelled/failed to button labels. This is a minimal progress indication rather than a durable execution-status surface: terminal text is attached to the Run button and may disappear when labels are reset/rebound. Ensure lifecycle status is also exposed in the Study Inspector/Results and Messages with run identity and terminal state.
+- Future exceptions are sent to the configured async error handler and also placed verbatim in the Run button tooltip. Keep detailed exception data in diagnostics; present a concise, actionable status in the workspace.
+- The Cancel control is correctly labelled as a request, and its text changes to “Cancellation Requested” only when the handler confirms request acceptance. Keep this distinction between request acceptance and terminal cancellation.
+
+### Archive verification, selection and comparison
+
+**Source:** `ui/panels/study_cases_panel.py`.
+
+- Archive verification distinguishes missing, empty, partial and verified archives; partial integrity details are available through a tooltip. This is a strong semantic distinction and must be retained.
+- Verification failure is shown as `Archive verification unavailable: {error}` and the raw error is also placed in a tooltip. Provide concise user-facing state plus structured record-level diagnostics; include a clear recovery action where possible.
+- Archive selection is preserved across filtering when the record remains visible; when filtered out, export is disabled and the selection handler is cleared. This is a positive stale-selection safeguard.
+- Comparison is enabled only for exactly two selected archive records, which is a clear interaction contract. However `_compare_selected_archives()` directly invokes its handler without a local exception boundary; add retryable feedback and preserve the two selected records on failure.
+- The export file dialog cancellation is a no-op, correctly avoiding a false success. But `_export_selected_result()` shows raw exception text in a modal warning and provides no non-modal success/status feedback after the handler returns. Normalize errors and report successful export with the chosen path in the shared status/notification surface.
+- Archive item provenance is detailed in tooltips, but ensure equivalent information is accessible without hover (selected record Inspector/details already appears to be the intended route; verify the complete Reports composition).
+
+### Transient result playback
+
+**Source:** `ui/panels/transient_result_view.py`.
+
+- Playback is correctly restricted to completed, current, non-historical full-source trajectories. Archived/historical and bounded display projections remain read-only and are not incorrectly playable. Keep this engineering safety boundary.
+- Play/pause/stop/step/seek/rate handlers catch selected RuntimeError/ValueError/IndexError paths, but most failures silently stop or clear playback. The view then displays “Playback unavailable” in some paths, but does not consistently identify the reason or expose it to Messages. Provide a concise persistent playback status and preserve the selected result/context.
+- Playback timer is explicitly stopped when the result is cleared/replaced/closed; sessions are invalidated when context is replaced. This lifecycle cleanup is positive and must remain.
+- The chart is described as read-only and keyboard navigation is routed through event list and playback controls. Verify actual chart accessibility/keyboard behaviour only in the authorized GUI acceptance phase; source metadata is not proof of screen-reader support.
+- Event timeline, solver-quality samples, discontinuity timeline and boundary comparisons expose substantial provenance and engineering detail. Ensure the selected event/boundary failure states remain visible without hover and that navigation errors have consistent feedback.
+
+### Pass-6 status
+
+Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
+
+
+## Pass 7 — Report contracts, status-message lifecycle and engineering schedule export (2026-12-28)
+
+### Application report document/package contracts
+
+**Sources:** `core/application/report_document.py`, `core/application/report_package.py`, `core/application/study_result_export.py`.
+
+- The report document is immutable, versioned and provenance-bound. Section status explicitly distinguishes available, empty, partial and unavailable; canonical JSON rejects unsupported/non-finite values. Preserve these semantic states rather than rendering every missing discipline as an empty report.
+- Cross-discipline package construction checks project identity, activation generation, source identity and revision compatibility, and records missing disciplines as a partial package. Study lineage requires exact execution/archive identity and saved-at provenance for archived results. These are important engineering evidence safeguards.
+- The package layer is a data contract, not a user-facing report workflow. The source pass did not identify a complete Reports UI/controller path that owns preview, generation progress, export destination, cancellation, stale-source warning, or success/failure feedback. Trace the Application report facade and workspace composition before proposing new UI; do not duplicate report assembly in UI.
+- Study result export writes a complete payload before replacing the destination, which is a positive atomicity boundary. Continue to preserve the no-rerun/export-read-model contract and live-versus-archived provenance.
+
+### Global status-message lifecycle
+
+**Source:** `ui/plugins/status_plugin.py`.
+
+- StatusPlugin correctly composes presentation fields while leaving QStatusBar lifetime to QMainWindow. It also subscribes to authoritative project/application state and rejects stale project activation events; preserve this ownership and stale-event protection.
+- `show_transient_status()` calls `QStatusBar.showMessage(text)` without an explicit timeout. Qt's default timeout is zero, so a message can remain until replaced or explicitly cleared. The API name promises transient feedback but does not define duration, priority, queueing or replacement policy. Add a documented duration/severity contract (or rename it persistent) and prevent routine status from overwriting an important warning/error before it is acknowledged.
+- StatusPlugin exposes `clear_message()` but the inspected API has no corresponding message ownership/token or priority arbitration. A caller can clear another operation's message; define ownership or centralize message arbitration.
+- The global bar has project, validation, workspace, tool, selection and coordinates fields. Discipline-specific status widgets (e.g. ControlStatusBar and ProtectionStatusPanel) still use separate local labels. Define which messages belong in global status versus discipline status versus Messages/diagnostics, and ensure important failures are persistent and navigable rather than transient-only.
+
+### Instrumentation wiring schedule export
+
+**Source:** `ui/panels/instrumentation_wiring_schedule_export_panel.py`.
+
+- Export validates every CSV name/header, requires the completeness report, stages all files in the destination, refuses collisions rather than overwriting, and rolls back partial publication. Preserve this all-or-none export guarantee.
+- Failure path writes raw exception class/message into the visible status label and then repeats the same text in a modal warning. This leaks low-level path/OS details as the only explanation and duplicates feedback. Use a concise actionable summary in the panel and a controlled technical diagnostic with destination/failed filename context.
+- Success path writes the full file list/path in the panel and then repeats a modal information dialog. The panel is already persistent and provides the path, so the modal success interruption is redundant; prefer non-modal status with an accessible summary and an explicit Open Folder action if needed.
+- Cancellation of the directory chooser is a no-op, correctly avoiding false success. The export button remains enabled during the synchronous export and there is no progress/cancel surface; if exports become long-running, move execution to a managed task with progress and cancellation semantics while preserving transactional publication.
+- The panel itself has accessible name/description, but the status label and export button do not receive explicit accessible names/descriptions in the inspected constructor. Add them and announce completion/failure changes through an accessible status role.
+
+### Protection status surface
+
+**Source:** `ui/protection/protection_workbench_status.py`.
+
+- ProtectionDiagnosticsPanel has strong accessible metadata, project-scoped diagnostics and exact-target navigation. ProtectionStatusPanel, by contrast, builds a plain summary QLabel without accessible name/description or explicit status role. It also surfaces raw exception class/message. Align its metadata and user-facing/technical diagnostic split with the diagnostics panel.
+
+### Pass-7 status
+
+Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
