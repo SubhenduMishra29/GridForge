@@ -115,3 +115,10 @@ Application owns the global Edit/Study state. Active discipline is independent. 
 ## 9. Current source disposition
 
 The current branch already has the Area → Editor → Region shell, one Modes menu, two toolbar rows, right utility rail, six canonical panels, discipline ToolDefinitions, Application-owned operating mode, and initial mode-aware action filtering. The blueprint does not claim these surfaces satisfy all visual/interaction criteria. Source-only gaps remain in exhaustive action enumeration, preferences round-trip, direct mutation path audit, Study source-revision isolation, report coverage and actual GUI comparison.
+
+
+## 10. Menu taxonomy correction — 2026-12-28
+
+The source menu audit has now fixed the native menu structure. One shared QMenuBar contains File, Edit, Modes, View, Network, Studies and Help. Modes is owned by MainWindow and remains the only discipline/mode selector. MenuPlugin reuses the existing bar and removes only its own menus during teardown.
+
+There is no separate Workspaces menu and no full-catalogue Tools menu. The four discipline destinations live under Modes → Study Mode. Full tool discovery remains in each discipline Tool Shelf; Command Palette is the cross-workbench search surface. Topology/Map are under View → Network Views, and Reports is under Studies. This menu taxonomy supersedes any generic proposal to add a Workspaces or Tools menu.
