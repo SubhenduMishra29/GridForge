@@ -2926,3 +2926,12 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 
 ### PRO-04 topology freshness visibility — 2026-12-28
 - The zone inventory now displays CURRENT versus STALE relative to the active Application topology revision. Stale zones cannot be edited from the panel; the command path rechecks before submission. This does not establish connectivity or protection coverage.
+
+
+### PRO-04 catalog-backed multi-select membership authoring — 2026-12-28 (PARTIAL)
+
+- Replaced free-text relay, Protection-element, measurement-binding and trip-target ID fields with checkable catalogs sourced from the active Application read boundary.
+- Relay choices come from `read_protection()`, element choices from `read_protection_function_configurations()`, binding choices from `read_protection_measurement_bindings()`, and trip targets from breaker-typed `read_network()` elements.
+- Existing zone memberships absent from the current catalog remain visible as checked UNAVAILABLE entries; the UI does not silently discard persisted references during edit. Explicit unchecking is required to remove one.
+- Create/update commands receive only checked canonical IDs and remain routed through `Application.execute()`.
+- Remaining: protected-object type/identity catalog, relay-to-element dependent filtering, cross-catalog consistency diagnostics, electrical connectivity/coverage validation, commissioning integration and authorized acceptance. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
