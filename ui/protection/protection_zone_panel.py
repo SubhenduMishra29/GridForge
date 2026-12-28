@@ -154,13 +154,21 @@ class ProtectionZonePanel(QGroupBox):
     ) -> None:
         widget.clear()
         selected_ids = set(selected)
+        available_ids = set()
         for identity, label in catalog:
+            available_ids.add(identity)
             item = QListWidgetItem(f"{label}  [{identity}]")
             item.setData(Qt.ItemDataRole.UserRole, identity)
             item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(
                 Qt.CheckState.Checked if identity in selected_ids else Qt.CheckState.Unchecked
             )
+            widget.addItem(item)
+        for identity in sorted(selected_ids - available_ids):
+            item = QListWidgetItem(f"UNAVAILABLE — persisted identity  [{identity}]")
+            item.setData(Qt.ItemDataRole.UserRole, identity)
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked)
             widget.addItem(item)
 
     def _load_membership_catalogs(self) -> None:
@@ -227,6 +235,8 @@ class ProtectionZonePanel(QGroupBox):
         self._update.setEnabled(False)
         self._delete.setEnabled(False)
         if scope is None:
+            self._membership_catalogs = {"relay": (), "element": (), "binding": (), "breaker": ()}
+            self._render_membership_catalogs()
             self._status.setText("No active project; Protection zone authoring is unavailable.")
             return
         try:
@@ -241,8 +251,10 @@ class ProtectionZonePanel(QGroupBox):
         if self._active_scope() != scope:
             self._scope = None
             self._create.setEnabled(False)
-            self._status.setText("Project activation changed while zones were loading; refresh required.")
+            self._status.setText("Project activation changed while catalogs/zones were loading; refresh required.")
             return
+        self._render_membership_catalogs()
+        self._create.setEnabled(bool(self._membership_catalogs["relay"]) and bool(self._membership_catalogs["element"]))
         if any(getattr(zone, "project_id", None) != scope[0] for zone in zones):
             self._scope = None
             self._create.setEnabled(False)
