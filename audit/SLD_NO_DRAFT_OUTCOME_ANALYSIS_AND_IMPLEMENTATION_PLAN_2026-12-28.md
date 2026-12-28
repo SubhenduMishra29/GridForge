@@ -1813,3 +1813,87 @@ Each commit must be reviewed against the frozen Sections 23–24 contract. Do no
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical execution under the current restriction.
 
 **Phase A status:** patch plan prepared; implementation not started.
+
+
+## 27. Migration fixture specification — source-only definitions
+
+The fixture matrix below is the required pre-cutover specification for the coordinated SLD v4→v5 and project v13→v14 migration. These are fixture definitions and expected outcomes, not executed tests or claims that fixture files have been created. Each fixture must use detached package payloads and assert both the migrated result and preservation/failure behavior.
+
+### 27.1 Canonical fixture groups
+
+| Fixture ID | Legacy input shape | Required v5/v14 outcome |
+|---|---|---|
+| MIG-SLD-001 | v4 SLD with nodes bound to existing Core equipment and committed Core connections | Preserve node/connection document IDs, geometry, layer and properties; convert legacy equipment references to one typed Core binding; resolve every binding against the detached Core snapshot. |
+| MIG-SLD-002 | v4 SLD presentation-only nodes with no Core equipment | Preserve them as persistent unbound authoring/presentation nodes; do not synthesize Core equipment or terminal IDs. |
+| MIG-DRAFT-003 | DraftEquipment with complete trusted type, required engineering parameters, stable identity and unattached Core-compatible terminal contract | Create/reuse exactly one Core equipment object in the candidate transaction; create one SLD node bound to it; preserve terminal roles and deterministic designations; connectivity is not a precondition. |
+| MIG-DRAFT-004 | DraftEquipment missing required configuration or failing its trusted creation contract | Preserve as an unbound authoring node with an explicit incomplete/proposed state and source provenance, or quarantine if its identity/ownership is ambiguous; do not instantiate Core equipment. |
+| MIG-ID-005 | Duplicate legacy references that resolve to the same stable equipment/document identity | Reconcile to one authoritative binding only when identity and payload equivalence are proven; otherwise quarantine the conflicting records with both source identities and conflict diagnostics. |
+| MIG-ORPHAN-006 | DraftEquipment, endpoint or DraftNetwork with missing/ambiguous owning SLD document | Preserve the complete source record in migration_quarantine with source path, source ID, payload hash and diagnostic; do not guess a target document. |
+| MIG-CONN-007 | DraftConnection states: incomplete, invalid, ready-to-promote and already Core-bound | Persist incomplete/invalid/ready intent as typed SLDConnection state without Core connectivity; preserve an already committed Core connection only when its Core binding resolves and topology validates. |
+| MIG-TERM-008 | Bus, CT, PT and CVT with primary/secondary terminal roles and measurement descriptors | Preserve physical terminal identities/roles; generate stable designation from canonical equipment ID plus semantic role and phase/conductor/block where required; keep CT/PT/CVT measurement interfaces in their owning domain model, not as generic power terminals. |
+| MIG-ROUTE-009 | Manual/engineer-owned route, automatic route, layer assignment and branch-replacement provenance | Preserve the exact route under SLDConnection.route only; preserve ownership/mode, route points, endpoint anchors, layer and provenance; reject or quarantine conflicting second route owners. |
+| MIG-VALUE-010 | Core-bound equipment plus conflicting Draft engineering values and proposed-configuration overlay | Core values remain authoritative for committed engineering state; preserve differing staged values as a typed overlay carrying base Core revision and explicit status; never silently overwrite Core. |
+| MIG-MULTI-011 | Project with multiple active/background SLD documents and separate legacy DraftNetwork entries | Reconcile each record only to its exact document identity; preserve document ordering/activation metadata; quarantine unmatched records; prevent cross-document identity leakage. |
+| MIG-LIFECYCLE-012 | Clone/fork, three-way merge, history archive and recovery snapshot payloads | Clone/fork rebinds project identity while preserving document identities according to existing clone semantics; merge surfaces semantic element/parameter/endpoint/route/layer/Core-binding conflicts; history/recovery remains non-authoritative and cannot replay as project truth. |
+| MIG-STUDY-013 | Draft candidate topology used for Power Flow and Short-Circuit study | Preserve candidate study input only as detached, revision-fenced migration evidence where needed; do not promote candidate topology to Core; invalidate results when engineering/Core source revisions cannot be proven current. |
+| MIG-QUAR-014 | Empty/populated quarantine, repeated migration and already-v14 project | Empty quarantine remains valid; populated quarantine round-trips losslessly; repeated migration is byte/semantic stable; v14 input is a validated no-op and is not reinterpreted as v13. |
+| MIG-EXT-015 | Motor Dynamics extension-created motor and bus/connection data | Reconcile only through the same trusted equipment contract and canonical authoring transaction; preserve extension provenance; do not retain a parallel extension-owned DraftNetwork authority. |
+| MIG-ALIAS-016 | Supported legacy project aliases and all supported older project/SLD schema entry paths | Route each historical version through its registered migration chain into the canonical staged v13/v4 reconciliation path; reject unsupported future versions and malformed aliases explicitly. |
+
+### 27.2 Required assertion groups
+
+Every applicable fixture must assert:
+
+1. **Identity:** stable document, node, connection, equipment, terminal and endpoint identities; uniqueness within the correct ownership scope; deterministic mapping on repeated migration.
+2. **Ownership:** exactly one SLD document owns each authoring element; exactly one Core object is referenced by each Core binding; no UI projection or presentation anchor is mistaken for a physical terminal.
+3. **Topology boundary:** incomplete, invalid and merely ready connection intent never appears in Core connectivity; only an already committed, resolvable Core connection remains committed.
+4. **Route authority:** one persisted route owner only; route geometry, endpoint association, layer, routing mode and provenance survive migration.
+5. **Engineering semantics:** canonical parameter values and units remain unchanged; staged differences retain base Core revision and status; study freshness excludes presentation-only revisions.
+6. **Discipline boundaries:** physical terminals, control logical pins, measurement channels, instrumentation endpoints, protection inputs and IEC 61850 mappings remain distinct typed interfaces in their owning aggregates.
+7. **Quarantine:** every unresolved record retains original payload, source document/network identity, source schema, stable payload hash, reason code, diagnostics and remediation status; quarantine itself is versioned and round-trippable.
+8. **Atomicity:** migration operates on a detached candidate; any fatal structural or validation error leaves the original package bytes untouched and produces no partially activated candidate.
+9. **Idempotence:** applying the migration to an already migrated candidate produces no semantic changes, duplicate bindings, revision increments or duplicate quarantine entries.
+10. **Package boundary:** v14 writes only manifest.json and project.json with canonical SLD v5 data; no draft_networks or draft_network keys are emitted.
+11. **Revision semantics:** migration establishes valid monotonic document, engineering and presentation revision values; layout-only changes do not advance engineering revision.
+12. **Compatibility:** clone/fork, merge, recovery, history and extension payloads cannot reintroduce DraftNetwork as a second source of truth.
+
+### 27.3 Migration failure taxonomy
+
+Use stable diagnostic reason codes rather than free-form-only messages. Minimum codes:
+
+- `MIGRATION_SOURCE_DOCUMENT_MISSING`
+- `MIGRATION_SOURCE_ID_AMBIGUOUS`
+- `MIGRATION_DUPLICATE_ID_CONFLICT`
+- `MIGRATION_CORE_BINDING_UNRESOLVED`
+- `MIGRATION_EQUIPMENT_CONTRACT_INCOMPLETE`
+- `MIGRATION_ENDPOINT_UNRESOLVED`
+- `MIGRATION_CONNECTION_STATE_CONFLICT`
+- `MIGRATION_ROUTE_OWNER_CONFLICT`
+- `MIGRATION_ENGINEERING_VALUE_CONFLICT`
+- `MIGRATION_UNSUPPORTED_LEGACY_SHAPE`
+- `MIGRATION_SCHEMA_VERSION_UNSUPPORTED`
+- `MIGRATION_CANDIDATE_VALIDATION_FAILED`
+
+A record-level issue may be quarantined only when the remaining candidate can still be proven structurally valid and internally consistent. A project-level identity collision, corrupt package envelope, invalid schema transition or failed candidate validation is fatal and aborts the entire migration. Never downgrade a fatal error to quarantine merely to make the project open.
+
+### 27.4 Staged migration algorithm
+
+1. Read and validate the package envelope and source versions without mutating source bytes.
+2. Preserve legacy DraftNetwork collections and source SLD v4 payloads in a detached migration context.
+3. Run registered historical project and SLD migrations to the supported pre-cutover versions.
+4. Build an identity index for project, document, node, equipment, connection and terminal ownership.
+5. Migrate each SLD v4 document to the v5 canonical shape, preserving existing SLD content and initializing valid revision tokens.
+6. Reconcile legacy DraftNetwork elements and connections against exact document ownership and Core state; create candidate Core equipment only through the trusted typed creation contract and only inside the detached migration transaction.
+7. Convert unresolved but preservable authoring records into versioned quarantine entries; abort on fatal structural conflicts.
+8. Validate all Core bindings, endpoint unions, connection-state invariants, route ownership, revisions, domain references and project-wide uniqueness against the complete detached candidate.
+9. Remove legacy DraftNetwork keys only after all reconciliation and validation succeeds; set project schema 14 and SLD schema 5 together.
+10. Serialize the candidate to a temporary package representation, validate the serialized result, and activate/replace the package atomically.
+11. On any failure, discard the candidate and retain the original package unchanged with actionable diagnostics.
+
+### 27.5 Implementation gate
+
+- Fixture matrix and assertions: SPECIFIED in this section; fixture source files: NOT YET AUTHORED.
+- Migration implementation: NOT STARTED.
+- Production serializer/validator/version changes: NOT STARTED.
+- Test execution and all runtime/GUI/engineering acceptance: NOT AUTHORIZED and NOT RUN.
+- Next source-only step: author fixture payload builders and expected-output golden data in the existing persistence test conventions, without executing them; then review fixture coverage before changing production migration code.
