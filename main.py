@@ -2330,10 +2330,48 @@ def _build_application_impl(
             *workspace_tool_actions,
             *shared_contextual_actions,
         )
+    # Resolve action artwork through the same ToolIconAdapter used by the
+    # engineering Tool Shelf. Equipment actions therefore reuse their exact
+    # ToolDefinition.icon_id -> SymbolRegistry -> PaletteSymbolAdapter path.
+    _tool_definitions_by_scope = {
+        (editor_type, definition.tool_id): definition
+        for definition in contextual_tool_definitions_all
+        for editor_type in (definition.editor_types or ("sld",))
+    }
+
+    def _action_icon(definition):
+        editor_type = definition.metadata.get("editor_type")
+        tool_definition = None
+        if definition.tool_id:
+            tool_definition = _tool_definitions_by_scope.get(
+                (editor_type or "sld", definition.tool_id)
+            )
+        if tool_definition is not None:
+            return _tool_icon_adapter.icon_for(tool_definition)
+        if definition.icon_id:
+            return _tool_icon_adapter.icon_for_icon_id(definition.icon_id)
+        return None
+
+    # Expose the existing SLD equipment tools as icon-first quick actions.
+    # These are existing routed tool actions, not new tool definitions or
+    # direct ToolManager calls from MainWindow.
+    sld_equipment_action_ids = tuple(
+        action_id
+        for action_id, definition in action_router.definitions.items()
+        if definition.metadata.get("editor_type") == "sld"
+        and definition.tool_id is not None
+        and definition.tool_id not in {"select", "move", "wire"}
+    )
+    contextual_actions_by_workspace["sld"] = (
+        *contextual_actions_by_workspace["sld"],
+        *sld_equipment_action_ids,
+    )
+
     window.configure_contextual_toolbar(
         action_router,
         contextual_actions_by_workspace,
         active_workspace_id=workspace_controller.active_workspace_id,
+        icon_provider=_action_icon,
     )
 
     # Keep frequent navigation/display actions within reach on the right edge,
@@ -2356,6 +2394,7 @@ def _build_application_impl(
         action_router,
         utility_actions_by_workspace,
         active_workspace_id=workspace_controller.active_workspace_id,
+        icon_provider=_action_icon,
     )
 
     # Install editor-owned shortcuts only after the complete canonical action
