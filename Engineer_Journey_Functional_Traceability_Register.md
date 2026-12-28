@@ -3981,3 +3981,7 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### PRO-04 topology freshness guard — 2026-12-28
 - Zone membership edits are rejected when the persisted topology revision differs from the active Application topology revision. The UI does not silently advance the stored revision; stale zones remain withheld from editing pending topology/coverage reconciliation.
 - Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### PRO-04 topology freshness visibility — 2026-12-28
+- Added a topology status column to the Zones Inspector inventory. Stale zones are visibly distinguished and membership editing is disabled; the update path independently rejects a stale topology revision. This is not a substitute for connectivity/coverage validation.
