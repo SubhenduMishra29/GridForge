@@ -380,6 +380,14 @@ class MainWindow(QMainWindow):
         if action_router is None:
             return
         for action_id, action in self._project_command_actions.items():
+            visible = not (
+                self._workbench_mode == "study"
+                and action_id in {"undo_project", "redo_project"}
+            )
+            action.setVisible(visible)
+            if not visible:
+                action.setEnabled(False)
+                continue
             try:
                 action.setEnabled(bool(action_router.is_enabled(action_id)))
             except (KeyError, RuntimeError, TypeError, ValueError):
@@ -636,12 +644,48 @@ class MainWindow(QMainWindow):
         """Re-project enabled and checked states from the canonical action router."""
         self._refresh_contextual_toolbar()
 
+    def _contextual_workspace_key(self) -> str | None:
+        active = self._active_workspace_id
+        if active in self._contextual_action_ids:
+            return active
+        return next(
+            (
+                navigation_id
+                for navigation_id, target in self._navigation_workspace_ids.items()
+                if target == active and navigation_id in self._contextual_action_ids
+            ),
+            active,
+        )
+
     def _refresh_contextual_toolbar(self) -> None:
         router = self._contextual_action_router
-        active = self._active_workspace_id
-        visible_ids = set(self._contextual_action_ids.get(active or "", ()))
+        active_key = self._contextual_workspace_key()
+        visible_ids = set(self._contextual_action_ids.get(active_key or "", ()))
+        read_only_canvas_actions = {
+            "select", "sld_select", "control_select", "protection_select",
+            "pan", "zoom_in", "zoom_out", "fit_view",
+        }
         for action_id, action in self._contextual_actions.items():
             visible = action_id in visible_ids
+            if visible and self._workbench_mode == "study":
+                try:
+                    definition = router.definition(action_id)
+                    editor_type = definition.metadata.get("editor_type")
+                    is_selection_tool = (
+                        definition.tool_id == "select"
+                        and editor_type in {"sld", "control", "protection"}
+                    )
+                    is_study_workflow = (
+                        editor_type == "study"
+                        or action_id.startswith("study.")
+                    )
+                    visible = (
+                        action_id in read_only_canvas_actions
+                        or is_selection_tool
+                        or is_study_workflow
+                    )
+                except (KeyError, RuntimeError, TypeError, ValueError):
+                    visible = False
             action.setVisible(visible)
             if not visible:
                 continue
@@ -675,7 +719,7 @@ class MainWindow(QMainWindow):
         """Move keyboard focus to the active workspace's first available action."""
         toolbar = self._contextual_toolbar
         if toolbar is not None and toolbar.isVisible():
-            for action_id in self._contextual_action_ids.get(self._active_workspace_id or "", ()):
+            for action_id in self._contextual_action_ids.get(self._contextual_workspace_key() or "", ()):
                 action = self._contextual_actions.get(action_id)
                 if action is None or not action.isVisible() or not action.isEnabled():
                     continue
