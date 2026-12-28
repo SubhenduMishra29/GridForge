@@ -54,9 +54,9 @@ SLD_EDITOR_REGIONS = (
     # unobstructed, with Explorer, Inspector and Messages available on demand
     # through the editor's existing panel controls. Their preferred dimensions
     # remain available when an engineer explicitly opens them.
-    RegionDefinition("explorer", "explorer", visible=False, minimum_size=160, preferred_size=200),
+    RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=200),
     RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=120),
-    RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=False, minimum_size=180, preferred_size=220),
+    RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=True, minimum_size=180, preferred_size=220),
     RegionDefinition(OVERLAY_REGION, OVERLAY_REGION, visible=False, minimum_size=0, preferred_size=0),
     RegionDefinition("elements", "elements", visible=False, minimum_size=100, preferred_size=140),
     RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=100, preferred_size=160),
