@@ -3432,3 +3432,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Apply the mode projection to sld-editor from the existing composition-root transition, alongside Control, Protection and Study editors.
 - [ ] Confirm the Tool Shelf/Tool Settings disabled presentation, SLD selection and Inspector read-only behavior across all four discipline destinations in the GUI.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Application remains the authorization authority. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-28 — SH-11 SLD-08 reconnect preview orientation
+
+- [x] Correct direct-route fallback preview ordering for source-end replacement (new source → elbow → unchanged target).
+- [x] Correct direct-route fallback elbow orientation for target-end replacement (unchanged source → elbow → new target).
+- [x] Preserve authored interior route points and keep the correction transient; endpoint identities and topology remain Application/Core-owned.
+- [ ] Verify both ends for committed and draft wires, collinear/orthogonal geometry, invalid/ambiguous targets, cancel cleanup and unaffected endpoint/bend preservation in authorized GUI acceptance.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. SLD-08 remains PARTIAL; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
