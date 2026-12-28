@@ -104,6 +104,36 @@ class FBDWorkspaceView(QWidget):
         self._add_variable = QPushButton("Add Variable", self)
         self._remove_variable = QPushButton("Remove Selected Variable", self)
         self._status = QLabel("No active Control project.", self)
+        self._status.setAccessibleName("FBD authoring status")
+        self._status.setAccessibleDescription(
+            "Reports validation, command outcomes and the current FBD project state."
+        )
+        self._status.setWordWrap(True)
+        for widget, name, description in (
+            (self._page_selector, "FBD page", "Select the FBD page to inspect or edit."),
+            (self._page_name, "New FBD page name", "Enter a name for a new FBD page."),
+            (self._block_type, "Function block type", "Select the IEC function-block type to add."),
+            (self._instance_name, "Function block instance name", "Enter a unique instance name for the new block."),
+            (self._block_configuration, "Function block configuration", "Enter the JSON configuration for the new block."),
+            (self._node_selector, "Selected function block", "Select an existing block for inspection or editing."),
+            (self._node_instance_edit, "Selected block instance name", "Edit the selected block's instance name."),
+            (self._node_x_edit, "Selected block X position", "Set the selected block's horizontal canvas position."),
+            (self._node_y_edit, "Selected block Y position", "Set the selected block's vertical canvas position."),
+            (self._node_configuration_edit, "Selected block configuration", "Edit the selected block's JSON configuration."),
+            (self._source_node, "Connection source block", "Select the source function block."),
+            (self._source_port, "Connection source port", "Select the source output port."),
+            (self._target_node, "Connection target block", "Select the target function block."),
+            (self._target_port, "Connection target port", "Select the target input port."),
+            (self._connection_selector, "Existing FBD connection", "Select a persisted connection to disconnect."),
+            (self._variables, "FBD program variables", "Lists variables with type, scope, owner, initial value and flags."),
+            (self._variable_name, "Variable name", "Enter the IEC variable identifier."),
+            (self._variable_type, "Variable IEC data type", "Enter a supported IEC data type such as BOOL, REAL or DINT."),
+            (self._variable_initial, "Variable initial value", "Enter an optional value compatible with the selected IEC data type."),
+            (self._variable_scope, "Variable scope", "Choose global, program, page or local scope."),
+            (self._variable_owner, "Variable scope owner", "Choose the page or block that owns a page- or local-scoped variable."),
+        ):
+            widget.setAccessibleName(name)
+            widget.setAccessibleDescription(description)
 
         tokens = resolve_style_tokens()
         root = QVBoxLayout(self)
@@ -630,9 +660,11 @@ class FBDWorkspaceView(QWidget):
                 scope_owner_id=str(owner_id) if owner_id else None,
                 initial_value=self._parse_initial_value(data_type, self._variable_initial.text()),
             )
-            self._execute(UpsertFBDVariable(variable=variable.to_dict()))
-            self._variable_name.clear()
-            self._variable_initial.clear()
+            if self._execute(UpsertFBDVariable(variable=variable.to_dict())):
+                # Preserve the engineer's entry unless Application confirms
+                # that the variable command was committed successfully.
+                self._variable_name.clear()
+                self._variable_initial.clear()
         except Exception as exc:
             self._status.setText(f"Variable rejected: {exc}")
 
