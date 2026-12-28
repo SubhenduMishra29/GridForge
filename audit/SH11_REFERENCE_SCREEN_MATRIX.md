@@ -740,3 +740,9 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - [x] Preserve the canonical Core connection, source/target endpoint identities and topology; report CONNECTION_REALIZATION_FAILED after retirement.
 - [ ] Verify failed route calculation, failed graphics construction, snap/selection unregistration retry and subsequent successful synchronization in the authorized GUI/test tranche.
 - **Disposition:** source correction integrated on the #2022 working branch; runtime/GUI acceptance remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 SLD — VIS-WIRE-02 viewport-stable Simple Wire selection (2026-12-28)
+- The visible wire pen remains independent from the interaction envelope. MouseEventAdapter now uses a fixed 6-DIP wire selection tolerance, broadens candidate discovery with an inverse-transform-derived scene rectangle, and applies the final nearest-route distance in viewport coordinates.
+- Terminal acquisition and node stacking priority are unchanged. Distinct equally-near wire routes continue to fail closed rather than resolving by z-order or connection identity. The interaction result retains the original Core/draft connection and segment identities.
+- **Disposition:** source implementation only. Validate low/high zoom, rotated/non-uniform viewport transforms, dense crossings, overlapping wires and high-DPI displays against the 57-reference SH-11 pack in an authorized GUI session. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
