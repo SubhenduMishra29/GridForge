@@ -1831,8 +1831,11 @@ def _build_application_impl(
                     cancel()
         gridforge_application.set_workbench_mode(normalized)
         for editor in (
-            control_workspace, protection_workspace,
-            workspace_surface_host.widget("study-editor"), study_cases_panel,
+            workspace_surface_host.widget("sld-editor"),
+            control_workspace,
+            protection_workspace,
+            workspace_surface_host.widget("study-editor"),
+            study_cases_panel,
         ):
             apply_mode = getattr(editor, "set_workbench_mode", None)
             if callable(apply_mode):
@@ -3020,6 +3023,10 @@ def _build_application_impl(
     apply_initial_study_mode = getattr(study_editor, "set_workbench_mode", None)
     if callable(apply_initial_study_mode):
         apply_initial_study_mode(gridforge_application.workbench_mode.value)
+    sld_editor = workspace_surface_host.widget("sld-editor")
+    apply_initial_sld_mode = getattr(sld_editor, "set_workbench_mode", None)
+    if callable(apply_initial_sld_mode):
+        apply_initial_sld_mode(gridforge_application.workbench_mode.value)
     study_cases_panel.set_workbench_mode(gridforge_application.workbench_mode.value)
     study_result_export_service = StudyResultExportService()
     def export_selected_study_result(result: object, destination: str) -> object:
