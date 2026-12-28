@@ -4936,6 +4936,8 @@ class Application:
             return False
         if not self.is_dirty and not self._has_persistent_workspace_changes():
             return True
+        if normalized is ProjectTransitionDecision.DISCARD:
+            self._require_edit_mode("Discarding base project changes")
         if normalized is None:
             raise ProjectTransitionRequired(
                 "The active project is dirty; the transition requires SAVE, DISCARD, or CANCEL."
@@ -8225,8 +8227,10 @@ class Application:
         the asynchronous commit guard.
         """
         self._ensure_active()
+        self._require_edit_mode("Asynchronous DraftNetwork commit")
         with self._execution_lock:
             self._reject_during_async_commit()
+            self._require_edit_mode("Asynchronous DraftNetwork commit")
             lifecycle = self.project_lifecycle
             context = lifecycle.context
             document_id = getattr(self.presentation, "document_id", None)
@@ -8480,6 +8484,7 @@ class Application:
             # Recheck under the execution boundary to close the race with a
             # commit that became active after the preflight check.
             self._reject_during_async_commit()
+            self._require_edit_mode(f"Command {command.command_type}")
             result = self._command_manager.execute(command)
             if result.success:
                 if self._validation_service is not None:
@@ -8708,6 +8713,7 @@ class Application:
         self._reject_during_async_commit()
         with self._execution_lock:
             self._reject_during_async_commit()
+            self._require_edit_mode("Undo")
             try:
                 scope_key = self._history_scope_key(scope_kind)
             except RuntimeError:
@@ -8759,6 +8765,7 @@ class Application:
         self._reject_during_async_commit()
         with self._execution_lock:
             self._reject_during_async_commit()
+            self._require_edit_mode("Redo")
             try:
                 scope_key = self._history_scope_key(scope_kind)
             except RuntimeError:
