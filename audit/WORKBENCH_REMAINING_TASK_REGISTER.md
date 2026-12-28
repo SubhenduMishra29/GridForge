@@ -3432,3 +3432,19 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Apply the mode projection to sld-editor from the existing composition-root transition, alongside Control, Protection and Study editors.
 - [ ] Confirm the Tool Shelf/Tool Settings disabled presentation, SLD selection and Inspector read-only behavior across all four discipline destinations in the GUI.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Application remains the authorization authority. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SLD no-Draft authoring lifecycle — Phase 0 dependency closure (2026-12-28)
+- [x] Inventory ordinary equipment placement, Inspector, terminal contracts, Control/Instrumentation distinctions, Core terminal materialization, study snapshots, command history, recovery, close/dirty lifecycle, clipboard, branch replacement, merge, clone/fork and Motor Dynamics DraftNetwork consumers.
+- [x] Confirm exact target-branch schema baseline: project v13, presentation v1, SLD v4; project migrations through 12→13 and SLD migrations through 3→4; strict canonical SLD field allow-lists.
+- [x] Record additional Commit Network blockers in electrical insertion, mixed Core/Draft selection transforms, Study revision fencing, canvas/plugin composition, public exports and runtime engineering smoke script.
+- [x] Record dependency-ordered implementation plan and canonical model recommendation in `audit/SLD_NO_DRAFT_OUTCOME_ANALYSIS_AND_IMPLEMENTATION_PLAN_2026-12-28.md`.
+- [ ] Obtain approval for six schema defaults and the single-collection SLDModel node/connection design; schema remains unfrozen.
+- [ ] Freeze typed SLDNode/SLDConnection authoring/binding fields, document/engineering/presentation revision semantics and migration quarantine envelope.
+- [ ] Design and add lossless/idempotent SLD v4→v5 and project v13→v14 migration fixtures before production cutover.
+- [ ] Implement per-element Application authoring transactions, Core binding, incomplete connection intents and unified undo/redo.
+- [ ] Migrate electrical insertion, mixed selection, studies, canvas/plugin composition, Motor Dynamics, public exports and runtime engineering smoke.
+- [ ] Migrate persistence, dirty-state/close/save-any-state, recovery, clone/fork and semantic project merge; remove DraftNetwork only after all consumers are replaced.
+- [ ] Update current operator/architecture documentation; preserve historical audit records as historical evidence.
+- [ ] Execute authorized regression, GUI, keyboard/accessibility and engineering acceptance only after source implementation is complete.
+- **Disposition:** Phase 0 source inventory recorded; no production implementation started; schema approval/freeze and all runtime acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks performed.
