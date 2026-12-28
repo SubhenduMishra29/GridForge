@@ -731,3 +731,10 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Removed SLD, Control, Protection and Studies from the persistent top navigation toolbar to avoid duplicate selectors. Project, Libraries and Reports remain separate focused destinations.
 - Study Mode check state follows the active canonical workspace. No new workspace/action authority was added.
 - Source-level implementation only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual menu spacing and interaction acceptance remain pending.
+
+
+### SH-11 SLD — VIS-DRAW-05 Bus attachment transform parity (2026-12-28)
+- Found that draft Bus presentation stores orientation in the creation state, DraftSLDProjection promotes it to DraftSLDCanvasNode.rotation, and SymbolPreviewItem applies that value as the parent graphics transform. The Bus attachment definition also consumed the same orientation, rotating local attachment anchors a second time before mapToScene applied the parent transform.
+- Added a single _bus_attachment_definition() path that retains local Bus span/cardinality but neutralizes definition orientation. Both endpoint marker creation and snap_points() now use it; the parent transform applies orientation once to visible symbol and attachments.
+- Committed BusItem / PresentationBootstrap paths are unchanged because their Bus definition is sourced separately from SLDNode.properties and then combined with persisted SymbolBase transform.
+- **Disposition:** source implementation only. Compare preview, placed authoring Bus and committed Bus at cardinal orientations and across attachment indices; confirm wire endpoint alignment against the 57-reference SH-11 pack. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
