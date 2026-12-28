@@ -4158,3 +4158,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Protection physical-wiring navigation reports recoverable local feedback on missing context or navigator failure; technical detail remains available in the status tooltip.
 - Protection wiring/dependency status labels expose accessible names.
 - Status: SOURCE CORRECTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
+
+
+### SLD connection projection failure — stale geometry retirement (2026-12-28)
+- When a committed route cannot be re-realized against the latest projection, the renderer retires the previous visible route and records the current realization diagnostic rather than presenting stale geometry as valid.
+- Canonical connection identity, endpoint descriptors and Core topology are not changed by the presentation cleanup.
+- Status: SOURCE CORRECTED — UNACCEPTED. Failure injection, cleanup retry and recovery acceptance remain open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
