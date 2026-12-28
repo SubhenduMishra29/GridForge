@@ -138,3 +138,42 @@ When a dirty SLD document is closed, the prompt offers Save / Don't Save / Cance
 GridForge currently mixes modal QMessageBox feedback, workspace-local QLabel status, button text/tooltips, Messages/diagnostic rows and QStatusBar transient messages. The audit must establish a single severity and persistence contract while allowing discipline-owned details. Important operation failures should be retained in Messages with project/activation provenance rather than existing only in a transient or local label.
 
 **Pass-3 status:** inventory expanded; no production source changed; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+
+## Pass 4 — Merge sandbox, DWG submission and command-dispatch feedback (2026-12-28)
+
+### Project revision comparison and merge sandbox
+
+**Sources:** `ui/dialogs/project_merge_head_selection.py`, `ui/dialogs/project_merge_sandbox.py`, `ui/dialogs/project_merge_sld_comparison.py`, and the `main.py` merge callback.
+
+- The workflow is correctly detached: the comparison widget renders isolated read-only SLD snapshots; conflict decisions are explicit per path; generic blending is disabled with an engineering-safety explanation; the resolved candidate is validated before Application activation. Preserve these boundaries.
+- The head-selection dialog prevents comparing a revision with itself and disables Compare when fewer than two revisions exist. It reports ancestor/change/conflict counts before opening the sandbox.
+- The sandbox does not expose an accessible name/description or explicit focus order for the baseline/incoming decision controls, conflict list, detail view, status and Apply/Close actions in the inspected source. The head selectors and Compare/Close controls have the same gap. Add semantic names/descriptions and a deterministic keyboard sequence.
+- The conflict list encodes conflict state and source choice primarily through coloured glyph/text. Ensure chosen source is exposed in accessible item text and not colour-only; current ✓ and explicit choice suffix are positive.
+- `_apply_merge()` catches all exceptions and prints exception class/message into the status label. Preserve the fact that activation failed and the candidate remains unapplied, but replace uncontrolled raw exception disclosure with a concise user-facing failure and a controlled technical diagnostic.
+- The head-selection dialog's comparison errors similarly expose raw exception text inline. Provide a clear next action (correct selection/reload history/inspect diagnostics) and keep the original selections intact.
+- Comparison widget disposal occurs after the nested sandbox returns. Verify cleanup if sandbox construction or execution itself raises; use a guaranteed cleanup boundary if source review confirms a leak path.
+- The actual merge callback in `main.py` validates the resolved candidate and calls `activate_project_merge()`; it currently returns normally on success and raises on failure. Thus the sandbox's success message is consistent with this specific callback, but the callback contract is implicit and should remain explicit if other callers are introduced.
+
+### DWG export submission and Drawing Manager
+
+**Sources:** `ui/plugins/dwg_export_dialog.py`, `plugins/dwg_export/workflow.py`, `ui/editors/library/drawing_manager_dialog.py`.
+
+- The DWG export form calls `_on_export(request)` and accepts the dialog whenever the callback returns without raising. It does not inspect a returned result. The Drawing Manager then interprets Accepted as “DWG export workflow completed” and refreshes the register. The current callback contract is effectively exception-on-failure; make that contract explicit and enforce it, or require a typed success result before accepting. A future handler that returns a failure object without raising could be falsely reported as successful.
+- The workflow itself is substantially stronger than the dialog feedback: it stages all requested drawings, refuses output collisions, verifies non-empty regular artifacts and digest/size, journals publication, and compensates incomplete publication. Preserve this transactional/recovery behavior.
+- Failure feedback in the form is a modal warning containing raw exception text. Provide an operation-specific summary and a controlled technical-details path; do not lose the recovery journal identity or exact artifact paths needed for reconciliation.
+- The Drawing Manager's register-removal confirmation is well scoped: it states that the artifact file is not deleted, defaults to No, and blocks generic removal of Approved/As Built records. Keep this exact register-versus-file distinction.
+- Drawing Manager's action status and error paths are useful inline feedback, but raw exception strings are exposed in the status label. Normalize the user-facing message and retain actionable technical context separately.
+
+### Command Palette and Getting Started dispatch
+
+**Source:** `ui/dialogs/command_palette.py`.
+
+- Search, Up/Down, Enter, Escape, disabled-action explanation and accessible search/result metadata form a good baseline.
+- `_dispatch_item()` invokes the equipment-selection callback or canonical router dispatch directly, then accepts the dialog. There is no local failure presentation if either callback raises; an exception can escape the dialog event handler and leave the user without a recoverable explanation. Catch/report dispatch failures, preserve the query and selection, and keep the palette open for retry.
+- `GettingStartedDialog._dispatch_and_close()` likewise closes only after dispatch returns, but does not explain a dispatch failure. Add inline/action-specific failure feedback and preserve the guide if the route cannot be completed.
+- Confirm focus restoration to the invoking widget after palette dismissal and screen-reader announcement of refreshed/no-result/disabled states; source metadata alone does not establish runtime acceptance.
+
+### Pass-4 status
+
+Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
