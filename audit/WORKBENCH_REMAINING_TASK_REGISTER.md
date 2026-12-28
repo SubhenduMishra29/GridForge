@@ -3483,3 +3483,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Record A1/A2/A3 source boundaries and A4/A5 migration-fixture gate in plan Section 28.
 - [ ] Implement Qt-free typed authoring/binding/endpoint/intent contracts without changing v4 parsing or package schema constants.
 - [ ] Add contract fixture source files when the deferred test-authoring gate is lifted; do not execute tests.
+
+
+### Phase A1 typed SLD contracts — 2026-12-28
+
+- [x] Add Qt-free typed Core equipment binding and Core connection binding contracts.
+- [x] Add persistent equipment authoring and semantic terminal-interface descriptors.
+- [x] Add strict discriminated authoring/Core/bus/Control/Measurement/Instrumentation/Protection/IEC 61850 endpoint references.
+- [x] Add persistent connection intent lifecycle, provenance and validation contract.
+- [x] Preserve legacy v4 endpoint serialization and avoid schema/version/migration changes.
+- [x] Fetch back changed source and record implementation boundary in plan Section 29.
+- [ ] Author source-only contract fixture payloads and expected outcomes when test-file editing is authorized; do not execute tests.
+- [ ] Review contract API exports and integrate fields into SLDNode/SLDConnection in A2.
+- [ ] Keep migration and package version cutover blocked until full migration fixtures/coverage are prepared.
