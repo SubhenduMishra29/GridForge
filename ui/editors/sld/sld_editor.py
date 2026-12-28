@@ -510,6 +510,10 @@ class SLDEditor(QWidget):
             if not isinstance(supplied_sizes, (tuple, list)):
                 raise TypeError(f"Splitter {splitter_id!r} sizes must be a sequence.")
             sizes = list(supplied_sizes)
+            if splitter_id == "body" and splitter.count() == 3 and len(sizes) == 4:
+                # Migrate the former four-column SLD layout (Tool Shelf, Explorer,
+                # Canvas, Inspector) into the stacked left workstation column.
+                sizes = [sizes[0] + sizes[1], sizes[2], sizes[3]]
             if len(sizes) != splitter.count():
                 raise ValueError(f"Splitter {splitter_id!r} child count is incompatible.")
             if any(type(value) is not int or value < 0 or value > 20000 for value in sizes):
@@ -680,10 +684,13 @@ class SLDEditor(QWidget):
         ):
             self._last_visible_region_sizes["left"] = int(body_sizes[0])
         left_sizes = self._region_splitters["left"].sizes()
-        for region_id, index in (("explorer", 0), ("tool_shelf", 1)):
-            frame = self._region_widgets[region_id]
-            if not frame.isHidden() and index < len(left_sizes) and left_sizes[index] > 0:
-                self._last_visible_region_sizes[region_id] = int(left_sizes[index])
+        if (
+            not self._region_widgets["explorer"].isHidden()
+            and not self._region_widgets["tool_shelf"].isHidden()
+        ):
+            for region_id, index in (("explorer", 0), ("tool_shelf", 1)):
+                if index < len(left_sizes) and left_sizes[index] > 0:
+                    self._last_visible_region_sizes[region_id] = int(left_sizes[index])
 
         if (
             (not self._region_widgets["sidebar"].isHidden() or not self._region_widgets["overlay"].isHidden())
@@ -823,15 +830,11 @@ class SLDEditor(QWidget):
                 "tool_shelf", preferred, preferred_regions, max(1, available - explorer_default)
             )
             if explorer_visible and shelf_visible:
-                explorer_size = (
-                    explorer_default if "explorer" in preferred_regions
-                    else current[0] if len(current) > 0 and current[0] > 0
-                    else explorer_default
+                explorer_size = self._restore_region_size(
+                    "explorer", preferred, preferred_regions, max(1, round(available * 0.58))
                 )
-                shelf_size = (
-                    shelf_default if "tool_shelf" in preferred_regions
-                    else current[1] if len(current) > 1 and current[1] > 0
-                    else shelf_default
+                shelf_size = self._restore_region_size(
+                    "tool_shelf", preferred, preferred_regions, max(1, available - explorer_size)
                 )
             elif explorer_visible:
                 explorer_size, shelf_size = available, 0
