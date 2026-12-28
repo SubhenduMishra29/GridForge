@@ -1307,3 +1307,92 @@ This refinement resolves the route-owner question in favor of the existing SLDMo
 | Migration quarantine | Preserve unresolved legacy payloads in a versioned package quarantine until explicit resolution/export; no automatic expiry or deletion. | Ensures no user-authored content is lost and enables idempotent retry. |
 
 **Status:** repository-wide inventory substantially expanded and schema candidate refined. These defaults are recommended design decisions, not yet user-approved or frozen. Production implementation remains blocked pending final confirmation of the policy and closure of any additional consumers discovered during the final test/fixture search.
+
+
+## 20. Implementation sequence after schema approval — dependency-ordered plan
+
+This sequence eliminates DraftNetwork without losing existing authoring, persistence, history, study, plugin or project-merge behavior. It is a proposed execution order, not authorization to edit production code.
+
+### Phase A — Canonical SLD document model and contracts
+
+Primary files: ui/sld/sld_model.py; ui/sld/sld_document.py; core/application/sld_presentation_types.py; core/persistence/migration.py; core/persistence/project_package.py.
+
+1. Add explicit node authoring identity, canonical equipment type, typed nullable Core binding and versioned authoring configuration to SLDNode.
+2. Add typed connection-intent kind, endpoint union, nullable Core connection binding and validation provenance to SLDConnection; preserve existing route as the only geometry owner.
+3. Add typed equipment-interface/terminal role declarations and deterministic role-to-Core-terminal binding records. Keep physical terminal, Control pin, MeasurementChannel, Instrumentation endpoint and Protection/IEC 61850 endpoint types distinct.
+4. Add document, engineering and presentation revision state with monotonic mutation rules.
+5. Extend strict canonical serialization and validation. Unknown fields remain rejected unless carried by a declared versioned extension/quarantine envelope.
+6. Bump SLD schema only after v4-to-v5 conversion rules and fixtures are authored.
+
+Exit gate: every persisted SLD node/connection has exactly one stable identity and one route owner; authoring-only and Core-bound nodes round-trip without mutating Core; validator rejects ambiguous endpoint unions, dangling bindings, duplicate identities and malformed revisions.
+
+### Phase B — Application command and transaction boundary
+
+Primary files: core/application/commands/draft_commands.py (temporary compatibility adapter); core/application/draft/handlers.py (temporary migration adapter); core/application/command_manager.py; core/application/application.py; core/application/creation.py; core/application/services/sld_service.py.
+
+1. Introduce document-scoped create/update/delete authoring-element commands and typed connection-intent commands.
+2. Require document ID, expected document revision, project ID and activation generation; reject stale commands before mutation.
+3. Reuse trusted CreationContractRegistry and typed Core equipment commands. Core equipment creation must not require an electrical connection; constructors already create unattached terminals.
+4. Make Core creation plus SLD node binding one transaction, including inverse journal and rollback. Keep node ID stable when undo removes Core equipment and redo recreates/rebinds it.
+5. Make incomplete/invalid connection intents persistent without invoking Core topology commands. Promote only after canonical connectivity validation accepts typed endpoints.
+6. Compose paste, deletion dependency closure, reconnect, branch replacement and multi-select transform under one outer transaction and one history record.
+7. Replace network.commit_draft special history metadata with general authoring-element/Core-binding identity metadata.
+8. Preserve command scope fencing, transaction composition and bounded history behavior.
+
+Exit gate: successful placement saves immediately and creates Core equipment when its trusted equipment contract is complete; unattached Core terminals are available for later discipline discovery; incomplete connections never appear as Core connectivity; undo/redo preserves IDs and does not duplicate Core objects.
+
+### Phase C — Unified projections and interaction consumers
+
+Primary files: ui/canvas/draft_sld_projection.py (retire after migration); ui/events/sld_update_coordinator.py; ui/sld/sld_controller.py; ui/sld/sld_route_edit_controller.py; ui/tools/select_tool.py; ui/tools/model_placement_tool.py; ui/core/tool_manager.py; ui/projection/selection_projection_coordinator.py; ui/panels/default_panels.py; ui/panels/engineering_parameter_editor.py; ui/canvas/graphics_view.py; main.py.
+
+1. Remove composite Core + DraftNetwork canvas reads; build one detached SLD projection snapshot from SLDDocument plus Core and discipline read models.
+2. Make placement preview transient only; accepted placement commits a persistent SLD node and, where its creation contract is complete, Core equipment.
+3. Rebind snapping, selection, Inspector, diagnostics, move/transform, route edit, reconnect, deletion and clipboard to stable document identities.
+4. Keep cross-workspace equipment identity common while exposing only discipline-appropriate typed interfaces.
+5. Replace Commit Network, menu/toolbar entries, async commit worker and commit diagnostics with per-element Application transactions and connection-validation feedback.
+6. Preserve active/background document projection caches and exact project/document activation fences.
+
+Exit gate: no UI code needs a DraftNetwork snapshot or DraftChanged event; no second canvas/rendering authority exists; SLD placement, edit, save, close/reopen and selection work before a complete network exists.
+
+### Phase D — Persistence, lifecycle, dirty state and compatibility
+
+Primary files: core/persistence/project_persistence.py; core/persistence/migration.py; core/application/project_lifecycle.py; core/application/bootstrap.py; core/application/recovery.py; ui/workspace/document_manager.py; ui/workspace/project_workspace_adapter.py.
+
+1. Add document authoring records to the canonical presentation collection and Application recovery snapshot.
+2. Remove draft_networks and draft_network from new package writes only after every legacy record has a verified destination.
+3. Add deterministic, idempotent v4 SLD + project schema migration. Preserve unknown/unresolved legacy payloads in quarantine with source identity, hash, diagnostics and remediation state.
+4. Retain legacy read/migration support for a declared compatibility window; stop writing new DraftNetwork payloads after cutover.
+5. Mark the exact document dirty for every authoring transaction, undo and redo. Project dirty state must remain correct too.
+6. Remove draft_document_has_pending Save prohibition and use ordinary Save/Discard/Cancel based on document revision and package persistence.
+7. Save detached snapshots with revision tokens; clear dirty only when the live document still matches the exact saved revision.
+8. Preserve rollback-safe document close, project activation, clone/fork, project merge, history archive and recovery behavior.
+9. Make merge compare stable authoring identities and resolve semantic conflicts, not merely arbitrary JSON paths.
+10. Preserve candidate Power Flow/Short-Circuit studies by creating detached candidate network snapshots from unified SLD authoring plus Core binding state.
+
+Exit gate: incomplete/invalid SLD state saves, closes, reopens intact; multi-document lifecycle does not lose or cross-assign state; clone/fork and merge preserve identities and geometry; migration is lossless/idempotent and fails closed on ambiguous ownership; recovery includes authoring state but does not auto-replay it.
+
+### Phase E — Extension compatibility and removal of DraftNetwork authority
+
+Primary files: core/application/services/motor_dynamics_service.py; plugins/motor_dynamics; core/application/draft; core/application/commands/draft_commands.py; core/application/bootstrap.py; public exports and plugin SDK documentation.
+
+1. Port MotorDraftService to the new Application equipment-authoring and connection-intent APIs.
+2. Provide a temporary compatibility adapter for existing extension command IDs if external consumers require it. It must delegate to the canonical aggregate and must not instantiate or mutate DraftNetwork.
+3. Deprecate and then remove DraftNetwork classes, collection, validation, handlers, snapshots, events and study builder only after no production consumer remains.
+4. Remove Commit Network UI/action IDs and async commit APIs.
+5. Remove legacy Draft schema writing; keep the versioned migration reader through the compatibility window.
+
+Exit gate: no production imports/runtime paths depend on DraftNetwork; no project package writes draft_network or draft_networks; Motor Dynamics uses the same canonical authoring transaction; legacy fixtures migrate without loss.
+
+### Phase F — Regression and acceptance (deferred until authorized)
+
+Update tests/fixtures during each implementation phase, but execution remains deferred under the current source-only restriction. Acceptance coverage must include equipment placement and terminal role families; Power/Control/Instrumentation interface discovery and automatic designations; incomplete/invalid/valid connection intents and Core promotion; route persistence/reconnect/branch replacement/atomic deletion; Inspector and stale revision handling; undo/redo across bind/edit/delete/save/reopen/project activation; multi-document dirty state and Save/Discard/Cancel; clone/fork/merge/recovery/schema migration; candidate PF/SC snapshots; Motor Dynamics compatibility; keyboard/accessibility and complete SLD engineer journeys.
+
+No phase is accepted by source edits alone. Record source implementation, regression execution, GUI acceptance and engineering validation as separate statuses.
+
+## 21. Phase 0 completion assessment
+
+The repository-wide inventory is substantially complete across native UI, Application commands/handlers, project persistence/lifecycle, history/recovery, studies, clipboard, branch replacement, project merge, clone/fork and optional Motor Dynamics. The production DraftChanged subscriber search found the SLD update coordinator, Draft projection cache and selection projection coordinator; no dirty-state subscriber was found in those paths.
+
+Remaining Phase 0 items: final test/fixture/public-export scan for additional DraftNetwork references; confirm third-party plugin contracts outside this repository; user approval of the six recommended defaults in Section 19.1; freeze the v5 canonical node/connection field contract and project migration envelope.
+
+Current status: architecture and dependency plan prepared; schema not frozen; production implementation not started.
