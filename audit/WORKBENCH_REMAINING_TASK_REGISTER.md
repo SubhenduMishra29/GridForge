@@ -2929,3 +2929,13 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 - [ ] Provide/align canonical icon artwork for toolbar actions where the current presentation catalog supports it.
 - [ ] Verify rendered order, overflow, icon/text density and canvas proportions through authorized GUI comparison.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
+
+
+### SH-11 real engineering icon artwork — 2026-12-28
+- [x] Reuse the existing ToolIconAdapter and canonical SymbolRegistry/PaletteSymbolAdapter for toolbar artwork.
+- [x] Add existing SLD tool actions to the icon-first contextual toolbar; do not create duplicate tools or handlers.
+- [x] Resolve explicit action icon IDs only; unknown IDs do not borrow unrelated equipment artwork.
+- [x] Keep toolbar actions routed through UIActionRouter and retain accessible labels/tooltips.
+- [ ] Verify actual icon coverage, clarity, sizing, ordering and density in the running GUI.
+- [ ] Reconcile missing icons only against canonical SymbolDefinitions / ToolDefinition metadata, not ad hoc glyph artwork.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. SH-11 remains PARTIAL.
