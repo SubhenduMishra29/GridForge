@@ -3991,3 +3991,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - `UIActionRouter` routes canonical actions and reads enabled/checked providers; it is not a state owner.
 - `EngineeringContextStore` is the existing single presentation-side engineering context store and is the strongest candidate for a cross-discipline editing-state field, but no such field exists today.
 - **Status:** design candidate identified; full mutating-entry-point audit and user decision on the complementary non-edit state/startup default remain OPEN. Do not implement a parallel mode manager or repurpose ToolMode.
+
+### Menu and contextual-action access traceability — 2026-12-28
+- One native Modes menu is explicitly constructed in the audited MainWindow composition; no second native Workspaces menu was established. Project/Libraries/Reports are focused-surface navigation aliases.
+- The proposed broader menu hierarchy is a design target and remains to be derived from the canonical action catalog.
+- Generic canvas navigation context menu is removed in SH-11 candidate PR #2090; SLD selection-aware context menu remains.
+- Full SLD tool catalogue is still projected both in contextual toolbar and Tool Shelf; curated toolbar reduction remains OPEN.
+- **Status:** source inventory partial; menu hierarchy, toolbar/utility/shortcut/command-palette access matrix remains OPEN.
