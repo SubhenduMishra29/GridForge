@@ -3059,3 +3059,14 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Retain the corrected reference-pack accounting (57 archive entries, 54 unique image payloads) and avoid replacing the newer canonical SH-11 matrix with the older contributor copy.
 - [ ] Implement and accept the outstanding Edit Mode state contract and remaining SH-11 rendering/interaction work.
 - **Disposition:** Requirements artifact integrated; no production source behavior claimed by this PR. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks.
+
+### PR #2089 — PRO-04 Protection Zone authoring source tranche (2026-12-28)
+- [x] Add Application-backed Zone inventory and authoring tab to the existing Protection Inspector.
+- [x] Capture project identity and activation generation; withhold stale/cross-project snapshots and mutation submissions.
+- [x] Use canonical Create/Update/DeleteProtectionZoneCommand paths; keep newly created/updated zones disabled and uncommissioned.
+- [x] Block edits to commissioned/enabled zones and block edits against stale topology revisions; allow deletion only for uncommissioned/disabled zones.
+- [x] Release panel-held Application reference and clear snapshot state through ProtectionWorkspace disposal.
+- [ ] Implement diagram-based zone membership, topology freshness reconciliation, zone coverage/overlap validation, trip-path and coordination integration, and commissioning workflow.
+- [ ] GUI acceptance and authorized source regression validation.
+
+**Status:** SOURCE TRANCHE INTEGRATED / PRO-04 REMAINS PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
