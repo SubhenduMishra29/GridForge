@@ -3096,3 +3096,13 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Keep PRO-04 and CAD-03H acceptance tasks open for their remaining engineering/GUI/ODA/interoperability work.
 
 **Disposition:** All nine incoming contributor PRs have been assigned an explicit integrate/supersede/defer path; the #2022 continuation remains the sole active integration PR. Closing a contributor PR does not close its still-open engineering issue or claim release acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, persistence, numerical or security checks were run.
+
+### Final PR closeout and #2022 integration gate (2026-12-28)
+- [x] Close all nine contributor PRs with explicit integration/supersession/defer comments; preserve their source branches.
+- [x] Keep the #2022 continuation as the sole open PR and integration branch.
+- [x] Record the five-commit main-behind state and compare the five newer main commits against canonical branch source; retain newer branch protections and restore the missing DWG host-activation documentation.
+- [ ] Do not mark #2022 Ready or merge until the user authorizes the verification/CI trigger and the five-commit base reconciliation is accepted.
+- [ ] Integrate the deferred #2087 regression source in a later authorized test phase.
+- [ ] Keep #836, #1649 and #1496 open; their outstanding security, dynamics and release-readiness criteria are not met.
+
+**Status:** CONTRIBUTOR PR QUEUE CLOSED; CANONICAL #2022 CONTINUATION STILL DRAFT / NOT MERGED TO MAIN. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA, numerical or security checks were run.
