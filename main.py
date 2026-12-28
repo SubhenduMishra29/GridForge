@@ -2006,10 +2006,6 @@ def _build_application_impl(
         "edit.mirror_horizontal": lambda: _transform_selected_symbols(mirror="horizontal"),
         "edit.mirror_vertical": lambda: _transform_selected_symbols(mirror="vertical"),
         "network.commit_draft": _commit_network,
-        "view.sld_workspace": lambda: _activate_workspace(SLD_WORKSPACE_ID, "sld"),
-        "view.control_workspace": lambda: _activate_workspace(CONTROL_WORKSPACE_ID, "control"),
-        "view.protection_workspace": lambda: _activate_workspace(PROTECTION_WORKSPACE_ID, "protection"),
-        "view.study_workspace": lambda: _activate_workspace(STUDY_WORKSPACE_ID, "study"),
         "view.libraries_workspace": lambda: _activate_workspace(LIBRARY_WORKSPACE_ID, "libraries"),
         "view.topology": lambda: _activate_surface("topology"),
         "view.map": lambda: _activate_surface("map"),
@@ -2024,8 +2020,6 @@ def _build_application_impl(
         "view.equipment_browser": _show_equipment_browser,
         "view.layers": _show_layer_manager,
         "study.cases": _show_study_cases,
-        "protection.panel": lambda: _activate_workspace(PROTECTION_WORKSPACE_ID, "protection"),
-        "control.panel": lambda: _activate_workspace(CONTROL_WORKSPACE_ID, "control"),
         "help.command_palette": _open_command_palette,
         "help.getting_started": lambda: GettingStartedDialog(action_router, parent=window).exec(),
         "help.recovery_artifacts": _open_recovery_artifacts,
@@ -2240,11 +2234,8 @@ def _build_application_impl(
         if action_id == "view.libraries_workspace":
             return True
         if action_id in {"project.save", "project.save_as", "project.close", "project.merge_preview",
-                         "study.cases", "view.sld_workspace", "view.control_workspace",
-                         "view.protection_workspace", "view.study_workspace",
-                         "view.topology", "view.map", "view.reports",
+                         "study.cases", "view.topology", "view.map", "view.reports",
                          "view.equipment_browser", "view.layers",
-                         "control.panel", "protection.panel",
                          "view.maximize_editor"}:
             if action_id == "project.merge_preview":
                 return project_active and len(gridforge_application.project_merge_revision_records) > 1
