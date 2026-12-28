@@ -179,31 +179,11 @@ class SLDEditor(QWidget):
         canvas_actions_label.setAccessibleName("Canvas display controls")
         header_actions_row.insertWidget(0, canvas_actions_label)
 
+        # Explorer, Inspector, Messages and Tool Shelf visibility are
+        # controlled only by MainWindow's canonical right utility rail.
+        # Keeping a second set of editor-header toggles made the same panes
+        # appear to have competing controls and visibility affordances.
         self._panel_buttons: dict[str, QToolButton] = {}
-        for region_id, label in (
-            ("tool_shelf", "Tool Shelf"),
-            ("explorer", "Explorer"),
-            ("sidebar", "Inspector"),
-            ("diagnostics", "Messages"),
-        ):
-            button = QToolButton(header)
-            button.setText(label)
-            button.setAccessibleName(f"Toggle {label} panel")
-            button.setAccessibleDescription(f"Show or hide the SLD {label.lower()} region.")
-            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-            button.setCheckable(True)
-            button.setAutoRaise(True)
-            button.setToolTip(f"Show/hide {label.lower()}.")
-            button.clicked.connect(
-                lambda checked, rid=region_id: self.set_region_visible(rid, checked, user=True)
-            )
-            self._panel_buttons[region_id] = button
-            header_actions_row.addWidget(button)
-
-        panel_actions_label = QLabel("Panels", header)
-        panel_actions_label.setObjectName("SLDHeaderGroupLabel")
-        panel_actions_label.setAccessibleName("Workspace panel visibility controls")
-        header_actions_row.addWidget(panel_actions_label)
         self._restore_button = QToolButton(header)
         self._restore_button.setText("Restore")
         self._restore_button.setAccessibleName("Restore SLD workspace panels")
@@ -230,10 +210,6 @@ class SLDEditor(QWidget):
             self._canvas_controls["grid_visible"],
             self._canvas_controls["grid_snap"],
             self._canvas_controls["object_snap"],
-            self._panel_buttons["tool_shelf"],
-            self._panel_buttons["explorer"],
-            self._panel_buttons["sidebar"],
-            self._panel_buttons["diagnostics"],
             self._restore_button,
         )
         for previous, current in zip(header_focus_sequence, header_focus_sequence[1:]):
@@ -393,8 +369,8 @@ class SLDEditor(QWidget):
         self._maximize_callback = None
 
         # Start with the drawing surface unobstructed, matching the SLD-first
-        # desktop workflow. Explorer, Inspector and Messages remain available
-        # through the persistent panel controls and are opened contextually.
+        # desktop workflow. Explorer, Inspector and Messages are controlled
+        # through the single MainWindow utility rail and opened contextually.
         # Tool Settings stays hidden until the active tool contributes settings.
         for region_id in ("explorer", "sidebar", "diagnostics"):
             self.set_region_visible(region_id, False, user=False)
