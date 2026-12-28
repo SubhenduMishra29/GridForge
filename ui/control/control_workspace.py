@@ -1765,6 +1765,7 @@ class ControlWorkspace(QWidget):
                 ),
                 ("Control interaction state", self._interaction.clear_project_state),
                 ("Control view", self._view.dispose),
+                ("Control FBD view", self._fbd_editor.dispose),
                 ("Control projection coordinator", self._coordinator.dispose),
             ]
 
