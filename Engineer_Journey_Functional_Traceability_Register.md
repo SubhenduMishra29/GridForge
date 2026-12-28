@@ -4086,3 +4086,14 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Existing declared numeric scale validation from PR #2084 is preserved and applied against the orientation-specific viewport height.
 - Remaining: targeted regression tests, ODA conversion, DWG/DXF round-trip, persistence/recovery, GUI output review and independent AutoCAD/BricsCAD interoperability acceptance.
 - Status: SOURCE INTEGRATED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or numerical checks were run.
+
+
+### 2026-12-28 — SLD authoring, persistence and engineering-network journey (architecture decision)
+- Engineer journey: create or edit an SLD, save at any stage (including incomplete work), reopen it, progressively supply electrical meaning, and only then promote valid electrical changes into the engineering network used by studies and other disciplines.
+- Authoritative ownership: persistent SLD document owns symbols, drawing geometry, routes and layers; Core owns equipment, terminals, electrical connectivity, topology and validated study inputs; Application owns commands, intent translation, identity binding, validation, transactions, rollback and coordinated persistence.
+- Boundary rule: never pass the entire SLD drawing into Core. Drawing proximity and route geometry are not proof of electrical connectivity. Unbound or incomplete SLD content remains persistent presentation/engineering intent and must not create phantom Core equipment or connections.
+- Persistence evidence: ProjectPersistenceService stores SLD presentations and serialized Core network separately. Network serializer/deserializer reconstructs Core equipment/connectivity and topology independently of drawing geometry.
+- Study evidence: StudyExecutionContext fences execution by project, activation and source/topology revision provenance. The existing detached candidate-network path is DraftNetwork-based and is a migration dependency.
+- Migration scope: replace the separate DraftNetwork authoring/projection/rendering lifecycle with persistent SLD engineering intent; retain a single SLD canvas and authoring workflow. Define explicit unbound/bound/needs-attention states and distinguish presentation revision from electrical/topology revision.
+- Remaining source trace: load flow, short circuit, protection coordination, transient stability, Control/FBD signal mapping and Reports provenance. Their exact identity and revision contracts are not yet claimed as audited.
+- Status: ARCHITECTURE DECISION RECORDED; DOWNSTREAM TRACE / IMPLEMENTATION / ACCEPTANCE OPEN. No production code changed; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
