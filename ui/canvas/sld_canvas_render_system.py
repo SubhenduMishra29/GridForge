@@ -1513,9 +1513,16 @@ class SLDCanvasRenderSystem:
                 if item is not None:
                     self._unbind_route_edit_item(item)
                 if previous_item is not None:
-                    # A failed replacement must not leave stale committed
-                    # geometry visible as though it matched current topology.
+                    # The prior route belongs to an older projection signature.
+                    # A failed replacement must never leave that geometry visible
+                    # as though it represented the current committed connection.
+                    # Retire it through the normal ownership-aware cleanup path;
+                    # if cleanup is temporarily incomplete, _remove_realized
+                    # keeps the hidden item tracked so a later sync can retry.
                     self._remove_realized(connection.connection_id)
+                    # Do not let the failed projection reuse the retired item
+                    # merely because its old signature still matches.
+                    self._render_signatures.pop(connection.connection_id, None)
                 self._record_connection_failure(
                     connection, "CONNECTION_REALIZATION_FAILED",
                     f"{type(exc).__name__}: {exc}"
