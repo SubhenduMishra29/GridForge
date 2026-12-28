@@ -192,3 +192,51 @@ No new production-code defect is asserted for transform parity, Bus parity or pr
 ### Pass 3 validation status
 
 Static source inspection only. Shared CT preview/commit terminal mapping, explicit CT polarity rules, explicit PT/CVT endpoint/arrangement capture, and transactional source/target SLD endpoint reconciliation are source-present. VIS-DRAW-06, VIS-WIRE-03, VIS-DRAW-07 and VIS-DRAW-08 remain acceptance gaps, not claims of observed runtime defects. No production code changed; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## Pass 4 — Route persistence, document rehydration and renderer reconstruction
+
+### Confirmed persistence/projection contracts
+
+1. **Core and SLD presentation state are serialized independently.**
+   - Source: `core/persistence/network_serializer.py`.
+   - Core Network serialization stores equipment models, canonical Simple Wire relationships, junctions, phase-domain conductor nodes and phase-domain conductor connections. It does not take ownership of SLD route bends or Qt graphics.
+   - Source: `ui/sld/sld_document.py`, `ui/sld/sld_model.py`.
+   - SLD document serialization stores the structural presentation model independently, including node/equipment identities and positions, symbol presentation, connection identity, source/target endpoint descriptors, route state, connection properties, layers and annotation configuration.
+   - This split is architecturally correct: Core owns electrical connectivity; SLD owns drawing geometry and route presentation.
+
+2. **Connection endpoint identity and authored route state survive the SLD document serialization contract.**
+   - `SLDConnection.to_dict()` serializes both endpoint descriptors and `SLDRoute.to_dict()`; `from_dict()` reconstructs the descriptors and route object. Endpoint node IDs are validated against the connection's source/target node IDs.
+   - `SLDRoute` persists routing mode, ownership and interior points. This prevents Qt scene coordinates or graphics-item identity from becoming persistence authority.
+
+3. **Project package load validates and reconstructs both aggregates.**
+   - Source: `core/persistence/project_persistence.py`, `main.py`.
+   - The package loader migrates and validates canonical project data, reconstructs Core Network through `deserialize_network()`, and normalizes the presentation-document collection. The shell's SLD deserializer calls `SLDDocument.from_dict()` with the symbol-presentation factory; it does not silently materialize a missing persisted symbol presentation.
+   - The canonical canvas then projects the restored SLD document and current Application read models.
+
+4. **Projection preserves route and endpoint descriptors without mutating them.**
+   - Source: `ui/canvas/sld_canvas_projection.py`.
+   - `_project_connection()` passes through connection ID, source/target node IDs, source/target endpoint descriptors and the SLD route into the immutable canvas snapshot. Connection properties and layer state are frozen into projection data.
+
+5. **Renderer uses canonical endpoint anchors and distinguishes authored from automatic routes.**
+   - Source: `ui/canvas/sld_canvas_render_system.py`.
+   - The renderer resolves source and target terminal geometry before signature comparison. Engineer-owned orthogonal routes retain authored intermediate bends, with presentation-only elbow points added where transformed endpoint anchors require orthogonal joins. Auto-owned routes are recalculated using current realized obstacles and existing routes as routing costs. Neither route mode changes Core endpoint identity.
+
+### Remaining risks and acceptance boundaries
+
+1. **VIS-WIRE-01 remains open — failed committed-wire realization may leave an obsolete prior graphic visible.**
+   - The committed connection reconciliation exception path records `CONNECTION_REALIZATION_FAILED` but does not remove `previous_item` in that catch branch. The prior route may therefore remain on screen after the latest snapshot cannot be realized. This is the same previously recorded finding, now reconfirmed against the persistence/reconstruction path; it is not a new issue.
+   - Required correction remains: remove/unregister the stale prior realization or replace it with an unmistakably non-connective diagnostic presentation. Never display an old route as if it represented the current committed connection.
+
+2. **VIS-WIRE-04 — Reopen acceptance must distinguish authored bends from automatic route regeneration.**
+   - The persistence contract correctly stores both routing mode and ownership. However, automatic route geometry is intentionally recalculated from the reopened scene's obstacle geometry, while engineer-owned orthogonal bends are retained. A screenshot-only equality check would therefore be invalid for auto routes and insufficient for authored routes.
+   - Required acceptance: for engineer-owned routes, compare persisted bend coordinates, route ownership, endpoint descriptors and final realized endpoint joins before save and after reopen. For auto routes, compare electrical endpoint identities and routing validity/clearance/continuity, not exact bend-coordinate equality. Verify the renderer never converts auto-generated bends into engineer-owned authored state during reconstruction.
+   - Priority: High.
+
+3. **VIS-WIRE-05 — Full route-edit lifecycle is not yet source-accepted end-to-end.**
+   - This pass confirms route state is serializable and the renderer consumes it, but does not complete the trace of every route-edit gesture through the Application command, document dirty state, inverse journal, project save, reopen and renderer refresh.
+   - Required acceptance: edit, insert and remove bends; undo/redo each operation; save and reopen; verify route mode/ownership, bend order, endpoint identities, layer membership and final rendered geometry. Confirm failed/stale edits leave both model and visible route unchanged.
+   - Priority: High.
+
+### Pass 4 validation status
+
+Static source inspection only. The separate Core/SLD persistence boundary, endpoint-and-route serialization, project document rehydration, immutable projection transfer and authored-versus-automatic rendering behavior are source-present. VIS-WIRE-04 and VIS-WIRE-05 remain acceptance gaps. VIS-WIRE-01 is reconfirmed and remains open. No production code changed; no tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
