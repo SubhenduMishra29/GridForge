@@ -25047,3 +25047,11 @@ Date: 2026-12-26
 - Identified `EngineeringContextStore` as the strongest existing single presentation-state owner candidate; its current `EngineeringContext` does not yet include an application editing-state field.
 - No dedicated application-wide Edit Mode owner was found in the audited path. A complete mutating-entry-point audit and user decision on the complementary non-edit state/startup default remain required before implementation.
 - No source behavior changed; source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-28 — Main-menu inventory and context-menu status correction
+
+- Source-audited `ui/main_window.py`, `main.py`, `ui/plugins/shell_plugin.py` and `ui/core/action_catalog.py` on the pending SH-11 candidate.
+- Confirmed the inspected composition explicitly creates one native Modes menu; the earlier duplicate native Workspaces-menu claim was inaccurate. The proposed File/Edit/View/Tools/Studies/Help hierarchy is a future design target, not a current implementation fact.
+- Generic shared canvas navigation context menu removed on PR #2090 in `ui/canvas/engineering_canvas_view.py`; NavigationController and explicit navigation methods remain. SLD selection-aware context menu remains unchanged.
+- Full SLD equipment ToolDefinition list remains projected into contextual toolbar while Tool Shelf remains the full catalogue; removal/curation remains open pending complete action inventory.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
