@@ -1807,6 +1807,29 @@ def _build_application_impl(
             return
         _activate_workspace(*target)
 
+    def _set_workbench_mode(mode: str) -> None:
+        """Change the Application-owned mode after cancelling transient editor work."""
+        normalized = str(mode).strip().lower()
+        if normalized not in {"edit", "study"}:
+            raise ValueError("Workbench mode must be 'edit' or 'study'.")
+        if normalized != gridforge_application.workbench_mode.value:
+            # A mode transition must not leave an equipment placement, wire,
+            # Ladder connection/reorder, or Protection binding preview active.
+            tool_manager.cancel()
+            palette_finish = getattr(canvas_composition.view, "_finish_palette_drag", None)
+            if (
+                callable(palette_finish)
+                and getattr(canvas_composition.view, "_palette_drag_equipment_type", None) is not None
+            ):
+                palette_finish(restore_previous_tool=True)
+            for editor_id in ("control", "protection"):
+                editor = workspace_surface_host.widget(editor_id)
+                cancel = getattr(editor, "cancel_transient_interactions", None)
+                if callable(cancel):
+                    cancel()
+        gridforge_application.set_workbench_mode(normalized)
+        window.set_workbench_mode_display(normalized)
+
     window.configure_engineering_chrome(
         (
             ("sld", "SLD"),
@@ -1819,7 +1842,7 @@ def _build_application_impl(
         ),
         activate_workspace=_navigate_from_application_chrome,
         active_workspace_id=workspace_controller.active_workspace_id,
-        set_workbench_mode=gridforge_application.set_workbench_mode,
+        set_workbench_mode=_set_workbench_mode,
         workbench_mode=gridforge_application.workbench_mode.value,
         navigation_workspace_ids={
             "project": SLD_WORKSPACE_ID,
