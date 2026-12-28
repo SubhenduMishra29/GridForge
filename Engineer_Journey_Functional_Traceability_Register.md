@@ -4097,3 +4097,88 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Migration scope: replace the separate DraftNetwork authoring/projection/rendering lifecycle with persistent SLD engineering intent; retain a single SLD canvas and authoring workflow. Define explicit unbound/bound/needs-attention states and distinguish presentation revision from electrical/topology revision.
 - Remaining source trace: load flow, short circuit, protection coordination, transient stability, Control/FBD signal mapping and Reports provenance. Their exact identity and revision contracts are not yet claimed as audited.
 - Status: ARCHITECTURE DECISION RECORDED; DOWNSTREAM TRACE / IMPLEMENTATION / ACCEPTANCE OPEN. No production code changed; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-28 — Edit/Study mode journey traceability
+
+| Engineer journey | Edit Mode | Study Mode | Enforcement |
+|---|---|---|---|
+| Navigate project and all disciplines | Allowed | Allowed | Workspace navigation independent of mode |
+| Select equipment and inspect properties | Allowed | Allowed, read-only | Canonical selection/read models; Control/Protection Inspector editing disabled |
+| Modify SLD network/equipment/connections | Allowed | Prohibited | Application command, history, draft commit and presentation guards |
+| Modify Control logic/configuration | Allowed | Prohibited | Application command guard; Control Inspector and embedded toolbar disabled |
+| Modify Protection settings/bindings | Allowed | Prohibited | Application command guard; Protection Inspector mutation controls disabled |
+| Run live Control/Protection operations | Allowed where supported | Prohibited | Application guards for runtime/scheduler/reset/live Protection |
+| Create/re-author/run Study Cases | Prohibited | Allowed | StudyCasesPanelWidget plus Application Study Mode guards |
+| Run Protection snapshot/differential studies | Prohibited | Allowed | Application Study Mode guards |
+| Inspect/export existing results | Read-only where supported | Allowed | Read models and result export remain available |
+| Base Undo/Redo | Allowed | Prohibited | Project toolbar hides; Application guards |
+| Cancel running Study | Safety cancellation | Allowed | Cancellation remains available in either mode |
+| Switch project | Allowed | Allowed with SAVE/CANCEL | DISCARD of dirty base data blocked; edge acceptance open |
+
+**Authority:** Application owns operating mode; UIActionRouter, toolbars and Inspectors are projections. Active discipline is orthogonal. Edit Mode permits base-model authoring only; Study Mode permits study artifact/result mutation only.
+
+**Open acceptance:** exhaustive direct-mutator/shortcut/plugin audit; source revision isolation; project-switch DISCARD behavior; complete GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Edit/Study mode — Application mutation boundary audit (2026-12-28)
+- Phase-domain conductor authoring now fails immediately outside Edit Mode at the public Application entrypoint; canonical command execution retains its independent Edit Mode guard.
+- Instrumentation wiring and Protection configuration mutation facades delegate to canonical Application commands, which enforce Edit Mode centrally.
+- Detached SLD DraftNetwork setters are lifecycle/recovery state APIs and do not alter Core. Draft promotion is guarded in both synchronous and asynchronous commit paths; Study Mode cannot promote the draft into the base network.
+- Report catalog restoration and solver/control runtime configuration are treated as composition/lifecycle responsibilities, not engineer-facing authoring controls. Their alternate entrypoint ownership remains part of the plugin/lifecycle audit.
+- Status: BOUNDED SOURCE AUDIT COMPLETE; plugin/shortcut/UI bypass audit and base-revision isolation acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 0 function ownership and action-surface baseline — 2026-12-28
+- Added the source-level matrix mapping SLD, Control, Protection, Studies, reporting and cross-workbench journeys from UI entry point through canonical controller/tool and Application boundary to engineering owner and read projection/report.
+- Recorded the roles of the Modes menu, workspace navigation aliases, both toolbar rows, utility rail, canonical action catalogue, shortcut metadata, command-palette entry, Tool Shelves and six canonical panels.
+- Clarified that menus/toolbars/utility rail/shortcuts/palette are alternate presentations of canonical action IDs, not separate command owners; Project Explorer and Equipment Browser remain distinct hierarchy vs catalogue responsibilities.
+- Recorded remaining acceptance: exhaustive dynamic action/shortcut/context-menu enumeration, nested command/Core path audit, Study Mode source-revision isolation, per-reference GUI comparison and interaction acceptance.
+- Status: PHASE 0 SOURCE-LEVEL BASELINE COMPLETE FOR INSPECTED SURFACES; engineering and visual acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 1 main-window information architecture — 2026-12-28
+- Defined the target shell journey from project/navigation row through contextual engineering actions into the discipline's primary task surface, contextual Inspector and supporting diagnostics/results regions.
+- SLD remains drawing-first; Control retains Ladder/FBD; Protection retains relay/function/measurement/TCC/coordination; Studies retains study-case and chart/table/report surfaces.
+- Defined the mode-by-discipline interaction matrix, pane collapse/restore expectations, action authority rules and detailed acceptance checklist in `audit/PHASE1_MAIN_WINDOW_INFORMATION_ARCHITECTURE_BLUEPRINT.md`.
+- Status: DESIGN BLUEPRINT RECORDED; source implementation and visual/interaction acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Main menu and command-discovery correction — 2026-12-28
+- One host QMenuBar is shared by MainWindow and MenuPlugin; MenuPlugin no longer replaces or deletes the host bar.
+- Modes is the only discipline/mode selector; the duplicate Workspaces menu and redundant SLD/Control/Protection/Study action routes are removed.
+- The full dynamic Tools menu is removed because the discipline Tool Shelves are the full catalogue. Command Palette remains search over canonical actions/tools.
+- Topology/Map are View → Network Views; Reports is under Studies; Libraries remains a focused navigation destination.
+- Source-level menu ownership is corrected; final rendered order, action state and plugin lifecycle remain pending GUI/runtime acceptance.
+
+
+### Project/document lifecycle — safe dirty SLD close (2026-12-28)
+- The dirty-document close journey now requires an explicit Save or Don't Save decision. Cancel, Escape, window-close and any unrecognized result leave the document open and preserve unsaved changes.
+- Save remains the default; all three buttons retain accessible labels and descriptions.
+- Status: SOURCE CORRECTED; GUI acceptance of all decision/dismissal paths remains open. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Canonical continuation synchronization — 2026-12-28
+- Reconciled the latest canonical #2022 audit/register changes through merge commit a779b8ff6d7dca82da41422ebd4a2c9ea1ae6922.
+- The Study Mode, Phase 0 ownership matrix, Phase 1 shell blueprint, native menu correction and safe dirty-document close correction are preserved on the synchronized continuation branch.
+- Current PR #2092 comparison: 48 ahead / 0 behind; open Draft. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### AUX-UI-01 — FBD variable authoring and Protection wiring navigation (2026-12-28)
+- FBD variable authoring retains name and initial-value entries unless the Application command reports success; failed submissions no longer erase uncommitted engineering input.
+- Main FBD authoring controls and status surface now expose accessible names/descriptions.
+- Protection physical-wiring navigation reports recoverable local feedback on missing context or navigator failure; technical detail remains available in the status tooltip.
+- Protection wiring/dependency status labels expose accessible names.
+- Status: SOURCE CORRECTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
+
+
+### SLD connection projection failure — stale geometry retirement (2026-12-28)
+- When a committed route cannot be re-realized against the latest projection, the renderer retires the previous visible route and records the current realization diagnostic rather than presenting stale geometry as valid.
+- Canonical connection identity, endpoint descriptors and Core topology are not changed by the presentation cleanup.
+- Status: SOURCE CORRECTED — UNACCEPTED. Failure injection, cleanup retry and recovery acceptance remain open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Canonical continuation sync — #2022 head 9bea7d2 (2026-12-28)
+- The Phase 0 ownership inventory, Phase 1 shell blueprint, native menu ownership correction, Application-owned Edit/Study mode enforcement, FBD input-retention/accessibility correction, Protection physical-wiring navigation recovery, and SLD stale-route retirement are preserved on the synchronized continuation.
+- Existing pane preference persistence is shared across SLD, Control, Protection and Studies through WorkspacePreferenceStore/WorkspaceController/WorkspaceRealizer; no duplicate owner was introduced.
+- PR #2092 remains open Draft; comparison 79 ahead / 0 behind; GitHub mergeable=true.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard, screen-reader or numerical checks were run.
