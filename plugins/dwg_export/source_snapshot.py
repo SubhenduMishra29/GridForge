@@ -66,7 +66,7 @@ class ApplicationDrawingSnapshot:
 
 
 class DrawingPlanFactory:
-    """Assemble a DrawingPlan; optional schema-3 sheets are explicit presentation metadata."""
+    """Assemble a DrawingPlan; schema 4 adds explicit sheet orientation and model extents."""
 
     @staticmethod
     def from_snapshot(
@@ -80,7 +80,16 @@ class DrawingPlanFactory:
         normalized_sheets = tuple(sheets)
         if normalized_sheets and document_metadata is None:
             raise ValueError("multi-page plan construction requires DrawingDocumentMetadata")
-        schema_version = 3 if normalized_sheets else (2 if document_metadata is not None else 1)
+        if normalized_sheets:
+            has_extents = tuple(sheet.model_extents is not None for sheet in normalized_sheets)
+            requires_schema_four = any(has_extents) or any(
+                sheet.orientation != "landscape" for sheet in normalized_sheets
+            )
+            if requires_schema_four and not all(has_extents):
+                raise ValueError("schema-4 multi-page plans require model_extents on every sheet")
+            schema_version = 4 if requires_schema_four else 3
+        else:
+            schema_version = 2 if document_metadata is not None else 1
         plan = DrawingPlan(
             project_id=snapshot.project_id,
             export_id=snapshot.export_id,
