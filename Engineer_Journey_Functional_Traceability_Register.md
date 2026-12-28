@@ -3989,3 +3989,9 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Engineer journey: retain application tools and workspace navigation in the first horizontal toolbar row; place active-discipline actions in a second row, matching the supplied ETAP window's two-tier command hierarchy.
 - Implementation: MainWindow inserts a native toolbar break before the canonical contextual toolbar, applies compact toolbar metrics and concise labels, and preserves full action descriptions/tooltips. All action activation remains routed through UIActionRouter.
 - No new command/action authority or toolbar plugin is introduced. Source-only implementation; actual rendered icon artwork, overflow and visual proportions remain unaccepted. SH-11 remains PARTIAL.
+
+
+### SH-11 — canonical engineering toolbar icon artwork (2026-12-28)
+- Engineer journey: place frequently used electrical equipment directly from the compact second toolbar row using recognizable canonical equipment symbols, while retaining the left Tool Shelf and its existing activation behavior.
+- Implementation: MainWindow receives a presentation-only icon provider from main.py. It resolves existing SLD tool action IDs to their matching ToolDefinitions and calls the same ToolIconAdapter used by the Tool Shelf. The adapter reuses SymbolRegistry and PaletteSymbolAdapter; explicit action icon IDs are resolved exactly. Existing routed tool actions are exposed without creating new tools, commands or state owners.
+- Icon-bearing buttons show compact artwork and preserve accessible names/descriptions; actions without a valid icon retain text labels. All activations remain UIActionRouter dispatches. Source-only; visual acceptance remains pending.
