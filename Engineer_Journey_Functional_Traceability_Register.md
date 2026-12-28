@@ -4021,3 +4021,13 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 
 [2026-12-28] SH-11 navigation journey — Modes menu now provides Edit Mode → SLD and Study Mode → SLD / Control / Protection / Studies. All entries reuse the canonical workspace activation callback; the four Study Mode destinations no longer appear as duplicate top-toolbar navigation buttons. Project, Libraries and Reports remain separate focused destinations. GUI journey acceptance remains pending; source fetch-back only.
+
+
+### Phase 1 — common engineering canvas viewport foundation (2026-12-28)
+- Engineer journey: zoom, pan and fit a diagram using the same predictable viewport gestures and commands while moving between Control Ladder, Control FBD and Protection; SLD retains its established specialized interactions.
+- Implementation: added `ui.canvas.engineering_canvas_view.EngineeringCanvasView`, a presentation-only QGraphicsView adapter using the existing `NavigationController` for wheel zoom, anchored zoom, middle-button pan, zoom in/out, fit-to-content and reset-view.
+- Adopted by Control `_LadderView`, Control `FBDWorkspaceView` and `ProtectionGraphicsSurface`. Discipline-specific click/selection/placement/connection handlers remain in their existing controllers and Application command paths.
+- Protection's fit gesture and FBD page fit now call the shared `fit_content()` contract rather than bypassing it with direct `fitInView` calls.
+- SLD's `GraphicsView` was intentionally not replaced: it already owns a `NavigationController` and carries additional SLD-only terminal zoom, electrical palette drag, symbol transforms and connection acquisition behavior. The shared viewport contract is being adopted without flattening these semantics.
+- Remaining: keyboard/escape parity, canonical routed view actions, context-menu parity, Study spatial-result surfaces, and full four-discipline GUI acceptance.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
