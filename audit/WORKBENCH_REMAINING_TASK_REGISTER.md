@@ -3228,3 +3228,41 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete GUI/runtime acceptance only after separate authorization.
 
 **Status:** SYNCHRONIZED TO CANONICAL #2022 HEAD 0458F7D; SOURCE-ONLY, GUI/TEST ACCEPTANCE OPEN.
+
+## 2026-12-28 — AUX-UI-01 Pass 4: merge, DWG and command-dispatch audit
+
+- [ ] Add accessible names/descriptions and explicit keyboard/focus order to ProjectMergeHeadSelectionDialog and ProjectMergeSandboxDialog controls.
+- [ ] Normalize merge comparison/apply failures; preserve technical diagnostics without exposing raw exception text as the only feedback.
+- [ ] Make the DWG export callback result contract explicit; only close as successful after confirmed workflow success.
+- [ ] Normalize DWG export and Drawing Manager error feedback while retaining recovery-journal and artifact reconciliation details.
+- [ ] Add retryable local failure feedback to Command Palette and Getting Started action dispatch; preserve query/guide and focus.
+- [ ] Verify merge comparison-widget cleanup under exceptions and focus restoration after nested dialogs.
+- [ ] Perform GUI, keyboard, screen-reader and failure-path acceptance only after explicit authorization.
+- **Disposition:** source audit only; no production code changed; no runtime or automated checks performed.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 5: FBD authoring and Protection Inspector
+
+- [ ] Correct FBD variable-entry retention: clear name/initial-value fields only after successful `_execute(UpsertFBDVariable(...))`.
+- [ ] Add accessible names/descriptions and deterministic focus order for FBD authoring controls and status.
+- [ ] Normalize FBD command/validation feedback; identify affected page/node/variable/port and retain technical diagnostics.
+- [ ] Ensure FBD route-blocking diagnostics are persistently discoverable beyond canvas tooltips.
+- [ ] Review FBD removal consequences against undo/redo before deciding whether confirmation is needed.
+- [ ] Add recoverable exception handling to Protection physical-wiring navigation and normalize endpoint reconciliation errors.
+- [ ] Complete accessible metadata for Protection Inspector status labels.
+- [ ] Perform authorized GUI, keyboard, screen-reader and failure-path acceptance after source correction.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
+
+
+## 2026-12-28 — AUX-UI-01 Pass 6: Studies, archive and transient playback
+
+- [ ] Add recoverable local feedback around synchronous Study run submission failure; preserve selected case and authoring state.
+- [ ] Add cancellation-handler exception handling and restore a safe Cancel control state; distinguish request acceptance from terminal cancellation.
+- [ ] Publish durable execution lifecycle/progress/terminal status beyond Run button labels/tooltips, with run identity and diagnostic routing.
+- [ ] Normalize async Study errors and archive-verification failures; retain technical diagnostics separately.
+- [ ] Add exception handling to archived execution comparison; preserve both selected records on failure.
+- [ ] Normalize Study export failure feedback and report successful export/path non-modally; retain cancellation as no-op.
+- [ ] Make archive integrity details and selected record provenance available without relying on tooltips.
+- [ ] Give transient playback failures consistent persistent status and diagnostic routing while retaining result context.
+- [ ] Complete authorized GUI, keyboard, screen-reader, progress, cancellation and export failure-path acceptance.
+- **Disposition:** source audit only; no production code changed; no automated/runtime checks performed.
