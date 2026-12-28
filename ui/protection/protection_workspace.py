@@ -464,7 +464,14 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
 
     def keyPressEvent(self, event: Any) -> None:
         """Cancel Protection connection/inspection previews without changing selection."""
-        if event.key() == Qt.Key.Key_Escape:
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and (
+                self._interaction.active_tool != "select"
+                or self._preview_line is not None
+                or self._interaction.session.connection_source_id is not None
+            )
+        ):
             self._interaction.cancel()
             if self._preview_line is not None:
                 self._scene.removeItem(self._preview_line)
