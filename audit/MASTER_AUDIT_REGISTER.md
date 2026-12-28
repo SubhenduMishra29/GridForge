@@ -2960,3 +2960,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Confirmed the Qt-free Application contract insertion point, legacy v4 endpoint compatibility boundary, existing single SLDModel node/connection collections, current SLDNode equipment_id duplication, SLDConnection sole route ownership, SLDDocument revision gap and detached persistence migration boundary.
 - A1 must add new typed contracts without repurposing legacy v4 endpoint parsing; A2 extends existing model collections; A3 owns revision semantics. A4–A5 remain blocked on authored migration fixture source files.
 - **Disposition:** SOURCE PREFLIGHT COMPLETE; production source changes not started; tests/imports/compilation/runtime checks not run.
+
+
+### GF-MASTER-0198 — Phase A1 typed SLD contracts implemented (2026-12-28)
+
+- Added six Qt-free renderer-neutral value contracts in `core/application/sld_presentation_types.py` for Core equipment binding, authoring terminal descriptors, equipment authoring, discriminated cross-domain endpoint references, Core connection binding and persistent connection intent.
+- Added strict endpoint discriminator/field validation and detached JSON-compatible payload handling with finite-number checks.
+- Preserved legacy v4 `SLDEndpoint` behavior; no schema constants, SLD model fields, package writers or migration registry changed.
+- Exact source fetched back after update. **No tests/imports/compilation/CI/runtime/GUI/engineering checks run.**
+- **Disposition:** A1 CONTRACT SOURCE IMPLEMENTED; fixture authoring and source review remain; A2 model integration is next.
