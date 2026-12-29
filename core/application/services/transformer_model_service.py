@@ -77,6 +77,7 @@ class TransformerModelService(ModelServiceSupport):
         phase_domain_delta_loop_states: tuple[TransformerDeltaLoopState, ...] = (),
         phase_domain_multiport_tap_ratio: float | None = None,
         phase_domain_multiport_phase_shift_rad: float | None = None,
+        equipment_incarnation_id: str | None | object = ...,
         transaction: Transaction,
     ) -> ApplicationResult[Transformer]:
         self._require_transaction(transaction)
@@ -103,7 +104,7 @@ class TransformerModelService(ModelServiceSupport):
             raise ValueError("Transformer impedance_base_voltage_kv must be greater than zero.")
 
         transformer = Transformer(
-            id=transformer_id,
+            id=transformer_id, equipment_incarnation_id=equipment_incarnation_id,
             endpoint_from=endpoint_from,
             endpoint_to=endpoint_to,
             r=r,
