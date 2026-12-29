@@ -272,6 +272,14 @@ class AcquisitionRuntimeService:
         with self._lock:
             self._adapters[source_id] = adapter
 
+    def registered_adapter_id(self, source_id: str) -> str | None:
+        """Return the registered adapter identity without exposing the adapter object."""
+        if not isinstance(source_id, str) or not source_id.strip() or source_id != source_id.strip():
+            raise ValueError("source_id must be a canonical non-empty string.")
+        with self._lock:
+            adapter = self._adapters.get(source_id)
+            return adapter.adapter_id if adapter is not None else None
+
     def unregister_adapter(self, source_id: str) -> None:
         with self._lock:
             self._adapters.pop(source_id, None)
