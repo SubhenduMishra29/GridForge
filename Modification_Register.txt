@@ -25431,3 +25431,12 @@ A3.8.5 refinement — v5 canonical boundary hardening
 - ProjectWorkspaceApplicationAdapter now observes the complete DocumentManager collection before initial active-document binding, document switching, and active- and background-document replacement.
 - Allocator state is never rewound on rollback or document replacement. Persisted binding_revision values remain unchanged.
 - Source-only correction; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+2026-12-29 — A3.8.7 — SLD connection lifecycle integrity
+- Tightened SLDConnection construction invariants: a Core binding now requires an explicit bound intent; a bound intent requires a Core binding; Core-bound records require both typed endpoint references; each typed reference must exactly equal the corresponding endpoint in SLDCoreConnectionBinding.
+- Extended connection validation to ensure typed endpoint-reference node identities match source_node_id/target_node_id.
+- Extended canonical v5 migration validation to enforce the same binding/reference equality before accepting persisted records.
+- Audited connection add/remove, selection deletion, route edits, Simple Wire series insertion, reconciliation rollback, snapshots and undo restoration. The inspected mutation/undo paths retain intent, typed references, Core binding and route as a single connection record; route remains owned by SLDConnection.
+- No changes to Core topology authority: SLD model add/remove and route mutation remain presentation-only; only Application/Core transactions create or remove Core topology.
+- Source-only changes; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
