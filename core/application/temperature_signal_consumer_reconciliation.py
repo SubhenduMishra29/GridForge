@@ -134,7 +134,7 @@ def build_temperature_signal_consumer_reconciliation(
             diagnostics.append(f"MeasurementChannel {channel_id!r} is not configured in the active project.")
         else:
             source_ref = getattr(channel, "source_terminal_reference", None)
-            source_terminal_id = source_ref.get("equipment_id") if isinstance(source_ref, Mapping) else None
+            source_terminal_id = source_ref.get("object_id") if isinstance(source_ref, Mapping) else None
             source_terminal_role = source_ref.get("terminal_role") if isinstance(source_ref, Mapping) else None
             source_terminal_matches = any(
                 item.equipment_id == expected_source and item.terminal_role == source_terminal_role
