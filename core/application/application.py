@@ -7530,7 +7530,7 @@ class Application:
                 causation_id=command.command_id,
                 source_reference=typed_source_reference,
                 target_reference=typed_target_reference,
-                source_revision=source_revision if typed_source_reference is not None else None,
+                source_revision=source_revision if (typed_source_reference is not None or typed_target_reference is not None) else None,
                 command_id=command.command_id,
             )
             return
