@@ -25613,3 +25613,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Further traced `core/persistence/type_registry.py` and `core/persistence/network_serializer.py`: RTD and Thermocouple are already registered as persistable Core model types; their Network collection names are serialized; deserialization reconstructs the model, restores state/incarnation and registers it through `network_adder_name`. Do not create a second sensor persistence format.
 - The remaining confirmed lifecycle gap is Application authoring/mutation: no RTD/Thermocouple create/update command, creation-schema entry, ModelCommandHandlers dispatch or typed semantic delete capability was found. Network and persistence support are already present.
 - UI terminal/symbol projection remains unproven. No RTD/Thermocouple entry was found in the searched equipment creation/symbol catalogues; complete exact source trace is required before implementation. Keep Core terminals authoritative and expose the same references to Instrumentation/Control projections; display numbering is a projection concern.
+
+
+### A3.13 UI catalogue boundary (2026-12-29)
+- Built-in `EquipmentRegistry.create_default()` has no RTD/Thermocouple equipment definitions; the canonical creation definition inventory likewise has no sensor creation contracts, and typed semantic deletion has no sensor capability.
+- Frozen SLD semantic vocabulary intentionally does not include RTD/Thermocouple. Do not force instrument-only sensors into power SLD. Instrumentation/Control adapters should project the same Core sensor and terminal identities into their own domains.
+- Next source trace: instrumentation wiring projection, Control signal endpoint resolution and terminal/read-model adapters. No implementation until ownership and projection responsibilities are explicit.
