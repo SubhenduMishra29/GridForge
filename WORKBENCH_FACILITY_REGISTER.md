@@ -678,3 +678,15 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Historical DTOs with no field restore as legacy-unqualified; no identity is generated during restore.
 - Network deserialization restores incarnation before validation and registry insertion. The generic state payload no longer owns the backing identity field.
 - Core serialization schema remains v1; the optional DTO field is backward-compatible. Source-only fetchback; engineering acceptance pending.
+
+
+## 2026-12-29 — A3.18 SLD branch incarnation fence
+
+- Extended `SLDCoreEquipmentBinding` with optional canonical `equipment_incarnation_id`. Historical binding payloads without the field remain readable and serialize without fabricated evidence.
+- Persisted incarnation evidence when SLD branch nodes are created through direct Line/Cable creation, committed Simple-Wire replacement, and DraftNetwork commit.
+- SLDService validates any supplied binding token against the transaction-visible Core object and emits a branch-incarnation mismatch diagnostic during committed branch presentation audits.
+- `ReplaceBranchModelCommand` requires a canonical expected incarnation UUID. The existing `ModelCommandHandlers.replace_branch_model` passes the immutable payload through to BranchModelService; no handler-side identity reconstruction is used.
+- BranchModelService rejects legacy-unqualified branches and mismatched incarnation tokens before replacing the Line/Cable model. Successful replacement preserves the live token as before.
+- SLDController resolves the canonical Core branch ID and the paired FROM/TO presentation leads, obtains the captured token from the persistent branch-node binding, and sends it with the command. It refuses legacy-unqualified bindings instead of guessing from the logical ID.
+- Remaining: author and execute regression fixtures for same-ID recreation rejection, legacy binding refusal, direct and DraftNetwork branch projection, and replacement/undo/redo identity retention. Broader non-branch SLD equipment binding population remains separate.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
