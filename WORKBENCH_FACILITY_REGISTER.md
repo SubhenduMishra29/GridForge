@@ -772,3 +772,16 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - SLD command envelopes do not carry a common document identity or expected-document-revision fence. The selection-delete batch has a document_id check, but other SLD commands do not. A post-commit counter increment cannot prevent stale commands.
 - Frozen implementation contract: per-document counters remain Application-owned; every SLD command carries document_id + expected_document_revision and is checked before mutation; one document revision advances per successful outer transaction; engineering/presentation counters advance by explicit semantic classification; undo/redo advance monotonic counters and never restore prior revision values; activation rollback snapshots include per-document revision state.
 - No partial counter implementation was made. It must be integrated at command dispatch, transaction commit, undo/redo and persistence boundaries as one coherent change. No tests/runtime checks; acceptance pending.
+
+
+## 2026-12-29 — A3.20 explicit legacy SLD equipment recommission
+
+- Added immutable `RecommissionSLDEquipmentBindingCommand` with the exact legacy binding snapshot, same logical equipment ID, expected incarnation UUID shown to the engineer, explicit confirmation flag, and confirmation note.
+- Added Application SLDService operation: resolve the current Core object through ApplicationContext Network identity; require the same logical ID, exact expected incarnation UUID, and matching SLD/Core equipment type; allocate the next binding generation only after validation.
+- Recommission writes a node-level audit record (operation, equipment ID, incarnation UUID, generation, confirmation note, command ID) and changes only SLD binding/presentation lifecycle state; Core equipment is not mutated.
+- Registered a guarded transaction inverse. Undo restores the prior qualified/unqualified state only if the original node and exact recommission result remain unchanged. The generation allocator remains monotonic and is not decremented on undo; redo allocates a fresh generation.
+- Added `SLDController.recommission_equipment_binding` as the controller entry point. Its caller must display the logical ID and target incarnation UUID before explicit confirmation.
+- Recommission is deliberately restricted to the same logical equipment ID. Changing the equipment assignment is a separate workflow.
+- Remaining: connect the controller operation to a professional confirmation/Inspector workflow; add regression fixtures for stale incarnation, type mismatch, same-ID recreation, undo conflict and redo generation. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+- Persisted the binding-generation high-water mark in document metadata (`core_equipment_binding_generation`) and restore it when SLDService binds a document. Undo never decrements it, so save/reload and redo cannot reuse an issued generation.
