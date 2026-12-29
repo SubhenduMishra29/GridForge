@@ -3115,3 +3115,11 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Current terminal output data also needs an explicit Core-owned terminal/equipment-to-phase/bus/topology/current-base binding; phase must not be inferred from display labels.
 - This is a genuine remaining #1621/#1623 integration gap. Required next source slice is one accepted-step-aware algebraic coupling protocol with rejected-stage rollback and no duplicate solver/state/topology authority. Evidence: `audit/MADHURI_CONTRIBUTION_RECONCILIATION_2026-12-29.md`.
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### GF-MASTER-0212 — DAE component/network coupling contract (2026-12-29)
+
+- Added `audit/DAE_COMPONENT_NETWORK_COUPLING_CONTRACT_2026-12-29.md` after fetching exact #2022 source for the versioned DynamicComponent contract, DynamicComponentStateLayout, MultiMachineSystem, DAESolver, Network and phase-domain conductor graph.
+- Recorded that component terminal outputs are currently discarded after state derivative assembly; the algebraic callback accepts only (state, time), and the DAE solves the network before component evaluation. Current terminal bindings lack explicit conductor ID/role and electrical network-base conversion context.
+- Defined the Application-captured terminal/conductor binding, typed current aggregation, simultaneous algebraic coupling/quality, stage purity and ownership requirements. No algorithm or phase mapping was invented; the next implementation slice is phase-domain graph resolution and electrical base contract before modifying solver APIs.
+- Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks run.
