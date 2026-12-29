@@ -25225,3 +25225,6 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 
 
 [2026-12-29 — Typed SLD deletion/removal rollback] Updated SLDService deletion/removal snapshots and restore closures to retain typed node authoring/Core binding and connection endpoint references/intent/Core binding; typed values are parsed on restore and included in identity guards. Legacy v4 serializer comparisons explicitly exclude separately compared typed keys. Final service blob 4d03989ecf6e53d29a7d2fcf61693b9582645a09. Other service snapshot paths/branch replacement and consumers remain open; no tests/imports/compilation/CI/runtime/GUI/engineering checks run.
+
+
+[2026-12-29 — Central typed SLD service snapshots] Added _snapshot_node_state/_snapshot_connection_state helpers and applied them to wire reconciliation, insertion, Core element deletion, orphaned-wire rebind, branch replacement original snapshot and direct connection removal. Extended Core deletion, wire reconciliation and rebind rollback to restore typed contracts; group-transform identity guards include layer/typed node authoring/Core binding. Final service blob 75db8113a537db2ecd834e33bc39151ea37a9931. Further route/branch/multi-object semantic guards remain open; no tests/imports/compilation/CI/runtime/GUI/engineering checks run.
