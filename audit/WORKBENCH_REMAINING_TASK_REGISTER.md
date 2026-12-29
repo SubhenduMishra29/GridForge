@@ -3959,3 +3959,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Correct source-end and target-end empty-route preview point ordering and orthogonal elbow selection.
 - [ ] Verify source/target reconnect gestures, collinear routes, authored-bend routes, commit/cancel and undo/redo in an authorized session.
 - Status: source correction integrated from PR #2102; acceptance pending. No runtime/GUI checks run.
+
+
+## 2026-12-29 — SH-11 SLD live zoom status
+- [x] Project current `NavigationController` zoom percentage into the existing SLD status strip.
+- [x] Remove the zoom listener before disposing the canvas aggregate.
+- [ ] Verify wheel/toolbar/fit/reset readout, editor activation transitions and teardown in an authorized GUI session.
+- Status: source correction integrated from PR #2109; acceptance pending. No runtime/GUI checks run.
