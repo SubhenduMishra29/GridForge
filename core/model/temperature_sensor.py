@@ -119,7 +119,7 @@ class Thermocouple(ElectricalObject):
         negative_endpoint: Any = None,
         equipment_incarnation_id: str | None | object = ...,
     ) -> None:
-        super().__init__(id=id, name=name)
+        super().__init__(id=id, name=name, equipment_incarnation_id=equipment_incarnation_id)
         try:
             kind = ThermocoupleType(thermocouple_type)
         except (TypeError, ValueError) as exc:
