@@ -582,3 +582,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - PRs #2092, #2093, #2094, #2095, #2096, #2097, #2098 and #2099 were closed without merging their fork histories after their unique reviewed source/audit contributions were selectively integrated into the #2022 working branch. #2095 was a duplicate of #2096. #2093/#2094/#2096/#2097/#2098/#2099 each have their distinct SH-11 source and acceptance records.
 - #2022 remains open/Draft against `main`; do not merge it into `main` as part of this work. GitHub reports `mergeable=false` / `mergeable_state=dirty` against `main`. This is an integration-base condition, not a reason to rewrite/reset the branch. Preserve history and reconcile the base delta as a separate explicit step; do not use mergeability as permission to force or rewrite the integration branch.
 - All source and register changes in this pass were fetched back. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard, screen-reader or numerical checks were run. Visual/interaction acceptance and the five-commit base reconciliation remain open.
+
+
+## 2026-12-29 — SLD insertion binding revision integrity
+- Series-insertion SLD reconciliation now requires an explicit, non-negative Core topology revision; the service no longer converts a missing revision to zero.
+- Application reads the post-mutation Core `NetworkState.topology_revision` through a fail-closed accessor before constructing the two replacement SLD connection bindings.
+- This change addresses missing-revision ambiguity for the series-insertion path only. It does not yet establish equipment binding-generation semantics or complete live connection freshness validation, pair-removal compensation, branch replacement and all mutation/undo paths.
+- Verification: changed source files fetched back from the #2022 working branch. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks performed. Engineering acceptance remains pending.
