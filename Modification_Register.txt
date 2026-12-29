@@ -25399,3 +25399,13 @@ BranchModelService Line↔Cable replacement now forwards the exact old.equipment
 - Migration output retains the single `nodes` and `connections` arrays and does not duplicate route geometry.
 - Deliberately not registered as the active migration and not wired into project persistence yet: active package schema remains v4 until serializer, deserializer, v5 validator, and presentation collection transition are implemented atomically.
 - Verification: fetch-back/source inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+2026-12-29 — A3.8.5 — Active SLD v5 persistence boundary connected
+- Advanced SLD_SCHEMA_VERSION to 5.
+- Registered deterministic v4-to-v5 migration in ProjectPersistenceMigration; it now receives and verifies the owning project identity.
+- Canonical SLD validation dispatches between supported legacy v4 payloads and active v5 payloads. The v4 validator remains explicitly available for compatibility; v5 validation checks typed equipment bindings, authoring contracts, endpoint references, connection intent/Core-binding relationship, and route geometry.
+- Active SLDDocument.to_dict() now emits the typed v5 model; from_dict() restores v5 through the typed deserializer while retaining the explicit v4 compatibility path.
+- In-memory legacy equipment IDs serialize only as legacy_unqualified bindings. Connections without an explicit intent serialize as incomplete with legacy endpoint provenance and no Core binding. This prevents accidental Core topology promotion.
+- ProjectPersistenceService._normalize_presentation_collection now applies the active v5 schema constant and schema-dispatched canonical validator through its existing boundary; no duplicate node/connection collections or route owners were introduced.
+- Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Project activation and save/reopen acceptance remain pending.
