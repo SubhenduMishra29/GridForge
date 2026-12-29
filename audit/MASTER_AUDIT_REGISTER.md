@@ -3123,3 +3123,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Recorded that component terminal outputs are currently discarded after state derivative assembly; the algebraic callback accepts only (state, time), and the DAE solves the network before component evaluation. Current terminal bindings lack explicit conductor ID/role and electrical network-base conversion context.
 - Defined the Application-captured terminal/conductor binding, typed current aggregation, simultaneous algebraic coupling/quality, stage purity and ownership requirements. No algorithm or phase mapping was invented; the next implementation slice is phase-domain graph resolution and electrical base contract before modifying solver APIs.
 - Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks run.
+
+### GF-MASTER-0213 — Instrumentation equipment read projection and workspace (2026-12-29)
+
+- Added immutable Application DTOs and an active-project/activation-generation-fenced read method for Core RTD and Thermocouple equipment.
+- Projected existing Core terminals by canonical role and endpoint attachment. The terminal key is equipment incarnation (or legacy equipment ID) plus role; it is a presentation key, not an independent persisted Core terminal ID.
+- Added the read-only Instrumentation workspace/editor to the canonical Area → Editor → Region host and registered its project/network event refresh and retryable subscription disposal.
+- Physical wiring remains owned by InstrumentationWiringService. No MeasurementChannel, SLD power node, duplicate terminal or UI wiring authority is created.
+- No sequential numbering policy was inferred because Core exposes no persisted terminal number. A project-wide numbering contract remains open.
+- Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks. Rendered workspace, project-switch, commissioning and end-to-end engineer acceptance remain pending.
