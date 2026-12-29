@@ -2526,6 +2526,28 @@ class SLDService:
                     if current_node is None:
                         self._restore_node_snapshot(node_snapshot or {})
                     else:
+                        expected_node_properties = deepcopy(dict(node_snapshot.get("properties", {})))
+                        expected_node_properties.update(node_properties)
+                        expected_node_presentation = (
+                            presentation if presentation is not None
+                            else node_snapshot.get("presentation")
+                        )
+                        current_node_presentation = (
+                            None if current_node.presentation is None
+                            else current_node.presentation.to_dict()
+                        )
+                        if (
+                            float(current_node.x) != float(position[0])
+                            or float(current_node.y) != float(position[1])
+                            or dict(current_node.properties) != expected_node_properties
+                            or current_node_presentation != expected_node_presentation
+                            or current_node.layer_id != node_snapshot.get("layer_id", self.document.default_layer_id)
+                            or (None if current_node.authoring is None else current_node.authoring.to_dict()) != node_snapshot.get("authoring")
+                            or (None if current_node.core_binding is None else current_node.core_binding.to_dict()) != node_snapshot.get("core_binding")
+                        ):
+                            raise ValueError(
+                                f"Cannot restore SLD insertion node; its identity or typed/presentation state changed: {node_id!r}."
+                            )
                         current_node.set_position(float(node_snapshot["x"]), float(node_snapshot["y"]))
                         if node_snapshot.get("presentation") is None:
                             current_node.clear_presentation()
