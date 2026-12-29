@@ -12,6 +12,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from core.network import Network
+from core.application.sld_presentation_types import (
+    SLDCoreConnectionBinding,
+    SLDCoreEquipmentBinding,
+    SLDEndpointReference,
+)
 
 from ..validation import (
     SLDAssociationReference,
@@ -204,6 +209,183 @@ class ValidationService:
         return self._result
 
     @staticmethod
+    def _validate_sld_v5_associations(
+        context: Any,
+        network: Network,
+        payload: Mapping[str, Any],
+    ) -> SLDAssociationValidationResult:
+        """Validate typed v5 equipment and terminal references against Core identity."""
+        issues: list[ValidationIssue] = []
+        references: list[SLDAssociationReference] = []
+        project_id = context.project_id
+        if payload.get("project_id") not in (None, project_id):
+            issues.append(ValidationIssue(
+                code="SLD_PROJECT_ID_MISMATCH",
+                message="Persistent SLD project_id does not match ProjectContext.project_id.",
+                severity=ValidationSeverity.ERROR,
+            ))
+
+        model = payload.get("model")
+        if not isinstance(model, Mapping):
+            return SLDAssociationValidationResult(
+                project_id=project_id,
+                issues=(ValidationIssue(
+                    code="SLD_V5_MODEL_INVALID",
+                    message="SLD v5 model must be a mapping.",
+                    severity=ValidationSeverity.ERROR,
+                ),),
+            )
+        nodes = model.get("nodes")
+        connections = model.get("connections")
+        if not isinstance(nodes, (list, tuple)) or not isinstance(connections, (list, tuple)):
+            return SLDAssociationValidationResult(
+                project_id=project_id,
+                issues=(ValidationIssue(
+                    code="SLD_V5_COLLECTION_INVALID",
+                    message="SLD v5 nodes and connections must be arrays.",
+                    severity=ValidationSeverity.ERROR,
+                ),),
+            )
+
+        node_by_id: dict[str, Mapping[str, Any]] = {}
+        binding_by_node: dict[str, SLDCoreEquipmentBinding | None] = {}
+        core_by_node: dict[str, Any] = {}
+
+        def issue(code: str, message: str, element_id: str, element_type: str) -> None:
+            issues.append(ValidationIssue(
+                code=code,
+                message=message,
+                severity=ValidationSeverity.ERROR,
+                element_id=element_id,
+                element_type=element_type,
+            ))
+
+        for index, node in enumerate(nodes):
+            if not isinstance(node, Mapping):
+                issue("SLD_V5_NODE_INVALID", f"SLD v5 node at index {index} must be a mapping.", f"<index:{index}>", "SLD_NODE")
+                continue
+            node_id = node.get("node_id")
+            if not isinstance(node_id, str) or not node_id.strip():
+                issue("SLD_V5_NODE_ID_INVALID", f"SLD v5 node at index {index} has no valid node_id.", f"<index:{index}>", "SLD_NODE")
+                continue
+            if node_id in node_by_id:
+                issue("SLD_V5_NODE_ID_DUPLICATE", f"SLD v5 node identity {node_id!r} is duplicated.", node_id, "SLD_NODE")
+                continue
+            node_by_id[node_id] = node
+            raw_binding = node.get("core_binding")
+            if raw_binding is None:
+                binding_by_node[node_id] = None
+                references.append(SLDAssociationReference(
+                    node_id=node_id, equipment_id=None, state=SLDAssociationState.UNREFERENCED,
+                ))
+                continue
+            try:
+                binding = raw_binding if isinstance(raw_binding, SLDCoreEquipmentBinding) else SLDCoreEquipmentBinding.from_dict(raw_binding)
+            except (TypeError, ValueError) as exc:
+                binding_by_node[node_id] = None
+                references.append(SLDAssociationReference(
+                    node_id=node_id, equipment_id=None, state=SLDAssociationState.UNRESOLVED,
+                ))
+                issue("SLD_V5_EQUIPMENT_BINDING_INVALID", f"SLD v5 node {node_id!r} has an invalid Core binding: {exc}", node_id, "SLD_NODE")
+                continue
+            binding_by_node[node_id] = binding
+            if binding.qualification == "legacy_unqualified":
+                references.append(SLDAssociationReference(
+                    node_id=node_id, equipment_id=binding.equipment_id, state=SLDAssociationState.UNRESOLVED,
+                ))
+                continue
+            try:
+                core_object = network.get_by_identity(binding.equipment_id)
+            except (KeyError, TypeError, ValueError) as exc:
+                references.append(SLDAssociationReference(
+                    node_id=node_id, equipment_id=binding.equipment_id, state=SLDAssociationState.UNRESOLVED,
+                ))
+                issue("SLD_V5_EQUIPMENT_UNRESOLVED", f"SLD v5 node {node_id!r} references missing Core equipment {binding.equipment_id!r}: {exc}", node_id, "SLD_NODE")
+                continue
+            actual_incarnation = getattr(core_object, "equipment_incarnation_id", None)
+            if (
+                getattr(core_object, "id", None) != binding.equipment_id
+                or actual_incarnation is None
+                or actual_incarnation != binding.incarnation_id
+            ):
+                references.append(SLDAssociationReference(
+                    node_id=node_id, equipment_id=binding.equipment_id, state=SLDAssociationState.UNRESOLVED,
+                ))
+                issue("SLD_V5_EQUIPMENT_INCARNATION_MISMATCH", f"SLD v5 node {node_id!r} Core equipment incarnation does not match its qualified binding.", node_id, "SLD_NODE")
+                continue
+            core_by_node[node_id] = core_object
+            references.append(SLDAssociationReference(
+                node_id=node_id, equipment_id=binding.equipment_id, state=SLDAssociationState.RESOLVED,
+            ))
+
+        def validate_endpoint(raw_reference: Any, connection_id: str, side: str) -> SLDEndpointReference | None:
+            if raw_reference is None:
+                return None
+            try:
+                reference = raw_reference if isinstance(raw_reference, SLDEndpointReference) else SLDEndpointReference.from_dict(raw_reference)
+            except (TypeError, ValueError) as exc:
+                issue("SLD_V5_ENDPOINT_REFERENCE_INVALID", f"SLD v5 connection {connection_id!r} {side} endpoint reference is invalid: {exc}", connection_id, "SLD_CONNECTION")
+                return None
+            if reference.kind == "core_terminal":
+                node = node_by_id.get(reference.node_id)
+                binding = binding_by_node.get(reference.node_id)
+                core_object = core_by_node.get(reference.node_id)
+                if node is None or binding is None or binding.qualification != "qualified":
+                    issue("SLD_V5_TERMINAL_NODE_UNRESOLVED", f"SLD v5 connection {connection_id!r} {side} terminal endpoint has no qualified SLD node binding.", connection_id, "SLD_CONNECTION")
+                    return reference
+                if binding.equipment_id != reference.equipment_id or core_object is None:
+                    issue("SLD_V5_TERMINAL_EQUIPMENT_MISMATCH", f"SLD v5 connection {connection_id!r} {side} terminal equipment does not match its SLD node binding.", connection_id, "SLD_CONNECTION")
+                    return reference
+                terminals = getattr(core_object, "terminals", None)
+                if terminals is None:
+                    issue("SLD_V5_TERMINAL_COLLECTION_MISSING", f"Core equipment {reference.equipment_id!r} exposes no authoritative terminal collection.", connection_id, "SLD_CONNECTION")
+                    return reference
+                matches = [
+                    terminal for terminal in tuple(terminals)
+                    if getattr(terminal, "owner", None) is core_object
+                    and getattr(terminal, "role", None) == reference.semantic_role
+                ]
+                if len(matches) != 1:
+                    issue("SLD_V5_TERMINAL_ROLE_UNRESOLVED", f"Core equipment {reference.equipment_id!r} does not expose exactly one owned terminal with semantic role {reference.semantic_role!r}.", connection_id, "SLD_CONNECTION")
+            return reference
+
+        for index, connection in enumerate(connections):
+            if not isinstance(connection, Mapping):
+                issue("SLD_V5_CONNECTION_INVALID", f"SLD v5 connection at index {index} must be a mapping.", f"<index:{index}>", "SLD_CONNECTION")
+                continue
+            connection_id = connection.get("connection_id")
+            if not isinstance(connection_id, str) or not connection_id.strip():
+                connection_id = f"<index:{index}>"
+                issue("SLD_V5_CONNECTION_ID_INVALID", "SLD v5 connection has no valid connection_id.", connection_id, "SLD_CONNECTION")
+            intent = connection.get("intent")
+            if not isinstance(intent, Mapping):
+                issue("SLD_V5_CONNECTION_INTENT_MISSING", f"SLD v5 connection {connection_id!r} has no typed intent.", connection_id, "SLD_CONNECTION")
+                continue
+            state = intent.get("state")
+            source = validate_endpoint(connection.get("source_reference"), connection_id, "source")
+            target = validate_endpoint(connection.get("target_reference"), connection_id, "target")
+            raw_binding = connection.get("core_binding")
+            if state == "bound":
+                if source is None or target is None or raw_binding is None:
+                    issue("SLD_V5_BOUND_CONNECTION_INCOMPLETE", f"Bound SLD v5 connection {connection_id!r} requires both typed endpoints and a Core connection binding.", connection_id, "SLD_CONNECTION")
+                    continue
+                try:
+                    binding = raw_binding if isinstance(raw_binding, SLDCoreConnectionBinding) else SLDCoreConnectionBinding.from_dict(raw_binding)
+                except (TypeError, ValueError) as exc:
+                    issue("SLD_V5_CORE_CONNECTION_BINDING_INVALID", f"Bound SLD v5 connection {connection_id!r} has an invalid Core binding: {exc}", connection_id, "SLD_CONNECTION")
+                    continue
+                if binding.source_endpoint != source or binding.target_endpoint != target:
+                    issue("SLD_V5_CORE_CONNECTION_ENDPOINT_MISMATCH", f"Bound SLD v5 connection {connection_id!r} typed endpoints do not match its Core connection binding.", connection_id, "SLD_CONNECTION")
+            elif raw_binding is not None:
+                issue("SLD_V5_UNBOUND_CONNECTION_HAS_CORE_BINDING", f"Unbound SLD v5 connection {connection_id!r} must not carry an active Core connection binding.", connection_id, "SLD_CONNECTION")
+
+        return SLDAssociationValidationResult(
+            project_id=project_id,
+            references=tuple(references),
+            issues=tuple(issues),
+        )
+
+    @staticmethod
     def validate_sld_associations(
         context: Any,
         network: Network,
@@ -224,6 +406,8 @@ class ValidationService:
         payload = presentation.to_dict() if hasattr(presentation, "to_dict") else presentation
         if not isinstance(payload, Mapping):
             raise TypeError("presentation must be an SLDDocument-like object or Mapping.")
+        if payload.get("schema") == 5:
+            return ValidationService._validate_sld_v5_associations(context, network, payload)
 
         issues: list[ValidationIssue] = []
         presentation_project_id = payload.get("project_id")
