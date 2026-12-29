@@ -11,7 +11,7 @@ from ui.core.qt import QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWid
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     NetworkCommitted, ProjectClosed, ProjectLoaded, ProjectTransitionFailed,
-    TopologyChanged,
+    TopologyChanged, MeasurementChannelChanged,
 )
 
 
