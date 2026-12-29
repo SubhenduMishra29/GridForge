@@ -124,6 +124,40 @@ class CreationTerminalRequirement:
 
 
 @dataclass(frozen=True, slots=True)
+class ConditionalTerminalVariantRequirement:
+    """Finite terminal inventories selected by a canonical creation parameter."""
+
+    selector_parameter_id: str
+    variants: Mapping[str, tuple[CreationTerminalRequirement, ...]]
+
+    def __post_init__(self) -> None:
+        selector = str(self.selector_parameter_id).strip()
+        if not selector or not isinstance(self.variants, Mapping) or not self.variants:
+            raise ValueError("A terminal variant requires a selector and non-empty variants.")
+        normalized = {}
+        for raw_value, raw_requirements in self.variants.items():
+            value = str(raw_value).strip()
+            requirements = tuple(raw_requirements)
+            if not value or not requirements or any(not isinstance(item, CreationTerminalRequirement) for item in requirements):
+                raise ValueError("Each terminal variant requires a value and terminal requirements.")
+            names = tuple(item.terminal_name for item in requirements)
+            if len(names) != len(set(names)):
+                raise ValueError(f"Terminal variant {value!r} contains duplicate roles.")
+            normalized[value] = requirements
+        if len(normalized) != len(self.variants):
+            raise ValueError("Terminal variant values must be unique after normalization.")
+        object.__setattr__(self, "selector_parameter_id", selector)
+        object.__setattr__(self, "variants", MappingProxyType(normalized))
+
+    def resolve(self, selector_value: Any) -> tuple[CreationTerminalRequirement, ...]:
+        key = str(selector_value).strip()
+        try:
+            return self.variants[key]
+        except KeyError as exc:
+            raise ValueError(f"Unsupported terminal variant {key!r} for {self.selector_parameter_id!r}.") from exc
+
+
+@dataclass(frozen=True, slots=True)
 class CreationTopologyRequirement:
     """Declarative endpoint/topology acquisition requirement."""
 
@@ -169,6 +203,7 @@ class CreationDefinition:
     endpoint_mapping: Mapping[str, str] = field(default_factory=dict)
     topology_requirements: tuple[CreationTopologyRequirement, ...] = ()
     terminal_requirements: tuple[CreationTerminalRequirement, ...] = ()
+    terminal_variants: tuple[ConditionalTerminalVariantRequirement, ...] = ()
     conditional_requirements: tuple[ConditionalParameterRequirement, ...] = ()
     placement_required: bool = True
     preview_supported: bool = True
@@ -201,6 +236,23 @@ class CreationDefinition:
         object.__setattr__(self, "endpoint_mapping", MappingProxyType(dict(self.endpoint_mapping)))
         object.__setattr__(self, "topology_requirements", tuple(self.topology_requirements))
         object.__setattr__(self, "terminal_requirements", tuple(self.terminal_requirements))
+        terminal_variants = tuple(self.terminal_variants)
+        selectors = [item.selector_parameter_id for item in terminal_variants]
+        if len(selectors) != len(set(selectors)):
+            raise ValueError("Duplicate terminal variant selector.")
+        parameter_by_id = {item.parameter_id: item for item in parameters}
+        static_names = {item.terminal_name for item in self.terminal_requirements}
+        for variant in terminal_variants:
+            selector = parameter_by_id.get(variant.selector_parameter_id)
+            if selector is None or selector.datatype != "enum":
+                raise ValueError("Terminal variant selectors must reference declared enum parameters.")
+            if set(variant.variants) != {str(choice) for choice in selector.choices}:
+                raise ValueError("Terminal variant values must cover selector choices exactly.")
+            for requirements in variant.variants.values():
+                overlap = static_names & {item.terminal_name for item in requirements}
+                if overlap:
+                    raise ValueError(f"Static and conditional terminal roles overlap: {sorted(overlap)!r}.")
+        object.__setattr__(self, "terminal_variants", terminal_variants)
         dispositions: dict[str, Mapping[str, str]] = {}
         if not isinstance(self.command_field_dispositions, Mapping):
             raise TypeError("command_field_dispositions must be a mapping.")
@@ -212,6 +264,16 @@ class CreationDefinition:
             })
         object.__setattr__(self, "command_field_dispositions", MappingProxyType(dispositions))
         object.__setattr__(self, "conditional_requirements", tuple(self.conditional_requirements))
+
+    def resolve_terminal_requirements(self, values: Mapping[str, Any]) -> tuple[CreationTerminalRequirement, ...]:
+        """Resolve the exact terminal inventory selected by canonical values."""
+        resolved = list(self.terminal_requirements)
+        for variant in self.terminal_variants:
+            selector_value = values.get(variant.selector_parameter_id)
+            if selector_value is None:
+                raise ValueError(f"{variant.selector_parameter_id}: terminal variant selector is required.")
+            resolved.extend(variant.resolve(selector_value))
+        return tuple(resolved)
 
     @property
     def required_parameters(self) -> tuple[EngineeringParameterDefinition, ...]:
@@ -891,6 +953,20 @@ def creation_contracts_from_definitions(
                 "acquisition_state": item.acquisition_state,
                 "initial_endpoint_required": item.initial_endpoint_required,
             } for item in definition.terminal_requirements),
+            "terminal_variants": tuple({
+                "selector_parameter_id": variant.selector_parameter_id,
+                "variants": {
+                    value: tuple({
+                        "terminal_name": item.terminal_name,
+                        "required": item.required,
+                        "cardinality": item.cardinality,
+                        "allowed_connection_types": item.allowed_connection_types,
+                        "acquisition_state": item.acquisition_state,
+                        "initial_endpoint_required": item.initial_endpoint_required,
+                    } for item in requirements)
+                    for value, requirements in variant.variants.items()
+                },
+            } for variant in definition.terminal_variants),
             "parameter_mapping": dict(definition.parameter_mapping),
             "endpoint_mapping": dict(definition.endpoint_mapping),
             "required_connection_terminals": tuple(
@@ -913,6 +989,7 @@ def creation_contracts_from_definitions(
 __all__ = [
     "EngineeringParameterDefinition",
     "CreationTerminalRequirement",
+    "ConditionalTerminalVariantRequirement",
     "CreationTopologyRequirement",
     "ConditionalParameterRequirement",
     "CreationDefinition",
