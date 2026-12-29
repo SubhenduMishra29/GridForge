@@ -1014,6 +1014,8 @@ class TemperatureInstrumentReadModel:
     physical_continuity_diagnostics: tuple[str, ...] = ()
     projection_diagnostics: tuple[str, ...] = ()
     channel_reconciliation: Mapping[str, Any] | None = None
+    channel_commissioning_status: str = "NOT COMMISSIONED"
+    channel_commissioning_diagnostics: tuple[str, ...] = ()
     acquisition: Mapping[str, Any] | None = None
     join_status: str = "PARTIAL"
 
@@ -1069,6 +1071,14 @@ class TemperatureInstrumentReadModel:
                 if not isinstance(value, Mapping):
                     raise TypeError(f"TemperatureInstrumentReadModel.{name} must be a mapping or None.")
                 object.__setattr__(self, name, _freeze(value))
+        commissioning_status = str(self.channel_commissioning_status).strip().upper()
+        if commissioning_status not in {"NOT_REQUIRED", "QUALIFIED", "NOT COMMISSIONED", "LEGACY-UNQUALIFIED", "INVALID"}:
+            raise ValueError("TemperatureInstrumentReadModel channel commissioning status is unsupported.")
+        object.__setattr__(self, "channel_commissioning_status", commissioning_status)
+        commissioning_diagnostics = tuple(str(item).strip() for item in self.channel_commissioning_diagnostics)
+        if any(not item for item in commissioning_diagnostics):
+            raise ValueError("channel_commissioning_diagnostics must contain non-empty strings.")
+        object.__setattr__(self, "channel_commissioning_diagnostics", commissioning_diagnostics)
         status = str(self.physical_continuity_status).strip().upper()
         if status not in {"HEALTHY", "UNVERIFIED", "DISCONNECTED", "OUT_OF_SERVICE", "REPLACED", "MISSING", "STALE"}:
             raise ValueError("TemperatureInstrumentReadModel physical continuity status is unsupported.")
