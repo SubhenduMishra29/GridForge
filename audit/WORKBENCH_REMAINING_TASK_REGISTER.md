@@ -3793,3 +3793,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Wire v5 serializer/deserializer and canonical validation into package save/load as one coherent version transition.
 - [ ] Audit project activation, document switching, and generation allocator seeding after successful load.
 - **Disposition:** BLOCKED by active save-path omission of typed binding metadata. No tests/runtime checks.
+
+
+## 2026-12-29 — A3.8.4 migration contract
+
+- [x] Add detached v4-to-v5 SLD migration helper.
+- [x] Preserve v4 equipment IDs as `legacy_unqualified` typed bindings without invented incarnation IDs or revisions.
+- [x] Preserve legacy connection endpoints in intent provenance; emit typed references only when structurally unambiguous.
+- [x] Keep migrated connections incomplete and unbound to prevent accidental Core topology promotion.
+- [x] Add v5 document/node/connection structural validation helper.
+- [ ] Register migration in project persistence and advance active SLD schema only with v5 serializer/deserializer integration.
+- [ ] Complete nested endpoint, authoring, route, layer and annotation validation at the canonical package boundary.
+- [ ] Implement active v5 save/load and project activation round-trip.
+- **Status:** staged migration helper only; no active schema transition or acceptance claim.
