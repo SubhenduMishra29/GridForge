@@ -3897,3 +3897,13 @@ A3.8.12 Line/Cable lead binding status:
 - [x] Extend paired-branch audit to distinguish intentional incomplete lead intent from a missing binding and validate bound intent consistency.
 - [ ] Verify undo/redo, project activation audit and save/reopen through authorized checks.
 - Status: source implementation complete for direct Line/Cable creation. Branch replacement, reconnection and other mutation paths still require separate audit. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
+
+
+A3.8.13 committed replacement binding status:
+- [x] Validate exact transaction-visible Core branch identity and FROM/TO terminal ownership/roles at the Application replacement boundary.
+- [x] Resolve external SLD endpoints from the replacement command's authoritative ordered endpoint mappings.
+- [x] Bind FROM and TO replacement leads independently to the same Core branch record with matching typed intents.
+- [x] Preserve explicit incomplete/unbound state for Bus-ended leads; do not invent terminal_point_id.
+- [x] Preserve route split, paired identities, layer, route ownership and transaction-scoped rollback ordering.
+- [ ] Verify undo/redo, project activation audit and save/reopen through authorized checks.
+- Status: source implementation complete for committed Simple Wire replacement. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
