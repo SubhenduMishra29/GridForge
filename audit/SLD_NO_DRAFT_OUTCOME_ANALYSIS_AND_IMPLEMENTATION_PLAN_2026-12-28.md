@@ -2257,3 +2257,16 @@ A cross-layer identity conflict was found before v5 activation:
 - Alternative is a deliberate Core identity expansion: add durable terminal_id to Terminal, EndpointReference and TopologyEndpointReference, then migrate all Core endpoint/connectivity/persistence APIs. This is a wider Core schema migration.
 
 No terminal IDs were fabricated and no source change was made for this conflict. Await explicit user approval. B6 remains blocked at the endpoint identity contract; project-package and SLD schema versions remain unchanged.
+
+### A3.28 — B6.3 Core terminal identity alignment (2026-12-29)
+
+**Decision:** User approved the recommended alignment. The canonical terminal identity remains owning Core equipment identity + semantic role. No independent persisted Core terminal ID will be added.
+
+**Source changes:**
+- Updated the SLD v5 `core_terminal` endpoint union to require `node_id`, `equipment_id` and `semantic_role`. Optional `phase`, `conductor` and `terminal_block` qualifiers may be carried as metadata, but do not replace or extend the authoritative Core identity.
+- Removed `terminal_id` from `SLDEndpointReference` fields, strict allowed-field validation, and serialization.
+- Removed SLDService's synthetic `terminal_id = equipment_id + ':' + role` from Simple Wire insertion/replacement endpoint projection.
+
+**Boundary rule:** Core `Terminal.owner + Terminal.role` remains authoritative. EndpointReference and TopologyEndpointReference continue to use equipment identity + terminal role. SLD node identity is document-local; terminal designation/numbering is presentation/engineering metadata only. Core association validation must resolve the referenced equipment and verify that the semantic role exists on its actual Core terminal contract; it must not infer identity from display labels.
+
+Exact source fetch-back confirmed `core/application/sld_presentation_types.py` and `core/application/services/sld_service.py`. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. B6 remains open; active v5 persistence is not enabled.
