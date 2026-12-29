@@ -781,3 +781,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - **Persistence/undo facility:** typed bindings are retained by SLD node serialization and schema migration. The high-water mark is stored in document metadata. Undo restores only an unchanged original node/binding/evidence state and never rewinds the generation allocator.
 - **Boundary:** no Core equipment identity, logical equipment assignment, electrical parameters or topology are changed. Legacy values remain unqualified until an engineer explicitly confirms the exact live incarnation.
 - **Status:** source implemented on the SH-11 continuation branch; tests, runtime, GUI, persistence round-trip and engineer acceptance not performed. Facility remains unaccepted pending authorized verification.
+
+
+## 2026-12-29 — A3.17 Line/Cable incarnation constructor compatibility
+- Line now accepts and forwards the canonical equipment incarnation into Branch.
+- Cable's malformed Branch super-call is corrected and forwards the same identity field.
+- Line↔Cable replacement uses a legacy-safe identity read; missing historical evidence remains `None` rather than being inferred.
+- Selectively integrated from PR #2113 onto the current #2022 continuation head. Source-only; acceptance pending.
