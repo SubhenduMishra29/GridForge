@@ -2292,3 +2292,26 @@ Exact source fetch-back confirmed `core/application/sld_presentation_types.py` a
 - Added `bus_attachment` validation through Core `EndpointCompatibility.validate_reference` and the authoritative Network Bus attachment contract.
 - The Core-only validator now fails closed for `control_pin`, `measurement_channel`, `instrumentation_endpoint`, `protection_endpoint` and `iec61850_endpoint` with a specific missing-domain-validator diagnostic. These are not Core terminals and must be resolved by their owning Control, Measurement, Instrumentation, Protection or IEC 61850 aggregate. No synthetic Core mapping is permitted.
 - Source fetch-back only. Remaining: wire domain-specific validators into the Application validation context; complete strict v5 structural/envelope/revision/provenance validation; deterministic v4→v5 migration; propagate typed intents through every production path; activate v5 persistence only after all dependencies close. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Acceptance pending.
+
+### A3.32 — B6.7 per-document revision ownership and stale-command fence (2026-12-29)
+
+**Source audit findings**
+- `RevisionService` is Application-owned and maintains project-wide `ProjectRevision` plus project-level undo/redo transitions. It has no per-SLD-document revision map.
+- `SLDService` binds to the Application-authoritative active SLD document and performs mutations inside the outer CommandManager transaction. `DocumentManager` tracks dirty document IDs but is not a revision authority.
+- The common SLD command envelope currently lacks `document_id` and `expected_document_revision`; only the selection-delete batch has a special active-document identity check. The Application pre-commit hook runs after handlers, so checking there is too late to fence stale writes.
+
+**Frozen implementation contract**
+1. Keep per-document `document_revision`, `engineering_revision`, and `presentation_revision` under Application/RevisionService authority.
+2. Every SLD command must identify its target document and capture `expected_document_revision` at dispatch. Reject mismatches before SLDService mutation, not in post-commit reconciliation.
+3. Advance `document_revision` once per successful outer transaction. Advance engineering/presentation sub-revisions according to explicit command semantics; a command that changes both advances both once.
+4. Undo and redo are new monotonic document transitions. They must not restore or decrement historical revision numbers; they must advance the applicable counters once per outer undo/redo transaction.
+5. Include per-document revision state in activation rollback snapshots and in the v5 document persistence snapshot. Saving an earlier captured revision must not mark later edits clean.
+6. Keep `DocumentManager` dirty flags as a projection only; do not create a second counter authority in UI `Document`/`SLDDocument`.
+
+**Implementation sequencing**
+- B6.7a: add immutable validated per-document revision value and RevisionService state/snapshot APIs.
+- B6.7b: add common SLD command document identity + expected-revision capture at dispatch and pre-handler stale-write fence.
+- B6.7c: classify command effects and advance document/engineering/presentation counters once at outer commit; integrate undo/redo monotonic transitions and rollback.
+- B6.7d: require revisions in v5 serialization/deserialization and save snapshot; keep v4 read migration deterministic.
+
+No partial source change made in B6.7; this must be integrated across dispatch, commit, undo/redo and persistence atomically. Source-only audit; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Acceptance pending.
