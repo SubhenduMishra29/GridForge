@@ -3359,7 +3359,13 @@ class SLDService:
                 f"Replacement Core branch type mismatch: expected {replacement}, found {core_kind or 'UNSPECIFIED'}."
             )
 
-        node = self.document.model.get_node_by_equipment_id_optional(branch_id)
+        node_matches = tuple(
+            item for item in self.document.model.nodes
+            if str(getattr(item, "equipment_id", "")) == branch_id
+        )
+        if len(node_matches) > 1:
+            raise ValueError(f"Multiple SLD nodes claim Core branch identity {branch_id!r}.")
+        node = node_matches[0] if node_matches else None
         branch_connections = tuple(
             item for item in self.document.model.connections
             if str(item.properties.get("core_connection_id", "")) == branch_id
@@ -3396,6 +3402,10 @@ class SLDService:
                 f"found {len(branch_connections)}."
             )
         for item in branch_connections:
+            if item.source_node_id != node.node_id and item.target_node_id != node.node_id:
+                raise ValueError(
+                    f"SLD branch lead {item.connection_id!r} does not reference branch node {node.node_id!r}."
+                )
             current_kind = str(item.properties.get("connection_kind", "")).strip().upper()
             if current_kind != expected:
                 raise ValueError(
@@ -3404,9 +3414,7 @@ class SLDService:
                 )
 
         node_snapshot = deepcopy(dict(node.properties))
-        node_binding_snapshot = (
-            None if node.core_binding is None else node.core_binding.to_dict()
-        )
+        node_binding_snapshot = binding.to_dict()
         original_node = node
         connection_snapshots = tuple(
             (item, deepcopy(dict(item.properties)))
@@ -3424,9 +3432,13 @@ class SLDService:
             current_node = self.document.model.get_node_optional(original_node.node_id)
             if current_node is not original_node:
                 raise ValueError("Cannot undo branch replacement: SLD node identity changed.")
-            current_binding = (
-                None if current_node.core_binding is None else current_node.core_binding.to_dict()
-            )
+            raw_current_binding = current_node.core_binding
+            if isinstance(raw_current_binding, Mapping):
+                current_binding = SLDCoreEquipmentBinding.from_dict(raw_current_binding).to_dict()
+            elif isinstance(raw_current_binding, SLDCoreEquipmentBinding):
+                current_binding = raw_current_binding.to_dict()
+            else:
+                current_binding = None
             if (
                 current_node.equipment_id != branch_id
                 or current_binding != node_binding_snapshot
