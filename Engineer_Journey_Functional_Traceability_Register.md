@@ -4210,3 +4210,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Line/Cable creation and Simple Wire-to-Line/Cable replacement supply transaction-visible Core evidence.
 - Historical undo/rollback restoration preserves the captured typed binding identity and generation; allocator state is not rewound.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Source fetch-back only; runtime and engineering acceptance remain open.
+
+## 2026-12-29 — SH-11 Phase 1F: canvas zoom visibility
+
+- Control Ladder engineer journey: current zoom is visible in the Control status bar and follows the shared NavigationController notifications. Initial readout uses the controller's actual scale.
+- Protection engineer journey: current zoom is visible in Protection Status and follows the Protection canvas NavigationController notifications.
+- Workspace disposal explicitly unregisters both listeners before disposing the canvas view, preventing retained workspace callbacks. FBD and Study result surfaces are excluded until they are confirmed to own spatial EngineeringCanvasView navigation.
+- Source-level behavior is recorded as implemented, not GUI-accepted. Wheel/toolbar/fit/reset and workspace lifecycle acceptance remain open.
