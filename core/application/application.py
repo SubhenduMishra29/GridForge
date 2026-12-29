@@ -98,7 +98,7 @@ from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
 from .recovery_artifacts import RecoveryArtifactStore
-from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, InstrumentationEquipmentReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
+from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, InstrumentationEquipmentReadModel, InstrumentationAcquisitionStatusReadModel, InstrumentationAcquisitionStatusItemReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .study_result_export import StudyResultExportService
 from .results import ApplicationResult
@@ -9649,6 +9649,133 @@ class Application:
                 project_id=context.project_id,
                 activation_generation=lifecycle.activation_generation,
                 equipment=tuple(projector()),
+            )
+
+    def read_instrumentation_acquisition_status(self) -> InstrumentationAcquisitionStatusReadModel:
+        """Join Core sensor identity, logical channel, typed profile and runtime adapter status."""
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+                raise RuntimeError("Instrumentation acquisition reads require an active project.")
+            project_id = lifecycle.context.project_id
+            generation = lifecycle.activation_generation
+            channel_service = self._measurement_channel_service
+            registry = getattr(self, "acquisition_profile_registry", None)
+            if channel_service is None or registry is None:
+                raise RuntimeError("Instrumentation acquisition services are not configured.")
+            if (
+                channel_service.project_id != project_id
+                or channel_service.activation_generation != generation
+                or registry.project_id != project_id
+                or registry.activation_generation != generation
+            ):
+                raise RuntimeError("Instrumentation acquisition state is stale for the active project generation.")
+
+            equipment_snapshot = self.read_instrumentation_equipment()
+            channel_configurations = self.read_measurement_channel_configurations()
+            channel_samples = {
+                item.channel_id: item for item in self.read_measurement_channels()
+            }
+            profiles_by_source: dict[str, list[Any]] = {}
+            for profile in registry.profiles.values():
+                profiles_by_source.setdefault(profile.source_id, []).append(profile)
+            configurations_by_id = {
+                item.channel_id: item for item in channel_configurations
+            }
+            runtime = getattr(self, "acquisition_runtime_service", None)
+            items: list[InstrumentationAcquisitionStatusItemReadModel] = []
+
+            for equipment in equipment_snapshot.equipment:
+                profiles = tuple(
+                    item for item in profiles_by_source.get(equipment.equipment_id, ())
+                    if item.profile_kind == equipment.equipment_type
+                )
+                if len(profiles) > 1:
+                    raise RuntimeError(
+                        f"Multiple {equipment.equipment_type} acquisition profiles reference "
+                        f"Core sensor {equipment.equipment_id!r}."
+                    )
+                profile = profiles[0] if profiles else None
+                candidate_channels = tuple(
+                    item for item in channel_configurations
+                    if item.source_id == equipment.equipment_id
+                    and (item.source_equipment_type or "").strip().upper() == equipment.equipment_type
+                )
+                channel_configuration = None
+                status = "NO_CHANNEL"
+                if profile is not None:
+                    channel_configuration = configurations_by_id.get(profile.channel_id)
+                    if channel_configuration is None:
+                        status = "PROFILE_CHANNEL_MISSING"
+                    elif (
+                        channel_configuration.source_id != equipment.equipment_id
+                        or (channel_configuration.source_equipment_type or "").strip().upper()
+                        != equipment.equipment_type
+                        or channel_configuration.producer_id != equipment.equipment_id
+                    ):
+                        status = "PROFILE_SOURCE_MISMATCH"
+                        channel_configuration = None
+                elif len(candidate_channels) == 1:
+                    channel_configuration = candidate_channels[0]
+                    status = "PROFILE_MISSING"
+                elif len(candidate_channels) > 1:
+                    status = "AMBIGUOUS_CHANNEL"
+
+                channel_id = channel_configuration.channel_id if channel_configuration is not None else None
+                sample = channel_samples.get(channel_id) if channel_id is not None else None
+                adapter_id = profile.adapter_id if profile is not None else None
+                registered_adapter_id = (
+                    runtime.registered_adapter_id(equipment.equipment_id)
+                    if runtime is not None else None
+                )
+                adapter_registered = (
+                    adapter_id is not None and registered_adapter_id == adapter_id
+                )
+                if profile is not None and channel_configuration is not None:
+                    if registered_adapter_id is not None and registered_adapter_id != adapter_id:
+                        status = "ADAPTER_IDENTITY_MISMATCH"
+                    elif not adapter_registered:
+                        status = "ADAPTER_NOT_REGISTERED"
+                    elif sample is None or not sample.available:
+                        status = "NO_VALID_SAMPLE"
+                    elif str(sample.validity).strip().upper() != "VALID":
+                        status = str(sample.validity).strip().upper()
+                    elif sample.commissioning_status not in {"NOT_REQUIRED", "QUALIFIED"}:
+                        status = "CHANNEL_NOT_COMMISSIONED"
+                    else:
+                        status = "ACQUISITION_READY"
+
+                items.append(InstrumentationAcquisitionStatusItemReadModel(
+                    equipment_id=equipment.equipment_id,
+                    equipment_type=equipment.equipment_type,
+                    channel_id=channel_id,
+                    profile_id=profile.profile_id if profile is not None else None,
+                    profile_kind=profile.profile_kind if profile is not None else None,
+                    adapter_id=adapter_id,
+                    adapter_registered=adapter_registered,
+                    channel_available=bool(sample.available) if sample is not None else False,
+                    channel_quality=sample.quality if sample is not None else None,
+                    channel_validity=sample.validity if sample is not None else None,
+                    channel_unit=channel_configuration.unit if channel_configuration is not None else None,
+                    timestamp=sample.timestamp if sample is not None else None,
+                    timestamp_domain=(
+                        channel_configuration.timestamp_domain
+                        if channel_configuration is not None else None
+                    ),
+                    sample_sequence=sample.sample_sequence if sample is not None else None,
+                    stale_after=(
+                        channel_configuration.stale_after
+                        if channel_configuration is not None else None
+                    ),
+                    commissioning_status=(
+                        sample.commissioning_status if sample is not None else None
+                    ),
+                    status=status,
+                ))
+            return InstrumentationAcquisitionStatusReadModel(
+                project_id=project_id,
+                activation_generation=generation,
+                items=tuple(items),
             )
 
     def read_instrumentation_wiring(self) -> InstrumentationWiringReadModel:
