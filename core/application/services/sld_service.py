@@ -78,6 +78,7 @@ class SLDService:
         self._application = application
         self._symbol_presentation_factory = symbol_presentation_factory
         self._endpoint_anchor_resolver = endpoint_anchor_resolver
+        self._binding_generation = 0
         if application is not None:
             self.attach_application(application)
         self.bind_document(document)
@@ -104,6 +105,18 @@ class SLDService:
                     "Application-authoritative active presentation."
                 )
         self._document = document
+        existing_generations = [
+            node.core_binding.binding_revision
+            for node in document.model.nodes
+            if getattr(node, "core_binding", None) is not None
+            and node.core_binding.qualification == "qualified"
+            and isinstance(node.core_binding.binding_revision, int)
+        ]
+        self._binding_generation = max(existing_generations, default=self._binding_generation)
+
+    def _next_binding_generation(self) -> int:
+        self._binding_generation += 1
+        return self._binding_generation
 
     @staticmethod
     def presentation_connection_id(core_connection_id: str) -> str:
@@ -1194,20 +1207,38 @@ class SLDService:
         if core_binding is not None:
             if not isinstance(core_binding, Mapping):
                 raise TypeError("core_binding must be a mapping.")
-            bound_equipment_id = core_binding.get("equipment_id")
-            if not isinstance(bound_equipment_id, str) or not bound_equipment_id.strip():
-                raise ValueError("typed Core equipment binding requires a non-empty equipment_id.")
+            binding_value = SLDCoreEquipmentBinding.from_dict(core_binding)
+            bound_equipment_id = binding_value.equipment_id
             if equipment_id is not None and str(equipment_id) != bound_equipment_id:
                 raise ValueError("legacy equipment_id conflicts with typed Core equipment binding.")
             self._validate_equipment_reference(
                 bound_equipment_id,
                 authoritative_value=authoritative_value,
             )
+            if authoritative_value is not None:
+                self._require_qualified_binding(binding_value, authoritative_value)
+            core_binding = binding_value.to_dict()
         elif equipment_id is not None:
             self._validate_equipment_reference(
                 str(equipment_id),
                 authoritative_value=authoritative_value,
             )
+            if authoritative_value is not None:
+                incarnation_id = getattr(authoritative_value, "equipment_incarnation_id", None)
+                if incarnation_id is None:
+                    raise ValueError("New SLD Core binding cannot qualify legacy-unqualified equipment.")
+                core_binding = SLDCoreEquipmentBinding(
+                    equipment_id=str(equipment_id),
+                    incarnation_id=incarnation_id,
+                    binding_revision=self._next_binding_generation(),
+                ).to_dict()
+            else:
+                core_binding = SLDCoreEquipmentBinding(
+                    equipment_id=str(equipment_id),
+                    incarnation_id=None,
+                    binding_revision=None,
+                    qualification="legacy_unqualified",
+                ).to_dict()
         presentation_owner = str(p.get("presentation_owner", "engineer"))
         projection_source = p.get("projection_source")
         if presentation_owner not in {"engineer", "projection"}:
@@ -1369,6 +1400,18 @@ class SLDService:
             metadata={"presentation_operation": "add_node", "node_id": p["node_id"]},
         )
 
+    @staticmethod
+    def _require_qualified_binding(binding: SLDCoreEquipmentBinding, core_object: Any) -> None:
+        """Require a typed SLD binding to identify this exact Core incarnation."""
+        if binding.qualification != "qualified":
+            raise ValueError("Legacy-unqualified SLD bindings cannot authorize Core reconciliation.")
+        core_id = getattr(core_object, "id", None)
+        incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+        if str(core_id) != binding.equipment_id or incarnation_id != binding.incarnation_id:
+            raise ValueError(
+                "SLD Core binding does not match the authoritative equipment incarnation."
+            )
+
     def _validate_equipment_reference(
         self,
         equipment_id: str,
@@ -1462,6 +1505,12 @@ class SLDService:
         node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
         if node is None:
             return
+        binding = getattr(node, "core_binding", None)
+        if not isinstance(binding, SLDCoreEquipmentBinding):
+            raise ValueError(
+                f"SLD node for {equipment_id!r} has no typed Core incarnation binding; recommission is required."
+            )
+        self._require_qualified_binding(binding, core_object)
         previous = self._snapshot_node_state(node)
         # Convert the already-mutated Core object into the existing
         # presentation projection shape without querying Application
@@ -1484,6 +1533,12 @@ class SLDService:
             "terminal_connectivity": tuple(attributes.get("terminal_connectivity", ())),
             "lifecycle_state": "BOUND",
         })
+        projected_binding = SLDCoreEquipmentBinding(
+            equipment_id=equipment_id,
+            incarnation_id=core_object.equipment_incarnation_id,
+            binding_revision=self._next_binding_generation(),
+        )
+        node.core_binding = projected_binding
 
         original_node = node
         expected_node_equipment_id = equipment_id
