@@ -630,3 +630,11 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Bus-ended leads remain explicitly incomplete and unbound, with no fabricated Bus terminal-point identity. The other terminal-ended lead may still be bound independently.
 - The original route split, paired lead identities, branch node identity, layer and route ownership remain unchanged. All SLD changes remain inside the existing Core replacement transaction and its inverse journal.
 - Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+### 2026-12-29 — A3.8.14 Line/Cable endpoint reconnection typed projection — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application pre-commit now handles both single-terminal reconnection on a Line/Cable FROM or TO terminal and atomic paired endpoint replacement. It validates the transaction-visible Core branch, canonical terminal roles, resolved target objects and exact command/result endpoint mappings.
+- Each changed branch end updates only its corresponding persistent SLD lead: FROM changes the external source of the FROM lead; TO changes the external target of the TO lead. The opposite lead is untouched for single-end reconnection; paired replacement updates both leads in the same transaction.
+- Each updated lead receives its ordered typed endpoint references, intent and Core binding when the external endpoint is a terminal. Bus-ended leads remain explicitly incomplete/unbound until the canonical Bus terminal-point identity contract is available.
+- Route geometry, route ownership, paired lead identities and branch-node identity are preserved. Per-lead inverse snapshots restore endpoint descriptors, typed refs, intent and Core binding while guarding against independent route/state changes.
+- Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
