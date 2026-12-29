@@ -4249,3 +4249,11 @@ A3.8.5 refinement: v5 validation now covers the layer registry, node/connection 
 
 
 A3.8.6 refinement — fixed the multi-document binding-generation allocator gap. SLDService now observes the maximum qualified binding revision across all registered SLD documents before initial activation, switching, and active- and background-document replacement. Observation advances only the allocator and never mutates persisted bindings; rollback does not rewind the allocator.
+
+
+### A3.8.7 — SLD connection lifecycle integrity (2026-12-29)
+
+- Enforced bidirectional Core binding/intent consistency, mandatory typed source/target references for Core-bound connections, exact endpoint-reference equality with the Core binding, and node-identity agreement.
+- Applied matching checks in canonical v5 persistence validation.
+- Reviewed add/remove, selection deletion, route mutation, series insertion, reconciliation compensation, snapshot restoration, undo and redo paths. Typed contracts and route geometry remain within the same SLDConnection record; no alternate route owner introduced.
+- Core topology remains outside SLDModel mutation authority. Runtime acceptance remains pending.
