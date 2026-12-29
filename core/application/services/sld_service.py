@@ -2918,12 +2918,27 @@ class SLDService:
         self,
         *,
         equipment_id: str,
+        core_object: Any,
         transaction: Transaction,
     ) -> str:
-        """Remove or orphan a Core-bound SLD node using field-level ownership."""
+        """Remove or orphan a node only when its exact Core incarnation is proven."""
+        if not isinstance(equipment_id, str) or not equipment_id.strip():
+            raise ValueError("equipment_id must be a non-empty canonical identity.")
         node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
         if node is None:
             return "REMOVED"
+        binding = getattr(node, "core_binding", None)
+        if isinstance(binding, Mapping):
+            binding = SLDCoreEquipmentBinding.from_dict(binding)
+        if not isinstance(binding, SLDCoreEquipmentBinding):
+            return "UNQUALIFIED_UNRESOLVED"
+        if binding.qualification != "qualified":
+            return "UNQUALIFIED_UNRESOLVED"
+        if binding.equipment_id != equipment_id:
+            raise ValueError(
+                "SLD node logical equipment identity disagrees with its qualified Core binding."
+            )
+        self._require_qualified_binding(binding, core_object)
         snapshot = self._snapshot_node_state(node)
         attached = tuple(
             connection for connection in self.document.model.connections
@@ -3142,6 +3157,7 @@ class SLDService:
         transaction.record_undo(restore)
 
         node.equipment_id = None
+        node.core_binding = None
         node.properties.pop("projection_source", None)
         node.properties["lifecycle_state"] = "ORPHANED"
         node.properties["orphaned_equipment_id"] = equipment_id
