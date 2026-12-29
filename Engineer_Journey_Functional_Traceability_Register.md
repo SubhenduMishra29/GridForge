@@ -4262,3 +4262,10 @@ A3.8.6 refinement — fixed the multi-document binding-generation allocator gap.
 - FBD engineer journey: the existing authoring status row now shows the current spatial-canvas zoom percentage. The value is projected from the `EngineeringCanvasView`'s canonical `NavigationController`, initialized from its actual scale and refreshed by zoom-change notifications.
 - `FBDWorkspaceView.dispose()` unregisters the listener before disposing the view. This is presentation-only and does not change FBD page, node, port, connection or variable authoring semantics.
 - GUI acceptance for wheel/toolbar/fit/reset, page switching and workspace disposal remains pending; source-only implementation is recorded.
+
+### SH-11 Phase 1B — Control selection and SLD Inspector lifecycle (2026-12-29)
+
+- Control engineer journey now has an explicit single-target selection contract. Additive or mixed component/connection identities are rejected by clearing the canonical Control selection domains and the Inspector/canvas projection; no arbitrary last-selected identity is presented.
+- Control deselection clears component, connection and rung selection plus Inspector context through the existing SelectionManager bridge.
+- SLD Properties projection is source-confirmed to clear on empty selection, document activation changes and project activation/lifecycle transitions through SelectionProjectionCoordinator.
+- Study case/result context unification and all-discipline empty-selection/action-availability acceptance remain open. GUI/keyboard/accessibility acceptance remains pending.
