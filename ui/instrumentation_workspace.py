@@ -41,7 +41,7 @@ class InstrumentationWorkspace(QWidget):
         self._scope_label.setObjectName("InstrumentationProjectScope")
         self._refresh_button = QPushButton("Refresh inventory and acquisition status", self)
         self._refresh_button.clicked.connect(self.refresh)
-        self._table = QTableWidget(0, 27, self)
+        self._table = QTableWidget(0, 31, self)
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
             "Equipment", "Equipment ID", "Equipment incarnation", "Type",
@@ -52,7 +52,8 @@ class InstrumentationWorkspace(QWidget):
             "Latest producer diagnostic", "Physical source family",
             "Physical interface", "Interface quantity", "Interface unit",
             "Installation", "Monitored equipment", "Monitored point",
-            "Physical source status", "Acquisition status",
+            "Physical source status", "Acquisition status", "Route health",
+            "Live sample", "Control / Protection consumers", "Reconciliation",
         ))
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -100,6 +101,25 @@ class InstrumentationWorkspace(QWidget):
         except (RuntimeError, ValueError):
             acquisition_by_equipment = {}
             acquisition_unavailable = True
+        try:
+            reconciliations = tuple(self._application.read_temperature_signal_consumer_reconciliation())
+            reconciliation_error = None
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            reconciliations = ()
+            reconciliation_error = str(exc)
+        try:
+            route_records = tuple(self._application.read_temperature_sensor_route_health())
+            route_health_unavailable = False
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError):
+            route_records = ()
+            route_health_unavailable = True
+        by_sensor: dict[str, list[Any]] = {}
+        for item in reconciliations:
+            by_sensor.setdefault(item.sensor_equipment_id, []).append(item)
+        by_terminal = {
+            (item.equipment_id, item.terminal_role, item.equipment_incarnation_id): item
+            for item in route_records
+        }
         self._scope_label.setText(
             f"Project {snapshot.project_id} · activation {snapshot.activation_generation}"
         )
@@ -110,6 +130,17 @@ class InstrumentationWorkspace(QWidget):
         ]
         self._table.setRowCount(len(rows))
         for row, (equipment, terminal, acquisition) in enumerate(rows):
+            linked = by_sensor.get(equipment.equipment_id, ())
+            route = by_terminal.get((equipment.equipment_id, terminal.terminal_role, equipment.equipment_incarnation_id))
+            sample_states = sorted({
+                f"{item.sample_validity or 'No sample'} ({'available' if item.sample_available else 'unavailable'})"
+                for item in linked
+            })
+            consumers = sorted({
+                f"{consumer.endpoint_kind.replace('_', ' ').title()}: {consumer.owner_id}/{consumer.port} [{consumer.status}]"
+                for item in linked for consumer in item.consumers
+            })
+            overall = sorted({item.overall_status for item in linked})
             values = (
                 equipment.name,
                 equipment.equipment_id,
@@ -151,9 +182,16 @@ class InstrumentationWorkspace(QWidget):
                     acquisition.status if acquisition is not None
                     else "Unavailable" if acquisition_unavailable else "No status"
                 ),
+                route.status if route is not None else ("Unavailable" if route_health_unavailable else "No route evidence"),
+                "; ".join(sample_states) or "No channel sample",
+                "; ".join(consumers) or "No Control/Protection consumer",
+                ", ".join(overall) if overall else ("Unavailable" if reconciliation_error else "No instrument mapping"),
             )
             for column, value in enumerate(values):
-                self._table.setItem(row, column, QTableWidgetItem(str(value)))
+                cell = QTableWidgetItem(str(value))
+                if column == 30 and reconciliation_error:
+                    cell.setToolTip(reconciliation_error)
+                self._table.setItem(row, column, cell)
         self._table.resizeColumnsToContents()
 
     def dispose(self) -> None:
