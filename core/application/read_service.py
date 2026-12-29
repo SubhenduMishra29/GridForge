@@ -41,6 +41,8 @@ from .read_models import (
     MeasurementChannelConfigurationReadModel,
     EngineeringParameterReadModel,
     NetworkReadModel,
+    InstrumentationEquipmentItemReadModel,
+    InstrumentationTerminalReadModel,
     ProtectionReadModel,
     RelayInputBindingReadModel,
     RelayReadModel,
@@ -297,6 +299,10 @@ class ReadService(ABC):
     @abstractmethod
     def element(self, element_type: str, object_id: str) -> ElementReadModel: raise NotImplementedError
 
+    def instrumentation_equipment(self) -> tuple[InstrumentationEquipmentItemReadModel, ...]:
+        """Return physical RTD/Thermocouple identities when supported by the adapter."""
+        raise NotImplementedError("This read adapter does not expose instrumentation equipment.")
+
 class NetworkReadService(ReadService):
     """Default read adapter over the authoritative Core Network aggregate."""
     def __init__(self, network: Network) -> None:
@@ -323,6 +329,54 @@ class NetworkReadService(ReadService):
             for connection in self._network.connectivity.connections
         )
         return NetworkReadModel(elements=tuple(elements), simple_wires=simple_wires)
+
+    def instrumentation_equipment(self) -> tuple[InstrumentationEquipmentItemReadModel, ...]:
+        """Project the active Network's existing RTD/Thermocouple objects and terminals.
+
+        The returned keys are presentation identities composed from equipment
+        incarnation (or legacy equipment ID) and canonical terminal role.
+        They are not persisted terminal numbers or replacement Core objects.
+        """
+        projected: list[InstrumentationEquipmentItemReadModel] = []
+        for equipment_type, collection, configuration_field in (
+            ("RTD", self._network.rtds, "wiring_configuration"),
+            ("THERMOCOUPLE", self._network.thermocouples, "thermocouple_type"),
+        ):
+            for equipment in collection:
+                equipment_id = str(equipment.id)
+                incarnation_id = getattr(equipment, "equipment_incarnation_id", None)
+                identity_owner = incarnation_id or equipment_id
+                terminals = tuple(
+                    InstrumentationTerminalReadModel(
+                        terminal_key=f"{identity_owner}::{terminal.role}",
+                        equipment_id=equipment_id,
+                        equipment_incarnation_id=incarnation_id,
+                        terminal_role=str(terminal.role),
+                        endpoint_id=(
+                            str(getattr(terminal.endpoint, "id"))
+                            if getattr(terminal, "endpoint", None) is not None
+                            and getattr(terminal.endpoint, "id", None) is not None
+                            else None
+                        ),
+                        connected=terminal.endpoint is not None,
+                    )
+                    for terminal in equipment.terminals
+                )
+                configuration = getattr(equipment, configuration_field, None)
+                configuration_value = getattr(configuration, "value", configuration)
+                projected.append(
+                    InstrumentationEquipmentItemReadModel(
+                        equipment_id=equipment_id,
+                        equipment_incarnation_id=incarnation_id,
+                        equipment_type=equipment_type,
+                        name=str(equipment.name),
+                        configuration=str(configuration_value),
+                        in_service=bool(equipment.in_service),
+                        terminals=terminals,
+                    )
+                )
+        return tuple(sorted(projected, key=lambda item: (item.equipment_type, item.equipment_id)))
+
     def study_applicability(self, study_id: str) -> Mapping[str, Any]:
         """Return one immutable, network-wide Line/Cable study-data report."""
         from core.analysis.network_line_cable_applicability import (
