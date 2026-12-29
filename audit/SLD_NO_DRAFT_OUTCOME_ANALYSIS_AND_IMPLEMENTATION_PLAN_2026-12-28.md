@@ -2237,3 +2237,9 @@ B3 branch replacement is implemented; legacy import qualification remains couple
 6. Add source regression for v4/v5 round-trip, quarantine preservation, incomplete/ready/bound connections, and save/close/reopen; execute only when authorized.
 
 **Disposition:** no schema bump or active serializer switch in this audit. Premature activation would fail on live connections with missing intent and could lose endpoint identity. Engineering acceptance remains pending.
+
+
+### A3.26 — B6.1 SLDController typed connection forwarding (2026-12-29)
+- Corrected SLDController.add_connection to forward the SLDConnection's typed source_reference, target_reference, intent and core_binding into AddSLDConnectionCommand. Also forwards connection_kind, core_connection_id, presentation_owner and projection_source; legacy endpoint payload, route and layer remain forwarded.
+- This prevents typed connection contracts already present on the SLDConnection from being silently dropped at the UI→Application boundary. It does not invent missing typed intent or endpoint references. Branch-lead projection, Simple Wire projection/reconciliation, reconnection/undo and v4 migration remain open B6 dependencies.
+- Exact source fetch-back confirmed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
