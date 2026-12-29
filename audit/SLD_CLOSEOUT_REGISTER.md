@@ -402,3 +402,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Seven batches frozen for planning: Core identity; create-command/factory/handler/service propagation; direct construction and replacement classification; Core DTO/network migration; SLD binding/reconciliation; canonical SLD schema and active adapter migration; lifecycle/rollback/undo-redo integration.
 - Implementation remains blocked on exact legacy-unqualified v5 node representation, binding_revision field naming/semantics, exhaustive indirect creation factory propagation, and preserve/new/restore/legacy classification of direct constructors and replacements.
 - No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+### SLD — A3.17 identity compatibility blockers resolved (2026-12-29)
+
+- v5 legacy representation: v4 node equipment_id becomes a typed core_binding reference marked qualification="legacy_unqualified" with preserved logical ID and null incarnation/generation. It is not an active binding and cannot authorize Core reconciliation. Authoring-only/no-Core-reference nodes retain core_binding=null.
+- Retain binding_revision name for compatibility; semantically it is SLD binding-lifecycle generation only. Qualified bindings require canonical incarnation UUID and non-negative generation; legacy-unqualified records have null generation.
+- Freeze create-command owners across model, battery, breaker, capacitor, motor, measurement, PT, reactor, solar and synchronous-machine modules. B2 must exhaustively search indirect factories/call sites. Command identity remains separate from equipment incarnation; redo reuses the original command token.
+- Direct construction defaults to trusted new incarnation; command path supplies command token; restore supplies persisted token; legacy import explicitly remains unqualified. Line/Cable conversion preserves incarnation because canonical branch ID and exact endpoint objects remain unchanged. Relay and TemperatureInstrument are separate identity decisions.
+- No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
