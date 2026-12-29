@@ -154,6 +154,7 @@ def build_temperature_instrument_read_models(
     continuity: Mapping[str, tuple[str, tuple[str, ...], tuple[str, ...]]],
     channel_reconciliation: Iterable[Any],
     acquisition_status: Any,
+    projection_diagnostics: Iterable[str] = (),
 ) -> tuple[TemperatureInstrumentReadModel, ...]:
     """Join per-instrument declarations to exact project-scoped engineering evidence."""
     if not isinstance(project_id, str) or not project_id.strip():
@@ -191,6 +192,7 @@ def build_temperature_instrument_read_models(
     acquisition_items = tuple(getattr(acquisition_status, "items", ())) if acquisition_status is not None else ()
     acquisition_by_sensor = {item.equipment_id: item for item in acquisition_items}
     acquisition_diagnostics = tuple(getattr(acquisition_status, "diagnostics", ())) if acquisition_status is not None else ()
+    projection_diagnostics = tuple(str(item).strip() for item in projection_diagnostics if str(item).strip())
     interfaces = {item.id: item for item in inventory.interfaces}
     receiver_inputs = {item.id: item for item in inventory.receiver_inputs}
     calibrations = {item.id: item for item in inventory.calibrations}
@@ -286,6 +288,7 @@ def build_temperature_instrument_read_models(
             physical_continuity_status=continuity_status,
             physical_route_ids=route_ids,
             physical_continuity_diagnostics=continuity_diagnostics,
+            projection_diagnostics=projection_diagnostics,
             channel_reconciliation=channel_view,
             acquisition=acquisition_view,
             join_status="JOINED" if joined else "PARTIAL",
