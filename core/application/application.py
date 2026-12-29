@@ -9734,7 +9734,13 @@ class Application:
                 candidate_channels = tuple(
                     item for item in channel_configurations
                     if item.source_id == equipment.equipment_id
-                    and (item.source_equipment_type or "").strip().upper() == equipment.equipment_type
+                    and (
+                        (item.source_equipment_type or "").strip().upper() == equipment.equipment_type
+                        or (
+                            item.source_reference is not None
+                            and item.source_reference.get("source_id") == equipment.equipment_id
+                        )
+                    )
                 )
                 channel_configuration = None
                 status = "NO_CHANNEL"
@@ -9835,7 +9841,9 @@ class Application:
                     adapter_id is not None and registered_adapter_id == adapter_id
                 )
                 if profile is not None and channel_configuration is not None:
-                    if registered_adapter_id is not None and registered_adapter_id != adapter_id:
+                    if physical_source_status not in {"PHYSICAL_SOURCE_VALIDATED", "CORE_TERMINAL_SOURCE"}:
+                        status = physical_source_status
+                    elif registered_adapter_id is not None and registered_adapter_id != adapter_id:
                         status = "ADAPTER_IDENTITY_MISMATCH"
                     elif not adapter_registered:
                         status = "ADAPTER_NOT_REGISTERED"
