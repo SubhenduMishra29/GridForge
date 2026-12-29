@@ -3966,3 +3966,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Remove the zoom listener before disposing the canvas aggregate.
 - [ ] Verify wheel/toolbar/fit/reset readout, editor activation transitions and teardown in an authorized GUI session.
 - Status: source correction integrated from PR #2109; acceptance pending. No runtime/GUI checks run.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-01 annotation collision and viewport clearance
+- [x] Include visible committed/draft equipment and wire/phase-overlay scene bounds in annotation collision avoidance.
+- [x] Keep non-selectable annotations within viewport bounds using transient graphics translation; preserve authored coordinates as the reset point.
+- [x] Preserve selectable terminal-block annotation positions; publish viewport changes for scroll and resize; remove viewport listeners on NavigationController disposal.
+- [ ] Verify dense annotation layouts, pan/zoom/resize, edge containment, terminal-block drag-to-commit and workspace teardown in an authorized GUI session.
+- Status: latest combined source correction integrated from PR #2107; earlier #2101/#2104 are superseded. Acceptance pending.
