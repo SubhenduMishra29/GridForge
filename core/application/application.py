@@ -98,7 +98,7 @@ from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
 from .recovery_artifacts import RecoveryArtifactStore
-from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
+from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, InstrumentationEquipmentReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .study_result_export import StudyResultExportService
 from .results import ApplicationResult
@@ -9625,6 +9625,31 @@ class Application:
             service = self._active_instrumentation_wiring_service()
             command = service.create_retire_terminal_block_command(terminal_block_id)
             return self.execute(command)
+
+    def read_instrumentation_equipment(self) -> InstrumentationEquipmentReadModel:
+        """Return RTD/Thermocouple identities and their existing Core terminals."""
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Instrumentation equipment reads require an active project.")
+            context = lifecycle.context
+            service = self._instrumentation_wiring_service
+            if context is None or service is None:
+                raise RuntimeError("Active instrumentation project scope is unavailable.")
+            if (
+                service.project_id != context.project_id
+                or service.activation_generation != lifecycle.activation_generation
+            ):
+                raise RuntimeError("Instrumentation equipment read scope is stale for the active project generation.")
+            read_service = self._read_service
+            projector = getattr(read_service, "instrumentation_equipment", None)
+            if not callable(projector):
+                raise RuntimeError("Application network read service does not expose instrumentation equipment.")
+            return InstrumentationEquipmentReadModel(
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                equipment=tuple(projector()),
+            )
 
     def read_instrumentation_wiring(self) -> InstrumentationWiringReadModel:
         """Return the detached physical wiring inventory for the active project."""
