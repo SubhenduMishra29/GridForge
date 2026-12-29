@@ -3625,13 +3625,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Keep schema cutover and acceptance blocked; no tests/runtime/GUI/engineering checks performed.
 
 
-### Multi-object insertion compensation — 2026-12-29
+## 2026-12-29 — SH-11 VIS-DRAW-01 annotation/equipment/wire collision
 
-- [x] Harden partial connection-create cleanup with exact expected node/endpoint/route/layer/Core mapping identity checks.
-- [x] Guard original wire rollback with full typed snapshot comparison.
-- [x] Guard existing inserted-node rollback with expected post-insertion position/properties/presentation/layer/typed contracts.
-- [x] Fetch back final SLDService source blob 4bb619a95324564f5cbe6b7ed9a0250153fc1264.
-- [ ] Define typed endpoint-reference mapping for original source → first replacement wire, inserted equipment input/output terminals, and second replacement wire → original target.
-- [ ] Bind each replacement connection to its own new Core connection identity and intent; do not copy old Core binding to both.
-- [ ] Continue audit of route/reconnection and remaining direct legacy snapshots after typed insertion mapping.
-- [ ] Keep controller/canvas migration and schema cutover blocked until service contracts are complete.
+- [x] Use committed/draft realized-node bounds; exclude only each annotation's owning equipment.
+- [x] Include visible committed connections, draft connections and phase-domain overlay segments as collision obstacles.
+- [x] Exclude hidden wire layers; never exempt wires by annotation ownership.
+- [x] Preserve priority, density, zoom, scale-down/hide policy and persisted authoring coordinates.
+- [ ] Verify dense multi-wire diagrams, multiple labels, hidden layers, zoom and high-DPI in authorized GUI acceptance.
+- [ ] Assess viewport-edge clipping/overflow separately.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
