@@ -4210,3 +4210,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Line/Cable creation and Simple Wire-to-Line/Cable replacement supply transaction-visible Core evidence.
 - Historical undo/rollback restoration preserves the captured typed binding identity and generation; allocator state is not rewound.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Source fetch-back only; runtime and engineering acceptance remain open.
+
+
+### A3.8.3 — Persistence and activation audit (2026-12-29) — BLOCKED
+
+- Active SLD persistence remains schema 4. `SLDDocument.to_dict()` delegates to `SLDModel.to_dict()`; `SLDNode.to_dict()` omits typed `authoring` and `core_binding`, so equipment incarnation UUID and binding generation are lost across active save serialization.
+- Typed v5 serializer/deserializer methods exist but are dormant. The migration registry has no SLD 4-to-5 step; `SLD_SCHEMA_VERSION` remains 4.
+- v5 connections require explicit intent and typed endpoint references. Legacy v4 connections must migrate conservatively as incomplete/non-authoritative unless exact Core binding evidence can be established.
+- **Status:** BLOCKING PERSISTENCE DEFECT IDENTIFIED; implementation pending. Do not claim save/reopen integrity or lifecycle acceptance.
