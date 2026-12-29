@@ -3441,3 +3441,14 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Verify dense layouts, multi-label terminal blocks, hidden layers, zoom changes and crowded neighbouring equipment in authorized GUI acceptance.
 - [ ] Separately assess annotation-vs-wire overlap and viewport-edge clipping/overflow; neither is claimed resolved by this change.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-01 annotation/wire collision follow-through
+
+- [x] Include visible committed connection graphics in transient annotation collision obstacles.
+- [x] Include visible draft connection graphics in transient annotation collision obstacles.
+- [x] Include visible phase-domain overlay connection segments; omit hidden wire layers.
+- [x] Preserve own-equipment-only exclusion, annotation priority/density/zoom/scale-down/hide policy and persisted annotation coordinates.
+- [ ] Verify dense multi-wire diagrams, multiple labels, hidden layers, zoom and high-DPI in authorized GUI acceptance.
+- [ ] Assess viewport-edge clipping/overflow separately.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Static source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
