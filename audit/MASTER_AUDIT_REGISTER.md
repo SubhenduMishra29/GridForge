@@ -2999,3 +2999,14 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - A2 end-to-end compatibility remains incomplete; strict v5 document persistence and downstream propagation remain open.
 - No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
 - Disposition: factory source correction complete; A2 integration remains open.
+
+
+### GF-MASTER-0200 — Explicit v5 SLDDocument boundary (2026-12-29)
+
+- Added detached v5 document serializer/deserializer and strict envelope validation, delegating model validation to SLDModel.from_v5_dict.
+- Preserved existing v4 serializer/deserializer and validator path.
+- Kept active SLD schema constant, project package writer, migration registry and project schema unchanged.
+- Fetched final source back; blob SHA: 1fd0bb696fddaaa0538764b9aef62b8254ecd7b0.
+- v5 document persistence is not yet wired into package save/load; command/service/consumer integration remains open.
+- No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+- Disposition: detached v5 document boundary source added; package cutover remains blocked.
