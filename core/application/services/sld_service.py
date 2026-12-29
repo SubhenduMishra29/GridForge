@@ -3728,9 +3728,7 @@ class SLDService:
             "equipment_id": branch_id,
             "semantic_role": "TO",
         }
-        if (source_reference is None) != (target_reference is None):
-            raise ValueError("Line/Cable external typed endpoint references must be supplied as a pair.")
-        if source_reference is not None and (
+        if (source_reference is not None or target_reference is not None) and (
             isinstance(source_revision, bool)
             or not isinstance(source_revision, int)
             or source_revision < 0
