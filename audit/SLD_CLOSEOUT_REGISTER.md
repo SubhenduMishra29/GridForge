@@ -458,3 +458,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Legacy-unqualified or missing bindings are preserved unresolved and are not mutated or removed. Qualified mismatch aborts the shared transaction. Orphaned nodes clear the active binding; undo snapshot restores the exact original binding.
 - Standalone Line/Cable path no longer reconciles the equipment node twice. Source fetch-back confirmed all three changed source files.
 - Remaining: B5.2 regression and undo/redo acceptance; B5.3 branch replacement continuity; active SLD v5 persistence and full engineer journeys. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B5.3 Line/Cable replacement incarnation continuity — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application supplies the authoritative replacement Core object to SLD reconciliation. Core conversion preserves equipment incarnation, branch ID and exact endpoint objects.
+- SLD requires the exact qualified node binding and expected pre-conversion semantic kind. It updates the branch node kind and paired Core-mapped lead kinds without changing binding generation, route or endpoint identity. Missing/legacy binding, duplicate nodes, orphan/partial leads and stale kind fail closed.
+- Undo restores semantic properties only after verifying exact node/lead object identities and expected current binding/state. New branch projection paths validate branch type and use authoritative Core identity for a fresh qualified binding.
+- Source fetch-back confirmed Application, SLDService and BranchModelService. Undo/redo regression, active SLD v5 persistence and complete engineering journeys remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks. Engineering acceptance remains pending.
