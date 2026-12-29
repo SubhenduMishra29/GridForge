@@ -9682,6 +9682,15 @@ class Application:
             configurations_by_id = {
                 item.channel_id: item for item in channel_configurations
             }
+            instrumentation_service = self._project_instrumentation_service
+            if (
+                instrumentation_service is None
+                or instrumentation_service.project_id != project_id
+                or instrumentation_service.activation_generation != generation
+                or instrumentation_service.collection.project_id != project_id
+            ):
+                raise RuntimeError("Physical instrumentation inventory is stale for the active project generation.")
+            physical_instrumentation = instrumentation_service.collection
             runtime = getattr(self, "acquisition_runtime_service", None)
             health_service = getattr(self, "acquisition_health_service", None)
             health_by_channel: dict[str, Any] = {}
@@ -9747,6 +9756,73 @@ class Application:
                 elif len(candidate_channels) > 1:
                     status = "AMBIGUOUS_CHANNEL"
 
+                physical_source_family = None
+                physical_interface_id = None
+                physical_installation_id = None
+                physical_interface_quantity = None
+                physical_interface_unit = None
+                monitored_equipment_id = None
+                monitored_point_id = None
+                physical_source_status = "NO_CHANNEL"
+                if channel_configuration is not None:
+                    if channel_configuration.source_reference is None:
+                        physical_source_status = (
+                            "CORE_TERMINAL_SOURCE"
+                            if channel_configuration.source_terminal_reference is not None
+                            else "SOURCE_REFERENCE_MISSING"
+                        )
+                    else:
+                        try:
+                            from core.measurement.measurement_source_reference import MeasurementSourceReference
+                            physical_reference = MeasurementSourceReference.from_mapping(
+                                channel_configuration.source_reference
+                            )
+                            physical_source_family = physical_reference.source_family
+                            physical_interface_id = physical_reference.interface_id
+                            physical_installation_id = channel_configuration.source_installation_id
+                            if physical_reference.source_id != equipment.equipment_id:
+                                physical_source_status = "PHYSICAL_SOURCE_ID_MISMATCH"
+                            else:
+                                physical_source = physical_instrumentation.source(physical_reference.source_id)
+                                if physical_source.source_family != physical_reference.source_family:
+                                    physical_source_status = "PHYSICAL_SOURCE_FAMILY_MISMATCH"
+                                else:
+                                    physical_interface = physical_source.interface(physical_reference.interface_id)
+                                    physical_interface_quantity = physical_interface.quantity
+                                    physical_interface_unit = physical_interface.unit
+                                    installation_matches = tuple(
+                                        item for item in physical_instrumentation.installations
+                                        if item.installation_id == channel_configuration.source_installation_id
+                                    )
+                                    if len(installation_matches) != 1:
+                                        physical_source_status = "PHYSICAL_INSTALLATION_MISSING"
+                                    else:
+                                        installation = installation_matches[0]
+                                        monitored_equipment_id = installation.monitored_equipment_id
+                                        monitored_point_id = installation.monitored_point_id
+                                        if (
+                                            installation.source_id != physical_reference.source_id
+                                            or installation.interface_id != physical_reference.interface_id
+                                        ):
+                                            physical_source_status = "PHYSICAL_INSTALLATION_MISMATCH"
+                                        elif physical_interface.signal_kind != "analog" or not (
+                                            physical_interface.quantity == "temperature"
+                                            or physical_interface.quantity.endswith("_temperature")
+                                        ):
+                                            physical_source_status = "PHYSICAL_INTERFACE_NOT_TEMPERATURE"
+                                        elif physical_interface.unit.casefold() != channel_configuration.unit.casefold():
+                                            physical_source_status = "PHYSICAL_INTERFACE_UNIT_MISMATCH"
+                                        elif (
+                                            physical_interface.phase is not None
+                                            and physical_interface.phase.upper() != channel_configuration.phase.upper()
+                                        ):
+                                            physical_source_status = "PHYSICAL_INTERFACE_PHASE_MISMATCH"
+                                        elif channel_configuration.signal_type.upper() != "TEMPERATURE":
+                                            physical_source_status = "CHANNEL_SIGNAL_TYPE_MISMATCH"
+                                        else:
+                                            physical_source_status = "PHYSICAL_SOURCE_VALIDATED"
+                        except (KeyError, TypeError, ValueError):
+                            physical_source_status = "PHYSICAL_SOURCE_REFERENCE_UNRESOLVED"
                 channel_id = channel_configuration.channel_id if channel_configuration is not None else None
                 sample = channel_samples.get(channel_id) if channel_id is not None else None
                 channel_health = health_by_channel.get(channel_id) if channel_id is not None else None
@@ -9804,6 +9880,14 @@ class Application:
                     commissioning_status=(
                         sample.commissioning_status if sample is not None else None
                     ),
+                    physical_source_family=physical_source_family,
+                    physical_interface_id=physical_interface_id,
+                    physical_installation_id=physical_installation_id,
+                    physical_interface_quantity=physical_interface_quantity,
+                    physical_interface_unit=physical_interface_unit,
+                    monitored_equipment_id=monitored_equipment_id,
+                    monitored_point_id=monitored_point_id,
+                    physical_source_status=physical_source_status,
                     status=status,
                 ))
             return InstrumentationAcquisitionStatusReadModel(
