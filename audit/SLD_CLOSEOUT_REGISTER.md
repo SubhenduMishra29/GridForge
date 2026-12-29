@@ -352,3 +352,12 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Application supplies the post-mutation Core Network topology revision through a fail-closed accessor for both replacement connection bindings.
 - Remaining: define equipment binding-generation/incarnation semantics; verify each connection binding against live Core identity/endpoints/revision; complete pair-removal and branch-replacement compensation; audit all mutation, snapshot, undo and redo paths.
 - Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+### SLD — equipment identity lifecycle contract (2026-12-29)
+
+- Verified `ElectricalObject` logical identity is type + visible ID; `NetworkRegistry` enforces a single live registration and exact-object removal; runtime network membership token is not durable.
+- Command undo executes captured inverse operations; redo re-executes the immutable command. Core persistence DTO currently carries type, visible ID, state and terminal references, but no durable equipment-incarnation token. SLD v5 `SLDCoreEquipmentBinding` carries `equipment_id` and `binding_revision` only.
+- Freeze separate identities: logical equipment ID; immutable equipment-incarnation identity retained by the creation command across undo/redo and persisted/restored by Core DTOs; SLD binding generation owned by the SLD binding lifecycle and independent of project model revision.
+- Deletion invalidates active binding; undo restores original object/incarnation and binding snapshot; redo replays same creation identity. Legacy records without incarnation evidence remain legacy-unqualified until controlled recommission/rebind. Never infer incarnation from visible ID or runtime network token.
+- Design-only closeout: no source/schema change. Next: inventory all equipment creation command/service paths and SLD v5 persistence/migration before implementation. Source-only verification; engineering acceptance pending.
