@@ -728,3 +728,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 
 - SLDController.add_connection now preserves typed source/target references, connection intent and Core connection binding when forwarding to AddSLDConnectionCommand. It also forwards connection kind, Core connection grouping ID, presentation owner and projection source.
 - This closes the controller's typed-data dropping gap only. Missing intents/references are not synthesized here; branch-lead and Simple Wire projection paths plus v4 migration still require explicit v5 contracts. Source fetch-back only; acceptance pending.
+
+
+## 2026-12-29 — B6.2 Core terminal identity contract conflict
+
+- SLD v5 core_terminal currently requires terminal_id. Core Terminal has no independent persisted ID; canonical Core endpoint identity is owning equipment ID + terminal_role (EndpointReference and TopologyEndpointReference).
+- Do not synthesize terminal_id from a display label or role. Either align the SLD v5 endpoint union to equipment_id + semantic_role or introduce durable Core terminal IDs across Terminal, EndpointReference and TopologyEndpointReference with migration. Recommended: align SLD v5 to the existing Core identity and keep terminal designation/numbering separate.
+- Await explicit approval before changing the frozen endpoint schema. B6 remains open.
