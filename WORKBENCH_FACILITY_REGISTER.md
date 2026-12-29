@@ -735,3 +735,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - SLD v5 core_terminal currently requires terminal_id. Core Terminal has no independent persisted ID; canonical Core endpoint identity is owning equipment ID + terminal_role (EndpointReference and TopologyEndpointReference).
 - Do not synthesize terminal_id from a display label or role. Either align the SLD v5 endpoint union to equipment_id + semantic_role or introduce durable Core terminal IDs across Terminal, EndpointReference and TopologyEndpointReference with migration. Recommended: align SLD v5 to the existing Core identity and keep terminal designation/numbering separate.
 - Await explicit approval before changing the frozen endpoint schema. B6 remains open.
+
+## 2026-12-29 — B6.3 Core terminal identity alignment — SOURCE IMPLEMENTED
+
+- User approved retaining Core's existing terminal identity: owning equipment ID + semantic role. No independent durable Core terminal ID is introduced.
+- SLD v5 `core_terminal` now requires `node_id`, `equipment_id` and `semantic_role`; optional phase/conductor/terminal-block fields are non-identity qualifiers. The synthetic `terminal_id` field has been removed from the typed reference contract.
+- Simple Wire insertion/replacement endpoint projection no longer fabricates an `equipment_id:role` terminal ID. It persists the Core equipment+role identity.
+- Source fetch-back confirmed both changes. Structural/Core association validation, typed intents for all live connection paths, v4 migration and active v5 persistence remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; acceptance pending.
