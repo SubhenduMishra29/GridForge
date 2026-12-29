@@ -3995,10 +3995,18 @@ class SLDService:
         endpoint_b: Mapping[str, Any],
         end: str,
         transaction: Transaction,
+        source_reference: Mapping[str, Any] | None = None,
+        target_reference: Mapping[str, Any] | None = None,
+        intent: Mapping[str, Any] | None = None,
+        core_binding: Mapping[str, Any] | None = None,
     ) -> str:
-        """Rebind only the selected SLD endpoint; preserve the opposite anchor and route."""
+        """Atomically rebind one endpoint and its complete typed Core association."""
         if end not in {"source", "target"}:
             raise ValueError("SLD reconnect end must be 'source' or 'target'.")
+        if (intent is None) != (core_binding is None):
+            raise ValueError("SLD reconnect intent and Core binding must be supplied together.")
+        if core_binding is not None and (source_reference is None or target_reference is None):
+            raise ValueError("A bound SLD reconnect requires both typed endpoint references.")
         matches = tuple(
             item for item in self.document.model.connections
             if str(item.properties.get("core_connection_id", "")) == str(connection_id)
@@ -4017,16 +4025,14 @@ class SLDService:
             raise ValueError(
                 f"Core connection {connection_id!r} maps to a non-Simple-Wire SLD presentation."
             )
-        mapped = self._sld_endpoint_from_mapping(endpoint_a if end == "source" else endpoint_b)
-        snapshot = {
-            "source_node_id": connection.source_node_id,
-            "target_node_id": connection.target_node_id,
-            "source_endpoint": None if connection.source_endpoint is None else connection.source_endpoint.to_dict(),
-            "target_endpoint": None if connection.target_endpoint is None else connection.target_endpoint.to_dict(),
-        }
-        original = connection
-        expected_endpoint = dict(mapped)
+
+        mapped_a = self._sld_endpoint_from_mapping(endpoint_a)
+        mapped_b = self._sld_endpoint_from_mapping(endpoint_b)
+        mapped = mapped_a if end == "source" else mapped_b
         expected_node_id = str(mapped["node_id"])
+        snapshot = self._snapshot_connection_state(connection)
+        route_snapshot = snapshot.get("route")
+        original = connection
 
         def restore() -> None:
             current = self.document.model.get_connection_optional(connection.connection_id)
@@ -4034,24 +4040,46 @@ class SLDService:
                 raise ValueError(
                     "Cannot undo Simple Wire SLD reconnection; presentation identity was replaced."
                 )
+            current_route = current.route.to_dict() if current.route is not None else None
+            if current_route != route_snapshot:
+                raise ValueError(
+                    "Cannot undo Simple Wire SLD reconnection; route geometry changed independently."
+                )
             if end == "source":
                 current_endpoint = None if current.source_endpoint is None else current.source_endpoint.to_dict()
-                if current.source_node_id != expected_node_id or current_endpoint != expected_endpoint:
+                if current.source_node_id != expected_node_id or current_endpoint != mapped:
                     raise ValueError("Cannot undo SLD source reconnection; the selected endpoint changed.")
-                current.source_node_id = snapshot["source_node_id"]
-                current.source_endpoint = (
-                    None if snapshot["source_endpoint"] is None
-                    else SLDEndpoint.from_dict(snapshot["source_endpoint"])
-                )
             else:
                 current_endpoint = None if current.target_endpoint is None else current.target_endpoint.to_dict()
-                if current.target_node_id != expected_node_id or current_endpoint != expected_endpoint:
+                if current.target_node_id != expected_node_id or current_endpoint != mapped:
                     raise ValueError("Cannot undo SLD target reconnection; the selected endpoint changed.")
-                current.target_node_id = snapshot["target_node_id"]
-                current.target_endpoint = (
-                    None if snapshot["target_endpoint"] is None
-                    else SLDEndpoint.from_dict(snapshot["target_endpoint"])
-                )
+
+            current.source_node_id = snapshot["source_node_id"]
+            current.target_node_id = snapshot["target_node_id"]
+            current.source_endpoint = (
+                None if snapshot.get("source_endpoint") is None
+                else SLDEndpoint.from_dict(snapshot["source_endpoint"])
+            )
+            current.target_endpoint = (
+                None if snapshot.get("target_endpoint") is None
+                else SLDEndpoint.from_dict(snapshot["target_endpoint"])
+            )
+            current.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            current.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            current.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            current.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
             self.document.mark_modified()
 
         transaction.record_undo(restore)
@@ -4061,11 +4089,21 @@ class SLDService:
         else:
             connection.target_node_id = expected_node_id
             connection.target_endpoint = SLDEndpoint.from_dict(mapped)
-        # The unaffected endpoint object (including terminal-point anchor),
-        # route geometry, route ownership, layer and Core binding are untouched.
+
+        # The typed association describes the complete ordered Core endpoint
+        # pair, so it is replaced as a unit even though only one visual end moves.
+        connection.source_reference = (
+            None if source_reference is None else SLDEndpointReference.from_dict(source_reference)
+        )
+        connection.target_reference = (
+            None if target_reference is None else SLDEndpointReference.from_dict(target_reference)
+        )
+        connection.intent = None if intent is None else SLDConnectionIntent.from_dict(intent)
+        connection.core_binding = (
+            None if core_binding is None else SLDCoreConnectionBinding.from_dict(core_binding)
+        )
         self.document.mark_modified()
         return "REBOUND"
-
     def reconcile_connection_delete(
         self,
         *,
