@@ -16,8 +16,8 @@ Working branch: `balance/engineering-workbench-continuation-2026-12-25`
 
 - RTD terminal roles are projected from the existing Core configuration: 2-wire `A/B`, 3-wire `A/B1/B2`, 4-wire `A1/A2/B1/B2`.
 - Thermocouple terminal roles are projected from the existing Core terminals: `POSITIVE/NEGATIVE`.
-- Core `Terminal` does not expose an independent persisted terminal ID or terminal-number field. The projection therefore supplies a deterministic presentation key from equipment incarnation (or legacy equipment ID) plus canonical terminal role. This key is not represented as a persisted Core terminal ID.
-- No global or project-wide sequential terminal numbering policy was invented. Displayed terminal identification remains the Core semantic role until a separate numbering policy is explicitly defined.
+- Core `Terminal` does not expose an independent persisted terminal ID or terminal-number field. The projection therefore supplies the established deterministic presentation key from equipment ID plus canonical terminal role (the same equipment-ID/role convention used by the UI terminal factory and endpoint identity adapter). Equipment incarnation is carried separately as provenance. This key is not represented as a persisted Core terminal ID.
+- The existing `TerminalPoint.terminal_number` field belongs to a physical terminal-block point in the wiring aggregate; it is not a number assigned to an RTD/Thermocouple Core Terminal. No global or project-wide sequential sensor-terminal numbering policy was invented. Displayed terminal identification remains the Core semantic role until a separate designation/numbering policy is explicitly defined.
 - The table's endpoint status describes the Core terminal endpoint attachment only; it does not claim physical wiring completion.
 - `InstrumentationWiringService` remains the owner of physical instrumentation wiring records, validation and mutation. The workspace does not create MeasurementChannels, SLD power nodes, duplicate terminals or wiring routes.
 
