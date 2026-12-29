@@ -750,3 +750,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - `core_terminal` references must resolve through their SLD node to the matching qualified Core equipment binding and to exactly one actual Core Terminal owned by that equipment with the requested semantic role.
 - Typed endpoint references are parsed strictly, checked against connection node IDs, and compared with the typed Core connection binding endpoints for bound intents. Missing endpoint/binding data and active Core bindings on unbound intents are rejected.
 - Core connectivity record/revision verification and non-Core domain endpoint association validation remain open. v5 persistence is not activated. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; acceptance pending.
+
+## 2026-12-29 — B6.5 bound Core connectivity record verification — SOURCE IMPLEMENTED, PROVENANCE LIMITATION RECORDED
+
+- Bound v5 associations now resolve the authoritative Core connectivity record by canonical connection ID and verify record identity, record discriminator and ordered endpoint pair against the typed SLD references.
+- A source revision greater than the current Network topology revision is rejected. SLD route geometry is never used as evidence of Core topology.
+- Core ConnectivityStore has no per-record creation revision. The validator therefore cannot prove the exact historical creation event if a connection ID is reused; the binding source revision is range-checked, not independently attested by a record-level revision. Do not claim stronger provenance until Core stores that evidence or connection-ID non-reuse is made an explicit invariant.
+- Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; acceptance pending.
