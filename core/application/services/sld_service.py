@@ -137,6 +137,18 @@ class SLDService:
             raise TypeError("documents must be an iterable of SLD documents.") from exc
         generations: list[int] = []
         for document in document_values:
+            persisted_generation = document.get_metadata(
+                self.EQUIPMENT_BINDING_GENERATION_METADATA_KEY, 0
+            )
+            if (
+                isinstance(persisted_generation, bool)
+                or not isinstance(persisted_generation, int)
+                or persisted_generation < 0
+            ):
+                raise ValueError(
+                    "Persisted Core equipment binding generation must be a non-negative integer."
+                )
+            generations.append(persisted_generation)
             model = getattr(document, "model", None)
             nodes = getattr(model, "nodes", None)
             if nodes is None:
