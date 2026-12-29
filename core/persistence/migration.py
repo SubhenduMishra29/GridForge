@@ -761,7 +761,7 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
             qualified_binding_fields = {
                 "kind", "qualification", "equipment_id", "incarnation_id", "binding_revision",
             }
-            if set(binding) not in {frozenset(legacy_binding_fields), frozenset(qualified_binding_fields)}:
+            if frozenset(binding) not in {frozenset(legacy_binding_fields), frozenset(qualified_binding_fields)}:
                 raise SLDMigrationError("SLD " + context + " has an invalid Core equipment binding shape.")
             if binding.get("kind") != "equipment":
                 raise SLDMigrationError("SLD " + context + " Core binding kind must be 'equipment'.")
