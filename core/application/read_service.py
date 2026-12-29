@@ -35,6 +35,7 @@ from core.protection.decision import ProtectionDecision
 from core.model.ct import CTPolarity
 from core.model.cvt import CVTPolarity
 
+from .measurement_channel_qualification import is_instrument_backed_measurement_source_type
 from .read_models import (
     ElementReadModel,
     MeasurementChannelReadModel,
@@ -3466,12 +3467,7 @@ class MeasurementChannelReadService:
         equipment_type = getattr(source_reference, "equipment_type", None)
         equipment_type = getattr(equipment_type, "value", equipment_type)
         source_equipment_type = str(equipment_type).strip().casefold() if equipment_type is not None else None
-        instrument_types = {
-            "ct", "current_transformer", "current_transformers",
-            "pt", "potential_transformer", "potential_transformers",
-            "cvt", "capacitive_voltage_transformer", "capacitive_voltage_transformers",
-        }
-        if source_equipment_type in instrument_types:
+        if is_instrument_backed_measurement_source_type(source_equipment_type):
             if self._commissioning_qualification_provider is None:
                 commissioning_status = "NOT COMMISSIONED"
                 commissioning_diagnostics = (
