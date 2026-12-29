@@ -74,7 +74,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Mapping
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 # ============================================================
@@ -214,10 +214,59 @@ class Command:
                 "payload must be a mapping."
             )
 
+        payload = dict(self.payload)
+        creates_electrical_equipment = (
+            self.command_type.startswith("model.create_")
+            and self.command_type != "model.create_relay"
+        ) or self.command_type in {
+            "connectivity.insert_equipment_into_connection",
+            "connectivity.attach_voltage_instrument_shunt",
+        }
+        if creates_electrical_equipment:
+            raw_incarnation_id = payload.get("equipment_incarnation_id")
+            if raw_incarnation_id is None:
+                incarnation_id = str(uuid4())
+            elif isinstance(raw_incarnation_id, UUID):
+                incarnation_id = str(raw_incarnation_id)
+            elif isinstance(raw_incarnation_id, str):
+                try:
+                    incarnation_id = str(UUID(raw_incarnation_id))
+                except (ValueError, AttributeError) as exc:
+                    raise ValueError(
+                        "equipment_incarnation_id must be a canonical UUID."
+                    ) from exc
+                if raw_incarnation_id != incarnation_id:
+                    raise ValueError(
+                        "equipment_incarnation_id must use canonical lowercase UUID form."
+                    )
+            else:
+                raise TypeError(
+                    "equipment_incarnation_id must be a UUID, canonical UUID string or None."
+                )
+            payload["equipment_incarnation_id"] = incarnation_id
+
         object.__setattr__(
             self,
             "payload",
-            _freeze_value(self.payload),
+            _freeze_value(payload),
+        )
+
+    @property
+    def equipment_incarnation_id(self) -> str | None:
+        """Equipment incarnation carried by an equipment-creation command."""
+        value = self.payload.get("equipment_incarnation_id")
+        return value if isinstance(value, str) else None
+
+    def with_equipment_incarnation_id(self, value: str) -> "Command":
+        """Return an immutable command envelope carrying the supplied incarnation."""
+        payload = dict(self.payload)
+        payload["equipment_incarnation_id"] = value
+        return Command(
+            command_type=self.command_type,
+            payload=payload,
+            command_id=self.command_id,
+            correlation_id=self.correlation_id,
+            causation_id=self.causation_id,
         )
 
 
