@@ -1786,10 +1786,23 @@ class SLDCanvasRenderSystem:
             self._annotation_render_id(annotation.block_id): annotation.node_id
             for annotation in committed.annotations
         }
+        annotation_wire_ids = {
+            connection.connection_id for connection in committed.connections
+        }
+        annotation_wire_ids.update(
+            self._draft_render_id(connection.connection_id)
+            for connection in draft.connections
+        )
+        if phase_domain_overlay is not None:
+            annotation_wire_ids.update(
+                f"phase-domain:connection:{segment.connection_id}"
+                for segment in phase_domain_overlay.segments
+            )
         self._reflow_annotation_layout(
             realized,
             annotation_node_ids,
             annotation_owners,
+            annotation_wire_ids,
         )
         sync_metrics["annotation_reflow_seconds"] = max(0.0, perf_counter() - annotation_reflow_started)
         if self._selection_manager is not None:
@@ -1807,13 +1820,15 @@ class SLDCanvasRenderSystem:
         realized_nodes: dict[str, Any],
         node_render_ids: set[str],
         annotation_owners: dict[str, str],
+        wire_render_ids: set[str],
     ) -> None:
-        """Place annotations around other equipment and higher-priority labels.
+        """Place annotations clear of equipment, wires and higher-priority labels.
 
         The annotation's own equipment is deliberately excluded: its persisted
         anchor/offset may legitimately place a label close to that symbol.
-        Collision geometry is read from the currently realized scene items;
-        no model coordinates or persisted annotation positions are rewritten.
+        Visible committed, draft and phase-domain wire bounds remain obstacles.
+        Collision geometry is presentation-only; no model coordinates or
+        persisted annotation positions are rewritten.
         """
         node_bounds = {}
         for node_id in sorted(node_render_ids):
@@ -1822,6 +1837,15 @@ class SLDCanvasRenderSystem:
                 continue
             node_bounds[node_id] = item.sceneBoundingRect().adjusted(
                 -4.0, -3.0, 4.0, 3.0
+            )
+        wire_bounds = []
+        for wire_id in sorted(wire_render_ids):
+            items = self._items.get(wire_id, ())
+            wire = items[0] if items else None
+            if wire is None or not wire.isVisible():
+                continue
+            wire_bounds.append(
+                wire.sceneBoundingRect().adjusted(-4.0, -4.0, 4.0, 4.0)
             )
         placed_annotation_bounds = []
 
@@ -1853,6 +1877,7 @@ class SLDCanvasRenderSystem:
                 bounds for node_id, bounds in node_bounds.items()
                 if node_id != owner_id
             ]
+            occupied.extend(wire_bounds)
             occupied.extend(placed_annotation_bounds)
             placed = False
             for scale in (1.0, 0.9, 0.8, 0.7, 0.6):
