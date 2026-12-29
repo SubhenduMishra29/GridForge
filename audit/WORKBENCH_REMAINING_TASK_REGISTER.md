@@ -3512,3 +3512,21 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Integrate adapter into detached project migration only after fixture coverage and resolver contracts are reviewed.
 - [ ] Keep schema version, package writer and persistence cutover blocked until full migration reconciliation is ready.
 - [ ] Keep tests/imports/compilation/CI/runtime/GUI/engineering acceptance separate and not run.
+
+
+### A2 compatibility review — 2026-12-29
+
+- [x] Inspect SLDModel factories and v4/v5 serializers.
+- [x] Inspect SLDDocument persistence boundary and current v4 validation.
+- [x] Inspect Application SLD command payloads and handler compatibility surface.
+- [x] Inspect SLDService snapshot/restore, branch replacement and undo/redo preservation requirements.
+- [x] Inspect SLD controller and canvas projection legacy identity consumers.
+- [x] Record compatibility blockers and dependency order in plan Section 31.
+- [ ] Extend model factories with typed v5 contract fields.
+- [ ] Add strict v5 SLDDocument serializer/deserializer and validator, without changing schema constants or package writer.
+- [ ] Carry typed contracts through Application commands, handlers and inverse journals.
+- [ ] Preserve typed fields in SLDService snapshots, rollback and branch replacement.
+- [ ] Update controller/canvas consumers to resolve typed Core bindings while retaining v4 compatibility.
+- [ ] Implement durable project-level quarantine and atomic all-document migration.
+- [ ] Author fixture builders and golden expected outputs; do not execute tests.
+- [ ] Keep A3 and schema version cutover blocked until the above source integration is complete.
