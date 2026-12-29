@@ -4322,3 +4322,8 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 
 
 A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
+
+
+### SH-11 VIS-DRAW-06 — palette/canvas Busbar stroke-weight parity (2026-12-29)
+- Preserved the canonical `SymbolDefinition.stroke_width` for explicitly weighted line primitives in the equipment palette; the override is scoped with painter save/restore. Generic line widths and non-line primitives retain their existing rendering.
+- Source integration only; visual parity and GUI acceptance remain pending.
