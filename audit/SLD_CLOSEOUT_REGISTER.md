@@ -369,3 +369,12 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Internal typed SLDNode v5 representation carries `core_binding`; canonical persisted SLD schema remains 4, whose validator requires `equipment_id` and does not allow `core_binding`. This mismatch blocks safe implementation of persisted incarnation binding until the SLD persistence schema/migration path is coordinated with Core DTO migration.
 - Project schema migrations and SLD schema migrations are independent versioned pipelines. Keep their version ownership separate.
 - No implementation changes. Next: complete direct Core construction and service-constructor inventory; trace SLDDocument serializer/deserializer and binding reconciliation. Source-only audit; engineering acceptance pending.
+
+### SLD — A3.13 direct construction and persistence route audit (2026-12-29)
+
+- Active `.gridforge` SLD persistence uses `ProjectWorkspaceAdapter` collection serializer/deserializer calling `SLDDocument.to_dict()` and `SLDDocument.from_dict()`. These use SLD v4; typed v5 methods are not wired into this route.
+- v4 `SLDNode.to_dict()` persists legacy `equipment_id` and omits `authoring`/`core_binding`; `from_dict()` restores only v4 fields after canonical schema-4 validation. Typed v5 bindings therefore do not round-trip through active project persistence.
+- Core `deserialize_network()` is a separate reconstruction path using `object.__new__`, DTO state/terminal restoration and Network registration. Core DTO persists no incarnation token and excludes runtime `_gridforge_network_token`.
+- Application equipment creation passes from command handlers through ModelService/domain services that instantiate and register concrete Core objects. Lower-level direct construction/network registration also exists for engineering/bootstrap contexts and requires classification.
+- Important correction: original immutable command replay is supported, but existing create-command payloads do not currently contain an equipment incarnation token. `command_id` is not equipment identity.
+- Coordinated Core + SLD schema/persistence + command/service + reconciliation changes are required. No source changes. Next: enumerate all direct construction/import/bootstrap and typed binding creation/reconciliation paths. Source-only audit; engineering acceptance pending.
