@@ -4332,3 +4332,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 ### SH-11 SLD-08 — direct-wire reconnect preview orientation (2026-12-29)
 - Corrected the empty-route reconnect preview so source-end replacement preserves source-to-target point ordering and derives its elbow from the new source; target-end replacement retains the corresponding target-oriented elbow. Existing authored bends remain unchanged.
 - Transient preview only; Core topology and persistent route ownership are unchanged. GUI acceptance remains pending.
+
+
+### SH-11 SLD — live canvas zoom status (2026-12-29)
+- The existing SLD status strip now displays the current zoom percentage from the canvas `NavigationController` and refreshes on its zoom notifications. The listener is detached before canvas disposal; no second zoom authority is introduced.
+- GUI verification of wheel, toolbar, fit/reset, editor activation and disposal remains pending.
