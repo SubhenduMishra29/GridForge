@@ -1626,6 +1626,7 @@ __all__ = [
     "SimpleWireReadModel",
     "InstrumentationWiringReadModel",
     "TemperatureSensorTerminalReadModel",
+    "TemperatureSensorRouteHealthReadModel",
     "InstrumentationWiringSchedulesReadModel",
     "ProtectionReadModel",
     "MeasurementChannelReadModel",
