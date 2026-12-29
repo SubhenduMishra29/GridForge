@@ -922,6 +922,9 @@ class SLDService:
                 ),
                 "expected_properties": deepcopy(node.properties),
                 "equipment_id": node.equipment_id,
+                "layer_id": node.layer_id,
+                "authoring": None if node.authoring is None else node.authoring.to_dict(),
+                "core_binding": None if node.core_binding is None else node.core_binding.to_dict(),
                 "identity": {
                     key: deepcopy(node.properties.get(key))
                     for key in (
@@ -949,6 +952,9 @@ class SLDService:
                 if (
                     target is not snapshot["node"]
                     or target.equipment_id != snapshot["equipment_id"]
+                    or target.layer_id != snapshot["layer_id"]
+                    or (None if target.authoring is None else target.authoring.to_dict()) != snapshot["authoring"]
+                    or (None if target.core_binding is None else target.core_binding.to_dict()) != snapshot["core_binding"]
                     or target_identity != snapshot["identity"]
                 ):
                     raise ValueError(
@@ -2930,7 +2936,7 @@ class SLDService:
                 raise ValueError(
                     "Cannot roll back Simple Wire rebind; canonical presentation identity changed."
                 )
-            if rebound_snapshot is None or current.to_dict() != rebound_snapshot:
+            if rebound_snapshot is None or self._snapshot_connection_state(current) != rebound_snapshot:
                 raise ValueError(
                     "Cannot roll back Simple Wire rebind; the rebound connection state "
                     "changed after this transaction. Refusing to overwrite newer route, "
@@ -2942,6 +2948,22 @@ class SLDService:
             current.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
             current.properties.clear()
             current.properties.update(dict(snapshot.get("properties", {})))
+            current.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            current.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            current.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            current.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
             self.document.mark_modified()
 
         transaction.record_undo(restore_orphaned_snapshot)
