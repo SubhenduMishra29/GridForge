@@ -436,3 +436,8 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Historical records without the field restore as legacy-unqualified. Restoration does not mint an identity and occurs before Network registration.
 - The backing identity is excluded from generic mutable state serialization. Core serialization schema remains v1 with additive DTO compatibility.
 - B5 SLD binding/reconciliation, B6 active SLD v5 persistence wiring, and B7 lifecycle/rollback remain open. Source-only fetchback; no runtime or test acceptance.
+
+
+### SLD — A3.18 branch incarnation fence (2026-12-29)
+
+Added optional `equipment_incarnation_id` to typed SLD Core equipment bindings with backward-compatible legacy-unqualified deserialization. Line/Cable branch projection now captures the authoritative Core incarnation on direct creation, Simple-Wire replacement, and DraftNetwork commit. SLDService checks supplied tokens against transaction-visible Core objects and audits binding mismatches. The immutable branch replacement command now requires the expected incarnation, the existing handler forwards it unchanged, and BranchModelService rejects stale or unqualified targets before replacement. SLDController resolves the Core branch ID and paired FROM/TO links, then submits the incarnation captured by the persistent branch node. Legacy bindings without evidence remain non-replaceable until explicitly reconciled. Regression fixtures and engineering acceptance remain pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
