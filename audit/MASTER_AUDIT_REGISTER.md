@@ -3190,3 +3190,10 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - **Correction:** Added immutable project/activation-scoped read-only reconciliation across sensor/interface terminal, exact MeasurementChannel source/terminal, TEMPERATURE signal type, explicit unit, live sample validity and exact Control/Protection endpoint resolution. Inspector and Instrumentation workspace expose diagnostics.
 - **Ownership:** MeasurementChannelService owns channel/sample state; ControlSignalMapping and ProtectionProjectConfiguration own consumers; Application joins detached evidence only.
 - **Verification:** Static source reconciliation and fetch-back only. No tests or runtime/GUI acceptance. Save/reopen, stale-activation and engineer journeys remain open.
+
+## GF-MASTER-0216 — A3.25 per-instrument temperature engineering projection
+- **Status:** SOURCE INTEGRATED — ACCEPTANCE OPEN.
+- **Finding:** TemperatureInstrumentInventory declarations, Core sensor incarnation/terminals, interface, receiver input, calibration, thermocouple cable construction, physical wiring, MeasurementChannel, acquisition and consumers were not exposed through one detached per-instrument Application projection.
+- **Correction:** Added immutable TemperatureInstrumentReadModel and project/activation-fenced Application read API; added non-mutating per-instrument continuity status and execute/undo/redo semantic event; connected Instrumentation workspace refresh and detail presentation.
+- **Ownership:** Core, TemperatureInstrumentService, InstrumentationWiringService, MeasurementChannelService and acquisition services retain their authorities. Application joins read-side evidence only; UI creates no engineering identities.
+- **Verification:** Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Persistence, project transition, undo/redo and engineer acceptance remain open.
