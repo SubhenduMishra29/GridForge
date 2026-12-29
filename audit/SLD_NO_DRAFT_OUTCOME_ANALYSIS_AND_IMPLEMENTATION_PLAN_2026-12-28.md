@@ -2074,3 +2074,14 @@ Updated `SLDService._add_connection()` to forward typed endpoint references, int
 Final source fetch-back confirmed command payload fields and service forwarding/undo guards. Source blob SHAs: `core/application/commands/sld_commands.py` `ea045b66820c9fe8cc1df353765233fb016d96cb`; `core/application/services/sld_service.py` `762c958219b82cf2b598072dca152f1dad520a01`. This does not yet migrate all SLDService snapshot/restore, branch replacement, controller/canvas consumers or project persistence. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
 
 **Disposition:** Add-command and create-handler typed propagation source changes complete; broader inverse journal/snapshot and downstream compatibility remain open.
+
+
+### 35. Typed SLD deletion and rollback snapshot preservation — 2026-12-29
+
+Updated SLDService node/connection restoration helpers to forward typed node authoring/Core binding and typed connection endpoint references/intent/Core binding, while retaining layer identity. Node deletion snapshots now include typed authoring and Core binding. Attached connection snapshots include typed source/target references, intent and Core binding. Connection removal snapshots include the same typed fields.
+
+Updated remove/rollback closures so a recreated connection receives typed fields; an in-place restored connection reconstructs typed values through their strict contract parsers. Node restoration recreates or restores typed authoring/Core binding. Identity guards compare typed values as well as legacy identity/properties, and legacy `to_dict()` comparisons explicitly exclude the extra typed snapshot keys before separately comparing typed state (avoiding false mismatch from v4 serializer shape).
+
+Final source fetch-back confirmed typed node/connection restore arguments, typed snapshot capture, typed in-place restoration and typed identity guards. Final `core/application/services/sld_service.py` blob SHA: `4d03989ecf6e53d29a7d2fcf61693b9582645a09`. This correction covers the deletion/removal rollback paths inspected here only; other SLDService snapshot/restore, branch replacement, controller/canvas consumers and project migration remain open. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
+
+**Disposition:** typed fields now preserved in the inspected node/connection deletion and removal rollback paths; broader service audit remains in progress.
