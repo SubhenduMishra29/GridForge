@@ -3780,3 +3780,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Confirm rollback/undo restoration restores the historical typed binding snapshot without rewinding the SLDService generation allocator.
 - [ ] Continue audit of import/activation/serialization boundaries and document-scoped generation semantics before declaring the complete lifecycle closed.
 - **Disposition:** A3.8.2 source correction implemented; acceptance pending. No tests/runtime checks.
+
+
+## 2026-12-29 — A3.8.3 persistence/activation audit
+
+- [x] Trace active SLD schema version and active `SLDDocument.to_dict()` serialization path.
+- [x] Confirm typed v5 serialization/deserialization exists but is not active.
+- [x] Confirm active schema-4 node serialization drops `authoring` and `core_binding`, including equipment incarnation and binding generation.
+- [x] Confirm no SLD schema-4-to-5 migration is registered.
+- [ ] Implement explicit schema-4-to-5 migration preserving legacy equipment references as `legacy_unqualified` typed bindings (never infer incarnation UUIDs).
+- [ ] Migrate legacy connection endpoints into typed endpoint references only when structurally unambiguous; otherwise preserve unresolved state as incomplete intent and prevent Core topology promotion.
+- [ ] Wire v5 serializer/deserializer and canonical validation into package save/load as one coherent version transition.
+- [ ] Audit project activation, document switching, and generation allocator seeding after successful load.
+- **Disposition:** BLOCKED by active save-path omission of typed binding metadata. No tests/runtime checks.
