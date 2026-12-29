@@ -3623,3 +3623,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Review all remaining legacy serializer comparisons for typed-state omission.
 - [ ] Proceed to controller/canvas typed-consumer compatibility only after SLDService snapshot audit is complete.
 - [ ] Keep schema cutover and acceptance blocked; no tests/runtime/GUI/engineering checks performed.
+
+
+### Multi-object insertion compensation — 2026-12-29
+
+- [x] Harden partial connection-create cleanup with exact expected node/endpoint/route/layer/Core mapping identity checks.
+- [x] Guard original wire rollback with full typed snapshot comparison.
+- [x] Guard existing inserted-node rollback with expected post-insertion position/properties/presentation/layer/typed contracts.
+- [x] Fetch back final SLDService source blob 4bb619a95324564f5cbe6b7ed9a0250153fc1264.
+- [ ] Define typed endpoint-reference mapping for original source → first replacement wire, inserted equipment input/output terminals, and second replacement wire → original target.
+- [ ] Bind each replacement connection to its own new Core connection identity and intent; do not copy old Core binding to both.
+- [ ] Continue audit of route/reconnection and remaining direct legacy snapshots after typed insertion mapping.
+- [ ] Keep controller/canvas migration and schema cutover blocked until service contracts are complete.
