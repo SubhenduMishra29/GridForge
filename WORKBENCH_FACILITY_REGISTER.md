@@ -589,3 +589,13 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Application reads the post-mutation Core `NetworkState.topology_revision` through a fail-closed accessor before constructing the two replacement SLD connection bindings.
 - This change addresses missing-revision ambiguity for the series-insertion path only. It does not yet establish equipment binding-generation semantics or complete live connection freshness validation, pair-removal compensation, branch replacement and all mutation/undo paths.
 - Verification: changed source files fetched back from the #2022 working branch. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks performed. Engineering acceptance remains pending.
+
+
+## 2026-12-29 — SLD equipment identity lifecycle contract
+
+- Audited Core equipment identity, registry membership, command history and Core persistence against the SLD v5 typed binding contract.
+- Logical equipment ID, immutable equipment incarnation, and SLD binding generation are separate concepts. The binding generation is scoped to the SLD binding lifecycle; it is not the project model revision.
+- The incarnation identity must be created once for a command creation and retained across undo/redo of that command, persisted in Core model DTOs, restored on project load, and referenced by the SLD node binding.
+- Deletion invalidates the active binding; undo restores the captured original Core object/incarnation and prior binding snapshot; redo replays the same creation command and must not accidentally attach an obsolete binding to a different incarnation.
+- Legacy Core DTOs and SLD bindings without incarnation evidence remain legacy-unqualified until controlled recommission/rebind. Visible equipment ID and runtime Network membership token are insufficient substitutes.
+- Design decision only: no schema or source code changed. Next audit maps all equipment creation commands/services and SLD v5 persistence/migration paths before implementation. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
