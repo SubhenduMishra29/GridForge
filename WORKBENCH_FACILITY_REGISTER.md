@@ -693,3 +693,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Integrated main's five-commit base delta into `balance/engineering-workbench-continuation-2026-12-25` using merge commit `1baf24c67e53043d8aa3928ef9149e502db2903e`. The merge has branch head `ecfb02d1fd2f5962c715fc8a3b30142df8febd4e` as first parent and main `6330c1bdd9372c98da2ffa7d25b50fa8ac430527` as second parent. The reconciled branch tree was retained after source comparison: plugin host identity, worker deadline validation and DWG host composition were byte-identical; Drawing Manager and DWG README branch versions contain later scope-error handling and schema-4 viewport/extents contracts.
 - Current compare: branch is ahead of main by 1277 commits and behind by 0. This is base-history reconciliation only; it does not establish PR #2022 completion or runtime/GUI acceptance.
 - Closed, unmerged contribution branches were retained where their work was already selectively integrated through newer merged PRs or superseded by a later tranche. No bulk merge or force-push was performed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/security/numerical checks were run.
+
+
+## 2026-12-29 — SLD equipment deletion identity fencing (B5.2)
+
+- Selection-delete batch now returns one child result record per immutable child command (command ID, command type, ApplicationResult). Application verifies complete coverage, uniqueness and command ownership before using the results.
+- For every `model.delete_*` child and standalone delete, the removed Core object is checked against the requested logical equipment ID and passed to SLDService as the authoritative incarnation evidence.
+- Qualified SLD bindings must match both logical equipment ID and exact `equipment_incarnation_id`. Legacy-unqualified or missing bindings are left unresolved without SLD mutation; a qualified mismatch aborts the shared transaction. Orphaned qualified nodes clear their active binding, while undo snapshots retain the original binding.
+- Removed duplicate Line/Cable equipment reconciliation from the standalone branch-delete path; the Core connection companion and equipment node are each reconciled once.
+- Source fetch-back only. B5.2 acceptance, undo/redo regression, active SLD v5 persistence and B5.3 replacement checks remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
