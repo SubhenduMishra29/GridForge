@@ -25547,3 +25547,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Added live zoom percentage to the existing SLD status strip using the canvas `NavigationController` as the sole zoom authority.
 - Registered the existing zoom-change listener and removed it before canvas disposal; no duplicate zoom state or persistence field was added.
 - Integrated the unique correction from PR #2109. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. GUI acceptance remains open.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-01 annotation clearance — selectively integrated
+- Integrated the latest combined annotation correction from PR #2107, superseding the earlier #2101/#2104 iterations: visible equipment and wire/phase-overlay bounds participate in collision avoidance, and non-selectable labels are kept within the visible viewport using transient graphics translation.
+- Authored coordinates remain the reset point; selectable terminal-block labels are not translated. NavigationController now publishes viewport changes for scrolling and GraphicsView resize; SLD annotation reflow subscribes and cleans up those listeners.
+- Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Visual and interaction acceptance remain open.
