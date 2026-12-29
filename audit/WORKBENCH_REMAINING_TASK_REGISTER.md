@@ -4064,3 +4064,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Decide the correct owning editor for physical instrument wiring: a dedicated Instrumentation canvas/projection should resolve Core equipment terminals directly, or an explicit cross-workspace projection contract must supply stable endpoint anchors without forcing instrument-only sensors into power SLD.
 - [ ] Ensure SLD-to-Control/Protection navigation remains a consumer-navigation feature and is not mistaken for a physical sensor terminal renderer.
 - Status: projection dependency confirmed; do not create synthetic SLD nodes or duplicate terminal identities as a workaround.
+
+
+### A3.14 — sensor Application lifecycle and cross-workspace projection
+- [x] Trace the reversible `SetTemperatureInstrumentInventoryCommand`: it replaces the temperature inventory aggregate only; it does not instantiate or mutate Core sensor equipment.
+- [x] Trace `TemperatureInstrumentService` validation: canonical Network lookup, exact Core terminal owner/role, terminal-block point validation, receiver/interface terminal contracts, MeasurementChannel source/terminal validation, and physical route continuity through cable cores/panel wires.
+- [x] Confirm no RTD/Thermocouple CreationDefinition, typed create/update command or typed semantic delete capability exists in the canonical model command/delete registries.
+- [x] Confirm the SLD wiring adapter requires unique SLD node mappings for physical carrier endpoints; this is a power-document presentation dependency, not an appropriate universal Instrumentation endpoint resolver.
+- [ ] Design typed RTD/Thermocouple create/update/delete command family, handler composition, exact-object transaction inverses, and deletion dependency policy for temperature inventory references.
+- [ ] Ensure deletion rejects or transactionally reconciles instruments, channel bindings and wiring carrier paths that still reference the sensor; never silently orphan declared engineering records.
+- [ ] Implement Instrumentation canvas terminal projection directly from Core sensor terminals + canonical physical wiring inventory; keep terminal-block point IDs stable and distinguish physical endpoint identity from displayed numbering.
+- [ ] Define Control/Protection signal-source consumer bindings separately from physical cable continuity; do not use MeasurementChannel identity as physical wiring proof.
+- [ ] Verify save/reopen and undo/redo semantics after implementation; runtime/GUI acceptance remains pending.
