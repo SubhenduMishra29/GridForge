@@ -10850,7 +10850,20 @@ class Application:
             "temperature_transmitter": "TEMPERATURE", "temperature_monitor": "TEMPERATURE",
         }.get(normalized_type)
         if instrument_kind is None:
-            return scoped_result("NOT_REQUIRED", ())
+            temperature_service = getattr(self, "_temperature_instrument_service", None)
+            channel_id = str(getattr(channel, "id", "")).strip()
+            matching_temperature_instruments = tuple(
+                item for item in getattr(getattr(temperature_service, "inventory", None), "instruments", ())
+                if item.measurement_channel_id == channel_id
+            )
+            if len(matching_temperature_instruments) > 1:
+                return scoped_result("INVALID", (
+                    "Multiple TemperatureInstrument records claim this MeasurementChannel; qualification is ambiguous.",
+                ))
+            if matching_temperature_instruments:
+                instrument_kind = "TEMPERATURE"
+            else:
+                return scoped_result("NOT_REQUIRED", ())
         if instrument_kind == "TEMPERATURE":
             temperature_service = getattr(self, "_temperature_instrument_service", None)
             if (
