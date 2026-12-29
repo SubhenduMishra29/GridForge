@@ -2270,3 +2270,11 @@ No terminal IDs were fabricated and no source change was made for this conflict.
 **Boundary rule:** Core `Terminal.owner + Terminal.role` remains authoritative. EndpointReference and TopologyEndpointReference continue to use equipment identity + terminal role. SLD node identity is document-local; terminal designation/numbering is presentation/engineering metadata only. Core association validation must resolve the referenced equipment and verify that the semantic role exists on its actual Core terminal contract; it must not infer identity from display labels.
 
 Exact source fetch-back confirmed `core/application/sld_presentation_types.py` and `core/application/services/sld_service.py`. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. B6 remains open; active v5 persistence is not enabled.
+
+### A3.29 — B6.4 typed v5 Core association validation (2026-12-29)
+
+- Added a dedicated schema-v5 branch in `ValidationService.validate_sld_associations`; schema-v4 behavior remains the existing path.
+- Qualified SLD node bindings are resolved through Network by equipment ID and fenced by exact `equipment_incarnation_id`. Legacy-unqualified bindings remain unresolved; no identity is inferred or upgraded.
+- Typed `core_terminal` endpoints are checked against the referenced SLD node, its qualified equipment binding, and the exact Core equipment object. The validator requires exactly one actual Core Terminal whose owner is that equipment and whose role equals `semantic_role`.
+- Connection endpoint references are parsed through the strict typed reference contract, checked against source/target node IDs, and for `bound` intents compared against the typed Core connection binding's source/target endpoint references. Missing bound endpoint/binding data and unbound intents carrying an active Core binding are rejected.
+- This does not activate schema-v5 persistence. Remaining work: verify the bound Core connectivity record itself (identity, endpoint pair and source revision), validate authoring/non-Core domain endpoint contracts, complete strict v5 structural validation and revision/provenance envelope, then finish v4 migration and active persistence wiring. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Acceptance remains pending.
