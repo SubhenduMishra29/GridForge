@@ -511,3 +511,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Common SLD commands currently lack target document identity and expected-revision fencing. Post-handler validation is too late to prevent stale writes.
 - Frozen: per-document monotonic document/engineering/presentation counters; every SLD command carries document_id + expected_document_revision; reject stale writes before handler mutation; advance once per successful outer transaction; undo/redo advance rather than rewind; activation rollback and v5 persistence carry revision state.
 - No partial counter code was introduced. Integration must cover dispatch, outer commit, undo/redo and persistence together. Acceptance pending.
+
+
+### 2026-12-29 — A3.8.1 SLD binding qualification and generation ownership — SOURCE IMPLEMENTED, ACCEPTANCE PENDING
+- `SLDService.execute()` propagates Application command context into equipment-node creation.
+- A qualified binding without a transaction-visible Core object must resolve against the Application Core Network; absent context or identity resolution fails closed.
+- SLDService validates exact equipment incarnation and allocates a fresh monotonic binding generation for every newly created qualified binding. Caller-supplied generations are not reused.
+- Legacy-unqualified records remain unqualified; no incarnation is inferred from equipment ID. Failed creation does not rewind the allocator.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks; engineering acceptance remains open.
