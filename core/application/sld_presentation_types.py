@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from uuid import UUID
 import math
 from typing import Any, ClassVar, Dict, Mapping
 
@@ -190,30 +191,69 @@ def _require_non_empty_sld_text(value: Any, field_name: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class SLDCoreEquipmentBinding:
-    """Typed reference to authoritative Core equipment; never a copied model."""
+    """Typed Core reference with explicit qualification and lifecycle generation."""
 
     equipment_id: str
-    binding_revision: int
+    incarnation_id: str | None
+    binding_revision: int | None
+    qualification: Literal["qualified", "legacy_unqualified"] = "qualified"
     kind: Literal["equipment"] = "equipment"
 
     def __post_init__(self) -> None:
         if self.kind != "equipment":
             raise ValueError("Core equipment binding kind must be 'equipment'")
         object.__setattr__(self, "equipment_id", _require_non_empty_sld_text(self.equipment_id, "equipment_id"))
-        if isinstance(self.binding_revision, bool) or not isinstance(self.binding_revision, int) or self.binding_revision < 0:
-            raise ValueError("binding_revision must be a non-negative integer")
+        if self.qualification == "qualified":
+            if not isinstance(self.incarnation_id, str):
+                raise ValueError("Qualified Core binding requires an incarnation UUID.")
+            try:
+                canonical = str(UUID(self.incarnation_id))
+            except (ValueError, AttributeError) as exc:
+                raise ValueError("Core binding incarnation_id must be a canonical UUID.") from exc
+            if canonical != self.incarnation_id:
+                raise ValueError("Core binding incarnation_id must use canonical lowercase UUID form.")
+            if isinstance(self.binding_revision, bool) or not isinstance(self.binding_revision, int) or self.binding_revision < 0:
+                raise ValueError("Qualified binding_revision must be a non-negative integer.")
+        elif self.qualification == "legacy_unqualified":
+            if self.incarnation_id is not None or self.binding_revision is not None:
+                raise ValueError("Legacy-unqualified Core binding must have null incarnation_id and binding_revision.")
+        else:
+            raise ValueError("Unsupported Core binding qualification.")
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"kind": self.kind, "equipment_id": self.equipment_id, "binding_revision": self.binding_revision}
+        return {
+            "kind": self.kind,
+            "qualification": self.qualification,
+            "equipment_id": self.equipment_id,
+            "incarnation_id": self.incarnation_id,
+            "binding_revision": self.binding_revision,
+        }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "SLDCoreEquipmentBinding":
         if not isinstance(data, Mapping):
             raise TypeError("Core equipment binding payload must be a mapping")
-        allowed = {"kind", "equipment_id", "binding_revision"}
-        if set(data) != allowed:
-            raise ValueError("Invalid Core equipment binding fields; expected " + ", ".join(sorted(allowed)))
-        return cls(equipment_id=data["equipment_id"], binding_revision=data["binding_revision"], kind=data["kind"])
+        # Earlier in-memory v5 payloads lacked incarnation evidence. They are
+        # accepted only as legacy-unqualified; never infer a UUID from the ID.
+        legacy_fields = {"kind", "equipment_id", "binding_revision"}
+        fields = {"kind", "qualification", "equipment_id", "incarnation_id", "binding_revision"}
+        if set(data) == legacy_fields:
+            return cls(
+                equipment_id=data["equipment_id"],
+                incarnation_id=None,
+                binding_revision=None,
+                qualification="legacy_unqualified",
+                kind=data["kind"],
+            )
+        if set(data) != fields:
+            raise ValueError("Invalid Core equipment binding fields; expected " + ", ".join(sorted(fields)))
+        return cls(
+            equipment_id=data["equipment_id"],
+            incarnation_id=data["incarnation_id"],
+            binding_revision=data["binding_revision"],
+            qualification=data["qualification"],
+            kind=data["kind"],
+        )
 
 
 @dataclass(frozen=True, slots=True)
