@@ -340,6 +340,10 @@ class ControlSignalMapping:
                         "commissioning_diagnostics": channel.commissioning_diagnostics,
                     }
                 elif source.domain == "core":
+                    if is_instrument_backed_measurement_source_type(source.element_type):
+                        raise ValueError(
+                            "Instrument-backed sensors and transformers must enter Control through an explicitly QUALIFIED MeasurementChannel."
+                        )
                     read_model = read_service.element(source.element_type, source.object_id)
                     attributes = getattr(read_model, "attributes", {})
                     if source.signal not in attributes:
