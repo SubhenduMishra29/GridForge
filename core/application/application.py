@@ -11221,6 +11221,18 @@ class Application:
         elif command.command_type in {"model.connect_terminal", "model.disconnect_terminal", "model.reconnect_terminal", "model.replace_branch_endpoints"}:
             self._event_bus.publish(TopologyChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
             self._event_bus.publish(NetworkChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
+            if command.command_type in {"model.reconnect_terminal", "model.replace_branch_endpoints"}:
+                presentation_metadata = {
+                    **metadata,
+                    "presentation_operation": "line_cable_branch_endpoint_reconnection",
+                    "atomic": command.command_type == "model.replace_branch_endpoints",
+                }
+                self._event_bus.publish(SLDPresentationChanged(
+                    operation=operation,
+                    metadata=presentation_metadata,
+                    correlation_id=command.correlation_id,
+                    causation_id=command.command_id,
+                ))
         elif command.command_type == "control.execute_trip_batch":
             breaker_ids = tuple(command.payload.get("breaker_ids", ()))
             batch_metadata = {
