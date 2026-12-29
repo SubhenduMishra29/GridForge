@@ -3726,3 +3726,13 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Validate authoring-terminal and non-Core domain endpoint contracts; complete strict v5 structural/envelope validation and revision/provenance fields.
 - [ ] Complete v4 migration, all live typed-intent paths and active v5 persistence wiring.
 - **Disposition:** B6.4 validator source fetched back; B6 and engineering acceptance remain OPEN.
+
+## 2026-12-29 — SLD B6.5 bound Core connectivity record verification
+
+- [x] Resolve bound Core connectivity records by canonical connection ID and verify record identity/type.
+- [x] Compare the ordered Core endpoint pair with typed SLD source/target endpoint identities.
+- [x] Reject binding source revisions ahead of the current Network topology revision.
+- [ ] Resolve the historical provenance limitation: Core ConnectivityStore has no per-record creation revision, so connection-ID reuse cannot be distinguished from the original bound record. Establish an explicit non-reuse invariant or add durable per-record revision/incarnation evidence before claiming exact historical provenance.
+- [ ] Validate authoring-terminal and non-Core domain endpoint contracts; complete strict v5 structural/envelope validation and revision/provenance fields.
+- [ ] Complete v4 migration, all live typed-intent paths and active v5 persistence wiring.
+- **Disposition:** B6.5 live-record/endpoint verification source fetched back; exact historical source provenance remains OPEN.
