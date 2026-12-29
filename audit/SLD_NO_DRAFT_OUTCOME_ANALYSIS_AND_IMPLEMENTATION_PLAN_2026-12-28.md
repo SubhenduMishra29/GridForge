@@ -2319,3 +2319,7 @@ No partial source change made in B6.7; this must be integrated across dispatch, 
 
 ### A3.17 — Line/Cable incarnation constructor compatibility — integration record (2026-12-29)
 The current #2022 continuation integration branch now accepts and forwards the incarnation field through `Line.__init__`, repairs Cable's malformed Branch super-call and preserves the existing branch incarnation during Line↔Cable replacement using a legacy-safe read. Historical branches without identity evidence remain unqualified; no UUID is inferred. This is a source integration only. Constructor/replacement runtime verification and engineering acceptance remain pending.
+
+
+### A3.18 — SLD Line/Cable stale-incarnation fence — integration record (2026-12-29)
+The current continuation branch now requires `expected_equipment_incarnation_id` on the immutable branch replacement command and checks it against the live Core Line/Cable before replacement. SLDController derives the token from the canonical branch node's typed `SLDCoreEquipmentBinding.incarnation_id`, validates the paired FROM/TO projection leads and submits canonical Core endpoints. SLD branch audit reports unqualified or mismatched node bindings. The earlier PR's separate `equipment_incarnation_id` field was intentionally not copied because the current canonical binding contract uses `incarnation_id`; the existing authoritative-object projection already creates the typed binding. Source-only integration; undo/redo, persistence and engineer acceptance remain pending.
