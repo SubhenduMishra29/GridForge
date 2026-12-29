@@ -38,7 +38,7 @@ class ElectricalObject(ABC):
         if not normalized_id: raise ValueError("Object ID cannot be empty.")
         if name is None: name = ""
         if not isinstance(name, str): raise TypeError("Object name must be a string.")
-        if equipment_incarnation_id is _GENERATE_EQUIPMENT_INCARNATION:
+        if equipment_incarnation_id is _GENERATE_EQUIPMENT_INCARNATION or equipment_incarnation_id is ...:
             normalized_incarnation_id: str | None = str(uuid4())
         elif equipment_incarnation_id is None:
             normalized_incarnation_id = None
