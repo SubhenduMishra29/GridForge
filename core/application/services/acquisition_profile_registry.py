@@ -32,6 +32,7 @@ class RegisteredAcquisitionProfile:
     profile_kind: str
     source_id: str
     channel_id: str
+    adapter_id: str | None
     configuration: AnalogInputConfiguration | RTDAcquisitionConfiguration | ThermocoupleAcquisitionConfiguration
 
 
@@ -158,6 +159,13 @@ class AcquisitionProfileRegistry:
                 kind = str(raw["profile_kind"]).strip().upper()
                 source_id = self._identity(raw["source_id"], "source_id")
                 channel_id = self._identity(raw["channel_id"], "channel_id")
+                raw_adapter_id = raw.get("adapter_id")
+                adapter_id = (
+                    self._identity(raw_adapter_id, "adapter_id")
+                    if raw_adapter_id is not None else None
+                )
+                if kind in {"RTD", "THERMOCOUPLE"} and adapter_id is None:
+                    raise ValueError("New RTD/thermocouple acquisition profiles require an explicit adapter_id.")
                 data = raw["configuration"]
                 if not isinstance(data, Mapping):
                     raise TypeError("configuration must be an object.")
@@ -171,7 +179,7 @@ class AcquisitionProfileRegistry:
                 typed = self._build_typed(kind, source_id, data, network)
                 self._validate_channel(kind, typed, channels[channel_id])
                 candidate[profile_id] = RegisteredAcquisitionProfile(
-                    profile_id, kind, source_id, channel_id, typed
+                    profile_id, kind, source_id, channel_id, adapter_id, typed
                 )
                 source_keys.add(source_key)
             except (KeyError, TypeError, ValueError, AttributeError) as exc:
