@@ -3650,3 +3650,17 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Audit paired connection removal/undo compensation and remaining SLD mutation paths.
 - [ ] Keep controller/canvas migration and schema cutover blocked pending full service completion.
 - [ ] No tests/runtime/GUI/engineering acceptance claimed.
+
+
+### A3.19 — Active SLD equipment binding persistence and qualification — 2026-12-29
+
+- [x] Reconcile against the latest #2022 head and adopt its canonical `qualified` / `legacy_unqualified` binding contract rather than the superseded A3.18 draft shape.
+- [x] Preserve optional typed `core_binding` through active schema-4 `SLDNode.to_dict/from_dict`.
+- [x] Restore historical equipment_id-only nodes as explicit legacy-unqualified bindings without minting or inferring incarnation UUIDs.
+- [x] Extend schema-4 validation for the current typed binding shape, the earlier typed legacy shape, equipment-ID consistency, canonical UUID and revision constraints.
+- [x] Preserve typed authoring and binding data through `SLDController.add_node`.
+- [x] Resolve qualified bindings against the live Core object through ApplicationContext; reject stale/missing qualified references.
+- [x] Auto-qualify new equipment-ID-only SLD additions when the live Network object is available; keep Protection-only/non-Network references legacy-unqualified.
+- [ ] Implement explicit recommission/rebind workflow for legacy-unqualified equipment nodes; do not infer identity during import.
+- [ ] Add regression fixtures for schema-4 round-trip, same-ID recreation, and live Network qualification; do not execute in this no-tests tranche.
+- **Verification:** source fetch-back and static source review only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
