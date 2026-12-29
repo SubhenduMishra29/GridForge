@@ -37,6 +37,7 @@ class LoadModelService(ModelServiceSupport):
         q: float = 0.0,
         name: str | None = None,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
         transaction: Transaction,
     ) -> ApplicationResult[Load]:
         self._require_transaction(transaction)
@@ -45,7 +46,7 @@ class LoadModelService(ModelServiceSupport):
             self._validate_endpoint(endpoint, "endpoint")
         self._ensure_not_exists("load", load_id, "Load")
         load = Load(
-            id=load_id,
+            id=load_id, equipment_incarnation_id=equipment_incarnation_id,
             bus=endpoint,
             p=p,
             q=q,
