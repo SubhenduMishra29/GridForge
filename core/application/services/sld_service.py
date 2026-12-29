@@ -2448,11 +2448,40 @@ class SLDService:
                     )
             else:
                 props = getattr(current, "properties", {})
+                expected_source_node = (
+                    str(old_connection.source_node_id) if connection_id_to_remove == first_id
+                    else str(node_id)
+                )
+                expected_target_node = (
+                    str(node_id) if connection_id_to_remove == first_id
+                    else str(old_connection.target_node_id)
+                )
+                expected_source_endpoint = (
+                    old_connection.source_endpoint.to_dict()
+                    if connection_id_to_remove == first_id and old_connection.source_endpoint is not None
+                    else output_presentation_endpoint if connection_id_to_remove == second_id
+                    else None
+                )
+                expected_target_endpoint = (
+                    input_presentation_endpoint if connection_id_to_remove == first_id
+                    else old_connection.target_endpoint.to_dict()
+                    if old_connection.target_endpoint is not None
+                    else None
+                )
+                expected_route = route_for(first_polyline if connection_id_to_remove == first_id else second_polyline)
                 if (
                     str(props.get("core_connection_id", "")) != str(core_id)
                     or str(props.get("connection_kind", "")).upper() != "SIMPLE_WIRE"
-                    or str(current.source_node_id) not in {str(old_connection.source_node_id), str(node_id)}
-                    or str(current.target_node_id) not in {str(old_connection.target_node_id), str(node_id)}
+                    or str(current.source_node_id) != expected_source_node
+                    or str(current.target_node_id) != expected_target_node
+                    or (None if current.source_endpoint is None else current.source_endpoint.to_dict()) != expected_source_endpoint
+                    or (None if current.target_endpoint is None else current.target_endpoint.to_dict()) != expected_target_endpoint
+                    or current.route.to_dict() != expected_route
+                    or str(current.layer_id) != str(old_connection.layer_id)
+                    or current.source_reference is not None
+                    or current.target_reference is not None
+                    or current.intent is not None
+                    or current.core_binding is not None
                 ):
                     raise ValueError(
                         f"Cannot safely identify partially created SLD insertion connection {connection_id_to_remove!r}."
@@ -2523,6 +2552,10 @@ class SLDService:
                     if current_old is not old_connection:
                         raise ValueError(
                             f"Cannot restore original SLD connection; identity already reused: {old_id!r}."
+                        )
+                    if self._snapshot_connection_state(current_old) != snapshot:
+                        raise ValueError(
+                            f"Cannot restore original SLD connection; its typed or presentation state changed: {old_id!r}."
                         )
                 else:
                     self._restore_connection_snapshot(snapshot)
