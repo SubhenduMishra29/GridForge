@@ -32,8 +32,8 @@ class RegisteredAcquisitionProfile:
     profile_kind: str
     source_id: str
     channel_id: str
-    adapter_id: str | None
     configuration: AnalogInputConfiguration | RTDAcquisitionConfiguration | ThermocoupleAcquisitionConfiguration
+    adapter_id: str | None = None
 
 
 class AcquisitionProfileRegistryError(ValueError):
@@ -177,7 +177,7 @@ class AcquisitionProfileRegistry:
                 typed = self._build_typed(kind, source_id, data, network)
                 self._validate_channel(kind, typed, channels[channel_id])
                 candidate[profile_id] = RegisteredAcquisitionProfile(
-                    profile_id, kind, source_id, channel_id, adapter_id, typed
+                    profile_id, kind, source_id, channel_id, typed, adapter_id
                 )
                 source_keys.add(source_key)
             except (KeyError, TypeError, ValueError, AttributeError) as exc:
