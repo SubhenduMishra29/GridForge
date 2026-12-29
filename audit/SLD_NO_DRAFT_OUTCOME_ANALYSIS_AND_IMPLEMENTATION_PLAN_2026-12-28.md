@@ -2061,3 +2061,16 @@ Added `SLDDocument.SLD_V5_SCHEMA = 5` as a typed document-contract marker only; 
 Source fetched back after both edits; final blob SHA `1fd0bb696fddaaa0538764b9aef62b8254ecd7b0`. No schema registry, project package writer, migration registry, project schema constant or active SLD schema constant changed. This is a detached document serialization boundary only; it is not yet called by project persistence and does not establish save/reopen support for v5 packages. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
 
 **Disposition:** explicit v5 SLDDocument source entry points added; package persistence cutover and downstream command/service integration remain blocked.
+
+
+### 34. Typed SLD command payload and service creation propagation — 2026-12-29
+
+Extended `AddSLDNodeCommand` payloads with optional typed `authoring` and `core_binding` mappings. Extended `AddSLDConnectionCommand` payloads with optional `source_reference`, `target_reference`, `intent` and `core_binding` mappings. Existing legacy command fields and defaults remain intact.
+
+Updated `SLDService._add_node()` to validate a supplied typed Core equipment identity against the transaction-visible Core object/Application read state, reject disagreement with a legacy equipment_id alias, and forward typed authoring/binding values into `SLDModel.create_node()`. The node creation signature used by its inverse guard now includes typed authoring and binding state.
+
+Updated `SLDService._add_connection()` to forward typed endpoint references, intent and Core binding into `SLDModel.create_connection()`. Its inverse guard now compares all four typed fields as part of the complete creation signature. The typed connection contract remains subject to SLDConnection validation, including the rule that a Core binding requires a bound intent.
+
+Final source fetch-back confirmed command payload fields and service forwarding/undo guards. Source blob SHAs: `core/application/commands/sld_commands.py` `ea045b66820c9fe8cc1df353765233fb016d96cb`; `core/application/services/sld_service.py` `762c958219b82cf2b598072dca152f1dad520a01`. This does not yet migrate all SLDService snapshot/restore, branch replacement, controller/canvas consumers or project persistence. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
+
+**Disposition:** Add-command and create-handler typed propagation source changes complete; broader inverse journal/snapshot and downstream compatibility remain open.
