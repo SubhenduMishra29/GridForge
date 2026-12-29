@@ -821,3 +821,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - SLDController resolves the canonical branch node and paired FROM/TO leads, validates identity/type consistency and submits canonical endpoints plus the expected incarnation.
 - Branch presentation audit distinguishes legacy-unqualified identity from live-incarnation mismatch. The implementation uses the current `SLDCoreEquipmentBinding.incarnation_id` contract; stale PR #2114 field names were not carried forward.
 - Source-only integration; runtime and engineering acceptance pending.
+
+
+## 2026-12-29 — continuation branch consolidation status
+- PR #2123 and PR #2124 have been integrated into the #2022 continuation branch; latest head is `dc7b3868d89c875a716dd1649ecf8c438054c5dc`.
+- Twenty overlapping or superseded contribution drafts were closed with reconciliation notes; their branches/commit histories remain preserved. #2022 is the only remaining open PR and is still Draft against `main`.
+- This is source integration, not acceptance. Runtime, persistence round-trip, undo/redo, GUI, keyboard/accessibility and engineer acceptance remain pending. No tests or runtime checks were run.
