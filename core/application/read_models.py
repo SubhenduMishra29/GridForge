@@ -361,6 +361,15 @@ class InstrumentationEquipmentItemReadModel:
             not isinstance(item, InstrumentationTerminalReadModel) for item in self.terminals
         ):
             raise TypeError("terminals must be a tuple of InstrumentationTerminalReadModel values.")
+        display_indices = tuple(item.display_index for item in self.terminals)
+        if display_indices != tuple(range(1, len(self.terminals) + 1)):
+            raise ValueError("Instrumentation terminal display indices must be contiguous, 1-based and equipment-local.")
+        roles = tuple(item.terminal_role for item in self.terminals)
+        if len(roles) != len(set(roles)):
+            raise ValueError("Instrumentation equipment cannot project duplicate Core terminal roles.")
+        keys = tuple(item.terminal_key for item in self.terminals)
+        if len(keys) != len(set(keys)):
+            raise ValueError("Instrumentation equipment cannot project duplicate terminal identity keys.")
 
 
 @dataclass(frozen=True, slots=True)
