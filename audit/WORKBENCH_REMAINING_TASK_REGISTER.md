@@ -4098,3 +4098,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Reconcile project clone/fork adapter and Control CTL-02/03/05/06/07/10 contribution dispositions against current Application and UI ownership.
 - [ ] Complete older PR inventory and per-file review for remaining Control, Protection, Studies, instrumentation and plugin/dynamics contributions; source-level presence is not engineer acceptance.
 - [ ] Complete the canonical Modification_Register.txt update and fetch-back.
+
+### SH-11 A3.20 — RTD/Thermocouple route-health Inspector (2026-12-29)
+- Implemented immutable Application read model and read-only route-health catalogue for current and historical sensor terminal references.
+- Inspector now shows per-terminal route status and diagnostics for selected RTD/Thermocouple equipment.
+- Incarnation mismatch, unqualified legacy reference, missing sensor, out-of-service sensor, disconnected endpoint and retired/replaced carrier history remain distinct; no automatic repair or identity substitution occurs.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Save/reopen, project-switch, undo/redo interaction and engineer acceptance remain OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
