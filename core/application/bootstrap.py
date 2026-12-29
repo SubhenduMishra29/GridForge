@@ -1499,6 +1499,7 @@ def create_application(
                     profiles=loaded.acquisition_profiles if loaded is not None else (),
                     network=network,
                     channels=measurement_channel_service.channels,
+                    generation=generation,
                 )
             active_acquisition_profiles = (
                 tuple(dict(item) for item in loaded.acquisition_profiles)
