@@ -12,6 +12,7 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Mapping
+from uuid import UUID
 
 from .project_package import PROJECT_SCHEMA_VERSION, PRESENTATION_SCHEMA_VERSION, SLD_SCHEMA_VERSION, CONNECTIVITY_SERIALIZATION_VERSION
 
@@ -646,7 +647,7 @@ class _SLDSchema3To4(SLDMigration):
 SLD_DOCUMENT_FIELDS = frozenset({"schema", "document_id", "project_id", "document_type", "name", "metadata", "model", "annotation_blocks", "layers"})
 SLD_MODEL_FIELDS = frozenset({"nodes", "connections"})
 SLD_LAYER_FIELDS = frozenset({"layer_id", "name", "visible", "locked", "opacity", "order"})
-SLD_NODE_FIELDS = frozenset({"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id"})
+SLD_NODE_FIELDS = frozenset({"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id", "core_binding"})
 SLD_CONNECTION_FIELDS = frozenset({"connection_id", "source_node_id", "target_node_id", "source_endpoint", "target_endpoint", "route", "properties", "layer_id"})
 SLD_ENDPOINT_FIELDS = frozenset({"kind", "node_id", "equipment_id", "terminal_role", "bus_id", "attachment_id", "terminal_point_id"})
 SLD_ROUTE_FIELDS = frozenset({"routing_mode", "ownership", "points"})
@@ -752,6 +753,35 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
             raise SLDMigrationError("Duplicate SLD node_id " + repr(node["node_id"]) + ".")
         node_ids.add(node["node_id"])
         _sld_string(node["equipment_id"], "equipment_id", context, nullable=True)
+        if node.get("core_binding") is not None:
+            binding = node["core_binding"]
+            if not isinstance(binding, Mapping):
+                raise SLDMigrationError("SLD " + context + " core_binding must be an object or null.")
+            binding_allowed = frozenset({
+                "kind", "equipment_id", "binding_revision", "equipment_incarnation_id",
+            })
+            _sld_unknown(binding, binding_allowed, context + " Core equipment binding")
+            for field in ("kind", "equipment_id", "binding_revision"):
+                if field not in binding:
+                    raise SLDMigrationError("Missing Core equipment binding field " + field + " in " + context + ".")
+            if binding["kind"] != "equipment":
+                raise SLDMigrationError("SLD " + context + " Core binding kind must be 'equipment'.")
+            _sld_string(binding["equipment_id"], "core_binding.equipment_id", context)
+            if node["equipment_id"] is not None and node["equipment_id"] != binding["equipment_id"]:
+                raise SLDMigrationError("SLD " + context + " legacy equipment_id conflicts with Core binding.")
+            revision = binding["binding_revision"]
+            if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+                raise SLDMigrationError("SLD " + context + " Core binding revision must be a non-negative integer.")
+            incarnation_id = binding.get("equipment_incarnation_id")
+            if incarnation_id is not None:
+                if not isinstance(incarnation_id, str):
+                    raise SLDMigrationError("SLD " + context + " equipment incarnation ID must be a UUID string.")
+                try:
+                    normalized_incarnation_id = str(UUID(incarnation_id))
+                except (TypeError, ValueError, AttributeError) as exc:
+                    raise SLDMigrationError("SLD " + context + " equipment incarnation ID must be a UUID string.") from exc
+                if normalized_incarnation_id != incarnation_id:
+                    raise SLDMigrationError("SLD " + context + " equipment incarnation ID must use canonical lowercase UUID form.")
         _sld_number(node["x"], "x", context); _sld_number(node["y"], "y", context)
         if node["presentation"] is not None:
             presentation = node["presentation"]
