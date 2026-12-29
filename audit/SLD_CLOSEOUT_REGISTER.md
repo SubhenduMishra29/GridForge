@@ -567,3 +567,11 @@ A3.8.6 allocator refinement:
 - SLDService previously seeded its allocator from only the active document. Added complete registered-document observation so higher qualified binding revisions in inactive SLD documents are not overlooked after reopen.
 - Workspace collection adoption, document switching, and active- and background-document replacement now seed the allocator before rebinding.
 - Observation does not alter saved node binding revisions; runtime verification remains pending.
+
+
+### A3.8.7 — SLD connection lifecycle integrity
+- SLDConnection now rejects a Core binding without a bound intent, a bound intent without a Core binding, and a Core-bound connection without both typed endpoint references.
+- Typed endpoint references must match the corresponding Core binding endpoints and the connection's SLD node identities.
+- Canonical v5 persistence validation enforces the same contract before activation.
+- Source audit covered structural mutation, route edits, series insertion, reconciliation compensation and undo/redo snapshots. No alternate route-geometry owner or Core-topology authority was introduced.
+- Runtime lifecycle acceptance remains pending.
