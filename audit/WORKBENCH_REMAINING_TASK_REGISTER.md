@@ -4056,3 +4056,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Confirm the frozen SLD semantic vocabulary does not include RTD/Thermocouple. Do not add temperature sensors to the power SLD vocabulary merely to expose them in Instrumentation/Control; those workspaces need their own projection adapters over the same Core equipment/terminal identities.
 - [ ] Trace `InstrumentationWiringProjection`, Control signal endpoint resolution and terminal/read-model adapters to determine where sensor terminal pins are exposed today and where projection adapters are missing.
 - [ ] Define one Application command family for sensor create/update/delete with exact-object transaction inverses and use the existing Network + persistence APIs. Keep SLD symbol/presentation separate from Core sensor identity.
+
+
+### A3.13 instrumentation wiring projection dependency finding (2026-12-29)
+- [x] Trace `ui/sld/instrumentation_wiring_projection.py`: the adapter builds `nodes_by_equipment` from the active SLD document and requires exactly one SLD node for every equipment ID in each physical cable-core/panel-wire terminal path. It emits an unresolved/absent-from-active-SLD diagnostic otherwise.
+- [x] Confirm terminal-block points are projected as read-only designations, but this does not provide a substitute equipment identity/node for an RTD or Thermocouple sensor.
+- [ ] Decide the correct owning editor for physical instrument wiring: a dedicated Instrumentation canvas/projection should resolve Core equipment terminals directly, or an explicit cross-workspace projection contract must supply stable endpoint anchors without forcing instrument-only sensors into power SLD.
+- [ ] Ensure SLD-to-Control/Protection navigation remains a consumer-navigation feature and is not mistaken for a physical sensor terminal renderer.
+- Status: projection dependency confirmed; do not create synthetic SLD nodes or duplicate terminal identities as a workaround.
