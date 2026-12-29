@@ -410,3 +410,9 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Freeze create-command owners across model, battery, breaker, capacitor, motor, measurement, PT, reactor, solar and synchronous-machine modules. B2 must exhaustively search indirect factories/call sites. Command identity remains separate from equipment incarnation; redo reuses the original command token.
 - Direct construction defaults to trusted new incarnation; command path supplies command token; restore supplies persisted token; legacy import explicitly remains unqualified. Line/Cable conversion preserves incarnation because canonical branch ID and exact endpoint objects remain unchanged. Relay and TemperatureInstrument are separate identity decisions.
 - No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+### SLD — A3.18 B1 Core equipment incarnation identity implemented (2026-12-29)
+
+- Added immutable Core equipment incarnation identity to ElectricalObject. Default construction generates a canonical UUID; explicit `None` is legacy-unqualified; Ellipsis preserves the omitted/default distinction through subclass constructors; malformed/non-canonical UUIDs fail closed.
+- Propagated the constructor argument through Bus, Grid, Generator, SynchronousMachine, Load, Motor, Shunt, Capacitor, Reactor, Solar, Battery, Branch/Cable/Transformer, Switch/Breaker/Disconnector/Fuse, CT/CVT/PT, RTD and Thermocouple. Logical ID equality/hash semantics are unchanged.
+- Fetchback confirmed all modified source files and the constructor forwarding markers, including both RTD and Thermocouple paths. B2 command token ownership/propagation and B3–B7 remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
