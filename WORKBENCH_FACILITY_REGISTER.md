@@ -665,3 +665,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Model handlers preserve the payload token while removing only presentation-only fields. Domain service creation APIs and Core constructor calls forward the token for Bus, Grid, Generator, Load, Shunt, Capacitor, Line, Transformer, Cable, Switch, Breaker, Disconnector, Fuse, Battery, Motor, CT, CVT, PT, Reactor, Solar and SynchronousMachine. `ModelService` facade uses kwargs for most services and explicitly forwards the Breaker token.
 - `ElectricalInsertionService` carries the outer insertion command token into nested create commands for series insertion and PT/CVT shunt attachment. `PlaceBusCommand` and the CreationCommitIntent path use the common Command envelope. `transformer_commands.py` and `create_bus.py` are compatibility re-exports, not independent command constructors. Relay and measurement-channel commands remain excluded.
 - Source files fetched back and inspected for token generation, signatures, constructor forwarding and nested insertion preservation. Line↔Cable replacement remains B3. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+## 2026-12-29 — A3.17 Line/Cable replacement identity continuity
+
+- Updated Line's constructor to accept and forward `equipment_incarnation_id` into Branch, matching the existing Line creation service contract.
+- Corrected Cable's Branch super-call argument list and forwarded the same incarnation field.
+- Updated BranchModelService to preserve the prior branch incarnation during Line↔Cable model conversion. If an older restored object has no incarnation evidence, the replacement remains legacy-unqualified rather than receiving a fabricated identity.
+- The existing transaction undo path retains the original object and therefore restores its original identity unchanged.
+- Remaining: add expected-incarnation stale-command validation to ReplaceBranchModelCommand/handler; audit other direct construction, import and replacement paths. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
