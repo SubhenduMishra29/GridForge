@@ -2488,7 +2488,7 @@ class SLDService:
             provenance = {
                 "operation": "series_equipment_insertion",
                 "parent_connection_id": str(connection_id),
-                "root_connection_id": insertion_root_connection_id,
+                "root_connection_id": str(old_connection.properties.get("insertion_root_connection_id") or connection_id),
                 "insertion_equipment_id": str(equipment_id),
                 "replacement_connection_id": str(connection_identity),
             }
@@ -2623,10 +2623,26 @@ class SLDService:
                     or (None if current.target_endpoint is None else current.target_endpoint.to_dict()) != expected_target_endpoint
                     or current.route.to_dict() != expected_route
                     or str(current.layer_id) != str(old_connection.layer_id)
-                    or current.source_reference is not None
-                    or current.target_reference is not None
-                    or current.intent is not None
-                    or current.core_binding is not None
+                    or (None if current.source_reference is None else current.source_reference.to_dict())
+                        != (
+                            first_source_reference if connection_id_to_remove == first_id
+                            else second_source_reference
+                        )
+                    or (None if current.target_reference is None else current.target_reference.to_dict())
+                        != (
+                            first_target_reference if connection_id_to_remove == first_id
+                            else second_target_reference
+                        )
+                    or (None if current.intent is None else current.intent.to_dict())
+                        != (
+                            first_intent if connection_id_to_remove == first_id
+                            else second_intent
+                        )
+                    or (None if current.core_binding is None else current.core_binding.to_dict())
+                        != (
+                            first_binding if connection_id_to_remove == first_id
+                            else second_binding
+                        )
                 ):
                     raise ValueError(
                         f"Cannot safely identify partially created SLD insertion connection {connection_id_to_remove!r}."
