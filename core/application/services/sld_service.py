@@ -189,6 +189,25 @@ class SLDService:
                     "document_id": document_id,
                 })
                 continue
+            branch_binding = getattr(node, "core_binding", None)
+            if branch_binding is not None:
+                bound_equipment_id = getattr(branch_binding, "equipment_id", None)
+                bound_incarnation_id = getattr(branch_binding, "equipment_incarnation_id", None)
+                live_incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+                if (
+                    bound_equipment_id != core_id
+                    or (
+                        bound_incarnation_id is not None
+                        and bound_incarnation_id != live_incarnation_id
+                    )
+                ):
+                    diagnostics.append({
+                        "code": "BRANCH_PRESENTATION_INCARNATION_MISMATCH",
+                        "core_connection_id": core_id,
+                        "node_id": node_id,
+                        "document_id": document_id,
+                    })
+                    continue
 
             by_id = {str(connection.connection_id): connection for _, connection in entries}
             from_link = by_id[f"sld-branch-{core_id}-from"]
