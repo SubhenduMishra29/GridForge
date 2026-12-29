@@ -877,8 +877,25 @@ class SelectTool(ToolBase):
                 else (fixed_xy, *route_points, cursor)
             )
         else:
-            bends = [] if fixed_xy[0] == cursor[0] or fixed_xy[1] == cursor[1] else [(cursor[0], fixed_xy[1])]
-            points = (fixed_xy, *bends, cursor)
+            if self._reconnect_end == "source":
+                # The replacement is the first point of the polyline. Keep
+                # source-to-target ordering and choose the elbow from the new
+                # source's Y coordinate to the unchanged target's X coordinate.
+                bends = (
+                    []
+                    if fixed_xy[0] == cursor[0] or fixed_xy[1] == cursor[1]
+                    else [(fixed_xy[0], cursor[1])]
+                )
+                points = (cursor, *bends, fixed_xy)
+            else:
+                # The original source remains first; the replacement target
+                # supplies the final point and the elbow follows that direction.
+                bends = (
+                    []
+                    if fixed_xy[0] == cursor[0] or fixed_xy[1] == cursor[1]
+                    else [(cursor[0], fixed_xy[1])]
+                )
+                points = (fixed_xy, *bends, cursor)
         self._show_reconnect_preview(
             points,
             cursor,
