@@ -1487,6 +1487,9 @@ class SLDService:
 
         original_node = node
         expected_node_equipment_id = equipment_id
+        expected_node_layer_id = node.layer_id
+        expected_node_authoring = None if node.authoring is None else node.authoring.to_dict()
+        expected_node_core_binding = None if node.core_binding is None else node.core_binding.to_dict()
         expected_node_identity = {
             key: deepcopy(projected_properties.get(key))
             for key in (
@@ -1511,6 +1514,9 @@ class SLDService:
                 }
                 if (
                     target.equipment_id != expected_node_equipment_id
+                    or target.layer_id != expected_node_layer_id
+                    or (None if target.authoring is None else target.authoring.to_dict()) != expected_node_authoring
+                    or (None if target.core_binding is None else target.core_binding.to_dict()) != expected_node_core_binding
                     or target_identity != expected_node_identity
                 ):
                     raise ValueError(
@@ -1525,6 +1531,15 @@ class SLDService:
             target.properties.clear()
             target.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
             target.equipment_id = snapshot.get("equipment_id")
+            target.layer_id = snapshot.get("layer_id", self.document.default_layer_id)
+            target.authoring = (
+                None if snapshot.get("authoring") is None
+                else SLDEquipmentAuthoring.from_dict(snapshot["authoring"])
+            )
+            target.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreEquipmentBinding.from_dict(snapshot["core_binding"])
+            )
             self.document.mark_modified()
 
         transaction.record_undo(restore_updated_node)
