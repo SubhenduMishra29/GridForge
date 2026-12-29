@@ -2052,3 +2052,12 @@ Updated `SLDModel.create_connection()` to accept optional typed source/target en
 The change does not introduce collections, create Core objects, alter v4 serialization, change schema constants, or make incomplete connection intents into Core connectivity. Dataclass-level contract validation remains authoritative. The updated file was fetched back from the target branch; both factory signatures and typed constructor forwarding were confirmed, with blob SHA `291b86e7f145780af183c90ff65e8a735535797c` and commit `62699a1c0ce7c5202ae7bf51a1679c449c96ffe5`. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
 
 **Disposition:** factory propagation source change complete; this does not close the A2 integration blockers. Next dependency is strict v5 SLDDocument serialization/deserialization and validation without changing schema constants or package writer.
+
+
+### 33. Explicit v5 SLDDocument persistence boundary — 2026-12-29
+
+Added `SLDDocument.SLD_V5_SCHEMA = 5` as a typed document-contract marker only; the active `SLD_SCHEMA` remains sourced from the existing package schema constant (v4). Added `to_v5_dict()` to serialize the same document envelope, layers and annotation blocks while delegating the model payload to `SLDModel.to_v5_dict()`. Added a strict v5 envelope validator requiring the exact document field set, string field names, integer schema value 5, valid document identity/type/name, mapping metadata/model, and array annotation/layer collections. Added `from_v5_dict()` using `SLDModel.from_v5_dict()` and the existing layer/annotation constructors. The existing v4 `to_dict/from_dict` path and `validate_canonical_sld` call remain unchanged.
+
+Source fetched back after both edits; final blob SHA `1fd0bb696fddaaa0538764b9aef62b8254ecd7b0`. No schema registry, project package writer, migration registry, project schema constant or active SLD schema constant changed. This is a detached document serialization boundary only; it is not yet called by project persistence and does not establish save/reopen support for v5 packages. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
+
+**Disposition:** explicit v5 SLDDocument source entry points added; package persistence cutover and downstream command/service integration remain blocked.
