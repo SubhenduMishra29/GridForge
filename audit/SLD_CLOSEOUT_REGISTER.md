@@ -472,3 +472,8 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - V5 envelope lacks frozen revision counters; live SLD connection creation/projection paths omit explicit intent and/or typed references/binding; the v4 adapter does not yet produce legacy_unqualified node bindings; canonical and association validators remain v4-specific.
 - Do not switch active persistence to v5 until all dependencies are reconciled. Preserve v4 read compatibility, legacy payload/quarantine, and project-package schema independence.
 - Next: complete v5 envelope/revisions/quarantine, typed connection intent/binding propagation, v4→v5 adapter, v5 validators, then active ProjectPersistenceService/ProjectWorkspaceAdapter wiring. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B6.1 SLDController typed connection forwarding — SOURCE IMPLEMENTED
+- Controller now forwards typed endpoint references, intent and Core connection binding, plus connection kind/ownership/projection metadata. It no longer discards typed fields present on the SLDConnection object.
+- Missing typed fields are not synthesized; branch/Simple Wire projection and v4 migration remain open. Fetchback only; no tests or runtime checks. B6 acceptance remains OPEN.
