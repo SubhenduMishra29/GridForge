@@ -98,7 +98,7 @@ from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
 from .recovery_artifacts import RecoveryArtifactStore
-from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, InstrumentationEquipmentReadModel, InstrumentationAcquisitionStatusReadModel, InstrumentationAcquisitionStatusItemReadModel, InstrumentationAcquisitionDiagnosticReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel, TemperatureSensorTerminalReadModel, TemperatureSensorRouteHealthReadModel)
+from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, InstrumentationEquipmentReadModel, InstrumentationAcquisitionStatusReadModel, InstrumentationAcquisitionStatusItemReadModel, InstrumentationAcquisitionDiagnosticReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel, TemperatureSensorTerminalReadModel, TemperatureSensorRouteHealthReadModel, TemperatureInstrumentReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .study_result_export import StudyResultExportService
 from .results import ApplicationResult
@@ -10084,6 +10084,46 @@ class Application:
         if service.project_id != lifecycle.context.project_id or service.activation_generation != lifecycle.activation_generation:
             raise RuntimeError("Temperature instrument inventory is stale for the active project generation.")
         return service.inventory
+
+    def read_temperature_instrument_details(self) -> tuple[TemperatureInstrumentReadModel, ...]:
+        """Return detached per-instrument engineering projections for the active project."""
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+                raise RuntimeError("Temperature instrument detail reads require an active project.")
+            service = self._temperature_instrument_service
+            if (
+                service is None
+                or service.project_id != lifecycle.context.project_id
+                or service.activation_generation != lifecycle.activation_generation
+            ):
+                raise RuntimeError("Temperature instrument inventory is stale for the active project generation.")
+
+            equipment_snapshot = self.read_instrumentation_equipment()
+            sensor_terminals = service.sensor_terminal_catalog()
+            continuity = {
+                instrument.id: service.instrument_physical_continuity_status(instrument.id)
+                for instrument in service.inventory.instruments
+            }
+            try:
+                channel_reconciliation = self.read_temperature_signal_consumer_reconciliation()
+            except (RuntimeError, TypeError, ValueError, KeyError):
+                channel_reconciliation = ()
+            try:
+                acquisition_status = self.read_instrumentation_acquisition_status()
+            except (RuntimeError, TypeError, ValueError, KeyError):
+                acquisition_status = None
+            from .temperature_instrument_projection import build_temperature_instrument_read_models
+            return build_temperature_instrument_read_models(
+                project_id=lifecycle.context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                inventory=service.inventory,
+                sensor_equipment=equipment_snapshot.equipment,
+                sensor_terminals=sensor_terminals,
+                continuity=continuity,
+                channel_reconciliation=channel_reconciliation,
+                acquisition_status=acquisition_status,
+            )
 
     def read_measurement_channel_configurations(self) -> tuple[MeasurementChannelConfigurationReadModel, ...]:
         """Return detached project configuration, separate from live telemetry."""
