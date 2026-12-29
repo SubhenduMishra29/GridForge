@@ -3097,3 +3097,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Verified current canonical unit policy (CT A/A; PT/CVT V/V), recursive commissioning metadata immutability, project-scoped Line/Cable editor, Libraries workspace/Drawing Register, Application project duplication, Control component capabilities, Control Inspector, Control Explorer and FBD expression/action-binding paths.
 - #1919/#1924/#1911/#1910/#1900/#1898/#1897 are merged contributions; #1914 is explicitly superseded; other closed drafts are represented by evolved target source. No historical fork file was transplanted.
 - Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks run.
+
+
+### GF-MASTER-0210 — Dynamics contract and plugin dependency blocker (2026-12-29)
+
+- Reconciled Madhuri PRs #1621/#1622/#1623 and related #1305/#1635/#1894. Physical measurement-source/installation identity, target validation and CT commissioning are present in evolved Core/Application-owned target modules.
+- PR #1621's dynamic component contract is incompatible with the later target #1694 contract and duplicates the current state-layout responsibilities; its four dependent modules were not copied.
+- PR #1623 contributes 39 unique generator/load/transformer telemetry and Application-composition paths absent from target. The PR itself states the composition is not wired to bootstrap and does not claim a production shared DAE lifecycle. Those modules depend on the superseded #1621 API and are not safe to transplant unchanged.
+- New blocker: adapt the unique plugin families to the target DynamicComponent/DynamicStageContext/DynamicTerminalOutput contract and define one accepted-step-aware Application composition for network current injection, algebraic solve, rejection rollback and accepted-step commit. See `audit/MADHURI_CONTRIBUTION_RECONCILIATION_2026-12-29.md`.
+- Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
