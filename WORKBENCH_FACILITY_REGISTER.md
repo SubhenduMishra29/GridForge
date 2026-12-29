@@ -671,3 +671,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - `BranchModelService.replace_branch_model()` now forwards the original branch's exact `equipment_incarnation_id` into the replacement Line or Cable. Logical branch ID and exact canonical endpoints remain unchanged; undo restores the original object and redo replacement retains the same incarnation.
 - Ordinary direct construction is classified as trusted new equipment and uses the base constructor's generated UUID default. Application create commands supply their command-owned token. Legacy import/restore must explicitly pass `None`; Core deserialization remains the separate DTO reconstruction route in B4 and must not generate a token for historical records.
 - Inspected the active Application bootstrap composition; no direct Core equipment construction owner was found there. Network restoration uses `object.__new__` and DTO state restore and is deferred to B4. Branch replacement file fetched back and its identity-preservation path verified. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+### SLD equipment identity — B4 Core persistence (2026-12-29)
+- Added explicit `equipment_incarnation_id` to the Core ModelDTO representation and canonical UUID/null validation.
+- Historical DTOs with no field restore as legacy-unqualified; no identity is generated during restore.
+- Network deserialization restores incarnation before validation and registry insertion. The generic state payload no longer owns the backing identity field.
+- Core serialization schema remains v1; the optional DTO field is backward-compatible. Source-only fetchback; engineering acceptance pending.
