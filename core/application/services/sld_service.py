@@ -2472,7 +2472,6 @@ class SLDService:
                     "kind": "core_terminal",
                     "node_id": resolved_node_id,
                     "equipment_id": equipment_id_value,
-                    "terminal_id": f"{equipment_id_value}:{role}",
                     "semantic_role": role,
                 }
             if kind == "bus":
