@@ -704,3 +704,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Confirm all 21 electrical create/delete pairs are represented; CT/CVT/PT use measurement/PT services, Relay is a separate Protection handler family, and TemperatureInstrument inventory uses its own handler/service.
 - [x] Confirm presentation coordinates are separated from Core mutation payloads and returned as Application metadata for pre-commit SLD projection.
 - Source-level A3.12 family inventory and dispatch reconciliation is complete. Runtime/undo-redo/save-reopen/GUI and cross-workspace terminal acceptance remain pending.
+
+
+### A3.12 audit correction — RTD/Thermocouple identity gap (2026-12-29)
+- Source model includes `RTD` and `Thermocouple` as `ElectricalObject` subclasses with incarnation UUID and terminals.
+- They are absent from the 21-type Application creation/deletion command catalogue and inspected Network registration path. TemperatureInstrument inventory records only reference `sensor_equipment_id`; they do not provide sensor Core lifecycle.
+- [ ] Decide authoritative owner and add a complete transactional create/update/delete/undo/redo lifecycle plus terminal projection contract for RTD/Thermocouple. Keep TemperatureInstrument service/inventory ownership distinct.
+- A3.12 is complete for the 21 routed Network equipment families, but overall ElectricalObject lifecycle reconciliation remains open until this gap is resolved.
