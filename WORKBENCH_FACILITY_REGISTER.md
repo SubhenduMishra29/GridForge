@@ -814,3 +814,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Control Ladder, Protection and FBD now display live zoom from the canonical NavigationController, with workspace listener cleanup before canvas disposal.
 - Control authoring selection is single-target; additive multi-target or mixed-domain selection clears both Control selection domains and suppresses recursive projection callbacks during reconciliation.
 - Source-only selective integration from PR #2122; GUI, keyboard and accessibility acceptance pending.
+
+
+## 2026-12-29 — A3.18 SLD Line/Cable stale-incarnation fence
+- Branch replacement now requires the exact incarnation captured by the selected SLD branch node; Core rejects missing or changed incarnation tokens before model replacement.
+- SLDController resolves the canonical branch node and paired FROM/TO leads, validates identity/type consistency and submits canonical endpoints plus the expected incarnation.
+- Branch presentation audit distinguishes legacy-unqualified identity from live-incarnation mismatch. The implementation uses the current `SLDCoreEquipmentBinding.incarnation_id` contract; stale PR #2114 field names were not carried forward.
+- Source-only integration; runtime and engineering acceptance pending.
