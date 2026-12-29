@@ -941,7 +941,8 @@ class SLDService:
         elif command.command_type == "sld.set_node_transforms":
             node_ids.update(str(item["node_id"]) for item in payload["transforms"])
         elif command.command_type in {
-            "sld.set_node_presentation", "sld.set_node_properties", "sld.remove_node"
+            "sld.set_node_presentation", "sld.set_node_properties",
+            "sld.remove_node", "sld.recommission_equipment_binding",
         }:
             node_ids.add(str(payload["node_id"]))
         elif command.command_type == "sld.delete_selection":
