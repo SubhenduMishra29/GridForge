@@ -153,6 +153,7 @@ def build_temperature_instrument_read_models(
     sensor_terminals: Iterable[Any],
     continuity: Mapping[str, tuple[str, tuple[str, ...], tuple[str, ...]]],
     channel_reconciliation: Iterable[Any],
+    measurement_channels: Iterable[Any],
     acquisition_status: Any,
     projection_diagnostics: Iterable[str] = (),
 ) -> tuple[TemperatureInstrumentReadModel, ...]:
@@ -166,6 +167,7 @@ def build_temperature_instrument_read_models(
     equipment = tuple(sensor_equipment)
     terminals = tuple(sensor_terminals)
     reconciliations = tuple(channel_reconciliation)
+    measurement_channel_records = tuple(measurement_channels)
     if acquisition_status is not None and (
         getattr(acquisition_status, "project_id", None) != project_id
         or getattr(acquisition_status, "activation_generation", None) != activation_generation
@@ -189,6 +191,7 @@ def build_temperature_instrument_read_models(
     for item in terminals:
         terminals_by_sensor.setdefault(item.equipment_id, []).append(item)
     reconciliation_by_instrument = {item.instrument_id: item for item in reconciliations}
+    measurement_channels_by_id = {item.channel_id: item for item in measurement_channel_records}
     acquisition_items = tuple(getattr(acquisition_status, "items", ())) if acquisition_status is not None else ()
     acquisition_by_sensor = {item.equipment_id: item for item in acquisition_items}
     acquisition_diagnostics = tuple(getattr(acquisition_status, "diagnostics", ())) if acquisition_status is not None else ()
@@ -204,6 +207,7 @@ def build_temperature_instrument_read_models(
         receiver_record = receiver_inputs.get(instrument.receiver_input_id) if instrument.receiver_input_id else None
         calibration_record = calibrations.get(instrument.calibration_id) if instrument.calibration_id else None
         reconciliation = reconciliation_by_instrument.get(instrument.id)
+        measurement_channel = measurement_channels_by_id.get(instrument.measurement_channel_id) if instrument.measurement_channel_id else None
         acquisition_item = acquisition_by_sensor.get(instrument.sensor_equipment_id)
         continuity_status, continuity_diagnostics, route_ids = continuity.get(
             instrument.id,
@@ -290,6 +294,13 @@ def build_temperature_instrument_read_models(
             physical_continuity_diagnostics=continuity_diagnostics,
             projection_diagnostics=projection_diagnostics,
             channel_reconciliation=channel_view,
+            channel_commissioning_status=(
+                measurement_channel.commissioning_status if measurement_channel is not None else "NOT COMMISSIONED"
+            ),
+            channel_commissioning_diagnostics=(
+                measurement_channel.commissioning_diagnostics if measurement_channel is not None
+                else ("No matching MeasurementChannel read model is available.",)
+            ),
             acquisition=acquisition_view,
             join_status="JOINED" if joined else "PARTIAL",
         ))
