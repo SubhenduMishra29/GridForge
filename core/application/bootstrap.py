@@ -98,6 +98,7 @@ from .services.measurement_channel_service import (
 )
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
 from .services.acquisition_adapter import AcquisitionHealthService, AcquisitionRuntimeService
+from .events import AcquisitionAdapterChanged
 from .services.analog_acquisition_service import AnalogAcquisitionService
 from .services.sampled_signal_conditioning_service import SampledSignalConditioningService
 from .services.waveform_producer_adapters import (
@@ -2014,6 +2015,16 @@ def create_application(
         )
         if application.acquisition_health_service is not None else None
     )
+    if application.acquisition_runtime_service is not None:
+        application.acquisition_runtime_service.bind_event_publisher(
+            lambda payload: application.event_bus.publish(AcquisitionAdapterChanged(
+                operation=payload["operation"],
+                source_id=payload["source_id"],
+                adapter_id=payload["adapter_id"],
+                project_id=payload["project_id"],
+                activation_generation=payload["activation_generation"],
+            ))
+        )
     application.instrumentation_wiring_service = instrumentation_wiring_service
     application.temperature_instrument_service = temperature_instrument_service
 
