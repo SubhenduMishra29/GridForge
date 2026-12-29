@@ -519,3 +519,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - SLDService validates exact equipment incarnation and allocates a fresh monotonic binding generation for every newly created qualified binding. Caller-supplied generations are not reused.
 - Legacy-unqualified records remain unqualified; no incarnation is inferred from equipment ID. Failed creation does not rewind the allocator.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks; engineering acceptance remains open.
+
+
+### 2026-12-29 — A3.8.2 SLD binding lifecycle — SOURCE IMPLEMENTED, ACCEPTANCE PENDING
+- Qualified `binding_revision` is now strictly positive; revision zero is rejected at the typed contract boundary.
+- Qualified binding resolution fails closed when the Application Core Network cannot return the exact live object.
+- Explicit legacy-unqualified bindings are not promoted by matching logical IDs or incidental Core evidence.
+- Both Line/Cable creation and committed Simple Wire replacement pass transaction-visible Core objects to SLDService. Undo/rollback restores exact captured historical binding identity and does not rewind the allocator.
+- Static source fetch-back only. Import/activation/persistence boundary audit and final lifecycle acceptance remain open. No tests or runtime checks.
