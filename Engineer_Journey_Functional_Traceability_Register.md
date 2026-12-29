@@ -4270,3 +4270,12 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Active Core-bound links now report missing typed SLDCoreConnectionBinding, mismatched Core record identity/type, typed endpoint-reference disagreement, and stale source_revision relative to the authoritative Network.topology_revision. Existing endpoint mapping checks still compare the persisted presentation endpoints with authoritative Core endpoints; branch pairing checks still resolve the authoritative Line/Cable object and its paired SLD links.
 - No automatic repair or Core topology creation was added. Legacy core_connection_id properties are not promoted into typed bindings. Diagnostics are evidence for explicit reconciliation; SLD remains a projection and cannot authoritatively repair Core.
 - Audit invocation from project activation is not yet source-proven; this remains an integration task. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### A3.8.9 — Binding creation and activation integration audit (2026-12-29)
+
+- Confirmed SLDCoreConnectionBinding is a typed identity/provenance contract, not a commit receipt. Its source_revision is a non-negative integer and its endpoints are strict typed SLDEndpointReference values.
+- NetworkState.topology_revision increments on topology invalidation and is retained when topology is rebuilt. It is a network-wide topology generation, not a per-record revision. A mismatch means the binding was captured against an earlier network topology generation; it does not alone establish that the bound connection identity/endpoints are invalid.
+- The inspected SLDService/application paths do not yet expose a proven typed binding construction site. Legacy presentation properties remain insufficient authority to create one. Core commit ordering, endpoint mapping, and transaction compensation must be traced before implementation.
+- Activation has a read-only post-network audit callback contract and an existing Application diagnostics slot, but the exact registration and publication flow is not yet established. Do not claim activation diagnostics are running.
+- No production code changed in this audit tranche. Runtime and engineering acceptance remain pending.
