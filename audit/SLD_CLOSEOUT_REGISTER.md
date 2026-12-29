@@ -361,3 +361,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Freeze separate identities: logical equipment ID; immutable equipment-incarnation identity retained by the creation command across undo/redo and persisted/restored by Core DTOs; SLD binding generation owned by the SLD binding lifecycle and independent of project model revision.
 - Deletion invalidates active binding; undo restores original object/incarnation and binding snapshot; redo replays same creation identity. Legacy records without incarnation evidence remain legacy-unqualified until controlled recommission/rebind. Never infer incarnation from visible ID or runtime network token.
 - Design-only closeout: no source/schema change. Next: inventory all equipment creation command/service paths and SLD v5 persistence/migration before implementation. Source-only verification; engineering acceptance pending.
+
+### SLD — A3.12 creation and persistence migration inventory (2026-12-29)
+
+- Creation routes are distributed across the central model command handler and multiple command/service families: network, generation/load, rotating/renewable, switching, measurement and battery/capacitor equipment. The immutable original Command is re-executed on redo, enabling a stable command-carried incarnation token, subject to complete propagation through all creation routes.
+- Core `ModelDTO` has no incarnation field; Core serialization schema is 1. Runtime `_gridforge_network_token` is deliberately excluded from persisted state and cannot serve as the durable identity.
+- Internal typed SLDNode v5 representation carries `core_binding`; canonical persisted SLD schema remains 4, whose validator requires `equipment_id` and does not allow `core_binding`. This mismatch blocks safe implementation of persisted incarnation binding until the SLD persistence schema/migration path is coordinated with Core DTO migration.
+- Project schema migrations and SLD schema migrations are independent versioned pipelines. Keep their version ownership separate.
+- No implementation changes. Next: complete direct Core construction and service-constructor inventory; trace SLDDocument serializer/deserializer and binding reconciliation. Source-only audit; engineering acceptance pending.
