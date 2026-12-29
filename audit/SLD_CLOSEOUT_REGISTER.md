@@ -658,3 +658,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **Contribution:** Madhuri fork branch `sh11/a3-20-reconcile-2026-12-29-r4`, based on canonical PR #2022 head `a22c01f337dd0200fa0c4aeba17d677018e4d253`. No merge/closure performed.
 
 - [x] Include recommission in the existing locked-layer mutation preflight; locked SLD nodes cannot be identity-qualified through this command.
+
+
+### A3.17 — Line/Cable incarnation constructor compatibility (2026-12-29)
+- [x] Add and forward `equipment_incarnation_id` through `Line.__init__`.
+- [x] Correct Cable's Branch constructor argument syntax and forward the incarnation field.
+- [x] Preserve known identity across Line↔Cable replacement while retaining legacy-unqualified state through `getattr(..., None)`.
+- [ ] Verify constructor and replacement behavior when authorized; no runtime or engineering acceptance claimed.
+- Source delta selectively integrated from PR #2113; PR #2112 remains superseded.
