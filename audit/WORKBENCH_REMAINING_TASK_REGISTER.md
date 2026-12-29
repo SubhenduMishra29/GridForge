@@ -4023,3 +4023,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify family-wide undo/redo, save/reopen and engineer workflows when authorized.
 - [ ] Resolve RTD/Thermocouple and instrumentation terminal availability across SLD/Control/Instrumentation canvases under their owning domain aggregate.
 - Status: A3.12 source inventory/dispatch reconciliation complete; acceptance pending.
+
+
+### A3.12 audit correction — RTD/Thermocouple Core lifecycle gap
+- [x] Identify `RTD` and `Thermocouple` as additional `ElectricalObject` subclasses with incarnation identity and Core terminals.
+- [x] Confirm they are absent from the 21-family Application create/delete command catalogue; TemperatureInstrument inventory references them but does not instantiate/manage their Core lifecycle.
+- [ ] Decide whether these sensor objects belong in Network equipment collections or an explicit instrumentation domain aggregate with equivalent transactional incarnation semantics.
+- [ ] Add authoritative create/update/delete commands, exact-object transaction inverses, persistence and cross-canvas terminal projection once ownership is approved.
+- Status: A3.12 routed-family dispatch audit complete; full ElectricalObject lifecycle audit remains open on RTD/Thermocouple.
