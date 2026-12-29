@@ -518,7 +518,7 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "ApplicationEvent", "ElementCreated", "ElementRemoved", "ElementUpdated",
-    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "InstrumentationWiringChanged", "DrawingRegisterChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
+    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "TemperatureInstrumentInventoryChanged", "InstrumentationWiringChanged", "DrawingRegisterChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
     "ProtectionTripRequested",
     "ProjectLoaded", "ProjectSaved", "ProjectClosed", "ProjectTransitionFailed", "DraftChanged",
     "StudyCaseCreated", "StudyQueued", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
@@ -541,6 +541,41 @@ class DraftChanged(ApplicationEvent):
         if metadata:
             payload.update(metadata)
         super().__init__("draft.changed", payload, correlation_id=correlation_id, causation_id=causation_id)
+
+
+@dataclass(frozen=True)
+class TemperatureInstrumentInventoryChanged(ApplicationEvent):
+    """Project-scoped semantic fact that temperature instrument configuration changed."""
+
+    def __init__(
+        self, *, operation: str, project_id: str, activation_generation: int,
+        changed_collections: tuple[str, ...],
+        correlation_id: UUID | None = None, causation_id: UUID | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
+        if operation not in {"execute", "undo", "redo"}:
+            raise ValueError("operation must be execute, undo or redo.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be non-empty.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be positive.")
+        collections = tuple(changed_collections)
+        allowed = {
+            "instruments", "interfaces", "receiver_inputs", "alarm_trip_bindings",
+            "thermocouple_cable_specs", "calibrations",
+        }
+        if not collections or any(item not in allowed for item in collections):
+            raise ValueError("changed_collections must identify supported temperature inventory collections.")
+        payload = {
+            "operation": operation, "project_id": project_id.strip(),
+            "activation_generation": activation_generation,
+            "changed_collections": collections,
+        }
+        payload.update(dict(metadata or {}))
+        super().__init__(
+            "temperature_instruments.changed", payload,
+            correlation_id=correlation_id, causation_id=causation_id,
+        )
 
 
 @dataclass(frozen=True)
