@@ -541,3 +541,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Legacy connection endpoint evidence is retained in intent provenance; any generated connection remains `incomplete` and has no Core binding.
 - `validate_canonical_sld_v5()` checks v5 envelope and principal typed record structure.
 - Active package schema and save/load remain v4. This is not yet integrated into the project persistence pipeline; closeout/acceptance remains blocked.
+
+
+### A3.8.5 — Active SLD v5 persistence integration (2026-12-29)
+- Active SLD schema advanced to v5 and v4-to-v5 migration registered.
+- SLDDocument active save/load now uses typed v5 model contracts; v4 validation remains supported for migration compatibility.
+- Legacy equipment IDs remain unqualified; connections without explicit intent remain incomplete and unbound with source endpoint provenance retained.
+- Project persistence presentation normalization uses the active schema and schema-dispatched validation.
+- No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run. Save/reopen, project activation, and engineering acceptance remain open.
