@@ -7,13 +7,14 @@
 
 from __future__ import annotations
 
-from ui.core.qt import QLabel, QHBoxLayout, QSplitter, QVBoxLayout, QWidget, Qt
+from ui.core.qt import QLabel, QSplitter, QVBoxLayout, QWidget, Qt, Signal
 from ui.editors.common.editor_host import EditorRegionFrame
 
 
 class InstrumentationEditor(QWidget):
     """Read-only editor shell for the Application-owned instrumentation projection."""
 
+    workspace_preferences_changed = Signal()
     editor_type = "instrumentation"
     DEFAULT_REGION_ID = "canvas"
 
@@ -83,6 +84,17 @@ class InstrumentationEditor(QWidget):
         layout.addWidget(header)
         layout.addWidget(body, 1)
         layout.addWidget(bottom)
+        self._splitters = {
+            "body": body,
+            "left": left,
+            "center": center,
+            "right": right,
+            "bottom": bottom,
+        }
+        for splitter in self._splitters.values():
+            splitter.splitterMoved.connect(
+                lambda _position, _index: self.workspace_preferences_changed.emit()
+            )
 
     def _region(self, region_id: str, title: str) -> EditorRegionFrame:
         frame = EditorRegionFrame(title, parent=self)
@@ -98,6 +110,41 @@ class InstrumentationEditor(QWidget):
             frame = self._regions.get(getattr(region, "region_id", ""))
             if frame is not None:
                 frame.setVisible(bool(getattr(region, "visible", True)))
+
+    def apply_workspace_preferences(
+        self,
+        *,
+        region_visibility: object = None,
+        splitter_sizes: object = None,
+    ) -> None:
+        """Apply persisted region visibility and splitter proportions."""
+        if region_visibility is not None and not isinstance(region_visibility, dict):
+            raise TypeError("region_visibility must be a mapping.")
+        if splitter_sizes is not None and not isinstance(splitter_sizes, dict):
+            raise TypeError("splitter_sizes must be a mapping.")
+        for region_id, visible in (region_visibility or {}).items():
+            if type(visible) is not bool:
+                raise TypeError(f"Visibility for {region_id!r} must be bool.")
+            frame = self._regions.get(region_id)
+            if frame is None:
+                raise ValueError(f"Instrumentation region {region_id!r} is not realized.")
+            if region_id in {"header", "canvas", "status"} and not visible:
+                raise ValueError(f"Structural region {region_id!r} cannot be hidden.")
+            frame.setVisible(visible)
+        for splitter_id, supplied_sizes in (splitter_sizes or {}).items():
+            splitter = self._splitters.get(splitter_id)
+            if splitter is None:
+                raise ValueError(f"Unsupported Instrumentation splitter {splitter_id!r}.")
+            if not isinstance(supplied_sizes, (tuple, list)):
+                raise TypeError(f"Splitter {splitter_id!r} sizes must be a sequence.")
+            sizes = list(supplied_sizes)
+            if len(sizes) != splitter.count():
+                raise ValueError(f"Splitter {splitter_id!r} child count is incompatible.")
+            if any(type(value) is not int or value < 0 or value > 20000 for value in sizes):
+                raise ValueError(f"Splitter {splitter_id!r} contains invalid dimensions.")
+            if sum(sizes) <= 0:
+                raise ValueError(f"Splitter {splitter_id!r} dimensions have no positive extent.")
+            splitter.setSizes(sizes)
 
     def set_editor_context(self, context: object | None) -> None:
         self._context = context
