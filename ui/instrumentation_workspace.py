@@ -11,7 +11,7 @@ from ui.core.qt import QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBo
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     NetworkCommitted, ProjectClosed, ProjectLoaded, ProjectTransitionFailed,
-    TopologyChanged, MeasurementChannelChanged, AcquisitionAdapterChanged,
+    TopologyChanged, MeasurementChannelChanged, AcquisitionAdapterChanged, TemperatureInstrumentInventoryChanged,
 )
 
 
@@ -23,7 +23,7 @@ class InstrumentationWorkspace(QWidget):
     _EVENT_TYPES = (
         ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
         NetworkCommitted, TopologyChanged, ProjectLoaded, ProjectClosed,
-        ProjectTransitionFailed, MeasurementChannelChanged, AcquisitionAdapterChanged,
+        ProjectTransitionFailed, MeasurementChannelChanged, AcquisitionAdapterChanged, TemperatureInstrumentInventoryChanged,
     )
 
     def __init__(self, *, application, parent: QWidget | None = None) -> None:
@@ -113,6 +113,15 @@ class InstrumentationWorkspace(QWidget):
         except (AttributeError, RuntimeError, TypeError, ValueError, KeyError):
             route_records = ()
             route_health_unavailable = True
+        try:
+            instrument_details = tuple(self._application.read_temperature_instrument_details())
+            instrument_details_error = None
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            instrument_details = ()
+            instrument_details_error = str(exc)
+        by_instrument_sensor: dict[str, list[Any]] = {}
+        for item in instrument_details:
+            by_instrument_sensor.setdefault(item.sensor_equipment_id, []).append(item)
         by_sensor: dict[str, list[Any]] = {}
         for item in reconciliations:
             by_sensor.setdefault(item.sensor_equipment_id, []).append(item)
@@ -141,6 +150,20 @@ class InstrumentationWorkspace(QWidget):
                 for item in linked for consumer in item.consumers
             })
             overall = sorted({item.overall_status for item in linked})
+            instrument_rows = by_instrument_sensor.get(equipment.equipment_id, ())
+            instrument_status = sorted({
+                f"{item.tag}: {item.physical_continuity_status}/{item.join_status}"
+                for item in instrument_rows
+            })
+            instrument_tooltip = "\\n".join(
+                f"{item.tag} ({item.service}) | sensor={item.sensor_equipment_id} | "
+                f"interface={item.interface.get('id') if item.interface else '—'} | "
+                f"receiver={item.receiver_input.get('channel_designation') if item.receiver_input else '—'} | "
+                f"calibration={item.calibration.get('revision') if item.calibration else '—'} | "
+                f"TC type={item.thermocouple_type or '—'} | "
+                f"physical={item.physical_continuity_status} | join={item.join_status}"
+                for item in instrument_rows
+            )
             values = (
                 equipment.name,
                 equipment.equipment_id,
@@ -185,12 +208,20 @@ class InstrumentationWorkspace(QWidget):
                 route.status if route is not None else ("Unavailable" if route_health_unavailable else "No route evidence"),
                 "; ".join(sample_states) or "No channel sample",
                 "; ".join(consumers) or "No Control/Protection consumer",
-                ", ".join(overall) if overall else ("Unavailable" if reconciliation_error else "No instrument mapping"),
+                " · ".join(part for part in (
+                    ", ".join(overall),
+                    ", ".join(instrument_status),
+                    "Unavailable" if instrument_details_error else "",
+                ) if part) or ("No instrument mapping" if not linked and not instrument_rows else "Partial"),
             )
             for column, value in enumerate(values):
                 cell = QTableWidgetItem(str(value))
-                if column == 30 and reconciliation_error:
-                    cell.setToolTip(reconciliation_error)
+                if column == 30:
+                    tooltip_parts = [part for part in (
+                        reconciliation_error, instrument_details_error, instrument_tooltip
+                    ) if part]
+                    if tooltip_parts:
+                        cell.setToolTip("\\n".join(tooltip_parts))
                 self._table.setItem(row, column, cell)
         self._table.resizeColumnsToContents()
 
