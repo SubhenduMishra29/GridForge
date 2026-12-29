@@ -533,3 +533,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Active SLD schema remains v4; `SLDDocument.to_dict()` uses the v4 model serializer, and `SLDNode.to_dict()` omits typed `authoring`/`core_binding`. Equipment incarnation and binding generation are consequently not retained by the active save serializer.
 - v5 serializers/deserializers are present but dormant; migration registry lacks 4-to-5 SLD migration. v5 connection records require explicit intent and typed endpoint references, so legacy connections must not be silently promoted to Core-bound topology.
 - **Required correction:** implement the explicit v4-to-v5 migration and wire v5 validation/save/load atomically before claiming persistence integrity. Acceptance remains open. Static source inspection only; no tests or runtime checks.
+
+
+### A3.8.4 — Detached v4-to-v5 migration helper added (2026-12-29)
+- `migrate_sld_v4_to_v5()` now creates typed node/connection records while preserving legacy semantics conservatively.
+- Legacy equipment IDs remain `legacy_unqualified`; no incarnation UUID or generation is synthesized.
+- Legacy connection endpoint evidence is retained in intent provenance; any generated connection remains `incomplete` and has no Core binding.
+- `validate_canonical_sld_v5()` checks v5 envelope and principal typed record structure.
+- Active package schema and save/load remain v4. This is not yet integrated into the project persistence pipeline; closeout/acceptance remains blocked.
