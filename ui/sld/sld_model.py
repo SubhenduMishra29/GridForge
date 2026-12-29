@@ -258,8 +258,14 @@ class SLDNode:
 
     def to_v5_dict(self) -> Dict[str, Any]:
         """Serialize the v5 node contract without the legacy equipment_id field."""
-        if self.equipment_id is not None and self.core_binding is None:
-            raise ValueError("legacy equipment_id requires explicit Core binding reconciliation before v5 serialization")
+        binding = self.core_binding
+        if binding is None and self.equipment_id is not None:
+            binding = SLDCoreEquipmentBinding(
+                equipment_id=self.equipment_id,
+                incarnation_id=None,
+                binding_revision=None,
+                qualification="legacy_unqualified",
+            )
         return {
             "node_id": self.node_id,
             "x": self.x,
@@ -268,7 +274,7 @@ class SLDNode:
             "properties": dict(self.properties),
             "layer_id": self.layer_id,
             "authoring": None if self.authoring is None else self.authoring.to_dict(),
-            "core_binding": None if self.core_binding is None else self.core_binding.to_dict(),
+            "core_binding": None if binding is None else binding.to_dict(),
         }
 
     @classmethod
@@ -281,7 +287,10 @@ class SLDNode:
             raise ValueError("Invalid SLD v5 node fields")
         return cls(
             node_id=data["node_id"],
-            equipment_id=None,
+            equipment_id=(
+                data["core_binding"]["equipment_id"]
+                if isinstance(data["core_binding"], Mapping) else None
+            ),
             x=data["x"],
             y=data["y"],
             presentation=data["presentation"],
@@ -467,9 +476,24 @@ class SLDConnection:
 
     def to_v5_dict(self) -> Dict[str, Any]:
         """Serialize typed intent/binding while preserving the sole route owner."""
-        if self.intent is None:
-            raise ValueError("v5 SLD connections require an explicit persistent connection intent")
-        if self.intent.state == "bound" and self.core_binding is None:
+        intent = self.intent
+        if intent is None:
+            if self.core_binding is not None:
+                raise ValueError("Core-bound v5 SLD connections require an explicit bound intent")
+            intent = SLDConnectionIntent(
+                kind="legacy_or_unclassified_connection",
+                state="incomplete",
+                provenance={
+                    "source": "in_memory_v4_connection",
+                    "legacy_source_endpoint": None if self.source_endpoint is None else self.source_endpoint.to_dict(),
+                    "legacy_target_endpoint": None if self.target_endpoint is None else self.target_endpoint.to_dict(),
+                },
+                validation={
+                    "status": "unresolved",
+                    "reason": "Explicit engineering reconciliation is required before Core promotion.",
+                },
+            )
+        if intent.state == "bound" and self.core_binding is None:
             raise ValueError("bound v5 SLD connections require an explicit Core connection binding")
         return {
             "connection_id": self.connection_id,
@@ -477,7 +501,7 @@ class SLDConnection:
             "target_node_id": self.target_node_id,
             "source_reference": None if self.source_reference is None else self.source_reference.to_dict(),
             "target_reference": None if self.target_reference is None else self.target_reference.to_dict(),
-            "intent": None if self.intent is None else self.intent.to_dict(),
+            "intent": intent.to_dict(),
             "core_binding": None if self.core_binding is None else self.core_binding.to_dict(),
             "route": self.route.to_dict(),
             "properties": dict(self.properties),
