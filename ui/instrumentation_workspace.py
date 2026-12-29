@@ -23,24 +23,30 @@ class InstrumentationWorkspace(QWidget):
     _EVENT_TYPES = (
         ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
         NetworkCommitted, TopologyChanged, ProjectLoaded, ProjectClosed,
-        ProjectTransitionFailed,
+        ProjectTransitionFailed, MeasurementChannelChanged,
     )
 
     def __init__(self, *, application, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        if application is None or not callable(getattr(application, "read_instrumentation_equipment", None)):
-            raise TypeError("InstrumentationWorkspace requires Application.read_instrumentation_equipment().")
+        if (
+            application is None
+            or not callable(getattr(application, "read_instrumentation_equipment", None))
+            or not callable(getattr(application, "read_instrumentation_acquisition_status", None))
+        ):
+            raise TypeError("InstrumentationWorkspace requires Application instrumentation equipment and acquisition read models.")
         self._application = application
         self._disposed = False
         self._subscriptions: list[tuple[type, object]] = []
         self._scope_label = QLabel("Instrumentation inventory", self)
         self._scope_label.setObjectName("InstrumentationProjectScope")
-        self._table = QTableWidget(0, 10, self)
+        self._table = QTableWidget(0, 17, self)
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
             "Equipment", "Equipment ID", "Equipment incarnation", "Type",
             "Configuration", "In service", "Terminal index", "Terminal role",
-            "Terminal identity key", "Core endpoint",
+            "Terminal identity key", "Core endpoint", "Measurement channel",
+            "Acquisition profile", "Adapter ID", "Adapter registered",
+            "Channel quality", "Sample validity", "Acquisition status",
         ))
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -75,16 +81,25 @@ class InstrumentationWorkspace(QWidget):
             self._table.setRowCount(0)
             self._scope_label.setText("No active instrumentation project")
             return
+        try:
+            acquisition_snapshot = self._application.read_instrumentation_acquisition_status()
+            acquisition_by_equipment = {
+                item.equipment_id: item for item in acquisition_snapshot.items
+            }
+            acquisition_unavailable = False
+        except (RuntimeError, ValueError):
+            acquisition_by_equipment = {}
+            acquisition_unavailable = True
         self._scope_label.setText(
             f"Project {snapshot.project_id} · activation {snapshot.activation_generation}"
         )
         rows = [
-            (equipment, terminal)
+            (equipment, terminal, acquisition_by_equipment.get(equipment.equipment_id))
             for equipment in snapshot.equipment
             for terminal in equipment.terminals
         ]
         self._table.setRowCount(len(rows))
-        for row, (equipment, terminal) in enumerate(rows):
+        for row, (equipment, terminal, acquisition) in enumerate(rows):
             values = (
                 equipment.name,
                 equipment.equipment_id,
@@ -96,6 +111,18 @@ class InstrumentationWorkspace(QWidget):
                 terminal.terminal_role,
                 terminal.terminal_key,
                 "Attached" if terminal.connected else "Unattached",
+                acquisition.channel_id if acquisition is not None and acquisition.channel_id else "—",
+                acquisition.profile_id if acquisition is not None and acquisition.profile_id else "—",
+                acquisition.adapter_id if acquisition is not None and acquisition.adapter_id else "—",
+                (
+                    "Yes" if acquisition.adapter_registered else "No"
+                ) if acquisition is not None and acquisition.adapter_id else "—",
+                acquisition.channel_quality if acquisition is not None and acquisition.channel_quality else "—",
+                acquisition.channel_validity if acquisition is not None and acquisition.channel_validity else "—",
+                (
+                    acquisition.status if acquisition is not None
+                    else "Unavailable" if acquisition_unavailable else "No status"
+                ),
             )
             for column, value in enumerate(values):
                 self._table.setItem(row, column, QTableWidgetItem(str(value)))
