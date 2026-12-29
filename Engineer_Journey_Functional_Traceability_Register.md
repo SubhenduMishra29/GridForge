@@ -4238,3 +4238,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 
 
 A3.8.5 refinement: v5 validation now covers the layer registry, node/connection layer membership, annotation block identity and fields, route geometry, typed endpoint references, and exact legacy equipment-ID matching before producing a typed core-terminal reference. Ambiguous endpoint evidence remains provenance-only.
+
+
+### A3.8.6 — Project activation/document lifecycle source audit (2026-12-29)
+
+- Traced typed SLD persistence through collection deserialization, lifecycle candidate validation/activation, workspace adoption, active document switching, SLDService binding, and save snapshot serialization.
+- Document switching reuses the canonical registered SLDDocument instance. Typed node binding and connection intent/binding data are not rebuilt from equipment logical IDs in the inspected transition path.
+- Fixed null active_document_id normalization when a non-empty persisted document collection exists: choose its first document to satisfy ProjectPresentationCollection's required active-member invariant and align with load's existing fallback.
+- Acceptance remains pending: no runtime, project reopen, multi-document switching, or binding-generation round-trip checks were run.
