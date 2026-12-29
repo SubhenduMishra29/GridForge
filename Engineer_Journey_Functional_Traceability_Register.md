@@ -4235,3 +4235,6 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Legacy node equipment IDs remain legacy_unqualified; connections lacking an explicit intent become incomplete, retain legacy endpoint provenance, and remain unbound.
 - Persistence collection validation dispatches by SLD schema and validates typed v5 contracts without changing the single-collection or sole-route-owner model.
 - Acceptance pending: source-only work completed; no tests or runtime/project activation/save-reopen checks were run.
+
+
+A3.8.5 refinement: v5 validation now covers the layer registry, node/connection layer membership, annotation block identity and fields, route geometry, typed endpoint references, and exact legacy equipment-ID matching before producing a typed core-terminal reference. Ambiguous endpoint evidence remains provenance-only.
