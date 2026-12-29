@@ -3467,14 +3467,13 @@ class MeasurementChannelReadService:
         equipment_type = getattr(source_reference, "equipment_type", None)
         equipment_type = getattr(equipment_type, "value", equipment_type)
         source_equipment_type = str(equipment_type).strip().casefold() if equipment_type is not None else None
-        if is_instrument_backed_measurement_source_type(source_equipment_type):
-            if self._commissioning_qualification_provider is None:
-                commissioning_status = "NOT COMMISSIONED"
-                commissioning_diagnostics = (
-                    "No Application commissioning-qualification provider is configured for this instrument-backed channel.",
-                )
-            else:
-                commissioning_status, commissioning_diagnostics = self._commissioning_qualification_provider(channel)
+        if self._commissioning_qualification_provider is not None:
+            commissioning_status, commissioning_diagnostics = self._commissioning_qualification_provider(channel)
+        elif is_instrument_backed_measurement_source_type(source_equipment_type):
+            commissioning_status = "NOT COMMISSIONED"
+            commissioning_diagnostics = (
+                "No Application commissioning-qualification provider is configured for this instrument-backed channel.",
+            )
         else:
             commissioning_status = "NOT_REQUIRED"
             commissioning_diagnostics = ()
