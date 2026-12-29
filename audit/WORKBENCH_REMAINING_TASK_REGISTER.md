@@ -3864,3 +3864,15 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - [ ] Wire non-mutating Core/SLD audits through the canonical post-network activation read-only callback, preserving independent rollback and diagnostics publication.
 - [ ] Confirm all connection categories and project activation/document collection coverage before acceptance.
 - Status: source audit only; no production code changed. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
+
+
+## 2026-12-29 — A3.8.10 Simple Wire typed binding creation
+- [x] Trace Core Simple Wire mutation, inverse registration, SLD pre-commit projection, SLD inverse registration, transaction commit, immediate rollback, undo and redo ordering.
+- [x] Verify exact transaction-visible Core record identity and endpoint equality before typed binding creation.
+- [x] Add typed `core_terminal` endpoint references, bound intent and `SLDCoreConnectionBinding` for terminal-to-terminal Simple Wires at the existing same-transaction Application projection boundary.
+- [x] Capture post-Core-mutation `Network.state.topology_revision` and originating command provenance.
+- [ ] Define canonical `bus_attachment.terminal_point_id` source before typed binding can cover Bus-ended Simple Wires; do not equate it to attachment_id without a contract.
+- [ ] Update committed Simple Wire endpoint reconnection to replace typed endpoint references, binding and intent atomically while preserving opposite endpoint and route; include exact rollback snapshots.
+- [ ] Verify undo/redo and audit behavior for the new typed binding contract through authorized checks.
+- [ ] Implement equivalent typed Core bindings for Line/Cable paired presentation links.
+- Status: terminal-to-terminal create path corrected at source level. Bus-ended wires, reconnect and Line/Cable remain open. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
