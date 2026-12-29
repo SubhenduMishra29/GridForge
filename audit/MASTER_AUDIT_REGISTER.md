@@ -3097,3 +3097,5 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Verified current canonical unit policy (CT A/A; PT/CVT V/V), recursive commissioning metadata immutability, project-scoped Line/Cable editor, Libraries workspace/Drawing Register, Application project duplication, Control component capabilities, Control Inspector, Control Explorer and FBD expression/action-binding paths.
 - #1919/#1924/#1911/#1910/#1900/#1898/#1897 are merged contributions; #1914 is explicitly superseded; other closed drafts are represented by evolved target source. No historical fork file was transplanted.
 - Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks run.
+
+[2026-12-29] SH-11 / A3.20 — RTD/Thermocouple route-health Inspector: IMPLEMENTED — SOURCE ONLY. Added immutable Application read projection and selected-sensor Inspector display; active/historical carrier evidence and incarnation mismatches are distinguished without mutating engineering records. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Engineer acceptance remains OPEN.
