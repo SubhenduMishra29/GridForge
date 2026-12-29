@@ -412,6 +412,8 @@ class SLDDocument(Document):
         }
         if not isinstance(data, Mapping):
             raise TypeError("SLD v5 document payload must be a mapping.")
+        if any(not isinstance(key, str) for key in data):
+            raise TypeError("SLD v5 document field names must be strings.")
         if set(data) != allowed:
             unknown = sorted(set(data) - allowed)
             missing = sorted(allowed - set(data))
@@ -422,8 +424,8 @@ class SLDDocument(Document):
                 details.append("missing fields: " + ", ".join(missing))
             raise ValueError("Invalid SLD v5 document envelope (" + "; ".join(details) + ").")
         schema = data["schema"]
-        if isinstance(schema, bool) or schema != cls.SLD_V5_SCHEMA:
-            raise ValueError("SLD v5 document schema must be exactly 5.")
+        if isinstance(schema, bool) or not isinstance(schema, int) or schema != cls.SLD_V5_SCHEMA:
+            raise ValueError("SLD v5 document schema must be the integer 5.")
         if not isinstance(data["document_id"], str) or not data["document_id"].strip():
             raise ValueError("SLD v5 document_id must be a non-empty string.")
         if data["project_id"] is not None and (
