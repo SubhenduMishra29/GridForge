@@ -679,7 +679,6 @@ class NavigationController:
         level = self._zoom_level
         for listener in tuple(self._zoom_changed_listeners):
             listener(level)
-        self._notify_viewport_changed()
 
     def add_viewport_changed_listener(self, listener: Callable[[], None]) -> None:
         """Subscribe to pan, zoom and viewport-geometry changes."""
