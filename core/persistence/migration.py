@@ -832,6 +832,8 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
             raise SLDMigrationError(f"{context} intent provenance and validation must be objects.")
         if intent["state"] == "bound" and connection["core_binding"] is None:
             raise SLDMigrationError(f"{context} bound intent requires a Core binding.")
+        if connection["core_binding"] is not None and intent["state"] != "bound":
+            raise SLDMigrationError(f"{context} Core binding requires a bound intent.")
         try:
             SLDConnectionIntent.from_dict(intent)
             for reference_field in ("source_reference", "target_reference"):
@@ -908,7 +910,7 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
         return
     _sld_unknown(data, SLD_DOCUMENT_FIELDS, "document")
     if data.get("schema") != 4:
-        raise SLDMigrationError("SLD document must use schema " + str(SLD_SCHEMA_VERSION) + ".")
+        raise SLDMigrationError("SLD document must use legacy schema 4 or active schema 5.")
     _sld_string(data.get("document_id"), "document_id", "document")
     _sld_string(data.get("project_id"), "project_id", "document")
     if project_id is not None and data.get("project_id") != project_id:
