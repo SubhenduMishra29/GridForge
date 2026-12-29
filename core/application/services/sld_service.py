@@ -4131,6 +4131,177 @@ class SLDService:
 
         return node_id, from_connection_id, to_connection_id
 
+    def reconcile_core_branch_endpoint_reconnection(
+        self,
+        *,
+        branch_id: str,
+        branch_kind: str,
+        end: str,
+        endpoint: Mapping[str, Any],
+        external_reference: Mapping[str, Any] | None,
+        source_revision: int | None,
+        command_id: Any,
+        transaction: Transaction,
+    ) -> str:
+        """Rebind one external end of a persistent Line/Cable lead atomically."""
+        kind = str(branch_kind).strip().lower()
+        if kind not in {"line", "cable"}:
+            raise ValueError("Branch endpoint reconciliation supports only Line and Cable.")
+        if end not in {"FROM", "TO"}:
+            raise ValueError("Branch endpoint role must be FROM or TO.")
+        if not isinstance(branch_id, str) or not branch_id.strip():
+            raise ValueError("branch_id must be a non-empty string.")
+        mapped = dict(endpoint)
+        mapped.setdefault("terminal_point_id", None)
+        expected_lead_id = f"sld-branch-{branch_id}-{'from' if end == 'FROM' else 'to'}"
+        connection = self.document.model.get_connection_optional(expected_lead_id)
+        if connection is None:
+            raise ValueError(f"Branch {end} lead {expected_lead_id!r} is missing from the active SLD document.")
+        if (
+            str(connection.properties.get("core_connection_id", "")) != branch_id
+            or str(connection.properties.get("connection_kind", "")).upper() != kind.upper()
+            or connection.source_endpoint is None
+            or connection.target_endpoint is None
+        ):
+            raise ValueError("Branch lead identity or Core association does not match the requested Line/Cable.")
+        branch_node_id = f"sld-branch-{branch_id}"
+        branch_node = self.document.model.get_node_optional(branch_node_id)
+        if branch_node is None or str(getattr(branch_node, "equipment_id", "")) != branch_id:
+            raise ValueError("Branch lead has no matching persistent SLD branch node.")
+        branch_reference = {
+            "kind": "core_terminal",
+            "node_id": branch_node_id,
+            "equipment_id": branch_id,
+            "semantic_role": end,
+        }
+        if external_reference is not None and (
+            isinstance(source_revision, bool)
+            or not isinstance(source_revision, int)
+            or source_revision < 0
+        ):
+            raise ValueError("Bound branch lead requires a non-negative Core topology generation.")
+        expected_external_reference = (
+            None if external_reference is None
+            else SLDEndpointReference.from_dict(external_reference)
+        )
+        expected_branch_reference = SLDEndpointReference.from_dict(branch_reference)
+        if end == "FROM":
+            if connection.target_node_id != branch_node_id or connection.target_endpoint.node_id != branch_node_id:
+                raise ValueError("Branch FROM lead no longer terminates at its canonical branch FROM node.")
+            expected_source_node_id = str(mapped["node_id"])
+            expected_source_endpoint = SLDEndpoint.from_dict(mapped)
+            expected_source_reference = expected_external_reference
+            expected_target_reference = expected_branch_reference
+            intent_endpoints = (
+                None if expected_external_reference is None else expected_external_reference.to_dict(),
+                expected_branch_reference.to_dict(),
+            )
+            binding_endpoints = (
+                None if expected_external_reference is None else expected_external_reference.to_dict(),
+                expected_branch_reference.to_dict(),
+            )
+        else:
+            if connection.source_node_id != branch_node_id or connection.source_endpoint.node_id != branch_node_id:
+                raise ValueError("Branch TO lead no longer originates at its canonical branch TO node.")
+            expected_target_node_id = str(mapped["node_id"])
+            expected_target_endpoint = SLDEndpoint.from_dict(mapped)
+            expected_source_reference = expected_branch_reference
+            expected_target_reference = expected_external_reference
+            intent_endpoints = (
+                expected_branch_reference.to_dict(),
+                None if expected_external_reference is None else expected_external_reference.to_dict(),
+            )
+            binding_endpoints = intent_endpoints
+
+        is_bound = expected_external_reference is not None
+        expected_intent = SLDConnectionIntent.from_dict({
+            "kind": kind,
+            "state": "bound" if is_bound else "incomplete",
+            "provenance": {
+                "source": "application_core_transaction",
+                "command_id": str(command_id),
+                "connection_id": branch_id,
+                "operation": "branch_endpoint_reconnection",
+                "lead_role": end,
+                "reason": None if is_bound else "external_bus_terminal_point_identity_unavailable",
+            },
+            "validation": {"status": "passed" if is_bound else "pending"},
+        })
+        expected_binding = None if not is_bound else SLDCoreConnectionBinding.from_dict({
+            "record_type": kind,
+            "connection_id": branch_id,
+            "source_revision": source_revision,
+            "source_endpoint": binding_endpoints[0],
+            "target_endpoint": binding_endpoints[1],
+        })
+        snapshot = self._snapshot_connection_state(connection)
+        route_snapshot = snapshot.get("route")
+        original = connection
+
+        def restore() -> None:
+            current = self.document.model.get_connection_optional(expected_lead_id)
+            if current is not original:
+                raise ValueError("Cannot undo branch endpoint reconciliation; lead identity was replaced.")
+            current_route = current.route.to_dict() if current.route is not None else None
+            if current_route != route_snapshot:
+                raise ValueError("Cannot undo branch endpoint reconciliation; route geometry changed independently.")
+            if (
+                current.intent != expected_intent
+                or current.core_binding != expected_binding
+                or current.source_reference != expected_source_reference
+                or current.target_reference != expected_target_reference
+            ):
+                raise ValueError("Cannot undo branch endpoint reconciliation; typed state changed independently.")
+            if end == "FROM":
+                if (
+                    current.source_node_id != expected_source_node_id
+                    or current.source_endpoint is None
+                    or current.source_endpoint.to_dict() != mapped
+                ):
+                    raise ValueError("Cannot undo branch FROM endpoint reconciliation; external endpoint changed.")
+            else:
+                if (
+                    current.target_node_id != expected_target_node_id
+                    or current.target_endpoint is None
+                    or current.target_endpoint.to_dict() != mapped
+                ):
+                    raise ValueError("Cannot undo branch TO endpoint reconciliation; external endpoint changed.")
+            current.source_node_id = snapshot["source_node_id"]
+            current.target_node_id = snapshot["target_node_id"]
+            current.source_endpoint = SLDEndpoint.from_dict(snapshot["source_endpoint"])
+            current.target_endpoint = SLDEndpoint.from_dict(snapshot["target_endpoint"])
+            current.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            current.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            current.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            current.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
+            self.document.mark_modified()
+
+        transaction.record_undo(restore)
+        if end == "FROM":
+            connection.source_node_id = expected_source_node_id
+            connection.source_endpoint = expected_source_endpoint
+        else:
+            connection.target_node_id = expected_target_node_id
+            connection.target_endpoint = expected_target_endpoint
+        connection.source_reference = expected_source_reference
+        connection.target_reference = expected_target_reference
+        connection.intent = expected_intent
+        connection.core_binding = expected_binding
+        self.document.mark_modified()
+        return "REBOUND"
+
     def reconcile_simple_wire_endpoint_reconnection(
         self,
         *,
