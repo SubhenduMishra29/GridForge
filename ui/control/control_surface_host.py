@@ -23,6 +23,7 @@ from ui.tools.tool_definition import ToolDefinition
 from ui.tools.tool_mode import ToolMode
 from ui.tools.tool_settings import ToolSettings
 from ui.editors.control.control_editor import ControlEditor
+from ui.editors.instrumentation_editor import InstrumentationEditor
 from ui.editors.protection.protection_editor import ProtectionEditor
 from ui.editors.sld.sld_editor import SLDEditor
 from ui.editors.study.study_editor import StudyEditor
@@ -40,6 +41,7 @@ class ControlSurfaceHost(QWidget):
     _EDITOR_ID_ALIASES = {
         "sld": "sld-editor",
         "control": "control-editor",
+        "instrumentation": "instrumentation-editor",
         "protection": "protection-editor",
         "study": "study-editor",
         "reports": "study-editor",
@@ -177,6 +179,14 @@ class ControlSurfaceHost(QWidget):
                 ProtectionEditor(
                     surface=normalized["protection"],
                     tool_shelf=make_tool_shelf("protection", self._host),
+                    parent=self._host,
+                ),
+            )
+        if "instrumentation" in normalized:
+            self._host.register_editor(
+                "instrumentation-editor",
+                InstrumentationEditor(
+                    surface=normalized["instrumentation"],
                     parent=self._host,
                 ),
             )
@@ -582,6 +592,11 @@ class ControlSurfaceHost(QWidget):
             widget = self._host.widget("topology")
             if isinstance(widget, TopologyWorkspaceView):
                 widget.refresh()
+        elif canonical_id == "instrumentation-editor":
+            widget = self._host.widget("instrumentation-editor")
+            refresh = getattr(widget, "refresh", None)
+            if callable(refresh):
+                refresh()
         elif canonical_id == "study-editor":
             self.refresh_study_results()
             if surface_id == "reports":
