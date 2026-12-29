@@ -426,6 +426,9 @@ def create_application(
             raise PermissionError("Breaker energization denied by ANSI 25.")
         return True
 
+    # Available before the initial CommandManager is composed; its handler closes over this project registry.
+    acquisition_profile_registry = AcquisitionProfileRegistry()
+
     def build_runtime(active_network: Any) -> tuple[CommandManager, NetworkReadService, ValidationService]:
         context = ApplicationContext(network=active_network)
         model_service = ModelService(
@@ -1287,7 +1290,6 @@ def create_application(
 
     persistence = ProjectPersistenceService()
     dynamic_models = DynamicMachineModelRegistry()
-    acquisition_profile_registry = AcquisitionProfileRegistry()
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     sampled_signal_conditioning_service = SampledSignalConditioningService()
