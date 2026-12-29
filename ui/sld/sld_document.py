@@ -390,7 +390,7 @@ class SLDDocument(Document):
         }
 
     def to_v5_dict(self) -> Dict[str, Any]:
-        """Serialize the typed v5 document contract without changing the active package schema."""
+        """Serialize the active typed v5 document contract."""
         return {
             "schema": self.SLD_V5_SCHEMA,
             "document_id": self.document_id,
@@ -428,10 +428,8 @@ class SLDDocument(Document):
             raise ValueError("SLD v5 document schema must be the integer 5.")
         if not isinstance(data["document_id"], str) or not data["document_id"].strip():
             raise ValueError("SLD v5 document_id must be a non-empty string.")
-        if data["project_id"] is not None and (
-            not isinstance(data["project_id"], str) or not data["project_id"].strip()
-        ):
-            raise ValueError("SLD v5 project_id must be a non-empty string or None.")
+        if not isinstance(data["project_id"], str) or not data["project_id"].strip():
+            raise ValueError("SLD v5 project_id must be a non-empty string.")
         if data["document_type"] != cls.DOCUMENT_TYPE:
             raise ValueError("SLD v5 document_type must be 'sld'.")
         if not isinstance(data["name"], str) or not data["name"].strip():
@@ -454,6 +452,7 @@ class SLDDocument(Document):
     ) -> "SLDDocument":
         """Restore a typed v5 document without invoking the active v4 package validator."""
         cls._validate_v5_payload(data)
+        validate_canonical_sld(data)
         document = cls(
             document_id=data["document_id"],
             name=data["name"],
