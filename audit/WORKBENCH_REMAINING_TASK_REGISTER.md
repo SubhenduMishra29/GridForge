@@ -3706,3 +3706,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Obtain approval to align v5 core_terminal to equipment_id + semantic_role, or authorize a wider durable Core terminal-ID expansion.
 - [ ] Do not fabricate terminal IDs or use display numbering as identity.
 - **Disposition:** B6 connection binding implementation is blocked pending the endpoint identity decision.
+
+## 2026-12-29 — SLD B6.3 Core terminal identity alignment
+
+- [x] Record user approval to retain Core terminal identity as owning equipment ID + semantic role; do not introduce independent durable terminal IDs.
+- [x] Change SLD v5 `core_terminal` endpoint contract to `node_id + equipment_id + semantic_role`; retain optional phase/conductor/terminal-block qualifiers as non-identity metadata.
+- [x] Remove synthetic `terminal_id` generation from Simple Wire insertion/replacement endpoint projection.
+- [ ] Add strict Core association validation: resolve exact equipment and verify the semantic role exists in its actual Core terminal contract; reject stale/mismatched node/equipment/role references.
+- [ ] Complete typed endpoint/intent/binding propagation, v4 migration, v5 validators and active persistence wiring.
+- **Disposition:** B6.3 source changes fetched back; full B6 implementation and engineering acceptance remain OPEN.
