@@ -3541,6 +3541,9 @@ class SLDService:
             y=snapshot.get("y", 0.0),
             presentation=snapshot.get("presentation"),
             properties=snapshot.get("properties", {}),
+            layer_id=snapshot.get("layer_id", self.document.default_layer_id),
+            authoring=snapshot.get("authoring"),
+            core_binding=snapshot.get("core_binding"),
         )
         for item in snapshot.get("connections", ()):
             self._restore_connection_snapshot(item)
@@ -3555,6 +3558,11 @@ class SLDService:
             target_endpoint=snapshot.get("target_endpoint"),
             route=snapshot.get("route"),
             properties=snapshot.get("properties", {}),
+            layer_id=snapshot.get("layer_id", self.document.default_layer_id),
+            source_reference=snapshot.get("source_reference"),
+            target_reference=snapshot.get("target_reference"),
+            intent=snapshot.get("intent"),
+            core_binding=snapshot.get("core_binding"),
         )
         self.document.mark_modified()
 
@@ -3643,6 +3651,10 @@ class SLDService:
             if node.properties.get("projection_source") != projection_source:
                 raise ValueError("SLD node projection ownership does not match the removal command.")
         node_snapshot = node.to_dict()
+        node_snapshot.update({
+            "authoring": None if node.authoring is None else node.authoring.to_dict(),
+            "core_binding": None if node.core_binding is None else node.core_binding.to_dict(),
+        })
         original_node = node
         original_connections = {
             connection.connection_id: connection
@@ -4521,6 +4533,12 @@ class SLDService:
 
         self._require_engineer_owned_connection(connection)
         snapshot = connection.to_dict()
+        snapshot.update({
+            "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+            "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+            "intent": None if connection.intent is None else connection.intent.to_dict(),
+            "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
+        })
         original_connection = connection
 
         def restore() -> None:
@@ -4535,6 +4553,11 @@ class SLDService:
                     target_endpoint=snapshot.get("target_endpoint"),
                     route=snapshot.get("route"),
                     properties=deepcopy(snapshot.get("properties", {})),
+                    layer_id=snapshot.get("layer_id", self.document.default_layer_id),
+                    source_reference=snapshot.get("source_reference"),
+                    target_reference=snapshot.get("target_reference"),
+                    intent=snapshot.get("intent"),
+                    core_binding=snapshot.get("core_binding"),
                 )
             elif current is not original_connection:
                 raise ValueError(
