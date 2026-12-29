@@ -3140,3 +3140,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Corrected AcquisitionProfileRegistry to require producer_id == configuration.sensor_id for RTD/Thermocouple profiles, preventing a profile/channel mismatch from surviving activation and failing only at sample publication.
 - No MeasurementChannel, profile, adapter or Control binding is auto-created. Explicit temperature channel/profile authoring and project source-interface commissioning remain open.
 - Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+### GF-MASTER-0215 — Atomic RTD/Thermocouple channel/profile authoring (2026-12-29)
+
+- Added `measurement.create_temperature_channel` and `CreateTemperatureMeasurementChannelCommand` to create a Core-sensor-backed temperature MeasurementChannel and typed acquisition profile in one Application transaction.
+- Command validates channel/profile/sensor/producer identity coherence; Application service validates explicit Core terminal, temperature unit, phase NONE, trusted timestamp domain, scale, polarity and freshness. Registry validates sensor type/wiring and conversion coefficients/calibration.
+- New sensor profiles carry explicit `adapter_id`; runtime adapter registration must match it. Legacy profile definitions without adapter ID remain loadable but are blocked from live sensor adapter registration until recommissioned.
+- The Application registry is instantiated before initial CommandManager composition; new command participates in instrumentation revision and MeasurementChannelChanged event publication.
+- No automatic MeasurementChannel creation on equipment insertion. Physical terminals and wiring ownership remain unchanged.
+- Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
