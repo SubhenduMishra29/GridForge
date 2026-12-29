@@ -114,6 +114,7 @@ from .services.instrumentation_wiring_service import InstrumentationWiringServic
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .services.temperature_instrument_service import TemperatureInstrumentService
 from .commands.temperature_instrument_commands import SET_TEMPERATURE_INSTRUMENT_INVENTORY
+from .measurement_channel_qualification import is_instrument_backed_measurement_source_type
 from .protection_dependency import build_protection_dependency_registry
 from .protection_execution import (
     ProtectionExecutionResult,
@@ -1319,6 +1320,10 @@ class Application:
             if source.domain not in {"core", "measurement"}:
                 raise ValueError(f"Unsupported signal domain {source.domain!r} for {source.element_type}:{source.object_id}:{source.signal}.")
             if source.domain == "core":
+                if is_instrument_backed_measurement_source_type(source.element_type):
+                    raise ValueError(
+                        "Instrument-backed sensors and transformers must enter Control through an explicitly QUALIFIED MeasurementChannel."
+                    )
                 if not isinstance(self._read_service, ReadService):
                     raise RuntimeError("Application ReadService is required for Core-domain Control bindings.")
                 source_model = self._read_service.element(source.element_type, source.object_id)
@@ -1349,11 +1354,10 @@ class Application:
                         f"Signal mapping references unavailable MeasurementChannel signal "
                         f"{source.object_id}.{source.signal}."
                     )
-                instrument_backed = measurement.source_equipment_type in {
-                    "ct", "current_transformer", "current_transformers",
-                    "pt", "potential_transformer", "potential_transformers",
-                    "cvt", "capacitive_voltage_transformer", "capacitive_voltage_transformers",
-                }
+                instrument_backed = (
+                    is_instrument_backed_measurement_source_type(measurement.source_equipment_type)
+                    or measurement.commissioning_status not in {"NOT_REQUIRED", "QUALIFIED"}
+                )
                 if instrument_backed and measurement.commissioning_status != "QUALIFIED":
                     detail = "; ".join(measurement.commissioning_diagnostics)
                     raise ValueError(
