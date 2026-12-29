@@ -734,3 +734,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Confirm the frozen SLD semantic vocabulary excludes RTD/Thermocouple; keep these instrument sensors out of power SLD unless a distinct engineering use case is established.
 - [ ] Trace Instrumentation and Control projections for the existing Core sensor terminal identities; define cross-workspace adapters without duplicate equipment or terminal identities.
 - [ ] Complete Application lifecycle command/undo/redo and typed deletion support.
+
+
+### A3.14 — Application and projection boundary (2026-12-29)
+- [x] Confirm the reversible `SetTemperatureInstrumentInventoryCommand` replaces only the temperature-instrument inventory aggregate.
+- [x] Confirm TemperatureInstrumentService validates sensor Core terminal identity/owner/role, terminal-block point references, receiver/interface terminals, MeasurementChannel source/terminal identity and declared physical continuity.
+- [x] Confirm this aggregate command does not create/update/delete RTD or Thermocouple Core equipment.
+- [x] Confirm RTD/Thermocouple remain absent from canonical CreationDefinition, typed model command set and typed equipment delete capability map.
+- [x] Confirm current SLDInstrumentationWiringAdapter requires exactly one SLD node per equipment endpoint in physical carrier paths; it cannot be treated as a universal Instrumentation canvas projection for instrument-only sensors.
+- [ ] Design one transactional Application lifecycle for RTD/Thermocouple using existing Network/persistence APIs and exact-object inverses.
+- [ ] Define an Instrumentation projection over canonical Core terminal references and physical wiring carrier paths; preserve terminal-block stable point IDs and avoid synthetic SLD nodes.
+- [ ] Define Control consumer bindings separately from physical continuity and MeasurementChannel signal semantics.
+- Status: source audit complete for this tranche; implementation and runtime/GUI acceptance pending.
