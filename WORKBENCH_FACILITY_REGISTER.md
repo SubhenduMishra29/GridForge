@@ -678,3 +678,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Historical DTOs with no field restore as legacy-unqualified; no identity is generated during restore.
 - Network deserialization restores incarnation before validation and registry insertion. The generic state payload no longer owns the backing identity field.
 - Core serialization schema remains v1; the optional DTO field is backward-compatible. Source-only fetchback; engineering acceptance pending.
+
+
+### SLD equipment identity — B5 binding qualification (2026-12-29)
+- `SLDCoreEquipmentBinding` now distinguishes `qualified` from `legacy_unqualified`, carrying `incarnation_id` and nullable `binding_revision`.
+- Qualified bindings validate canonical UUID and non-negative generation; legacy bindings carry null evidence and cannot authorize Core reconciliation.
+- SLDService allocates document-scoped monotonic binding generations for new Core-backed projections and checks exact equipment ID + incarnation on update. Same-incarnation updates retain the existing binding generation.
+- Older typed binding payloads are treated as legacy-unqualified. Delete fencing and active schema-v5 persistence wiring remain open. Source-only fetchback; engineering acceptance pending.
