@@ -450,3 +450,11 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Reconciled the five-commit main delta into the #2022 working branch with merge commit `1baf24c67e53043d8aa3928ef9149e502db2903e`, preserving the #2022 tree and both histories. Branch compare now reports 1277 commits ahead and zero behind main. The overlapping Drawing Manager and DWG README files retain the more complete #2022 versions (action-error scope invalidation and schema-4 extents/orientation/viewport-fit documentation); the other three paths are byte-identical.
 - Related closed contribution PRs were dispositioned as already integrated, superseded or duplicate rather than merged wholesale. SLD identity lifecycle work remains on the same #2022 branch. Next implementation sequence remains B5.2 deletion-result identity handoff, then B5.3 branch replacement incarnation continuity. B5.2 is not closed until the aggregate child-result boundary is corrected.
 - Source/history comparison only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B5.2 SLD equipment deletion incarnation fencing — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Batch deletion retains each child ApplicationResult with command ID/type; Application validates complete child-result coverage and exact command ownership before any SLD deletion reconciliation.
+- Standalone and batch model deletions pass the authoritative removed Core object. Logical equipment ID is checked against the result object; qualified SLD binding must match the same immutable incarnation UUID.
+- Legacy-unqualified or missing bindings are preserved unresolved and are not mutated or removed. Qualified mismatch aborts the shared transaction. Orphaned nodes clear the active binding; undo snapshot restores the exact original binding.
+- Standalone Line/Cable path no longer reconciles the equipment node twice. Source fetch-back confirmed all three changed source files.
+- Remaining: B5.2 regression and undo/redo acceptance; B5.3 branch replacement continuity; active SLD v5 persistence and full engineer journeys. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
