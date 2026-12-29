@@ -120,7 +120,7 @@ from .services.validation_service import ValidationService
 from .study import StudyRequest, StudyCancellationToken
 from .study_preparation import StudyPreparationService
 from .draft import DraftNetwork, DraftNetworkCollection, DraftCommandHandlers, CommitNetworkHandler
-from .creation_schema import creation_contracts_from_definitions
+from .creation_schema import creation_contracts_from_definitions, instrumentation_creation_definitions
 from .services.motor_dynamics_service import MotorDynamicsComposition
 from .recovery import ApplicationRecoveryComposition
 
@@ -1046,7 +1046,11 @@ def create_application(
     # Configure trusted creation contracts at the canonical Application
     # composition boundary. The registry validates all definitions against
     # actual command constructor signatures before any draft can be committed.
-    application.configure_creation_contracts(creation_contracts_from_definitions())
+    creation_contracts = dict(creation_contracts_from_definitions())
+    creation_contracts.update(
+        creation_contracts_from_definitions(instrumentation_creation_definitions())
+    )
+    application.configure_creation_contracts(creation_contracts)
     # Optional UI plugin consumes this adapter through PluginContext.services.
     # No motor handlers are registered until that plugin is explicitly loaded.
     application.motor_dynamics_composition = MotorDynamicsComposition(application)
