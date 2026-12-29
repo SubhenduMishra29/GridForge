@@ -4294,3 +4294,11 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Terminal-to-terminal reconnection rebuilds both typed endpoint references and the bound intent/Core binding pair at the current topology generation. Bus-ended reconnection removes the qualified binding and records an incomplete intent until a canonical Bus terminal-point identity exists.
 - SLD mutates only the selected endpoint; the unaffected endpoint must already match Core. Route geometry and ownership remain untouched.
 - Undo/rollback restores exact legacy and typed endpoint state and rejects independent route/endpoint/binding changes. Undo/redo and save/reopen acceptance remain pending; source-only fetch-back performed.
+
+
+### A3.8.12 — Line/Cable typed lead binding
+- A Core Line/Cable is one branch object with authoritative FROM/TO Core terminals. Its SLD projection remains one branch symbol and two paired lead connections.
+- Application verifies exact transaction-visible branch identity, terminal ownership/roles and attached endpoint object identity before projection.
+- Each lead receives its own typed binding to the same Core branch record, with ordered typed references for the external endpoint and the branch's FROM/TO terminal. Terminal endpoints are qualified independently.
+- A Bus-ended lead remains explicitly incomplete and unbound until the canonical Bus terminal-point identity is available; the opposite terminal-ended lead can still be bound. The branch audit distinguishes intentional incomplete state from missing binding and checks bound intent consistency.
+- Source implementation only; undo/redo, activation audit and save/reopen acceptance remain pending. No runtime/test checks or PR merges.
