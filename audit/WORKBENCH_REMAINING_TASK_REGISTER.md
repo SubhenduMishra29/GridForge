@@ -3663,3 +3663,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Add regression fixtures for stale same-ID recreation, legacy binding refusal, direct and draft branch projection, and undo/redo identity retention; do not execute in the current no-tests tranche.
 - [ ] Populate incarnation evidence for remaining non-branch SLD equipment bindings through their authoritative bind/reconcile paths; keep legacy records explicitly unqualified until reconciled.
 - **Verification:** source fetch-back and static source review only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
+
+
+#### A3.18 persistence follow-through — 2026-12-29
+
+- [x] Preserve optional `core_binding` in active schema-4 SLD node serialization/deserialization.
+- [x] Validate nested binding shape, equipment ID consistency, non-negative revision and canonical optional incarnation UUID in `validate_canonical_sld`.
+- [x] Keep historical schema-4 node payloads without `core_binding` readable and unqualified; no ID-derived incarnation inference.
+- **Schema disposition:** no version bump; optional additive field accepted by the current schema-4 package validator. Typed v5 serializer remains unchanged.
