@@ -676,3 +676,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Audit branch projections for legacy-unqualified and mismatched incarnation bindings.
 - [ ] Verify Line↔Cable replacement, same-ID recreation rejection, undo/redo and multi-document save/reopen when authorized.
 - Source-only; acceptance pending.
+
+
+### 2026-12-29 — SLD integration consolidation checkpoint
+- [x] Integrate A3.19/A3.20 recommission and typed binding persistence via PR #2123 into #2022.
+- [x] Integrate A3.17/A3.18 Line/Cable identity lifecycle and selected SH-11 SLD corrections via PR #2124 into #2022.
+- [x] Preserve canonical `SLDCoreEquipmentBinding.incarnation_id`; stale alternative field schema was not imported.
+- [ ] Complete A3.12 family-wide creation/deletion/undo/redo reconciliation for all equipment families and non-power domain aggregates.
+- [ ] Verify persistence round-trip, recommission undo/redo, branch replacement undo/redo, and complete SLD engineer journeys when authorized.
+- Source integration complete for the merged tranches; acceptance remains pending. #2022 remains Draft/unmerged into `main`.
