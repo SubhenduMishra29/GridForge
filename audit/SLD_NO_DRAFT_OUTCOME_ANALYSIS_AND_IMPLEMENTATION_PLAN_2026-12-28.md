@@ -2085,3 +2085,14 @@ Updated remove/rollback closures so a recreated connection receives typed fields
 Final source fetch-back confirmed typed node/connection restore arguments, typed snapshot capture, typed in-place restoration and typed identity guards. Final `core/application/services/sld_service.py` blob SHA: `4d03989ecf6e53d29a7d2fcf61693b9582645a09`. This correction covers the deletion/removal rollback paths inspected here only; other SLDService snapshot/restore, branch replacement, controller/canvas consumers and project migration remain open. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
 
 **Disposition:** typed fields now preserved in the inspected node/connection deletion and removal rollback paths; broader service audit remains in progress.
+
+
+### 36. Central typed snapshots and reconciliation/transform rollback coverage — 2026-12-29
+
+Added `SLDService._snapshot_node_state()` and `_snapshot_connection_state()` as canonical service-local snapshot helpers. Each includes the legacy presentation DTO plus all typed v5 node or connection fields. Applied them to Simple Wire reconciliation snapshots, insertion's old connection snapshot, Core element deletion snapshots, orphaned Simple Wire rebind snapshots, branch replacement original-connection snapshot, and direct connection removal snapshots.
+
+Extended Core element deletion rollback to restore typed node authoring/Core binding and connection endpoint references/intent/Core binding both in-place and on recreation. Extended Simple Wire reconciliation rollback to restore typed connection contracts and compare full typed snapshots. Extended orphaned Simple Wire rebind rollback to restore typed connection fields and compare full typed snapshot state. Extended group-transform identity snapshots/guards to include node layer, typed authoring and Core binding.
+
+Final service source fetched back; blob SHA `75db8113a537db2ecd834e33bc39151ea37a9931`. This is not yet a complete SLDService audit: additional mutation/reconciliation/route/branch replacement guards may still need typed-state comparisons, and typed endpoint references may require semantic reconciliation during Core branch replacement. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
+
+**Disposition:** shared typed snapshot helpers and several additional rollback paths implemented; continue auditing remaining direct serializer comparisons and multi-object replacement semantics.
