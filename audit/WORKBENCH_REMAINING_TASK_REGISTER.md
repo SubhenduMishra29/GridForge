@@ -4125,3 +4125,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define current conversion using explicit component/network bases and phase/line conventions.
 - [ ] Define typed injection aggregation and a simultaneous algebraic solve protocol with residual/conditioning/rejection evidence.
 - [ ] Implement and source-reconcile one minimal generator component adapter before adapting all #1623 plugins.
+
+### SH-11 A3.20 — RTD/Thermocouple route-health Inspector (2026-12-29)
+- Implemented read-only route-health projection for HEALTHY, DISCONNECTED, OUT_OF_SERVICE, REPLACED, MISSING, STALE and HISTORICAL sensor terminal evidence.
+- Active/historical carrier records and equipment-incarnation evidence remain distinct; no automatic repair or identity substitution.
+- Status: SOURCE IMPLEMENTED — ACCEPTANCE OPEN.
+
+### SH-11 A3.21 — Temperature sensor to MeasurementChannel and consumer reconciliation (2026-12-29)
+- Implemented read-only join across temperature sensor/interface, physical route health, MeasurementChannel source/terminal/signal/unit, live sample validity, and exact Control/Protection consumer endpoint resolution.
+- Inspector shows per-instrument channel, source status, signal/unit, sample validity, consumer endpoints and diagnostics.
+- No channels, signals, consumer bindings or engineering records are created or modified.
+- Status: SOURCE IMPLEMENTED — ACCEPTANCE OPEN. Save/reopen, project-switch, stale-activation and engineer acceptance remain pending.
