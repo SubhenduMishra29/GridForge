@@ -164,8 +164,6 @@ class AcquisitionProfileRegistry:
                     self._identity(raw_adapter_id, "adapter_id")
                     if raw_adapter_id is not None else None
                 )
-                if kind in {"RTD", "THERMOCOUPLE"} and adapter_id is None:
-                    raise ValueError("New RTD/thermocouple acquisition profiles require an explicit adapter_id.")
                 data = raw["configuration"]
                 if not isinstance(data, Mapping):
                     raise TypeError("configuration must be an object.")
