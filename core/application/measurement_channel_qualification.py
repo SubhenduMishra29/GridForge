@@ -9,7 +9,9 @@ INSTRUMENT_BACKED_MEASUREMENT_SOURCE_TYPES = frozenset({
     "pt", "potential_transformer", "potential_transformers",
     "cvt", "capacitive_voltage_transformer", "capacitive_voltage_transformers",
     "rtd", "resistance_temperature_detector", "thermocouple",
-    "temperature_sensor", "temperature_transmitter", "temperature_monitor",
+    "temperature_sensor", "temperature_instrument", "temperature_interface",
+    "temperature_transmitter", "temperature_monitor", "temperature_indicator",
+    "thermal_image", "thermal_image_sensor", "thermal_camera", "thermal_imager",
 })
 
 
