@@ -603,3 +603,12 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Application now resolves the exact transaction-visible Core connection, validates exact endpoint equality with the originating command, and supplies typed endpoint references, bound intent and Core binding for terminal-to-terminal Simple Wires. The source revision is captured from the post-Core-mutation Network topology generation.
 - Bus-ended Simple Wires remain without typed Core bindings until a canonical source for the required Bus `terminal_point_id` is established. No attachment_id-to-terminal_point_id inference was introduced. Junction endpoints remain outside this SLD endpoint contract.
 - Typed reconnect state and Line/Cable binding creation remain open. No tests or runtime checks were run; engineering acceptance remains pending.
+
+
+### A3.8.11 — Simple Wire endpoint reconnection (2026-12-29)
+- Reconnect now verifies the exact post-mutation Core record and both ordered endpoint mappings before SLD reconciliation.
+- Terminal-to-terminal links receive a fresh complete typed endpoint pair, bound intent and Core binding at the current Network topology generation. Bus-ended links become explicitly incomplete and unbound until canonical Bus terminal-point identity is available.
+- The selected SLD endpoint is changed without touching route geometry; the unaffected endpoint is checked against Core and left intact.
+- The inverse restores the full legacy and typed state and guards against independent route or binding changes. Core and SLD inverses remain in one transaction.
+- Topology-generation mismatch is now reported as `CORE_TOPOLOGY_GENERATION_DRIFT`, a network-wide provenance signal rather than an individual connection validity verdict.
+- Source fetch-back only. Undo/redo, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; no PRs merged.
