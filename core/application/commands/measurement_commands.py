@@ -126,6 +126,9 @@ class CreateTemperatureMeasurementChannelCommand(Command):
         profile_channel_id = acquisition_profile.get("channel_id")
         profile_source_id = acquisition_profile.get("source_id")
         profile_kind = str(acquisition_profile.get("profile_kind", "")).strip().upper()
+        adapter_id = acquisition_profile.get("adapter_id")
+        if not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip():
+            raise ValueError("Temperature acquisition profile requires an explicit canonical adapter_id.")
         if not isinstance(channel_id, str) or not channel_id.strip():
             raise ValueError("Temperature channel definition requires a canonical channel_id.")
         if not isinstance(source_id, str) or not source_id.strip():
