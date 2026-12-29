@@ -628,3 +628,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Ownership target: Core ElectricalObject owns immutable durable incarnation identity; immutable create command allocates/carries the stable token across redo; Core DTO/network serializer persists/restores it; NetworkRegistry remains membership authority only; SLDService owns binding-generation lifecycle; Application pre-commit remains transaction orchestrator; SLDModel remains sole node/connection collection owner and SLDConnection sole route owner.
 - Reconciliation must compare logical ID plus incarnation. Delete invalidates; undo restores captured incarnation and binding snapshot; redo reuses the original command token. Restore order: Core network, SLD document, then strict binding reconciliation. Legacy records without proof remain legacy-unqualified pending explicit recommission/rebind.
 - Coordinated implementation sequence: Core identity contract → all create command/handler/service paths → Core DTO/schema migration → canonical SLD schema/validator migration and active workspace adapter → SLD binding-generation allocator/validation → all mutation, insertion, branch, deletion, restore, undo/redo rollback paths → source fetch-back. No source/schema changes in this audit. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+### SH-11 — SLD live zoom feedback
+
+- **Facility:** Existing SLD status strip now shows the live zoom percentage from the canonical NavigationController.
+- **Ownership:** NavigationController remains the zoom authority; SLDEditor only projects the value into its existing status widget and detaches the observer during disposal.
+- **Status:** SOURCE IMPLEMENTED — INTERACTIVE ACCEPTANCE PENDING. Verify all zoom paths and teardown in the authorized GUI tranche. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
