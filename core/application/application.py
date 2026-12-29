@@ -11221,7 +11221,16 @@ class Application:
         elif command.command_type in {"model.connect_terminal", "model.disconnect_terminal", "model.reconnect_terminal", "model.replace_branch_endpoints"}:
             self._event_bus.publish(TopologyChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
             self._event_bus.publish(NetworkChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
-            if command.command_type in {"model.reconnect_terminal", "model.replace_branch_endpoints"}:
+            branch_presentation_changed = command.command_type == "model.replace_branch_endpoints"
+            if command.command_type == "model.reconnect_terminal" and metadata.get("connection_changed") is True:
+                active_network = getattr(self._command_manager.context, "network", None)
+                owner_id = str(metadata.get("equipment_id") or "")
+                owner = active_network.get_by_identity(owner_id) if active_network is not None and owner_id else None
+                branch_presentation_changed = (
+                    str(getattr(owner, "element_type", "")).strip().lower() in {"line", "cable"}
+                    and str(metadata.get("terminal_role") or "") in {"FROM", "TO"}
+                )
+            if branch_presentation_changed:
                 presentation_metadata = {
                     **metadata,
                     "presentation_operation": "line_cable_branch_endpoint_reconnection",
