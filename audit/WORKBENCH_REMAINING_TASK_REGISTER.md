@@ -4150,3 +4150,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Show commissioned sensor/channel status in Instrumentation; expose only valid commissioned MeasurementChannels as Control signal sources.
 - [ ] Complete Control signal mapping, acquisition and commissioning engineer journeys. Do not auto-create MeasurementChannels on sensor creation.
 - **Verification:** source fetch-back only. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+## 2026-12-29 — A3.21 Atomic sensor channel/profile authoring
+
+- [x] Add explicit RTD/Thermocouple command to create the temperature MeasurementChannel and typed acquisition profile atomically.
+- [x] Enforce channel ID, Core sensor ID, producer ID and profile source/channel identity coherence.
+- [x] Require explicit expected adapter identity for new sensor profiles and enforce it when runtime adapters register.
+- [x] Preserve legacy profile loading while blocking live adapter registration until legacy sensor profiles are recommissioned with an adapter identity.
+- [ ] Build the engineer-facing authoring editor and adapter selector with validated RTD/thermocouple coefficients, units, ranges, lead correction, calibration provenance and freshness.
+- [ ] Add joined project-scoped sensor/channel/profile/adapter-health/Control-consumer read model and project lifecycle fencing.
+- [ ] Surface commissioning state in Instrumentation and only commissioned MeasurementChannels in Control signal pickers.
+- [ ] Complete rollback, undo/redo, project-switch and commissioning acceptance after verification is authorized.
+- **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
