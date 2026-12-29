@@ -155,13 +155,17 @@ class InstrumentationWorkspace(QWidget):
                 f"{item.tag}: {item.physical_continuity_status}/{item.join_status}"
                 for item in instrument_rows
             })
-            instrument_tooltip = "\\n".join(
+            instrument_tooltip = "\n".join(
                 f"{item.tag} ({item.service}) | sensor={item.sensor_equipment_id} | "
                 f"interface={item.interface.get('id') if item.interface else '—'} | "
                 f"receiver={item.receiver_input.get('channel_designation') if item.receiver_input else '—'} | "
                 f"calibration={item.calibration.get('revision') if item.calibration else '—'} | "
+                f"channel={item.measurement_channel_id or '—'} | "
                 f"TC type={item.thermocouple_type or '—'} | "
-                f"physical={item.physical_continuity_status} | join={item.join_status}"
+                f"range={item.range_min if item.range_min is not None else '—'}..{item.range_max if item.range_max is not None else '—'} {item.unit or ''} | "
+                f"sample={item.channel_reconciliation.get('sample_validity') if item.channel_reconciliation else '—'} | "
+                f"physical={item.physical_continuity_status} | join={item.join_status} | "
+                f"projection diagnostics={'; '.join(item.projection_diagnostics) or '—'}"
                 for item in instrument_rows
             )
             values = (
@@ -221,7 +225,7 @@ class InstrumentationWorkspace(QWidget):
                         reconciliation_error, instrument_details_error, instrument_tooltip
                     ) if part]
                     if tooltip_parts:
-                        cell.setToolTip("\\n".join(tooltip_parts))
+                        cell.setToolTip("\n".join(tooltip_parts))
                 self._table.setItem(row, column, cell)
         self._table.resizeColumnsToContents()
 
