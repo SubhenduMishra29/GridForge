@@ -3052,3 +3052,13 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Extended insertion existing-node snapshot and Core element-update reconciliation rollback to preserve layer, authoring and Core binding.
 - Final SLDService fetch-back blob: 16b4f52816d1846c249c449691304c1ba8778eac.
 - Multi-object insertion compensation and remaining legacy snapshot comparisons remain open. No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+
+
+### GF-MASTER-0205 — Multi-object insertion compensation hardening (2026-12-29)
+
+- Tightened partial replacement-connection cleanup to verify exact endpoint/node identities, route, layer, Core mapping and absence of unexpected typed contracts.
+- Original Simple Wire rollback now compares complete typed snapshot before accepting a surviving original object.
+- Existing inserted-node rollback checks expected post-insertion state, including typed authoring/Core binding and layer, before restoring.
+- Final SLDService fetch-back blob: 4bb619a95324564f5cbe6b7ed9a0250153fc1264.
+- Open blocker: split replacement SLD connections are still created without typed endpoint references, intent or typed Core bindings; deterministic mapping for both new Core connection IDs and inserted terminal endpoints is required.
+- No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
