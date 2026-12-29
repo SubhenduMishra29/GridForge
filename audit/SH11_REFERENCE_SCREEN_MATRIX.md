@@ -794,3 +794,9 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 ### SH-11 SLD — VIS-DRAW-01 annotation collision and viewport clearance (2026-12-29)
 - Annotation reflow includes visible committed/draft equipment, committed/draft wires and phase-domain overlay segments as obstacles, excluding only the owning equipment symbol. Non-selectable labels are transiently repositioned to remain inside the visible viewport; selectable terminal-block labels keep their authored position to preserve drag-to-commit behavior.
 - Viewport changes from scrollbars, zoom and resize trigger reflow. Confirm dense diagrams, viewport edges, panning, zooming and resizing in an authorized GUI reference review.
+
+
+## 2026-12-29 — SH-11 Phase 1F spatial-canvas zoom and Control selection
+- Control Ladder, Protection and FBD spatial canvases display current zoom percentage from their own canonical NavigationController. Readouts initialize from actual scale and follow zoom notifications; listener cleanup is owned by each workspace.
+- Control Inspector/canvas authoring enforces single-target selection. Additive multi-object or mixed component/connection selections fail closed and clear both Control-owned domains rather than leaving a stale Inspector target.
+- Study result charts/tables remain outside the spatial zoom contract. Verify visual placement, zoom operations, selection/deselection and workspace transitions in an authorized GUI session.
