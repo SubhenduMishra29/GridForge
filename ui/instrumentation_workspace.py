@@ -10,7 +10,8 @@ from __future__ import annotations
 from ui.core.qt import QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
-    NetworkCommitted, ProjectClosed, ProjectLoaded,
+    NetworkCommitted, ProjectClosed, ProjectLoaded, ProjectTransitionFailed,
+    TopologyChanged,
 )
 
 
@@ -21,7 +22,8 @@ class InstrumentationWorkspace(QWidget):
 
     _EVENT_TYPES = (
         ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
-        NetworkCommitted, ProjectLoaded, ProjectClosed,
+        NetworkCommitted, TopologyChanged, ProjectLoaded, ProjectClosed,
+        ProjectTransitionFailed,
     )
 
     def __init__(self, *, application, parent: QWidget | None = None) -> None:
@@ -37,7 +39,7 @@ class InstrumentationWorkspace(QWidget):
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
             "Equipment", "Type", "Configuration", "Terminal role",
-            "Terminal identity key", "Connection",
+            "Terminal identity key", "Core endpoint",
         ))
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -88,7 +90,7 @@ class InstrumentationWorkspace(QWidget):
                 equipment.configuration,
                 terminal.terminal_role,
                 terminal.terminal_key,
-                "Connected" if terminal.connected else "Unconnected",
+                "Attached" if terminal.connected else "Unattached",
             )
             for column, value in enumerate(values):
                 self._table.setItem(row, column, QTableWidgetItem(str(value)))
@@ -98,22 +100,28 @@ class InstrumentationWorkspace(QWidget):
         """Release only this projection's event subscriptions."""
         if self._disposed:
             return
-        self._disposed = True
         event_bus = getattr(self._application, "event_bus", None)
         unsubscribe = getattr(event_bus, "unsubscribe", None)
         failures: list[BaseException] = []
+        remaining: list[tuple[type, object]] = []
         if callable(unsubscribe):
             for event_type, handler in reversed(self._subscriptions):
                 try:
                     unsubscribe(event_type, handler)
                 except BaseException as exc:
                     failures.append(exc)
+                    remaining.append((event_type, handler))
+        else:
+            remaining.extend(self._subscriptions)
+            if self._subscriptions:
+                failures.append(RuntimeError("Application event_bus no longer exposes unsubscribe()."))
+        self._subscriptions = list(reversed(remaining))
         if failures:
             raise BaseExceptionGroup(
-                "InstrumentationWorkspace event subscription cleanup failed.",
+                "InstrumentationWorkspace event subscription cleanup failed; failed subscriptions remain retryable.",
                 failures,
             )
-        self._subscriptions.clear()
+        self._disposed = True
 
 
 __all__ = ["InstrumentationWorkspace"]
