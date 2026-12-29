@@ -798,3 +798,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ## 2026-12-29 — SH-11 SLD-08 reconnect preview direction
 - Empty-route direct-wire reconnect previews now use endpoint-specific orientation and correct elbow construction for source versus target replacement.
 - Existing authored route bends and Core/Application topology ownership remain unchanged. Source-only integration; GUI acceptance pending.
+
+
+## 2026-12-29 — SH-11 SLD live zoom status
+- The existing SLD status strip now projects the current zoom percentage from `NavigationController`; workspace teardown unregisters the listener before canvas disposal.
+- No duplicate navigation state was introduced. Source-only integration; GUI acceptance pending.
