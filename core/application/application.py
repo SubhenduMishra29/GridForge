@@ -10845,9 +10845,41 @@ class Application:
             "pt": "PT", "potential_transformer": "PT", "potential_transformers": "PT",
             "cvt": "CVT", "capacitive_voltage_transformer": "CVT",
             "capacitive_voltage_transformers": "CVT",
+            "rtd": "TEMPERATURE", "resistance_temperature_detector": "TEMPERATURE",
+            "thermocouple": "TEMPERATURE", "temperature_sensor": "TEMPERATURE",
+            "temperature_transmitter": "TEMPERATURE", "temperature_monitor": "TEMPERATURE",
         }.get(normalized_type)
         if instrument_kind is None:
             return scoped_result("NOT_REQUIRED", ())
+        if instrument_kind == "TEMPERATURE":
+            temperature_service = getattr(self, "_temperature_instrument_service", None)
+            if (
+                temperature_service is None
+                or temperature_service.project_id != scope[0]
+                or temperature_service.activation_generation != scope[1]
+            ):
+                return scoped_result("NOT COMMISSIONED", (
+                    "Active temperature instrument inventory is unavailable for this project activation.",
+                ))
+            channel_id = str(getattr(channel, "id", "")).strip()
+            instruments = tuple(
+                item for item in temperature_service.inventory.instruments
+                if item.measurement_channel_id == channel_id
+            )
+            if len(instruments) != 1:
+                return scoped_result("NOT COMMISSIONED", (
+                    "Exactly one TemperatureInstrument must declare this MeasurementChannel before commissioning can be considered.",
+                ))
+            instrument = instruments[0]
+            direct = getattr(getattr(instrument, "input_mode", None), "value", None) == "DIRECT_SENSOR"
+            expected_source = instrument.sensor_equipment_id if direct else instrument.interface_equipment_id
+            if not expected_source or getattr(channel, "source_id", None) != expected_source:
+                return scoped_result("INVALID", (
+                    "Temperature MeasurementChannel source does not match the instrument's declared sensor/interface source.",
+                ))
+            return scoped_result("NOT COMMISSIONED", (
+                "No explicit temperature commissioning approval record exists. Physical continuity, calibration and acquisition readiness do not independently authorize Control use.",
+            ))
         service = getattr(self, "protection_configuration_service", None)
         configuration = getattr(service, "configuration", None) if service is not None else None
         if configuration is None:
