@@ -356,7 +356,7 @@ class ValidationService:
                 if node is None:
                     issue("SLD_V5_AUTHORING_NODE_UNRESOLVED", f"SLD v5 connection {connection_id!r} {side} authoring endpoint references a missing node.", connection_id, "SLD_CONNECTION")
                     return reference
-                if binding_by_node.get(reference.node_id) is not None:
+                if node.get("core_binding") is not None:
                     issue("SLD_V5_AUTHORING_TERMINAL_HAS_CORE_BINDING", f"SLD v5 authoring terminal on node {reference.node_id!r} cannot remain an authoring endpoint after Core equipment binding.", connection_id, "SLD_CONNECTION")
                     return reference
                 try:
