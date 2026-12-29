@@ -35,11 +35,11 @@ class InstrumentationWorkspace(QWidget):
         self._subscriptions: list[tuple[type, object]] = []
         self._scope_label = QLabel("Instrumentation inventory", self)
         self._scope_label.setObjectName("InstrumentationProjectScope")
-        self._table = QTableWidget(0, 9, self)
+        self._table = QTableWidget(0, 10, self)
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
             "Equipment", "Equipment ID", "Equipment incarnation", "Type",
-            "Configuration", "In service", "Terminal role",
+            "Configuration", "In service", "Terminal index", "Terminal role",
             "Terminal identity key", "Core endpoint",
         ))
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -92,6 +92,7 @@ class InstrumentationWorkspace(QWidget):
                 equipment.equipment_type,
                 equipment.configuration,
                 "Yes" if equipment.in_service else "No",
+                terminal.display_index,
                 terminal.terminal_role,
                 terminal.terminal_key,
                 "Attached" if terminal.connected else "Unattached",
