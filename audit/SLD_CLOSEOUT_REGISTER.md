@@ -588,3 +588,11 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Active Core-bound links now report missing typed SLDCoreConnectionBinding, mismatched Core record identity/type, typed endpoint-reference disagreement, and stale source_revision relative to the authoritative Network.topology_revision. Existing endpoint mapping checks still compare the persisted presentation endpoints with authoritative Core endpoints; branch pairing checks still resolve the authoritative Line/Cable object and its paired SLD links.
 - No automatic repair or Core topology creation was added. Legacy core_connection_id properties are not promoted into typed bindings. Diagnostics are evidence for explicit reconciliation; SLD remains a projection and cannot authoritatively repair Core.
 - Audit invocation from project activation is not yet source-proven; this remains an integration task. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### A3.8.9 — Binding creation and activation integration audit (2026-12-29)
+- Inspected typed Core connection binding and endpoint-reference contracts. They require exact record identity, source revision and typed endpoints, but do not establish commit provenance on their own.
+- Confirmed NetworkState.topology_revision is incremented by topology invalidation and not by successful rebuild. It represents a network-wide topology generation. A mismatch is a conservative stale-snapshot signal, not an individual connection identity failure.
+- No safe binding construction site was established in the inspected SLDService/application paths. Core object resolution, endpoint conversion, and commit/rollback ordering remain prerequisites; legacy core_connection_id is not sufficient.
+- Project lifecycle provides a read-only post-network activation callback contract, and Application has an SLD activation diagnostics slot. Exact callback registration and publication flow remains to be traced before wiring the audit.
+- No production code changed; no tests or runtime checks were run. Acceptance remains open.
