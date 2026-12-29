@@ -25560,3 +25560,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Added live zoom feedback to Control Ladder, Protection and FBD spatial canvases, initialized from actual controller scale and updated by its notifications. Workspace-owned listeners are removed before canvas disposal; no duplicate zoom state was introduced.
 - Enforced Control's single-target selection contract: additive multi-component, multi-connection and mixed selections fail closed by clearing both Control-owned domains; recursive projection notifications are suppressed during reconciliation.
 - Selectively replayed the source changes from latest consolidated PR #2122 onto the current #2022 head; its stale branch history was not merged. No tests/imports/compilation/CI/startup/runtime/GUI/keyboard/accessibility/numerical checks. Acceptance remains open.
+
+
+## 2026-12-29 — SH-11 A3.18 Line/Cable incarnation fence — adapted and selectively integrated
+- `ReplaceBranchModelCommand` now requires a canonical expected equipment-incarnation UUID; the Application command handler forwards it to `BranchModelService`.
+- `BranchModelService` rejects a missing or changed live incarnation before replacing a Line/Cable object, while retaining the same incarnation through the model-form conversion.
+- SLDController resolves the canonical branch projection node and its typed `SLDCoreEquipmentBinding`, validates the paired FROM/TO presentation leads, reconstructs canonical Core endpoints and submits the captured incarnation token.
+- SLD branch presentation audit now reports legacy-unqualified and incarnation-mismatched branch nodes. Adapted the earlier PR #2114 intent to the current canonical `incarnation_id` field; did not import its obsolete `equipment_incarnation_id` binding shape. The existing authoritative Core-object projection path already creates the typed binding, so no duplicate Application binding path was added.
+- Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Acceptance remains open.
