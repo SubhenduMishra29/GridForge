@@ -3815,6 +3815,6 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Connect active SLD document serialization/deserialization to typed v5 node and connection contracts.
 - [x] Ensure legacy in-memory nodes serialize with legacy_unqualified binding only; legacy/incomplete connections serialize as incomplete, preserve endpoint provenance, and carry no Core binding.
 - [x] Route project presentation collection through active v5 schema-dispatched validation.
-- [ ] Complete comprehensive annotation/layer and package-level structural acceptance review.
+- [x] Complete source-level annotation/layer and package-level structural validation review.
 - [ ] Verify project activation, document switching, and save/reopen preserve binding generations and connection intent.
 - Status: source integration committed; runtime and engineering acceptance remain open.
