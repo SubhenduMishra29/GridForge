@@ -3021,3 +3021,13 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Final source fetch-back confirmed command blob ea045b66820c9fe8cc1df353765233fb016d96cb and service blob 762c958219b82cf2b598072dca152f1dad520a01.
 - Full service snapshot/restore, branch replacement and controller/canvas consumer migration remain open; no tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
 - Disposition: typed create-command/service propagation source complete; end-to-end integration remains incomplete.
+
+
+### GF-MASTER-0202 — Typed SLD deletion/removal rollback preservation (2026-12-29)
+
+- Typed node authoring/Core binding and typed connection endpoint-reference/intent/Core binding now flow through inspected SLDService removal snapshots and restoration helpers.
+- In-place and recreated objects restore typed values; identity guards compare typed state independently of legacy v4 serializer output.
+- Final source fetch-back blob: 4d03989ecf6e53d29a7d2fcf61693b9582645a09.
+- Other service snapshot/branch replacement paths, controller/canvas consumers and project migration remain open.
+- No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+- Disposition: inspected deletion/removal rollback paths corrected at source level; broader service audit remains open.
