@@ -391,6 +391,19 @@ class SLDEditor(QWidget):
         self._presentation_maximized = False
         self._maximize_callback = None
 
+        # The NavigationController is the sole zoom authority. Observe its
+        # existing change notifications so the editor status strip stays live
+        # without introducing another zoom or status state model.
+        self._zoom_navigation_controller = getattr(
+            self._canvas_surface, "navigation_controller", None
+        )
+        self._zoom_changed_listener = self._on_canvas_zoom_changed
+        add_zoom_listener = getattr(
+            self._zoom_navigation_controller, "add_zoom_changed_listener", None
+        )
+        if callable(add_zoom_listener):
+            add_zoom_listener(self._zoom_changed_listener)
+
         # Start with the drawing surface unobstructed, matching the SLD-first
         # desktop workflow. Explorer, Inspector and Messages are controlled
         # through the single MainWindow utility rail and opened contextually.
@@ -424,8 +437,19 @@ class SLDEditor(QWidget):
         canvas_region = self._region_widgets.get("canvas")
         canvas_surface = canvas_region.contained_widget if canvas_region is not None else None
         dispose = getattr(canvas_surface, "dispose_canvas", None)
+        navigation = self._zoom_navigation_controller
+        remove_zoom_listener = getattr(
+            navigation, "remove_zoom_changed_listener", None
+        )
+        if callable(remove_zoom_listener):
+            remove_zoom_listener(self._zoom_changed_listener)
+        self._zoom_navigation_controller = None
         if callable(dispose):
             dispose()
+
+    def _on_canvas_zoom_changed(self, _zoom_level: float) -> None:
+        """Refresh the existing SLD status strip from authoritative zoom state."""
+        self._refresh_canvas_status()
 
     def set_document_lifecycle(self, document_manager: object, *, activate, new_document, close_document) -> None:
         """Bind the tab strip to the canonical document lifecycle."""
@@ -1240,8 +1264,14 @@ class SLDEditor(QWidget):
             f" | Endpoint Snap {float(endpoint_radius):g} DIP"
             if endpoint_radius is not None else ""
         )
+        navigation = getattr(self._canvas_surface, "navigation_controller", None)
+        get_zoom_level = getattr(navigation, "get_zoom_level", None)
+        zoom_status = (
+            f" | Zoom {float(get_zoom_level()) * 100.0:.0f}%"
+            if callable(get_zoom_level) else ""
+        )
         self._status_label.setText(
-            f"SLD | Grid Snap {'ON' if snap.grid_enabled else 'OFF'} | "
+            f"SLD{zoom_status} | Grid Snap {'ON' if snap.grid_enabled else 'OFF'} | "
             f"Object Snap {'ON' if snap.object_enabled else 'OFF'} | "
             f"Grid {'ON' if grid.visible else 'OFF'} | "
             f"Scene Tolerance {snap.tolerance:g}{endpoint_status} | "
