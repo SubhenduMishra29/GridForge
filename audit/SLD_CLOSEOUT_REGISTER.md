@@ -697,3 +697,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify all-family save/reopen and SLD/Control/Protection/Instrumentation terminal availability in an authorized acceptance pass.
 - [ ] Decide and document RTD/Thermocouple/TemperatureInstrument cross-canvas projection ownership without promoting domain inventory records into Core Network equipment by assumption.
 - Status: family source audit substantially reconciled; no implementation patch required by the inspected lifecycle paths. Acceptance pending.
+
+
+### A3.12 dispatch trace completion — 2026-12-29
+- [x] Trace `CreationCommandPreparer` catalogue through `ModelCommandHandlers`, bootstrap's single `model` family registration and `ModelService` specialist services.
+- [x] Confirm all 21 electrical create/delete pairs are represented; CT/CVT/PT use measurement/PT services, Relay is a separate Protection handler family, and TemperatureInstrument inventory uses its own handler/service.
+- [x] Confirm presentation coordinates are separated from Core mutation payloads and returned as Application metadata for pre-commit SLD projection.
+- Source-level A3.12 family inventory and dispatch reconciliation is complete. Runtime/undo-redo/save-reopen/GUI and cross-workspace terminal acceptance remain pending.
