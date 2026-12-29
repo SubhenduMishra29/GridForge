@@ -356,6 +356,9 @@ class ValidationService:
                 if node is None:
                     issue("SLD_V5_AUTHORING_NODE_UNRESOLVED", f"SLD v5 connection {connection_id!r} {side} authoring endpoint references a missing node.", connection_id, "SLD_CONNECTION")
                     return reference
+                if binding_by_node.get(reference.node_id) is not None:
+                    issue("SLD_V5_AUTHORING_TERMINAL_HAS_CORE_BINDING", f"SLD v5 authoring terminal on node {reference.node_id!r} cannot remain an authoring endpoint after Core equipment binding.", connection_id, "SLD_CONNECTION")
+                    return reference
                 try:
                     authoring = SLDEquipmentAuthoring.from_dict(node.get("authoring"))
                 except (TypeError, ValueError) as exc:
@@ -380,6 +383,11 @@ class ValidationService:
                     )
                 except (TypeError, ValueError, KeyError) as exc:
                     issue("SLD_V5_BUS_ATTACHMENT_UNRESOLVED", f"SLD v5 connection {connection_id!r} {side} Bus attachment cannot be resolved in Core: {exc}", connection_id, "SLD_CONNECTION")
+            elif reference.kind in {
+                "control_pin", "measurement_channel", "instrumentation_endpoint",
+                "protection_endpoint", "iec61850_endpoint",
+            }:
+                issue("SLD_V5_DOMAIN_ENDPOINT_VALIDATOR_MISSING", f"SLD v5 connection {connection_id!r} {side} {reference.kind} endpoint requires validation by its owning domain aggregate; no domain resolver is available in the Core-only validation context.", connection_id, "SLD_CONNECTION")
             return reference
 
         for index, connection in enumerate(connections):
