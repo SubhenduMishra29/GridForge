@@ -785,3 +785,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - **FBD canvas:** confirmed spatial viewport (`FBDWorkspaceView` → `EngineeringCanvasView` → canonical `NavigationController`). Added live zoom percentage to the existing authoring status row with initial-scale projection and listener-driven updates.
 - FBD workspace disposal explicitly unregisters its listener before view disposal. This corrects the earlier facility note that FBD spatial applicability was unconfirmed.
 - Studies result charts/tables remain excluded from spatial zoom feedback. GUI/reference acceptance remains pending; source-only review performed.
+
+## 2026-12-29 — SH-11 Phase 1B selection facility correction
+
+- **Control selection/Inspector:** single-target semantics are now enforced at the canonical SelectionManager projection boundary. Additive or mixed Control identities clear both Control-owned selection domains and the Inspector instead of projecting the last identity.
+- **SLD Properties/Inspector:** source audit confirms empty-selection and document/project transition clearing through SelectionProjectionCoordinator.
+- Study case/result context unification and shared empty-selection/action availability remain open; GUI acceptance is pending.
