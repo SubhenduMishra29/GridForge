@@ -364,8 +364,8 @@ _SLD_ENDPOINT_FIELDS = {
         {"node_id", "semantic_role"},
     ),
     "core_terminal": (
-        {"node_id", "equipment_id", "terminal_id", "semantic_role"},
-        {"node_id", "equipment_id", "terminal_id", "semantic_role"},
+        {"node_id", "equipment_id", "semantic_role", "phase", "conductor", "terminal_block"},
+        {"node_id", "equipment_id", "semantic_role"},
     ),
     "bus_attachment": (
         {"node_id", "bus_id", "attachment_id", "terminal_point_id"},
@@ -390,7 +390,6 @@ class SLDEndpointReference:
     conductor: str | None = None
     terminal_block: str | None = None
     equipment_id: str | None = None
-    terminal_id: str | None = None
     bus_id: str | None = None
     attachment_id: str | None = None
     terminal_point_id: str | None = None
@@ -404,7 +403,7 @@ class SLDEndpointReference:
         allowed, required_fields = _SLD_ENDPOINT_FIELDS[self.kind]
         values = {name: getattr(self, name) for name in (
             "semantic_role", "phase", "conductor", "terminal_block", "equipment_id",
-            "terminal_id", "bus_id", "attachment_id", "terminal_point_id", "domain_id", "interface_id"
+            "bus_id", "attachment_id", "terminal_point_id", "domain_id", "interface_id"
         )}
         required = required_fields - {"node_id"}
         for name in values:
@@ -420,7 +419,7 @@ class SLDEndpointReference:
         return {key: value for key, value in {
             "kind": self.kind, "node_id": self.node_id, "semantic_role": self.semantic_role,
             "phase": self.phase, "conductor": self.conductor, "terminal_block": self.terminal_block,
-            "equipment_id": self.equipment_id, "terminal_id": self.terminal_id,
+            "equipment_id": self.equipment_id,
             "bus_id": self.bus_id, "attachment_id": self.attachment_id,
             "terminal_point_id": self.terminal_point_id, "domain_id": self.domain_id,
             "interface_id": self.interface_id,
