@@ -656,3 +656,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete engineer review and acceptance.
 - **Status:** SOURCE IMPLEMENTED — NOT ACCEPTED. Source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 - **Contribution:** Madhuri fork branch `sh11/a3-20-reconcile-2026-12-29-r4`, based on canonical PR #2022 head `a22c01f337dd0200fa0c4aeba17d677018e4d253`. No merge/closure performed.
+
+- [x] Include recommission in the existing locked-layer mutation preflight; locked SLD nodes cannot be identity-qualified through this command.
