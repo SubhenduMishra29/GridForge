@@ -25371,3 +25371,13 @@ BranchModelService Line↔Cable replacement now forwards the exact old.equipment
 - Historical `legacy_unqualified` payloads remain unqualified; logical equipment IDs do not synthesize incarnation UUIDs.
 - Generation allocation is intentionally not rolled back after failed creation, preventing reuse of an issued generation.
 - Verification: GitHub source update and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. Acceptance remains pending.
+
+
+2026-12-29 — A3.8.2 SLD binding lifecycle audit
+- `SLDCoreEquipmentBinding` now rejects `binding_revision <= 0`; every qualified persisted or in-memory binding must carry a positive generation.
+- `_add_node` now fails closed if Application Network identity resolution returns no Core object (including a `None` result without an exception).
+- A typed `legacy_unqualified` binding remains unqualified even if a same-ID Core object is supplied; it is never promoted by incidental lookup.
+- Line/Cable creation and Simple Wire replacement both pass their transaction-visible `core_object` into SLD node creation.
+- Undo/rollback snapshot restoration uses the saved typed binding directly through the SLD model restoration path, preserving the exact historical incarnation and generation. The SLDService allocator is not decremented/reused by compensation.
+- Static source audit found the two SLDService-issued binding creation paths and confirmed both allocate through `_next_binding_generation()`; direct model construction remains a persistence/restoration mechanism, not an authoring command authority.
+- Verification: GitHub fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Acceptance pending.
