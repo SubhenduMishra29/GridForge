@@ -9,7 +9,7 @@ from core.application.commands.temperature_instrument_commands import (
     SET_TEMPERATURE_INSTRUMENT_INVENTORY, SetTemperatureInstrumentInventoryCommand,
 )
 from core.application.results import ApplicationResult
-from core.application.read_models import TemperatureSensorTerminalReadModel
+from core.application.read_models import TemperatureSensorTerminalReadModel, TemperatureSensorRouteHealthReadModel
 from core.application.transaction import Transaction
 from core.model.temperature_instrument import (
     TemperatureAlarmTripBinding, TemperatureInstrument, TemperatureInstrumentInventory,
@@ -161,6 +161,142 @@ class TemperatureInstrumentService:
         if len(identities) != len(set(identities)):
             raise ValueError("Canonical sensor terminal catalogue contains duplicate equipment/role identities.")
         return tuple(sorted(records, key=lambda item: (item.equipment_type, item.equipment_id, item.terminal_order)))
+
+
+    def sensor_route_health_catalog(self) -> tuple[TemperatureSensorRouteHealthReadModel, ...]:
+        """Project active and historical RTD/Thermocouple route evidence without mutation."""
+        if self._project_id is None or self._network is None or self._activation_generation < 1:
+            raise RuntimeError("Sensor route-health reads require an active project.")
+        terminals = self.sensor_terminal_catalog()
+        wiring_inventory = (
+            self._instrumentation_wiring_service.inventory
+            if self._instrumentation_wiring_service is not None else None
+        )
+        carriers = (
+            tuple(getattr(wiring_inventory, "cores", ()))
+            + tuple(getattr(wiring_inventory, "panel_wires", ()))
+            if wiring_inventory is not None else ()
+        )
+        carrier_refs: list[tuple[Any, Any]] = []
+        for carrier in carriers:
+            for reference in tuple(getattr(carrier, "terminal_path", ())):
+                carrier_refs.append((carrier, reference))
+
+        known_sensor_types = {item.equipment_id: item.equipment_type for item in terminals}
+        for instrument in self._inventory.instruments:
+            sensor_id = getattr(instrument, "sensor_equipment_id", None)
+            technology = getattr(getattr(instrument, "sensor_technology", None), "value", None)
+            if isinstance(sensor_id, str) and technology in {"RTD", "THERMOCOUPLE"}:
+                known_sensor_types.setdefault(sensor_id, technology)
+
+        records: list[TemperatureSensorRouteHealthReadModel] = []
+        represented: set[tuple[str, str, str | None]] = set()
+        for terminal in terminals:
+            matches = [
+                (carrier, reference) for carrier, reference in carrier_refs
+                if reference.equipment_id == terminal.equipment_id
+                and reference.terminal_role == terminal.terminal_role
+            ]
+            active_exact: list[Any] = []
+            historical_exact: list[Any] = []
+            stale: list[Any] = []
+            replaced: list[Any] = []
+            for carrier, reference in matches:
+                status = str(getattr(carrier, "lifecycle_status", "PLANNED")).upper()
+                if reference.equipment_incarnation_id is None:
+                    stale.append(carrier)
+                elif reference.equipment_incarnation_id != terminal.equipment_incarnation_id:
+                    replaced.append(carrier)
+                elif status in {"PLANNED", "INSTALLED"}:
+                    active_exact.append(carrier)
+                elif status in {"RETIRED", "REPLACED"}:
+                    historical_exact.append(carrier)
+            if not terminal.in_service:
+                health = "OUT_OF_SERVICE"
+                diagnostics = ("Sensor is marked out of service; route evidence is retained unchanged.",)
+            elif active_exact:
+                health = "HEALTHY"
+                diagnostics = ()
+            elif stale:
+                health = "STALE"
+                diagnostics = ("An active or historical route reference lacks equipment-incarnation evidence.",)
+            elif replaced:
+                health = "REPLACED"
+                diagnostics = ("Route references a different equipment incarnation; the current sensor is not silently substituted.",)
+            elif historical_exact:
+                health = "HISTORICAL"
+                diagnostics = ("Only retired or replaced physical route records reference this terminal.",)
+            else:
+                health = "DISCONNECTED"
+                diagnostics = ("No active canonical cable-core or panel-wire route references this terminal.",)
+            route_carriers = active_exact + historical_exact + stale + replaced
+            route_ids = tuple(
+                str(getattr(carrier, "id", "")) for carrier in route_carriers
+                if getattr(carrier, "id", None) is not None
+            )
+            records.append(TemperatureSensorRouteHealthReadModel(
+                project_id=terminal.project_id,
+                activation_generation=terminal.activation_generation,
+                equipment_id=terminal.equipment_id,
+                equipment_incarnation_id=terminal.equipment_incarnation_id,
+                equipment_type=terminal.equipment_type,
+                equipment_name=terminal.equipment_name,
+                terminal_role=terminal.terminal_role,
+                status=health,
+                route_ids=route_ids,
+                diagnostics=diagnostics,
+            ))
+            represented.add((terminal.equipment_id, terminal.terminal_role, terminal.equipment_incarnation_id))
+
+        # Preserve route evidence for endpoints no longer represented by the active
+        # Network catalogue. These records are explicitly historical/stale, never
+        # promoted to an active endpoint or used to synthesize a Core identity.
+        grouped: dict[tuple[str, str, str | None], list[tuple[Any, Any]]] = {}
+        for carrier, reference in carrier_refs:
+            equipment_type = known_sensor_types.get(reference.equipment_id)
+            if equipment_type not in {"RTD", "THERMOCOUPLE"}:
+                continue
+            key = (reference.equipment_id, reference.terminal_role, reference.equipment_incarnation_id)
+            if key not in represented:
+                grouped.setdefault(key, []).append((carrier, reference))
+        for (equipment_id, role, incarnation_id), matches in grouped.items():
+            try:
+                equipment = self._network.get_by_identity(equipment_id)
+            except (KeyError, TypeError, ValueError):
+                equipment = None
+            if equipment is None:
+                health = "MISSING"
+                name = equipment_id
+                diagnostics = ("Referenced sensor is not present in the active Network; historical route data is preserved.",)
+            elif incarnation_id is None:
+                health = "STALE"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Legacy route reference has no equipment-incarnation evidence.",)
+            elif getattr(equipment, "equipment_incarnation_id", None) != incarnation_id:
+                health = "REPLACED"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Route reference belongs to a retired sensor incarnation.",)
+            elif not bool(getattr(equipment, "in_service", False)):
+                health = "OUT_OF_SERVICE"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Sensor is out of service; route evidence is retained unchanged.",)
+            else:
+                health = "HISTORICAL"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Only non-current route evidence references this terminal.",)
+            records.append(TemperatureSensorRouteHealthReadModel(
+                project_id=self._project_id,
+                activation_generation=self._activation_generation,
+                equipment_id=equipment_id,
+                equipment_incarnation_id=incarnation_id,
+                equipment_type=known_sensor_types[equipment_id],
+                equipment_name=name,
+                terminal_role=role,
+                status=health,
+                route_ids=tuple(str(getattr(carrier, "id", "")) for carrier, _ in matches if getattr(carrier, "id", None) is not None),
+                diagnostics=diagnostics,
+            ))
+        return tuple(sorted(records, key=lambda item: (item.equipment_type, item.equipment_name.casefold(), item.equipment_id, item.terminal_role, item.equipment_incarnation_id or "")))
 
     def snapshot_state(self) -> TemperatureInstrumentServiceState:
         return TemperatureInstrumentServiceState(
