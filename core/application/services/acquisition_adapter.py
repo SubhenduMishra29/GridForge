@@ -229,7 +229,28 @@ class AcquisitionRuntimeService:
         self._health = health_service
         self._sensor_resolver = sensor_resolver
         self._adapters: dict[str, tuple[str, int, AcquisitionAdapter]] = {}
+        self._event_publisher: Any | None = None
         self._lock = RLock()
+
+    def bind_event_publisher(self, publisher: Any) -> None:
+        """Bind the Application-owned semantic event publisher at composition time."""
+        if not callable(publisher):
+            raise TypeError("event publisher must be callable.")
+        self._event_publisher = publisher
+
+    def _publish_adapter_change(
+        self, *, operation: str, source_id: str, adapter_id: str | None,
+        project_id: str, generation: int,
+    ) -> None:
+        publisher = self._event_publisher
+        if publisher is not None:
+            publisher({
+                "operation": operation,
+                "source_id": source_id,
+                "adapter_id": adapter_id,
+                "project_id": project_id,
+                "activation_generation": generation,
+            })
 
     def bind_sensor_resolver(self, resolver: Any) -> None:
         if not callable(resolver):
@@ -275,6 +296,10 @@ class AcquisitionRuntimeService:
             )
         with self._lock:
             self._adapters[source_id] = (project_id, generation, adapter)
+        self._publish_adapter_change(
+            operation="registered", source_id=source_id, adapter_id=adapter_id,
+            project_id=project_id, generation=generation,
+        )
 
     def registered_adapter_id(self, source_id: str) -> str | None:
         """Return the registered adapter identity without exposing the adapter object."""
@@ -289,8 +314,18 @@ class AcquisitionRuntimeService:
             return entry[2].adapter_id
 
     def unregister_adapter(self, source_id: str) -> None:
+        if not isinstance(source_id, str) or not source_id.strip() or source_id != source_id.strip():
+            raise ValueError("source_id must be a canonical non-empty string.")
+        project_id = self._registry.project_id
+        generation = self._registry.activation_generation
         with self._lock:
-            self._adapters.pop(source_id, None)
+            entry = self._adapters.pop(source_id, None)
+        if entry is not None and entry[0] == project_id and entry[1] == generation:
+            self._publish_adapter_change(
+                operation="unregistered", source_id=source_id,
+                adapter_id=entry[2].adapter_id, project_id=project_id,
+                generation=generation,
+            )
 
     def run_profile(self, profile_id: str) -> AcquisitionCycleResult:
         profile = self._registry.require(profile_id)
