@@ -3175,3 +3175,18 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Physical source validation gates acquisition readiness. Core terminal-based channels remain separately identified as `CORE_TERMINAL_SOURCE`.
 - This is not a cable-continuity claim. Temperature sensor leads, transmitter/receiver terminals and cable route continuity remain under TemperatureInstrumentService + InstrumentationWiringService and require a dedicated read projection.
 - Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+
+## GF-MASTER-0214 — A3.20 RTD/Thermocouple route-health projection
+- **Status:** SOURCE INTEGRATED — ACCEPTANCE OPEN.
+- **Finding:** Sensor route references require equipment-incarnation-aware interpretation; legacy unqualified references must not be rebound to a recreated Core sensor.
+- **Correction:** Added immutable route-health projection for HEALTHY, DISCONNECTED, OUT_OF_SERVICE, REPLACED, MISSING, STALE and HISTORICAL endpoint evidence. Wiring schema 12 persists optional equipment incarnation on terminal references; older schemas remain readable without fabricated identity. Existing acquisition-aware Instrumentation workspace is retained and extended.
+- **Ownership:** Core owns sensor identity/terminals; InstrumentationWiringService owns physical carrier records; Application owns detached read projection; UI is presentation only.
+- **Verification:** Static source reconciliation and fetch-back only. Persistence round-trip, project transition, GUI and engineer acceptance remain open.
+
+## GF-MASTER-0215 — A3.21 temperature MeasurementChannel and consumer reconciliation
+- **Status:** SOURCE INTEGRATED — ACCEPTANCE OPEN.
+- **Finding:** Temperature instrument configuration, physical continuity, logical MeasurementChannel source, live sample state and Control/Protection consumer bindings must be reconciled without collapsing their authorities.
+- **Correction:** Added immutable project/activation-scoped read-only reconciliation across sensor/interface terminal, exact MeasurementChannel source/terminal, TEMPERATURE signal type, explicit unit, live sample validity and exact Control/Protection endpoint resolution. Inspector and Instrumentation workspace expose diagnostics.
+- **Ownership:** MeasurementChannelService owns channel/sample state; ControlSignalMapping and ProtectionProjectConfiguration own consumers; Application joins detached evidence only.
+- **Verification:** Static source reconciliation and fetch-back only. No tests or runtime/GUI acceptance. Save/reopen, stale-activation and engineer journeys remain open.
