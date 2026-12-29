@@ -4168,6 +4168,8 @@ class SLDService:
         branch_node = self.document.model.get_node_optional(branch_node_id)
         if branch_node is None or str(getattr(branch_node, "equipment_id", "")) != branch_id:
             raise ValueError("Branch lead has no matching persistent SLD branch node.")
+        if not isinstance(mapped.get("node_id"), str) or not self.document.model.has_node(mapped["node_id"]):
+            raise ValueError("Replacement external endpoint does not resolve to an existing SLD node.")
         branch_reference = {
             "kind": "core_terminal",
             "node_id": branch_node_id,
@@ -4184,6 +4186,13 @@ class SLDService:
             None if external_reference is None
             else SLDEndpointReference.from_dict(external_reference)
         )
+        if expected_external_reference is not None and (
+            expected_external_reference.kind != "core_terminal"
+            or expected_external_reference.node_id != str(mapped["node_id"])
+            or expected_external_reference.equipment_id != str(mapped.get("equipment_id") or "")
+            or expected_external_reference.semantic_role != str(mapped.get("terminal_role") or "")
+        ):
+            raise ValueError("Typed external Core terminal reference does not match its SLD endpoint descriptor.")
         expected_branch_reference = SLDEndpointReference.from_dict(branch_reference)
         if end == "FROM":
             if connection.target_node_id != branch_node_id or connection.target_endpoint.node_id != branch_node_id:
@@ -4192,10 +4201,6 @@ class SLDService:
             expected_source_endpoint = SLDEndpoint.from_dict(mapped)
             expected_source_reference = expected_external_reference
             expected_target_reference = expected_branch_reference
-            intent_endpoints = (
-                None if expected_external_reference is None else expected_external_reference.to_dict(),
-                expected_branch_reference.to_dict(),
-            )
             binding_endpoints = (
                 None if expected_external_reference is None else expected_external_reference.to_dict(),
                 expected_branch_reference.to_dict(),
@@ -4207,11 +4212,10 @@ class SLDService:
             expected_target_endpoint = SLDEndpoint.from_dict(mapped)
             expected_source_reference = expected_branch_reference
             expected_target_reference = expected_external_reference
-            intent_endpoints = (
+            binding_endpoints = (
                 expected_branch_reference.to_dict(),
                 None if expected_external_reference is None else expected_external_reference.to_dict(),
             )
-            binding_endpoints = intent_endpoints
 
         is_bound = expected_external_reference is not None
         expected_intent = SLDConnectionIntent.from_dict({
