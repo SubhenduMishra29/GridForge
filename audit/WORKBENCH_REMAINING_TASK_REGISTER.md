@@ -3851,3 +3851,16 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Active Core-bound links now report missing typed SLDCoreConnectionBinding, mismatched Core record identity/type, typed endpoint-reference disagreement, and stale source_revision relative to the authoritative Network.topology_revision. Existing endpoint mapping checks still compare the persisted presentation endpoints with authoritative Core endpoints; branch pairing checks still resolve the authoritative Line/Cable object and its paired SLD links.
 - No automatic repair or Core topology creation was added. Legacy core_connection_id properties are not promoted into typed bindings. Diagnostics are evidence for explicit reconciliation; SLD remains a projection and cannot authoritatively repair Core.
 - Audit invocation from project activation is not yet source-proven; this remains an integration task. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-29 — A3.8.9 binding creation and activation audit
+- [x] Inspect typed Core connection binding and endpoint-reference field contracts.
+- [x] Trace NetworkState.topology_revision invalidation/rebuild semantics.
+- [x] Confirm it is a network-wide topology invalidation generation, not a per-connection revision.
+- [ ] Trace Simple Wire Core command → pre-commit SLD projection → transaction commit ordering and exact rollback behavior.
+- [ ] Trace Line/Cable creation, paired SLD branch projection, endpoint reconnection and undo/redo to identify the authoritative post-Core-mutation binding point.
+- [ ] Define whether binding source_revision records the post-commit network topology generation or a more specific Core record revision; retain network-wide generation only as provenance, not individual-record validity proof.
+- [ ] Construct typed bindings only from the exact committed Core object and validated endpoint identities; never promote legacy properties.
+- [ ] Wire non-mutating Core/SLD audits through the canonical post-network activation read-only callback, preserving independent rollback and diagnostics publication.
+- [ ] Confirm all connection categories and project activation/document collection coverage before acceptance.
+- Status: source audit only; no production code changed. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
