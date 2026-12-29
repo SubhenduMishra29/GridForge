@@ -596,3 +596,10 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - No safe binding construction site was established in the inspected SLDService/application paths. Core object resolution, endpoint conversion, and commit/rollback ordering remain prerequisites; legacy core_connection_id is not sufficient.
 - Project lifecycle provides a read-only post-network activation callback contract, and Application has an SLD activation diagnostics slot. Exact callback registration and publication flow remains to be traced before wiring the audit.
 - No production code changed; no tests or runtime checks were run. Acceptance remains open.
+
+
+### A3.8.10 — Simple Wire typed binding creation (2026-12-29)
+- Core Simple Wire creation and SLD companion projection share one Application transaction. Both Core and SLD inverses are registered before commit; failed pre-commit rolls both back. Undo uses the committed inverse journal and redo re-executes the immutable create command.
+- Application now resolves the exact transaction-visible Core connection, validates exact endpoint equality with the originating command, and supplies typed endpoint references, bound intent and Core binding for terminal-to-terminal Simple Wires. The source revision is captured from the post-Core-mutation Network topology generation.
+- Bus-ended Simple Wires remain without typed Core bindings until a canonical source for the required Bus `terminal_point_id` is established. No attachment_id-to-terminal_point_id inference was introduced. Junction endpoints remain outside this SLD endpoint contract.
+- Typed reconnect state and Line/Cable binding creation remain open. No tests or runtime checks were run; engineering acceptance remains pending.
