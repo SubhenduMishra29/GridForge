@@ -818,9 +818,16 @@ def create_application(
                 )
 
             ordered = tuple(sorted(children, key=deletion_rank))
+            child_results = []
             for child in ordered:
-                command_manager.execute_in_transaction(child, transaction)
+                child_result = command_manager.execute_in_transaction(child, transaction)
+                child_results.append((
+                    str(child.command_id),
+                    child.command_type,
+                    child_result,
+                ))
             return ApplicationResult.success_result(
+                value=tuple(child_results),
                 message=f"Atomically deleted {len(ordered)} selected SLD objects.",
                 metadata={
                     "document_id": document_id,
