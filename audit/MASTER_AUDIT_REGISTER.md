@@ -3158,3 +3158,11 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Instrumentation workspace shows channel/profile/adapter/quality/validity/acquisition status and includes manual refresh plus existing project/network/measurement-channel event refresh.
 - `ACQUISITION_READY` is acquisition-path readiness only, not field commissioning acceptance. Adapter registration event, diagnostics/age, wiring join, Control consumer qualification and commissioning acceptance remain open.
 - Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+### GF-MASTER-0217 — Adapter lifecycle events and producer health projection (2026-12-29)
+
+- Added project/activation-fenced `AcquisitionAdapterChanged` Application event for adapter registration/unregistration. Runtime service publishes through the canonical ApplicationEventBus; InstrumentationWorkspace refreshes on either transition.
+- Joined trusted-clock sample age and active-generation producer diagnostics into the sensor acquisition read model; Instrumentation shows sample age and latest diagnostic.
+- Acquisition diagnostic records carry project ID + activation generation and the accessor filters to the active MeasurementChannelService scope, preventing stale diagnostics from leaking across project switches with reused channel IDs.
+- Health evaluation remains on-demand; no polling cadence or background worker was invented. Acquisition readiness remains distinct from field commissioning and Control qualification.
+- Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
