@@ -7082,12 +7082,100 @@ class Application:
             if self._sld_service is None:
                 raise RuntimeError("Committed Simple Wire reconnect requires the active SLD presentation service.")
             metadata = result.metadata
+            network = getattr(active_context, "network", None)
+            if network is None:
+                raise RuntimeError("Simple Wire reconnect requires the active Core Network.")
+            connection_id = str(metadata["connection_id"])
+            core_record = network.get_simple_wire_connection(connection_id)
+            endpoint_a = metadata["endpoint_a"]
+            endpoint_b = metadata["endpoint_b"]
+            if (
+                dict(core_record.endpoint_a.to_mapping()) != dict(endpoint_a)
+                or dict(core_record.endpoint_b.to_mapping()) != dict(endpoint_b)
+            ):
+                raise ValueError(
+                    "Transaction-visible Core Simple Wire endpoints do not match reconnect result metadata."
+                )
+
+            source_sld = self._sld_service._sld_endpoint_from_mapping(endpoint_a)
+            target_sld = self._sld_service._sld_endpoint_from_mapping(endpoint_b)
+            typed_source_reference = None
+            typed_target_reference = None
+            typed_binding = None
+            topology_state = getattr(network, "state", None)
+            source_revision = getattr(topology_state, "topology_revision", None)
+            if (
+                source_sld["kind"] == "equipment"
+                and target_sld["kind"] == "equipment"
+                and source_sld.get("equipment_id")
+                and source_sld.get("terminal_role")
+                and target_sld.get("equipment_id")
+                and target_sld.get("terminal_role")
+            ):
+                if (
+                    isinstance(source_revision, bool)
+                    or not isinstance(source_revision, int)
+                    or source_revision < 0
+                ):
+                    raise RuntimeError(
+                        "Typed Simple Wire reconnect requires an authoritative Core topology revision."
+                    )
+                typed_source_reference = {
+                    "kind": "core_terminal",
+                    "node_id": source_sld["node_id"],
+                    "equipment_id": source_sld["equipment_id"],
+                    "semantic_role": str(source_sld["terminal_role"]),
+                }
+                typed_target_reference = {
+                    "kind": "core_terminal",
+                    "node_id": target_sld["node_id"],
+                    "equipment_id": target_sld["equipment_id"],
+                    "semantic_role": str(target_sld["terminal_role"]),
+                }
+                typed_binding = {
+                    "record_type": "simple_wire",
+                    "connection_id": connection_id,
+                    "source_revision": source_revision,
+                    "source_endpoint": typed_source_reference,
+                    "target_endpoint": typed_target_reference,
+                }
+                typed_intent = {
+                    "kind": "simple_wire",
+                    "state": "bound",
+                    "provenance": {
+                        "source": "application_core_transaction",
+                        "command_id": str(command.command_id),
+                        "connection_id": connection_id,
+                        "operation": "endpoint_reconnection",
+                        "reconnected_end": str(metadata["reconnected_end"]),
+                    },
+                    "validation": {"status": "passed"},
+                }
+            else:
+                typed_intent = {
+                    "kind": "simple_wire",
+                    "state": "incomplete",
+                    "provenance": {
+                        "source": "application_core_transaction",
+                        "command_id": str(command.command_id),
+                        "connection_id": connection_id,
+                        "operation": "endpoint_reconnection",
+                        "reconnected_end": str(metadata["reconnected_end"]),
+                        "reason": "typed_bus_terminal_point_identity_unavailable",
+                    },
+                    "validation": {"status": "pending"},
+                }
+
             self._sld_service.reconcile_simple_wire_endpoint_reconnection(
-                connection_id=str(metadata["connection_id"]),
-                endpoint_a=metadata["endpoint_a"],
-                endpoint_b=metadata["endpoint_b"],
+                connection_id=connection_id,
+                endpoint_a=endpoint_a,
+                endpoint_b=endpoint_b,
                 end=str(metadata["reconnected_end"]),
                 transaction=transaction,
+                source_reference=typed_source_reference,
+                target_reference=typed_target_reference,
+                intent=typed_intent,
+                core_binding=typed_binding,
             )
             return
 
