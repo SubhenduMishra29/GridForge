@@ -25216,3 +25216,6 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 
 
 [2026-12-29 — A2 model factory propagation] Extended SLDModel.create_node/create_connection with optional typed authoring, Core binding, endpoint reference and connection intent arguments; forwarded them to the canonical node/connection dataclasses while preserving existing legacy arguments/defaults. Fetched the changed source back and confirmed typed signatures/forwarding (blob 291b86e7f145780af183c90ff65e8a735535797c; commit 62699a1c0ce7c5202ae7bf51a1679c449c96ffe5). A2 end-to-end integration remains incomplete; v5 document persistence, command/service journals and consumers remain open. No tests/imports/compilation/CI/runtime/GUI/engineering checks run.
+
+
+[2026-12-29 — Explicit v5 SLDDocument boundary] Added detached SLDDocument.to_v5_dict/from_v5_dict and a strict v5 envelope validator, using SLDModel v5 serializers. Kept active SLD_SCHEMA and project package writer/migration constants unchanged; existing v4 to_dict/from_dict and validate_canonical_sld path preserved. Final source fetched back, blob 1fd0bb696fddaaa0538764b9aef62b8254ecd7b0. Not yet integrated into project persistence; no tests/imports/compilation/CI/runtime/GUI/engineering checks run.
