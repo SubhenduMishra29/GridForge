@@ -4125,3 +4125,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define current conversion using explicit component/network bases and phase/line conventions.
 - [ ] Define typed injection aggregation and a simultaneous algebraic solve protocol with residual/conditioning/rejection evidence.
 - [ ] Implement and source-reconcile one minimal generator component adapter before adapting all #1623 plugins.
+
+## 2026-12-29 — A3.19 Instrumentation equipment projection
+
+- [x] Add immutable Application read models for RTD/Thermocouple equipment and existing Core terminal roles.
+- [x] Add active-project and activation-generation fencing to the Application read boundary.
+- [x] Add NetworkReadService projection over the authoritative RTD/Thermocouple collections; no Core equipment or terminal objects are duplicated.
+- [x] Add a read-only Instrumentation workspace and register it through the canonical EditorHost/WorkspaceRealizer route.
+- [x] Subscribe the projection to project, network, element and topology lifecycle events; retain failed unsubscriptions for retry.
+- [x] Preserve physical wiring ownership in InstrumentationWiringService; do not create MeasurementChannels or SLD power nodes.
+- [ ] Define and approve any sequential terminal numbering policy. Current stable presentation key is equipment incarnation (or legacy equipment ID) plus canonical terminal role; Core has no independent persisted terminal ID/number field.
+- [ ] Complete project-switch/stale-event acceptance, rendered GUI comparison, selection/navigation, wiring schedule linkage and commissioning journeys.
+- **Verification:** source fetch-back only. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
