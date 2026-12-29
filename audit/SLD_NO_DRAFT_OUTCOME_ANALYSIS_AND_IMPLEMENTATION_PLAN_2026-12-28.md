@@ -2177,3 +2177,12 @@ Implemented the confirmed Line↔Cable replacement identity rule in `BranchModel
 Construction classification: ordinary direct construction is trusted new construction and the `ElectricalObject` default creates a UUID; Application command creation explicitly forwards its command-owned token; any legacy import/restore without evidence must explicitly supply `None`. Inspected Application bootstrap composition and found no direct Core equipment construction owner there. Core network deserialization is not a normal constructor path: it uses `object.__new__` followed by DTO restoration and remains B4. The DTO path must explicitly set legacy-unqualified for historical records, rather than trigger default UUID generation. The BranchModelService edit was fetched back and verified.
 
 B3 branch replacement is implemented; legacy import qualification remains coupled to B4 persistence restoration. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. Engineering acceptance remains pending.
+
+
+### A3.21 — B4 Core equipment-incarnation persistence implemented (2026-12-29)
+- `ModelDTO` now has an explicit optional `equipment_incarnation_id` field. Serialization writes the field for both qualified and legacy-unqualified objects; deserialization accepts canonical lowercase UUID strings or explicit null and rejects malformed/noncanonical evidence.
+- Historical DTOs without the field map to `None` (legacy-unqualified). No UUID is synthesized during restoration.
+- `model_to_dto()` captures the Core-owned identity. Generic state serialization excludes `_equipment_incarnation_id`, keeping the immutable identity out of ordinary state restoration.
+- `deserialize_network()` restores the exact DTO identity through the controlled backing-field restoration boundary before validation and Network registration.
+- Core serialization schema remains v1: the new DTO field is additive, and historical field absence has explicit semantics. No project-package version change was made.
+- Fetchback verification only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. B5–B7 remain; engineering acceptance pending.
