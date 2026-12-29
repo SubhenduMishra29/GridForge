@@ -4257,3 +4257,23 @@ A3.8.6 refinement — fixed the multi-document binding-generation allocator gap.
 - Applied matching checks in canonical v5 persistence validation.
 - Reviewed add/remove, selection deletion, route mutation, series insertion, reconciliation compensation, snapshot restoration, undo and redo paths. Typed contracts and route geometry remain within the same SLDConnection record; no alternate route owner introduced.
 - Core topology remains outside SLDModel mutation authority. Runtime acceptance remains pending.
+
+## 2026-12-29 — SH-11 Phase 1F: canvas zoom visibility
+
+- Control Ladder engineer journey: current zoom is visible in the Control status bar and follows the shared NavigationController notifications. Initial readout uses the controller's actual scale.
+- Protection engineer journey: current zoom is visible in Protection Status and follows the Protection canvas NavigationController notifications.
+- Workspace disposal explicitly unregisters both listeners before disposing the canvas view, preventing retained workspace callbacks. FBD and Study result surfaces are excluded until they are confirmed to own spatial EngineeringCanvasView navigation.
+- Source-level behavior is recorded as implemented, not GUI-accepted. Wheel/toolbar/fit/reset and workspace lifecycle acceptance remain open.
+
+### SH-11 Phase 1F correction — FBD canvas zoom (2026-12-29)
+
+- FBD engineer journey: the existing authoring status row now shows the current spatial-canvas zoom percentage. The value is projected from the `EngineeringCanvasView`'s canonical `NavigationController`, initialized from its actual scale and refreshed by zoom-change notifications.
+- `FBDWorkspaceView.dispose()` unregisters the listener before disposing the view. This is presentation-only and does not change FBD page, node, port, connection or variable authoring semantics.
+- GUI acceptance for wheel/toolbar/fit/reset, page switching and workspace disposal remains pending; source-only implementation is recorded.
+
+### SH-11 Phase 1B — Control selection and SLD Inspector lifecycle (2026-12-29)
+
+- Control engineer journey now has an explicit single-target selection contract. Additive or mixed component/connection identities are rejected by clearing the canonical Control selection domains and the Inspector/canvas projection; no arbitrary last-selected identity is presented.
+- Control deselection clears component, connection and rung selection plus Inspector context through the existing SelectionManager bridge.
+- SLD Properties projection is source-confirmed to clear on empty selection, document activation changes and project activation/lifecycle transitions through SelectionProjectionCoordinator.
+- Study case/result context unification and all-discipline empty-selection/action-availability acceptance remain open. GUI/keyboard/accessibility acceptance remains pending.
