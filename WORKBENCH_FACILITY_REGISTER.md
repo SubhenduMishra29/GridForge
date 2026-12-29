@@ -757,3 +757,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - A source revision greater than the current Network topology revision is rejected. SLD route geometry is never used as evidence of Core topology.
 - Core ConnectivityStore has no per-record creation revision. The validator therefore cannot prove the exact historical creation event if a connection ID is reused; the binding source revision is range-checked, not independently attested by a record-level revision. Do not claim stronger provenance until Core stores that evidence or connection-ID non-reuse is made an explicit invariant.
 - Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; acceptance pending.
+
+## 2026-12-29 — B6.6 authoring and Bus endpoint validation — SOURCE IMPLEMENTED, DOMAIN INTEGRATION OPEN
+
+- `authoring_terminal` references now resolve through the SLD node's explicit authoring contract, require no active Core equipment binding, and match exactly one terminal interface by semantic role plus supplied qualifiers.
+- `bus_attachment` references now validate through Core EndpointCompatibility against the authoritative Network Bus attachment.
+- Control-pin, measurement-channel, instrumentation, protection and IEC 61850 endpoint references fail closed in the Core-only validator until their owning domain aggregate validators are supplied. They are not treated as Core Terminal references.
+- Source fetch-back only. Domain resolver integration, strict v5 envelope/revision validation, migration and active v5 persistence remain open. No tests/runtime checks; acceptance pending.
