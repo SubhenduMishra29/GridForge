@@ -652,3 +652,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Freeze creation command owners: model_commands (Bus/Grid/Generator/Load/Shunt/Line/Transformer/Cable/Switch/Disconnector/Fuse), battery, breaker, capacitor, motor, measurement (CT/CVT), PT, reactor, solar and synchronous-machine. B2 must search all indirect creation factories/call sites. command_id remains distinct; redo reuses command-owned equipment_incarnation_id.
 - Direct new ElectricalObject construction is trusted creation and receives a generated token if omitted; command paths explicitly forward command token; restore passes persisted token; legacy import explicitly remains unqualified. Line↔Cable conversion preserves incarnation because branch ID and exact endpoints are retained; undo/redo preserve the token. Relay and TemperatureInstrument remain separate.
 - No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+## 2026-12-29 — A3.16 Core equipment incarnation foundation implementation
+
+- ElectricalObject now owns immutable UUID incarnation identity separate from logical equipment ID. Ordinary constructors allocate a UUID; explicit legacy restoration can retain an unqualified None value.
+- ModelDTO optionally serializes/deserializes incarnation_id; the canonical Network reconstruction boundary restores it before validation and registration. Historical schema-1 DTOs without the field remain unqualified.
+- Command-owned token propagation across every creation family, service constructor support, direct construction/replacement classification and SLD binding migration remain open. Do not claim end-to-end incarnation integrity yet.
+- Source files fetched back: core/model/base.py, core/persistence/model_dto.py, core/persistence/network_serializer.py.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. Engineering acceptance pending.
