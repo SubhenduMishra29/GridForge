@@ -25446,3 +25446,10 @@ A3.8.5 refinement — v5 canonical boundary hardening
 - Added an accessible `FBDCanvasZoom` percentage readout beside the existing authoring status. It initializes from and subscribes to the existing `NavigationController`.
 - `FBDWorkspaceView.dispose()` removes the zoom listener before disposing the view. No duplicate zoom state, navigation authority or engineering mutation path was added.
 - Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-29 — SH-11 Phase 1B Control single-target selection correction
+
+- Added a re-entrancy guard to ControlWorkspace canonical selection projection.
+- Ambiguous additive or mixed Control component/connection selections now clear both Control-owned SelectionManager domains and reset the Inspector/canvas projection. The previous last-identity-wins behavior is removed.
+- The existing Control single-selection and deselection routes remain the only accepted authoring/Inspector context.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
