@@ -115,6 +115,7 @@ class Bus(ElectricalObject):
         angle_deg: float = 0.0,
         frequency_hz: float = 50.0,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct an authoritative Bus.
@@ -126,6 +127,7 @@ class Bus(ElectricalObject):
             self,
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # ========================================================
