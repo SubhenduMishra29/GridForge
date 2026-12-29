@@ -267,6 +267,48 @@ class SLDService:
                 ):
                     valid = False
                     break
+                binding = getattr(connection, "core_binding", None)
+                if binding is None:
+                    diagnostics.append({
+                        "code": "CORE_CONNECTION_BINDING_MISSING",
+                        "connection_id": str(connection.connection_id),
+                        "core_connection_id": core_id,
+                        "document_id": document_id,
+                    })
+                else:
+                    if (
+                        str(binding.connection_id) != core_id
+                        or str(binding.record_type).strip().lower() != kind.lower()
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_IDENTITY_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_connection_id": str(binding.connection_id),
+                            "binding_record_type": str(binding.record_type),
+                        })
+                    if (
+                        connection.source_reference != binding.source_endpoint
+                        or connection.target_reference != binding.target_endpoint
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_ENDPOINT_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                        })
+                    topology_revision = getattr(network, "topology_revision", None)
+                    if (
+                        isinstance(topology_revision, int)
+                        and not isinstance(topology_revision, bool)
+                        and binding.source_revision != topology_revision
+                    ):
+                        diagnostics.append({
+                            "code": "STALE_CORE_SOURCE_REVISION",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_source_revision": binding.source_revision,
+                            "authoritative_topology_revision": topology_revision,
+                        })
             if not valid:
                 diagnostics.append({
                     "code": "BRANCH_PRESENTATION_ENDPOINT_MISMATCH",
