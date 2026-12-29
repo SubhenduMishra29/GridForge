@@ -3826,5 +3826,5 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Trace save snapshots through per-document v5 serialization and canonical persistence validation.
 - [x] Normalize missing active_document_id to the first persisted document when a non-empty collection is present.
 - [ ] Verify multi-document save/reopen preserves all node binding revisions, connection intents and Core connection bindings.
-- [ ] Verify document-switch allocator behavior when inactive documents contain higher binding generations.
+- [x] Correct source-level document-switch allocator behavior when inactive documents contain higher binding generations; complete-collection observation now seeds the monotonic allocator.\n- [ ] Verify the allocator behavior with authorized multi-document lifecycle checks.
 - Status: source audit/correction committed; lifecycle acceptance remains open.
