@@ -3089,3 +3089,11 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Verified Network Exchange, Power Flow Exchange, physical MeasurementSource, wiring schedule export, DAE component contract, DAE solver and report package as byte-identical to target in representative canonical files. Instrumentation service, schedule panel, generator protection and report document are later target revisions.
 - No stale 31/78/195/317/339-file historical branch was imported. Remaining physical dynamics/network coupling and report/Protection acceptance gaps remain separate work.
 - Source-only reconciliation; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks run.
+
+
+### GF-MASTER-0209 — Libraries, Control and commissioning source reconciliation (2026-12-29)
+
+- Extended Madhuri contribution reconciliation to PRs #1930, #1929, #1924, #1919, #1914, #1911, #1910, #1900, #1898 and #1897; evidence is recorded in `audit/MADHURI_CONTRIBUTION_RECONCILIATION_2026-12-29.md`.
+- Verified current canonical unit policy (CT A/A; PT/CVT V/V), recursive commissioning metadata immutability, project-scoped Line/Cable editor, Libraries workspace/Drawing Register, Application project duplication, Control component capabilities, Control Inspector, Control Explorer and FBD expression/action-binding paths.
+- #1919/#1924/#1911/#1910/#1900/#1898/#1897 are merged contributions; #1914 is explicitly superseded; other closed drafts are represented by evolved target source. No historical fork file was transplanted.
+- Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/accessibility/numerical checks run.
