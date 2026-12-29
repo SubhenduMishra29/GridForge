@@ -690,3 +690,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - SLDController resolves the canonical Core branch ID and the paired FROM/TO presentation leads, obtains the captured token from the persistent branch-node binding, and sends it with the command. It refuses legacy-unqualified bindings instead of guessing from the logical ID.
 - Remaining: author and execute regression fixtures for same-ID recreation rejection, legacy binding refusal, direct and DraftNetwork branch projection, and replacement/undo/redo identity retention. Broader non-branch SLD equipment binding population remains separate.
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
+
+
+### A3.18 active SLD persistence completion
+
+The active schema-4 SLD path now round-trips optional typed node `core_binding`: `SLDNode.to_dict/from_dict` preserve it and `validate_canonical_sld` validates the nested equipment ID, binding revision and optional canonical incarnation UUID. Older schema-4 nodes without the field remain accepted and unqualified. The schema version remains 4 because this is an optional additive field in the current package contract; the separate v5 typed serializer remains available and unchanged.
