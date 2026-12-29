@@ -4031,3 +4031,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Decide whether these sensor objects belong in Network equipment collections or an explicit instrumentation domain aggregate with equivalent transactional incarnation semantics.
 - [ ] Add authoritative create/update/delete commands, exact-object transaction inverses, persistence and cross-canvas terminal projection once ownership is approved.
 - Status: A3.12 routed-family dispatch audit complete; full ElectricalObject lifecycle audit remains open on RTD/Thermocouple.
+
+
+### A3.13 correction — RTD/Thermocouple already have Network membership APIs (2026-12-29)
+- [x] Reconcile the A3.12 statement: NetworkRegistry already imports RTD/Thermocouple, stores them in the single canonical identity map, exposes typed collections, and supplies add/remove operations; Network forwards those operations without power-topology invalidation.
+- [x] Confirm TemperatureInstrumentService validates sensor references by canonical Network identity and exact terminal owner/role.
+- [ ] Add missing Application create/update/delete command and transactional lifecycle dispatch for RTD/Thermocouple, using the existing Network APIs.
+- [ ] Confirm persistence/restore of sensor type, terminal configuration and equipment incarnation.
+- [ ] Map canonical sensor terminals into Instrumentation/Control canvas projections and shared terminal numbering without creating duplicate Core terminal identities.
+- [ ] Keep TemperatureInstrument, transmitter/monitor interface and wiring inventories in their existing owning aggregates; use explicit references to Core equipment.
+- Status: ownership boundary established at Core Network; Application lifecycle and workspace projection remain open. No runtime/GUI checks.
