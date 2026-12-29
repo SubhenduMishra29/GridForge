@@ -7458,6 +7458,66 @@ class Application:
         ):
             return
 
+        typed_binding = None
+        typed_source_reference = None
+        typed_target_reference = None
+        typed_intent = None
+        if command.command_type == "connectivity.create_simple_wire":
+            # Resolve the exact transaction-visible Core record. A command ID
+            # or legacy core_connection_id property is not sufficient evidence
+            # for a typed binding.
+            network = getattr(self._command_manager.context, "network", None)
+            if network is None:
+                raise RuntimeError("Simple Wire SLD binding requires the active Core Network.")
+            core_record = network.get_simple_wire_connection(connection_id)
+            if (
+                core_record.endpoint_a != command.payload["endpoint_a"]
+                or core_record.endpoint_b != command.payload["endpoint_b"]
+            ):
+                raise ValueError(
+                    "The transaction-visible Core Simple Wire endpoints do not match the originating command."
+                )
+            if source_ref.is_terminal and target_ref.is_terminal:
+                topology_state = getattr(network, "state", None)
+                source_revision = getattr(topology_state, "topology_revision", None)
+                if (
+                    isinstance(source_revision, bool)
+                    or not isinstance(source_revision, int)
+                    or source_revision < 0
+                ):
+                    raise RuntimeError(
+                        "Typed Simple Wire binding requires an authoritative Core topology revision."
+                    )
+                typed_source_reference = {
+                    "kind": "core_terminal",
+                    "node_id": source["node_id"],
+                    "equipment_id": str(source_ref.object_id),
+                    "semantic_role": str(source_ref.terminal_role),
+                }
+                typed_target_reference = {
+                    "kind": "core_terminal",
+                    "node_id": target["node_id"],
+                    "equipment_id": str(target_ref.object_id),
+                    "semantic_role": str(target_ref.terminal_role),
+                }
+                typed_binding = {
+                    "record_type": "simple_wire",
+                    "connection_id": connection_id,
+                    "source_revision": source_revision,
+                    "source_endpoint": typed_source_reference,
+                    "target_endpoint": typed_target_reference,
+                }
+                typed_intent = {
+                    "kind": "simple_wire",
+                    "state": "bound",
+                    "provenance": {
+                        "source": "application_core_transaction",
+                        "command_id": str(command.command_id),
+                        "connection_id": connection_id,
+                    },
+                    "validation": {"status": "passed"},
+                }
+
         projection_result = self._sld_service.execute(
             AddSLDConnectionCommand(
                 connection_id=sld_connection_id,
@@ -7465,6 +7525,10 @@ class Application:
                 target_node_id=target["node_id"],
                 source_endpoint=source,
                 target_endpoint=target,
+                source_reference=typed_source_reference,
+                target_reference=typed_target_reference,
+                intent=typed_intent,
+                core_binding=typed_binding,
                 route=command.payload.get("presentation_route") or {
                     "routing_mode": "orthogonal",
                     "ownership": "auto",
