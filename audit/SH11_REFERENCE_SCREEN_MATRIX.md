@@ -774,3 +774,8 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Study Mode disables these authoring-only controls while preserving the drawing canvas, equipment selection/navigation, Project Explorer and Inspector for read-only inspection.
 - This is an interaction-policy requirement complementary to the reference layout; it does not claim pixel-level visual parity.
 - Source fetch-back only. Confirm disabled-state legibility, available inspection/navigation actions and all responsive layouts in an authorized GUI session. SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-06 palette/canvas stroke-weight parity (2026-12-29)
+- The palette adapter now honors explicit line `stroke_width` from the canonical symbol definition, so a weighted Busbar retains its visual hierarchy in the equipment shelf as well as preview/committed rendering.
+- Other line primitives without explicit width and rectangle/circle/text rendering remain unchanged. Visual reference comparison and GUI acceptance remain pending.
