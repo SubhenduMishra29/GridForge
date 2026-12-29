@@ -25399,3 +25399,11 @@ BranchModelService Line↔Cable replacement now forwards the exact old.equipment
 - Migration output retains the single `nodes` and `connections` arrays and does not duplicate route geometry.
 - Deliberately not registered as the active migration and not wired into project persistence yet: active package schema remains v4 until serializer, deserializer, v5 validator, and presentation collection transition are implemented atomically.
 - Verification: fetch-back/source inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+## 2026-12-29 — SH-11 Phase 1F: Control and Protection live zoom feedback
+
+- Exposed the existing `NavigationController` through a read-only `EngineeringCanvasView.navigation_controller` property for workspace presentation subscribers.
+- Added a zoom percentage to `ControlStatusBar`; ControlWorkspace initializes and updates it from the Ladder view's canonical controller.
+- Added a zoom percentage to `ProtectionStatusPanel`; ProtectionWorkspace initializes and updates it from the Protection canvas's canonical controller.
+- Both workspaces unregister their zoom listeners as explicit disposal steps before disposing the corresponding canvas. No duplicate navigation state or engineering mutation path was added.
+- FBD and Study result visualizations were intentionally excluded from this spatial-canvas tranche; SLD's separate #2109 implementation remains unchanged. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
