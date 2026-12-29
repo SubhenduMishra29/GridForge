@@ -443,3 +443,8 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - New Core-backed projected nodes receive qualified bindings from authoritative transaction-visible Core objects. Update reconciliation checks exact logical ID and incarnation and preserves generation for same-incarnation updates.
 - Older typed binding payloads are treated as legacy-unqualified and cannot authorize reconciliation.
 - Remaining: delete-incarnation fencing, insertion/branch/replacement reconciliation audit, active v5 persistence wiring and undo/redo/rollback coverage. Source-only fetchback; engineering acceptance pending.
+
+
+### SLD — A3.19 active equipment binding persistence and qualification (2026-12-29)
+
+Aligned SLD equipment identity with the latest #2022 typed binding contract. Active schema-4 node serialization now preserves `core_binding`; equipment_id-only historical nodes restore as explicit `legacy_unqualified` records without invented incarnation IDs. The schema validator checks the canonical qualified and legacy-unqualified shapes, including UUID, binding revision and logical equipment ID consistency. SLDController preserves typed binding/authoring fields when adding a node. SLDService now uses ApplicationContext to validate a supplied qualified binding against the live Core object and to qualify new equipment additions when the authoritative Network object is available. Non-Network Protection references and historical records remain unqualified. Explicit recommission/rebind remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
