@@ -774,3 +774,7 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Study Mode disables these authoring-only controls while preserving the drawing canvas, equipment selection/navigation, Project Explorer and Inspector for read-only inspection.
 - This is an interaction-policy requirement complementary to the reference layout; it does not claim pixel-level visual parity.
 - Source fetch-back only. Confirm disabled-state legibility, available inspection/navigation actions and all responsive layouts in an authorized GUI session. SH-11 remains PARTIAL.
+
+### SH-11 — live SLD zoom feedback (2026-12-29)
+
+The existing SLD status strip now displays the current NavigationController zoom percentage beside the existing canvas settings and selection count. It refreshes through the controller's existing zoom-change listener and removes that listener during editor disposal. No duplicate navigation/status authority or persistent project setting was introduced. Source fetch-back only; verify wheel/toolbar/fit/reset zoom, document transitions and disposal in the authorized GUI pass. SH-11 remains PARTIAL.
