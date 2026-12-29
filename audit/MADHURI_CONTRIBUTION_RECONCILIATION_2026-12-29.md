@@ -175,3 +175,12 @@ These source checks extend the inventory but do not exhaust every file in each h
 - Define the single accepted-step-aware orchestration boundary for component evaluation, machine derivative handoff, terminal output aggregation, algebraic network solve, rejected-step rollback and accepted-step state commit.
 - Adapt or replace only the unique #1623 generator/load/transformer modules after their contract and host-service dependencies are reconciled. Do not instantiate plugin composition in bootstrap until those ownership and lifecycle contracts are explicit.
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Target DAE/network-stage source audit
+
+- Target `MultiMachineSystem.derivatives()` evaluates each registered `DynamicComponent` and collects its `DynamicComponentEvaluation`; it passes those evaluations to `DynamicComponentStateLayout.assemble_derivatives()` for the component state derivative vector. The current method does not consume `DynamicComponentEvaluation.terminal_outputs` as network current injections.
+- Target `DAESolver.derivatives()` and `DAESolver.evaluate()` call `solve_algebraic_result(state, time)` before creating component stage contexts and invoking `MultiMachineSystem.derivatives()`. The current network-solver callback therefore does not receive the component terminal outputs from that same stage.
+- The current `DynamicTerminalOutput` contract carries terminal identity, voltage/current/power values and electrical bases, but does not by itself provide an explicit phase-to-network-bus mapping. That mapping must be resolved from canonical Core terminal identity and topology; phase cannot be inferred from a display label.
+- This confirms a concrete unintegrated part of #1621/#1623: component state derivatives are integrated into the DAE path, but component terminal injections are not yet coupled into the algebraic network stage. Do not mark heterogeneous generator/load network coupling complete.
+- Required design: one accepted-step-aware algebraic coupling protocol that resolves canonical terminal/equipment identity, phase, bus, current base and topology revision; evaluates/reconciles component outputs; invokes the authoritative network solver; validates the returned voltage solution; and preserves rejected-stage state/feedback rollback. It must not create a second solver, state layout, or network topology owner.
