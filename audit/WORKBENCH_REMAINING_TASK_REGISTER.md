@@ -3635,3 +3635,18 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Bind each replacement connection to its own new Core connection identity and intent; do not copy old Core binding to both.
 - [ ] Continue audit of route/reconnection and remaining direct legacy snapshots after typed insertion mapping.
 - [ ] Keep controller/canvas migration and schema cutover blocked until service contracts are complete.
+
+
+### Typed series-insertion replacement wires — 2026-12-29
+
+- [x] Pass original Core endpoint A/B mappings and Network topology revision to SLD reconciliation.
+- [x] Validate Core endpoint order against the captured SLD route direction before mutation.
+- [x] Construct typed Core-terminal and Bus-attachment endpoint references for both replacement wires.
+- [x] Give each replacement wire its own bound intent/provenance and Core binding identity/revision.
+- [x] Extend partial-construction compensation to compare typed endpoint/intent/binding contracts.
+- [x] Fetch back service blob 1f44ee1d92866cc8305c445b55852013e75357a2 and Application blob 1b53681f27fed23484c98a1cfc734e4cc4245883.
+- [ ] Audit Core equipment node binding revision for newly created and pre-existing equipment.
+- [ ] Review all direct insertion reconciliation callers and compatibility adapters.
+- [ ] Audit paired connection removal/undo compensation and remaining SLD mutation paths.
+- [ ] Keep controller/canvas migration and schema cutover blocked pending full service completion.
+- [ ] No tests/runtime/GUI/engineering acceptance claimed.
