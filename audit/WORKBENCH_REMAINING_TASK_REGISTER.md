@@ -4238,3 +4238,25 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add explicit engineer authoring/commissioning workflow with transaction rollback, undo/redo and project-generation fencing.
 - [ ] Complete acceptance only after authorized persistence, runtime, GUI and engineer-journey verification.
 - Status: NOT STARTED.
+
+## 2026-12-29 — A3.26 Temperature Control qualification gate
+
+- [x] Centralize instrument-backed MeasurementChannel source-family classification.
+- [x] Derive temperature channel commissioning status from exact active TemperatureInstrument/channel/source identity; no explicit approval record means NOT COMMISSIONED.
+- [x] Exclude non-qualified instrument-backed channels from Control Inspector source choices.
+- [x] Reject non-qualified MeasurementChannel sources at Application mapping validation and Control runtime resolution.
+- [x] Prevent direct Core instrument source bypass in Control UI and runtime.
+- [x] Preserve NOT_REQUIRED generic MeasurementChannels; do not infer calibration or approval.
+- [ ] Define and implement persistent explicit TemperatureInstrument commissioning approval record and revocation/requalification lifecycle.
+- [ ] Define mandatory approver, timestamp, calibration, physical-route, channel and acquisition evidence/provenance fields with engineering approval.
+- [ ] Migrate/diagnose legacy Control mappings without blocking project load or silently substituting sources.
+- [ ] Verify undo/redo, project switching, stale evidence invalidation, Control cycle refusal diagnostics and complete engineer acceptance.
+- Status: FAIL-CLOSED SOURCE GATE INTEGRATED — POSITIVE COMMISSIONING RECORD OPEN. No tests/runtime/GUI checks.
+
+### Next: A3.27 — Explicit temperature commissioning record and lifecycle
+- [ ] Await engineering approval of the mandatory commissioning evidence and authorization fields.
+- [ ] Add persistent record/command/revoke/recommission lifecycle only after the evidence contract is approved.
+- [ ] Bind record to exact instrument incarnation, physical wiring, receiver, calibration revision, MeasurementChannel configuration and acquisition source fingerprint.
+- [ ] Invalidate qualification on any relevant provenance/configuration change; never silently carry approval to replacement equipment or changed wiring.
+- [ ] Publish qualified status only from a current, explicit approved record; retain audit history.
+- Status: DESIGN INPUT REQUIRED.
