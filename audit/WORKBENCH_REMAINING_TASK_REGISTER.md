@@ -3650,3 +3650,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Audit paired connection removal/undo compensation and remaining SLD mutation paths.
 - [ ] Keep controller/canvas migration and schema cutover blocked pending full service completion.
 - [ ] No tests/runtime/GUI/engineering acceptance claimed.
+
+
+## 2026-12-29 — SLD B5.2 deletion incarnation fencing
+
+- [x] Preserve each selection-delete child ApplicationResult with command ID/type in the aggregate result.
+- [x] Validate one-to-one child-result ownership and exact removed Core object logical ID before SLD reconciliation.
+- [x] Require exact qualified SLD binding incarnation for destructive SLD reconciliation; leave legacy-unqualified/missing bindings unresolved without mutation.
+- [x] Clear active Core binding when a qualified engineer-owned node is retained as an orphan; preserve binding in undo snapshot.
+- [x] Remove duplicate standalone Line/Cable equipment reconciliation.
+- [ ] Add/retain regression source for batch/standalone identity mismatch, missing/legacy binding, rollback, undo and redo; execute only when authorized.
+- [ ] Complete B5.3 Line/Cable branch replacement incarnation audit and B6 active SLD v5 persistence wiring.
+- **Disposition:** source implemented and fetched back; engineering acceptance remains OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
