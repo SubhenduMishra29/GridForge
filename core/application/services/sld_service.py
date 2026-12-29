@@ -3634,8 +3634,12 @@ class SLDService:
         y: float | None = None,
         correlation_id: Any = None,
         causation_id: Any = None,
+        source_reference: Mapping[str, Any] | None = None,
+        target_reference: Mapping[str, Any] | None = None,
+        source_revision: int | None = None,
+        command_id: Any = None,
     ) -> tuple[str, str | None, str | None]:
-        """Project a Core Line/Cable using the canonical branch node and paired lead identities."""
+        """Project a Core Line/Cable with independently typed FROM/TO lead bindings."""
         from ..commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand
 
         if not isinstance(branch_id, str) or not branch_id.strip():
@@ -3712,10 +3716,60 @@ class SLDService:
             "terminal_point_id": None,
         }
         route = {"routing_mode": "orthogonal", "ownership": "auto", "points": []}
-        for connection_id, from_node, to_node, first_endpoint, second_endpoint in (
-            (from_connection_id, source_node_id, node_id, source_endpoint, branch_from_endpoint),
-            (to_connection_id, node_id, target_node_id, branch_to_endpoint, target_endpoint),
+        branch_from_reference = {
+            "kind": "core_terminal",
+            "node_id": node_id,
+            "equipment_id": branch_id,
+            "semantic_role": "FROM",
+        }
+        branch_to_reference = {
+            "kind": "core_terminal",
+            "node_id": node_id,
+            "equipment_id": branch_id,
+            "semantic_role": "TO",
+        }
+        if (source_reference is None) != (target_reference is None):
+            raise ValueError("Line/Cable external typed endpoint references must be supplied as a pair.")
+        if source_reference is not None and (
+            isinstance(source_revision, bool)
+            or not isinstance(source_revision, int)
+            or source_revision < 0
         ):
+            raise ValueError("Typed Line/Cable bindings require a non-negative Core topology generation.")
+
+        lead_contracts = (
+            (
+                from_connection_id, source_node_id, node_id, dict(source_endpoint), branch_from_endpoint,
+                source_reference, branch_from_reference, "FROM",
+            ),
+            (
+                to_connection_id, node_id, target_node_id, branch_to_endpoint, dict(target_endpoint),
+                branch_to_reference, target_reference, "TO",
+            ),
+        )
+        for connection_id, from_node, to_node, first_endpoint, second_endpoint, first_reference, second_reference, role in lead_contracts:
+            typed_first = None if first_reference is None else dict(first_reference)
+            typed_second = None if second_reference is None else dict(second_reference)
+            is_bound = typed_first is not None and typed_second is not None
+            lead_intent = {
+                "kind": kind,
+                "state": "bound" if is_bound else "incomplete",
+                "provenance": {
+                    "source": "application_core_transaction",
+                    "command_id": None if command_id is None else str(command_id),
+                    "connection_id": branch_id,
+                    "lead_role": role,
+                    "reason": None if is_bound else "external_bus_terminal_point_identity_unavailable",
+                },
+                "validation": {"status": "passed" if is_bound else "pending"},
+            }
+            lead_binding = None if not is_bound else {
+                "record_type": kind,
+                "connection_id": branch_id,
+                "source_revision": source_revision,
+                "source_endpoint": typed_first,
+                "target_endpoint": typed_second,
+            }
             result = self.execute(
                 AddSLDConnectionCommand(
                     connection_id=connection_id,
@@ -3723,6 +3777,10 @@ class SLDService:
                     target_node_id=to_node,
                     source_endpoint=dict(first_endpoint),
                     target_endpoint=dict(second_endpoint),
+                    source_reference=typed_first,
+                    target_reference=typed_second,
+                    intent=lead_intent,
+                    core_binding=lead_binding,
                     route=route,
                     connection_kind=kind.upper(),
                     core_connection_id=branch_id,
