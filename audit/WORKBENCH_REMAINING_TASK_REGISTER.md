@@ -3838,3 +3838,9 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Source-review add/remove, selection deletion, route edits, series insertion, reconciliation rollback, snapshots and undo/redo for preservation of typed connection state and sole route ownership.
 - [ ] Authorized runtime verification of connection create/reconnect/delete, undo/redo, project save/reopen, and Core topology consistency.
 - Status: source correction complete; acceptance pending.
+
+
+A3.8.7 refinement — preserve legacy endpoint evidence with explicit intent
+- Found a serialization loss edge case: SLDConnection.to_v5_dict() preserved legacy source/target endpoint payloads only when intent was absent. A connection with an existing incomplete/ready/invalid intent and still-populated legacy endpoint fields omitted those fields from v5 output.
+- Updated v5 serialization to merge any still-present legacy source/target endpoint payloads into intent provenance without replacing existing provenance values or changing intent state/validation. Typed endpoint references remain the canonical endpoint contract; legacy evidence remains non-authoritative and cannot promote Core topology.
+- No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
