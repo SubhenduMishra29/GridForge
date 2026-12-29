@@ -3031,3 +3031,14 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Other service snapshot/branch replacement paths, controller/canvas consumers and project migration remain open.
 - No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
 - Disposition: inspected deletion/removal rollback paths corrected at source level; broader service audit remains open.
+
+
+### GF-MASTER-0203 — Central typed SLD service snapshots (2026-12-29)
+
+- Added shared SLDService node/connection snapshot helpers carrying all typed v5 contract fields alongside legacy DTO state.
+- Applied typed snapshots to reconciliation, insertion, Core element deletion, orphaned-wire rebind, branch replacement original snapshot and direct connection removal.
+- Added typed restoration/identity coverage to Core deletion, wire reconciliation and orphaned-wire rebind rollback; group transform guards now include typed node state and layer identity.
+- Final source fetch-back blob: 75db8113a537db2ecd834e33bc39151ea37a9931.
+- Further route/branch/multi-object semantic guards and controller/canvas consumers remain open.
+- No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+- Disposition: selected rollback paths corrected; full service audit remains open.
