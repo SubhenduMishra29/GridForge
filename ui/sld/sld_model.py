@@ -309,19 +309,31 @@ class SLDNode:
         missing = sorted(required - set(data))
         if missing:
             raise ValueError("Missing canonical SLD node fields: " + ", ".join(missing))
+        equipment_id = (
+            None
+            if data.get("equipment_id") is None
+            else str(data["equipment_id"])
+        )
+        core_binding = data.get("core_binding")
+        if core_binding is None and equipment_id is not None:
+            # Historical schema-4 nodes had only the logical equipment ID.
+            # Preserve that fact explicitly as unqualified; never mint or infer
+            # an incarnation UUID while restoring a document.
+            core_binding = SLDCoreEquipmentBinding(
+                equipment_id=equipment_id,
+                incarnation_id=None,
+                binding_revision=None,
+                qualification="legacy_unqualified",
+            )
         return cls(
             node_id=str(data["node_id"]),
-            equipment_id=(
-                None
-                if data.get("equipment_id") is None
-                else str(data["equipment_id"])
-            ),
+            equipment_id=equipment_id,
             x=data.get("x", 0.0),
             y=data.get("y", 0.0),
             presentation=data.get("presentation"),
             properties=dict(data.get("properties", {})),
             layer_id=data["layer_id"],
-            core_binding=data.get("core_binding"),
+            core_binding=core_binding,
         )
 
 
