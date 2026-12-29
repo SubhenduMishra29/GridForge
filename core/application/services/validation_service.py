@@ -15,6 +15,7 @@ from core.network import Network
 from core.application.sld_presentation_types import (
     SLDCoreConnectionBinding,
     SLDCoreEquipmentBinding,
+    SLDConnectionIntent,
     SLDEndpointReference,
 )
 
@@ -357,13 +358,19 @@ class ValidationService:
             if not isinstance(connection_id, str) or not connection_id.strip():
                 connection_id = f"<index:{index}>"
                 issue("SLD_V5_CONNECTION_ID_INVALID", "SLD v5 connection has no valid connection_id.", connection_id, "SLD_CONNECTION")
-            intent = connection.get("intent")
-            if not isinstance(intent, Mapping):
-                issue("SLD_V5_CONNECTION_INTENT_MISSING", f"SLD v5 connection {connection_id!r} has no typed intent.", connection_id, "SLD_CONNECTION")
+            raw_intent = connection.get("intent")
+            try:
+                intent = raw_intent if isinstance(raw_intent, SLDConnectionIntent) else SLDConnectionIntent.from_dict(raw_intent)
+            except (TypeError, ValueError) as exc:
+                issue("SLD_V5_CONNECTION_INTENT_INVALID", f"SLD v5 connection {connection_id!r} has an invalid typed intent: {exc}", connection_id, "SLD_CONNECTION")
                 continue
-            state = intent.get("state")
+            state = intent.state
             source = validate_endpoint(connection.get("source_reference"), connection_id, "source")
             target = validate_endpoint(connection.get("target_reference"), connection_id, "target")
+            if source is not None and source.node_id != connection.get("source_node_id"):
+                issue("SLD_V5_SOURCE_NODE_MISMATCH", f"SLD v5 connection {connection_id!r} source reference does not match source_node_id.", connection_id, "SLD_CONNECTION")
+            if target is not None and target.node_id != connection.get("target_node_id"):
+                issue("SLD_V5_TARGET_NODE_MISMATCH", f"SLD v5 connection {connection_id!r} target reference does not match target_node_id.", connection_id, "SLD_CONNECTION")
             raw_binding = connection.get("core_binding")
             if state == "bound":
                 if source is None or target is None or raw_binding is None:
