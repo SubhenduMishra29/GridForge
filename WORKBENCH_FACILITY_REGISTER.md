@@ -685,3 +685,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Qualified bindings validate canonical UUID and non-negative generation; legacy bindings carry null evidence and cannot authorize Core reconciliation.
 - SLDService allocates document-scoped monotonic binding generations for new Core-backed projections and checks exact equipment ID + incarnation on update. Same-incarnation updates retain the existing binding generation.
 - Older typed binding payloads are treated as legacy-unqualified. Delete fencing and active schema-v5 persistence wiring remain open. Source-only fetchback; engineering acceptance pending.
+
+
+## 2026-12-29 — PR integration base reconciliation
+
+- Root open-PR inventory: PR #2022 is the sole open PR in SubhenduMishra29/GridForge. The Madhuri and Panda contributor repositories have no open PRs. Keep #2022 Draft and preserve its working branch; do not merge it into main as part of this integration pass.
+- Integrated main's five-commit base delta into `balance/engineering-workbench-continuation-2026-12-25` using merge commit `1baf24c67e53043d8aa3928ef9149e502db2903e`. The merge has branch head `ecfb02d1fd2f5962c715fc8a3b30142df8febd4e` as first parent and main `6330c1bdd9372c98da2ffa7d25b50fa8ac430527` as second parent. The reconciled branch tree was retained after source comparison: plugin host identity, worker deadline validation and DWG host composition were byte-identical; Drawing Manager and DWG README branch versions contain later scope-error handling and schema-4 viewport/extents contracts.
+- Current compare: branch is ahead of main by 1277 commits and behind by 0. This is base-history reconciliation only; it does not establish PR #2022 completion or runtime/GUI acceptance.
+- Closed, unmerged contribution branches were retained where their work was already selectively integrated through newer merged PRs or superseded by a later tranche. No bulk merge or force-push was performed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/security/numerical checks were run.
