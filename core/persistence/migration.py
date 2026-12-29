@@ -898,13 +898,23 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
             raise SLDMigrationError(f"{context} Core binding requires a bound intent.")
         try:
             SLDConnectionIntent.from_dict(intent)
+            parsed_references = {}
             for reference_field in ("source_reference", "target_reference"):
                 if connection[reference_field] is not None:
-                    SLDEndpointReference.from_dict(connection[reference_field])
-            if connection["core_binding"] is not None:
-                SLDCoreConnectionBinding.from_dict(connection["core_binding"])
+                    parsed_references[reference_field] = SLDEndpointReference.from_dict(connection[reference_field])
+            parsed_binding = (
+                None if connection["core_binding"] is None
+                else SLDCoreConnectionBinding.from_dict(connection["core_binding"])
+            )
         except (TypeError, ValueError, KeyError) as exc:
             raise SLDMigrationError(f"{context} typed connection contract is invalid: {exc}") from exc
+        if parsed_binding is not None:
+            if set(parsed_references) != {"source_reference", "target_reference"}:
+                raise SLDMigrationError(f"{context} Core-bound connection requires both typed endpoint references.")
+            if parsed_references["source_reference"] != parsed_binding.source_endpoint:
+                raise SLDMigrationError(f"{context} source reference conflicts with its Core binding.")
+            if parsed_references["target_reference"] != parsed_binding.target_endpoint:
+                raise SLDMigrationError(f"{context} target reference conflicts with its Core binding.")
         for reference_field, node_field in (("source_reference", "source_node_id"), ("target_reference", "target_node_id")):
             reference = connection[reference_field]
             if reference is not None:
