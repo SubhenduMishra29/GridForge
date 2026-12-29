@@ -392,6 +392,81 @@ class InstrumentationEquipmentReadModel:
 
 
 @dataclass(frozen=True, slots=True)
+class InstrumentationAcquisitionStatusItemReadModel:
+    """Joined, detached status for one Core RTD/Thermocouple and its logical acquisition path."""
+
+    equipment_id: str
+    equipment_type: str
+    channel_id: str | None
+    profile_id: str | None
+    profile_kind: str | None
+    adapter_id: str | None
+    adapter_registered: bool
+    channel_available: bool
+    channel_quality: str | None
+    channel_validity: str | None
+    channel_unit: str | None
+    timestamp: float | None
+    timestamp_domain: str | None
+    sample_sequence: int | None
+    stale_after: float | None
+    commissioning_status: str | None
+    status: str
+
+    def __post_init__(self) -> None:
+        for name in ("equipment_id", "equipment_type", "status"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+            object.__setattr__(self, name, value.strip())
+        for name in ("channel_id", "profile_id", "profile_kind", "adapter_id",
+                     "channel_quality", "channel_validity", "channel_unit",
+                     "timestamp_domain", "commissioning_status"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{name} must be a non-empty string or None.")
+        if not isinstance(self.adapter_registered, bool) or not isinstance(self.channel_available, bool):
+            raise TypeError("adapter_registered and channel_available must be boolean.")
+        if self.timestamp is not None and (
+            isinstance(self.timestamp, bool) or not isinstance(self.timestamp, (int, float))
+            or not math.isfinite(self.timestamp)
+        ):
+            raise ValueError("timestamp must be finite or None.")
+        if self.sample_sequence is not None and (
+            isinstance(self.sample_sequence, bool) or not isinstance(self.sample_sequence, int)
+            or self.sample_sequence < 0
+        ):
+            raise ValueError("sample_sequence must be a non-negative integer or None.")
+        if self.stale_after is not None and (
+            isinstance(self.stale_after, bool) or not isinstance(self.stale_after, (int, float))
+            or not math.isfinite(self.stale_after) or self.stale_after <= 0
+        ):
+            raise ValueError("stale_after must be finite and positive or None.")
+
+
+@dataclass(frozen=True, slots=True)
+class InstrumentationAcquisitionStatusReadModel:
+    """Project- and activation-fenced RTD/Thermocouple acquisition join."""
+
+    project_id: str
+    activation_generation: int
+    items: tuple[InstrumentationAcquisitionStatusItemReadModel, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.project_id, str) or not self.project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if not isinstance(self.items, tuple) or any(
+            not isinstance(item, InstrumentationAcquisitionStatusItemReadModel) for item in self.items
+        ):
+            raise TypeError("items must be a tuple of InstrumentationAcquisitionStatusItemReadModel values.")
+        identities = tuple(item.equipment_id for item in self.items)
+        if len(identities) != len(set(identities)):
+            raise ValueError("Instrumentation acquisition status contains duplicate equipment identities.")
+
+
+@dataclass(frozen=True, slots=True)
 class InstrumentationWiringReadModel:
     """Detached, immutable Application projection of project wiring identity.
 
