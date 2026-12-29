@@ -7185,6 +7185,8 @@ class Application:
 
         if command_type == "model.reconnect_terminal":
             metadata = result.metadata
+            if metadata.get("connection_changed") is not True:
+                return
             terminal_ref = command.payload["terminal"]
             target_ref = command.payload["target"]
             branch_id = str(metadata.get("equipment_id") or "")
@@ -7234,6 +7236,8 @@ class Application:
 
         if command_type == "model.replace_branch_endpoints":
             metadata = result.metadata
+            if metadata.get("changed") is not True:
+                return
             from_ref = command.payload["from_terminal"]
             to_ref = command.payload["to_terminal"]
             branch_id = str(from_ref.object_id)
@@ -7246,6 +7250,8 @@ class Application:
                 or to_ref.terminal_role != "TO"
                 or branch.from_terminal.owner is not branch
                 or branch.to_terminal.owner is not branch
+                or branch.from_terminal.role != "FROM"
+                or branch.to_terminal.role != "TO"
                 or branch.from_terminal.endpoint is not EndpointResolver.resolve(context, command.payload["target_from"])
                 or branch.to_terminal.endpoint is not EndpointResolver.resolve(context, command.payload["target_to"])
             ):
