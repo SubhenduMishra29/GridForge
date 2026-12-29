@@ -168,6 +168,46 @@ class CreationContractRegistry:
                 raise ValueError(f"{equipment_type}: canonical parameter IDs are blank or duplicated.")
             if set(parameter_mapping) != set(parameter_ids):
                 raise ValueError(f"{equipment_type}: canonical parameter mapping must cover exactly the declared parameter IDs.")
+            raw_terminal_variants = raw_contract.get("terminal_variants", ())
+            terminal_variants = tuple(_freeze_contract_value(item) for item in raw_terminal_variants)
+            variant_selectors = []
+            for variant in terminal_variants:
+                if not isinstance(variant, Mapping):
+                    raise TypeError(f"{equipment_type}: terminal variants must be mappings.")
+                selector_id = str(variant.get("selector_parameter_id", "")).strip()
+                if not selector_id or selector_id not in parameter_ids:
+                    raise ValueError(f"{equipment_type}: terminal variant selector is not a declared parameter.")
+                selector_definition = next(item for item in parameter_contract if item.get("parameter_id") == selector_id)
+                if selector_definition.get("datatype") != "enum":
+                    raise ValueError(f"{equipment_type}: terminal variant selector must be an enum.")
+                variants = variant.get("variants")
+                if not isinstance(variants, Mapping) or set(variants) != {str(value) for value in selector_definition.get("choices", ())}:
+                    raise ValueError(f"{equipment_type}: terminal variants must cover selector choices exactly.")
+                variant_selectors.append(selector_id)
+                for selector_value, requirements in variants.items():
+                    names = []
+                    if not isinstance(requirements, (tuple, list)) or not requirements:
+                        raise ValueError(f"{equipment_type}: each terminal variant requires terminal records.")
+                    for requirement in requirements:
+                        if not isinstance(requirement, Mapping):
+                            raise TypeError(f"{equipment_type}: terminal variant records must be mappings.")
+                        name = str(requirement.get("terminal_name", "")).strip()
+                        if not name or name in names:
+                            raise ValueError(f"{equipment_type}: terminal variant has blank or duplicate roles.")
+                        names.append(name)
+                        if requirement.get("cardinality") not in {"single", "pair", "multiple"}:
+                            raise ValueError(f"{equipment_type}: terminal variant cardinality is invalid.")
+                        if requirement.get("acquisition_state") not in {"required", "optional", "acquired", "pending"}:
+                            raise ValueError(f"{equipment_type}: terminal variant acquisition state is invalid.")
+                        if not isinstance(requirement.get("required"), bool) or not isinstance(requirement.get("initial_endpoint_required"), bool):
+                            raise TypeError(f"{equipment_type}: terminal variant flags must be boolean.")
+                        connection_types = requirement.get("allowed_connection_types")
+                        if not isinstance(connection_types, (tuple, list)) or any(not isinstance(value, str) or not value.strip() for value in connection_types):
+                            raise ValueError(f"{equipment_type}: terminal variant connection types are invalid.")
+                    if set(names) & set(terminal_contract):
+                        raise ValueError(f"{equipment_type}: static and conditional terminal roles overlap.")
+            if len(variant_selectors) != len(set(variant_selectors)):
+                raise ValueError(f"{equipment_type}: duplicate terminal variant selectors.")
             raw_field_dispositions = raw_contract.get("command_field_dispositions")
             if not isinstance(raw_field_dispositions, Mapping):
                 raise ValueError(
@@ -307,6 +347,7 @@ class CreationContractRegistry:
                 "equipment_type": equipment_type,
                 "terminal_contract": terminal_contract,
                 "terminal_requirements": terminal_requirements,
+                "terminal_variants": terminal_variants,
                 "command_type": command_type,
                 "id_field": id_field,
                 "parameter_mapping": _freeze_contract_value(parameter_mapping),
@@ -329,6 +370,24 @@ class CreationContractRegistry:
             return self._contracts[key]
         except KeyError as exc:
             raise ValueError(f"No canonical creation contract is registered for equipment type {key!r}.") from exc
+
+    def resolve_terminal_requirements(self, equipment_type: str, values: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
+        """Resolve static plus parameter-selected terminal records from the trusted snapshot."""
+        contract = self.resolve(equipment_type)
+        resolved = list(contract["terminal_requirements"])
+        for variant in contract.get("terminal_variants", ()):
+            selector_id = variant["selector_parameter_id"]
+            if selector_id not in values or values[selector_id] is None:
+                raise ValueError(f"{selector_id}: terminal variant selector is required.")
+            selector_value = str(values[selector_id]).strip()
+            try:
+                resolved.extend(variant["variants"][selector_value])
+            except KeyError as exc:
+                raise ValueError(f"Unsupported terminal variant {selector_value!r} for {selector_id!r}.") from exc
+        names = [item["terminal_name"] for item in resolved]
+        if len(names) != len(set(names)):
+            raise ValueError(f"{equipment_type}: resolved terminal inventory contains duplicate roles.")
+        return tuple(resolved)
 
     def snapshot(self) -> Mapping[str, Mapping[str, Any]]:
         return self._contracts
