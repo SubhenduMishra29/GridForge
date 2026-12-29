@@ -3127,7 +3127,7 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 ### GF-MASTER-0213 — Instrumentation equipment read projection and workspace (2026-12-29)
 
 - Added immutable Application DTOs and an active-project/activation-generation-fenced read method for Core RTD and Thermocouple equipment.
-- Projected existing Core terminals by canonical role and endpoint attachment. The terminal key is equipment incarnation (or legacy equipment ID) plus role; it is a presentation key, not an independent persisted Core terminal ID.
+- Projected existing Core terminals by canonical role and endpoint attachment. The terminal key follows the established equipment ID plus canonical role convention; equipment incarnation is carried separately as provenance. It is a presentation key, not an independent persisted Core terminal ID. `TerminalPoint.terminal_number` remains scoped to physical terminal-block points and is not a sensor Core terminal number.
 - Added the read-only Instrumentation workspace/editor to the canonical Area → Editor → Region host and registered its project/network event refresh and retryable subscription disposal.
 - Physical wiring remains owned by InstrumentationWiringService. No MeasurementChannel, SLD power node, duplicate terminal or UI wiring authority is created.
 - No sequential numbering policy was inferred because Core exposes no persisted terminal number. A project-wide numbering contract remains open.
