@@ -124,7 +124,10 @@ class AcquisitionProfileRegistry:
             candidate = [deepcopy(item) for item in self._definitions if item["profile_id"] != key]
             if len(candidate) == len(self._definitions):
                 raise KeyError(f"ACQUISITION_PROFILE_NOT_FOUND: {key}")
-            self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
+            self.activate(
+                project_id=project_id, profiles=candidate, network=network, channels=channels,
+                generation=self._activation_generation,
+            )
 
     def deactivate(self) -> None:
         with self._lock:
