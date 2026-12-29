@@ -793,3 +793,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ## 2026-12-29 — SH-11 VIS-DRAW-06 palette stroke-weight parity
 - Equipment palette rendering now respects explicit canonical line `stroke_width` metadata, including the heavier Busbar primitive; the painter override is scoped and restored.
 - Source-only integration from PR #2100. Visual reference and GUI acceptance remain pending.
+
+
+## 2026-12-29 — SH-11 SLD-08 reconnect preview direction
+- Empty-route direct-wire reconnect previews now use endpoint-specific orientation and correct elbow construction for source versus target replacement.
+- Existing authored route bends and Core/Application topology ownership remain unchanged. Source-only integration; GUI acceptance pending.
