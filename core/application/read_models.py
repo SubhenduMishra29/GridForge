@@ -317,6 +317,7 @@ class InstrumentationTerminalReadModel:
     equipment_id: str
     equipment_incarnation_id: str | None
     terminal_role: str
+    display_index: int
     endpoint_id: str | None
     connected: bool
 
@@ -327,6 +328,8 @@ class InstrumentationTerminalReadModel:
                 raise ValueError(f"{name} must be a non-empty string.")
         if self.equipment_incarnation_id is not None and not isinstance(self.equipment_incarnation_id, str):
             raise TypeError("equipment_incarnation_id must be a string or None.")
+        if isinstance(self.display_index, bool) or not isinstance(self.display_index, int) or self.display_index < 1:
+            raise ValueError("display_index must be a positive equipment-local integer.")
         if self.endpoint_id is not None and not isinstance(self.endpoint_id, str):
             raise TypeError("endpoint_id must be a string or None.")
         if not isinstance(self.connected, bool):
