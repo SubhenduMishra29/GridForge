@@ -766,6 +766,33 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
         SLDEquipmentAuthoring,
     )
 
+    layers = data["layers"]
+    if not isinstance(layers, list) or not layers:
+        raise SLDMigrationError("SLD v5 layers must be a non-empty array.")
+    layer_ids: set[str] = set()
+    layer_orders: set[int] = set()
+    for index, layer in enumerate(layers):
+        context = f"v5 layer[{index}]"
+        expected = {"layer_id", "name", "visible", "locked", "opacity", "order"}
+        if not isinstance(layer, Mapping) or set(layer) != expected:
+            raise SLDMigrationError(f"{context} has invalid fields.")
+        _sld_string(layer["layer_id"], "layer_id", context)
+        _sld_string(layer["name"], "name", context)
+        if layer["layer_id"] in layer_ids:
+            raise SLDMigrationError(f"Duplicate SLD layer_id {layer['layer_id']!r}.")
+        layer_ids.add(layer["layer_id"])
+        if not isinstance(layer["visible"], bool) or not isinstance(layer["locked"], bool):
+            raise SLDMigrationError(f"{context} visibility and lock flags must be boolean.")
+        _sld_number(layer["opacity"], "opacity", context)
+        if not 0.0 <= float(layer["opacity"]) <= 1.0:
+            raise SLDMigrationError(f"{context} opacity must be between 0 and 1.")
+        order = layer["order"]
+        if isinstance(order, bool) or not isinstance(order, int) or order < 0 or order in layer_orders:
+            raise SLDMigrationError(f"{context} order must be a unique non-negative integer.")
+        layer_orders.add(order)
+    if "default" not in layer_ids or layer_orders != set(range(len(layers))):
+        raise SLDMigrationError("SLD v5 layers must include default and contiguous unique order values.")
+
     node_ids: set[str] = set()
     for index, node in enumerate(model["nodes"]):
         context = f"v5 node[{index}]"
@@ -778,6 +805,10 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
         node_ids.add(node["node_id"])
         _sld_number(node["x"], "x", context); _sld_number(node["y"], "y", context)
         _sld_string(node["layer_id"], "layer_id", context)
+        if node["layer_id"] not in layer_ids:
+            raise SLDMigrationError(f"{context} references an unknown presentation layer.")
+        if node["presentation"] is not None and not isinstance(node["presentation"], Mapping):
+            raise SLDMigrationError(f"{context} presentation must be an object or null.")
         if not isinstance(node["properties"], Mapping):
             raise SLDMigrationError(f"{context} properties must be an object.")
         binding = node["core_binding"]
@@ -820,6 +851,11 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
             raise SLDMigrationError(f"{context} has invalid fields.")
         for field in ("connection_id", "source_node_id", "target_node_id", "layer_id"):
             _sld_string(connection[field], field, context)
+        if connection["layer_id"] not in layer_ids:
+            raise SLDMigrationError(f"{context} references an unknown presentation layer.")
+        if connection["source_node_id"] not in node_ids or connection["target_node_id"] not in node_ids:
+            if str(connection["properties"].get("lifecycle_state", "BOUND")).upper() != "ORPHANED":
+                raise SLDMigrationError(f"{context} references a missing node without an explicit ORPHANED lifecycle.")
         if connection["connection_id"] in connection_ids:
             raise SLDMigrationError(f"Duplicate SLD connection_id {connection['connection_id']!r}.")
         connection_ids.add(connection["connection_id"])
@@ -862,8 +898,31 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
             _sld_number(point[1], "route y", context)
         if not isinstance(connection["properties"], Mapping):
             raise SLDMigrationError(f"{context} properties must be an object.")
-    if not isinstance(data["annotation_blocks"], list) or not isinstance(data["layers"], list):
-        raise SLDMigrationError("SLD v5 annotation_blocks and layers must be arrays.")
+    annotations = data["annotation_blocks"]
+    if not isinstance(annotations, list):
+        raise SLDMigrationError("SLD v5 annotation_blocks must be an array.")
+    annotation_ids: set[str] = set()
+    for index, block in enumerate(annotations):
+        context = f"v5 annotation_block[{index}]"
+        if not isinstance(block, Mapping) or set(block) != SLD_ANNOTATION_BLOCK_FIELDS:
+            raise SLDMigrationError(f"{context} has invalid fields.")
+        for field in ("block_id", "node_id", "layer_id"):
+            _sld_string(block[field], field, context)
+        if block["block_id"] in annotation_ids:
+            raise SLDMigrationError(f"Duplicate SLD annotation block id {block['block_id']!r}.")
+        annotation_ids.add(block["block_id"])
+        if block["node_id"] not in node_ids or block["layer_id"] not in layer_ids:
+            raise SLDMigrationError(f"{context} references an unknown node or layer.")
+        if not isinstance(block["visible"], bool):
+            raise SLDMigrationError(f"{context} visible must be boolean.")
+        if not isinstance(block["fields"], list) or not block["fields"] or any(not isinstance(value, str) or not value.strip() for value in block["fields"]):
+            raise SLDMigrationError(f"{context} fields must be a non-empty string array.")
+        if len(set(block["fields"])) != len(block["fields"]):
+            raise SLDMigrationError(f"{context} fields must be unique.")
+        _sld_number(block["offset_x"], "offset_x", context)
+        _sld_number(block["offset_y"], "offset_y", context)
+        if block["quadrant"] not in {"top_right", "top_left", "bottom_right", "bottom_left", "custom"}:
+            raise SLDMigrationError(f"{context} quadrant is invalid.")
 
 
 SLD_DOCUMENT_FIELDS = frozenset({"schema", "document_id", "project_id", "document_type", "name", "metadata", "model", "annotation_blocks", "layers"})
