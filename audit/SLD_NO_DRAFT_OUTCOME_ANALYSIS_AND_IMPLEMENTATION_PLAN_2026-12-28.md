@@ -2243,3 +2243,17 @@ B3 branch replacement is implemented; legacy import qualification remains couple
 - Corrected SLDController.add_connection to forward the SLDConnection's typed source_reference, target_reference, intent and core_binding into AddSLDConnectionCommand. Also forwards connection_kind, core_connection_id, presentation_owner and projection_source; legacy endpoint payload, route and layer remain forwarded.
 - This prevents typed connection contracts already present on the SLDConnection from being silently dropped at the UI→Application boundary. It does not invent missing typed intent or endpoint references. Branch-lead projection, Simple Wire projection/reconciliation, reconnection/undo and v4 migration remain open B6 dependencies.
 - Exact source fetch-back confirmed. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+### A3.27 — B6.2 Core terminal identity contract conflict (2026-12-29)
+
+A cross-layer identity conflict was found before v5 activation:
+- The frozen SLD v5 endpoint union defines core_terminal as document node ID + equipment ID + Core terminal ID + semantic role.
+- Core Terminal currently has no independent persisted ID. The canonical Core EndpointReference identifies a terminal by equipment type + equipment ID + terminal_role; TopologyEndpointReference wraps that same identity. The Terminal class itself owns only owner, role and endpoint.
+- Therefore, mapping the existing terminal_role into the v5 terminal_id field would fabricate a second identity, and generating a display/numbering string as terminal_id would violate the no-inferred-identity rule.
+
+**Decision required before B6 connection binding implementation:**
+- Recommended alignment: define v5 core_terminal reference as node_id + equipment_id + semantic_role (plus optional phase/conductor/terminal_block where the authoring contract requires it), and validate it against the owning Core Terminal's equipment+role identity. Keep terminal designation/numbering as a separate display/engineering label, not identity.
+- Alternative is a deliberate Core identity expansion: add durable terminal_id to Terminal, EndpointReference and TopologyEndpointReference, then migrate all Core endpoint/connectivity/persistence APIs. This is a wider Core schema migration.
+
+No terminal IDs were fabricated and no source change was made for this conflict. Await explicit user approval. B6 remains blocked at the endpoint identity contract; project-package and SLD schema versions remain unchanged.
