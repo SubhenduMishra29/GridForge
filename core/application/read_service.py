@@ -3514,6 +3514,12 @@ class MeasurementChannelReadService:
             if reference is not None and callable(getattr(reference, "to_mapping", None))
             else None
         )
+        physical_reference = getattr(channel, "source_reference", None)
+        physical_reference_mapping = (
+            physical_reference.to_mapping()
+            if physical_reference is not None and callable(getattr(physical_reference, "to_mapping", None))
+            else None
+        )
         return MeasurementChannelConfigurationReadModel(
             channel_id=str(channel.id),
             name=str(channel.name),
@@ -3531,6 +3537,8 @@ class MeasurementChannelReadService:
             timestamp_domain=channel.timestamp_domain,
             stale_after=channel.stale_after,
             producer_id=getattr(channel, "producer_id", None),
+            source_reference=physical_reference_mapping,
+            source_installation_id=getattr(channel, "source_installation_id", None),
         )
 
     def configurations(self) -> tuple[MeasurementChannelConfigurationReadModel, ...]:
