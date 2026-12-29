@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from ui.core.qt import QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
+from ui.core.qt import QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     NetworkCommitted, ProjectClosed, ProjectLoaded, ProjectTransitionFailed,
@@ -39,6 +39,8 @@ class InstrumentationWorkspace(QWidget):
         self._subscriptions: list[tuple[type, object]] = []
         self._scope_label = QLabel("Instrumentation inventory", self)
         self._scope_label.setObjectName("InstrumentationProjectScope")
+        self._refresh_button = QPushButton("Refresh inventory and acquisition status", self)
+        self._refresh_button.clicked.connect(self.refresh)
         self._table = QTableWidget(0, 17, self)
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
@@ -54,6 +56,7 @@ class InstrumentationWorkspace(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._scope_label)
+        layout.addWidget(self._refresh_button)
         layout.addWidget(self._table)
         self.refresh_requested.connect(self.refresh)
         event_bus = getattr(application, "event_bus", None)
