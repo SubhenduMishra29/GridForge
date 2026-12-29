@@ -25381,3 +25381,11 @@ BranchModelService Line↔Cable replacement now forwards the exact old.equipment
 - Undo/rollback snapshot restoration uses the saved typed binding directly through the SLD model restoration path, preserving the exact historical incarnation and generation. The SLDService allocator is not decremented/reused by compensation.
 - Static source audit found the two SLDService-issued binding creation paths and confirmed both allocate through `_next_binding_generation()`; direct model construction remains a persistence/restoration mechanism, not an authoring command authority.
 - Verification: GitHub fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Acceptance pending.
+
+## 2026-12-29 — SH-11 Phase 1F: Control and Protection live zoom feedback
+
+- Exposed the existing `NavigationController` through a read-only `EngineeringCanvasView.navigation_controller` property for workspace presentation subscribers.
+- Added a zoom percentage to `ControlStatusBar`; ControlWorkspace initializes and updates it from the Ladder view's canonical controller.
+- Added a zoom percentage to `ProtectionStatusPanel`; ProtectionWorkspace initializes and updates it from the Protection canvas's canonical controller.
+- Both workspaces unregister their zoom listeners as explicit disposal steps before disposing the corresponding canvas. No duplicate navigation state or engineering mutation path was added.
+- FBD and Study result visualizations were intentionally excluded from this spatial-canvas tranche; SLD's separate #2109 implementation remains unchanged. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
