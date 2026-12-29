@@ -4327,3 +4327,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 ### SH-11 VIS-DRAW-06 — palette/canvas Busbar stroke-weight parity (2026-12-29)
 - Preserved the canonical `SymbolDefinition.stroke_width` for explicitly weighted line primitives in the equipment palette; the override is scoped with painter save/restore. Generic line widths and non-line primitives retain their existing rendering.
 - Source integration only; visual parity and GUI acceptance remain pending.
+
+
+### SH-11 SLD-08 — direct-wire reconnect preview orientation (2026-12-29)
+- Corrected the empty-route reconnect preview so source-end replacement preserves source-to-target point ordering and derives its elbow from the new source; target-end replacement retains the corresponding target-oriented elbow. Existing authored bends remain unchanged.
+- Transient preview only; Core topology and persistent route ownership are unchanged. GUI acceptance remains pending.
