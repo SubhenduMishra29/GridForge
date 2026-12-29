@@ -527,3 +527,9 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Explicit legacy-unqualified bindings are not promoted by matching logical IDs or incidental Core evidence.
 - Both Line/Cable creation and committed Simple Wire replacement pass transaction-visible Core objects to SLDService. Undo/rollback restores exact captured historical binding identity and does not rewind the allocator.
 - Static source fetch-back only. Import/activation/persistence boundary audit and final lifecycle acceptance remain open. No tests or runtime checks.
+
+
+### 2026-12-29 — A3.8.3 persistence/activation audit — BLOCKING DEFECT
+- Active SLD schema remains v4; `SLDDocument.to_dict()` uses the v4 model serializer, and `SLDNode.to_dict()` omits typed `authoring`/`core_binding`. Equipment incarnation and binding generation are consequently not retained by the active save serializer.
+- v5 serializers/deserializers are present but dormant; migration registry lacks 4-to-5 SLD migration. v5 connection records require explicit intent and typed endpoint references, so legacy connections must not be silently promoted to Core-bound topology.
+- **Required correction:** implement the explicit v4-to-v5 migration and wire v5 validation/save/load atomically before claiming persistence integrity. Acceptance remains open. Static source inspection only; no tests or runtime checks.
