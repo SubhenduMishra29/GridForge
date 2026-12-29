@@ -28,11 +28,11 @@ class ReactorModelService(ModelServiceSupport):
     @property
     def network(self) -> Network: return self._network
 
-    def create_reactor(self, *, reactor_id: str, endpoint: Bus | Terminal | None = None, name: str = "", reactive_power_injection_mvar: float = -10.0, in_service: bool = True, transaction: Transaction) -> ApplicationResult[Reactor]:
+    def create_reactor(self, *, reactor_id: str, endpoint: Bus | Terminal | None = None, name: str = "", reactive_power_injection_mvar: float = -10.0, in_service: bool = True, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Reactor]:
         self._require_transaction(transaction); self._require_id(reactor_id, "reactor_id")
         if endpoint is not None: self._validate_endpoint(endpoint, "endpoint")
         self._ensure_not_exists("reactor", reactor_id, "Reactor")
-        reactor = Reactor(id=reactor_id, name=name, bus=endpoint, reactive_power_injection_mvar=reactive_power_injection_mvar, in_service=in_service)
+        reactor = Reactor(id=reactor_id, equipment_incarnation_id=equipment_incarnation_id, name=name, bus=endpoint, reactive_power_injection_mvar=reactive_power_injection_mvar, in_service=in_service)
         self._network.add_reactor(reactor); transaction.record_undo(lambda reactor=reactor: self._network.remove_reactor(reactor)); return self._success(reactor, "reactor", reactor_id, f"Reactor created: {reactor_id}")
 
     def update_reactor(self, *, reactor_id: str, name: str | None = None, reactive_power_injection_mvar: float | None = None, in_service: bool | None = None, transaction: Transaction) -> ApplicationResult[Reactor]:
