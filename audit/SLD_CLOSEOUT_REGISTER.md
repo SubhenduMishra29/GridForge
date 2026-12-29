@@ -499,3 +499,9 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Bound v5 association validation now resolves the live Core connectivity record by ID, checks record ID/type, rejects future source revisions and compares the ordered Core endpoint pair against typed SLD endpoint identities.
 - Core ConnectivityStore has no per-record creation revision, so exact historical record identity cannot be proven if a connection ID is reused. Current validation checks the live record and revision upper bound only; stronger provenance requires an explicit Core invariant or durable per-record revision/incarnation evidence.
 - Source fetch-back only. v5 activation and engineering acceptance remain open.
+
+### 2026-12-29 — B6.6 authoring and Bus endpoint validation — SOURCE IMPLEMENTED, DOMAIN INTEGRATION OPEN
+- Authoring terminal endpoints are validated against the SLD node's authoring terminal interface contract and are rejected once that node has a Core equipment binding.
+- Bus attachment endpoints are validated through Core EndpointCompatibility and the authoritative Network.
+- Control, measurement, instrumentation, protection and IEC 61850 endpoint types fail closed in the Core-only validator until their owning aggregate validators are connected. They are not coerced into Core terminal identity.
+- Domain validator integration, full v5 structural envelope, v4 migration and active persistence remain open. No tests/runtime checks; acceptance pending.
