@@ -236,7 +236,10 @@ def build_temperature_instrument_read_models(
         joined = (
             str(continuity_status).upper() == "HEALTHY"
             and channel_view is not None
+            and channel_view.get("channel_source_status") == "MATCHED"
+            and channel_view.get("sensor_route_status") == "HEALTHY"
             and acquisition_view is not None
+            and acquisition_view.get("status") == "ACQUISITION_READY"
             and receiver_record is not None
             and (instrument.input_mode.value == "DIRECT_SENSOR" or interface_record is not None)
         )
