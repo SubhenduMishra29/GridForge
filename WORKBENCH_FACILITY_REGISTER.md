@@ -702,3 +702,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Qualified SLD bindings must match both logical equipment ID and exact `equipment_incarnation_id`. Legacy-unqualified or missing bindings are left unresolved without SLD mutation; a qualified mismatch aborts the shared transaction. Orphaned qualified nodes clear their active binding, while undo snapshots retain the original binding.
 - Removed duplicate Line/Cable equipment reconciliation from the standalone branch-delete path; the Core connection companion and equipment node are each reconciled once.
 - Source fetch-back only. B5.2 acceptance, undo/redo regression, active SLD v5 persistence and B5.3 replacement checks remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-29 — SLD Line/Cable replacement incarnation continuity (B5.3)
+
+- Application passes result.value (the replacement Core branch) into SLD branch-model reconciliation. Core Line↔Cable replacement retains the original incarnation UUID, branch ID and endpoint object references.
+- SLDService requires the replacement object to match branch ID/type and the existing branch node's qualified Core binding. It rejects legacy/missing binding, duplicate node identity, stale kind, orphan lead links, incomplete lead pairs and unrelated direct-connection collisions.
+- Successful conversion updates the branch node's semantic element_type and the paired lead connections' connection_kind only. It preserves the existing binding generation, route geometry and endpoint identities. Undo restores exact node/lead property snapshots and checks object identity/state before restoration.
+- New branch projection paths verify the Core object's type against branch_kind and pass the authoritative Core object into AddSLDNode, producing a qualified new binding generation.
+- Source fetch-back only. B5.3 undo/redo regression and full engineer-journey acceptance remain open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks were run.
