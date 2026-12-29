@@ -3010,3 +3010,14 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - v5 document persistence is not yet wired into package save/load; command/service/consumer integration remains open.
 - No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
 - Disposition: detached v5 document boundary source added; package cutover remains blocked.
+
+
+### GF-MASTER-0201 — Typed SLD command and service propagation (2026-12-29)
+
+- AddSLDNodeCommand now carries optional typed authoring and Core equipment binding mappings.
+- AddSLDConnectionCommand now carries optional typed source/target endpoint references, intent and Core connection binding mappings.
+- SLDService validates typed Core equipment identity against transaction-visible Core/Application state and forwards typed node fields to SLDModel.
+- SLDService forwards typed connection fields and includes them in the connection creation inverse guard.
+- Final source fetch-back confirmed command blob ea045b66820c9fe8cc1df353765233fb016d96cb and service blob 762c958219b82cf2b598072dca152f1dad520a01.
+- Full service snapshot/restore, branch replacement and controller/canvas consumer migration remain open; no tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+- Disposition: typed create-command/service propagation source complete; end-to-end integration remains incomplete.
