@@ -10962,6 +10962,7 @@ class Application:
                 metadata["document_id"] = active_document_id.strip()
         if command.command_type in {
             "measurement.create_channel",
+            "measurement.create_temperature_channel",
             "measurement.update_channel",
             "measurement.delete_channel",
         }:
