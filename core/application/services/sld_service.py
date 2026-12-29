@@ -17,7 +17,16 @@ from ..errors import ExecutionError, ValidationError
 from ..results import ApplicationResult
 from ..transaction import Transaction
 from .sld_endpoint_geometry import transform_local_anchor, transform_presentation_anchor
-from ..sld_presentation_types import SLDEndpoint, SLDEndpointKind, SLDPresentationLayer
+from ..sld_presentation_types import (
+    SLDEndpoint,
+    SLDEndpointKind,
+    SLDPresentationLayer,
+    SLDEquipmentAuthoring,
+    SLDCoreEquipmentBinding,
+    SLDEndpointReference,
+    SLDConnectionIntent,
+    SLDCoreConnectionBinding,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -3511,6 +3520,22 @@ class SLDService:
                 )
                 current.properties.clear()
                 current.properties.update(dict(snapshot.get("properties", {})))
+                current.source_reference = (
+                    None if snapshot.get("source_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                )
+                current.target_reference = (
+                    None if snapshot.get("target_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                )
+                current.intent = (
+                    None if snapshot.get("intent") is None
+                    else SLDConnectionIntent.from_dict(snapshot["intent"])
+                )
+                current.core_binding = (
+                    None if snapshot.get("core_binding") is None
+                    else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                )
                 self.document.mark_modified()
 
         # The authored connection remains in the document, so undo must restore
@@ -4611,6 +4636,22 @@ class SLDService:
                     current.route = current.route.__class__.from_dict(route)
                 current.properties.clear()
                 current.properties.update(deepcopy(snapshot_properties))
+                current.source_reference = (
+                    None if snapshot.get("source_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                )
+                current.target_reference = (
+                    None if snapshot.get("target_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                )
+                current.intent = (
+                    None if snapshot.get("intent") is None
+                    else SLDConnectionIntent.from_dict(snapshot["intent"])
+                )
+                current.core_binding = (
+                    None if snapshot.get("core_binding") is None
+                    else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                )
             self.document.mark_modified()
 
         # Register the inverse before removing the connection. If the removal
