@@ -2205,3 +2205,15 @@ B3 branch replacement is implemented; legacy import qualification remains couple
 - Qualified nodes retained for engineer-owned presentation are orphaned with `core_binding=None`; the undo snapshot retains the original binding and node/connection state. Standalone Line/Cable deletion no longer invokes equipment reconciliation twice.
 
 **Remaining:** source-level undo/redo and rollback path audit; branch replacement identity continuity (B5.3); active SLD v5 persistence wiring; regression source and authorized execution; engineer-journey acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+### A3.24 — B5.3 Line/Cable branch replacement identity continuity (2026-12-29)
+
+**Source implementation:**
+- Application._reconcile_committed_command now passes the replacement Core object (result.value) to SLDService.reconcile_branch_model_replacement. The Core BranchModelService replacement constructor preserves the original equipment_incarnation_id, logical branch ID and exact FROM/TO endpoint objects.
+- SLD reconciliation verifies exact Core branch ID and replacement type. If a branch node exists, it requires a unique node and a typed qualified binding that matches the exact replacement Core incarnation; legacy/missing bindings fail closed. The current node kind and each Core-mapped lead kind must match the expected pre-conversion kind.
+- For a complete projected branch, exactly two lead connections must map to the branch and touch the branch node; zero leads is accepted for an unconnected/unprojected branch node. Partial/duplicate/foreign presentations are rejected. A missing node with residual branch connections is rejected rather than silently mutated.
+- Successful conversion updates only node element_type and lead connection_kind; binding generation, route geometry and endpoint identity remain unchanged. Undo guards exact node/lead object identities and expected semantic/binding state before restoring the previous properties.
+- reconcile_core_branch_create and committed Simple Wire replacement now also verify that the authoritative Core object's element type agrees with branch_kind. Their SLD node creation path supplies the authoritative Core object, so the node creation handler creates a qualified binding and allocates a fresh SLD binding generation.
+
+**Remaining:** verify branch conversion undo/redo and all connected/unconnected Line/Cable presentation journeys when authorized; complete active SLD v5 persistence wiring and full regression/engineer acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks. Engineering acceptance remains pending.
