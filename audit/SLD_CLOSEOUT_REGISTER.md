@@ -488,3 +488,9 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - SLD v5 `core_terminal` requires `node_id`, `equipment_id` and `semantic_role`; optional phase/conductor/terminal-block qualifiers are metadata only. `terminal_id` was removed from the strict typed reference contract and serializer.
 - SLDService Simple Wire insertion/replacement projection no longer fabricates `equipment_id:role` as a terminal ID.
 - Source fetch-back confirmed both changes. Core association validation, remaining typed intent/reference propagation, v4 migration and active v5 persistence remain open. No tests or runtime checks; engineering acceptance remains pending.
+
+### 2026-12-29 — B6.4 typed v5 Core association validation — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- ValidationService now has a schema-v5 association path while retaining the v4 path. Qualified equipment bindings are checked against exact Core equipment ID and incarnation; legacy-unqualified bindings remain unresolved.
+- `core_terminal` endpoints must match the SLD node's qualified Core binding and resolve to exactly one actual owned Core Terminal with the requested semantic role.
+- Typed connection endpoint references are checked against connection node IDs and the typed Core connection binding endpoints for bound intents. Incomplete bound connections and active bindings on unbound intents are rejected.
+- Remaining: verify the Core connectivity record and source revision, validate authoring/non-Core endpoint domains, complete v5 structural/envelope validation, v4 migration and active persistence wiring. No tests/runtime checks; engineering acceptance remains pending.
