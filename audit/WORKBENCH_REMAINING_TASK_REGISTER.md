@@ -3660,7 +3660,7 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Extend schema-4 validation for the current typed binding shape, the earlier typed legacy shape, equipment-ID consistency, canonical UUID and revision constraints.
 - [x] Preserve typed authoring and binding data through `SLDController.add_node`.
 - [x] Resolve qualified bindings against the live Core object through ApplicationContext; reject stale/missing qualified references.
-- [x] Auto-qualify new equipment-ID-only SLD additions when the live Network object is available; keep Protection-only/non-Network references legacy-unqualified.
+- [x] Restrict qualification to an explicit transaction-visible authoritative Core object from the originating creation/reconciliation path; never infer incarnation from equipment_id or Network membership. Controller/import/bootstrap ID-only references remain legacy-unqualified.
 - [ ] Implement explicit recommission/rebind workflow for legacy-unqualified equipment nodes; do not infer identity during import.
 - [ ] Add regression fixtures for schema-4 round-trip, same-ID recreation, and live Network qualification; do not execute in this no-tests tranche.
 - **Verification:** source fetch-back and static source review only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
