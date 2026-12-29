@@ -4038,7 +4038,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Confirm TemperatureInstrumentService validates sensor references by canonical Network identity and exact terminal owner/role.
 - [ ] Add missing Application create/update/delete command and transactional lifecycle dispatch for RTD/Thermocouple, using the existing Network APIs.
 - [ ] Confirm persistence/restore of sensor type, terminal configuration and equipment incarnation.
-- [ ] Map canonical sensor terminals into Instrumentation/Control canvas projections and shared terminal numbering without creating duplicate Core terminal identities.
+- [x] Map canonical sensor terminals into the Instrumentation workspace projection without creating duplicate Core terminal identities.
+- [ ] Map the same canonical sensor terminal identities into the Control canvas projection and agree the cross-workspace display convention; do not create a second terminal registry.
 - [ ] Keep TemperatureInstrument, transmitter/monitor interface and wiring inventories in their existing owning aggregates; use explicit references to Core equipment.
 - Status: ownership boundary established at Core Network; Application lifecycle and workspace projection remain open. No runtime/GUI checks.
 
@@ -4134,6 +4135,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Add a read-only Instrumentation workspace and register it through the canonical EditorHost/WorkspaceRealizer route.
 - [x] Subscribe the projection to project, network, element and topology lifecycle events; retain failed unsubscriptions for retry.
 - [x] Preserve physical wiring ownership in InstrumentationWiringService; do not create MeasurementChannels or SLD power nodes.
-- [ ] Define and approve any sequential terminal numbering policy. Current presentation key follows the established equipment ID plus canonical terminal role convention; equipment incarnation is separate provenance. Core Terminal has no independent persisted terminal ID/number field. `TerminalPoint.terminal_number` is scoped to physical terminal-block points, not sensor Core terminals.
+- [x] Add a deterministic 1-based equipment-local display index in authoritative Core terminal tuple order. It is validated as contiguous with unique roles/keys and remains presentation-only; it is not Core state, manufacturer/as-built designation, WiringTerminalReference.designation, or terminal-block TerminalPoint.terminal_number.
+- [ ] Approve the manufacturer/as-built terminal designation source and any project-wide designation/numbering scope. Core Terminal has no independent persisted terminal ID/number field; no manufacturer designation is inferred.
 - [ ] Complete project-switch/stale-event acceptance, rendered GUI comparison, selection/navigation, wiring schedule linkage and commissioning journeys.
 - **Verification:** source fetch-back only. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
