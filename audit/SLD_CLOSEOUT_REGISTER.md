@@ -465,3 +465,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - SLD requires the exact qualified node binding and expected pre-conversion semantic kind. It updates the branch node kind and paired Core-mapped lead kinds without changing binding generation, route or endpoint identity. Missing/legacy binding, duplicate nodes, orphan/partial leads and stale kind fail closed.
 - Undo restores semantic properties only after verifying exact node/lead object identities and expected current binding/state. New branch projection paths validate branch type and use authoritative Core identity for a fresh qualified binding.
 - Source fetch-back confirmed Application, SLDService and BranchModelService. Undo/redo regression, active SLD v5 persistence and complete engineering journeys remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B6 active SLD v5 persistence — AUDIT COMPLETE, IMPLEMENTATION OPEN
+- Active workspace persistence remains schema v4. Typed v5 serializers exist but are not active.
+- V5 envelope lacks frozen revision counters; live SLD connection creation/projection paths omit explicit intent and/or typed references/binding; the v4 adapter does not yet produce legacy_unqualified node bindings; canonical and association validators remain v4-specific.
+- Do not switch active persistence to v5 until all dependencies are reconciled. Preserve v4 read compatibility, legacy payload/quarantine, and project-package schema independence.
+- Next: complete v5 envelope/revisions/quarantine, typed connection intent/binding propagation, v4→v5 adapter, v5 validators, then active ProjectPersistenceService/ProjectWorkspaceAdapter wiring. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
