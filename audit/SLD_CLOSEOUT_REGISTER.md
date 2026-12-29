@@ -429,3 +429,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - BranchModelService Line↔Cable replacement now carries forward the original `equipment_incarnation_id`; canonical branch ID and endpoint object identity are retained. Undo restores the original object and redo replacement retains its incarnation.
 - Trusted direct new construction uses base default UUID generation. Command-driven creation supplies its immutable command token. Historical import/restore must explicitly remain legacy-unqualified (`None`); DTO deserialization is a separate `object.__new__` path and will be wired in B4. Application bootstrap composition inspection found no direct Core equipment constructor owner.
 - Branch replacement source fetched back and verified. B4 DTO/network restoration, B5 SLD binding, B6 active v5 adapter and B7 lifecycle/rollback remain. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+### SLD — A3.21 B4 Core equipment-incarnation persistence (2026-12-29)
+- Implemented explicit Core DTO persistence for `equipment_incarnation_id`, including canonical UUID validation and explicit null handling.
+- Historical records without the field restore as legacy-unqualified. Restoration does not mint an identity and occurs before Network registration.
+- The backing identity is excluded from generic mutable state serialization. Core serialization schema remains v1 with additive DTO compatibility.
+- B5 SLD binding/reconciliation, B6 active SLD v5 persistence wiring, and B7 lifecycle/rollback remain open. Source-only fetchback; no runtime or test acceptance.
