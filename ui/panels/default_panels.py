@@ -3910,6 +3910,61 @@ class PropertiesPanelWidget(QWidget):
                             QLabel(diagnostic, self),
                         )
 
+        if target.identity_kind == "element" and str(target.display_type).strip().upper() in {"RTD", "THERMOCOUPLE"}:
+            reconciliation_reader = getattr(self._application, "read_temperature_signal_consumer_reconciliation", None)
+            if callable(reconciliation_reader):
+                try:
+                    reconciliations = tuple(
+                        item for item in reconciliation_reader()
+                        if item.sensor_equipment_id == str(target.object_id)
+                    )
+                except (RuntimeError, ValueError, TypeError, KeyError) as exc:
+                    reconciliations = ()
+                    self._form_layout.addRow(
+                        QLabel("Measurement / consumer reconciliation", self),
+                        QLabel(f"Unavailable: {exc}", self),
+                    )
+                for item in reconciliations:
+                    self._form_layout.addRow(
+                        QLabel("Temperature instrument", self),
+                        QLabel(item.instrument_tag, self),
+                    )
+                    self._form_layout.addRow(
+                        QLabel("MeasurementChannel", self),
+                        QLabel(item.channel_id or "Not assigned", self),
+                    )
+                    self._form_layout.addRow(
+                        QLabel("Channel source", self),
+                        QLabel(f"{item.channel_source_status} · {item.actual_source_id or 'No source'}", self),
+                    )
+                    self._form_layout.addRow(
+                        QLabel("Channel signal / unit", self),
+                        QLabel(f"{item.signal_type or 'Unknown'} · {item.unit or 'Unit not declared'}", self),
+                    )
+                    self._form_layout.addRow(
+                        QLabel("Live sample", self),
+                        QLabel(f"{item.sample_validity or 'No sample'} · {'Available' if item.sample_available else 'Unavailable'}", self),
+                    )
+                    self._form_layout.addRow(
+                        QLabel("Consumer reconciliation", self),
+                        QLabel(f"{item.consumer_status} · Overall: {item.overall_status}", self),
+                    )
+                    for consumer in item.consumers:
+                        self._form_layout.addRow(
+                            QLabel(f"{consumer.endpoint_kind.replace('_', ' ').title()} · {consumer.port}", self),
+                            QLabel(f"{consumer.owner_id}/{consumer.endpoint_id}: {consumer.status}", self),
+                        )
+                        for diagnostic in consumer.diagnostics:
+                            self._form_layout.addRow(
+                                QLabel("Consumer diagnostic", self),
+                                QLabel(diagnostic, self),
+                            )
+                    for diagnostic in item.diagnostics:
+                        self._form_layout.addRow(
+                            QLabel("Reconciliation diagnostic", self),
+                            QLabel(diagnostic, self),
+                        )
+
         if target.identity_kind == "terminal_block":
             terminal_details = (
                 ("Tag", target.attributes.get("tag")),
