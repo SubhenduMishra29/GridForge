@@ -4098,3 +4098,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Reconcile project clone/fork adapter and Control CTL-02/03/05/06/07/10 contribution dispositions against current Application and UI ownership.
 - [ ] Complete older PR inventory and per-file review for remaining Control, Protection, Studies, instrumentation and plugin/dynamics contributions; source-level presence is not engineer acceptance.
 - [ ] Complete the canonical Modification_Register.txt update and fetch-back.
+
+
+### Dynamics plugin integration blocker — 2026-12-29
+- [x] Confirm physical measurement-source identity, project instrumentation collection/target validation and CT commissioning foundations are present in current Core/Application ownership.
+- [x] Identify that PR #1621's older dynamic component API is incompatible with the current versioned #1694 DynamicComponent contract and MultiMachineSystem component layout.
+- [ ] Reconcile the 39 unique #1623 generator/load/transformer plugin and Application-composition paths; do not copy their old DynamicStateComponent API unchanged.
+- [ ] Define canonical equipment/terminal/project/activation/topology bindings for dynamic plugins.
+- [ ] Define one Application-owned accepted-step-aware orchestration boundary for component derivatives, machine handoffs, terminal current injection, algebraic network solve, rejected-step rollback and accepted-step commit.
+- [ ] Wire plugin composition to the Application lifecycle only after host-service ownership, cancellation, stale-result fencing and result publication are explicit.
+- [ ] Keep full transient-study engineering and numerical acceptance pending; no tests or numerical checks authorized in this phase.
