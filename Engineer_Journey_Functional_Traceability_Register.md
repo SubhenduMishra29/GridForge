@@ -4246,3 +4246,6 @@ A3.8.5 refinement: v5 validation now covers the layer registry, node/connection 
 - Document switching reuses the canonical registered SLDDocument instance. Typed node binding and connection intent/binding data are not rebuilt from equipment logical IDs in the inspected transition path.
 - Fixed null active_document_id normalization when a non-empty persisted document collection exists: choose its first document to satisfy ProjectPresentationCollection's required active-member invariant and align with load's existing fallback.
 - Acceptance remains pending: no runtime, project reopen, multi-document switching, or binding-generation round-trip checks were run.
+
+
+A3.8.6 refinement — fixed the multi-document binding-generation allocator gap. SLDService now observes the maximum qualified binding revision across all registered SLD documents before initial activation, switching, and active-document replacement. Observation advances only the allocator and never mutates persisted bindings; rollback does not rewind the allocator.
