@@ -25219,3 +25219,6 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 
 
 [2026-12-29 — Explicit v5 SLDDocument boundary] Added detached SLDDocument.to_v5_dict/from_v5_dict and a strict v5 envelope validator, using SLDModel v5 serializers. Kept active SLD_SCHEMA and project package writer/migration constants unchanged; existing v4 to_dict/from_dict and validate_canonical_sld path preserved. Final source fetched back, blob 1fd0bb696fddaaa0538764b9aef62b8254ecd7b0. Not yet integrated into project persistence; no tests/imports/compilation/CI/runtime/GUI/engineering checks run.
+
+
+[2026-12-29 — Typed SLD command/service propagation] Added optional typed authoring/Core binding fields to AddSLDNodeCommand and typed endpoint-reference/intent/Core binding fields to AddSLDConnectionCommand. SLDService node creation validates typed Core equipment identity and forwards typed node fields; node inverse signature includes typed authoring/binding. Connection creation forwards typed endpoint refs/intent/binding and inverse guard compares them. Fetched final source back: commands blob ea045b66820c9fe8cc1df353765233fb016d96cb; service blob 762c958219b82cf2b598072dca152f1dad520a01. Full snapshot/restore and consumer migration remain open; no tests/imports/compilation/CI/runtime/GUI/engineering checks run.
