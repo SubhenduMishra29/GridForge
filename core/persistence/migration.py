@@ -851,6 +851,8 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
             raise SLDMigrationError(f"{context} has invalid fields.")
         for field in ("connection_id", "source_node_id", "target_node_id", "layer_id"):
             _sld_string(connection[field], field, context)
+        if not isinstance(connection["properties"], Mapping):
+            raise SLDMigrationError(f"{context} properties must be an object.")
         if connection["layer_id"] not in layer_ids:
             raise SLDMigrationError(f"{context} references an unknown presentation layer.")
         if connection["source_node_id"] not in node_ids or connection["target_node_id"] not in node_ids:
