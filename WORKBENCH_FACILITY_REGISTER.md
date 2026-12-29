@@ -808,3 +808,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ## 2026-12-29 — SH-11 VIS-DRAW-01 annotation collision and viewport clearance
 - SLD annotation layout now avoids visible equipment, conductors and phase-domain overlays, and keeps non-selectable labels within the viewport through transient translation. Selectable terminal-block labels preserve authored positions.
 - Pan/scroll, zoom and resize notifications refresh layout. The #2107 combined correction supersedes #2101/#2104; GUI/reference acceptance remains pending.
+
+
+## 2026-12-29 — SH-11 Phase 1F spatial-canvas zoom and Control selection
+- Control Ladder, Protection and FBD now display live zoom from the canonical NavigationController, with workspace listener cleanup before canvas disposal.
+- Control authoring selection is single-target; additive multi-target or mixed-domain selection clears both Control selection domains and suppresses recursive projection callbacks during reconciliation.
+- Source-only selective integration from PR #2122; GUI, keyboard and accessibility acceptance pending.
