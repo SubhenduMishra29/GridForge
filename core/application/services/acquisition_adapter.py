@@ -244,9 +244,21 @@ class AcquisitionRuntimeService:
         adapter_id = adapter.adapter_id
         if not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip():
             raise ValueError("adapter_id must be a canonical non-empty string.")
-        declared_profiles = tuple(
+        source_profiles = tuple(
             profile for profile in self._registry.profiles.values()
-            if profile.source_id == source_id and profile.adapter_id is not None
+            if profile.source_id == source_id
+        )
+        unqualified_profiles = tuple(
+            profile.profile_id for profile in source_profiles
+            if profile.profile_kind in {"RTD", "THERMOCOUPLE"} and profile.adapter_id is None
+        )
+        if unqualified_profiles:
+            raise PermissionError(
+                "Legacy sensor acquisition profile(s) require explicit adapter identity recommissioning: "
+                + ", ".join(sorted(unqualified_profiles))
+            )
+        declared_profiles = tuple(
+            profile for profile in source_profiles if profile.adapter_id is not None
         )
         mismatches = tuple(
             profile.profile_id for profile in declared_profiles
