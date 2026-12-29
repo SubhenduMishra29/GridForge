@@ -297,6 +297,89 @@ class TemperatureInstrumentService:
             ))
         return tuple(sorted(records, key=lambda item: (item.equipment_type, item.equipment_name.casefold(), item.equipment_id, item.terminal_role, item.equipment_incarnation_id or "")))
 
+    def instrument_physical_continuity_status(
+        self, instrument_id: str
+    ) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+        """Assess one instrument's physical path without mutating inventory or wiring."""
+        if self._project_id is None or self._network is None or self._activation_generation < 1:
+            raise RuntimeError("Instrument continuity reads require an active project.")
+        normalized = str(instrument_id).strip()
+        if not normalized:
+            raise ValueError("instrument_id must be non-empty.")
+        instrument = next((item for item in self._inventory.instruments if item.id == normalized), None)
+        if instrument is None:
+            raise KeyError(f"Temperature instrument {normalized!r} does not exist.")
+
+        wiring_inventory = (
+            self._instrumentation_wiring_service.inventory
+            if self._instrumentation_wiring_service is not None else None
+        )
+        route_records = self.sensor_route_health_catalog()
+        route_ids = tuple(sorted({
+            route_id
+            for route in route_records
+            if route.equipment_id == instrument.sensor_equipment_id
+            for route_id in route.route_ids
+        }))
+        if instrument.sensor_technology.value in {"RTD", "THERMOCOUPLE"}:
+            current_terminals = {
+                (item.equipment_id, item.terminal_role): item
+                for item in self.sensor_terminal_catalog()
+            }
+            for reference in instrument.sensor_terminals:
+                current = current_terminals.get((reference.equipment_id, reference.terminal_role))
+                if current is None:
+                    return "MISSING", (
+                        f"Sensor terminal {reference.equipment_id}:{reference.terminal_role} is not present in the active Core Network.",
+                    ), route_ids
+                if reference.equipment_incarnation_id is None:
+                    return "STALE", (
+                        f"Sensor terminal {reference.equipment_id}:{reference.terminal_role} has no equipment-incarnation provenance.",
+                    ), route_ids
+                if reference.equipment_incarnation_id != current.equipment_incarnation_id:
+                    return "REPLACED", (
+                        f"Sensor terminal {reference.equipment_id}:{reference.terminal_role} belongs to a different Core equipment incarnation.",
+                    ), route_ids
+                if not current.in_service:
+                    return "OUT_OF_SERVICE", (
+                        f"Sensor {reference.equipment_id} is marked out of service.",
+                    ), route_ids
+
+        if wiring_inventory is None:
+            return "UNVERIFIED", ("No canonical InstrumentationWiringService inventory is available.",), route_ids
+        if not instrument.sensor_terminals or not instrument.receiver_terminals:
+            return "UNVERIFIED", ("Sensor or receiver terminal references are incomplete.",), route_ids
+
+        subset = TemperatureInstrumentInventory(
+            instruments=(instrument,),
+            interfaces=tuple(
+                item for item in self._inventory.interfaces
+                if item.id == instrument.interface_equipment_id
+            ),
+            receiver_inputs=tuple(
+                item for item in self._inventory.receiver_inputs
+                if item.id == instrument.receiver_input_id
+            ),
+            alarm_trip_bindings=tuple(
+                item for item in self._inventory.alarm_trip_bindings
+                if item.instrument_id == instrument.id
+            ),
+            thermocouple_cable_specs=self._inventory.thermocouple_cable_specs,
+            calibrations=tuple(
+                item for item in self._inventory.calibrations
+                if item.instrument_id == instrument.id
+            ),
+        )
+        try:
+            unverified = self._validate_physical_continuity(subset, wiring_inventory)
+        except ValueError as exc:
+            return "DISCONNECTED", (str(exc),), route_ids
+        if instrument.id in unverified:
+            return "UNVERIFIED", (
+                f"Instrument {instrument.tag} does not yet have a complete declared terminal mapping.",
+            ), route_ids
+        return "HEALTHY", (), route_ids
+
     def snapshot_state(self) -> TemperatureInstrumentServiceState:
         return TemperatureInstrumentServiceState(
             self._project_id, self._activation_generation, self._network, self._inventory,
