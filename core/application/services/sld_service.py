@@ -2467,10 +2467,66 @@ class SLDService:
                 details={"endpoint": raw},
             )
 
+        def require_core_presentation_match(
+            value: Mapping[str, Any] | None,
+            presentation_endpoint: Any | None,
+            *,
+            field_name: str,
+        ) -> None:
+            if presentation_endpoint is None or value is None:
+                raise ValidationError(
+                    code="INSERTION_ENDPOINT_MAPPING_MISSING",
+                    message="Core insertion endpoints must match both persisted SLD wire endpoints.",
+                    details={"field": field_name},
+                )
+            raw = dict(value)
+            kind = str(raw.get("kind", "")).lower()
+            if kind == "terminal":
+                matches = (
+                    presentation_endpoint.kind.value == "equipment"
+                    and str(raw.get("object_id") or raw.get("equipment_id") or "")
+                    == str(presentation_endpoint.equipment_id)
+                    and str(raw.get("terminal_role") or raw.get("semantic_role") or "")
+                    == str(presentation_endpoint.terminal_role)
+                )
+            elif kind == "bus":
+                matches = (
+                    presentation_endpoint.kind.value == "bus"
+                    and str(raw.get("object_id") or raw.get("bus_id") or "")
+                    == str(presentation_endpoint.bus_id)
+                    and str(raw.get("attachment_id") or "")
+                    == str(presentation_endpoint.attachment_id)
+                )
+            else:
+                matches = False
+            if not matches:
+                raise ValidationError(
+                    code="INSERTION_ENDPOINT_MAPPING_MISMATCH",
+                    message="Core endpoint order does not match the persisted SLD route endpoint order.",
+                    details={"field": field_name, "core_endpoint": raw},
+                )
+
+        require_core_presentation_match(
+            endpoint_a, old_connection.source_endpoint, field_name="endpoint_a"
+        )
+        require_core_presentation_match(
+            endpoint_b, old_connection.target_endpoint, field_name="endpoint_b"
+        )
         first_source_reference = core_endpoint_payload(endpoint_a, fallback=old_connection.source_endpoint)
         first_target_reference = core_endpoint_payload(input_endpoint)
         second_source_reference = core_endpoint_payload(output_endpoint)
         second_target_reference = core_endpoint_payload(endpoint_b, fallback=old_connection.target_endpoint)
+        if (
+            first_source_reference["node_id"] != str(old_connection.source_node_id)
+            or first_target_reference["node_id"] != str(node_id)
+            or second_source_reference["node_id"] != str(node_id)
+            or second_target_reference["node_id"] != str(old_connection.target_node_id)
+        ):
+            raise ValidationError(
+                code="INSERTION_TYPED_ENDPOINT_NODE_MISMATCH",
+                message="Typed replacement endpoint references do not follow the captured SLD connection direction.",
+                details={"connection_id": str(connection_id)},
+            )
         if source_revision is None:
             source_revision = 0
         if isinstance(source_revision, bool) or not isinstance(source_revision, int) or source_revision < 0:
@@ -2488,7 +2544,7 @@ class SLDService:
             provenance = {
                 "operation": "series_equipment_insertion",
                 "parent_connection_id": str(connection_id),
-                "root_connection_id": str(old_connection.properties.get("insertion_root_connection_id") or connection_id),
+                "root_connection_id": self._resolve_insertion_lineage(old_connection.properties, str(connection_id))[0],
                 "insertion_equipment_id": str(equipment_id),
                 "replacement_connection_id": str(connection_identity),
             }
