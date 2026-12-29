@@ -1533,12 +1533,6 @@ class SLDService:
             "terminal_connectivity": tuple(attributes.get("terminal_connectivity", ())),
             "lifecycle_state": "BOUND",
         })
-        projected_binding = SLDCoreEquipmentBinding(
-            equipment_id=equipment_id,
-            incarnation_id=core_object.equipment_incarnation_id,
-            binding_revision=self._next_binding_generation(),
-        )
-        node.core_binding = projected_binding
 
         original_node = node
         expected_node_equipment_id = equipment_id
