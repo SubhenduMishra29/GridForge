@@ -9755,6 +9755,19 @@ class Application:
                 raise RuntimeError("Sensor terminal catalogue belongs to a stale project activation.")
             return service.sensor_terminal_catalog()
 
+    def read_temperature_sensor_route_health(self):
+        """Return read-only active and historical RTD/Thermocouple route-health evidence."""
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Sensor route-health reads require an active project.")
+            service = self._temperature_instrument_service
+            if service is None:
+                raise RuntimeError("Application temperature instrument service is not configured.")
+            if service.project_id != lifecycle.context.project_id or service.activation_generation != lifecycle.activation_generation:
+                raise RuntimeError("Sensor route-health projection belongs to a stale project activation.")
+            return service.sensor_route_health_catalog()
+
     def read_temperature_instruments(self):
         """Return the immutable BTD/OTD/WTD inventory for the active project."""
         lifecycle = self.project_lifecycle
