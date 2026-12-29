@@ -180,6 +180,7 @@ class Breaker(ElectricalObject):
         current_a: float | None = None,
         interrupting_ka: float | None = None,
         phase_domain_pole_states: Mapping[str, bool] | None = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a two-terminal Breaker.
@@ -230,6 +231,7 @@ class Breaker(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------
