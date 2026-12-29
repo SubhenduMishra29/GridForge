@@ -724,11 +724,14 @@ class ProjectWorkspaceApplicationAdapter:
             if self._document_transition_guard is not None:
                 self._document_transition_guard()
             self._lifecycle.replace_document(document)
+            # A background replacement may carry a later persisted binding
+            # generation; observe the complete collection even when it does
+            # not become Application.presentation.
+            self._observe_project_binding_generations()
             # Replacing a background document updates the collection only.
             # Application.presentation and the presentation bridge belong to
             # the currently active document and must not be redirected.
             if replacing_active_document:
-                self._observe_project_binding_generations()
                 self._application.activate_presentation(document)
                 if self._presentation_activation_bridge is not None:
                     self._presentation_activation_bridge(document)
