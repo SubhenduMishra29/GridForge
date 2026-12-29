@@ -429,9 +429,12 @@ class ControlSignalMapping:
                     signal_quality = ControlSignalQuality.WRONG_TYPE
 
                 source_equipment_type = str(envelope.get("source_equipment_type") or "").strip().casefold()
-                instrument_backed = is_instrument_backed_measurement_source_type(source_equipment_type)
+                commissioning_status = str(envelope.get("commissioning_status", "")).strip().upper()
+                instrument_backed = (
+                    is_instrument_backed_measurement_source_type(source_equipment_type)
+                    or commissioning_status not in {"NOT_REQUIRED", "QUALIFIED"}
+                )
                 if instrument_backed:
-                    commissioning_status = str(envelope.get("commissioning_status", "")).strip().upper()
                     if commissioning_status != "QUALIFIED":
                         diagnostics.append(
                             f"Instrument-backed MeasurementChannel '{source.object_id}' cannot feed Control: "
