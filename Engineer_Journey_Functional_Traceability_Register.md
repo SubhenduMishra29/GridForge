@@ -4342,3 +4342,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 ### SH-11 VIS-DRAW-01 — annotation collision and viewport clearance (2026-12-29)
 - SLD annotation reflow now treats visible committed/draft equipment, visible committed/draft conductors and phase-domain overlay segments as obstacles, while excluding only the annotation's own owner. Non-selectable labels may receive transient viewport-edge translation; selectable terminal-block labels retain authored positions. Pan, zoom and viewport resize trigger reflow through NavigationController/GraphicsView notifications.
 - This is transient presentation layout; authored annotation coordinates are retained. Dense-diagram, pan/zoom/resize and GUI acceptance remain pending.
+
+
+## 2026-12-29 — SH-11 Phase 1F: spatial-canvas zoom and Control single-target selection
+- Control Ladder, Protection and FBD spatial canvases now expose live zoom percentages from their existing `NavigationController`; listeners initialize from actual scale and are removed during workspace disposal. SLD zoom remains in its own status strip.
+- Control selection reconciliation now fails closed for additive multi-component, multi-connection or mixed-domain selection, clearing both Control-owned selection domains and suppressing recursive projection notifications during reconciliation.
+- Source-only integration; wheel/toolbar/fit/reset, selection transitions and disposal acceptance remain pending.
