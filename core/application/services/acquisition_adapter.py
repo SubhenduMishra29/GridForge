@@ -391,10 +391,20 @@ class AcquisitionRuntimeService:
             profile = self._registry.require(profile_id)
             channel_id = profile.channel_id
             try:
+                project_id = self._registry.project_id
+                generation = self._registry.activation_generation
                 with self._lock:
-                    adapter = self._adapters.get(profile.source_id)
-                if adapter is None:
-                    raise LookupError(f"No acquisition adapter registered for source {profile.source_id!r}.")
+                    entry = self._adapters.get(profile.source_id)
+                if (
+                    entry is None
+                    or entry[0] != project_id
+                    or entry[1] != generation
+                ):
+                    raise LookupError(
+                        f"No acquisition adapter registered for source {profile.source_id!r} "
+                        "in the active project generation."
+                    )
+                adapter = entry[2]
                 reading = adapter.acquire(profile)
                 if not isinstance(reading, AcquisitionReading):
                     raise TypeError("Acquisition adapter must return AcquisitionReading.")
