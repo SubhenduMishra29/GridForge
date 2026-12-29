@@ -4287,3 +4287,10 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Application now resolves the exact transaction-visible Core SimpleWireConnection and verifies its endpoint pair against the originating command before binding. For terminal-to-terminal wires, it creates typed `core_terminal` endpoint references, a bound `SLDConnectionIntent`, and `SLDCoreConnectionBinding` with the post-Core-mutation Network.state.topology_revision and command provenance. All typed values enter through AddSLDConnectionCommand and are persisted in the same transaction as the SLD companion.
 - Bus-ended wires are intentionally not assigned fabricated `terminal_point_id` values. Core Bus identity currently supplies bus_id + attachment_id; the strict typed SLD bus_attachment endpoint also requires terminal_point_id, which the inspected direct projection path does not supply. Junction projection remains rejected. Bus-ended typed binding remains open.
 - Reconnection typed-reference/binding/intent preservation and Line/Cable typed binding remain separate follow-up work. No tests/runtime checks were run; acceptance remains pending.
+
+
+### A3.8.11 — Simple Wire endpoint reconnection
+- The Application reconnect boundary verifies the exact transaction-visible Core record and ordered endpoint pair after the Core mutation, before committing.
+- Terminal-to-terminal reconnection rebuilds both typed endpoint references and the bound intent/Core binding pair at the current topology generation. Bus-ended reconnection removes the qualified binding and records an incomplete intent until a canonical Bus terminal-point identity exists.
+- SLD mutates only the selected endpoint; the unaffected endpoint must already match Core. Route geometry and ownership remain untouched.
+- Undo/rollback restores exact legacy and typed endpoint state and rejects independent route/endpoint/binding changes. Undo/redo and save/reopen acceptance remain pending; source-only fetch-back performed.
