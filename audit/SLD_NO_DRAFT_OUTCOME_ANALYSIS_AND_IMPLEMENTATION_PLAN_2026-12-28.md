@@ -2217,3 +2217,23 @@ B3 branch replacement is implemented; legacy import qualification remains couple
 - reconcile_core_branch_create and committed Simple Wire replacement now also verify that the authoritative Core object's element type agrees with branch_kind. Their SLD node creation path supplies the authoritative Core object, so the node creation handler creates a qualified binding and allocates a fresh SLD binding generation.
 
 **Remaining:** verify branch conversion undo/redo and all connected/unconnected Line/Cable presentation journeys when authorized; complete active SLD v5 persistence wiring and full regression/engineer acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks. Engineering acceptance remains pending.
+
+
+### A3.25 — B6 active SLD v5 persistence dependency audit (2026-12-29)
+
+**Current route confirmed:**
+- ProjectWorkspaceAdapter's active serializer/deserializer still calls SLDDocument.to_dict() / from_dict() using schema 4. SLDDocument.to_v5_dict() / from_v5_dict() and typed SLDNode/SLDConnection serializers exist but are not wired into project persistence.
+- Current SLDDocument v5 envelope has no required revisions object, despite the frozen no-Draft contract requiring monotonic document_revision, engineering_revision and presentation_revision.
+- SLDConnection.to_v5_dict() rejects missing intent and rejects bound intent without typed Core connection binding. Current production creation paths are incomplete: SLDController.add_connection forwards only legacy endpoints/route; branch lead projection AddSLDConnectionCommand calls omit typed intent/references; Simple Wire projection reconciliation directly creates connections without complete typed v5 binding/intent data.
+- SLDV4CompatibilityAdapter does not yet produce the approved typed legacy-unqualified node binding when no exact resolver evidence exists. It currently emits core_binding=None plus quarantine. V4 equipment_id must migrate to SLDCoreEquipmentBinding(qualification=legacy_unqualified, equipment_id=..., incarnation_id=None, binding_revision=None); original source payload and quarantine must remain durable.
+- validate_canonical_sld and ValidationService.validate_sld_associations are schema-v4/legacy-field oriented. ProjectPersistenceService normalizes and validates presentation data during load before ProjectWorkspaceAdapter deserializes it, so the v4 read/migration path, v5 validation and v5 write path must be coordinated.
+
+**B6 implementation sequence:**
+1. Complete the frozen v5 document envelope: required monotonic revisions and durable migration/quarantine provenance; keep project-package schema ownership separate.
+2. Propagate explicit typed endpoint references and SLDConnectionIntent through UI-created connections, branch lead projection, Simple Wire projection/reconciliation and reconnection/undo snapshots. Bound intents must carry exact typed Core connection bindings; incomplete/invalid/ready intents remain non-Core.
+3. Correct v4→v5 migration: legacy equipment references become typed legacy_unqualified bindings; unresolved endpoint identities remain incomplete with original payload in quarantine; no IDs or Core topology are inferred.
+4. Add strict v5 structural validation and Core association validation against exact equipment incarnation and connection endpoints/source revision.
+5. Wire ProjectPersistenceService and ProjectWorkspaceAdapter to v5 save/load while retaining deterministic v4 read migration and migration-pending dirty state.
+6. Add source regression for v4/v5 round-trip, quarantine preservation, incomplete/ready/bound connections, and save/close/reopen; execute only when authorized.
+
+**Disposition:** no schema bump or active serializer switch in this audit. Premature activation would fail on live connections with missing intent and could lose endpoint identity. Engineering acceptance remains pending.
