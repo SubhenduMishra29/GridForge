@@ -459,7 +459,7 @@ def create_application(
         )
         register_handlers(
             handlers,
-            MeasurementChannelCommandHandlers(measurement_channel_service).handlers(),
+            MeasurementChannelCommandHandlers(\n                measurement_channel_service,\n                acquisition_profile_registry=acquisition_profile_registry,\n                network_provider=lambda: application.project_lifecycle.network,\n            ).handlers(),
             "measurement channel",
         )
         # Control editing commands are composed into the same authoritative
