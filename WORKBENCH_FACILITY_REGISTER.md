@@ -590,3 +590,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - **Implemented:** visible committed/draft equipment, committed/draft wires and phase-domain overlay segments participate in transient annotation collision avoidance; only the owning equipment symbol is excluded for its label.
 - **Ownership:** renderer-only presentation geometry; no persisted-coordinate, endpoint/topology or Core/Application mutation.
 - **Acceptance pending:** dense routes, terminal-block/multiple labels, hidden layers, zoom/high-DPI and viewport-edge clipping. Source fetch-back only; no tests or runtime/GUI checks were run.
+
+
+### SH-11 VIS-DRAW-01 — viewport-edge annotation containment (2026-12-29)
+
+- **Surface:** SLD annotation presentation during pan, zoom and viewport resize.
+- **Implemented:** renderer reads the active viewport scene bounds; NavigationController publishes scroll/zoom changes and GraphicsView publishes resize changes. Labels are transiently translated from authored base coordinates to remain inside the viewport, then collision-checked against equipment, wires and higher-priority labels.
+- **Fallback:** existing scale-down ladder is retained; labels that cannot fit and remain collision-free are temporarily hidden and reevaluated after viewport changes.
+- **Ownership:** renderer/navigation presentation only; no persistent annotation movement, Core/Application mutation or topology changes.
+- **Acceptance pending:** edge/corner labels, tiny viewports, repeated pan/zoom/resize, terminal-block drag/commit and high-DPI GUI inspection. No tests or runtime/GUI checks were run.
