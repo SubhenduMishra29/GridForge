@@ -4200,3 +4200,13 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Historical legacy-unqualified records remain unqualified and are never upgraded from a logical equipment ID alone.
 - Failed creation may consume a generation but cannot cause its reuse; this preserves monotonic allocation.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Fetch-back confirms the source edits. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### A3.8.2 — SLD binding lifecycle audit (2026-12-29)
+
+- Qualified binding schema now rejects zero and negative generations.
+- Qualified creation fails closed when Application Network identity lookup does not return a live Core object.
+- Explicit legacy-unqualified binding payloads remain unqualified even when same-ID Core evidence is available.
+- Line/Cable creation and Simple Wire-to-Line/Cable replacement supply transaction-visible Core evidence.
+- Historical undo/rollback restoration preserves the captured typed binding identity and generation; allocator state is not rewound.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Source fetch-back only; runtime and engineering acceptance remain open.
