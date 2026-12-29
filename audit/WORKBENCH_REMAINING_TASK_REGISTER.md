@@ -4076,3 +4076,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Implement Instrumentation canvas terminal projection directly from Core sensor terminals + canonical physical wiring inventory; keep terminal-block point IDs stable and distinguish physical endpoint identity from displayed numbering.
 - [ ] Define Control/Protection signal-source consumer bindings separately from physical cable continuity; do not use MeasurementChannel identity as physical wiring proof.
 - [ ] Verify save/reopen and undo/redo semantics after implementation; runtime/GUI acceptance remains pending.
+
+
+### Madhuri contribution reconciliation — 2026-12-29
+- [x] Record verified source dispositions for PRs #2089, #2066, #2041, #2010 and #1968; see `audit/MADHURI_CONTRIBUTION_RECONCILIATION_2026-12-29.md`.
+- [x] Preserve newer target implementations instead of replaying stale fork branches; confirm byte-identical SLD-18 local-earth command/service/network files and evolved FBD expression, Protection Zone and recovery/SH-12 source.
+- [ ] Complete the older Madhuri PR inventory and remaining file-level reconciliation for large historical branches; no whole-branch integration is authorized or safe.
+- [ ] Port any remaining unique source changes only after exact target API/ownership reconciliation.
+- [ ] Complete register consolidation and source fetch-back; runtime, GUI, tests and engineering acceptance remain pending.
