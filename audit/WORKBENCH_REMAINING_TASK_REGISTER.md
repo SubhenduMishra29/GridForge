@@ -3917,3 +3917,6 @@ A3.8.14 Line/Cable endpoint reconnection status:
 - [x] Preserve route geometry, route ownership, branch node and paired lead identities; register guarded exact inverse snapshots.
 - [ ] Verify undo/redo, project activation audit and save/reopen through authorized checks.
 - Status: source implementation complete for Line/Cable endpoint reconnection paths. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
+
+
+A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
