@@ -98,7 +98,7 @@ from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
 from .recovery_artifacts import RecoveryArtifactStore
-from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, InstrumentationEquipmentReadModel, InstrumentationAcquisitionStatusReadModel, InstrumentationAcquisitionStatusItemReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
+from .read_models import (DrawingRegisterEntryReadModel, DrawingRegisterReadModel, ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelBindingCommissioningReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, InstrumentationEquipmentReadModel, InstrumentationAcquisitionStatusReadModel, InstrumentationAcquisitionStatusItemReadModel, InstrumentationAcquisitionDiagnosticReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .study_result_export import StudyResultExportService
 from .results import ApplicationResult
@@ -9683,6 +9683,32 @@ class Application:
                 item.channel_id: item for item in channel_configurations
             }
             runtime = getattr(self, "acquisition_runtime_service", None)
+            health_service = getattr(self, "acquisition_health_service", None)
+            health_by_channel: dict[str, Any] = {}
+            diagnostics: list[InstrumentationAcquisitionDiagnosticReadModel] = []
+            health_unavailable = False
+            if health_service is not None:
+                try:
+                    health_by_channel = {
+                        item.channel_id: item for item in health_service.evaluate_channels()
+                    }
+                    known_channel_ids = set(channel_samples)
+                    diagnostics = [
+                        InstrumentationAcquisitionDiagnosticReadModel(
+                            profile_id=item.profile_id,
+                            channel_id=item.channel_id,
+                            code=item.code,
+                            message=item.message,
+                            timestamp=item.timestamp,
+                            severity=item.severity,
+                        )
+                        for item in health_service.diagnostics
+                        if item.channel_id in known_channel_ids
+                    ]
+                except (RuntimeError, TypeError, ValueError):
+                    health_unavailable = True
+            else:
+                health_unavailable = True
             items: list[InstrumentationAcquisitionStatusItemReadModel] = []
 
             for equipment in equipment_snapshot.equipment:
@@ -9723,6 +9749,7 @@ class Application:
 
                 channel_id = channel_configuration.channel_id if channel_configuration is not None else None
                 sample = channel_samples.get(channel_id) if channel_id is not None else None
+                channel_health = health_by_channel.get(channel_id) if channel_id is not None else None
                 adapter_id = profile.adapter_id if profile is not None else None
                 registered_adapter_id = (
                     runtime.registered_adapter_id(equipment.equipment_id)
@@ -9740,6 +9767,10 @@ class Application:
                         status = "NO_VALID_SAMPLE"
                     elif str(sample.validity).strip().upper() != "VALID":
                         status = str(sample.validity).strip().upper()
+                    elif health_unavailable or channel_health is None:
+                        status = "HEALTH_UNAVAILABLE"
+                    elif str(getattr(channel_health.validity, "value", channel_health.validity)).strip().upper() != "VALID":
+                        status = str(getattr(channel_health.validity, "value", channel_health.validity)).strip().upper()
                     elif sample.commissioning_status not in {"NOT_REQUIRED", "QUALIFIED"}:
                         status = "CHANNEL_NOT_COMMISSIONED"
                     else:
@@ -9767,6 +9798,9 @@ class Application:
                         channel_configuration.stale_after
                         if channel_configuration is not None else None
                     ),
+                    sample_age_seconds=(
+                        channel_health.age_seconds if channel_health is not None else None
+                    ),
                     commissioning_status=(
                         sample.commissioning_status if sample is not None else None
                     ),
@@ -9776,6 +9810,9 @@ class Application:
                 project_id=project_id,
                 activation_generation=generation,
                 items=tuple(items),
+                diagnostics=tuple(sorted(
+                    diagnostics, key=lambda item: (item.timestamp, item.profile_id, item.code)
+                )),
             )
 
     def read_instrumentation_wiring(self) -> InstrumentationWiringReadModel:
