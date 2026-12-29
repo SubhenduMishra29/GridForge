@@ -565,5 +565,5 @@ A3.8.5 validation refinement:
 
 A3.8.6 allocator refinement:
 - SLDService previously seeded its allocator from only the active document. Added complete registered-document observation so higher qualified binding revisions in inactive SLD documents are not overlooked after reopen.
-- Workspace collection adoption, document switching, and active-document replacement now seed the allocator before rebinding.
+- Workspace collection adoption, document switching, and active- and background-document replacement now seed the allocator before rebinding.
 - Observation does not alter saved node binding revisions; runtime verification remains pending.
