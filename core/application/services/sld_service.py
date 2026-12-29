@@ -2468,6 +2468,15 @@ class SLDService:
                         current_node.properties.clear()
                         current_node.properties.update(dict(node_snapshot.get("properties", {})))
                         current_node.equipment_id = node_snapshot.get("equipment_id")
+                    current_node.layer_id = node_snapshot.get("layer_id", self.document.default_layer_id)
+                    current_node.authoring = (
+                        None if node_snapshot.get("authoring") is None
+                        else SLDEquipmentAuthoring.from_dict(node_snapshot["authoring"])
+                    )
+                    current_node.core_binding = (
+                        None if node_snapshot.get("core_binding") is None
+                        else SLDCoreEquipmentBinding.from_dict(node_snapshot["core_binding"])
+                    )
             except BaseException as exc:
                 rollback_errors.append(exc)
 
@@ -2642,6 +2651,9 @@ class SLDService:
                         y=node_snapshot.get("y", 0.0),
                         presentation=node_snapshot.get("presentation"),
                         properties=node_snapshot.get("properties", {}),
+                        layer_id=node_snapshot.get("layer_id", self.document.default_layer_id),
+                        authoring=node_snapshot.get("authoring"),
+                        core_binding=node_snapshot.get("core_binding"),
                     )
                 elif current_node is not original_node:
                     raise ValueError(
@@ -3687,7 +3699,14 @@ class SLDService:
             if connection.source_node_id == node_id or connection.target_node_id == node_id
         }
         connection_snapshots = tuple(
-            connection.to_dict() for connection in original_connections.values()
+            {
+                **connection.to_dict(),
+                "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+                "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+                "intent": None if connection.intent is None else connection.intent.to_dict(),
+                "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
+            }
+            for connection in original_connections.values()
         )
         annotation_snapshot = [
             block.to_dict() for block in self.document.annotation_blocks
@@ -3897,6 +3916,22 @@ class SLDService:
                         current.route = current.route.__class__.from_dict(route)
                     current.properties.clear()
                     current.properties.update(deepcopy(snapshot_properties))
+                    current.source_reference = (
+                        None if snapshot.get("source_reference") is None
+                        else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                    )
+                    current.target_reference = (
+                        None if snapshot.get("target_reference") is None
+                        else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                    )
+                    current.intent = (
+                        None if snapshot.get("intent") is None
+                        else SLDConnectionIntent.from_dict(snapshot["intent"])
+                    )
+                    current.core_binding = (
+                        None if snapshot.get("core_binding") is None
+                        else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                    )
 
             # Annotation blocks are a separate mutable presentation state.
             # Restore them only if the node/connections were restored safely
