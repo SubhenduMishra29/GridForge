@@ -720,3 +720,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add Application-owned transactional create/update/delete commands and typed delete capabilities for RTD/Thermocouple; do not add a parallel identity registry.
 - [ ] Trace persistence serialization/restoration and cross-canvas terminal projections/numbering before implementation.
 - TemperatureInstrument remains a separate inventory aggregate that references Core sensor identities. Source-only; acceptance pending.
+
+
+### A3.13 persistence refinement — RTD/Thermocouple (2026-12-29)
+- [x] Confirm both model types are already in `ModelTypeRegistry`, Network serializer collection inventory and Network adder mapping; deserialize restores their Core state/incarnation and registers them through the existing Network API.
+- [x] Narrow the missing lifecycle to Application authoring/mutation: no creation-schema entry, create/update command dispatch or typed semantic delete capability was found.
+- [ ] Complete the exact UI equipment/symbol catalogue and terminal projection trace; do not infer canvas availability from Core or persistence support.
+- [ ] Implement only the missing Application lifecycle and workspace projections, preserving the existing Core identity and terminal objects.
