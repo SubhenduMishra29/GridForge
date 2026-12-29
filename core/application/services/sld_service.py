@@ -1231,14 +1231,9 @@ class SLDService:
                 self._require_qualified_binding(binding_value, authoritative_value)
             core_binding = binding_value.to_dict()
         elif equipment_id is not None:
-            if authoritative_value is None:
-                network = getattr(context, "network", None)
-                getter = getattr(network, "get_by_identity", None)
-                if callable(getter):
-                    try:
-                        authoritative_value = getter(str(equipment_id))
-                    except KeyError:
-                        authoritative_value = None
+            # A logical equipment ID alone is not incarnation evidence. Only
+            # an explicit transaction-visible Core object may qualify a new
+            # binding; persisted/imported IDs remain legacy-unqualified.
             self._validate_equipment_reference(
                 str(equipment_id),
                 authoritative_value=authoritative_value,
