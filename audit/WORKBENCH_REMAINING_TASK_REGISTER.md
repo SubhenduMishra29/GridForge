@@ -3974,3 +3974,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Preserve selectable terminal-block annotation positions; publish viewport changes for scroll and resize; remove viewport listeners on NavigationController disposal.
 - [ ] Verify dense annotation layouts, pan/zoom/resize, edge containment, terminal-block drag-to-commit and workspace teardown in an authorized GUI session.
 - Status: latest combined source correction integrated from PR #2107; earlier #2101/#2104 are superseded. Acceptance pending.
+
+
+## 2026-12-29 — SH-11 Phase 1F canvas zoom and Control selection
+- [x] Add live zoom projection for Control Ladder, Protection and FBD spatial canvases using the canonical NavigationController.
+- [x] Initialize zoom labels from actual controller scale and unregister listeners before workspace canvas disposal.
+- [x] Fail closed for Control additive multi-component, multi-connection and mixed-domain selections; clear both owned selection domains and suppress recursive reconciliation notifications.
+- [ ] Verify wheel/toolbar/fit/reset, FBD page changes, Control selection/deselection, Inspector state, workspace transitions and listener teardown in an authorized GUI session.
+- Status: source selectively integrated from PR #2122; GUI/keyboard/accessibility acceptance pending. No runtime checks run.
