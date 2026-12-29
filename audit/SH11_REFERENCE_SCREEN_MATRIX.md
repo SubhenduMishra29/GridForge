@@ -778,3 +778,6 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 ### SH-11 — live SLD zoom feedback (2026-12-29)
 
 The existing SLD status strip now displays the current NavigationController zoom percentage beside the existing canvas settings and selection count. It refreshes through the controller's existing zoom-change listener and removes that listener during editor disposal. No duplicate navigation/status authority or persistent project setting was introduced. Source fetch-back only; verify wheel/toolbar/fit/reset zoom, document transitions and disposal in the authorized GUI pass. SH-11 remains PARTIAL.
+
+
+[2026-12-29] Canonical reconciliation checkpoint — retained the three intervening #2022 continuation commits through `351ec916857dccfe4d4eadab7f61d0251b67281b`. Their `Modification_Register.txt` and `WORKBENCH_FACILITY_REGISTER.md` updates were reconciled with this contribution's SH-11 zoom entry, and `audit/SLD_CLOSEOUT_REGISTER.md` was carried forward unchanged. No canonical commit was discarded or rewritten; a merge-parent reconciliation follows.
