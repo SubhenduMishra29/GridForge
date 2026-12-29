@@ -83,6 +83,7 @@ class RevisionService:
         "model.put_potential_transformer_in_service",
         "model.take_potential_transformer_out_of_service",
         "measurement.create_channel",
+        "measurement.create_temperature_channel",
         "measurement.update_channel",
         "measurement.delete_channel",
     })
