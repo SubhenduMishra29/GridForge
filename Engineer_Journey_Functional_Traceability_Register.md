@@ -4279,3 +4279,11 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - The inspected SLDService/application paths do not yet expose a proven typed binding construction site. Legacy presentation properties remain insufficient authority to create one. Core commit ordering, endpoint mapping, and transaction compensation must be traced before implementation.
 - Activation has a read-only post-network audit callback contract and an existing Application diagnostics slot, but the exact registration and publication flow is not yet established. Do not claim activation diagnostics are running.
 - No production code changed in this audit tranche. Runtime and engineering acceptance remain pending.
+
+
+### A3.8.10 — Simple Wire typed binding creation (2026-12-29)
+
+- Source trace confirms Core mutation and SLD companion creation are coordinated in the same Application transaction. Core SimpleWireConnectionService registers the Core inverse; SLDService registers the SLD inverse before its structural mutation. CommandManager commits only after pre-commit reconciliation succeeds. Undo executes the committed inverse journal; redo replays the immutable originating command through a new transaction.
+- Application now resolves the exact transaction-visible Core SimpleWireConnection and verifies its endpoint pair against the originating command before binding. For terminal-to-terminal wires, it creates typed `core_terminal` endpoint references, a bound `SLDConnectionIntent`, and `SLDCoreConnectionBinding` with the post-Core-mutation Network.state.topology_revision and command provenance. All typed values enter through AddSLDConnectionCommand and are persisted in the same transaction as the SLD companion.
+- Bus-ended wires are intentionally not assigned fabricated `terminal_point_id` values. Core Bus identity currently supplies bus_id + attachment_id; the strict typed SLD bus_attachment endpoint also requires terminal_point_id, which the inspected direct projection path does not supply. Junction projection remains rejected. Bus-ended typed binding remains open.
+- Reconnection typed-reference/binding/intent preservation and Line/Cable typed binding remain separate follow-up work. No tests/runtime checks were run; acceptance remains pending.
