@@ -410,6 +410,22 @@ class SLDService:
             connection.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
             connection.properties.clear()
             connection.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
+            connection.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            connection.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            connection.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            connection.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
 
         def rollback() -> None:
             collisions = []
@@ -459,7 +475,7 @@ class SLDService:
                 original = original_by_id[connection_id]
                 current = self.document.model.get_connection_optional(connection_id)
                 if current is original:
-                    if current.to_dict() != snapshot:
+                    if self._snapshot_connection_state(current) != snapshot:
                         restore_original_fields(current, snapshot)
                 elif current is None:
                     self._restore_connection_snapshot(snapshot)
@@ -2580,6 +2596,15 @@ class SLDService:
             target.properties.clear()
             target.properties.update(deepcopy(dict(node_snapshot.get("properties", {}))))
             target.equipment_id = node_snapshot.get("equipment_id")
+            target.layer_id = node_snapshot.get("layer_id", self.document.default_layer_id)
+            target.authoring = (
+                None if node_snapshot.get("authoring") is None
+                else SLDEquipmentAuthoring.from_dict(node_snapshot["authoring"])
+            )
+            target.core_binding = (
+                None if node_snapshot.get("core_binding") is None
+                else SLDCoreEquipmentBinding.from_dict(node_snapshot["core_binding"])
+            )
 
         def restore_connection_in_place(target: Any, connection_snapshot: Mapping[str, Any]) -> None:
             source = connection_snapshot.get("source_endpoint")
@@ -2588,6 +2613,22 @@ class SLDService:
             target.target_endpoint = None if target_endpoint is None else SLDEndpoint.from_dict(target_endpoint)
             target.properties.clear()
             target.properties.update(deepcopy(dict(connection_snapshot.get("properties", {}))))
+            target.source_reference = (
+                None if connection_snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(connection_snapshot["source_reference"])
+            )
+            target.target_reference = (
+                None if connection_snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(connection_snapshot["target_reference"])
+            )
+            target.intent = (
+                None if connection_snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(connection_snapshot["intent"])
+            )
+            target.core_binding = (
+                None if connection_snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(connection_snapshot["core_binding"])
+            )
 
         def orphan_connection(connection: Any) -> None:
             former_core_connection_id = connection.properties.pop("core_connection_id", None)
@@ -2719,6 +2760,9 @@ class SLDService:
                     y=node_snapshot.get("y", 0.0),
                     presentation=node_snapshot.get("presentation"),
                     properties=node_snapshot.get("properties", {}),
+                    layer_id=node_snapshot.get("layer_id", self.document.default_layer_id),
+                    authoring=node_snapshot.get("authoring"),
+                    core_binding=node_snapshot.get("core_binding"),
                 )
             elif current_node is not original_node:
                 raise ValueError(
