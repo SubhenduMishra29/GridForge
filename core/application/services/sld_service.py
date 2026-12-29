@@ -3494,6 +3494,8 @@ class SLDService:
             raise ValueError("branch_kind must be 'line' or 'cable'.")
         if str(getattr(core_object, "id", "")) != branch_id:
             raise ValueError("The transaction-visible branch object does not match branch_id.")
+        if str(getattr(core_object, "element_type", "")).strip().lower() != kind:
+            raise ValueError("The transaction-visible branch type does not match branch_kind.")
 
         model = self.document.model
         node_id = f"sld-branch-{branch_id}"
@@ -3607,6 +3609,8 @@ class SLDService:
             raise ValueError("branch_kind must be 'line' or 'cable'.")
         if str(getattr(core_object, "id", "")) != branch_id:
             raise ValueError("The transaction-visible branch object does not match branch_id.")
+        if str(getattr(core_object, "element_type", "")).strip().lower() != kind:
+            raise ValueError("The transaction-visible branch type does not match branch_kind.")
 
         matches = tuple(
             item for item in self.document.model.connections
