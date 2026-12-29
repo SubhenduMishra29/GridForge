@@ -1905,7 +1905,12 @@ class SLDCanvasRenderSystem:
                 item.setScale(scale)
                 item.setPos(*base_position)
                 bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
-                if viewport_bounds is not None:
+                # Selectable terminal-block labels have a drag-to-commit
+                # contract. Keep their visible position anchored to the
+                # authored layout so a click/release cannot persist a
+                # renderer-only viewport correction.
+                can_translate = getattr(item, "terminal_selection_kind", None) is None
+                if viewport_bounds is not None and can_translate:
                     dx = 0.0
                     dy = 0.0
                     if bounds.left() < viewport_bounds.left():
