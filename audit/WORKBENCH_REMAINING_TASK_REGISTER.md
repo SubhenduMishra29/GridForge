@@ -4116,3 +4116,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define canonical Core terminal/equipment-to-phase/bus/current-base/topology-revision binding; never infer phase from display labels.
 - [ ] Define one accepted-step-aware component-output/network-solve protocol, including convergence/quality checks, rejected-stage rollback and accepted-step feedback commit.
 - [ ] Adapt #1623 generator/load modules to the current DynamicComponent contract and wire only through the canonical Application composition.
+
+
+### DAE component/network coupling contract — 2026-12-29
+- [x] Record the verified current DAE/component output ordering and the missing component-current-to-network injection boundary.
+- [x] Freeze ownership: Core phase-domain topology; Application captured project/activation bindings and plugin lifecycle; solver coupled algebraic evaluation/state integration; plugins pure physics.
+- [ ] Resolve exact Core equipment-terminal to phase-domain conductor/injection-node paths from a clean canonical topology snapshot.
+- [ ] Define current conversion using explicit component/network bases and phase/line conventions.
+- [ ] Define typed injection aggregation and a simultaneous algebraic solve protocol with residual/conditioning/rejection evidence.
+- [ ] Implement and source-reconcile one minimal generator component adapter before adapting all #1623 plugins.
