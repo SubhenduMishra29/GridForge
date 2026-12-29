@@ -140,15 +140,6 @@ class InstrumentationWiringService:
         if (
             require_sensor_in_service
             and getattr(equipment, "element_type", None) in {"RTD", "THERMOCOUPLE"}
-            and not reference.equipment_incarnation_id
-        ):
-            raise ValueError(
-                f"Active physical route references legacy unqualified sensor '{reference.equipment_id}'; "
-                "recommission the endpoint before using it as an active route."
-            )
-        if (
-            require_sensor_in_service
-            and getattr(equipment, "element_type", None) in {"RTD", "THERMOCOUPLE"}
             and not bool(getattr(equipment, "in_service", False))
         ):
             raise ValueError(
