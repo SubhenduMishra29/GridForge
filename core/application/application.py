@@ -6944,6 +6944,18 @@ class Application:
                         else None
                     )
                     if x is not None and y is not None:
+                        committed_object = context.network.get_by_identity(core_id)
+                        element_type = str(item["element_type"]).strip().lower()
+                        core_binding = None
+                        if element_type in {"line", "cable"}:
+                            core_binding = {
+                                "kind": "equipment",
+                                "equipment_id": core_id,
+                                "binding_revision": 0,
+                            }
+                            incarnation_id = getattr(committed_object, "equipment_incarnation_id", None)
+                            if incarnation_id is not None:
+                                core_binding["equipment_incarnation_id"] = incarnation_id
                         self._sld_service.execute(
                             AddSLDNodeCommand(
                                 node_id=node_id,
@@ -6956,11 +6968,12 @@ class Application:
                                 presentation=symbol_presentation,
                                 presentation_rotation=draft_rotation,
                                 presentation_properties={"position_owner": "engineer"},
+                                core_binding=core_binding,
                                 correlation_id=command.correlation_id,
                                 causation_id=command.command_id,
                             ),
                             transaction,
-                            authoritative_value=context.network.get_by_identity(core_id),
+                            authoritative_value=committed_object,
                         )
 
                 for item in tuple(result.metadata.get("committed_connections", ())):
