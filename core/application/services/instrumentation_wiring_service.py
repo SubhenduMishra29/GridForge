@@ -252,20 +252,20 @@ class InstrumentationWiringService:
     @classmethod
     def _validate_inventory_terminals(cls, network: Any, inventory: InstrumentationWiringInventory) -> None:
         references = []
-        active_carrier_reference_ids: set[tuple[str, str, str | None]] = set()
+        active_carrier_reference_ids: set[tuple[str, str, str | None, str | None]] = set()
         for core in inventory.cores:
             references.extend(core.terminal_path)
             if core.lifecycle_status in {"PLANNED", "INSTALLED"}:
-                active_carrier_reference_ids.update(item.canonical_identity for item in core.terminal_path)
+                active_carrier_reference_ids.update(item.qualified_identity for item in core.terminal_path)
         for wire in inventory.panel_wires:
             references.extend(wire.terminal_path)
             if wire.lifecycle_status in {"PLANNED", "INSTALLED"}:
-                active_carrier_reference_ids.update(item.canonical_identity for item in wire.terminal_path)
+                active_carrier_reference_ids.update(item.qualified_identity for item in wire.terminal_path)
         for hop in inventory.connection_hops:
             if hop.lifecycle_status in {"PLANNED", "INSTALLED"}:
                 references.extend((hop.from_terminal, hop.to_terminal))
                 active_carrier_reference_ids.update((
-                    hop.from_terminal.canonical_identity, hop.to_terminal.canonical_identity,
+                    hop.from_terminal.qualified_identity, hop.to_terminal.qualified_identity,
                 ))
         references.extend(binding.endpoint.physical_terminal for binding in inventory.endpoint_bindings)
         for circuit in inventory.ct_secondary_circuits:
@@ -274,9 +274,9 @@ class InstrumentationWiringService:
             references.extend((circuit.secondary_a_terminal, circuit.secondary_b_terminal))
         terminal_points = {item.id: item for item in inventory.terminal_points}
         terminal_blocks = {item.id: item for item in inventory.terminal_blocks}
-        seen: set[tuple[str, str, str | None]] = set()
+        seen: set[tuple[str, str, str | None, str | None]] = set()
         for reference in references:
-            identity = reference.canonical_identity
+            identity = reference.qualified_identity
             if identity in seen:
                 continue
             seen.add(identity)
