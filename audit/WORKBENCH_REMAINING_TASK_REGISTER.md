@@ -3769,3 +3769,14 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Reconcile all qualified-binding creation paths, including restore/import and undo/redo, against the final transaction-authority contract.
 - [ ] Complete static audit of every SLD binding constructor and every Application creation/reconciliation caller.
 - **Disposition:** A3.8.1 source correction implemented on the #2022 continuation branch; fetch-back confirmed. Acceptance pending; no tests/runtime checks.
+
+
+## 2026-12-29 — A3.8.2 SLD binding lifecycle audit
+
+- [x] Reject zero/negative qualified `binding_revision` values in the canonical typed binding contract.
+- [x] Fail closed when qualified binding lookup returns no live Core object, including a `None` resolver result.
+- [x] Preserve explicit legacy-unqualified records even when a same-ID Core object is supplied.
+- [x] Confirm Line/Cable creation and committed Simple Wire replacement pass authoritative transaction-visible Core objects.
+- [x] Confirm rollback/undo restoration restores the historical typed binding snapshot without rewinding the SLDService generation allocator.
+- [ ] Continue audit of import/activation/serialization boundaries and document-scoped generation semantics before declaring the complete lifecycle closed.
+- **Disposition:** A3.8.2 source correction implemented; acceptance pending. No tests/runtime checks.
