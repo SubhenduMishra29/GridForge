@@ -561,3 +561,9 @@ A3.8.5 validation refinement:
 - Save serializes each document's typed v5 state; SLDService binding does not rewrite saved binding generations.
 - Corrected the null-active-ID/non-empty-collection inconsistency by selecting the first persisted document during canonical collection normalization.
 - Multi-document save/reopen and binding-generation round-trip acceptance remain pending; no tests or runtime checks were run.
+
+
+A3.8.6 allocator refinement:
+- SLDService previously seeded its allocator from only the active document. Added complete registered-document observation so higher qualified binding revisions in inactive SLD documents are not overlooked after reopen.
+- Workspace collection adoption, document switching, and active-document replacement now seed the allocator before rebinding.
+- Observation does not alter saved node binding revisions; runtime verification remains pending.
