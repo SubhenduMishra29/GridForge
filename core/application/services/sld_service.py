@@ -874,7 +874,7 @@ class SLDService:
             "sld.set_node_transforms": self._set_node_transforms,
             "sld.set_node_presentation": self._set_node_presentation,
             "sld.add_node": lambda cmd, tx: self._add_node(
-                cmd, tx, authoritative_value=authoritative_value
+                cmd, tx, context=context, authoritative_value=authoritative_value
             ),
             "sld.remove_node": self._remove_node,
             "sld.delete_selection": self._remove_selection,
@@ -1184,6 +1184,7 @@ class SLDService:
         command: Command,
         transaction: Transaction,
         *,
+        context: Any = None,
         authoritative_value: Any = None,
     ) -> ApplicationResult:
         p = command.payload
@@ -1211,12 +1212,32 @@ class SLDService:
             bound_equipment_id = binding_value.equipment_id
             if equipment_id is not None and str(equipment_id) != bound_equipment_id:
                 raise ValueError("legacy equipment_id conflicts with typed Core equipment binding.")
+            if binding_value.qualification == "qualified" and authoritative_value is None:
+                network = getattr(context, "network", None)
+                getter = getattr(network, "get_by_identity", None)
+                if not callable(getter):
+                    raise ValueError(
+                        "Qualified SLD equipment binding requires an Application Core Network context."
+                    )
+                try:
+                    authoritative_value = getter(bound_equipment_id)
+                except (KeyError, LookupError) as exc:
+                    raise ValueError(
+                        "Qualified SLD equipment binding does not resolve to a live Core equipment object."
+                    ) from exc
             self._validate_equipment_reference(
                 bound_equipment_id,
                 authoritative_value=authoritative_value,
             )
             if authoritative_value is not None:
                 self._require_qualified_binding(binding_value, authoritative_value)
+                # The service, not the caller or a restored payload, owns every
+                # newly issued binding generation.
+                binding_value = SLDCoreEquipmentBinding(
+                    equipment_id=bound_equipment_id,
+                    incarnation_id=binding_value.incarnation_id,
+                    binding_revision=self._next_binding_generation(),
+                )
             core_binding = binding_value.to_dict()
         elif equipment_id is not None:
             self._validate_equipment_reference(
