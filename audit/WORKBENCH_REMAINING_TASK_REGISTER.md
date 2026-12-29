@@ -3646,3 +3646,14 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Verify dense multi-wire diagrams, multiple labels, hidden layers, zoom and high-DPI in authorized GUI acceptance.
 - [ ] Assess viewport-edge clipping/overflow separately.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-01 viewport-edge annotation containment
+
+- [x] Derive the visible scene rectangle from the active GraphicsView viewport without changing navigation state.
+- [x] Refresh annotation reflow on pan/scroll, zoom and viewport resize through NavigationController viewport notifications.
+- [x] Keep authored annotation coordinates as the base position; apply only transient graphics translation to bring labels inside the viewport interior margin.
+- [x] Recheck equipment, visible committed/draft/phase-domain wire and higher-priority annotation collisions after edge adjustment.
+- [x] Retain existing scale-down policy; hide only when no candidate can fit and remain collision-free, allowing later viewport notifications to restore visibility.
+- [ ] Verify edge/corner labels, tiny viewports, repeated pan/zoom/resize, selectable terminal-block drag/commit and high-DPI in authorized GUI acceptance.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
