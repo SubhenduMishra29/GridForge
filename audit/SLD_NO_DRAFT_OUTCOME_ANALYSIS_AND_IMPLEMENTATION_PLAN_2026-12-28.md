@@ -2041,3 +2041,14 @@ Exact target-branch files inspected:
 ### 31.4 Gate
 
 Do not proceed to A3 revision ownership or change schema constants yet. Complete the compatibility corrections above in dependency order, add fixture payload builders and golden outputs, and author the strict v5 document validator. Keep all tests/imports/compilation/runtime/GUI/engineering checks unrun unless separately authorized.
+
+
+### 32. Model factory typed-contract propagation — 2026-12-29
+
+Updated `SLDModel.create_node()` to accept optional `SLDEquipmentAuthoring` and `SLDCoreEquipmentBinding` values (or their mapping forms) and pass them into the canonical `SLDNode`. Existing positional/keyword parameters and defaults remain unchanged; typed arguments are appended after the existing parameters.
+
+Updated `SLDModel.create_connection()` to accept optional typed source/target endpoint references, connection intent and Core connection binding, and pass them into the canonical `SLDConnection`. Existing v4 endpoint, route, property and layer arguments remain unchanged and typed arguments are appended after them.
+
+The change does not introduce collections, create Core objects, alter v4 serialization, change schema constants, or make incomplete connection intents into Core connectivity. Dataclass-level contract validation remains authoritative. The updated file was fetched back from the target branch; both factory signatures and typed constructor forwarding were confirmed, with blob SHA `291b86e7f145780af183c90ff65e8a735535797c` and commit `62699a1c0ce7c5202ae7bf51a1679c449c96ffe5`. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
+
+**Disposition:** factory propagation source change complete; this does not close the A2 integration blockers. Next dependency is strict v5 SLDDocument serialization/deserialization and validation without changing schema constants or package writer.
