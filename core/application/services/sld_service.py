@@ -114,6 +114,37 @@ class SLDService:
         ]
         self._binding_generation = max(existing_generations, default=self._binding_generation)
 
+    def observe_document_collection(self, documents: Any) -> None:
+        """Advance the allocator past every qualified binding in the project collection.
+
+        Binding revisions are service-issued monotonic generations. Looking only
+        at the active document is insufficient after reopening a multi-document
+        project: an inactive document may contain a later persisted generation.
+        Observation never rewrites a document or lowers the allocator.
+        """
+        if isinstance(documents, (str, bytes)):
+            raise TypeError("documents must be an iterable of SLD documents.")
+        try:
+            document_values = tuple(documents)
+        except TypeError as exc:
+            raise TypeError("documents must be an iterable of SLD documents.") from exc
+        generations: list[int] = []
+        for document in document_values:
+            model = getattr(document, "model", None)
+            nodes = getattr(model, "nodes", None)
+            if nodes is None:
+                raise TypeError("Every observed SLD document must expose model.nodes.")
+            for node in nodes:
+                binding = getattr(node, "core_binding", None)
+                if binding is None or binding.qualification != "qualified":
+                    continue
+                revision = binding.binding_revision
+                if isinstance(revision, bool) or not isinstance(revision, int) or revision <= 0:
+                    raise ValueError("Qualified SLD binding revisions must be positive integers.")
+                generations.append(revision)
+        if generations:
+            self._binding_generation = max(self._binding_generation, *generations)
+
     def _next_binding_generation(self) -> int:
         self._binding_generation += 1
         return self._binding_generation
