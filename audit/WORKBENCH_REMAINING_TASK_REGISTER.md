@@ -4041,3 +4041,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Map canonical sensor terminals into Instrumentation/Control canvas projections and shared terminal numbering without creating duplicate Core terminal identities.
 - [ ] Keep TemperatureInstrument, transmitter/monitor interface and wiring inventories in their existing owning aggregates; use explicit references to Core equipment.
 - Status: ownership boundary established at Core Network; Application lifecycle and workspace projection remain open. No runtime/GUI checks.
+
+
+### A3.13 persistence refinement — RTD/Thermocouple (2026-12-29)
+- [x] Confirm Core persistence already supports RTD/Thermocouple via `ModelTypeRegistry`, network collection serialization and the canonical Network adder mapping on restore.
+- [x] Refine the gap: missing Application create/update/delete authoring path and typed delete capability; Network membership and persistence are not missing.
+- [ ] Trace exact equipment-definition, symbol, Tool Shelf and terminal projection mappings for RTD/Thermocouple.
+- [ ] Add transactional Application lifecycle commands and cross-canvas projection only after confirming the UI contract; keep one Core sensor and one set of Core terminal identities.
