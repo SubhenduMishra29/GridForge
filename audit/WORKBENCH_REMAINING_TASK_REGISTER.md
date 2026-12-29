@@ -3874,7 +3874,7 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - [ ] Define canonical `bus_attachment.terminal_point_id` source before typed binding can cover Bus-ended Simple Wires; do not equate it to attachment_id without a contract.
 - [x] Update committed Simple Wire endpoint reconnection to replace typed endpoint references, binding and intent atomically; preserve the unaffected endpoint and route, and restore exact typed/legacy snapshots with identity-aware inverse checks.
 - [ ] Verify undo/redo and audit behavior for the new typed binding contract through authorized checks.
-- [ ] Implement equivalent typed Core bindings for Line/Cable paired presentation links.
+- [x] Implement typed Core bindings for each Line/Cable paired presentation lead, retaining one Core branch record and one SLD branch node.
 - Status: terminal-to-terminal create path corrected at source level. Bus-ended wires, reconnect and Line/Cable remain open. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
 
 
@@ -3887,3 +3887,13 @@ A3.8.11 reconnect implementation status:
 - [ ] Verify undo/redo and audit behavior through authorized checks.
 - [ ] Implement equivalent typed Core bindings for Line/Cable paired presentation links.
 - Status: reconnect source implementation complete; runtime/acceptance remains open. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
+
+
+A3.8.12 Line/Cable lead binding status:
+- [x] Verify transaction-visible Core Line/Cable identity and authoritative FROM/TO terminal ownership/roles.
+- [x] Verify each attached Core endpoint object against the originating canonical endpoint reference.
+- [x] Bind each SLD lead to the same Core branch record using its own ordered typed endpoint pair.
+- [x] Qualify terminal-ended leads independently; preserve Bus-ended lead as incomplete/unbound without manufacturing terminal_point_id.
+- [x] Extend paired-branch audit to distinguish intentional incomplete lead intent from a missing binding and validate bound intent consistency.
+- [ ] Verify undo/redo, project activation audit and save/reopen through authorized checks.
+- Status: source implementation complete for direct Line/Cable creation. Branch replacement, reconnection and other mutation paths still require separate audit. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
