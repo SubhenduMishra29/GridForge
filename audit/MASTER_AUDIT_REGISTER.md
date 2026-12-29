@@ -3062,3 +3062,14 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Final SLDService fetch-back blob: 4bb619a95324564f5cbe6b7ed9a0250153fc1264.
 - Open blocker: split replacement SLD connections are still created without typed endpoint references, intent or typed Core bindings; deterministic mapping for both new Core connection IDs and inserted terminal endpoints is required.
 - No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+
+
+### GF-MASTER-0206 — Typed series-insertion replacement-wire contracts (2026-12-29)
+
+- Application supplies canonical Core endpoint A/B mappings and Network topology revision to SLD insertion reconciliation.
+- SLD service rejects Core endpoint ordering that does not match the persisted route endpoints.
+- Both replacement connections now carry their own typed endpoint references, bound intent/provenance and distinct Core connection binding/revision.
+- Partial-creation rollback compares typed references, intent and binding.
+- Source fetch-back: SLDService `1f44ee1d92866cc8305c445b55852013e75357a2`; Application `1b53681f27fed23484c98a1cfc734e4cc4245883`.
+- Remaining: verify Core equipment node binding revision, direct call sites/legacy adapters, pair-removal compensation and all other SLD mutation paths.
+- No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
