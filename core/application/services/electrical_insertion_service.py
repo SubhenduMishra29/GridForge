@@ -726,7 +726,7 @@ class ElectricalInsertionService:
                 equipment_id=equipment_id,
                 parameters=parameters,
                 command=command,
-            )
+            ).with_equipment_incarnation_id(command.equipment_incarnation_id)
             create_result = self._command_executor(create_command, transaction)
             if not create_result.success:
                 raise ValidationError(
@@ -1078,6 +1078,7 @@ class ElectricalInsertionService:
             create_command = CreatePTCommand(pt_id=equipment_id, primary_a=endpoint_a, primary_b=endpoint_b, **common)
         else:
             create_command = CreateCapacitiveVoltageTransformerCommand(transformer_id=equipment_id, h1_endpoint=endpoint_a, h2_endpoint=endpoint_b, **common)
+        create_command = create_command.with_equipment_incarnation_id(command.equipment_incarnation_id)
         created = self._command_executor(create_command, transaction)
         if not created.success:
             raise ValidationError(code="SHUNT_INSTRUMENT_CREATION_FAILED", message=created.message or "PT/CVT creation failed.", details=dict(created.metadata))
