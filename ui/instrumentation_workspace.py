@@ -11,7 +11,7 @@ from ui.core.qt import QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBo
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     NetworkCommitted, ProjectClosed, ProjectLoaded, ProjectTransitionFailed,
-    TopologyChanged, MeasurementChannelChanged,
+    TopologyChanged, MeasurementChannelChanged, AcquisitionAdapterChanged,
 )
 
 
@@ -23,7 +23,7 @@ class InstrumentationWorkspace(QWidget):
     _EVENT_TYPES = (
         ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
         NetworkCommitted, TopologyChanged, ProjectLoaded, ProjectClosed,
-        ProjectTransitionFailed, MeasurementChannelChanged,
+        ProjectTransitionFailed, MeasurementChannelChanged, AcquisitionAdapterChanged,
     )
 
     def __init__(self, *, application, parent: QWidget | None = None) -> None:
