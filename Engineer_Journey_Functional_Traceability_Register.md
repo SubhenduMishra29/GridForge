@@ -4257,3 +4257,9 @@ A3.8.6 refinement — fixed the multi-document binding-generation allocator gap.
 - Applied matching checks in canonical v5 persistence validation.
 - Reviewed add/remove, selection deletion, route mutation, series insertion, reconciliation compensation, snapshot restoration, undo and redo paths. Typed contracts and route geometry remain within the same SLDConnection record; no alternate route owner introduced.
 - Core topology remains outside SLDModel mutation authority. Runtime acceptance remains pending.
+
+
+A3.8.7 refinement — preserve legacy endpoint evidence with explicit intent
+- Found a serialization loss edge case: SLDConnection.to_v5_dict() preserved legacy source/target endpoint payloads only when intent was absent. A connection with an existing incomplete/ready/invalid intent and still-populated legacy endpoint fields omitted those fields from v5 output.
+- Updated v5 serialization to merge any still-present legacy source/target endpoint payloads into intent provenance without replacing existing provenance values or changing intent state/validation. Typed endpoint references remain the canonical endpoint contract; legacy evidence remains non-authoritative and cannot promote Core topology.
+- No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
