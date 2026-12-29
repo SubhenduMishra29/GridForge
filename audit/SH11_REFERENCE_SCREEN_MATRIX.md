@@ -789,3 +789,8 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 ### SH-11 SLD — live zoom status strip (2026-12-29)
 - SLD status feedback now includes the current zoom percentage alongside grid/object snap and scene-tolerance information. It is read from the canonical canvas `NavigationController` and refreshed on its change notifications.
 - Listener cleanup is wired before canvas disposal. Visual reference comparison and GUI acceptance remain pending.
+
+
+### SH-11 SLD — VIS-DRAW-01 annotation collision and viewport clearance (2026-12-29)
+- Annotation reflow includes visible committed/draft equipment, committed/draft wires and phase-domain overlay segments as obstacles, excluding only the owning equipment symbol. Non-selectable labels are transiently repositioned to remain inside the visible viewport; selectable terminal-block labels keep their authored position to preserve drag-to-commit behavior.
+- Viewport changes from scrollbars, zoom and resize trigger reflow. Confirm dense diagrams, viewport edges, panning, zooming and resizing in an authorized GUI reference review.
