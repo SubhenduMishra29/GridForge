@@ -3688,3 +3688,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Implement deterministic v4→v5 migration and strict v5 structural/Core association validators.
 - [ ] Wire active v5 save/load while retaining v4 read compatibility; add source regression and execute only when authorized.
 - **Disposition:** B6 audit complete; no schema activation. Engineering acceptance remains OPEN.
+
+
+## 2026-12-29 — SLD B6.1 controller typed connection forwarding
+
+- [x] Preserve typed source/target references, intent and Core binding through SLDController.add_connection.
+- [x] Preserve connection kind, Core connection grouping metadata, presentation owner and projection source.
+- [ ] Supply explicit typed intents/references for branch-lead and Simple Wire projection/reconciliation paths.
+- [ ] Complete v4→v5 migration, v5 validation and active workspace persistence wiring.
+- **Disposition:** controller boundary source fix fetched back; B6 implementation and acceptance remain OPEN.
