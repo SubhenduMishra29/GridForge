@@ -477,3 +477,8 @@ Added an assertion that each injected partial SLD creation failure restores the 
 ### 2026-12-29 — B6.1 SLDController typed connection forwarding — SOURCE IMPLEMENTED
 - Controller now forwards typed endpoint references, intent and Core connection binding, plus connection kind/ownership/projection metadata. It no longer discards typed fields present on the SLDConnection object.
 - Missing typed fields are not synthesized; branch/Simple Wire projection and v4 migration remain open. Fetchback only; no tests or runtime checks. B6 acceptance remains OPEN.
+
+
+### 2026-12-29 — B6.2 Core terminal identity conflict — DECISION REQUIRED
+- SLD v5 requires terminal_id, but Core Terminal/EndpointReference identity is equipment ID + terminal_role and has no independent persisted terminal ID.
+- No inferred or display-derived terminal IDs will be created. Recommended resolution is to align SLD v5 core_terminal references to equipment_id + semantic_role; alternative is a coordinated Core terminal-ID schema expansion. Await user approval before v5 endpoint implementation. B6 remains OPEN.
