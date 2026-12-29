@@ -1967,6 +1967,7 @@ __all__ = [
     "InstrumentationWiringReadModel",
     "TemperatureSensorRouteHealthReadModel",
     "TemperatureSensorTerminalReadModel",
+    "TemperatureInstrumentReadModel",
     "InstrumentationWiringSchedulesReadModel",
     "ProtectionReadModel",
     "MeasurementChannelReadModel",
