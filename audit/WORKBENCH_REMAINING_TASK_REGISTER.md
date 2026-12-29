@@ -3757,3 +3757,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] B6.7c advance document/engineering/presentation counters once per successful outer transaction; integrate monotonic undo/redo and rollback.
 - [ ] B6.7d persist required revisions in v5 envelope and save snapshot; deterministic v4 migration.
 - **Disposition:** B6.7 ownership contract frozen; implementation remains OPEN. No partial counters introduced.
+
+
+## 2026-12-29 — A3.8.1 SLD binding qualification and generation ownership
+
+- [x] Propagate Application command context from `SLDService.execute()` into `_add_node()`.
+- [x] Require qualified bindings without an explicit transaction-visible Core object to resolve through the Application Core Network context.
+- [x] Validate exact equipment/incarnation correspondence before qualifying a binding.
+- [x] Make SLDService allocate a fresh monotonically increasing generation for each newly created qualified binding.
+- [x] Preserve historical legacy-unqualified payloads without inferring incarnation identity.
+- [ ] Reconcile all qualified-binding creation paths, including restore/import and undo/redo, against the final transaction-authority contract.
+- [ ] Complete static audit of every SLD binding constructor and every Application creation/reconciliation caller.
+- **Disposition:** A3.8.1 source correction implemented on the #2022 continuation branch; fetch-back confirmed. Acceptance pending; no tests/runtime checks.
