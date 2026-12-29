@@ -254,6 +254,37 @@ class SLDService:
                 })
                 continue
 
+            branch_binding = getattr(node, "core_binding", None)
+            if isinstance(branch_binding, Mapping):
+                try:
+                    branch_binding = SLDCoreEquipmentBinding.from_dict(branch_binding)
+                except (TypeError, ValueError):
+                    branch_binding = None
+            if (
+                not isinstance(branch_binding, SLDCoreEquipmentBinding)
+                or branch_binding.qualification != "qualified"
+                or branch_binding.incarnation_id is None
+            ):
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_UNQUALIFIED",
+                    "core_connection_id": core_id,
+                    "node_id": node_id,
+                    "document_id": document_id,
+                })
+                continue
+            live_incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+            if (
+                branch_binding.equipment_id != core_id
+                or branch_binding.incarnation_id != live_incarnation_id
+            ):
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_INCARNATION_MISMATCH",
+                    "core_connection_id": core_id,
+                    "node_id": node_id,
+                    "document_id": document_id,
+                })
+                continue
+
             by_id = {str(connection.connection_id): connection for _, connection in entries}
             from_link = by_id[f"sld-branch-{core_id}-from"]
             to_link = by_id[f"sld-branch-{core_id}-to"]
