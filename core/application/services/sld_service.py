@@ -2128,6 +2128,9 @@ class SLDService:
         transaction: Transaction,
         terminal_anchors: Mapping[str, tuple[float, float]] | None = None,
         route_geometry: Mapping[str, Any] | None = None,
+        endpoint_a: Mapping[str, Any] | None = None,
+        endpoint_b: Mapping[str, Any] | None = None,
+        source_revision: int | None = None,
     ) -> None:
         """Atomically replace one persistent SLD wire with an inserted node and two wires.
 
@@ -2368,6 +2371,148 @@ class SLDService:
 
         input_presentation_endpoint = presentation_endpoint(input_endpoint)
         output_presentation_endpoint = presentation_endpoint(output_endpoint)
+
+        def core_endpoint_payload(
+            value: Mapping[str, Any] | None,
+            *,
+            fallback: Any | None = None,
+        ) -> dict[str, Any]:
+            raw = dict(value or {})
+            kind = str(raw.get("kind", "")).lower()
+            if not kind and fallback is not None:
+                kind = "terminal" if fallback.kind.value == "equipment" else "bus"
+                if kind == "terminal":
+                    raw = {
+                        "kind": kind,
+                        "object_id": fallback.equipment_id,
+                        "terminal_role": fallback.terminal_role,
+                    }
+                else:
+                    raw = {
+                        "kind": kind,
+                        "object_id": fallback.bus_id,
+                        "attachment_id": fallback.attachment_id,
+                    }
+            if kind == "terminal":
+                equipment_id_value = str(raw.get("object_id") or raw.get("equipment_id") or "").strip()
+                role = str(raw.get("terminal_role") or raw.get("semantic_role") or "").strip()
+                if not equipment_id_value or not role:
+                    raise ValidationError(
+                        code="INSERTION_TYPED_ENDPOINT_INVALID",
+                        message="A replacement Simple Wire requires a complete Core equipment-terminal identity.",
+                        details={"endpoint": raw},
+                    )
+                if equipment_id_value == str(equipment_id):
+                    resolved_node_id = node_id
+                elif fallback is not None and (
+                    fallback.kind.value == "equipment"
+                    and str(fallback.equipment_id) == equipment_id_value
+                    and str(fallback.terminal_role) == role
+                ):
+                    resolved_node_id = str(fallback.node_id)
+                else:
+                    resolved_node = self.document.model.get_node_by_equipment_id_optional(equipment_id_value)
+                    if resolved_node is None:
+                        raise ValidationError(
+                            code="INSERTION_TYPED_ENDPOINT_NODE_MISSING",
+                            message="The SLD node for a replacement connection terminal cannot be resolved.",
+                            details={"equipment_id": equipment_id_value, "terminal_role": role},
+                        )
+                    resolved_node_id = str(resolved_node.node_id)
+                return {
+                    "kind": "core_terminal",
+                    "node_id": resolved_node_id,
+                    "equipment_id": equipment_id_value,
+                    "terminal_id": f"{equipment_id_value}:{role}",
+                    "semantic_role": role,
+                }
+            if kind == "bus":
+                bus_id_value = str(raw.get("object_id") or raw.get("bus_id") or "").strip()
+                attachment_id_value = str(raw.get("attachment_id") or "").strip()
+                if not bus_id_value or not attachment_id_value:
+                    raise ValidationError(
+                        code="INSERTION_TYPED_BUS_ENDPOINT_INVALID",
+                        message="A replacement Simple Wire Bus endpoint requires bus and attachment identities.",
+                        details={"endpoint": raw},
+                    )
+                if fallback is not None and (
+                    fallback.kind.value == "bus"
+                    and str(fallback.bus_id) == bus_id_value
+                    and str(fallback.attachment_id) == attachment_id_value
+                ):
+                    resolved_node_id = str(fallback.node_id)
+                    terminal_point_id = fallback.terminal_point_id
+                else:
+                    resolved_node = self.document.model.get_node_by_equipment_id_optional(bus_id_value)
+                    if resolved_node is None:
+                        raise ValidationError(
+                            code="INSERTION_TYPED_BUS_NODE_MISSING",
+                            message="The SLD node for a replacement connection Bus attachment cannot be resolved.",
+                            details={"bus_id": bus_id_value, "attachment_id": attachment_id_value},
+                        )
+                    resolved_node_id = str(resolved_node.node_id)
+                    terminal_point_id = None
+                payload = {
+                    "kind": "bus_attachment",
+                    "node_id": resolved_node_id,
+                    "bus_id": bus_id_value,
+                    "attachment_id": attachment_id_value,
+                }
+                if terminal_point_id:
+                    payload["terminal_point_id"] = str(terminal_point_id)
+                return payload
+            raise ValidationError(
+                code="INSERTION_TYPED_ENDPOINT_KIND_UNSUPPORTED",
+                message="Only Core terminal and Bus attachment endpoints can be used for electrical insertion.",
+                details={"endpoint": raw},
+            )
+
+        first_source_reference = core_endpoint_payload(endpoint_a, fallback=old_connection.source_endpoint)
+        first_target_reference = core_endpoint_payload(input_endpoint)
+        second_source_reference = core_endpoint_payload(output_endpoint)
+        second_target_reference = core_endpoint_payload(endpoint_b, fallback=old_connection.target_endpoint)
+        if source_revision is None:
+            source_revision = 0
+        if isinstance(source_revision, bool) or not isinstance(source_revision, int) or source_revision < 0:
+            raise ValidationError(
+                code="INSERTION_SOURCE_REVISION_INVALID",
+                message="The Core topology source revision must be a non-negative integer.",
+                details={"source_revision": source_revision},
+            )
+
+        def connection_contract(
+            connection_identity: str,
+            source_reference: Mapping[str, Any],
+            target_reference: Mapping[str, Any],
+        ) -> tuple[dict[str, Any], dict[str, Any]]:
+            provenance = {
+                "operation": "series_equipment_insertion",
+                "parent_connection_id": str(connection_id),
+                "root_connection_id": insertion_root_connection_id,
+                "insertion_equipment_id": str(equipment_id),
+                "replacement_connection_id": str(connection_identity),
+            }
+            intent = {
+                "kind": "simple_wire",
+                "state": "bound",
+                "provenance": provenance,
+                "validation": {"status": "validated_by_core_transaction"},
+            }
+            binding = {
+                "record_type": "simple_wire",
+                "connection_id": str(connection_identity),
+                "source_revision": int(source_revision),
+                "source_endpoint": dict(source_reference),
+                "target_endpoint": dict(target_reference),
+            }
+            return intent, binding
+
+        first_intent, first_binding = connection_contract(
+            first_core_id, first_source_reference, first_target_reference
+        )
+        second_intent, second_binding = connection_contract(
+            second_core_id, second_source_reference, second_target_reference
+        )
         properties = dict(old_connection.properties)
         # Preserve the complete insertion ancestry when another instrument is
         # inserted into either replacement lead. The immediate parent remains
@@ -2627,6 +2772,10 @@ class SLDService:
             route=route_for(first_polyline),
             properties=dict(properties, core_connection_id=first_core_id),
             layer_id=old_connection.layer_id,
+            source_reference=first_source_reference,
+            target_reference=first_target_reference,
+            intent=first_intent,
+            core_binding=first_binding,
         )
         created_connection_refs[first_id] = self.document.model.get_connection(first_id)
         self.document.model.create_connection(
@@ -2638,6 +2787,10 @@ class SLDService:
             route=route_for(second_polyline),
             properties=dict(properties, core_connection_id=second_core_id),
             layer_id=old_connection.layer_id,
+            source_reference=second_source_reference,
+            target_reference=second_target_reference,
+            intent=second_intent,
+            core_binding=second_binding,
         )
         created_connection_refs[second_id] = self.document.model.get_connection(second_id)
         self.document.mark_modified()
