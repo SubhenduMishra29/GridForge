@@ -106,6 +106,8 @@ class AcquisitionDiagnostic:
     message: str
     timestamp: float
     severity: str = "WARNING"
+    project_id: str | None = None
+    activation_generation: int | None = None
 
     def __post_init__(self) -> None:
         for name in ("profile_id", "channel_id", "code", "message"):
@@ -116,6 +118,18 @@ class AcquisitionDiagnostic:
             raise ValueError("Unsupported acquisition diagnostic severity.")
         if isinstance(self.timestamp, bool) or not isinstance(self.timestamp, (int, float)) or not math.isfinite(self.timestamp):
             raise ValueError("Diagnostic timestamp must be finite.")
+        if self.project_id is not None and (
+            not isinstance(self.project_id, str) or not self.project_id.strip()
+        ):
+            raise ValueError("project_id must be a non-empty string or None.")
+        if self.activation_generation is not None and (
+            isinstance(self.activation_generation, bool)
+            or not isinstance(self.activation_generation, int)
+            or self.activation_generation < 1
+        ):
+            raise ValueError("activation_generation must be positive or None.")
+        if (self.project_id is None) != (self.activation_generation is None):
+            raise ValueError("Diagnostic project identity and activation generation must be supplied together.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,9 +187,13 @@ class AcquisitionHealthService:
         severity: str = "WARNING",
     ) -> AcquisitionDiagnostic:
         now = self._clock()
+        project_id = self._channels.project_id
+        generation = self._channels.activation_generation
         diagnostic = AcquisitionDiagnostic(
             profile_id=profile_id, channel_id=channel_id, code=code,
             message=message, timestamp=now, severity=severity,
+            project_id=project_id if isinstance(project_id, str) else None,
+            activation_generation=generation if isinstance(project_id, str) else None,
         )
         # Do not invent or mutate a MeasurementChannel value when an adapter fails.
         with self._lock:
@@ -184,8 +202,16 @@ class AcquisitionHealthService:
 
     @property
     def diagnostics(self) -> tuple[AcquisitionDiagnostic, ...]:
+        project_id = self._channels.project_id
+        generation = self._channels.activation_generation
+        if not isinstance(project_id, str) or not project_id.strip() or generation < 1:
+            return ()
         with self._lock:
-            return tuple(self._diagnostics)
+            return tuple(
+                item for item in self._diagnostics
+                if item.project_id == project_id
+                and item.activation_generation == generation
+            )
 
     def clear_diagnostics(self, *, profile_id: str | None = None) -> None:
         with self._lock:
