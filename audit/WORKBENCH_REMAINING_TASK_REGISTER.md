@@ -3818,3 +3818,13 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Complete source-level annotation/layer and package-level structural validation review.
 - [ ] Verify project activation, document switching, and save/reopen preserve binding generations and connection intent.
 - Status: source integration committed; runtime and engineering acceptance remain open.
+
+
+## 2026-12-29 — A3.8.6 project lifecycle
+- [x] Trace package load/migration through typed presentation collection deserialization and transactional project activation.
+- [x] Trace active document adoption and document switching through DocumentManager and Application presentation binding.
+- [x] Trace save snapshots through per-document v5 serialization and canonical persistence validation.
+- [x] Normalize missing active_document_id to the first persisted document when a non-empty collection is present.
+- [ ] Verify multi-document save/reopen preserves all node binding revisions, connection intents and Core connection bindings.
+- [ ] Verify document-switch allocator behavior when inactive documents contain higher binding generations.
+- Status: source audit/correction committed; lifecycle acceptance remains open.
