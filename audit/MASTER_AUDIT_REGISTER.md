@@ -2980,3 +2980,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Adapter does not create Core objects or perform package migration. Migration fixture source and whole-project migration integration remain pending.
 - Changed source files fetched back. No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
 - Disposition: A2 SOURCE IMPLEMENTED; source/API review and migration fixture authoring remain open.
+
+
+### GF-MASTER-0198 — A2 compatibility review (2026-12-29)
+
+- Exact target-branch consumer review completed for SLDModel, SLDDocument, SLD command payloads, SLDService snapshots/rollback, controller, canvas projection and v4 persistence validation.
+- Identified end-to-end blockers: model factory arguments, v5 document serializer/validator, typed Application command payloads and inverse journals, SLDService snapshot preservation, controller/canvas typed Core binding lookup, and project-scoped quarantine persistence.
+- Section 31 records dependency-ordered corrections and blocks A3 revision work and schema cutover until the compatibility surface is addressed.
+- No additional production source changed; no tests/imports/compilation/CI/runtime/GUI/engineering checks run.
+- Disposition: A2 compatibility review complete; end-to-end integration remains incomplete.
