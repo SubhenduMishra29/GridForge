@@ -4199,3 +4199,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Transient annotation reflow uses realized scene bounds for visible committed/draft equipment, committed/draft connections and phase-domain overlay segments. Each annotation excludes only its owning equipment; all visible wires remain obstacles.
 - Existing priority/density/zoom and scale-down/hide rules remain. No Core/Application state, equipment/endpoint identity, topology, route ownership or persisted annotation coordinates change.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Dense route, multi-label, hidden-layer, zoom/high-DPI and viewport-edge GUI acceptance remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 VIS-DRAW-01 — viewport-edge annotation readability (2026-12-29)
+
+- Engineer journey: pan, zoom and resize a dense SLD while keeping equipment labels readable rather than clipped at the visible canvas boundary.
+- Renderer reflow reads the active viewport's scene bounds and refreshes on navigation scroll, zoom and view resize notifications. Labels receive transient edge correction from their authored base position, then are checked again against equipment, visible wires and higher-priority labels.
+- Existing scale-down behavior remains; a label that cannot fit and remain collision-free is temporarily hidden and reconsidered on subsequent viewport changes. No authored/persisted annotation position or terminal-block layout offset is changed by reflow.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Edge/corner, tiny viewport, repeated pan/zoom/resize, terminal-block drag/commit and high-DPI GUI acceptance remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
