@@ -436,3 +436,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Historical records without the field restore as legacy-unqualified. Restoration does not mint an identity and occurs before Network registration.
 - The backing identity is excluded from generic mutable state serialization. Core serialization schema remains v1 with additive DTO compatibility.
 - B5 SLD binding/reconciliation, B6 active SLD v5 persistence wiring, and B7 lifecycle/rollback remain open. Source-only fetchback; no runtime or test acceptance.
+
+
+### SLD — A3.22 B5 binding qualification and update reconciliation (2026-12-29)
+- Added explicit qualified/legacy-unqualified SLD Core binding semantics with incarnation UUID and nullable binding generation.
+- New Core-backed projected nodes receive qualified bindings from authoritative transaction-visible Core objects. Update reconciliation checks exact logical ID and incarnation and preserves generation for same-incarnation updates.
+- Older typed binding payloads are treated as legacy-unqualified and cannot authorize reconciliation.
+- Remaining: delete-incarnation fencing, insertion/branch/replacement reconciliation audit, active v5 persistence wiring and undo/redo/rollback coverage. Source-only fetchback; engineering acceptance pending.
