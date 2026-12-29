@@ -598,8 +598,10 @@ class SLDModel:
         properties: Optional[Mapping[str, Any]] = None,
         presentation: SymbolBase | Mapping[str, Any] | None = None,
         layer_id: str = "default",
+        authoring: SLDEquipmentAuthoring | Mapping[str, Any] | None = None,
+        core_binding: SLDCoreEquipmentBinding | Mapping[str, Any] | None = None,
     ) -> SLDNode:
-        """Create and add an SLD node."""
+        """Create and add an SLD node, preserving typed authoring and Core identity."""
         node = SLDNode(
             node_id=node_id,
             equipment_id=equipment_id,
@@ -608,6 +610,8 @@ class SLDModel:
             presentation=presentation,
             properties=dict(properties or {}),
             layer_id=layer_id,
+            authoring=authoring,
+            core_binding=core_binding,
         )
         return self.add_node(node)
 
@@ -744,8 +748,12 @@ class SLDModel:
         route: SLDRoute | Mapping[str, Any] | None = None,
         properties: Optional[Mapping[str, Any]] = None,
         layer_id: str = "default",
+        source_reference: SLDEndpointReference | Mapping[str, Any] | None = None,
+        target_reference: SLDEndpointReference | Mapping[str, Any] | None = None,
+        intent: SLDConnectionIntent | Mapping[str, Any] | None = None,
+        core_binding: SLDCoreConnectionBinding | Mapping[str, Any] | None = None,
     ) -> SLDConnection:
-        """Create and add one complete canonical SLD connection state."""
+        """Create and add a connection while preserving typed endpoint and intent contracts."""
         connection = SLDConnection(
             connection_id=connection_id,
             source_node_id=source_node_id,
@@ -755,6 +763,10 @@ class SLDModel:
             route=SLDRoute.from_dict(route) if isinstance(route, Mapping) else (route or SLDRoute()),
             properties=dict(properties or {}),
             layer_id=layer_id,
+            source_reference=source_reference,
+            target_reference=target_reference,
+            intent=intent,
+            core_binding=core_binding,
         )
         return self.add_connection(connection)
 
