@@ -643,7 +643,7 @@ class _SLDSchema3To4(SLDMigration):
         return result
 
 
-class _SLDSchema4To5:
+class _SLDSchema4To5(SLDMigration):
     """Conservatively convert v4 SLD records to the typed v5 contract."""
     source_schema = 4
     target_schema = 5
@@ -668,10 +668,13 @@ class _SLDSchema4To5:
             return {"kind": "bus_attachment", "node_id": node_id, **{key: endpoint[key] for key in required}}
         return None
 
-    def migrate(self, data: Mapping[str, Any]) -> dict[str, Any]:
+    def migrate(self, data: Mapping[str, Any], *, project_id: str, document_index: int, existing_document_ids: set[str]) -> dict[str, Any]:
+        del document_index, existing_document_ids
         if not isinstance(data, Mapping) or data.get("schema") != 4:
             raise SLDMigrationError("SLD schema 4-to-5 received a non-schema-4 payload.")
         result = deepcopy(dict(data))
+        if result.get("project_id") != project_id:
+            raise SLDMigrationError("SLD schema 4-to-5 project_id does not match the owning project.")
         model = result.get("model")
         if not isinstance(model, Mapping):
             raise SLDMigrationError("SLD schema 4-to-5 requires a model object.")
@@ -728,7 +731,8 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
     if not isinstance(data, Mapping):
         raise SLDMigrationError("SLD v5 document must be an object.")
     document_fields = {"schema", "document_id", "project_id", "document_type", "name", "metadata", "model", "annotation_blocks", "layers"}
-    _sld_unknown(data, frozenset(document_fields), "v5 document")
+    if set(data) != document_fields:
+        raise SLDMigrationError("SLD v5 document has missing or unknown envelope fields.")
     if isinstance(data.get("schema"), bool) or data.get("schema") != 5:
         raise SLDMigrationError("SLD v5 document schema must be integer 5.")
     for field in ("document_id", "project_id", "name"):
@@ -845,9 +849,12 @@ def _sld_number(value: Any, field: str, context: str) -> None:
 
 
 def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = None) -> None:
-    """Validate canonical schema-4 SLD structure without constructing runtime state."""
+    """Validate the active canonical SLD schema without constructing runtime state."""
     if not isinstance(data, Mapping):
         raise SLDMigrationError("SLD document must be an object.")
+    if data.get("schema") == 5:
+        validate_canonical_sld_v5(data, project_id=project_id)
+        return
     _sld_unknown(data, SLD_DOCUMENT_FIELDS, "document")
     if data.get("schema") != SLD_SCHEMA_VERSION:
         raise SLDMigrationError("SLD document must use schema " + str(SLD_SCHEMA_VERSION) + ".")
@@ -1086,7 +1093,9 @@ class ProjectPersistenceMigration:
         11: _ProjectSchema11To12(),
         12: _ProjectSchema12To13(),
     }
-    _sld_steps: dict[int, SLDMigration] = {1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4()}
+    _sld_steps: dict[int, SLDMigration] = {
+        1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4(), 4: _SLDSchema4To5()
+    }
 
     def migrate_project(self, data: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(data, Mapping):
