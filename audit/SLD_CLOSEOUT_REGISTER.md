@@ -443,3 +443,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - New Core-backed projected nodes receive qualified bindings from authoritative transaction-visible Core objects. Update reconciliation checks exact logical ID and incarnation and preserves generation for same-incarnation updates.
 - Older typed binding payloads are treated as legacy-unqualified and cannot authorize reconciliation.
 - Remaining: delete-incarnation fencing, insertion/branch/replacement reconciliation audit, active v5 persistence wiring and undo/redo/rollback coverage. Source-only fetchback; engineering acceptance pending.
+
+
+### 2026-12-29 — #2022 integration base reconciled before SLD continuation
+- Rechecked root and contributor-repository open PR inventory: #2022 is the sole open PR; it remains Draft and is not merged into main. Contributor forks report no open PRs.
+- Reconciled the five-commit main delta into the #2022 working branch with merge commit `1baf24c67e53043d8aa3928ef9149e502db2903e`, preserving the #2022 tree and both histories. Branch compare now reports 1277 commits ahead and zero behind main. The overlapping Drawing Manager and DWG README files retain the more complete #2022 versions (action-error scope invalidation and schema-4 extents/orientation/viewport-fit documentation); the other three paths are byte-identical.
+- Related closed contribution PRs were dispositioned as already integrated, superseded or duplicate rather than merged wholesale. SLD identity lifecycle work remains on the same #2022 branch. Next implementation sequence remains B5.2 deletion-result identity handoff, then B5.3 branch replacement incarnation continuity. B5.2 is not closed until the aggregate child-result boundary is corrected.
+- Source/history comparison only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. Engineering acceptance remains pending.
