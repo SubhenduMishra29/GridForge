@@ -711,3 +711,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - They are absent from the 21-type Application creation/deletion command catalogue and inspected Network registration path. TemperatureInstrument inventory records only reference `sensor_equipment_id`; they do not provide sensor Core lifecycle.
 - [ ] Decide authoritative owner and add a complete transactional create/update/delete/undo/redo lifecycle plus terminal projection contract for RTD/Thermocouple. Keep TemperatureInstrument service/inventory ownership distinct.
 - A3.12 is complete for the 21 routed Network equipment families, but overall ElectricalObject lifecycle reconciliation remains open until this gap is resolved.
+
+
+### A3.13 source audit correction — RTD/Thermocouple Network ownership (2026-12-29)
+- [x] Correct the prior claim that RTD/Thermocouple lack Network registration support: NetworkRegistry already includes both types in its canonical identity registry and typed projections, with add/remove operations; Network exposes matching membership methods.
+- [x] Confirm these sensor memberships do not invalidate power topology.
+- [x] Confirm TemperatureInstrumentService resolves sensor equipment IDs through the canonical Network and validates exact Core terminal owner/role.
+- [ ] Add Application-owned transactional create/update/delete commands and typed delete capabilities for RTD/Thermocouple; do not add a parallel identity registry.
+- [ ] Trace persistence serialization/restoration and cross-canvas terminal projections/numbering before implementation.
+- TemperatureInstrument remains a separate inventory aggregate that references Core sensor identities. Source-only; acceptance pending.
