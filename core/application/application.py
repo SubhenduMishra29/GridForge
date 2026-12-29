@@ -6598,6 +6598,7 @@ class Application:
                 connection_id=str(metadata["branch_id"]),
                 expected_kind=str(metadata["previous_type"]).upper(),
                 replacement_kind=str(metadata["replacement_type"]).upper(),
+                core_object=result.value,
                 transaction=transaction,
             )
             return
