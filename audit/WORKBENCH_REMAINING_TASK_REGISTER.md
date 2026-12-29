@@ -3947,3 +3947,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify direct Line/Cable construction, create/undo/redo and replacement/undo/redo when authorized.
 - [ ] Confirm all other equipment-family constructors and lifecycle paths; A3.12 family reconciliation remains open.
 - Status: source selectively integrated; acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-06 palette stroke-weight parity
+- [x] Apply explicit canonical line `stroke_width` metadata in `PaletteSymbolAdapter` with scoped painter state restoration.
+- [ ] Confirm palette/preview/committed Busbar parity in the authorized GUI reference review.
+- Status: source correction integrated from PR #2100; acceptance pending. No runtime/GUI checks run.
