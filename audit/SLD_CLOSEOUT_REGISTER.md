@@ -575,3 +575,9 @@ A3.8.6 allocator refinement:
 - Canonical v5 persistence validation enforces the same contract before activation.
 - Source audit covered structural mutation, route edits, series insertion, reconciliation compensation and undo/redo snapshots. No alternate route-geometry owner or Core-topology authority was introduced.
 - Runtime lifecycle acceptance remains pending.
+
+
+A3.8.7 refinement — preserve legacy endpoint evidence with explicit intent
+- Found a serialization loss edge case: SLDConnection.to_v5_dict() preserved legacy source/target endpoint payloads only when intent was absent. A connection with an existing incomplete/ready/invalid intent and still-populated legacy endpoint fields omitted those fields from v5 output.
+- Updated v5 serialization to merge any still-present legacy source/target endpoint payloads into intent provenance without replacing existing provenance values or changing intent state/validation. Typed endpoint references remain the canonical endpoint contract; legacy evidence remains non-authoritative and cannot promote Core topology.
+- No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
