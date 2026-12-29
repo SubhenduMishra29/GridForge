@@ -3674,3 +3674,17 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Add/retain source regression for connected/unconnected branch conversion, stale incarnation, rollback, undo and redo; execute only when authorized.
 - [ ] Complete B6 active SLD v5 persistence wiring and full SLD engineer-journey acceptance.
 - **Disposition:** B5.3 source implementation fetched back; engineering acceptance remains OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks.
+
+
+## 2026-12-29 — SLD B6 active v5 persistence dependencies
+
+- [x] Confirm active workspace path still uses schema-v4 SLDDocument.to_dict/from_dict.
+- [x] Confirm v5 serializers exist but are not active and the current v5 envelope lacks frozen revision counters.
+- [x] Identify live connection paths missing explicit v5 intent/references/bindings: SLDController, branch-lead projection and Simple Wire projection/reconciliation.
+- [x] Identify v4 compatibility gap: unresolved legacy equipment references must become typed legacy_unqualified bindings, not null bindings; preserve original source payload/quarantine.
+- [x] Identify v4-only canonical and Core association validators plus ProjectPersistenceService load-time validation ordering.
+- [ ] Complete v5 document envelope/revisions/migration quarantine.
+- [ ] Propagate typed endpoint references, connection intents and Core connection bindings through all live create/reconcile/reconnect/undo paths.
+- [ ] Implement deterministic v4→v5 migration and strict v5 structural/Core association validators.
+- [ ] Wire active v5 save/load while retaining v4 read compatibility; add source regression and execute only when authorized.
+- **Disposition:** B6 audit complete; no schema activation. Engineering acceptance remains OPEN.
