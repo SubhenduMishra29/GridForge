@@ -2130,7 +2130,7 @@ class SLDService:
         route_geometry: Mapping[str, Any] | None = None,
         endpoint_a: Mapping[str, Any] | None = None,
         endpoint_b: Mapping[str, Any] | None = None,
-        source_revision: int | None = None,
+        source_revision: int,
     ) -> None:
         """Atomically replace one persistent SLD wire with an inserted node and two wires.
 
@@ -2527,12 +2527,10 @@ class SLDService:
                 message="Typed replacement endpoint references do not follow the captured SLD connection direction.",
                 details={"connection_id": str(connection_id)},
             )
-        if source_revision is None:
-            source_revision = 0
         if isinstance(source_revision, bool) or not isinstance(source_revision, int) or source_revision < 0:
             raise ValidationError(
                 code="INSERTION_SOURCE_REVISION_INVALID",
-                message="The Core topology source revision must be a non-negative integer.",
+                message="A committed Core connection requires an explicit non-negative topology revision.",
                 details={"source_revision": source_revision},
             )
 
