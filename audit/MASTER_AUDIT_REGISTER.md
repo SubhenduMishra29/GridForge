@@ -3166,3 +3166,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Acquisition diagnostic records carry project ID + activation generation and the accessor filters to the active MeasurementChannelService scope, preventing stale diagnostics from leaking across project switches with reused channel IDs.
 - Health evaluation remains on-demand; no polling cadence or background worker was invented. Acquisition readiness remains distinct from field commissioning and Control qualification.
 - Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+### GF-MASTER-0218 — Physical sensor interface and installation join (2026-12-29)
+
+- Exposed canonical `MeasurementSourceReference` and `source_installation_id` in detached MeasurementChannel configuration reads.
+- Joined each RTD/Thermocouple channel to the active-generation ProjectInstrumentationCollection by exact Core sensor/source ID, source family, interface ID and installation ID; validated interface quantity, analog kind, unit, signal type and declared phase.
+- Instrumentation now displays physical source family/interface/installation/monitored asset data. Ambiguous or unresolved references remain explicit statuses; no labels/list-order inference.
+- Physical source validation gates acquisition readiness. Core terminal-based channels remain separately identified as `CORE_TERMINAL_SOURCE`.
+- This is not a cable-continuity claim. Temperature sensor leads, transmitter/receiver terminals and cable route continuity remain under TemperatureInstrumentService + InstrumentationWiringService and require a dedicated read projection.
+- Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
