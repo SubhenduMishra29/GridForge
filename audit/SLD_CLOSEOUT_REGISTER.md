@@ -621,3 +621,12 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Bus-ended leads remain explicitly incomplete/unbound until the canonical Bus terminal-point identity is available. The opposite lead may still receive a valid binding. The audit now distinguishes intentional incomplete lead state from a missing binding and checks bound intent consistency.
 - No new Core topology records are created for the SLD leads. Existing route geometry and paired-link identities remain the sole SLD route representation.
 - Source fetch-back only. Undo/redo, project activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+### 2026-12-29 — A3.8.13 Line/Cable typed bindings during committed Simple Wire replacement — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application replacement reconciliation now validates the exact transaction-visible Core branch object, canonical FROM/TO terminal ownership and roles, and the ordered endpoint snapshots returned by the replacement command.
+- The replacement uses the command's authoritative endpoint mappings to resolve the external SLD endpoints; it does not infer endpoint identity from the removed Simple Wire's legacy properties.
+- Each replacement lead receives its own typed binding to the same Core Line/Cable record: FROM lead = external source to branch FROM; TO lead = branch TO to external target. Each lead receives a matching bound intent when its external terminal identity is authoritative.
+- Bus-ended leads remain explicitly incomplete and unbound, with no fabricated Bus terminal-point identity. The other terminal-ended lead may still be bound independently.
+- The original route split, paired lead identities, branch node identity, layer and route ownership remain unchanged. All SLD changes remain inside the existing Core replacement transaction and its inverse journal.
+- Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
