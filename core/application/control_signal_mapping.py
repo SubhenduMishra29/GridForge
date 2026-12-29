@@ -16,6 +16,7 @@ import math
 from typing import Any, Mapping
 
 from .read_service import ReadService
+from .measurement_channel_qualification import is_instrument_backed_measurement_source_type
 
 
 def _freeze_snapshot(value: Any) -> Any:
@@ -424,11 +425,7 @@ class ControlSignalMapping:
                     signal_quality = ControlSignalQuality.WRONG_TYPE
 
                 source_equipment_type = str(envelope.get("source_equipment_type") or "").strip().casefold()
-                instrument_backed = source_equipment_type in {
-                    "ct", "current_transformer", "current_transformers",
-                    "pt", "potential_transformer", "potential_transformers",
-                    "cvt", "capacitive_voltage_transformer", "capacitive_voltage_transformers",
-                }
+                instrument_backed = is_instrument_backed_measurement_source_type(source_equipment_type)
                 if instrument_backed:
                     commissioning_status = str(envelope.get("commissioning_status", "")).strip().upper()
                     if commissioning_status != "QUALIFIED":
