@@ -29,6 +29,7 @@ from core.network.topology_snapshot import CTFeederSequence, TopologySnapshot
 from core.network.phase_domain_conductor_network import PhaseDomainConductorNetwork
 
 from .command import Command
+from .endpoint_resolver import EndpointResolver
 from .configuration_review import ConfigurationReviewRecord
 from core.measurement.project_instrumentation import ProjectInstrumentationCollection
 from .services.project_instrumentation_service import ProjectInstrumentationService
@@ -7180,6 +7181,110 @@ class Application:
             return
 
         if self._sld_service is None:
+            return
+
+        if command_type == "model.reconnect_terminal":
+            metadata = result.metadata
+            terminal_ref = command.payload["terminal"]
+            target_ref = command.payload["target"]
+            branch_id = str(metadata.get("equipment_id") or "")
+            branch = network.get_by_identity(branch_id) if network is not None and branch_id else None
+            role = str(metadata.get("terminal_role") or "")
+            if branch is not None and str(getattr(branch, "element_type", "")).strip().lower() in {"line", "cable"} and role in {"FROM", "TO"}:
+                if (
+                    terminal_ref.object_id != branch_id
+                    or terminal_ref.terminal_role != role
+                    or getattr(branch, "from_terminal" if role == "FROM" else "to_terminal").owner is not branch
+                    or getattr(branch, "from_terminal" if role == "FROM" else "to_terminal").role != role
+                    or getattr(branch, "from_terminal" if role == "FROM" else "to_terminal").endpoint
+                    is not EndpointResolver.resolve(context, target_ref)
+                ):
+                    raise ValueError("Reconnected Line/Cable terminal does not match its authoritative Core branch endpoint.")
+                target_mapping = dict(target_ref.to_mapping())
+                if dict(metadata.get("target") or {}) != target_mapping:
+                    raise ValueError("Branch terminal reconnect result does not match its originating target reference.")
+                endpoint = self._sld_endpoint_for_committed_mapping(target_mapping)
+                endpoint.setdefault("terminal_point_id", None)
+                external_reference = None
+                if target_ref.is_terminal:
+                    external_reference = {
+                        "kind": "core_terminal",
+                        "node_id": endpoint["node_id"],
+                        "equipment_id": str(target_ref.object_id),
+                        "semantic_role": str(target_ref.terminal_role),
+                    }
+                topology_generation = getattr(getattr(network, "state", None), "topology_revision", None)
+                if external_reference is not None and (
+                    isinstance(topology_generation, bool)
+                    or not isinstance(topology_generation, int)
+                    or topology_generation < 0
+                ):
+                    raise RuntimeError("Branch endpoint binding requires an authoritative Core topology generation.")
+                self._sld_service.reconcile_core_branch_endpoint_reconnection(
+                    branch_id=branch_id,
+                    branch_kind=str(branch.element_type).strip().lower(),
+                    end=role,
+                    endpoint=endpoint,
+                    external_reference=external_reference,
+                    source_revision=topology_generation,
+                    command_id=command.command_id,
+                    transaction=transaction,
+                )
+            return
+
+        if command_type == "model.replace_branch_endpoints":
+            metadata = result.metadata
+            from_ref = command.payload["from_terminal"]
+            to_ref = command.payload["to_terminal"]
+            branch_id = str(from_ref.object_id)
+            branch = network.get_by_identity(branch_id) if network is not None else None
+            if (
+                branch is None
+                or str(getattr(branch, "element_type", "")).strip().lower() not in {"line", "cable"}
+                or to_ref.object_id != branch_id
+                or from_ref.terminal_role != "FROM"
+                or to_ref.terminal_role != "TO"
+                or branch.from_terminal.owner is not branch
+                or branch.to_terminal.owner is not branch
+                or branch.from_terminal.endpoint is not EndpointResolver.resolve(context, command.payload["target_from"])
+                or branch.to_terminal.endpoint is not EndpointResolver.resolve(context, command.payload["target_to"])
+            ):
+                raise ValueError("Paired endpoint replacement does not match the transaction-visible Core Line/Cable branch.")
+            topology_generation = getattr(getattr(network, "state", None), "topology_revision", None)
+            updates = (
+                ("FROM", command.payload["target_from"], metadata["from"]["target_endpoint"]),
+                ("TO", command.payload["target_to"], metadata["to"]["target_endpoint"]),
+            )
+            for role, target_ref, result_mapping in updates:
+                target_mapping = dict(target_ref.to_mapping())
+                if dict(result_mapping) != target_mapping:
+                    raise ValueError(f"Branch {role} endpoint replacement metadata differs from its command reference.")
+                endpoint = self._sld_endpoint_for_committed_mapping(target_mapping)
+                endpoint.setdefault("terminal_point_id", None)
+                external_reference = None
+                if target_ref.is_terminal:
+                    external_reference = {
+                        "kind": "core_terminal",
+                        "node_id": endpoint["node_id"],
+                        "equipment_id": str(target_ref.object_id),
+                        "semantic_role": str(target_ref.terminal_role),
+                    }
+                if external_reference is not None and (
+                    isinstance(topology_generation, bool)
+                    or not isinstance(topology_generation, int)
+                    or topology_generation < 0
+                ):
+                    raise RuntimeError("Paired branch endpoint bindings require an authoritative Core topology generation.")
+                self._sld_service.reconcile_core_branch_endpoint_reconnection(
+                    branch_id=branch_id,
+                    branch_kind=str(branch.element_type).strip().lower(),
+                    end=role,
+                    endpoint=endpoint,
+                    external_reference=external_reference,
+                    source_revision=topology_generation,
+                    command_id=command.command_id,
+                    transaction=transaction,
+                )
             return
 
         if command_type == "connectivity.replace_committed_simple_wire":
