@@ -124,6 +124,7 @@ class ControlWorkspace(QWidget):
             raise ValueError("ControlWorkspace requires the canonical SelectionManager.")
         self._selection_manager = selection_manager
         self._selection_bound = False
+        self._selection_reconciliation_active = False
         if not isinstance(auto_bind_selection, bool):
             raise TypeError("auto_bind_selection must be bool.")
         self._canvas = ControlCanvas()
@@ -1565,7 +1566,11 @@ class ControlWorkspace(QWidget):
 
     def _on_canonical_selection(self, selection_by_domain: object) -> None:
         """Project exact Control incarnation identities from shared selection."""
-        if self._disposed or not isinstance(selection_by_domain, dict):
+        if (
+            self._disposed
+            or self._selection_reconciliation_active
+            or not isinstance(selection_by_domain, dict)
+        ):
             return
         # Selection notifications can be queued across the project transition.
         # The payload has no project identity, so reject it unless it still
@@ -1574,6 +1579,22 @@ class ControlWorkspace(QWidget):
             return
         component_selections = tuple(selection_by_domain.get("control.component", ()))
         connection_selections = tuple(selection_by_domain.get("control.connection", ()))
+        # Control Inspector and canvas interactions are single-target today.
+        # Never silently project the last identity from an additive or mixed
+        # selection while SelectionManager still advertises several targets.
+        if (
+            len(component_selections) > 1
+            or len(connection_selections) > 1
+            or (component_selections and connection_selections)
+        ):
+            self._selection_reconciliation_active = True
+            try:
+                self._selection_manager.clear(domain="control.component")
+                self._selection_manager.clear(domain="control.connection")
+            finally:
+                self._selection_reconciliation_active = False
+            self._clear_canonical_control_selection()
+            return
         try:
             model = self._application.read_control()
         except RuntimeError:
