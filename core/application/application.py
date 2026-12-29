@@ -7470,6 +7470,50 @@ class Application:
                 raise ValueError("Line/Cable endpoints must be distinct.")
             source = self._sld_endpoint_for_reference(source_ref)
             target = self._sld_endpoint_for_reference(target_ref)
+            network = getattr(self._command_manager.context, "network", None)
+            if network is None or network.get_by_identity(connection_id) is not result.value:
+                raise RuntimeError("Line/Cable SLD binding requires the exact transaction-visible Core branch object.")
+            if (
+                result.value.from_terminal.owner is not result.value
+                or result.value.to_terminal.owner is not result.value
+                or result.value.from_terminal.role != "FROM"
+                or result.value.to_terminal.role != "TO"
+            ):
+                raise ValueError("Core branch terminal ownership or canonical FROM/TO roles are invalid.")
+            if source_ref.is_terminal:
+                if getattr(result.value.from_terminal.endpoint, "id", None) != str(source_ref.object_id):
+                    raise ValueError("Core branch FROM terminal does not match the originating endpoint reference.")
+            elif result.value.from_terminal.endpoint is not None:
+                raise ValueError("Core branch FROM terminal is connected but the command endpoint is not canonical.")
+            if target_ref.is_terminal:
+                if getattr(result.value.to_terminal.endpoint, "id", None) != str(target_ref.object_id):
+                    raise ValueError("Core branch TO terminal does not match the originating endpoint reference.")
+            elif result.value.to_terminal.endpoint is not None:
+                raise ValueError("Core branch TO terminal is connected but the command endpoint is not canonical.")
+
+            typed_source_reference = None
+            typed_target_reference = None
+            if source_ref.is_terminal and target_ref.is_terminal:
+                typed_source_reference = {
+                    "kind": "core_terminal",
+                    "node_id": source["node_id"],
+                    "equipment_id": str(source_ref.object_id),
+                    "semantic_role": str(source_ref.terminal_role),
+                }
+                typed_target_reference = {
+                    "kind": "core_terminal",
+                    "node_id": target["node_id"],
+                    "equipment_id": str(target_ref.object_id),
+                    "semantic_role": str(target_ref.terminal_role),
+                }
+            topology_state = getattr(network, "state", None)
+            source_revision = getattr(topology_state, "topology_revision", None)
+            if source_ref.is_terminal and target_ref.is_terminal and (
+                isinstance(source_revision, bool)
+                or not isinstance(source_revision, int)
+                or source_revision < 0
+            ):
+                raise RuntimeError("Typed Line/Cable binding requires an authoritative Core topology generation.")
             self._sld_service.reconcile_core_branch_create(
                 branch_id=connection_id,
                 branch_kind=connection_kind.lower(),
@@ -7483,6 +7527,10 @@ class Application:
                 y=command.payload.get("presentation_y"),
                 correlation_id=command.correlation_id,
                 causation_id=command.command_id,
+                source_reference=typed_source_reference,
+                target_reference=typed_target_reference,
+                source_revision=source_revision if typed_source_reference is not None else None,
+                command_id=command.command_id,
             )
             return
 
