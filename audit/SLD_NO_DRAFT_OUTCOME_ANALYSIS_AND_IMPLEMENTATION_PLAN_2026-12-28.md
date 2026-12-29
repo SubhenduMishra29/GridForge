@@ -2186,3 +2186,11 @@ B3 branch replacement is implemented; legacy import qualification remains couple
 - `deserialize_network()` restores the exact DTO identity through the controlled backing-field restoration boundary before validation and Network registration.
 - Core serialization schema remains v1: the new DTO field is additive, and historical field absence has explicit semantics. No project-package version change was made.
 - Fetchback verification only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. B5–B7 remain; engineering acceptance pending.
+
+
+### A3.22 — B5 SLD binding qualification and update reconciliation (2026-12-29)
+- Extended `SLDCoreEquipmentBinding` to carry `qualification`, `equipment_id`, `incarnation_id` and `binding_revision`. Qualified bindings require canonical lowercase UUID incarnation evidence and a non-negative integer binding generation. Legacy-unqualified bindings require null incarnation and generation.
+- Backward in-memory v5 typed payloads with only `equipment_id` and `binding_revision` are interpreted as legacy-unqualified; no identity is inferred from logical ID or previous generation.
+- SLDService maintains a monotonic per-document binding-generation allocator, seeded from qualified bindings present when a document is bound. New Core-backed projected nodes receive a qualified binding from the transaction-visible Core object.
+- Element update reconciliation now fails closed unless the node has a qualified binding matching both the Core logical ID and exact incarnation. Updates to the same incarnation preserve the binding generation; they do not create a new binding lifecycle.
+- Delete-incarnation fencing, every insertion/branch path, and active v5 persistence wiring remain for subsequent batches. Fetchback only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
