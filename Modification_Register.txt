@@ -25446,3 +25446,10 @@ A3.8.7 refinement — preserve legacy endpoint evidence with explicit intent
 - Found a serialization loss edge case: SLDConnection.to_v5_dict() preserved legacy source/target endpoint payloads only when intent was absent. A connection with an existing incomplete/ready/invalid intent and still-populated legacy endpoint fields omitted those fields from v5 output.
 - Updated v5 serialization to merge any still-present legacy source/target endpoint payloads into intent provenance without replacing existing provenance values or changing intent state/validation. Typed endpoint references remain the canonical endpoint contract; legacy evidence remains non-authoritative and cannot promote Core topology.
 - No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+A3.8.8 — Core-to-SLD connection reconciliation audit
+- Extended SLDService's non-mutating Core/SLD audit for Simple Wire and paired Line/Cable presentation links.
+- Active Core-bound links now report missing typed SLDCoreConnectionBinding, mismatched Core record identity/type, typed endpoint-reference disagreement, and stale source_revision relative to the authoritative Network.topology_revision. Existing endpoint mapping checks still compare the persisted presentation endpoints with authoritative Core endpoints; branch pairing checks still resolve the authoritative Line/Cable object and its paired SLD links.
+- No automatic repair or Core topology creation was added. Legacy core_connection_id properties are not promoted into typed bindings. Diagnostics are evidence for explicit reconciliation; SLD remains a projection and cannot authoritatively repair Core.
+- Audit invocation from project activation is not yet source-proven; this remains an integration task. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
