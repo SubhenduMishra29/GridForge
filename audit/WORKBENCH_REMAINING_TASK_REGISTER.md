@@ -3715,3 +3715,14 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Add strict Core association validation: resolve exact equipment and verify the semantic role exists in its actual Core terminal contract; reject stale/mismatched node/equipment/role references.
 - [ ] Complete typed endpoint/intent/binding propagation, v4 migration, v5 validators and active persistence wiring.
 - **Disposition:** B6.3 source changes fetched back; full B6 implementation and engineering acceptance remain OPEN.
+
+## 2026-12-29 — SLD B6.4 typed v5 Core association validation
+
+- [x] Add a schema-v5 Application association-validation path without replacing the active v4 validation path.
+- [x] Fence qualified SLD equipment bindings by exact Core equipment ID and equipment incarnation; preserve legacy-unqualified bindings as unresolved.
+- [x] Validate `core_terminal` endpoint equipment/node identity and require exactly one actual Core Terminal owned by the referenced equipment with the exact semantic role.
+- [x] Validate typed source/target endpoint references against connection node IDs and bound Core binding endpoint references.
+- [ ] Verify bound Core connectivity record identity, endpoint pair and source revision against authoritative Network connectivity.
+- [ ] Validate authoring-terminal and non-Core domain endpoint contracts; complete strict v5 structural/envelope validation and revision/provenance fields.
+- [ ] Complete v4 migration, all live typed-intent paths and active v5 persistence wiring.
+- **Disposition:** B6.4 validator source fetched back; B6 and engineering acceptance remain OPEN.
