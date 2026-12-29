@@ -685,3 +685,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete A3.12 family-wide creation/deletion/undo/redo reconciliation for all equipment families and non-power domain aggregates.
 - [ ] Verify persistence round-trip, recommission undo/redo, branch replacement undo/redo, and complete SLD engineer journeys when authorized.
 - Source integration complete for the merged tranches; acceptance remains pending. #2022 remains Draft/unmerged into `main`.
+
+
+### A3.12 — family-wide creation/deletion lifecycle reconciliation (2026-12-29 source audit)
+- [x] Match the 21 canonical `ElectricalObject` creation types to Core constructor incarnation support and Application service propagation.
+- [x] Confirm Network insertion and exact-object create inverse for the canonical electrical equipment services.
+- [x] Confirm typed delete command coverage for all 21 electrical equipment types and exact-object deletion inverse; deletion capability registry also includes Relay as a separate Protection-owned domain aggregate.
+- [x] Confirm pre-commit SLD projection uses authoritative `ApplicationResult.value`; Line/Cable retain dedicated branch projection. Confirm exact-incarnation delete fence and collision-safe SLD restore inverse.
+- [ ] Inspect all concrete creation handler dispatch bindings to prove every catalogue entry reaches its intended mutation service (source dispatch cross-reference still open).
+- [ ] Verify redo re-executes creates with fresh incarnation/binding generation; verify undo deletion restores the original Core object and SLD projection.
+- [ ] Verify all-family save/reopen and SLD/Control/Protection/Instrumentation terminal availability in an authorized acceptance pass.
+- [ ] Decide and document RTD/Thermocouple/TemperatureInstrument cross-canvas projection ownership without promoting domain inventory records into Core Network equipment by assumption.
+- Status: family source audit substantially reconciled; no implementation patch required by the inspected lifecycle paths. Acceptance pending.
