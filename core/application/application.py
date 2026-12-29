@@ -88,7 +88,7 @@ from .events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkCommitted,
     NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved, ProjectTransitionFailed,
     SLDPresentationChanged, TopologyChanged, ProtectionChanged, DrawingRegisterChanged,
-    MeasurementChannelChanged, CTTransientModelChanged, InstrumentationWiringChanged,
+    MeasurementChannelChanged, AcquisitionAdapterChanged, CTTransientModelChanged, InstrumentationWiringChanged,
     ValidationChanged, DraftChanged, StudyCaseCreated, StudyCaseUpdated,
     SimpleWireConnectionCreated, SimpleWireConnectionRemoved,
     JunctionCreated, JunctionRemoved,
