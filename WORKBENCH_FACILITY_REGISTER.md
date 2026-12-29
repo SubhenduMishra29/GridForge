@@ -779,3 +779,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - **Protection canvas:** live zoom percentage is now exposed through the existing Protection Status panel, driven only by its `NavigationController`.
 - Both workspace-owned listener subscriptions have explicit disposal cleanup before canvas disposal. Existing SLD zoom status work in #2109 remains a separate contribution; no duplicate shared status panel was introduced.
 - FBD spatial navigation applicability and Study result chart/table behavior remain outside this tranche. GUI/reference acceptance remains pending; source-only review performed.
+
+## 2026-12-29 — SH-11 Phase 1F correction: FBD canvas zoom
+
+- **FBD canvas:** confirmed spatial viewport (`FBDWorkspaceView` → `EngineeringCanvasView` → canonical `NavigationController`). Added live zoom percentage to the existing authoring status row with initial-scale projection and listener-driven updates.
+- FBD workspace disposal explicitly unregisters its listener before view disposal. This corrects the earlier facility note that FBD spatial applicability was unconfirmed.
+- Studies result charts/tables remain excluded from spatial zoom feedback. GUI/reference acceptance remains pending; source-only review performed.
