@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 from .application import Application
+from .events import TemperatureInstrumentInventoryChanged
+from .read_models import TemperatureInstrumentReadModel
 
 from .protection_audit_checkpoint import (
     ProtectionAuditCheckpointSigner,
@@ -363,6 +365,8 @@ __all__ = [
     "ValidationSeverity",
     "ValidationSummary",
     "ValidationService",
+    "TemperatureInstrumentInventoryChanged",
+    "TemperatureInstrumentReadModel",
     "TemperatureInstrumentService",
     "TemperatureInstrumentServiceState",
     "TemperatureInstrumentCommandHandlers",
