@@ -742,3 +742,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - SLD v5 `core_terminal` now requires `node_id`, `equipment_id` and `semantic_role`; optional phase/conductor/terminal-block fields are non-identity qualifiers. The synthetic `terminal_id` field has been removed from the typed reference contract.
 - Simple Wire insertion/replacement endpoint projection no longer fabricates an `equipment_id:role` terminal ID. It persists the Core equipment+role identity.
 - Source fetch-back confirmed both changes. Structural/Core association validation, typed intents for all live connection paths, v4 migration and active v5 persistence remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; acceptance pending.
+
+## 2026-12-29 — B6.4 typed SLD v5 Core association validation — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+
+- Added a schema-v5 association-validation path in Application ValidationService; the existing v4 association path remains intact.
+- Qualified node bindings must resolve to the exact Core equipment ID and matching equipment incarnation. Legacy-unqualified bindings remain unresolved and are not inferred/upgraded.
+- `core_terminal` references must resolve through their SLD node to the matching qualified Core equipment binding and to exactly one actual Core Terminal owned by that equipment with the requested semantic role.
+- Typed endpoint references are parsed strictly, checked against connection node IDs, and compared with the typed Core connection binding endpoints for bound intents. Missing endpoint/binding data and active Core bindings on unbound intents are rejected.
+- Core connectivity record/revision verification and non-Core domain endpoint association validation remain open. v5 persistence is not activated. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; acceptance pending.
