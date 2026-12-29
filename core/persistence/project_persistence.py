@@ -1086,6 +1086,12 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(
                 f"active_document_id {active_id!r} does not reference a persisted SLD document."
             )
+        # The workspace collection contract requires an active member whenever
+        # documents exist. Match the load-time fallback rather than returning a
+        # collection that selects documents[0] for Application.presentation but
+        # still carries active_document_id=None into ProjectPresentationCollection.
+        if active_id is None and normalized:
+            active_id = normalized[0]["document_id"]
         return {
             "schema": PRESENTATION_SCHEMA_VERSION,
             "documents": normalized,
