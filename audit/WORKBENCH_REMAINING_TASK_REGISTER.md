@@ -3697,3 +3697,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Supply explicit typed intents/references for branch-lead and Simple Wire projection/reconciliation paths.
 - [ ] Complete v4→v5 migration, v5 validation and active workspace persistence wiring.
 - **Disposition:** controller boundary source fix fetched back; B6 implementation and acceptance remain OPEN.
+
+
+## 2026-12-29 — SLD B6.2 Core terminal identity decision
+
+- [x] Confirm Core Terminal has no independent persisted ID; Core EndpointReference and TopologyEndpointReference use equipment ID + terminal role.
+- [x] Confirm frozen SLD v5 core_terminal currently requires terminal_id, creating a cross-layer identity mismatch.
+- [ ] Obtain approval to align v5 core_terminal to equipment_id + semantic_role, or authorize a wider durable Core terminal-ID expansion.
+- [ ] Do not fabricate terminal IDs or use display numbering as identity.
+- **Disposition:** B6 connection binding implementation is blocked pending the endpoint identity decision.
