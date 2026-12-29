@@ -25390,3 +25390,12 @@ BranchModelService Line↔Cable replacement now forwards the exact old.equipment
 - v5 connection serialization requires explicit persistent `SLDConnectionIntent` and typed endpoint references. Legacy v4 connections cannot be marked `bound` or assigned Core bindings merely from their old properties; migration must preserve them as non-authoritative/incomplete unless authoritative evidence exists.
 - **Disposition:** Do not switch the active serializer to v5 until the explicit schema-4-to-5 migration, v5 validation, endpoint compatibility mapping and persistence round-trip boundaries are implemented together. This is a save/reopen integrity blocker, not an accepted limitation.
 - Verification: static GitHub source inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+2026-12-29 — A3.8.4 — SLD v4-to-v5 migration contract added (staged, not active)
+- Added detached `migrate_sld_v4_to_v5()` and `validate_canonical_sld_v5()` in `core/persistence/migration.py`.
+- v4 node `equipment_id` migrates only to `legacy_unqualified` Core binding with null incarnation and generation; no UUID or binding generation is invented.
+- v4 connection endpoint information is retained in intent provenance. Structurally unambiguous equipment terminal roles and bus attachment triples receive typed references; all migrated connections remain `incomplete` with no Core binding pending explicit reconciliation.
+- Migration output retains the single `nodes` and `connections` arrays and does not duplicate route geometry.
+- Deliberately not registered as the active migration and not wired into project persistence yet: active package schema remains v4 until serializer, deserializer, v5 validator, and presentation collection transition are implemented atomically.
+- Verification: fetch-back/source inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
