@@ -3992,3 +3992,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify same-logical-ID recreation is rejected; verify Line↔Cable replacement and undo/redo preserve the original incarnation.
 - [ ] Verify save/reopen and full SLD branch engineer journey when authorized.
 - Status: adapted source integration complete; acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-29 — integration consolidation checkpoint
+- [x] Integrate PR #2123 (A3.19/A3.20) into #2022 at `61bc89ddb1f492338c832222a8c3c1d0804cc1cf`.
+- [x] Integrate PR #2124 (A3.17/A3.18 and selected SH-11 corrections) into #2022 at `dc7b3868d89c875a716dd1649ecf8c438054c5dc`.
+- [x] Reconcile and close 20 superseded contribution drafts while preserving their source branches and commit histories; #2022 remains the sole open Draft PR.
+- [ ] Complete A3.12 equipment-family creation/deletion lifecycle reconciliation beyond the confirmed Line/Cable and Bus paths.
+- [ ] Complete save/reopen, undo/redo, persistence round-trip and multi-document acceptance.
+- [ ] Complete GUI, keyboard/accessibility and engineer-journey acceptance after authorization.
+- Status: integration consolidation complete at source level; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks run. #2022 remains unmerged into `main`.
