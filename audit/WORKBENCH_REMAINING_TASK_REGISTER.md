@@ -4176,3 +4176,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add Control consumer mapping and qualification gating; Control pickers must expose only explicitly commissioned/qualified channels.
 - [ ] Complete project-switch, adapter re-registration, acquisition failure/rollback and engineer workflow acceptance after tests/runtime/GUI checks are authorized.
 - **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+## 2026-12-29 — A3.23 Adapter lifecycle events and producer health
+
+- [x] Add immutable project/activation-scoped Application event for adapter registration and unregistration.
+- [x] Bind runtime adapter lifecycle notifications to ApplicationEventBus.
+- [x] Refresh Instrumentation automatically on adapter registration/unregistration.
+- [x] Join trusted-clock sample age and acquisition producer diagnostics into sensor status.
+- [x] Scope diagnostic history to project ID + activation generation to prevent cross-project ID collision leakage.
+- [ ] Join physical source interface and wiring inventory by exact Core sensor/source-reference identity; do not infer physical connectivity.
+- [ ] Add Control consumer mapping and restrict Control source pickers to explicitly commissioned/qualified channels.
+- [ ] Define diagnostic acknowledgement/clear lifecycle and operator navigation without losing audit history.
+- [ ] Complete lifecycle, stale-diagnostic isolation, freshness and end-to-end engineer workflow acceptance after tests/runtime/GUI checks are authorized.
+- **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
