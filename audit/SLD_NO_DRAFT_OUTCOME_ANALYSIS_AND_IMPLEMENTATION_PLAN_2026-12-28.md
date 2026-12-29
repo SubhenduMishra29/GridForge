@@ -2194,3 +2194,14 @@ B3 branch replacement is implemented; legacy import qualification remains couple
 - SLDService maintains a monotonic per-document binding-generation allocator, seeded from qualified bindings present when a document is bound. New Core-backed projected nodes receive a qualified binding from the transaction-visible Core object.
 - Element update reconciliation now fails closed unless the node has a qualified binding matching both the Core logical ID and exact incarnation. Updates to the same incarnation preserve the binding generation; they do not create a new binding lifecycle.
 - Delete-incarnation fencing, every insertion/branch path, and active v5 persistence wiring remain for subsequent batches. Fetchback only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+### A3.23 — B5.2 deletion-result identity fencing (2026-12-29)
+
+**Source implementation:**
+- `execute_selection_delete_batch` retains each child `ApplicationResult` with the exact child command ID and type. The aggregate result carries an ordered immutable tuple; Application constructs a command-ID map and rejects missing, duplicate, unexpected or mismatched child records before reconciliation.
+- For each typed Core deletion, Application validates `result.value.id` against the child command's logical equipment identity and passes the exact removed object to SLDService. Standalone deletion follows the same authoritative result path.
+- `reconcile_element_delete` now requires a qualified typed binding and exact incarnation match before changing the SLD node. Missing/legacy-unqualified bindings are preserved as unresolved without mutation. A qualified mismatch raises within the shared Core+SLD transaction and triggers rollback.
+- Qualified nodes retained for engineer-owned presentation are orphaned with `core_binding=None`; the undo snapshot retains the original binding and node/connection state. Standalone Line/Cable deletion no longer invokes equipment reconciliation twice.
+
+**Remaining:** source-level undo/redo and rollback path audit; branch replacement identity continuity (B5.3); active SLD v5 persistence wiring; regression source and authorized execution; engineer-journey acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
