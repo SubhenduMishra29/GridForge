@@ -618,3 +618,19 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Normal Application creation flows through `ModelCommandHandlers` → `ModelService` facade → domain service constructors → Network registration. Direct model construction/network registration also exists in lower-level engineering/bootstrap/test setup and must be classified separately.
 - Correction to A3.12: CommandManager re-executes the immutable original command, but existing creation command constructors do not carry an equipment-incarnation UUID. `command_id` is command identity, not equipment incarnation. A command-carried token is a proposed insertion point, not current behavior.
 - A safe coordinated implementation must update creation command payloads, handlers/services, Core model/DTO/network serializer, active SLDDocument adapter path, canonical SLD schema validator/migrations and binding reconciliation together. No source/schema changes in this audit. Next: finish direct-construction/import/bootstrap inventory and enumerate typed binding creation/reconciliation callers. Source-only; engineering acceptance pending.
+
+### SH-11 VIS-DRAW-01 — annotation clearance from equipment and conductors (2026-12-29)
+
+- **Surface:** SLD annotation layout in dense electrical diagrams.
+- **Implemented:** visible committed/draft equipment, committed/draft wires and phase-domain overlay segments participate in transient annotation collision avoidance; only the owning equipment symbol is excluded for its label.
+- **Ownership:** renderer-only presentation geometry; no persisted-coordinate, endpoint/topology or Core/Application mutation.
+- **Acceptance pending:** dense routes, terminal-block/multiple labels, hidden layers, zoom/high-DPI and viewport-edge clipping. Source fetch-back only; no tests or runtime/GUI checks were run.
+
+
+### SH-11 VIS-DRAW-01 — viewport-edge annotation containment (2026-12-29)
+
+- **Surface:** SLD annotation presentation during pan, zoom and viewport resize.
+- **Implemented:** renderer reads the active viewport scene bounds; NavigationController publishes scroll/zoom changes and GraphicsView publishes resize changes. Non-selectable labels are transiently translated from authored base coordinates to remain inside the viewport, then collision-checked against equipment, wires and higher-priority labels. Selectable terminal-block labels are not translated, preserving drag-to-commit coordinates; they are scaled or hidden until fully in view.
+- **Fallback:** existing scale-down ladder is retained; labels that cannot fit and remain collision-free are temporarily hidden and reevaluated after viewport changes.
+- **Ownership:** renderer/navigation presentation only; no persistent annotation movement, Core/Application mutation or topology changes.
+- **Acceptance pending:** edge/corner labels, tiny viewports, repeated pan/zoom/resize, terminal-block visibility/drag-commit and high-DPI GUI inspection. No tests or runtime/GUI checks were run.
