@@ -978,6 +978,112 @@ class ProtectionMeasurementBindingReadModel:
                 raise ValueError(f"{name} must be non-empty or None.")
 
 
+
+@dataclass(frozen=True, slots=True)
+class TemperatureInstrumentReadModel:
+    """Detached per-instrument engineering projection; never a second inventory authority."""
+
+    project_id: str
+    activation_generation: int
+    instrument_id: str
+    tag: str
+    service: str
+    asset_id: str
+    location: str
+    sensor_equipment_id: str
+    sensor_equipment_incarnation_id: str | None
+    sensor_technology: str
+    sensor_configuration: str | None
+    input_mode: str
+    thermocouple_type: str | None
+    measurement_channel_id: str | None
+    unit: str | None
+    range_min: float | None
+    range_max: float | None
+    sensor_terminals: tuple[Mapping[str, Any], ...] = ()
+    core_sensor_terminals: tuple[Mapping[str, Any], ...] = ()
+    sensor_input_mappings: tuple[Mapping[str, Any], ...] = ()
+    interface: Mapping[str, Any] | None = None
+    receiver_input: Mapping[str, Any] | None = None
+    receiver_terminals: tuple[Mapping[str, Any], ...] = ()
+    calibration: Mapping[str, Any] | None = None
+    thermocouple_cable_specs: tuple[Mapping[str, Any], ...] = ()
+    alarm_trip_bindings: tuple[Mapping[str, Any], ...] = ()
+    physical_continuity_status: str = "UNVERIFIED"
+    physical_route_ids: tuple[str, ...] = ()
+    physical_continuity_diagnostics: tuple[str, ...] = ()
+    channel_reconciliation: Mapping[str, Any] | None = None
+    acquisition: Mapping[str, Any] | None = None
+    join_status: str = "PARTIAL"
+
+    def __post_init__(self) -> None:
+        for name in (
+            "project_id", "instrument_id", "tag", "service", "asset_id",
+            "location", "sensor_equipment_id", "sensor_technology", "input_mode",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"TemperatureInstrumentReadModel.{name} must be non-empty.")
+            object.__setattr__(self, name, value.strip())
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("TemperatureInstrumentReadModel.activation_generation must be positive.")
+        if self.service not in {"BTD", "OTD", "WTD"}:
+            raise ValueError("TemperatureInstrumentReadModel.service is unsupported.")
+        if self.sensor_technology not in {"RTD", "THERMOCOUPLE", "OTHER"}:
+            raise ValueError("TemperatureInstrumentReadModel.sensor_technology is unsupported.")
+        if self.input_mode not in {"DIRECT_SENSOR", "TRANSMITTER", "TEMPERATURE_MONITOR", "THERMAL_IMAGE"}:
+            raise ValueError("TemperatureInstrumentReadModel.input_mode is unsupported.")
+        for name in (
+            "sensor_equipment_incarnation_id", "sensor_configuration",
+            "thermocouple_type", "measurement_channel_id", "unit",
+        ):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"TemperatureInstrumentReadModel.{name} must be non-empty or None.")
+            if value is not None:
+                object.__setattr__(self, name, value.strip())
+        for name in ("range_min", "range_max"):
+            value = getattr(self, name)
+            if value is not None:
+                numeric = float(value)
+                if not math.isfinite(numeric):
+                    raise ValueError(f"TemperatureInstrumentReadModel.{name} must be finite.")
+                object.__setattr__(self, name, numeric)
+        if (self.range_min is None) != (self.range_max is None) or (
+            self.range_min is not None and self.range_max <= self.range_min
+        ):
+            raise ValueError("Temperature instrument range bounds must be supplied together with maximum greater than minimum.")
+        tuple_fields = (
+            "sensor_terminals", "core_sensor_terminals", "sensor_input_mappings",
+            "receiver_terminals", "thermocouple_cable_specs", "alarm_trip_bindings",
+        )
+        for name in tuple_fields:
+            values = tuple(getattr(self, name))
+            if any(not isinstance(item, Mapping) for item in values):
+                raise TypeError(f"TemperatureInstrumentReadModel.{name} must contain mappings.")
+            object.__setattr__(self, name, tuple(_freeze(item) for item in values))
+        for name in ("interface", "receiver_input", "calibration", "channel_reconciliation", "acquisition"):
+            value = getattr(self, name)
+            if value is not None:
+                if not isinstance(value, Mapping):
+                    raise TypeError(f"TemperatureInstrumentReadModel.{name} must be a mapping or None.")
+                object.__setattr__(self, name, _freeze(value))
+        status = str(self.physical_continuity_status).strip().upper()
+        if status not in {"HEALTHY", "UNVERIFIED", "DISCONNECTED", "OUT_OF_SERVICE", "REPLACED", "MISSING", "STALE"}:
+            raise ValueError("TemperatureInstrumentReadModel physical continuity status is unsupported.")
+        object.__setattr__(self, "physical_continuity_status", status)
+        route_ids = tuple(sorted({str(item).strip() for item in self.physical_route_ids if str(item).strip()}))
+        object.__setattr__(self, "physical_route_ids", route_ids)
+        diagnostics = tuple(str(item).strip() for item in self.physical_continuity_diagnostics)
+        if any(not item for item in diagnostics):
+            raise ValueError("physical continuity diagnostics must be non-empty strings.")
+        object.__setattr__(self, "physical_continuity_diagnostics", diagnostics)
+        join_status = str(self.join_status).strip().upper()
+        if join_status not in {"JOINED", "PARTIAL"}:
+            raise ValueError("TemperatureInstrumentReadModel join_status must be JOINED or PARTIAL.")
+        object.__setattr__(self, "join_status", join_status)
+
+
 @dataclass(frozen=True, slots=True)
 class ProtectionTCCCurveReadModel:
     """Application-owned immutable TCC curve snapshot for one Protection element."""
