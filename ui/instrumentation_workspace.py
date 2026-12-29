@@ -164,6 +164,7 @@ class InstrumentationWorkspace(QWidget):
                 f"TC type={item.thermocouple_type or '—'} | "
                 f"range={item.range_min if item.range_min is not None else '—'}..{item.range_max if item.range_max is not None else '—'} {item.unit or ''} | "
                 f"sample={item.channel_reconciliation.get('sample_validity') if item.channel_reconciliation else '—'} | "
+                f"commissioning={item.channel_commissioning_status} | "
                 f"physical={item.physical_continuity_status} | join={item.join_status} | "
                 f"projection diagnostics={'; '.join(item.projection_diagnostics) or '—'}"
                 for item in instrument_rows
