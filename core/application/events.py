@@ -169,6 +169,37 @@ class SimpleWireConnectionRemoved(ApplicationEvent):
 
 
 @dataclass(frozen=True)
+class AcquisitionAdapterChanged(ApplicationEvent):
+    """Semantic fact that a project's runtime acquisition adapter binding changed."""
+
+    def __init__(
+        self, *, operation: str, source_id: str, adapter_id: str | None,
+        project_id: str, activation_generation: int,
+    ) -> None:
+        if operation not in {"registered", "unregistered"}:
+            raise ValueError("Acquisition adapter operation must be registered or unregistered.")
+        for name, value in (("source_id", source_id), ("project_id", project_id)):
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        if adapter_id is not None and (
+            not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip()
+        ):
+            raise ValueError("adapter_id must be a canonical non-empty string or None.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        super().__init__(
+            "acquisition.adapter_changed",
+            {
+                "operation": operation,
+                "source_id": source_id,
+                "adapter_id": adapter_id,
+                "project_id": project_id,
+                "activation_generation": activation_generation,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class MeasurementChannelChanged(ApplicationEvent):
     """Semantic fact that a project's logical measurement-channel definition changed."""
 
