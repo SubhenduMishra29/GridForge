@@ -781,3 +781,43 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - **Persistence/undo facility:** typed bindings are retained by SLD node serialization and schema migration. The high-water mark is stored in document metadata. Undo restores only an unchanged original node/binding/evidence state and never rewinds the generation allocator.
 - **Boundary:** no Core equipment identity, logical equipment assignment, electrical parameters or topology are changed. Legacy values remain unqualified until an engineer explicitly confirms the exact live incarnation.
 - **Status:** source implemented on the SH-11 continuation branch; tests, runtime, GUI, persistence round-trip and engineer acceptance not performed. Facility remains unaccepted pending authorized verification.
+
+
+## 2026-12-29 — A3.17 Line/Cable incarnation constructor compatibility
+- Line now accepts and forwards the canonical equipment incarnation into Branch.
+- Cable's malformed Branch super-call is corrected and forwards the same identity field.
+- Line↔Cable replacement uses a legacy-safe identity read; missing historical evidence remains `None` rather than being inferred.
+- Selectively integrated from PR #2113 onto the current #2022 continuation head. Source-only; acceptance pending.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-06 palette stroke-weight parity
+- Equipment palette rendering now respects explicit canonical line `stroke_width` metadata, including the heavier Busbar primitive; the painter override is scoped and restored.
+- Source-only integration from PR #2100. Visual reference and GUI acceptance remain pending.
+
+
+## 2026-12-29 — SH-11 SLD-08 reconnect preview direction
+- Empty-route direct-wire reconnect previews now use endpoint-specific orientation and correct elbow construction for source versus target replacement.
+- Existing authored route bends and Core/Application topology ownership remain unchanged. Source-only integration; GUI acceptance pending.
+
+
+## 2026-12-29 — SH-11 SLD live zoom status
+- The existing SLD status strip now projects the current zoom percentage from `NavigationController`; workspace teardown unregisters the listener before canvas disposal.
+- No duplicate navigation state was introduced. Source-only integration; GUI acceptance pending.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-01 annotation collision and viewport clearance
+- SLD annotation layout now avoids visible equipment, conductors and phase-domain overlays, and keeps non-selectable labels within the viewport through transient translation. Selectable terminal-block labels preserve authored positions.
+- Pan/scroll, zoom and resize notifications refresh layout. The #2107 combined correction supersedes #2101/#2104; GUI/reference acceptance remains pending.
+
+
+## 2026-12-29 — SH-11 Phase 1F spatial-canvas zoom and Control selection
+- Control Ladder, Protection and FBD now display live zoom from the canonical NavigationController, with workspace listener cleanup before canvas disposal.
+- Control authoring selection is single-target; additive multi-target or mixed-domain selection clears both Control selection domains and suppresses recursive projection callbacks during reconciliation.
+- Source-only selective integration from PR #2122; GUI, keyboard and accessibility acceptance pending.
+
+
+## 2026-12-29 — A3.18 SLD Line/Cable stale-incarnation fence
+- Branch replacement now requires the exact incarnation captured by the selected SLD branch node; Core rejects missing or changed incarnation tokens before model replacement.
+- SLDController resolves the canonical branch node and paired FROM/TO leads, validates identity/type consistency and submits canonical endpoints plus the expected incarnation.
+- Branch presentation audit distinguishes legacy-unqualified identity from live-incarnation mismatch. The implementation uses the current `SLDCoreEquipmentBinding.incarnation_id` contract; stale PR #2114 field names were not carried forward.
+- Source-only integration; runtime and engineering acceptance pending.

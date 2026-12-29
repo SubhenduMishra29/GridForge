@@ -24,8 +24,8 @@ class BranchModelService(ModelServiceSupport):
 
     def replace_branch_model(
         self, *, branch_id: str, expected_type: str, replacement_type: str,
-        endpoint_from: Any, endpoint_to: Any, parameters: Mapping[str, Any],
-        transaction: Transaction,
+        endpoint_from: Any, endpoint_to: Any, expected_equipment_incarnation_id: str,
+        parameters: Mapping[str, Any], transaction: Transaction,
     ) -> ApplicationResult:
         self._require_transaction(transaction)
         self._require_id(branch_id, "branch_id")
@@ -43,6 +43,17 @@ class BranchModelService(ModelServiceSupport):
         old_class = Line if expected == "line" else Cable
         if not isinstance(old, old_class):
             raise ValueError(f"Stale branch selection: {branch_id!r} is not the expected {expected}.")
+        live_incarnation_id = getattr(old, "equipment_incarnation_id", None)
+        if live_incarnation_id is None:
+            raise ValueError(
+                f"Branch {branch_id!r} has no qualified equipment incarnation; "
+                "rebind or recommission its SLD identity before replacement."
+            )
+        if live_incarnation_id != expected_equipment_incarnation_id:
+            raise ValueError(
+                f"Stale branch incarnation for {branch_id!r}: the selected SLD binding "
+                "no longer identifies the live Core equipment instance."
+            )
         old_endpoint_from = old.from_terminal.endpoint
         old_endpoint_to = old.to_terminal.endpoint
         if old_endpoint_from is not endpoint_from or old_endpoint_to is not endpoint_to:
@@ -53,7 +64,7 @@ class BranchModelService(ModelServiceSupport):
         # only an independently created branch receives a new incarnation.
         common = {
             "id": branch_id,
-            "equipment_incarnation_id": old.equipment_incarnation_id,
+            "equipment_incarnation_id": getattr(old, "equipment_incarnation_id", None),
             "endpoint_from": old_endpoint_from,
             "endpoint_to": old_endpoint_to,
             "name": old.name,

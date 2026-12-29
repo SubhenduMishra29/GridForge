@@ -774,3 +774,29 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - Study Mode disables these authoring-only controls while preserving the drawing canvas, equipment selection/navigation, Project Explorer and Inspector for read-only inspection.
 - This is an interaction-policy requirement complementary to the reference layout; it does not claim pixel-level visual parity.
 - Source fetch-back only. Confirm disabled-state legibility, available inspection/navigation actions and all responsive layouts in an authorized GUI session. SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-06 palette/canvas stroke-weight parity (2026-12-29)
+- The palette adapter now honors explicit line `stroke_width` from the canonical symbol definition, so a weighted Busbar retains its visual hierarchy in the equipment shelf as well as preview/committed rendering.
+- Other line primitives without explicit width and rectangle/circle/text rendering remain unchanged. Visual reference comparison and GUI acceptance remain pending.
+
+
+### SH-11 SLD-08 — direct-wire reconnect preview direction (2026-12-29)
+- Source replacement now previews from the new source toward the unchanged target; target replacement previews from the unchanged source toward the new target. Orthogonal elbow selection follows the endpoint being replaced.
+- This affects transient preview geometry only. Reconnect interaction, commit, undo/redo and visual acceptance remain pending authorized verification.
+
+
+### SH-11 SLD — live zoom status strip (2026-12-29)
+- SLD status feedback now includes the current zoom percentage alongside grid/object snap and scene-tolerance information. It is read from the canonical canvas `NavigationController` and refreshed on its change notifications.
+- Listener cleanup is wired before canvas disposal. Visual reference comparison and GUI acceptance remain pending.
+
+
+### SH-11 SLD — VIS-DRAW-01 annotation collision and viewport clearance (2026-12-29)
+- Annotation reflow includes visible committed/draft equipment, committed/draft wires and phase-domain overlay segments as obstacles, excluding only the owning equipment symbol. Non-selectable labels are transiently repositioned to remain inside the visible viewport; selectable terminal-block labels keep their authored position to preserve drag-to-commit behavior.
+- Viewport changes from scrollbars, zoom and resize trigger reflow. Confirm dense diagrams, viewport edges, panning, zooming and resizing in an authorized GUI reference review.
+
+
+## 2026-12-29 — SH-11 Phase 1F spatial-canvas zoom and Control selection
+- Control Ladder, Protection and FBD spatial canvases display current zoom percentage from their own canonical NavigationController. Readouts initialize from actual scale and follow zoom notifications; listener cleanup is owned by each workspace.
+- Control Inspector/canvas authoring enforces single-target selection. Additive multi-object or mixed component/connection selections fail closed and clear both Control-owned domains rather than leaving a stale Inspector target.
+- Study result charts/tables remain outside the spatial zoom contract. Verify visual placement, zoom operations, selection/deselection and workspace transitions in an authorized GUI session.

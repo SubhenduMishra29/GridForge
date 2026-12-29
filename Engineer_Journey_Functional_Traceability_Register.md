@@ -4322,3 +4322,29 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 
 
 A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
+
+
+### SH-11 VIS-DRAW-06 — palette/canvas Busbar stroke-weight parity (2026-12-29)
+- Preserved the canonical `SymbolDefinition.stroke_width` for explicitly weighted line primitives in the equipment palette; the override is scoped with painter save/restore. Generic line widths and non-line primitives retain their existing rendering.
+- Source integration only; visual parity and GUI acceptance remain pending.
+
+
+### SH-11 SLD-08 — direct-wire reconnect preview orientation (2026-12-29)
+- Corrected the empty-route reconnect preview so source-end replacement preserves source-to-target point ordering and derives its elbow from the new source; target-end replacement retains the corresponding target-oriented elbow. Existing authored bends remain unchanged.
+- Transient preview only; Core topology and persistent route ownership are unchanged. GUI acceptance remains pending.
+
+
+### SH-11 SLD — live canvas zoom status (2026-12-29)
+- The existing SLD status strip now displays the current zoom percentage from the canvas `NavigationController` and refreshes on its zoom notifications. The listener is detached before canvas disposal; no second zoom authority is introduced.
+- GUI verification of wheel, toolbar, fit/reset, editor activation and disposal remains pending.
+
+
+### SH-11 VIS-DRAW-01 — annotation collision and viewport clearance (2026-12-29)
+- SLD annotation reflow now treats visible committed/draft equipment, visible committed/draft conductors and phase-domain overlay segments as obstacles, while excluding only the annotation's own owner. Non-selectable labels may receive transient viewport-edge translation; selectable terminal-block labels retain authored positions. Pan, zoom and viewport resize trigger reflow through NavigationController/GraphicsView notifications.
+- This is transient presentation layout; authored annotation coordinates are retained. Dense-diagram, pan/zoom/resize and GUI acceptance remain pending.
+
+
+## 2026-12-29 — SH-11 Phase 1F: spatial-canvas zoom and Control single-target selection
+- Control Ladder, Protection and FBD spatial canvases now expose live zoom percentages from their existing `NavigationController`; listeners initialize from actual scale and are removed during workspace disposal. SLD zoom remains in its own status strip.
+- Control selection reconciliation now fails closed for additive multi-component, multi-connection or mixed-domain selection, clearing both Control-owned selection domains and suppressing recursive projection notifications during reconciliation.
+- Source-only integration; wheel/toolbar/fit/reset, selection transitions and disposal acceptance remain pending.

@@ -3938,3 +3938,57 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **Working branch:** `sh11/a3-20-reconcile-2026-12-29-r4`.
 
 - [x] Include recommission in the existing locked-layer mutation preflight; locked SLD nodes cannot be identity-qualified through this command.
+
+
+### A3.17 — Line/Cable incarnation constructor compatibility — 2026-12-29
+- [x] Forward `equipment_incarnation_id` through Line construction.
+- [x] Repair Cable's malformed Branch super-call and forward the incarnation.
+- [x] Preserve known incarnation across Line↔Cable conversion; missing historical evidence remains unqualified.
+- [ ] Verify direct Line/Cable construction, create/undo/redo and replacement/undo/redo when authorized.
+- [ ] Confirm all other equipment-family constructors and lifecycle paths; A3.12 family reconciliation remains open.
+- Status: source selectively integrated; acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-06 palette stroke-weight parity
+- [x] Apply explicit canonical line `stroke_width` metadata in `PaletteSymbolAdapter` with scoped painter state restoration.
+- [ ] Confirm palette/preview/committed Busbar parity in the authorized GUI reference review.
+- Status: source correction integrated from PR #2100; acceptance pending. No runtime/GUI checks run.
+
+
+## 2026-12-29 — SH-11 SLD-08 reconnect preview direction
+- [x] Correct source-end and target-end empty-route preview point ordering and orthogonal elbow selection.
+- [ ] Verify source/target reconnect gestures, collinear routes, authored-bend routes, commit/cancel and undo/redo in an authorized session.
+- Status: source correction integrated from PR #2102; acceptance pending. No runtime/GUI checks run.
+
+
+## 2026-12-29 — SH-11 SLD live zoom status
+- [x] Project current `NavigationController` zoom percentage into the existing SLD status strip.
+- [x] Remove the zoom listener before disposing the canvas aggregate.
+- [ ] Verify wheel/toolbar/fit/reset readout, editor activation transitions and teardown in an authorized GUI session.
+- Status: source correction integrated from PR #2109; acceptance pending. No runtime/GUI checks run.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-01 annotation collision and viewport clearance
+- [x] Include visible committed/draft equipment and wire/phase-overlay scene bounds in annotation collision avoidance.
+- [x] Keep non-selectable annotations within viewport bounds using transient graphics translation; preserve authored coordinates as the reset point.
+- [x] Preserve selectable terminal-block annotation positions; publish viewport changes for scroll and resize; remove viewport listeners on NavigationController disposal.
+- [ ] Verify dense annotation layouts, pan/zoom/resize, edge containment, terminal-block drag-to-commit and workspace teardown in an authorized GUI session.
+- Status: latest combined source correction integrated from PR #2107; earlier #2101/#2104 are superseded. Acceptance pending.
+
+
+## 2026-12-29 — SH-11 Phase 1F canvas zoom and Control selection
+- [x] Add live zoom projection for Control Ladder, Protection and FBD spatial canvases using the canonical NavigationController.
+- [x] Initialize zoom labels from actual controller scale and unregister listeners before workspace canvas disposal.
+- [x] Fail closed for Control additive multi-component, multi-connection and mixed-domain selections; clear both owned selection domains and suppress recursive reconciliation notifications.
+- [ ] Verify wheel/toolbar/fit/reset, FBD page changes, Control selection/deselection, Inspector state, workspace transitions and listener teardown in an authorized GUI session.
+- Status: source selectively integrated from PR #2122; GUI/keyboard/accessibility acceptance pending. No runtime checks run.
+
+
+### A3.18 — SLD Line/Cable stale-incarnation fence — 2026-12-29
+- [x] Add a canonical expected-incarnation token to `ReplaceBranchModelCommand`.
+- [x] Reject Line/Cable replacement if the live Core object is legacy-unqualified or no longer matches the selected SLD incarnation.
+- [x] Resolve the SLD branch equipment node and paired FROM/TO links before constructing canonical Core endpoints.
+- [x] Audit branch-node binding qualification and live-incarnation consistency using `SLDCoreEquipmentBinding.incarnation_id`.
+- [ ] Verify same-logical-ID recreation is rejected; verify Line↔Cable replacement and undo/redo preserve the original incarnation.
+- [ ] Verify save/reopen and full SLD branch engineer journey when authorized.
+- Status: adapted source integration complete; acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
