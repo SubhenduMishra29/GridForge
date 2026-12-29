@@ -344,6 +344,11 @@ class ProjectWorkspaceApplicationAdapter:
             collection.active_document_id,
         )
 
+    def _observe_project_binding_generations(self) -> None:
+        """Seed SLDService from every registered document before activating one."""
+        documents = tuple(self._lifecycle.documents.documents())
+        self._application.sld_service.observe_document_collection(documents)
+
     def _ensure_restored_sld_views(self, documents: tuple[Document, ...]) -> None:
         """Ensure every restored SLD document has its canonical logical SLD view."""
         for document in documents:
@@ -427,6 +432,7 @@ class ProjectWorkspaceApplicationAdapter:
                     self._ensure_restored_sld_views(ordered)
                     self._lifecycle.documents.activate(presentation.document_id)
 
+                self._observe_project_binding_generations()
                 active_document = self._lifecycle.documents.active_document
                 if active_document is None:
                     raise RuntimeError("Restored active document is not registered.")
@@ -673,6 +679,7 @@ class ProjectWorkspaceApplicationAdapter:
             if _run_transition_guard and self._document_transition_guard is not None:
                 self._document_transition_guard()
             self._lifecycle.activate_document_id(document_id)
+            self._observe_project_binding_generations()
             self._application.activate_presentation(document)
             if self._presentation_activation_bridge is not None:
                 self._presentation_activation_bridge(document)
@@ -721,6 +728,7 @@ class ProjectWorkspaceApplicationAdapter:
             # Application.presentation and the presentation bridge belong to
             # the currently active document and must not be redirected.
             if replacing_active_document:
+                self._observe_project_binding_generations()
                 self._application.activate_presentation(document)
                 if self._presentation_activation_bridge is not None:
                     self._presentation_activation_bridge(document)
