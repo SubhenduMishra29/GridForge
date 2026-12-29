@@ -3149,3 +3149,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - The Application registry is instantiated before initial CommandManager composition; new command participates in instrumentation revision and MeasurementChannelChanged event publication.
 - No automatic MeasurementChannel creation on equipment insertion. Physical terminals and wiring ownership remain unchanged.
 - Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+### GF-MASTER-0216 — Project-fenced sensor acquisition status join (2026-12-29)
+
+- Added immutable Application read models joining Core RTD/Thermocouple identity, exact MeasurementChannel, typed acquisition profile, declared adapter ID/runtime registration and current channel sample state.
+- Read requires ACTIVE project and matching project ID + activation generation across MeasurementChannelService and AcquisitionProfileRegistry; exact Core source identity and producer ID are checked. Ambiguous channel candidates fail closed.
+- AcquisitionProfileRegistry now owns activation generation; runtime adapters are scoped to project ID + generation. Single-profile and batch acquisition reject stale adapter registrations after project transition/reopen.
+- Instrumentation workspace shows channel/profile/adapter/quality/validity/acquisition status and includes manual refresh plus existing project/network/measurement-channel event refresh.
+- `ACQUISITION_READY` is acquisition-path readiness only, not field commissioning acceptance. Adapter registration event, diagnostics/age, wiring join, Control consumer qualification and commissioning acceptance remain open.
+- Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
