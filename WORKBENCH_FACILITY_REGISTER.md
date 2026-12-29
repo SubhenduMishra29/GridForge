@@ -685,3 +685,14 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Qualified bindings validate canonical UUID and non-negative generation; legacy bindings carry null evidence and cannot authorize Core reconciliation.
 - SLDService allocates document-scoped monotonic binding generations for new Core-backed projections and checks exact equipment ID + incarnation on update. Same-incarnation updates retain the existing binding generation.
 - Older typed binding payloads are treated as legacy-unqualified. Delete fencing and active schema-v5 persistence wiring remain open. Source-only fetchback; engineering acceptance pending.
+
+
+## 2026-12-29 — A3.19 active SLD equipment binding persistence and qualification
+
+- Aligned with canonical #2022's current `SLDCoreEquipmentBinding` contract: `equipment_id`, `incarnation_id`, `binding_revision`, and explicit `qualification` (`qualified` / `legacy_unqualified`). Did not transplant the earlier A3.18 optional-field shape.
+- Active schema-4 `SLDNode.to_dict/from_dict` now round-trips optional typed `core_binding`. Historical nodes that contain only `equipment_id` restore as explicit `legacy_unqualified` bindings; no incarnation is inferred or minted.
+- `validate_canonical_sld` accepts the additive optional field and validates current qualified/legacy-unqualified payloads plus the earlier typed legacy payload shape. It checks the Core equipment ID, qualification, canonical UUID and binding revision rules.
+- `SLDController.add_node` now forwards the node's typed authoring and Core binding data instead of silently dropping them.
+- `SLDService._add_node` receives the ApplicationContext. A qualified binding is checked against the exact live Core object; an equipment-ID-only request is qualified from the live Network object when available, using the service's binding generation allocator. A protection-only or non-Network historical reference remains legacy-unqualified.
+- Composition-root `serialize_sld` / `deserialize_sld` already delegate to `SLDDocument.to_dict/from_dict`; the corrected active schema-4 path therefore covers bootstrap import/export without adding a parallel serializer.
+- Remaining: explicit recommission/rebind workflow for legacy-unqualified equipment nodes; audit any external package/import adapters that bypass `SLDDocument.from_dict`; regression fixtures for schema-4 round-trip, same-ID recreation rejection, and live Network qualification. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
