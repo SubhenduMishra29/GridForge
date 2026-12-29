@@ -3881,6 +3881,35 @@ class PropertiesPanelWidget(QWidget):
         else:
             status_text = "Draft" if target.identity_kind == "draft" else str(target.status or "Unknown")
         self._form_layout.addRow(QLabel("Status", self), QLabel(status_text, self))
+
+        if target.identity_kind == "element" and str(target.display_type).strip().upper() in {"RTD", "THERMOCOUPLE"}:
+            health_reader = getattr(self._application, "read_temperature_sensor_route_health", None)
+            if callable(health_reader):
+                try:
+                    health_records = tuple(
+                        item for item in health_reader()
+                        if item.equipment_id == str(target.object_id)
+                    )
+                except (RuntimeError, ValueError, TypeError) as exc:
+                    health_records = ()
+                    self._form_layout.addRow(
+                        QLabel("Sensor route health", self),
+                        QLabel(f"Unavailable: {exc}", self),
+                    )
+                for item in health_records:
+                    summary = item.status.replace("_", " ").title()
+                    if item.route_ids:
+                        summary += " · Routes: " + ", ".join(item.route_ids)
+                    self._form_layout.addRow(
+                        QLabel(f"Route · {item.terminal_role}", self),
+                        QLabel(summary, self),
+                    )
+                    for diagnostic in item.diagnostics:
+                        self._form_layout.addRow(
+                            QLabel("Diagnostic", self),
+                            QLabel(diagnostic, self),
+                        )
+
         if target.identity_kind == "terminal_block":
             terminal_details = (
                 ("Tag", target.attributes.get("tag")),
