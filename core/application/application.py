@@ -10112,6 +10112,11 @@ class Application:
                 channel_reconciliation = ()
                 projection_diagnostics.append(f"Channel/consumer reconciliation unavailable: {exc}")
             try:
+                measurement_channels = self.read_measurement_channels()
+            except (RuntimeError, TypeError, ValueError, KeyError) as exc:
+                measurement_channels = ()
+                projection_diagnostics.append(f"MeasurementChannel commissioning state unavailable: {exc}")
+            try:
                 acquisition_status = self.read_instrumentation_acquisition_status()
             except (RuntimeError, TypeError, ValueError, KeyError) as exc:
                 acquisition_status = None
@@ -10125,6 +10130,7 @@ class Application:
                 sensor_terminals=sensor_terminals,
                 continuity=continuity,
                 channel_reconciliation=channel_reconciliation,
+                measurement_channels=measurement_channels,
                 acquisition_status=acquisition_status,
                 projection_diagnostics=tuple(projection_diagnostics),
             )
