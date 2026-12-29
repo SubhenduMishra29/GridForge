@@ -644,3 +644,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Defined coordinated batches: Core identity/subclasses; all creation command/factory/handler/service propagation; direct construction/import/bootstrap/replacement classification; Core DTO/network schema migration; SLD binding/reconciliation; canonical SLD schema/validator/migration and active adapter; then lifecycle/rollback/undo-redo integration and fetch-back.
 - Before implementation, resolve the legacy-unqualified node representation in v5, retain or migrate the serialized binding_revision name, verify all indirect/specialized create-command factories, and classify every direct construction/replacement route. No identity may be inferred from logical equipment ID or runtime membership token.
 - No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+## 2026-12-29 — A3.16 Core equipment incarnation foundation implementation
+
+- ElectricalObject now owns immutable UUID incarnation identity separate from logical equipment ID. Ordinary constructors allocate a UUID; explicit legacy restoration can retain an unqualified None value.
+- ModelDTO optionally serializes/deserializes incarnation_id; the canonical Network reconstruction boundary restores it before validation and registration. Historical schema-1 DTOs without the field remain unqualified.
+- Command-owned token propagation across every creation family, service constructor support, direct construction/replacement classification and SLD binding migration remain open. Do not claim end-to-end incarnation integrity yet.
+- Source files fetched back: core/model/base.py, core/persistence/model_dto.py, core/persistence/network_serializer.py.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run. Engineering acceptance pending.
