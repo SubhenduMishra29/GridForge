@@ -618,3 +618,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Normal Application creation flows through `ModelCommandHandlers` → `ModelService` facade → domain service constructors → Network registration. Direct model construction/network registration also exists in lower-level engineering/bootstrap/test setup and must be classified separately.
 - Correction to A3.12: CommandManager re-executes the immutable original command, but existing creation command constructors do not carry an equipment-incarnation UUID. `command_id` is command identity, not equipment incarnation. A command-carried token is a proposed insertion point, not current behavior.
 - A safe coordinated implementation must update creation command payloads, handlers/services, Core model/DTO/network serializer, active SLDDocument adapter path, canonical SLD schema validator/migrations and binding reconciliation together. No source/schema changes in this audit. Next: finish direct-construction/import/bootstrap inventory and enumerate typed binding creation/reconciliation callers. Source-only; engineering acceptance pending.
+
+### SH-11 — SLD live zoom feedback
+
+- **Facility:** Existing SLD status strip now shows the live zoom percentage from the canonical NavigationController.
+- **Ownership:** NavigationController remains the zoom authority; SLDEditor only projects the value into its existing status widget and detaches the observer during disposal.
+- **Status:** SOURCE IMPLEMENTED — INTERACTIVE ACCEPTANCE PENDING. Verify all zoom paths and teardown in the authorized GUI tranche. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
