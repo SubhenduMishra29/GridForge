@@ -115,3 +115,33 @@ This is a source-level reconciliation of the inspected Madhuri contribution set.
 ## Reconciliation status update
 
 The inspected contribution set now includes PRs #1682, #1628, #1624, #1694, #1871, #1964 and #2007 in addition to #2089, #2066, #2041, #2010 and #1968. These are source-level dispositions based on fetched file revisions and blob SHA comparisons. The complete historical Madhuri PR inventory is still not closed; the remaining older PRs and uninspected files of large historical branches remain open for reconciliation.
+
+
+## Libraries, Control and commissioning contributions — 2026-12-29
+
+### PR #1930 — commissioning units and cross-workspace qualification
+- PR state: closed, unmerged draft.
+- Target `core/protection/instrument_commissioning.py` retains the canonical unit policy (CT A/A; PT/CVT V/V) and is a later revision with stricter integer schema-version validation.
+- Target `core/protection/protection_measurement_binding.py` is a later revision with recursive metadata freezing/thawing; the PR's shallow metadata/history handling is not to be restored.
+- Target Library workspace contains model-instance inspection and the commissioning/measurement binding editor path.
+- Disposition: unit policy and cross-workspace source are present in evolved form; no cherry-pick.
+
+### PR #1929 / #1924 — Libraries workspace and Line/Cable engineering editor
+- #1924 is merged; #1929 is closed unmerged. The target `ui/editors/library/library_workspace_view.py` is substantially more advanced than both historical source variants.
+- The current Library workspace exposes Equipment Library, Model Library, Simulation Providers and Project Equipment; the Project Equipment view includes the typed Line/Cable engineering editor and Application-backed update path. The current view also includes Drawing Register integration and drawing source navigation added beyond the earlier contribution.
+- Disposition: retain the current Library workspace and editor. Do not restore the older 26 KB workspace snapshot over the current 68 KB implementation.
+
+### PR #1919 — engineer-facing project clone/fork
+- PR state: merged.
+- Target `ui/workspace/project_workspace_adapter.py` is a later revision; it exposes `duplicate_project()` through the canonical Application and includes additional project/document binding-generation observation and activation safeguards.
+- Disposition: merged workflow retained in the evolved adapter.
+
+### PRs #1914, #1911, #1910, #1900, #1898 and #1897 — Control authoring and lifecycle
+- #1914 is explicitly superseded by the selective CTL-10 lifecycle rollback reconciliation; no separate source merge is needed.
+- #1911 (CTL-07 stale-safe Action Binding), #1910 (CTL-06 signal connect/disconnect), #1900 (CTL-05 capability-driven Inspector), #1898 (CTL-03 Ladder authoring) and #1897 (CTL-02 Explorer) are merged.
+- Target `core/control/component_capabilities.py` is byte-identical to #1900 (`2d50e81e6f62a89d84309aca5d119141a4d347c6`). Target Control service is substantially advanced beyond #1898 and includes FBD expression-binding and Control action-binding read/write paths. Target Control Explorer adds accessibility names/descriptions and keyboard focus behavior beyond #1897.
+- Disposition: retain merged/evolved Control source. No older source replacement is warranted.
+
+## Scope boundary
+
+These source checks extend the inventory but do not exhaust every file in each historical PR. In particular, PRs #1628, #1871, #1964 and the large #2010/#1968 branches contain many unrelated or historical files; only their described purpose and representative production source were reconciled here. The remaining historical PRs and their unique source deltas must still be inventoried before declaring the complete Madhuri contribution set integrated.
