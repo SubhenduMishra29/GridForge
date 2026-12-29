@@ -2315,3 +2315,10 @@ Exact source fetch-back confirmed `core/application/sld_presentation_types.py` a
 - B6.7d: require revisions in v5 serialization/deserialization and save snapshot; keep v4 read migration deterministic.
 
 No partial source change made in B6.7; this must be integrated across dispatch, commit, undo/redo and persistence atomically. Source-only audit; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Acceptance pending.
+
+
+### A3.20 — Explicit legacy SLD equipment recommission — 2026-12-29
+
+Implemented the Application command/service/controller path for explicit legacy-unqualified SLD equipment recommission. The command captures the reviewed legacy binding, same logical equipment ID, expected Core incarnation UUID, engineer confirmation and reason. SLDService resolves the current object through ApplicationContext Network identity and rejects stale incarnation, ID mismatch, invalid UUID or equipment-type mismatch. Only then does it allocate a binding generation, persist an audit record, and register a guarded transaction inverse. Undo restores the exact legacy state only if no intervening node change occurred; the allocator remains monotonic. The controller API requires the caller to show the target incarnation UUID before confirmation. A visible Inspector confirmation flow remains unimplemented and is explicitly not claimed complete. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+The binding-generation high-water mark is persisted in SLD document metadata and restored when the service binds a document; undo does not decrement it, preventing reuse after save/reload and redo.
