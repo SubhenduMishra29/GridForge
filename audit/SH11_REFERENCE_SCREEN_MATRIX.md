@@ -784,3 +784,8 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 ### SH-11 SLD-08 — direct-wire reconnect preview direction (2026-12-29)
 - Source replacement now previews from the new source toward the unchanged target; target replacement previews from the unchanged source toward the new target. Orthogonal elbow selection follows the endpoint being replaced.
 - This affects transient preview geometry only. Reconnect interaction, commit, undo/redo and visual acceptance remain pending authorized verification.
+
+
+### SH-11 SLD — live zoom status strip (2026-12-29)
+- SLD status feedback now includes the current zoom percentage alongside grid/object snap and scene-tolerance information. It is read from the canonical canvas `NavigationController` and refreshed on its change notifications.
+- Listener cleanup is wired before canvas disposal. Visual reference comparison and GUI acceptance remain pending.
