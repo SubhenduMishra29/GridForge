@@ -3342,50 +3342,118 @@ class SLDService:
         self, *, connection_id: str, expected_kind: str, replacement_kind: str,
         core_object: Any, transaction: Transaction,
     ) -> None:
-        """Change Line/Cable presentation only for the exact preserved Core incarnation."""
+        """Update branch node/lead semantics without changing its incarnation or routes."""
+        branch_id = str(connection_id).strip()
         expected = str(expected_kind).strip().upper()
         replacement = str(replacement_kind).strip().upper()
+        if not branch_id:
+            raise ValueError("Branch identity must be a non-empty string.")
         if (expected, replacement) not in {("LINE", "CABLE"), ("CABLE", "LINE")}:
             raise ValueError("SLD branch replacement supports only LINE/CABLE conversion.")
         core_id = getattr(core_object, "id", None)
-        if core_id is None or str(core_id) != str(connection_id):
+        if core_id is None or str(core_id) != branch_id:
             raise ValueError("The replacement Core branch does not match the requested branch identity.")
         core_kind = str(getattr(core_object, "element_type", "")).strip().upper()
         if core_kind != replacement:
             raise ValueError(
                 f"Replacement Core branch type mismatch: expected {replacement}, found {core_kind or 'UNSPECIFIED'}."
             )
-        node = self.document.model.get_node_by_equipment_id_optional(str(connection_id))
-        if node is not None:
-            binding = getattr(node, "core_binding", None)
-            if isinstance(binding, Mapping):
-                binding = SLDCoreEquipmentBinding.from_dict(binding)
-            if not isinstance(binding, SLDCoreEquipmentBinding):
-                raise ValueError(
-                    f"SLD branch node for {connection_id!r} has no typed incarnation binding; recommission is required."
-                )
-            self._require_qualified_binding(binding, core_object)
-        connection = self.document.model.get_connection_optional(str(connection_id))
-        if connection is None:
-            raise ValueError(f"SLD branch presentation {connection_id!r} is missing.")
-        properties = connection.properties
-        current_kind = str(properties.get("connection_kind", "")).strip().upper()
-        if current_kind != expected:
-            raise ValueError(
-                f"Stale SLD branch kind: expected {expected}, found {current_kind or 'UNSPECIFIED'}."
-            )
-        snapshot = dict(properties)
 
-        def restore_kind(connection=connection, snapshot=snapshot, identity=str(connection_id)):
-            current = self.document.model.get_connection_optional(identity)
-            if current is not connection:
-                raise ValueError("Cannot undo branch replacement: SLD connection identity changed.")
-            connection.properties.clear()
-            connection.properties.update(snapshot)
+        node = self.document.model.get_node_by_equipment_id_optional(branch_id)
+        branch_connections = tuple(
+            item for item in self.document.model.connections
+            if str(item.properties.get("core_connection_id", "")) == branch_id
+        )
+        direct_connection = self.document.model.get_connection_optional(branch_id)
+        if node is None:
+            if branch_connections or direct_connection is not None:
+                raise ValueError(
+                    f"SLD branch presentation for {branch_id!r} has connections but no incarnation-bound equipment node."
+                )
+            return
+
+        binding = getattr(node, "core_binding", None)
+        if isinstance(binding, Mapping):
+            binding = SLDCoreEquipmentBinding.from_dict(binding)
+        if not isinstance(binding, SLDCoreEquipmentBinding):
+            raise ValueError(
+                f"SLD branch node for {branch_id!r} has no typed incarnation binding; recommission is required."
+            )
+        self._require_qualified_binding(binding, core_object)
+
+        node_kind = str(node.properties.get("element_type", "")).strip().upper()
+        if node_kind != expected:
+            raise ValueError(
+                f"Stale SLD branch node kind: expected {expected}, found {node_kind or 'UNSPECIFIED'}."
+            )
+        if direct_connection is not None and all(direct_connection is not item for item in branch_connections):
+            raise ValueError(
+                f"SLD branch identity {branch_id!r} is shadowed by a non-companion connection."
+            )
+        if len(branch_connections) not in {0, 2}:
+            raise ValueError(
+                f"SLD branch {branch_id!r} must have either zero or two lead connections; "
+                f"found {len(branch_connections)}."
+            )
+        for item in branch_connections:
+            current_kind = str(item.properties.get("connection_kind", "")).strip().upper()
+            if current_kind != expected:
+                raise ValueError(
+                    f"Stale SLD branch lead kind for {item.connection_id!r}: "
+                    f"expected {expected}, found {current_kind or 'UNSPECIFIED'}."
+                )
+
+        node_snapshot = deepcopy(dict(node.properties))
+        node_binding_snapshot = (
+            None if node.core_binding is None else node.core_binding.to_dict()
+        )
+        original_node = node
+        connection_snapshots = tuple(
+            (item, deepcopy(dict(item.properties)))
+            for item in branch_connections
+        )
+        expected_node_properties = deepcopy(node_snapshot)
+        expected_node_properties["element_type"] = replacement.lower()
+        expected_connection_properties = []
+        for item, snapshot in connection_snapshots:
+            expected_properties = deepcopy(snapshot)
+            expected_properties["connection_kind"] = replacement
+            expected_connection_properties.append(expected_properties)
+
+        def restore_branch_semantics() -> None:
+            current_node = self.document.model.get_node_optional(original_node.node_id)
+            if current_node is not original_node:
+                raise ValueError("Cannot undo branch replacement: SLD node identity changed.")
+            current_binding = (
+                None if current_node.core_binding is None else current_node.core_binding.to_dict()
+            )
+            if (
+                current_node.equipment_id != branch_id
+                or current_binding != node_binding_snapshot
+                or deepcopy(dict(current_node.properties)) != expected_node_properties
+            ):
+                raise ValueError(
+                    "Cannot undo branch replacement: SLD node identity, binding or semantic state changed."
+                )
+            for (original_connection, snapshot), expected_properties in zip(
+                connection_snapshots, expected_connection_properties
+            ):
+                current = self.document.model.get_connection_optional(original_connection.connection_id)
+                if current is not original_connection or deepcopy(dict(current.properties)) != expected_properties:
+                    raise ValueError(
+                        "Cannot undo branch replacement: SLD lead connection identity or state changed."
+                    )
+            current_node.properties.clear()
+            current_node.properties.update(deepcopy(node_snapshot))
+            for original_connection, snapshot in connection_snapshots:
+                original_connection.properties.clear()
+                original_connection.properties.update(deepcopy(snapshot))
             self.document.mark_modified()
 
-        transaction.record_undo(restore_kind)
-        properties["connection_kind"] = replacement
+        transaction.record_undo(restore_branch_semantics)
+        node.properties["element_type"] = replacement.lower()
+        for item in branch_connections:
+            item.properties["connection_kind"] = replacement
         self.document.mark_modified()
 
     def reconcile_core_branch_create(
