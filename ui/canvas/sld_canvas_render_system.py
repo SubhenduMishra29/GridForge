@@ -303,9 +303,9 @@ class SLDCanvasRenderSystem:
             raise ValueError("zoom level must be finite and greater than zero")
         self._zoom_level = level
         annotations_visible_at_zoom = level >= self._annotation_min_zoom
-        if annotations_visible_at_zoom == self._annotations_zoom_visible:
-            return
         self._annotations_zoom_visible = annotations_visible_at_zoom
+        # Every zoom changes the visible scene rectangle, even when the
+        # annotation visibility threshold itself has not been crossed.
         self._reflow_annotation_layout()
 
     @property
