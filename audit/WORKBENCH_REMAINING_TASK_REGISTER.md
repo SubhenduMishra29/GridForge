@@ -4189,3 +4189,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define diagnostic acknowledgement/clear lifecycle and operator navigation without losing audit history.
 - [ ] Complete lifecycle, stale-diagnostic isolation, freshness and end-to-end engineer workflow acceptance after tests/runtime/GUI checks are authorized.
 - **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+## 2026-12-29 — A3.24 Physical sensor interface and installation join
+
+- [x] Expose physical MeasurementSourceReference and source_installation_id in detached channel configuration read models.
+- [x] Join active project physical source, exact source family/interface, and exact installation to each RTD/Thermocouple channel.
+- [x] Validate analog temperature quantity, unit, signal type, optional phase and installation source/interface identity.
+- [x] Gate ACQUISITION_READY on validated physical source identity or an explicitly validated Core terminal source path.
+- [x] Display source/interface/installation/monitored asset provenance in Instrumentation; report missing/mismatched associations without inference.
+- [ ] Add per-instrument read projection from TemperatureInstrumentInventory (sensor, intermediary transmitter/monitor, receiver input, calibration and thermocouple type).
+- [ ] Join exact sensor lead mappings to canonical wiring carrier paths and per-instrument physical continuity status.
+- [ ] Add Control consumer mapping and restrict Control source pickers to explicitly commissioned/qualified channels.
+- **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
