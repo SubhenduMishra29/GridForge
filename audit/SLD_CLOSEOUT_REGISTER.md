@@ -727,3 +727,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Narrow the missing lifecycle to Application authoring/mutation: no creation-schema entry, create/update command dispatch or typed semantic delete capability was found.
 - [ ] Complete the exact UI equipment/symbol catalogue and terminal projection trace; do not infer canvas availability from Core or persistence support.
 - [ ] Implement only the missing Application lifecycle and workspace projections, preserving the existing Core identity and terminal objects.
+
+
+### A3.13 UI boundary — temperature sensor catalogue (2026-12-29)
+- [x] Confirm the built-in EquipmentRegistry and CreationDefinition catalogues do not provide RTD/Thermocouple placement/creation contracts.
+- [x] Confirm the frozen SLD semantic vocabulary excludes RTD/Thermocouple; keep these instrument sensors out of power SLD unless a distinct engineering use case is established.
+- [ ] Trace Instrumentation and Control projections for the existing Core sensor terminal identities; define cross-workspace adapters without duplicate equipment or terminal identities.
+- [ ] Complete Application lifecycle command/undo/redo and typed deletion support.
