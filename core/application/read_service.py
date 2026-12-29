@@ -335,8 +335,10 @@ class NetworkReadService(ReadService):
 
         The returned keys follow the established presentation identity
         convention: equipment ID plus canonical terminal role. Equipment
-        incarnation remains a separate provenance field. These keys are not
-        persisted Core terminal IDs or terminal numbers.
+        incarnation remains a separate provenance field. The display_index
+        is a 1-based, equipment-local presentation order over the Core terminal
+        tuple; it is not a manufacturer designation, persisted terminal number,
+        or replacement Core terminal identity.
         """
         projected: list[InstrumentationEquipmentItemReadModel] = []
         for equipment_type, collection, configuration_field in (
@@ -352,6 +354,7 @@ class NetworkReadService(ReadService):
                         equipment_id=equipment_id,
                         equipment_incarnation_id=incarnation_id,
                         terminal_role=str(terminal.role),
+                        display_index=terminal_index,
                         endpoint_id=(
                             str(getattr(terminal.endpoint, "id"))
                             if getattr(terminal, "endpoint", None) is not None
@@ -360,7 +363,7 @@ class NetworkReadService(ReadService):
                         ),
                         connected=terminal.endpoint is not None,
                     )
-                    for terminal in equipment.terminals
+                    for terminal_index, terminal in enumerate(equipment.terminals, start=1)
                 )
                 configuration = getattr(equipment, configuration_field, None)
                 configuration_value = getattr(configuration, "value", configuration)
