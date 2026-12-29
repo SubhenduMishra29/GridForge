@@ -4226,3 +4226,16 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Legacy equipment references become `legacy_unqualified` bindings only; incarnation UUIDs and generations are never inferred.
 - Legacy connection endpoint provenance is retained. Typed endpoint references are emitted only for structurally complete legacy equipment terminal roles or bus attachment triples. Every migrated connection remains `incomplete` and unbound pending engineering reconciliation.
 - Active package persistence remains schema 4; this staged helper is not yet registered or wired into save/load. Save/reopen acceptance remains open.
+
+## 2026-12-29 — SH-11 Phase 1F: canvas zoom visibility
+
+- Control Ladder engineer journey: current zoom is visible in the Control status bar and follows the shared NavigationController notifications. Initial readout uses the controller's actual scale.
+- Protection engineer journey: current zoom is visible in Protection Status and follows the Protection canvas NavigationController notifications.
+- Workspace disposal explicitly unregisters both listeners before disposing the canvas view, preventing retained workspace callbacks. FBD and Study result surfaces are excluded until they are confirmed to own spatial EngineeringCanvasView navigation.
+- Source-level behavior is recorded as implemented, not GUI-accepted. Wheel/toolbar/fit/reset and workspace lifecycle acceptance remain open.
+
+### SH-11 Phase 1F correction — FBD canvas zoom (2026-12-29)
+
+- FBD engineer journey: the existing authoring status row now shows the current spatial-canvas zoom percentage. The value is projected from the `EngineeringCanvasView`'s canonical `NavigationController`, initialized from its actual scale and refreshed by zoom-change notifications.
+- `FBDWorkspaceView.dispose()` unregisters the listener before disposing the view. This is presentation-only and does not change FBD page, node, port, connection or variable authoring semantics.
+- GUI acceptance for wheel/toolbar/fit/reset, page switching and workspace disposal remains pending; source-only implementation is recorded.
