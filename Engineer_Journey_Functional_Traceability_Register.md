@@ -4302,3 +4302,12 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Each lead receives its own typed binding to the same Core branch record, with ordered typed references for the external endpoint and the branch's FROM/TO terminal. Terminal endpoints are qualified independently.
 - A Bus-ended lead remains explicitly incomplete and unbound until the canonical Bus terminal-point identity is available; the opposite terminal-ended lead can still be bound. The branch audit distinguishes intentional incomplete state from missing binding and checks bound intent consistency.
 - Source implementation only; undo/redo, activation audit and save/reopen acceptance remain pending. No runtime/test checks or PR merges.
+
+
+### 2026-12-29 — A3.8.13 Line/Cable typed bindings during committed Simple Wire replacement — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application replacement reconciliation now validates the exact transaction-visible Core branch object, canonical FROM/TO terminal ownership and roles, and the ordered endpoint snapshots returned by the replacement command.
+- The replacement uses the command's authoritative endpoint mappings to resolve the external SLD endpoints; it does not infer endpoint identity from the removed Simple Wire's legacy properties.
+- Each replacement lead receives its own typed binding to the same Core Line/Cable record: FROM lead = external source to branch FROM; TO lead = branch TO to external target. Each lead receives a matching bound intent when its external terminal identity is authoritative.
+- Bus-ended leads remain explicitly incomplete and unbound, with no fabricated Bus terminal-point identity. The other terminal-ended lead may still be bound independently.
+- The original route split, paired lead identities, branch node identity, layer and route ownership remain unchanged. All SLD changes remain inside the existing Core replacement transaction and its inverse journal.
+- Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
