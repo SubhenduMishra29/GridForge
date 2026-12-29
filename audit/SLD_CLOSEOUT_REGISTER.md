@@ -641,3 +641,18 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 
 
 A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
+
+
+### A3.19/A3.20 — Legacy SLD equipment binding recommission (2026-12-29)
+- [x] Preserve typed `core_binding` on schema-4 SLD node serialization/deserialization and carry existing binding evidence through schema-4-to-v5 migration without manufacturing an incarnation UUID.
+- [x] Preserve node authoring and binding payloads when the SLD controller adds a node through the Application command boundary.
+- [x] Add immutable engineer-confirmed recommission command and SLDService dispatch.
+- [x] Recheck exact selected node, retained logical equipment ID, legacy binding snapshot, live Core incarnation UUID and explicit equipment-type agreement before qualification.
+- [x] Persist a monotonic binding-generation high-water mark in SLD document metadata; guarded inverse refuses to overwrite later node/binding/evidence changes.
+- [x] Add Application-owned detached identity preview and controller forwarding; UI receives no live Core object.
+- [x] Add Properties Inspector confirmation with displayed logical ID/incarnation UUID/type, mandatory engineer note, explicit confirmation and post-dialog project/activation/document/selection/identity revalidation.
+- [ ] Execute schema migration/save-reopen and undo/redo verification when authorized.
+- [ ] Verify Inspector dialog behavior, cancellation, stale-scope refusal, error presentation and audit evidence in the running GUI.
+- [ ] Complete engineer review and acceptance.
+- **Status:** SOURCE IMPLEMENTED — NOT ACCEPTED. Source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- **Contribution:** Madhuri fork branch `sh11/a3-20-reconcile-2026-12-29-r4`, based on canonical PR #2022 head `a22c01f337dd0200fa0c4aeba17d677018e4d253`. No merge/closure performed.
