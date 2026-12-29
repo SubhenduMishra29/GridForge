@@ -4162,3 +4162,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Surface commissioning state in Instrumentation and only commissioned MeasurementChannels in Control signal pickers.
 - [ ] Complete rollback, undo/redo, project-switch and commissioning acceptance after verification is authorized.
 - **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+## 2026-12-29 — A3.22 Project-fenced sensor acquisition status
+
+- [x] Add joined Core RTD/Thermocouple → MeasurementChannel → acquisition profile → adapter registration → live sample read model.
+- [x] Fence the join by active project ID and activation generation; reject mismatched Core sensor/channel/producer identity.
+- [x] Scope adapter registration and acquisition execution to project ID + activation generation; stale adapters require re-registration after project activation.
+- [x] Show channel, profile, adapter, quality, validity and acquisition status in Instrumentation workspace.
+- [x] Add manual refresh and refresh on existing MeasurementChannel/project/network events.
+- [ ] Add dedicated adapter registration/unregistration Application event for automatic refresh.
+- [ ] Include producer diagnostics and computed sample age/freshness in the joined read model.
+- [ ] Join physical instrumentation source/interface and wiring schedules while preserving InstrumentationWiringService ownership.
+- [ ] Add Control consumer mapping and qualification gating; Control pickers must expose only explicitly commissioned/qualified channels.
+- [ ] Complete project-switch, adapter re-registration, acquisition failure/rollback and engineer workflow acceptance after tests/runtime/GUI checks are authorized.
+- **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
