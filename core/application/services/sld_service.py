@@ -3743,7 +3743,17 @@ class SLDService:
                         f"connection identity reused: {connection_id!r}."
                     )
                     continue
-                if current.to_dict() != snapshot:
+                legacy_snapshot = {
+                    key: value for key, value in snapshot.items()
+                    if key not in {"source_reference", "target_reference", "intent", "core_binding"}
+                }
+                if (
+                    current.to_dict() != legacy_snapshot
+                    or (None if current.source_reference is None else current.source_reference.to_dict()) != snapshot.get("source_reference")
+                    or (None if current.target_reference is None else current.target_reference.to_dict()) != snapshot.get("target_reference")
+                    or (None if current.intent is None else current.intent.to_dict()) != snapshot.get("intent")
+                    or (None if current.core_binding is None else current.core_binding.to_dict()) != snapshot.get("core_binding")
+                ):
                     node_identity_safe = False
                     rollback_errors.append(
                         "Cannot restore removed SLD node atomically; attached "
@@ -3826,6 +3836,8 @@ class SLDService:
                 if (
                     current_node.equipment_id != node_snapshot.get("equipment_id")
                     or current_identity != expected_identity
+                    or (None if current_node.authoring is None else current_node.authoring.to_dict()) != node_snapshot.get("authoring")
+                    or (None if current_node.core_binding is None else current_node.core_binding.to_dict()) != node_snapshot.get("core_binding")
                 ):
                     node_identity_safe = False
                     rollback_errors.append(
@@ -3862,7 +3874,16 @@ class SLDService:
                     rollback_errors.append(
                         f"Cannot restore removed SLD node; connection identity reused: {connection_id!r}."
                     )
-                elif current.to_dict() != snapshot:
+                elif (
+                    current.to_dict() != {
+                        key: value for key, value in snapshot.items()
+                        if key not in {"source_reference", "target_reference", "intent", "core_binding"}
+                    }
+                    or (None if current.source_reference is None else current.source_reference.to_dict()) != snapshot.get("source_reference")
+                    or (None if current.target_reference is None else current.target_reference.to_dict()) != snapshot.get("target_reference")
+                    or (None if current.intent is None else current.intent.to_dict()) != snapshot.get("intent")
+                    or (None if current.core_binding is None else current.core_binding.to_dict()) != snapshot.get("core_binding")
+                ):
                     rollback_errors.append(
                         "Cannot restore removed SLD node; attached connection state "
                         f"changed while removed: {connection_id!r}."
