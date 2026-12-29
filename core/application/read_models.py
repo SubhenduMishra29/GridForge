@@ -432,6 +432,14 @@ class InstrumentationAcquisitionStatusItemReadModel:
     stale_after: float | None
     sample_age_seconds: float | None
     commissioning_status: str | None
+    physical_source_family: str | None
+    physical_interface_id: str | None
+    physical_installation_id: str | None
+    physical_interface_quantity: str | None
+    physical_interface_unit: str | None
+    monitored_equipment_id: str | None
+    monitored_point_id: str | None
+    physical_source_status: str
     status: str
 
     def __post_init__(self) -> None:
@@ -442,10 +450,14 @@ class InstrumentationAcquisitionStatusItemReadModel:
             object.__setattr__(self, name, value.strip())
         for name in ("channel_id", "profile_id", "profile_kind", "adapter_id",
                      "channel_quality", "channel_validity", "channel_unit",
-                     "timestamp_domain", "commissioning_status"):
+                     "timestamp_domain", "commissioning_status", "physical_source_family",
+                     "physical_interface_id", "physical_installation_id", "physical_interface_quantity",
+                     "physical_interface_unit", "monitored_equipment_id", "monitored_point_id"):
             value = getattr(self, name)
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise ValueError(f"{name} must be a non-empty string or None.")
+        if not isinstance(self.physical_source_status, str) or not self.physical_source_status.strip():
+            raise ValueError("physical_source_status must be a non-empty string.")
         if not isinstance(self.adapter_registered, bool) or not isinstance(self.channel_available, bool):
             raise TypeError("adapter_registered and channel_available must be boolean.")
         if self.timestamp is not None and (
