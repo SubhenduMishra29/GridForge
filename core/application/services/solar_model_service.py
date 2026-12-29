@@ -28,11 +28,11 @@ class SolarModelService(ModelServiceSupport):
     @property
     def network(self) -> Network: return self._network
 
-    def create_solar(self, *, solar_id: str, endpoint: Bus | Terminal | None = None, name: str = "", p_mw: float = 0.0, q_mvar: float = 0.0, p_max_mw: float | None = None, p_min_mw: float = 0.0, q_max_mvar: float | None = None, q_min_mvar: float | None = None, in_service: bool = True, transaction: Transaction) -> ApplicationResult[Solar]:
+    def create_solar(self, *, solar_id: str, endpoint: Bus | Terminal | None = None, name: str = "", p_mw: float = 0.0, q_mvar: float = 0.0, p_max_mw: float | None = None, p_min_mw: float = 0.0, q_max_mvar: float | None = None, q_min_mvar: float | None = None, in_service: bool = True, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Solar]:
         self._require_transaction(transaction); self._require_id(solar_id, "solar_id")
         if endpoint is not None: self._validate_endpoint(endpoint, "endpoint")
         self._ensure_not_exists("solar", solar_id, "Solar")
-        solar = Solar(id=solar_id, name=name, endpoint=endpoint, p_mw=p_mw, q_mvar=q_mvar, p_max_mw=p_max_mw, p_min_mw=p_min_mw, q_max_mvar=q_max_mvar, q_min_mvar=q_min_mvar, in_service=in_service)
+        solar = Solar(id=solar_id, equipment_incarnation_id=equipment_incarnation_id, name=name, endpoint=endpoint, p_mw=p_mw, q_mvar=q_mvar, p_max_mw=p_max_mw, p_min_mw=p_min_mw, q_max_mvar=q_max_mvar, q_min_mvar=q_min_mvar, in_service=in_service)
         self._network.add_solar(solar); transaction.record_undo(lambda solar=solar: self._network.remove_solar(solar)); return self._success(solar, "solar", solar_id, f"Solar created: {solar_id}")
 
     def update_solar(self, *, solar_id: str, name: str | None = None, p_mw: float | None = None, q_mvar: float | None = None, p_max_mw: float | None = None, p_min_mw: float | None = None, q_max_mvar: float | None = None, q_min_mvar: float | None = None, in_service: bool | None = None, transaction: Transaction) -> ApplicationResult[Solar]:
