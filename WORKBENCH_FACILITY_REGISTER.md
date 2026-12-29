@@ -589,3 +589,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - **Implemented:** transient annotation reflow now considers visible committed/draft equipment scene bounds, excluding only the annotation's own equipment. Existing label priority/density/zoom and scale-down/hide behavior remains intact.
 - **Ownership:** renderer-only presentation correction; no duplicate layout authority, persisted coordinate mutation or Core/Application state change.
 - **Acceptance pending:** dense equipment/annotation layouts, multiple labels per node, hidden layers and zoom; separately inspect annotation-vs-wire overlap and viewport-edge clipping. No tests or runtime/GUI checks were run.
+
+
+### SH-11 VIS-DRAW-01 — annotation/wire collision clearance (2026-12-29)
+
+- **Surface:** SLD annotation layout in dense diagrams.
+- **Implemented:** visible committed, draft and phase-domain wire graphics now participate in transient annotation collision avoidance alongside visible equipment and higher-priority labels.
+- **Ownership:** renderer-only presentation geometry; no Core/Application mutation, topology, route identity or persisted annotation movement.
+- **Acceptance pending:** dense route crossings, multi-label equipment, hidden layers, zoom/high-DPI and viewport-edge clipping. Source fetch-back only; no tests or GUI/runtime checks were run.
