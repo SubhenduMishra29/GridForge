@@ -212,8 +212,8 @@ class SLDCoreEquipmentBinding:
                 raise ValueError("Core binding incarnation_id must be a canonical UUID.") from exc
             if canonical != self.incarnation_id:
                 raise ValueError("Core binding incarnation_id must use canonical lowercase UUID form.")
-            if isinstance(self.binding_revision, bool) or not isinstance(self.binding_revision, int) or self.binding_revision < 0:
-                raise ValueError("Qualified binding_revision must be a non-negative integer.")
+            if isinstance(self.binding_revision, bool) or not isinstance(self.binding_revision, int) or self.binding_revision <= 0:
+                raise ValueError("Qualified binding_revision must be a positive integer.")
         elif self.qualification == "legacy_unqualified":
             if self.incarnation_id is not None or self.binding_revision is not None:
                 raise ValueError("Legacy-unqualified Core binding must have null incarnation_id and binding_revision.")
