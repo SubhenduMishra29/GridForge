@@ -2096,3 +2096,10 @@ Extended Core element deletion rollback to restore typed node authoring/Core bin
 Final service source fetched back; blob SHA `75db8113a537db2ecd834e33bc39151ea37a9931`. This is not yet a complete SLDService audit: additional mutation/reconciliation/route/branch replacement guards may still need typed-state comparisons, and typed endpoint references may require semantic reconciliation during Core branch replacement. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run.
 
 **Disposition:** shared typed snapshot helpers and several additional rollback paths implemented; continue auditing remaining direct serializer comparisons and multi-object replacement semantics.
+
+
+### 37. Branch replacement, route and element-update rollback guards — 2026-12-29
+
+Corrected the branch replacement inverse guard to compare the complete typed connection snapshot through `_snapshot_connection_state()`, rather than comparing a typed-expanded snapshot against legacy `to_dict()`. Branch connection deletion/orphan snapshots now include typed endpoint references, intent and Core binding; orphan rollback restores those typed contracts. Route-edit identity guards now include typed endpoint references, connection intent and Core binding, so route undo refuses to overwrite changed typed connection identity. Electrical insertion now captures existing-node typed state. Core element-update reconciliation now captures typed node state and restores layer, authoring and Core binding; reconstructed/reused-node guards include those typed identities.
+
+Final service blob SHA: `16b4f52816d1846c249c449691304c1ba8778eac`. This remains a source-only correction. No tests/imports/compilation/CI/runtime/GUI/engineering checks were run. Full SLDService audit remains open, particularly multi-object insertion compensation and all remaining direct legacy snapshot comparisons.
