@@ -803,3 +803,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ## 2026-12-29 — SH-11 SLD live zoom status
 - The existing SLD status strip now projects the current zoom percentage from `NavigationController`; workspace teardown unregisters the listener before canvas disposal.
 - No duplicate navigation state was introduced. Source-only integration; GUI acceptance pending.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-01 annotation collision and viewport clearance
+- SLD annotation layout now avoids visible equipment, conductors and phase-domain overlays, and keeps non-selectable labels within the viewport through transient translation. Selectable terminal-block labels preserve authored positions.
+- Pan/scroll, zoom and resize notifications refresh layout. The #2107 combined correction supersedes #2101/#2104; GUI/reference acceptance remains pending.
