@@ -25428,6 +25428,6 @@ A3.8.5 refinement — v5 canonical boundary hardening
 2026-12-29 — A3.8.6 refinement — Multi-document binding generation allocator
 - Identified a cross-document allocator gap: SLDService.bind_document() observed only the newly active document. On project reopen, a lower-generation active document could therefore leave the service allocator unaware of a higher generation stored in an inactive document.
 - Added SLDService.observe_document_collection(), which observes all qualified node binding revisions and advances the service allocator monotonically without rewriting any document.
-- ProjectWorkspaceApplicationAdapter now observes the complete DocumentManager collection before initial active-document binding, document switching, and active-document replacement.
+- ProjectWorkspaceApplicationAdapter now observes the complete DocumentManager collection before initial active-document binding, document switching, and active- and background-document replacement.
 - Allocator state is never rewound on rollback or document replacement. Persisted binding_revision values remain unchanged.
 - Source-only correction; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
