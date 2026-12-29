@@ -395,3 +395,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Creation commands and service implementations are distributed across model, battery, breaker, capacitor, motor, measurement, PT, reactor, solar and synchronous-machine families. ModelService is only a facade. Token propagation must cover each create command → handler → owning domain service → concrete constructor.
 - BranchModelService replacement construction, Core DTO restoration, bootstrap/import, and direct lower-level construction require explicit route classification. Restoration preserves persisted incarnation; replacement must declare whether it preserves or creates an incarnation; trusted independent creation receives a new token.
 - No source/schema implementation in this audit. Engineering acceptance pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SLD — A3.16 implementation readiness and change-batch definition (2026-12-29)
+
+- Current source confirms the identity/persistence gap remains: Core logical ID has no incarnation; Core DTO schema v1 has no incarnation; SLD binding has equipment_id + binding_revision only; active SLD v4 persistence omits typed binding; workspace adapter is not wired to v5.
+- Seven batches frozen for planning: Core identity; create-command/factory/handler/service propagation; direct construction and replacement classification; Core DTO/network migration; SLD binding/reconciliation; canonical SLD schema and active adapter migration; lifecycle/rollback/undo-redo integration.
+- Implementation remains blocked on exact legacy-unqualified v5 node representation, binding_revision field naming/semantics, exhaustive indirect creation factory propagation, and preserve/new/restore/legacy classification of direct constructors and replacements.
+- No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
