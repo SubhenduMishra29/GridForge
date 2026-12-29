@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Mapping
 
-from .commands.measurement_commands import CREATE_MEASUREMENT_CHANNEL, UPDATE_MEASUREMENT_CHANNEL, DELETE_MEASUREMENT_CHANNEL
+from .commands.measurement_commands import CREATE_MEASUREMENT_CHANNEL, CREATE_TEMPERATURE_MEASUREMENT_CHANNEL, UPDATE_MEASUREMENT_CHANNEL, DELETE_MEASUREMENT_CHANNEL
 
 from .commands.protection_configuration_commands import (
     CREATE_PROTECTION_CONFIGURATION,
@@ -137,19 +137,48 @@ class ProtectionConfigurationHandlers:
         )
 
 class MeasurementChannelCommandHandlers:
-    """Route logical CT secondary-channel commands to the canonical Application service."""
+    """Route explicit measurement authoring through the canonical Application services."""
 
-    def __init__(self, service) -> None:
+    def __init__(self, service, *, acquisition_profile_registry=None, network_provider=None) -> None:
         if service is None:
             raise ValueError("measurement channel service is required.")
+        if acquisition_profile_registry is not None and not callable(getattr(acquisition_profile_registry, "upsert_profile", None)):
+            raise TypeError("acquisition_profile_registry must expose upsert_profile().")
+        if network_provider is not None and not callable(network_provider):
+            raise TypeError("network_provider must be callable.")
         self._service = service
+        self._acquisition_profile_registry = acquisition_profile_registry
+        self._network_provider = network_provider
 
     def handlers(self) -> Mapping[str, object]:
         return {
             CREATE_MEASUREMENT_CHANNEL: self.create_channel,
+            CREATE_TEMPERATURE_MEASUREMENT_CHANNEL: self.create_temperature_channel,
             UPDATE_MEASUREMENT_CHANNEL: self.update_channel,
             DELETE_MEASUREMENT_CHANNEL: self.delete_channel,
         }
+
+    def create_temperature_channel(self, command, context, transaction):
+        registry = self._acquisition_profile_registry
+        network_provider = self._network_provider
+        if registry is None or network_provider is None:
+            raise RuntimeError("RTD/Thermocouple authoring requires the active acquisition profile registry and Network provider.")
+        previous_registry_state = registry.snapshot_state()
+        result = self._service.create_temperature_channel(
+            transaction=transaction, definition=command.payload["definition"]
+        )
+        # The command transaction owns both channel and profile state. If profile
+        # validation fails, the channel creation and registry change roll back
+        # together; no half-configured sensor channel is committed.
+        transaction.record_undo(
+            lambda state=previous_registry_state: registry.restore_state(state)
+        )
+        registry.upsert_profile(
+            command.payload["acquisition_profile"],
+            network=network_provider(),
+            channels=self._service.channels,
+        )
+        return result
 
     def create_channel(self, command, context, transaction):
         return self._service.create_channel(
