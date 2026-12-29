@@ -268,14 +268,33 @@ class SLDService:
                     valid = False
                     break
                 binding = getattr(connection, "core_binding", None)
+                intent = getattr(connection, "intent", None)
                 if binding is None:
-                    diagnostics.append({
-                        "code": "CORE_CONNECTION_BINDING_MISSING",
-                        "connection_id": str(connection.connection_id),
-                        "core_connection_id": core_id,
-                        "document_id": document_id,
-                    })
+                    if intent is not None and intent.state == "incomplete":
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_INCOMPLETE",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "document_id": document_id,
+                            "intent_kind": str(intent.kind),
+                            "reason": "typed_external_endpoint_identity_unavailable",
+                        })
+                    else:
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_MISSING",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "document_id": document_id,
+                        })
                 else:
+                    if intent is None or intent.state != "bound" or str(intent.kind).lower() != kind.lower():
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_INTENT_BINDING_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "intent_state": None if intent is None else str(intent.state),
+                            "intent_kind": None if intent is None else str(intent.kind),
+                        })
                     if (
                         str(binding.connection_id) != core_id
                         or str(binding.record_type).strip().lower() != kind.lower()
