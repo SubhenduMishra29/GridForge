@@ -29,6 +29,7 @@ from .commands.battery_commands import CreateBatteryCommand
 from .commands.measurement_commands import CreateCurrentTransformerCommand, CreateCapacitiveVoltageTransformerCommand
 from .commands.pt_commands import CreatePTCommand
 from .commands.relay_commands import CreateRelayCommand
+from .commands.temperature_sensor_commands import CreateRTDCommand, CreateThermocoupleCommand
 
 _CREATE_COMMANDS = {
     "model.create_bus": CreateBusCommand,
@@ -53,6 +54,8 @@ _CREATE_COMMANDS = {
     "model.create_potential_transformer": CreatePTCommand,
     "model.create_capacitive_voltage_transformer": CreateCapacitiveVoltageTransformerCommand,
     "model.create_relay": CreateRelayCommand,
+    "model.create_rtd": CreateRTDCommand,
+    "model.create_thermocouple": CreateThermocoupleCommand,
 }
 
 
