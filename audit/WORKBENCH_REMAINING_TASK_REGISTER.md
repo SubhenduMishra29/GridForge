@@ -3650,3 +3650,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Audit paired connection removal/undo compensation and remaining SLD mutation paths.
 - [ ] Keep controller/canvas migration and schema cutover blocked pending full service completion.
 - [ ] No tests/runtime/GUI/engineering acceptance claimed.
+
+
+### A3.18 — SLD branch incarnation fence for Line/Cable replacement — 2026-12-29
+
+- [x] Extend `SLDCoreEquipmentBinding` with optional canonical UUID `equipment_incarnation_id`; preserve compatibility with historical payloads that omit it.
+- [x] Capture incarnation evidence in direct Line/Cable SLD projection, committed Simple-Wire-to-branch projection, and DraftNetwork commit branch-node projection.
+- [x] Validate a supplied SLD binding token against the transaction-visible Core object and report incarnation mismatches in branch presentation audits.
+- [x] Require `expected_equipment_incarnation_id` on immutable `ReplaceBranchModelCommand`; retain the existing handler's transparent payload forwarding.
+- [x] Reject branch replacement when the live Core object is legacy-unqualified or its incarnation differs from the captured SLD token.
+- [x] Resolve canonical branch identity and both FROM/TO links in SLDController; never use a lead connection's presentation ID as the Core branch ID.
+- [ ] Add regression fixtures for stale same-ID recreation, legacy binding refusal, direct and draft branch projection, and undo/redo identity retention; do not execute in the current no-tests tranche.
+- [ ] Populate incarnation evidence for remaining non-branch SLD equipment bindings through their authoritative bind/reconcile paths; keep legacy records explicitly unqualified until reconciled.
+- **Verification:** source fetch-back and static source review only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
