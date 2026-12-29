@@ -2001,3 +2001,43 @@ Added `ui/sld/sld_v4_compatibility.py` with detached `SLDV4CompatibilityAdapter.
 ### 30.4 Next dependency
 
 Before A3 document revision ownership, author the migration fixture payload builders and golden expected outputs from Section 27, then review A1/A2 API exports and all existing constructors/consumers. Keep project/SLD version cutover blocked until the detached adapter is integrated with complete migration coverage.
+
+
+## 31. A2 compatibility review — consumer and persistence blockers
+
+**Disposition:** REVIEW COMPLETE; A2 integration is not yet end-to-end. No broad consumer rewrite was attempted because the current command/service contracts still carry legacy endpoint and equipment fields.
+
+### 31.1 Confirmed compatibility surface
+
+Exact target-branch files inspected:
+
+- `ui/sld/sld_model.py`: canonical SLDNode/SLDConnection constructors, legacy `create_node` / `create_connection` factories, v4 `to_dict` / `from_dict`, explicit v5 model entry points.
+- `ui/sld/sld_document.py`: document package serializer currently calls `model.to_dict()`; document loader validates canonical v4 shape and calls `SLDModel.from_dict()`.
+- `core/application/commands/sld_commands.py`: AddSLDNodeCommand and AddSLDConnectionCommand payloads still expose `equipment_id`, legacy endpoint dictionaries and `core_connection_id`; typed authoring/endpoint-reference/intent/binding fields are not carried.
+- `core/application/services/sld_service.py`: branch insertion, node/connection snapshots, undo/redo and equipment projection use legacy equipment_id and SLDEndpoint snapshots. They do not preserve typed v5 authoring/binding fields in inverse journals.
+- `ui/sld/sld_controller.py`: selection, delete, connection snapshot and panel lookup use legacy endpoint/equipment accessors.
+- `ui/canvas/sld_canvas_projection.py`: render read-model lookup and projected node/connection DTOs consume legacy equipment_id and SLDEndpoint fields.
+- `core/persistence/migration.py`: strict v4 node/connection allow-lists and validators remain unchanged; v5 model shape is not accepted by the current canonical v4 validator.
+
+### 31.2 Required compatibility corrections before A3
+
+1. Extend SLDModel.create_node/create_connection factories with typed optional fields and validate them through the same dataclasses as direct construction.
+2. Add SLDDocument explicit v5 serialization/deserialization entry points. Do not route v5 payloads through the v4 validator; define a separate strict v5 validator first. Keep package writer and version constants unchanged until project migration is ready.
+3. Extend Application command payloads and handlers to carry typed authoring, endpoint references, connection intent and Core binding; preserve typed values in inverse snapshots and redo.
+4. Update SLDService node/connection snapshot, branch replacement, rollback and projection paths to preserve all typed fields, with legacy v4 aliases accepted only at the compatibility boundary.
+5. Update controller and canvas projection read models to prefer typed Core bindings and endpoint references, while supporting legacy v4 records during transition.
+6. Reconcile legacy equipment lookup, delete dependency discovery and instrumentation/measurement consumers against typed Core bindings without treating discipline interfaces as Core power terminals.
+7. Add explicit API exports only after contract names and compatibility rules are finalized.
+
+### 31.3 Specific risks found
+
+- New v5 SLDNode fields are not yet passed through `SLDModel.create_node`; new SLDConnection fields are not yet passed through `create_connection`.
+- `SLDDocument.to_dict/from_dict` remain v4-only. Calling v5 model serialization alone cannot persist a complete SLDDocument.
+- Existing Application command payloads cannot create or update typed v5 authoring state.
+- SLDService snapshot/restore paths currently serialize only legacy endpoint fields and equipment_id; undo/redo could silently erase typed bindings if used with v5 records.
+- Existing canvas/controller consumers can fail to resolve a v5 node whose legacy equipment_id is intentionally absent unless they resolve `core_binding.equipment_id`.
+- The adapter's quarantine records are returned by the model-level conversion primitive; project-scoped durable quarantine storage and all-document atomic commit remain to be implemented by the project migration coordinator.
+
+### 31.4 Gate
+
+Do not proceed to A3 revision ownership or change schema constants yet. Complete the compatibility corrections above in dependency order, add fixture payload builders and golden outputs, and author the strict v5 document validator. Keep all tests/imports/compilation/runtime/GUI/engineering checks unrun unless separately authorized.
