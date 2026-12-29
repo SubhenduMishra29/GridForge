@@ -3197,3 +3197,10 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - **Correction:** Added immutable TemperatureInstrumentReadModel and project/activation-fenced Application read API; added non-mutating per-instrument continuity status and execute/undo/redo semantic event; connected Instrumentation workspace refresh and detail presentation.
 - **Ownership:** Core, TemperatureInstrumentService, InstrumentationWiringService, MeasurementChannelService and acquisition services retain their authorities. Application joins read-side evidence only; UI creates no engineering identities.
 - **Verification:** Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Persistence, project transition, undo/redo and engineer acceptance remain open.
+
+## GF-MASTER-0217 — A3.26 temperature MeasurementChannel Control qualification gate
+- **Status:** FAIL-CLOSED SOURCE GATE INTEGRATED — EXPLICIT COMMISSIONING RECORD OPEN.
+- **Finding:** Temperature RTD/Thermocouple/interface channels could appear as NOT_REQUIRED and be selected or resolved into Control without an explicit temperature commissioning approval.
+- **Correction:** Centralized instrument-backed source classification; Application returns NOT COMMISSIONED for temperature channels without a unique instrument association and explicit approval record. Control Inspector filters non-qualified sources; Application mapping validation and runtime resolver independently reject them, including direct Core instrument bypass.
+- **Ownership:** Application aggregates qualification; TemperatureInstrumentService owns instrument/calibration declarations; MeasurementChannelService owns channels/samples; Control owns mappings/runtime.
+- **Verification:** Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Positive commissioning record, engineer approval action, legacy mapping migration and acceptance remain open.
