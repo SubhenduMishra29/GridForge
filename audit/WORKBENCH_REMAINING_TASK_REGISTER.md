@@ -3736,3 +3736,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Validate authoring-terminal and non-Core domain endpoint contracts; complete strict v5 structural/envelope validation and revision/provenance fields.
 - [ ] Complete v4 migration, all live typed-intent paths and active v5 persistence wiring.
 - **Disposition:** B6.5 live-record/endpoint verification source fetched back; exact historical source provenance remains OPEN.
+
+## 2026-12-29 — SLD B6.6 authoring and Bus endpoint validation
+
+- [x] Validate authoring-terminal references against the SLD node's explicit terminal-interface contract and reject authoring references after Core binding.
+- [x] Validate Bus attachment references through Core EndpointCompatibility and Network.
+- [x] Fail closed on Control, Measurement, Instrumentation, Protection and IEC 61850 endpoint references when the owning domain validator is unavailable; do not misclassify them as Core terminals.
+- [ ] Integrate owning aggregate validators for control pins, measurement channels, instrumentation endpoints, protection endpoints and IEC 61850 logical interfaces.
+- [ ] Complete strict v5 structural/envelope/revision/provenance validation, deterministic v4→v5 migration, typed intent propagation and active v5 persistence wiring.
+- **Disposition:** B6.6 Core/authoring endpoint source changes fetched back; non-Core domain validation remains OPEN.
