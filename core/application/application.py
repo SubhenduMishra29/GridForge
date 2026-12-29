@@ -10859,7 +10859,9 @@ class Application:
             "thermocouple": "TEMPERATURE", "temperature_sensor": "TEMPERATURE",
             "temperature_instrument": "TEMPERATURE", "temperature_interface": "TEMPERATURE",
             "temperature_transmitter": "TEMPERATURE", "temperature_monitor": "TEMPERATURE",
-            "temperature_indicator": "TEMPERATURE", "thermal_image": "TEMPERATURE",
+            "temperature_indicator": "TEMPERATURE", "temperature_probe": "TEMPERATURE",
+            "temperature_detector": "TEMPERATURE", "thermal_sensor": "TEMPERATURE",
+            "infrared_sensor": "TEMPERATURE", "thermal_image": "TEMPERATURE",
             "thermal_image_sensor": "TEMPERATURE", "thermal_camera": "TEMPERATURE",
             "thermal_imager": "TEMPERATURE",
         }.get(normalized_type)
