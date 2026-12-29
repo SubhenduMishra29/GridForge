@@ -899,6 +899,57 @@ def creation_definition_for(
     return definition
 
 
+def instrumentation_creation_definitions() -> Mapping[str, CreationDefinition]:
+    """Return Application instrumentation contracts, separate from the SLD catalogue."""
+    acquired = lambda role: CreationTerminalRequirement(
+        role, required=False, acquisition_state="acquired"
+    )
+    rtd = CreationDefinition(
+        equipment_type="rtd",
+        tool_id="instrumentation.create_rtd",
+        parameter_definitions=(
+            _p("wiring_configuration", "Wiring configuration", "enum", required=True,
+               default="3_WIRE", choices=("2_WIRE", "3_WIRE", "4_WIRE")),
+        ),
+        command_type="model.create_rtd",
+        id_field="rtd_id",
+        parameter_mapping={"wiring_configuration": "wiring_configuration"},
+        terminal_variants=(ConditionalTerminalVariantRequirement(
+            selector_parameter_id="wiring_configuration",
+            variants={
+                "2_WIRE": (acquired("A"), acquired("B")),
+                "3_WIRE": (acquired("A"), acquired("B1"), acquired("B2")),
+                "4_WIRE": (acquired("A1"), acquired("A2"), acquired("B1"), acquired("B2")),
+            },
+        ),),
+        configuration_required=True,
+        command_field_dispositions={
+            "name": _field_disposition("metadata", "Human-facing physical sensor label."),
+            "in_service": _field_disposition("lifecycle_state", "Sensor service state is governed by lifecycle operations.", "RTD service lifecycle commands"),
+            "equipment_incarnation_id": _field_disposition("not_applicable", "Core assigns the equipment incarnation when the caller does not supply one."),
+        },
+    )
+    thermocouple = CreationDefinition(
+        equipment_type="thermocouple",
+        tool_id="instrumentation.create_thermocouple",
+        parameter_definitions=(
+            _p("thermocouple_type", "Thermocouple type", "enum", required=True,
+               default="K", choices=("J", "K", "T", "E", "N", "R", "S", "B")),
+        ),
+        command_type="model.create_thermocouple",
+        id_field="thermocouple_id",
+        parameter_mapping={"thermocouple_type": "thermocouple_type"},
+        terminal_requirements=(acquired("POSITIVE"), acquired("NEGATIVE")),
+        configuration_required=True,
+        command_field_dispositions={
+            "name": _field_disposition("metadata", "Human-facing physical sensor label."),
+            "in_service": _field_disposition("lifecycle_state", "Sensor service state is governed by lifecycle operations.", "Thermocouple service lifecycle commands"),
+            "equipment_incarnation_id": _field_disposition("not_applicable", "Core assigns the equipment incarnation when the caller does not supply one."),
+        },
+    )
+    return MappingProxyType({"rtd": rtd, "thermocouple": thermocouple})
+
+
 def creation_contracts_from_definitions(
     definitions: Mapping[str, CreationDefinition] | None = None,
 ) -> Mapping[str, Mapping[str, Any]]:
@@ -994,5 +1045,6 @@ __all__ = [
     "ConditionalParameterRequirement",
     "CreationDefinition",
     "creation_definition_for",
+    "instrumentation_creation_definitions",
     "creation_contracts_from_definitions",
 ]
