@@ -3002,8 +3002,8 @@ Source corrections before integration: FIR and RMS processors validate whole bat
 
 ### Phase 1B — contextual selection consistency
 - [x] Protection canvas deselection clears the canonical Protection selection domain so the Inspector cannot retain stale relay/function context.
-- [ ] Review Control canvas deselection and multi-selection semantics against its canonical SelectionManager bridge.
-- [ ] Verify SLD Inspector and Properties projection consistently clear on deselection and project transitions.
+- [x] Review Control canvas deselection and multi-selection semantics against its canonical SelectionManager bridge. **SOURCE COMPLETE (2026-12-29):** Control selection is single-target; ambiguous additive or mixed component/connection selections are cleared through the canonical SelectionManager before the Inspector is reset, rather than silently projecting the last identity. Deselection continues through the existing canonical bridge. GUI acceptance remains open.
+- [x] Verify SLD Inspector and Properties projection clear on deselection and project transitions. **SOURCE CONFIRMED (2026-12-29):** SelectionProjectionCoordinator observes SelectionManager changes, clears the PropertiesPanel target when no SLD identity remains, clears on document activation changes, and clears all project selection/projection on project activation/lifecycle transitions. GUI acceptance remains open.
 - [ ] Connect Study case/result selection to a single explicit context model without treating result tables as diagram objects.
 - [ ] Define consistent empty-selection Inspector state and contextual action availability across all four disciplines.
 - [ ] GUI acceptance across all four workspaces remains pending.
@@ -3843,3 +3843,11 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - Added a read-only zoom percentage beside the existing FBD authoring status. It initializes from the controller's current scale and follows its zoom-change notifications; page-fit continues to use the same controller.
 - The FBD listener is explicitly unregistered before `EngineeringCanvasView.dispose()`. No additional zoom authority, command, persisted setting or authoring mutation was introduced.
 - Studies result charts/tables remain outside the spatial-canvas contract. SLD continues to use its existing #2109 status strip. GUI acceptance remains open; source-only review, no tests/runtime/GUI checks. SH-11 remains PARTIAL.
+
+
+### SH-11 Phase 1B correction — Control single-target selection and SLD Inspector clearing (2026-12-29)
+
+- Control Ladder/Inspector is explicitly single-target. The canonical selection handler no longer silently chooses the final identity from an additive or mixed Control selection. It clears both Control-owned domains through the canonical SelectionManager, suppresses recursive projection notifications during reconciliation, and resets the Control Inspector/canvas projection.
+- The existing Control deselection path continues to clear component, connection and rung selection plus Inspector context.
+- SLD source review confirms SelectionProjectionCoordinator refreshes on canonical selection changes, clears PropertiesPanel projection for empty selection, and clears SLD-owned selection/projection on document activation changes and all discipline selection/projection on project activation/lifecycle transitions.
+- Study case/result selection context and a fully consistent empty-selection/action-availability model across all four disciplines remain open. GUI/keyboard/accessibility acceptance remains pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
