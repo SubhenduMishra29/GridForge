@@ -134,6 +134,7 @@ class Grid(ElectricalObject, Injection):
         neutral_grounding_impedance_ohm: complex | None = None,
         in_service: bool = True,
         grounded: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct an external Grid source.
@@ -213,6 +214,7 @@ class Grid(ElectricalObject, Injection):
             self,
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # ========================================================
