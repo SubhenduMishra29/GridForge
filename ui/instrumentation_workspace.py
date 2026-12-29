@@ -41,7 +41,7 @@ class InstrumentationWorkspace(QWidget):
         self._scope_label.setObjectName("InstrumentationProjectScope")
         self._refresh_button = QPushButton("Refresh inventory and acquisition status", self)
         self._refresh_button.clicked.connect(self.refresh)
-        self._table = QTableWidget(0, 19, self)
+        self._table = QTableWidget(0, 27, self)
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
             "Equipment", "Equipment ID", "Equipment incarnation", "Type",
@@ -49,7 +49,10 @@ class InstrumentationWorkspace(QWidget):
             "Terminal identity key", "Core endpoint", "Measurement channel",
             "Acquisition profile", "Adapter ID", "Adapter registered",
             "Channel quality", "Sample validity", "Sample age (s)",
-            "Latest producer diagnostic", "Acquisition status",
+            "Latest producer diagnostic", "Physical source family",
+            "Physical interface", "Interface quantity", "Interface unit",
+            "Installation", "Monitored equipment", "Monitored point",
+            "Physical source status", "Acquisition status",
         ))
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -136,6 +139,14 @@ class InstrumentationWorkspace(QWidget):
                     f"{diagnostics_by_channel[acquisition.channel_id][-1].message}"
                     if acquisition is not None and acquisition.channel_id in diagnostics_by_channel else "—"
                 ),
+                acquisition.physical_source_family if acquisition is not None and acquisition.physical_source_family else "—",
+                acquisition.physical_interface_id if acquisition is not None and acquisition.physical_interface_id else "—",
+                acquisition.physical_interface_quantity if acquisition is not None and acquisition.physical_interface_quantity else "—",
+                acquisition.physical_interface_unit if acquisition is not None and acquisition.physical_interface_unit else "—",
+                acquisition.physical_installation_id if acquisition is not None and acquisition.physical_installation_id else "—",
+                acquisition.monitored_equipment_id if acquisition is not None and acquisition.monitored_equipment_id else "—",
+                acquisition.monitored_point_id if acquisition is not None and acquisition.monitored_point_id else "—",
+                acquisition.physical_source_status if acquisition is not None else "—",
                 (
                     acquisition.status if acquisition is not None
                     else "Unavailable" if acquisition_unavailable else "No status"
