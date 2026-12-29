@@ -378,13 +378,13 @@ class SLDDocument(Document):
     def to_dict(self) -> Dict[str, Any]:
         """Serialize the SLD document and its structural model."""
         return {
-            "schema": self.SLD_SCHEMA,
+            "schema": self.SLD_V5_SCHEMA,
             "document_id": self.document_id,
             "project_id": self.project_id,
             "document_type": self.document_type,
             "name": self.name,
             "metadata": dict(self.metadata),
-            "model": self.model.to_dict(),
+            "model": self.model.to_v5_dict(),
             "annotation_blocks": [block.to_dict() for block in self._annotation_blocks],
             "layers": [layer.to_dict() for layer in self.layers],
         }
@@ -477,6 +477,11 @@ class SLDDocument(Document):
         if not isinstance(data, Mapping):
             raise TypeError("SLD document payload must be a mapping.")
         validate_canonical_sld(data)
+        if data.get("schema") == cls.SLD_V5_SCHEMA:
+            return cls.from_v5_dict(
+                data,
+                default_symbol_presentation_factory=default_symbol_presentation_factory,
+            )
         document = cls(
             document_id=data["document_id"],
             name=data["name"],
