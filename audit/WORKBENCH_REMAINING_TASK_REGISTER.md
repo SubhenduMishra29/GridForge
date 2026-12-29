@@ -4139,3 +4139,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Approve the manufacturer/as-built terminal designation source and any project-wide designation/numbering scope. Core Terminal has no independent persisted terminal ID/number field; no manufacturer designation is inferred.
 - [ ] Complete project-switch/stale-event acceptance, rendered GUI comparison, selection/navigation, wiring schedule linkage and commissioning journeys.
 - **Verification:** source fetch-back only. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+## 2026-12-29 — A3.20 RTD/Thermocouple acquisition-to-Control bridge
+
+- [x] Confirm Control signal mapping consumes MeasurementChannel read models, not physical Core Terminal objects.
+- [x] Preserve physical RTD/Thermocouple terminal roles in the Instrumentation wiring domain; do not synthesize Control FBD ports or components.
+- [x] Enforce RTD/Thermocouple AcquisitionProfile producer identity equality with MeasurementChannel.producer_id during profile validation.
+- [ ] Implement explicit engineer-facing temperature MeasurementChannel and acquisition-profile authoring; require source interface, Core sensor producer identity, units, trusted timestamp domain, freshness, coefficients, calibration and adapter binding.
+- [ ] Add project-scoped joined read model for Core sensor, acquisition profile, MeasurementChannel, producer health and Control consumers.
+- [ ] Show commissioned sensor/channel status in Instrumentation; expose only valid commissioned MeasurementChannels as Control signal sources.
+- [ ] Complete Control signal mapping, acquisition and commissioning engineer journeys. Do not auto-create MeasurementChannels on sensor creation.
+- **Verification:** source fetch-back only. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
