@@ -7184,11 +7184,78 @@ class Application:
 
         if command_type == "connectivity.replace_committed_simple_wire":
             metadata = result.metadata
+            branch_id = str(metadata["branch_id"])
+            branch_kind = str(metadata["branch_kind"]).strip().lower()
+            network = getattr(self._command_manager.context, "network", None)
+            if network is None or result.value is None or network.get_by_identity(branch_id) is not result.value:
+                raise RuntimeError("Committed branch replacement requires the exact transaction-visible Core branch object.")
+            if (
+                str(getattr(result.value, "element_type", "")).strip().lower() != branch_kind
+                or result.value.from_terminal.owner is not result.value
+                or result.value.to_terminal.owner is not result.value
+                or result.value.from_terminal.role != "FROM"
+                or result.value.to_terminal.role != "TO"
+            ):
+                raise ValueError("Replacement Core branch identity, terminal ownership or canonical FROM/TO roles are invalid.")
+
+            def replacement_endpoint_mapping(value: Any) -> Mapping[str, Any]:
+                if not isinstance(value, Mapping):
+                    raise TypeError("Committed replacement endpoint metadata must be a mapping.")
+                nested = value.get("endpoint")
+                if isinstance(nested, Mapping):
+                    return {"kind": value.get("kind"), **dict(nested)}
+                return value
+
+            source_mapping = replacement_endpoint_mapping(metadata["endpoint_a"])
+            target_mapping = replacement_endpoint_mapping(metadata["endpoint_b"])
+            source_endpoint = self._sld_endpoint_for_committed_mapping(source_mapping)
+            target_endpoint = self._sld_endpoint_for_committed_mapping(target_mapping)
+            if source_mapping.get("kind") == "terminal":
+                if getattr(result.value.from_terminal.endpoint, "id", None) != str(source_mapping.get("object_id")):
+                    raise ValueError("Replacement Core branch FROM terminal does not match the originating endpoint snapshot.")
+                if not isinstance(source_mapping.get("terminal_role"), str) or not source_mapping["terminal_role"]:
+                    raise ValueError("Replacement terminal endpoint requires its canonical semantic role.")
+                typed_source_reference = {
+                    "kind": "core_terminal", "node_id": source_endpoint["node_id"],
+                    "equipment_id": str(source_mapping["object_id"]),
+                    "semantic_role": str(source_mapping["terminal_role"]),
+                }
+            else:
+                if result.value.from_terminal.endpoint is None:
+                    raise ValueError("Replacement Core branch FROM terminal is not attached to its authoritative Bus endpoint.")
+                typed_source_reference = None
+            if target_mapping.get("kind") == "terminal":
+                if getattr(result.value.to_terminal.endpoint, "id", None) != str(target_mapping.get("object_id")):
+                    raise ValueError("Replacement Core branch TO terminal does not match the originating endpoint snapshot.")
+                if not isinstance(target_mapping.get("terminal_role"), str) or not target_mapping["terminal_role"]:
+                    raise ValueError("Replacement terminal endpoint requires its canonical semantic role.")
+                typed_target_reference = {
+                    "kind": "core_terminal", "node_id": target_endpoint["node_id"],
+                    "equipment_id": str(target_mapping["object_id"]),
+                    "semantic_role": str(target_mapping["terminal_role"]),
+                }
+            else:
+                if result.value.to_terminal.endpoint is None:
+                    raise ValueError("Replacement Core branch TO terminal is not attached to its authoritative Bus endpoint.")
+                typed_target_reference = None
+            topology_state = getattr(network, "state", None)
+            source_revision = getattr(topology_state, "topology_revision", None)
+            if (typed_source_reference is not None or typed_target_reference is not None) and (
+                isinstance(source_revision, bool) or not isinstance(source_revision, int) or source_revision < 0
+            ):
+                raise RuntimeError("Replacement typed bindings require an authoritative Core topology generation.")
+
             self._sld_service.reconcile_committed_branch_replacement(
                 replaced_connection_id=str(metadata["replaced_connection_id"]),
-                branch_id=str(metadata["branch_id"]),
-                branch_kind=str(metadata["branch_kind"]),
+                branch_id=branch_id,
+                branch_kind=branch_kind,
                 core_object=result.value,
+                source_endpoint=source_endpoint,
+                target_endpoint=target_endpoint,
+                source_reference=typed_source_reference,
+                target_reference=typed_target_reference,
+                source_revision=source_revision,
+                command_id=command.command_id,
                 transaction=transaction,
                 correlation_id=command.correlation_id,
                 causation_id=command.command_id,
