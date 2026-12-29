@@ -111,6 +111,17 @@ class InstrumentationEditor(QWidget):
             if frame is not None:
                 frame.setVisible(bool(getattr(region, "visible", True)))
 
+    def workspace_region_visibility(self) -> dict[str, bool]:
+        """Capture persisted visibility for every realized Instrumentation Region."""
+        return {region_id: not frame.isHidden() for region_id, frame in self._regions.items()}
+
+    def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
+        """Capture independent splitter proportions for this editor."""
+        return {
+            splitter_id: tuple(int(value) for value in splitter.sizes())
+            for splitter_id, splitter in self._splitters.items()
+        }
+
     def apply_workspace_preferences(
         self,
         *,
