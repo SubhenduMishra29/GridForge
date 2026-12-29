@@ -549,3 +549,8 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Legacy equipment IDs remain unqualified; connections without explicit intent remain incomplete and unbound with source endpoint provenance retained.
 - Project persistence presentation normalization uses the active schema and schema-dispatched validation.
 - No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run. Save/reopen, project activation, and engineering acceptance remain open.
+
+
+A3.8.5 validation refinement:
+- Source-level v5 validator now checks layer registry integrity, node/connection layer membership, annotation block identity and fields, route geometry, and typed endpoint/node consistency.
+- Legacy equipment terminal conversion requires exact equipment-ID match with its owning SLD node; ambiguous evidence is retained only in provenance.
