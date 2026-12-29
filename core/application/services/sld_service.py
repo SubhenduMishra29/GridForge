@@ -1158,7 +1158,21 @@ class SLDService:
                 details={"layer_id": layer_id, "object_kind": "SLD node"},
             )
         equipment_id = p.get("equipment_id")
-        if equipment_id is not None:
+        authoring = p.get("authoring")
+        core_binding = p.get("core_binding")
+        if core_binding is not None:
+            if not isinstance(core_binding, Mapping):
+                raise TypeError("core_binding must be a mapping.")
+            bound_equipment_id = core_binding.get("equipment_id")
+            if not isinstance(bound_equipment_id, str) or not bound_equipment_id.strip():
+                raise ValueError("typed Core equipment binding requires a non-empty equipment_id.")
+            if equipment_id is not None and str(equipment_id) != bound_equipment_id:
+                raise ValueError("legacy equipment_id conflicts with typed Core equipment binding.")
+            self._validate_equipment_reference(
+                bound_equipment_id,
+                authoritative_value=authoritative_value,
+            )
+        elif equipment_id is not None:
             self._validate_equipment_reference(
                 str(equipment_id),
                 authoritative_value=authoritative_value,
@@ -1241,6 +1255,8 @@ class SLDService:
                 deepcopy(dict(node.properties)),
                 deepcopy(node_presentation),
                 node.layer_id,
+                None if node.authoring is None else node.authoring.to_dict(),
+                None if node.core_binding is None else node.core_binding.to_dict(),
             )
 
         # Capture the created object and its state after successful insertion.
@@ -1306,6 +1322,8 @@ class SLDService:
                 presentation=presentation,
                 properties=properties,
                 layer_id=layer_id,
+                authoring=authoring,
+                core_binding=core_binding,
             )
             created_node = self.document.model.get_node_optional(node_id)
             if created_node is not None:
