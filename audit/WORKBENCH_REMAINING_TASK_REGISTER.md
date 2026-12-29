@@ -3907,3 +3907,13 @@ A3.8.13 committed replacement binding status:
 - [x] Preserve route split, paired identities, layer, route ownership and transaction-scoped rollback ordering.
 - [ ] Verify undo/redo, project activation audit and save/reopen through authorized checks.
 - Status: source implementation complete for committed Simple Wire replacement. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
+
+
+A3.8.14 Line/Cable endpoint reconnection status:
+- [x] Handle single Line/Cable FROM/TO terminal reconnection from authoritative Application command/result references.
+- [x] Handle atomic paired Line/Cable endpoint replacement in the same transaction.
+- [x] Update only the affected lead for single-end reconnection; update both leads for paired replacement.
+- [x] Rebuild per-lead typed references, intent and Core binding; preserve incomplete/unbound Bus-ended state.
+- [x] Preserve route geometry, route ownership, branch node and paired lead identities; register guarded exact inverse snapshots.
+- [ ] Verify undo/redo, project activation audit and save/reopen through authorized checks.
+- Status: source implementation complete for Line/Cable endpoint reconnection paths. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
