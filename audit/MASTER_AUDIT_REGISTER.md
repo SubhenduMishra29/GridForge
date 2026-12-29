@@ -3042,3 +3042,13 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Further route/branch/multi-object semantic guards and controller/canvas consumers remain open.
 - No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
 - Disposition: selected rollback paths corrected; full service audit remains open.
+
+
+### GF-MASTER-0204 — Branch, route and element-update typed rollback guards (2026-12-29)
+
+- Fixed branch replacement inverse comparison to use full typed snapshot helper.
+- Extended branch connection deletion/orphan compensation with typed endpoint references, intent and Core binding restoration.
+- Extended route undo identity guards with typed connection contracts.
+- Extended insertion existing-node snapshot and Core element-update reconciliation rollback to preserve layer, authoring and Core binding.
+- Final SLDService fetch-back blob: 16b4f52816d1846c249c449691304c1ba8778eac.
+- Multi-object insertion compensation and remaining legacy snapshot comparisons remain open. No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
