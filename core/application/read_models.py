@@ -392,6 +392,26 @@ class InstrumentationEquipmentReadModel:
 
 
 @dataclass(frozen=True, slots=True)
+class InstrumentationAcquisitionDiagnosticReadModel:
+    profile_id: str
+    channel_id: str
+    code: str
+    message: str
+    timestamp: float
+    severity: str
+
+    def __post_init__(self) -> None:
+        for name in ("profile_id", "channel_id", "code", "message", "severity"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+        if self.severity not in {"INFO", "WARNING", "ERROR", "CRITICAL"}:
+            raise ValueError("Unsupported acquisition diagnostic severity.")
+        if isinstance(self.timestamp, bool) or not isinstance(self.timestamp, (int, float)) or not math.isfinite(self.timestamp):
+            raise ValueError("Diagnostic timestamp must be finite.")
+
+
+@dataclass(frozen=True, slots=True)
 class InstrumentationAcquisitionStatusItemReadModel:
     """Joined, detached status for one Core RTD/Thermocouple and its logical acquisition path."""
 
@@ -410,6 +430,7 @@ class InstrumentationAcquisitionStatusItemReadModel:
     timestamp_domain: str | None
     sample_sequence: int | None
     stale_after: float | None
+    sample_age_seconds: float | None
     commissioning_status: str | None
     status: str
 
@@ -442,6 +463,12 @@ class InstrumentationAcquisitionStatusItemReadModel:
             or not math.isfinite(self.stale_after) or self.stale_after <= 0
         ):
             raise ValueError("stale_after must be finite and positive or None.")
+        if self.sample_age_seconds is not None and (
+            isinstance(self.sample_age_seconds, bool)
+            or not isinstance(self.sample_age_seconds, (int, float))
+            or not math.isfinite(self.sample_age_seconds) or self.sample_age_seconds < 0
+        ):
+            raise ValueError("sample_age_seconds must be finite and non-negative or None.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -451,6 +478,7 @@ class InstrumentationAcquisitionStatusReadModel:
     project_id: str
     activation_generation: int
     items: tuple[InstrumentationAcquisitionStatusItemReadModel, ...]
+    diagnostics: tuple[InstrumentationAcquisitionDiagnosticReadModel, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -464,6 +492,11 @@ class InstrumentationAcquisitionStatusReadModel:
         identities = tuple(item.equipment_id for item in self.items)
         if len(identities) != len(set(identities)):
             raise ValueError("Instrumentation acquisition status contains duplicate equipment identities.")
+        if not isinstance(self.diagnostics, tuple) or any(
+            not isinstance(item, InstrumentationAcquisitionDiagnosticReadModel)
+            for item in self.diagnostics
+        ):
+            raise TypeError("diagnostics must be a tuple of InstrumentationAcquisitionDiagnosticReadModel values.")
 
 
 @dataclass(frozen=True, slots=True)
