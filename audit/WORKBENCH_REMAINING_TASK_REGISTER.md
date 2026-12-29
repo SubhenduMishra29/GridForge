@@ -4108,3 +4108,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define one Application-owned accepted-step-aware orchestration boundary for component derivatives, machine handoffs, terminal current injection, algebraic network solve, rejected-step rollback and accepted-step commit.
 - [ ] Wire plugin composition to the Application lifecycle only after host-service ownership, cancellation, stale-result fencing and result publication are explicit.
 - [ ] Keep full transient-study engineering and numerical acceptance pending; no tests or numerical checks authorized in this phase.
+
+
+### DAE terminal-output network coupling — 2026-12-29
+- [x] Confirm target DAE currently assembles dynamic component state derivatives but does not consume component terminal outputs as algebraic network injections.
+- [x] Confirm algebraic network solve currently precedes component evaluation in the DAE stage; same-stage terminal current feedback is therefore not wired.
+- [ ] Define canonical Core terminal/equipment-to-phase/bus/current-base/topology-revision binding; never infer phase from display labels.
+- [ ] Define one accepted-step-aware component-output/network-solve protocol, including convergence/quality checks, rejected-stage rollback and accepted-step feedback commit.
+- [ ] Adapt #1623 generator/load modules to the current DynamicComponent contract and wire only through the canonical Application composition.
