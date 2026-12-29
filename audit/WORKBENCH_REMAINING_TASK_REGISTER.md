@@ -4048,3 +4048,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Refine the gap: missing Application create/update/delete authoring path and typed delete capability; Network membership and persistence are not missing.
 - [ ] Trace exact equipment-definition, symbol, Tool Shelf and terminal projection mappings for RTD/Thermocouple.
 - [ ] Add transactional Application lifecycle commands and cross-canvas projection only after confirming the UI contract; keep one Core sensor and one set of Core terminal identities.
+
+
+### A3.13 UI catalogue and semantic boundary findings (2026-12-29)
+- [x] Confirm the built-in `EquipmentRegistry.create_default()` catalogue does not include RTD or Thermocouple, so no built-in Tool Shelf equipment definition/creation contract is available for either sensor.
+- [x] Confirm the canonical `CreationDefinition` inventory has no RTD/Thermocouple definition and `create_equipment_delete_command` has no typed semantic delete capability for either.
+- [x] Confirm the frozen SLD semantic vocabulary does not include RTD/Thermocouple. Do not add temperature sensors to the power SLD vocabulary merely to expose them in Instrumentation/Control; those workspaces need their own projection adapters over the same Core equipment/terminal identities.
+- [ ] Trace `InstrumentationWiringProjection`, Control signal endpoint resolution and terminal/read-model adapters to determine where sensor terminal pins are exposed today and where projection adapters are missing.
+- [ ] Define one Application command family for sensor create/update/delete with exact-object transaction inverses and use the existing Network + persistence APIs. Keep SLD symbol/presentation separate from Core sensor identity.
