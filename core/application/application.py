@@ -2038,6 +2038,9 @@ class Application:
                     raise ValueError("DraftNetworkCollection scope does not match the active project lifecycle.")
                 self._draft_network_collection.get(document_id, create=True)
             if self._sld_service is not None:
+                collection = lifecycle.snapshot_presentation_collection()
+                if collection is not None:
+                    self._sld_service.observe_document_collection(collection.documents)
                 self._sld_service.bind_document(presentation)
         except BaseException:
             self._draft_network_collection = previous_collection
@@ -2045,6 +2048,9 @@ class Application:
             lifecycle.activate_presentation(previous)
             if previous is not None and self._sld_service is not None:
                 try:
+                    collection = lifecycle.snapshot_presentation_collection()
+                    if collection is not None:
+                        self._sld_service.observe_document_collection(collection.documents)
                     self._sld_service.bind_document(previous)
                 except BaseException:
                     pass
@@ -4905,6 +4911,9 @@ class Application:
             service.detach_document()
             return lambda: service.detach_document() if service.is_bound else None
 
+        collection = self.project_lifecycle.snapshot_presentation_collection()
+        if collection is not None:
+            service.observe_document_collection(collection.documents)
         service.bind_document(value)
 
         def rollback() -> None:
