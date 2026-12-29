@@ -310,6 +310,76 @@ class DrawingRegisterReadModel:
 
 
 @dataclass(frozen=True, slots=True)
+class InstrumentationTerminalReadModel:
+    """Detached identity of one existing Core terminal; no terminal is created here."""
+
+    terminal_key: str
+    equipment_id: str
+    equipment_incarnation_id: str | None
+    terminal_role: str
+    endpoint_id: str | None
+    connected: bool
+
+    def __post_init__(self) -> None:
+        for name in ("terminal_key", "equipment_id", "terminal_role"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+        if self.equipment_incarnation_id is not None and not isinstance(self.equipment_incarnation_id, str):
+            raise TypeError("equipment_incarnation_id must be a string or None.")
+        if self.endpoint_id is not None and not isinstance(self.endpoint_id, str):
+            raise TypeError("endpoint_id must be a string or None.")
+        if not isinstance(self.connected, bool):
+            raise TypeError("connected must be boolean.")
+
+
+@dataclass(frozen=True, slots=True)
+class InstrumentationEquipmentItemReadModel:
+    """Read-only physical instrumentation equipment and its Core terminal identities."""
+
+    equipment_id: str
+    equipment_incarnation_id: str | None
+    equipment_type: str
+    name: str
+    configuration: str
+    in_service: bool
+    terminals: tuple[InstrumentationTerminalReadModel, ...]
+
+    def __post_init__(self) -> None:
+        for name in ("equipment_id", "equipment_type", "name", "configuration"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+        if self.equipment_incarnation_id is not None and not isinstance(self.equipment_incarnation_id, str):
+            raise TypeError("equipment_incarnation_id must be a string or None.")
+        if not isinstance(self.in_service, bool):
+            raise TypeError("in_service must be boolean.")
+        if not isinstance(self.terminals, tuple) or any(
+            not isinstance(item, InstrumentationTerminalReadModel) for item in self.terminals
+        ):
+            raise TypeError("terminals must be a tuple of InstrumentationTerminalReadModel values.")
+
+
+@dataclass(frozen=True, slots=True)
+class InstrumentationEquipmentReadModel:
+    """Project- and activation-fenced inventory of RTD/Thermocouple Core equipment."""
+
+    project_id: str
+    activation_generation: int
+    equipment: tuple[InstrumentationEquipmentItemReadModel, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.project_id, str) or not self.project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if not isinstance(self.equipment, tuple) or any(
+            not isinstance(item, InstrumentationEquipmentItemReadModel) for item in self.equipment
+        ):
+            raise TypeError("equipment must be a tuple of InstrumentationEquipmentItemReadModel values.")
+
+
+@dataclass(frozen=True, slots=True)
 class InstrumentationWiringReadModel:
     """Detached, immutable Application projection of project wiring identity.
 
