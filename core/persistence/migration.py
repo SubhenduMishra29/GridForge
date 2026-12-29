@@ -649,16 +649,30 @@ class _SLDSchema4To5(SLDMigration):
     target_schema = 5
 
     @staticmethod
-    def _endpoint_reference(endpoint: Any, node_id: str) -> dict[str, Any] | None:
+    def _endpoint_reference(
+        endpoint: Any,
+        node_id: str,
+        expected_equipment_id: str | None,
+    ) -> dict[str, Any] | None:
         if not isinstance(endpoint, Mapping):
             return None
         if endpoint.get("node_id") != node_id:
             return None
         if endpoint.get("kind") == "equipment":
             role = endpoint.get("terminal_role")
-            if not isinstance(role, str) or not role.strip():
+            equipment_id = endpoint.get("equipment_id")
+            if (
+                not isinstance(role, str) or not role.strip()
+                or not isinstance(equipment_id, str) or not equipment_id.strip()
+                or equipment_id != expected_equipment_id
+            ):
                 return None
-            reference = {"kind": "authoring_terminal", "node_id": node_id, "semantic_role": role}
+            reference = {
+                "kind": "core_terminal",
+                "node_id": node_id,
+                "equipment_id": equipment_id,
+                "semantic_role": role,
+            }
             for field in ("phase", "conductor", "terminal_block"):
                 if endpoint.get(field) is not None:
                     reference[field] = endpoint[field]
@@ -685,11 +699,15 @@ class _SLDSchema4To5(SLDMigration):
         if not isinstance(nodes, list) or not isinstance(connections, list):
             raise SLDMigrationError("SLD schema 4-to-5 requires node and connection arrays.")
         migrated_nodes = []
+        node_equipment_ids: dict[str, str | None] = {}
         for index, node in enumerate(nodes):
             if not isinstance(node, Mapping):
                 raise SLDMigrationError(f"SLD schema 4 node[{index}] must be an object.")
             item = deepcopy(dict(node))
             equipment_id = item.pop("equipment_id", None)
+            node_id = item.get("node_id")
+            if isinstance(node_id, str):
+                node_equipment_ids[node_id] = equipment_id if isinstance(equipment_id, str) else None
             item["authoring"] = None
             item["core_binding"] = None
             if equipment_id is not None:
@@ -708,8 +726,14 @@ class _SLDSchema4To5(SLDMigration):
             source_id, target_id = item.get("source_node_id"), item.get("target_node_id")
             old_source = deepcopy(item.pop("source_endpoint", None))
             old_target = deepcopy(item.pop("target_endpoint", None))
-            item["source_reference"] = self._endpoint_reference(old_source, source_id) if isinstance(source_id, str) else None
-            item["target_reference"] = self._endpoint_reference(old_target, target_id) if isinstance(target_id, str) else None
+            item["source_reference"] = (
+                self._endpoint_reference(old_source, source_id, node_equipment_ids.get(source_id))
+                if isinstance(source_id, str) else None
+            )
+            item["target_reference"] = (
+                self._endpoint_reference(old_target, target_id, node_equipment_ids.get(target_id))
+                if isinstance(target_id, str) else None
+            )
             item["intent"] = {
                 "kind": "legacy_v4_connection", "state": "incomplete",
                 "provenance": {"migration": "sld_v4_to_v5", "legacy_source_endpoint": old_source, "legacy_target_endpoint": old_target},
