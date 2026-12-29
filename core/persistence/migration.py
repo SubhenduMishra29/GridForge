@@ -756,6 +756,14 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
         raise SLDMigrationError("SLD v5 model requires exactly nodes and connections.")
     if not isinstance(model["nodes"], list) or not isinstance(model["connections"], list):
         raise SLDMigrationError("SLD v5 node and connection collections must be arrays.")
+    from core.application.sld_presentation_types import (
+        SLDConnectionIntent,
+        SLDCoreConnectionBinding,
+        SLDCoreEquipmentBinding,
+        SLDEndpointReference,
+        SLDEquipmentAuthoring,
+    )
+
     node_ids: set[str] = set()
     for index, node in enumerate(model["nodes"]):
         context = f"v5 node[{index}]"
@@ -792,8 +800,16 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
                     raise SLDMigrationError(f"{context} binding_revision must be positive.")
             else:
                 raise SLDMigrationError(f"{context} has unsupported binding qualification.")
-        if node["authoring"] is not None and not isinstance(node["authoring"], Mapping):
-            raise SLDMigrationError(f"{context} authoring must be an object or null.")
+        if node["authoring"] is not None:
+            try:
+                SLDEquipmentAuthoring.from_dict(node["authoring"])
+            except (TypeError, ValueError, KeyError) as exc:
+                raise SLDMigrationError(f"{context} authoring contract is invalid: {exc}") from exc
+        if binding is not None:
+            try:
+                SLDCoreEquipmentBinding.from_dict(binding)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise SLDMigrationError(f"{context} Core binding contract is invalid: {exc}") from exc
     connection_ids: set[str] = set()
     for index, connection in enumerate(model["connections"]):
         context = f"v5 connection[{index}]"
@@ -814,6 +830,15 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
             raise SLDMigrationError(f"{context} intent provenance and validation must be objects.")
         if intent["state"] == "bound" and connection["core_binding"] is None:
             raise SLDMigrationError(f"{context} bound intent requires a Core binding.")
+        try:
+            SLDConnectionIntent.from_dict(intent)
+            for reference_field in ("source_reference", "target_reference"):
+                if connection[reference_field] is not None:
+                    SLDEndpointReference.from_dict(connection[reference_field])
+            if connection["core_binding"] is not None:
+                SLDCoreConnectionBinding.from_dict(connection["core_binding"])
+        except (TypeError, ValueError, KeyError) as exc:
+            raise SLDMigrationError(f"{context} typed connection contract is invalid: {exc}") from exc
         route = connection["route"]
         if not isinstance(route, Mapping) or set(route) != {"routing_mode", "ownership", "points"}:
             raise SLDMigrationError(f"{context} route is invalid.")
@@ -859,14 +884,14 @@ def _sld_number(value: Any, field: str, context: str) -> None:
 
 
 def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = None) -> None:
-    """Validate the active canonical SLD schema without constructing runtime state."""
+    """Validate active v5 and explicitly supported legacy v4 SLD representations."""
     if not isinstance(data, Mapping):
         raise SLDMigrationError("SLD document must be an object.")
     if data.get("schema") == 5:
         validate_canonical_sld_v5(data, project_id=project_id)
         return
     _sld_unknown(data, SLD_DOCUMENT_FIELDS, "document")
-    if data.get("schema") != SLD_SCHEMA_VERSION:
+    if data.get("schema") != 4:
         raise SLDMigrationError("SLD document must use schema " + str(SLD_SCHEMA_VERSION) + ".")
     _sld_string(data.get("document_id"), "document_id", "document")
     _sld_string(data.get("project_id"), "project_id", "document")
