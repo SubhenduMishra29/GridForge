@@ -4191,3 +4191,10 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The composition root projects the same Application-owned mode into the SLD editor as it already does for Control, Protection and Studies.
 - Application command guards remain the final protection against mutation through alternate routes; this is a presentation/interaction correction, not a replacement authorization layer.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. GUI inspection, keyboard/shortcut bypass review and end-to-end read-only acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### SH-11 — SLD navigation feedback
+
+- The SLD editor's existing status strip now includes live zoom percentage from the canonical NavigationController.
+- Zoom changes refresh the same status surface through the existing observer contract; disposal unregisters the callback before canvas teardown.
+- No project/engineering state, new zoom authority, or duplicate status surface was introduced.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Wheel/toolbar/fit/reset, workspace transitions and disposal require GUI acceptance. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
