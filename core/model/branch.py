@@ -159,6 +159,7 @@ class Branch(ElectricalObject):
         rate_mva: float | None = None,
         in_service: bool = True,
         conductor_system: BranchConductorSystem | None = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a two-terminal Branch.
@@ -203,6 +204,7 @@ class Branch(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------
