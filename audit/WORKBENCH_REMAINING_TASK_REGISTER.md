@@ -3522,7 +3522,7 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [x] Inspect SLDService snapshot/restore, branch replacement and undo/redo preservation requirements.
 - [x] Inspect SLD controller and canvas projection legacy identity consumers.
 - [x] Record compatibility blockers and dependency order in plan Section 31.
-- [ ] Extend model factories with typed v5 contract fields.
+- [x] Extend model factories with typed v5 contract fields; fetch-back confirmed typed arguments and forwarding.
 - [ ] Add strict v5 SLDDocument serializer/deserializer and validator, without changing schema constants or package writer.
 - [ ] Carry typed contracts through Application commands, handlers and inverse journals.
 - [ ] Preserve typed fields in SLDService snapshots, rollback and branch replacement.
@@ -3530,3 +3530,18 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Implement durable project-level quarantine and atomic all-document migration.
 - [ ] Author fixture builders and golden expected outputs; do not execute tests.
 - [ ] Keep A3 and schema version cutover blocked until the above source integration is complete.
+
+
+### A2 model factory propagation — 2026-12-29
+
+- [x] Add typed authoring and Core binding arguments to the node factory.
+- [x] Add typed endpoint-reference, intent and Core binding arguments to the connection factory.
+- [x] Preserve existing v4 factory argument order/defaults and forward typed values to canonical dataclasses.
+- [x] Fetch the changed source back and verify both signatures and constructor forwarding.
+- [ ] Add strict v5 SLDDocument serializer/deserializer and validator without changing schema constants or package writer.
+- [ ] Carry typed contracts through Application commands, handlers and inverse journals.
+- [ ] Preserve typed fields in SLDService snapshots, rollback and branch replacement.
+- [ ] Update controller/canvas consumers to resolve typed Core bindings while retaining v4 compatibility.
+- [ ] Implement durable project-level quarantine and atomic all-document migration.
+- [ ] Author fixture builders and golden expected outputs; do not execute tests.
+- [ ] Keep A3 and schema version cutover blocked until source integration is complete.
