@@ -779,3 +779,8 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 ### SH-11 SLD — VIS-DRAW-06 palette/canvas stroke-weight parity (2026-12-29)
 - The palette adapter now honors explicit line `stroke_width` from the canonical symbol definition, so a weighted Busbar retains its visual hierarchy in the equipment shelf as well as preview/committed rendering.
 - Other line primitives without explicit width and rectangle/circle/text rendering remain unchanged. Visual reference comparison and GUI acceptance remain pending.
+
+
+### SH-11 SLD-08 — direct-wire reconnect preview direction (2026-12-29)
+- Source replacement now previews from the new source toward the unchanged target; target replacement previews from the unchanged source toward the new target. Orthogonal elbow selection follows the endpoint being replaced.
+- This affects transient preview geometry only. Reconnect interaction, commit, undo/redo and visual acceptance remain pending authorized verification.
