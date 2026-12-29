@@ -2315,3 +2315,7 @@ Exact source fetch-back confirmed `core/application/sld_presentation_types.py` a
 - B6.7d: require revisions in v5 serialization/deserialization and save snapshot; keep v4 read migration deterministic.
 
 No partial source change made in B6.7; this must be integrated across dispatch, commit, undo/redo and persistence atomically. Source-only audit; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Acceptance pending.
+
+
+### A3.17 — Line/Cable incarnation constructor compatibility — integration record (2026-12-29)
+The current #2022 continuation integration branch now accepts and forwards the incarnation field through `Line.__init__`, repairs Cable's malformed Branch super-call and preserves the existing branch incarnation during Line↔Cable replacement using a legacy-safe read. Historical branches without identity evidence remain unqualified; no UUID is inferred. This is a source integration only. Constructor/replacement runtime verification and engineering acceptance remain pending.
