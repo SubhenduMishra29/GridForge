@@ -145,3 +145,33 @@ The inspected contribution set now includes PRs #1682, #1628, #1624, #1694, #187
 ## Scope boundary
 
 These source checks extend the inventory but do not exhaust every file in each historical PR. In particular, PRs #1628, #1871, #1964 and the large #2010/#1968 branches contain many unrelated or historical files; only their described purpose and representative production source were reconciled here. The remaining historical PRs and their unique source deltas must still be inventoried before declaring the complete Madhuri contribution set integrated.
+
+
+## Dynamics and physical-instrumentation dependency reconciliation — 2026-12-29
+
+### PR #1621 — composable dynamic-state and network-stage contracts
+- PR state: closed, unmerged draft; its seven-file contribution added a second dynamic-component contract plus `component_assembly.py`, `derivative_assembly.py`, `dynamic_state_layout.py` and `network_coupling.py`.
+- The PR's `component_contract.py` blob (`81271d5859bf5b3379e541d5baae6f37b4dcccff`) is not the target contract. Target `core/solver/dynamics/component_contract.py` is the later versioned contract (`132238fb81fbef385badeb1c0ae7399122678f2d`) with `DynamicComponent`, `DynamicStageContext`, `DynamicTerminalOutput`, `DynamicComponentTerminalBinding` and explicit initialization/evaluation provenance.
+- PR #1621's `DynamicStateComponent` / `DynamicComponentInputs` / `DynamicTerminalInjection` API is incompatible with that target contract. Its `DynamicSystemStateLayout` also duplicates a machine-first combined layout concept while target `MultiMachineSystem` already owns machine state and integrates the later `DynamicComponentStateLayout`.
+- Disposition: do not copy the four modules as-is or restore the old contract. Any required derivative/network-stage orchestration must be adapted to the target contract and existing MultiMachineSystem/DAESolver ownership as a new coherent implementation. The target still needs a separate explicit decision on heterogeneous terminal-current injection into the algebraic network solve.
+
+### PR #1622 / #1305 / #1635 — physical instrumentation identity and target validation
+- The physical source foundation is present in target `core/measurement/measurement_source.py` (byte-identical to #1628 source blob `c287a83d246fc3ad3213b1607308d208fcb30bf0`).
+- Target owns the collection and target validator in `core/measurement/project_instrumentation.py`; `core/application/instrumentation.py` is now a compatibility re-export, not a second Application aggregate. The validator resolves canonical Network equipment and typed Transformer winding identities.
+- Target `core/application/services/project_instrumentation_service.py` is a later project/activation-fenced transactional service. It uses the Core-owned collection and prevents invalid source/installation transitions.
+- PR #1894 CT commissioning evidence is present byte-identically in target `core/application/ct_commissioning.py` (`cac9081b8f3affe34f096c1872d27a6b4c1647ea`).
+- Disposition: physical source/installation and CT commissioning foundations are present in evolved target form; do not re-add a second collection or validator.
+
+### PR #1623 — generator/load dynamics and transformer telemetry plugins
+- PR state: closed, unmerged draft. The PR explicitly says it is a preservation tranche, not production integration; the shared Application composition is not instantiated by bootstrap/main, and no complete generator/load transient solver or shared DAE lifecycle is claimed.
+- Comparing the PR head tree with the current target tree identifies 39 unique source paths absent from target, including generator/load dynamic plugin families, transformer telemetry modules, `core/application/electrical_dynamics_read_models.py` and `core/application/services/electrical_dynamics_composition.py`.
+- These modules depend on #1621's superseded component contract and #1622's physical source contracts. The plugin implementations expect the older `DynamicStateComponent` / `DynamicComponentInputs` / `DynamicTerminalInjection` API, while target uses the newer #1694 `DynamicComponent` / `DynamicStageContext` / `DynamicTerminalOutput` API. The application composition is also not yet bound into the target Application bootstrap.
+- Disposition: these 39 paths are a genuine unintegrated contribution family, but they are not safe to copy unchanged. Keep them explicitly pending a contract adapter/reimplementation and one Application-owned composition/lifecycle path. Do not claim generator/load/transformer plugin integration complete.
+
+## Dynamics integration blocker and next implementation
+
+- Preserve the target #1694 component contract and the existing `MultiMachineSystem` component layout as the sole current dynamic-component/state-layout authorities.
+- Design one adapter from canonical Core equipment/terminal identities and project/activation/topology revisions to dynamic component bindings.
+- Define the single accepted-step-aware orchestration boundary for component evaluation, machine derivative handoff, terminal output aggregation, algebraic network solve, rejected-step rollback and accepted-step state commit.
+- Adapt or replace only the unique #1623 generator/load/transformer modules after their contract and host-service dependencies are reconciled. Do not instantiate plugin composition in bootstrap until those ownership and lifecycle contracts are explicit.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
