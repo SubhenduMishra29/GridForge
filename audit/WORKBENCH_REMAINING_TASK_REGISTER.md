@@ -3577,3 +3577,19 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Implement durable project-level quarantine and atomic all-document migration.
 - [ ] Author fixture builders and golden expected outputs; do not execute tests.
 - [ ] Keep A3 and schema version cutover blocked until source integration is complete.
+
+
+### Typed SLD deletion/removal rollback — 2026-12-29
+
+- [x] Capture typed node authoring/Core binding in node removal snapshots.
+- [x] Capture typed connection endpoint references/intent/Core binding in attached and direct connection snapshots.
+- [x] Restore typed fields when recreating removed nodes/connections.
+- [x] Restore typed fields in-place when the original object identity remains registered.
+- [x] Include typed values in node/connection rollback identity guards.
+- [x] Keep legacy v4 to_dict comparisons separate from typed snapshot keys.
+- [x] Fetch final SLDService source back and confirm typed capture/restore/guards.
+- [ ] Audit remaining SLDService snapshot/restore helpers, branch replacement and multi-object transaction rollback for typed-field preservation.
+- [ ] Update controller/canvas consumers to resolve typed Core bindings while retaining v4 compatibility.
+- [ ] Implement durable project-level quarantine and atomic all-document migration.
+- [ ] Author fixture builders and golden expected outputs; do not execute tests.
+- [ ] Keep A3 and schema version cutover blocked until source integration is complete.
