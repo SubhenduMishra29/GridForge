@@ -3303,7 +3303,7 @@ class SLDService:
                 raise ValueError(
                     "Cannot restore replaced Simple Wire presentation; its identity is owned by another connection."
                 )
-            elif current.to_dict() != original_snapshot:
+            elif self._snapshot_connection_state(current) != original_snapshot:
                 raise ValueError(
                     "Cannot restore replaced Simple Wire presentation; its state changed after replacement."
                 )
@@ -3487,7 +3487,7 @@ class SLDService:
             outcomes = []
             for branch_connection in candidates:
                 presentation_id = str(branch_connection.connection_id)
-                snapshot = branch_connection.to_dict()
+                snapshot = self._snapshot_connection_state(branch_connection)
                 original_connection = branch_connection
                 if not self.has_engineer_presentation_overrides_for_connection(branch_connection):
                     def restore_branch_connection(
@@ -3529,6 +3529,22 @@ class SLDService:
                             current.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
                             current.properties.clear()
                             current.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
+                            current.source_reference = (
+                                None if snapshot.get("source_reference") is None
+                                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                            )
+                            current.target_reference = (
+                                None if snapshot.get("target_reference") is None
+                                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                            )
+                            current.intent = (
+                                None if snapshot.get("intent") is None
+                                else SLDConnectionIntent.from_dict(snapshot["intent"])
+                            )
+                            current.core_binding = (
+                                None if snapshot.get("core_binding") is None
+                                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                            )
                         self.document.mark_modified()
 
                     transaction.record_undo(restore_orphaned_branch_connection)
@@ -4563,6 +4579,10 @@ class SLDService:
             "core_connection_id": connection.properties.get("core_connection_id"),
             "projection_source": connection.properties.get("projection_source"),
             "connection_kind": connection.properties.get("connection_kind"),
+            "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+            "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+            "intent": None if connection.intent is None else connection.intent.to_dict(),
+            "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
         }
         previous = connection.route
         previous_properties = deepcopy(connection.properties)
@@ -4599,6 +4619,10 @@ class SLDService:
                 "core_connection_id": target.properties.get("core_connection_id"),
                 "projection_source": target.properties.get("projection_source"),
                 "connection_kind": target.properties.get("connection_kind"),
+                "source_reference": None if target.source_reference is None else target.source_reference.to_dict(),
+                "target_reference": None if target.target_reference is None else target.target_reference.to_dict(),
+                "intent": None if target.intent is None else target.intent.to_dict(),
+                "core_binding": None if target.core_binding is None else target.core_binding.to_dict(),
                 "presentation_owner": target.properties.get("presentation_owner"),
                 "route_owner": target.properties.get("route_owner"),
             }
