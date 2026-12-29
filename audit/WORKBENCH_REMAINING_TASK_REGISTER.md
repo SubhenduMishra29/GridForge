@@ -4185,7 +4185,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Join trusted-clock sample age and acquisition producer diagnostics into sensor status.
 - [x] Scope diagnostic history to project ID + activation generation to prevent cross-project ID collision leakage.
 - [ ] Join physical source interface and wiring inventory by exact Core sensor/source-reference identity; do not infer physical connectivity.
-- [ ] Add Control consumer mapping and restrict Control source pickers to explicitly commissioned/qualified channels.
+- [x] Add Control/Protection consumer mapping — A3.21.
+- [ ] Restrict Control source pickers to explicitly commissioned/qualified channels — A3.26.
 - [ ] Define diagnostic acknowledgement/clear lifecycle and operator navigation without losing audit history.
 - [ ] Complete lifecycle, stale-diagnostic isolation, freshness and end-to-end engineer workflow acceptance after tests/runtime/GUI checks are authorized.
 - **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
@@ -4197,8 +4198,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Validate analog temperature quantity, unit, signal type, optional phase and installation source/interface identity.
 - [x] Gate ACQUISITION_READY on validated physical source identity or an explicitly validated Core terminal source path.
 - [x] Display source/interface/installation/monitored asset provenance in Instrumentation; report missing/mismatched associations without inference.
-- [ ] Add per-instrument read projection from TemperatureInstrumentInventory (sensor, intermediary transmitter/monitor, receiver input, calibration and thermocouple type).
-- [ ] Join exact sensor lead mappings to canonical wiring carrier paths and per-instrument physical continuity status.
+- [x] Add per-instrument read projection from TemperatureInstrumentInventory (sensor, intermediary transmitter/monitor, receiver input, calibration and thermocouple type) — A3.25.
+- [x] Join exact sensor lead mappings to canonical wiring carrier paths and per-instrument physical continuity status — A3.25.
 - [ ] Add Control consumer mapping and restrict Control source pickers to explicitly commissioned/qualified channels.
 - **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
 
@@ -4217,3 +4218,23 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Extend the existing acquisition-aware Instrumentation workspace; do not replace its 27-column acquisition projection.
 - [ ] Verify project/activation transitions, save/reopen, stale-event behavior, rendered GUI and end-to-end commissioning/consumer journeys.
 - Status: SOURCE INTEGRATED — ACCEPTANCE OPEN. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+## 2026-12-29 — A3.25 Per-instrument temperature engineering projection
+
+- [x] Add immutable Application read model per BTD/OTD/WTD instrument.
+- [x] Join exact Core sensor identity/incarnation and declared sensor terminals/lead mappings.
+- [x] Join declared intermediary interface and receiver input capability/terminal contracts.
+- [x] Include calibration provenance/points, thermocouple type and matching project cable specifications, plus alarm/trip declarations.
+- [x] Assess physical continuity per instrument through canonical InstrumentationWiringService; preserve STALE/REPLACED/MISSING/OUT_OF_SERVICE distinctions.
+- [x] Join A3.21 MeasurementChannel/consumer reconciliation and A3.22–A3.24 acquisition/physical source evidence without changing their owners.
+- [x] Add project/activation-fenced Application read API and execute/undo/redo inventory semantic event; refresh Instrumentation and expose per-instrument details.
+- [ ] Verify persistence round-trip, project switch, undo/redo, stale event delivery, complete instrumentation/commissioning journeys and GUI/accessibility acceptance.
+- Status: SOURCE INTEGRATED — ACCEPTANCE OPEN. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+### Next: A3.26 — Temperature commissioning gate and Control source qualification
+- [ ] Define explicit commissioning/qualification status from approved sensor, interface, receiver, calibration, physical continuity, channel, adapter and sample evidence; never infer missing engineering inputs.
+- [ ] Ensure Control source selectors expose only explicitly qualified MeasurementChannels and retain refusal diagnostics for unqualified/stale channels.
+- [ ] Preserve independent Control/Protection consumer configuration and physical wiring ownership.
+- [ ] Add explicit engineer authoring/commissioning workflow with transaction rollback, undo/redo and project-generation fencing.
+- [ ] Complete acceptance only after authorized persistence, runtime, GUI and engineer-journey verification.
+- Status: NOT STARTED.
