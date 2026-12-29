@@ -3652,8 +3652,8 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 
 - [x] Derive the visible scene rectangle from the active GraphicsView viewport without changing navigation state.
 - [x] Refresh annotation reflow on pan/scroll, zoom and viewport resize through NavigationController viewport notifications.
-- [x] Keep authored annotation coordinates as the base position; apply only transient graphics translation to bring labels inside the viewport interior margin.
+- [x] Keep authored annotation coordinates as the base position; apply transient graphics translation only to non-selectable labels. Never translate selectable terminal-block labels, preserving their drag-to-commit coordinates.
 - [x] Recheck equipment, visible committed/draft/phase-domain wire and higher-priority annotation collisions after edge adjustment.
 - [x] Retain existing scale-down policy; hide only when no candidate can fit and remain collision-free, allowing later viewport notifications to restore visibility.
-- [ ] Verify edge/corner labels, tiny viewports, repeated pan/zoom/resize, selectable terminal-block drag/commit and high-DPI in authorized GUI acceptance.
+- [ ] Verify edge/corner labels, tiny viewports, repeated pan/zoom/resize, terminal-block visibility and drag/commit semantics, and high-DPI in authorized GUI acceptance.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
