@@ -29,6 +29,7 @@ from core.application.commands.control_commands import (
 from core.application.control_signal_mapping import (
     ControlSignalBinding, ControlSignalDestination, ControlSignalMapping, ControlSignalSource,
 )
+from core.application.measurement_channel_qualification import is_instrument_backed_measurement_source_type
 
 
 _ACTIONS = {
@@ -1123,9 +1124,12 @@ class ControlInspector(QWidget):
         self._signal_actions.clear()
         self._signal_bindings.clear()
         self._remove_action_binding_button.setEnabled(False)
+        withheld_instrument_channels = []
         try:
             network = self._application.read_network()
             for element in network.elements:
+                if is_instrument_backed_measurement_source_type(element.element_type):
+                    continue
                 for signal_name in element.attributes:
                     self._signal_sources.addItem(f"Core {element.element_type}:{element.object_id}.{signal_name}")
                     self._signal_sources.item(self._signal_sources.count() - 1).setData(
@@ -1133,6 +1137,14 @@ class ControlInspector(QWidget):
                         ("core", str(element.element_type).lower(), str(element.object_id), str(signal_name), (), (), ()),
                     )
             for channel in self._application.read_measurement_channels():
+                if (
+                    is_instrument_backed_measurement_source_type(channel.source_equipment_type)
+                    and channel.commissioning_status != "QUALIFIED"
+                ):
+                    withheld_instrument_channels.append(
+                        (channel.channel_id, channel.commissioning_status, tuple(channel.commissioning_diagnostics))
+                    )
+                    continue
                 availability = "available" if channel.available else "unavailable"
                 self._signal_sources.addItem(
                     f"Measurement {channel.channel_id}.{channel.signal_type} "
@@ -1146,6 +1158,15 @@ class ControlInspector(QWidget):
                         "measurement", "measurement_channel", channel.channel_id, "value",
                         (channel.signal_type,), (channel.phase,), (channel.unit,),
                     ),
+                )
+            if withheld_instrument_channels:
+                first_diagnostic = next(
+                    (message for _, _, diagnostics in withheld_instrument_channels for message in diagnostics),
+                    "No explicit commissioning evidence is available.",
+                )
+                self._signal_status.setText(
+                    f"{len(withheld_instrument_channels)} instrument-backed MeasurementChannel(s) withheld "
+                    f"until explicitly QUALIFIED. {first_diagnostic}"
                 )
         except RuntimeError as exc:
             self._signal_status.setText(f"Signal mapping unavailable: {exc}")
