@@ -4198,3 +4198,12 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The renderer's transient reflow now uses visible committed/draft node scene bounds as obstacles. It excludes the annotation's own equipment identity, while retaining other equipment bounds and higher-priority placed annotation bounds. Existing priority/density/zoom and scale-down/hide rules remain authoritative.
 - No Core/Application state, annotation authoring coordinates, persisted document geometry or equipment/terminal identity is changed.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. GUI acceptance for dense layouts, multiple labels, hidden layers and zoom is pending. Wire overlap and viewport-edge clipping remain separate checks; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 VIS-DRAW-01 — annotation readability across wire corridors (2026-12-29)
+
+- Engineer journey: read equipment annotations in dense SLDs without labels obscuring visible committed, draft or phase-domain conductors.
+- Transient annotation reflow now uses realized scene bounds for visible committed connections, draft connections and phase-domain overlay segments as obstacles, while retaining visible equipment obstacles and higher-priority label placement.
+- Only the annotation's owning equipment symbol is excluded. Wires are never exempted by ownership; hidden wire layers do not obstruct visible labels.
+- No connection identity, endpoint, topology, route model, engineering geometry or persisted annotation coordinate is changed.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Rendered GUI acceptance for dense routes, zoom, high-DPI and viewport-edge clipping remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
