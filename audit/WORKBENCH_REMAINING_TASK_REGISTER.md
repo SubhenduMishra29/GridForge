@@ -3872,7 +3872,18 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - [x] Add typed `core_terminal` endpoint references, bound intent and `SLDCoreConnectionBinding` for terminal-to-terminal Simple Wires at the existing same-transaction Application projection boundary.
 - [x] Capture post-Core-mutation `Network.state.topology_revision` and originating command provenance.
 - [ ] Define canonical `bus_attachment.terminal_point_id` source before typed binding can cover Bus-ended Simple Wires; do not equate it to attachment_id without a contract.
-- [ ] Update committed Simple Wire endpoint reconnection to replace typed endpoint references, binding and intent atomically while preserving opposite endpoint and route; include exact rollback snapshots.
+- [x] Update committed Simple Wire endpoint reconnection to replace typed endpoint references, binding and intent atomically; preserve the unaffected endpoint and route, and restore exact typed/legacy snapshots with identity-aware inverse checks.
 - [ ] Verify undo/redo and audit behavior for the new typed binding contract through authorized checks.
 - [ ] Implement equivalent typed Core bindings for Line/Cable paired presentation links.
 - Status: terminal-to-terminal create path corrected at source level. Bus-ended wires, reconnect and Line/Cable remain open. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
+
+
+A3.8.11 reconnect implementation status:
+- [x] Verify exact transaction-visible Core SimpleWireConnection identity and ordered endpoint pair after reconnect.
+- [x] Rebuild terminal-to-terminal typed endpoint references, bound intent and Core binding at the post-mutation Network topology generation.
+- [x] Clear typed binding for Bus-ended reconnects and preserve explicit incomplete intent without inventing terminal_point_id.
+- [x] Preserve unaffected SLD endpoint and route; fail closed on pre-existing opposite-end mismatch.
+- [x] Restore exact endpoint, typed reference, intent and binding snapshots on undo/rollback; guard against independent route/state mutation.
+- [ ] Verify undo/redo and audit behavior through authorized checks.
+- [ ] Implement equivalent typed Core bindings for Line/Cable paired presentation links.
+- Status: reconnect source implementation complete; runtime/acceptance remains open. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. No PRs merged.
