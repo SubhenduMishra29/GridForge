@@ -520,9 +520,13 @@ def resolve_terminal_requirements_from_contract(
 ) -> tuple[Mapping[str, Any], ...]:
     """Resolve static and selected terminal records using trusted contract data only."""
     resolved = list(canonical_contract.get("terminal_requirements", ()))
+    parameter_defaults = {
+        str(item.get("parameter_id", "")): item.get("default_value")
+        for item in canonical_contract.get("parameter_contract", ())
+    }
     for variant in canonical_contract.get("terminal_variants", ()):
         selector_id = variant["selector_parameter_id"]
-        selected = values.get(selector_id)
+        selected = values.get(selector_id, parameter_defaults.get(selector_id))
         if isinstance(selected, Mapping) and "value" in selected:
             selected = selected["value"]
         if selected is None:
