@@ -2989,3 +2989,13 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Section 31 records dependency-ordered corrections and blocks A3 revision work and schema cutover until the compatibility surface is addressed.
 - No additional production source changed; no tests/imports/compilation/CI/runtime/GUI/engineering checks run.
 - Disposition: A2 compatibility review complete; end-to-end integration remains incomplete.
+
+
+### GF-MASTER-0199 — SLD model factory propagation (2026-12-29)
+
+- Extended SLDModel node/connection factories to accept and forward typed authoring, Core binding, endpoint-reference and connection-intent contracts.
+- Preserved existing v4 factory arguments/defaults; no schema constants, package writer or Core object creation changed.
+- Fetched source back and confirmed both factory signatures and typed forwarding. Source blob: 291b86e7f145780af183c90ff65e8a735535797c; commit: 62699a1c0ce7c5202ae7bf51a1679c449c96ffe5.
+- A2 end-to-end compatibility remains incomplete; strict v5 document persistence and downstream propagation remain open.
+- No tests/imports/compilation/CI/runtime/GUI/accessibility/engineering checks run.
+- Disposition: factory source correction complete; A2 integration remains open.
