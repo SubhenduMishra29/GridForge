@@ -4226,3 +4226,12 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Legacy equipment references become `legacy_unqualified` bindings only; incarnation UUIDs and generations are never inferred.
 - Legacy connection endpoint provenance is retained. Typed endpoint references are emitted only for structurally complete legacy equipment terminal roles or bus attachment triples. Every migrated connection remains `incomplete` and unbound pending engineering reconciliation.
 - Active package persistence remains schema 4; this staged helper is not yet registered or wired into save/load. Save/reopen acceptance remains open.
+
+
+### A3.8.5 — Active SLD v5 persistence connected (2026-12-29)
+
+- Active SLD schema is now v5, with registered deterministic v4-to-v5 migration.
+- SLDDocument.to_dict() emits typed v5 nodes/connections; from_dict() restores v5 via typed deserialization and retains explicit legacy v4 compatibility.
+- Legacy node equipment IDs remain legacy_unqualified; connections lacking an explicit intent become incomplete, retain legacy endpoint provenance, and remain unbound.
+- Persistence collection validation dispatches by SLD schema and validates typed v5 contracts without changing the single-collection or sole-route-owner model.
+- Acceptance pending: source-only work completed; no tests or runtime/project activation/save-reopen checks were run.
