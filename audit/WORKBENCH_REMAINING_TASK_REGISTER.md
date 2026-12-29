@@ -3610,3 +3610,16 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Update controller/canvas consumers to resolve typed Core bindings while retaining v4 compatibility.
 - [ ] Implement durable project-level quarantine and atomic all-document migration.
 - [ ] Keep A3 and schema version cutover blocked until source integration is complete.
+
+
+### Branch, route and element-update typed rollback — 2026-12-29
+
+- [x] Correct branch replacement full typed snapshot comparison.
+- [x] Preserve typed connection contracts in branch deletion/orphan rollback.
+- [x] Add typed endpoint/Core-binding identity guards to route undo.
+- [x] Extend insertion node snapshot and Core element-update rollback with typed node fields/layer.
+- [x] Fetch back final SLDService source blob 16b4f52816d1846c249c449691304c1ba8778eac.
+- [ ] Audit multi-object insertion compensation for typed contracts and atomic rollback.
+- [ ] Review all remaining legacy serializer comparisons for typed-state omission.
+- [ ] Proceed to controller/canvas typed-consumer compatibility only after SLDService snapshot audit is complete.
+- [ ] Keep schema cutover and acceptance blocked; no tests/runtime/GUI/engineering checks performed.
