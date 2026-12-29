@@ -3806,3 +3806,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Complete nested endpoint, authoring, route, layer and annotation validation at the canonical package boundary.
 - [ ] Implement active v5 save/load and project activation round-trip.
 - **Status:** staged migration helper only; no active schema transition or acceptance claim.
+
+
+## 2026-12-29 — A3.8.5 active SLD v5 persistence
+- [x] Advance active SLD schema to v5.
+- [x] Register v4-to-v5 migration with owning project identity validation.
+- [x] Preserve direct schema-4 validation compatibility.
+- [x] Connect active SLD document serialization/deserialization to typed v5 node and connection contracts.
+- [x] Ensure legacy in-memory nodes serialize with legacy_unqualified binding only; legacy/incomplete connections serialize as incomplete, preserve endpoint provenance, and carry no Core binding.
+- [x] Route project presentation collection through active v5 schema-dispatched validation.
+- [ ] Complete comprehensive annotation/layer and package-level structural acceptance review.
+- [ ] Verify project activation, document switching, and save/reopen preserve binding generations and connection intent.
+- Status: source integration committed; runtime and engineering acceptance remain open.
