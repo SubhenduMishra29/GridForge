@@ -3953,3 +3953,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Apply explicit canonical line `stroke_width` metadata in `PaletteSymbolAdapter` with scoped painter state restoration.
 - [ ] Confirm palette/preview/committed Busbar parity in the authorized GUI reference review.
 - Status: source correction integrated from PR #2100; acceptance pending. No runtime/GUI checks run.
+
+
+## 2026-12-29 — SH-11 SLD-08 reconnect preview direction
+- [x] Correct source-end and target-end empty-route preview point ordering and orthogonal elbow selection.
+- [ ] Verify source/target reconnect gestures, collinear routes, authored-bend routes, commit/cancel and undo/redo in an authorized session.
+- Status: source correction integrated from PR #2102; acceptance pending. No runtime/GUI checks run.
