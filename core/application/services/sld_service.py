@@ -389,7 +389,7 @@ class SLDService:
 
         original_connections = tuple(self.document.model.connections)
         previous = {
-            str(connection.connection_id): connection.to_dict()
+            str(connection.connection_id): self._snapshot_connection_state(connection)
             for connection in original_connections
         }
         original_by_id = {
@@ -2151,7 +2151,7 @@ class SLDService:
 
         if str(old_connection.properties.get("connection_kind", "")).upper() != "SIMPLE_WIRE":
             raise ValueError("Electrical insertion requires a Simple Wire SLD companion.")
-        snapshot = old_connection.to_dict()
+        snapshot = self._snapshot_connection_state(old_connection)
         route = old_connection.route.to_dict()
         if not isinstance(route_geometry, Mapping):
             raise ValidationError(
@@ -2560,12 +2560,12 @@ class SLDService:
         node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
         if node is None:
             return "REMOVED"
-        snapshot = node.to_dict()
+        snapshot = self._snapshot_node_state(node)
         attached = tuple(
             connection for connection in self.document.model.connections
             if connection.source_node_id == node.node_id or connection.target_node_id == node.node_id
         )
-        connection_snapshots = tuple(connection.to_dict() for connection in attached)
+        connection_snapshots = tuple(self._snapshot_connection_state(connection) for connection in attached)
         original_connections = {connection.connection_id: connection for connection in attached}
 
         def restore_node_in_place(target: Any, node_snapshot: Mapping[str, Any]) -> None:
@@ -2876,7 +2876,7 @@ class SLDService:
                 "identities do not match the preserved distinct SLD node identities."
             )
 
-        snapshot = connection.to_dict()
+        snapshot = self._snapshot_connection_state(connection)
         original = connection
         rebound_snapshot: dict[str, Any] | None = None
 
@@ -2911,7 +2911,7 @@ class SLDService:
         properties["lifecycle_state"] = "BOUND"
         properties["projection_source"] = "core_transaction"
         self.document.mark_modified()
-        rebound_snapshot = connection.to_dict()
+        rebound_snapshot = self._snapshot_connection_state(connection)
         return True
 
     def reconcile_branch_model_replacement(
@@ -3225,7 +3225,7 @@ class SLDService:
         # dirty marker rather than leaving a failed operation marked modified.
         transaction.record_rollback_finalizer(restore_document_dirty_state)
 
-        original_snapshot = original.to_dict()
+        original_snapshot = self._snapshot_connection_state(original)
         original_identity = original
         original_connection_id = str(original.connection_id)
 
@@ -3492,7 +3492,7 @@ class SLDService:
         if connection is None:
             return "REMOVED"
         presentation_id = connection.connection_id
-        snapshot = connection.to_dict()
+        snapshot = self._snapshot_connection_state(connection)
         if not self.has_engineer_presentation_overrides_for_connection(connection):
             # Register an identity-aware inverse before removing the connection.
             def restore_removed_connection(snapshot=snapshot, original=connection) -> None:
@@ -3569,6 +3569,26 @@ class SLDService:
         connection.properties["lifecycle_state"] = "ORPHANED"
         self.document.mark_modified()
         return "ORPHANED"
+
+    @staticmethod
+    def _snapshot_node_state(node: Any) -> dict[str, Any]:
+        """Capture legacy presentation data and every typed v5 node contract."""
+        return {
+            **node.to_dict(),
+            "authoring": None if node.authoring is None else node.authoring.to_dict(),
+            "core_binding": None if node.core_binding is None else node.core_binding.to_dict(),
+        }
+
+    @staticmethod
+    def _snapshot_connection_state(connection: Any) -> dict[str, Any]:
+        """Capture legacy presentation data and every typed v5 connection contract."""
+        return {
+            **connection.to_dict(),
+            "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+            "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+            "intent": None if connection.intent is None else connection.intent.to_dict(),
+            "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
+        }
 
     def _restore_node_snapshot(self, snapshot: Mapping[str, Any]) -> None:
         self.document.model.create_node(
@@ -3687,7 +3707,7 @@ class SLDService:
         else:
             if node.properties.get("projection_source") != projection_source:
                 raise ValueError("SLD node projection ownership does not match the removal command.")
-        node_snapshot = node.to_dict()
+        node_snapshot = self._snapshot_node_state(node)
         node_snapshot.update({
             "authoring": None if node.authoring is None else node.authoring.to_dict(),
             "core_binding": None if node.core_binding is None else node.core_binding.to_dict(),
@@ -4613,7 +4633,7 @@ class SLDService:
             )
 
         self._require_engineer_owned_connection(connection)
-        snapshot = connection.to_dict()
+        snapshot = self._snapshot_connection_state(connection)
         snapshot.update({
             "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
             "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
