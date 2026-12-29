@@ -7210,6 +7210,10 @@ class Application:
             target_mapping = replacement_endpoint_mapping(metadata["endpoint_b"])
             source_endpoint = self._sld_endpoint_for_committed_mapping(source_mapping)
             target_endpoint = self._sld_endpoint_for_committed_mapping(target_mapping)
+            # Match the complete canonical SLDEndpoint.to_dict() shape, including
+            # the explicit null terminal-point field for legacy endpoint mappings.
+            source_endpoint.setdefault("terminal_point_id", None)
+            target_endpoint.setdefault("terminal_point_id", None)
             if source_mapping.get("kind") == "terminal":
                 if getattr(result.value.from_terminal.endpoint, "id", None) != str(source_mapping.get("object_id")):
                     raise ValueError("Replacement Core branch FROM terminal does not match the originating endpoint snapshot.")
@@ -7221,8 +7225,8 @@ class Application:
                     "semantic_role": str(source_mapping["terminal_role"]),
                 }
             else:
-                if result.value.from_terminal.endpoint is None:
-                    raise ValueError("Replacement Core branch FROM terminal is not attached to its authoritative Bus endpoint.")
+                if getattr(result.value.from_terminal.endpoint, "id", None) != str(source_mapping.get("object_id")):
+                    raise ValueError("Replacement Core branch FROM terminal does not match the authoritative Bus endpoint.")
                 typed_source_reference = None
             if target_mapping.get("kind") == "terminal":
                 if getattr(result.value.to_terminal.endpoint, "id", None) != str(target_mapping.get("object_id")):
@@ -7235,8 +7239,8 @@ class Application:
                     "semantic_role": str(target_mapping["terminal_role"]),
                 }
             else:
-                if result.value.to_terminal.endpoint is None:
-                    raise ValueError("Replacement Core branch TO terminal is not attached to its authoritative Bus endpoint.")
+                if getattr(result.value.to_terminal.endpoint, "id", None) != str(target_mapping.get("object_id")):
+                    raise ValueError("Replacement Core branch TO terminal does not match the authoritative Bus endpoint.")
                 typed_target_reference = None
             topology_state = getattr(network, "state", None)
             source_revision = getattr(topology_state, "topology_revision", None)
