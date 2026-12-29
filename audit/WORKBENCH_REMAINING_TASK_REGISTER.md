@@ -3593,3 +3593,20 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Implement durable project-level quarantine and atomic all-document migration.
 - [ ] Author fixture builders and golden expected outputs; do not execute tests.
 - [ ] Keep A3 and schema version cutover blocked until source integration is complete.
+
+
+### Central typed SLD snapshots and additional rollback paths — 2026-12-29
+
+- [x] Add canonical service-local node and connection snapshot helpers including typed v5 fields.
+- [x] Apply typed connection snapshots to Simple Wire reconciliation and rebind.
+- [x] Apply typed node/connection snapshots to Core element deletion and direct connection removal.
+- [x] Apply typed snapshots to insertion and branch replacement original-connection capture.
+- [x] Restore typed node/connection contracts in Core element deletion rollback, both in-place and recreated.
+- [x] Restore typed connection contracts in wire reconciliation and orphaned-wire rebind rollback.
+- [x] Include typed node contracts and layer identity in group-transform rollback guards.
+- [x] Fetch final SLDService source back; blob 75db8113a537db2ecd834e33bc39151ea37a9931.
+- [ ] Audit all remaining direct to_dict snapshots/comparisons in route mutation, branch replacement and multi-object insertion compensation for typed-state preservation.
+- [ ] Reconcile typed endpoint/Core binding semantics during branch replacement; do not mutate owning Core/domain aggregates from presentation reconciliation.
+- [ ] Update controller/canvas consumers to resolve typed Core bindings while retaining v4 compatibility.
+- [ ] Implement durable project-level quarantine and atomic all-document migration.
+- [ ] Keep A3 and schema version cutover blocked until source integration is complete.
