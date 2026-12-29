@@ -494,3 +494,8 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - `core_terminal` endpoints must match the SLD node's qualified Core binding and resolve to exactly one actual owned Core Terminal with the requested semantic role.
 - Typed connection endpoint references are checked against connection node IDs and the typed Core connection binding endpoints for bound intents. Incomplete bound connections and active bindings on unbound intents are rejected.
 - Remaining: verify the Core connectivity record and source revision, validate authoring/non-Core endpoint domains, complete v5 structural/envelope validation, v4 migration and active persistence wiring. No tests/runtime checks; engineering acceptance remains pending.
+
+### 2026-12-29 — B6.5 bound Core connectivity record verification — SOURCE IMPLEMENTED, PROVENANCE LIMITATION OPEN
+- Bound v5 association validation now resolves the live Core connectivity record by ID, checks record ID/type, rejects future source revisions and compares the ordered Core endpoint pair against typed SLD endpoint identities.
+- Core ConnectivityStore has no per-record creation revision, so exact historical record identity cannot be proven if a connection ID is reused. Current validation checks the live record and revision upper bound only; stronger provenance requires an explicit Core invariant or durable per-record revision/incarnation evidence.
+- Source fetch-back only. v5 activation and engineering acceptance remain open.
