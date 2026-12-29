@@ -4084,3 +4084,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete the older Madhuri PR inventory and remaining file-level reconciliation for large historical branches; no whole-branch integration is authorized or safe.
 - [ ] Port any remaining unique source changes only after exact target API/ownership reconciliation.
 - [ ] Complete register consolidation and source fetch-back; runtime, GUI, tests and engineering acceptance remain pending.
+
+
+### Older Madhuri contribution reconciliation — 2026-12-29
+- [x] Verify representative canonical source for #1682 Network/Power Flow Exchange; #1628 physical MeasurementSource and wiring schedule export; #1624 export UI; #1694 DAE contract/solver; #1871 ANSI 24/32; #1964/#2007 report document/package.
+- [x] Retain evolved target revisions for instrumentation project service, export panel, generator relay catalogue and report document rather than restoring older fork copies.
+- [ ] Reconcile remaining files and older PRs, including startup/plugin exchange integration, electrical dynamics network coupling, relay commissioning/acceptance and complete report lifecycle journeys.
+- [ ] Complete the canonical Modification_Register.txt update and fetch-back; its large monolithic size has not yet been safely rewritten in this pass.
+
+
+### Libraries and Control contribution reconciliation — 2026-12-29
+- [x] Reconcile the current Library workspace, project equipment Line/Cable editor, Drawing Register and model-instance/commissioning-unit paths against Madhuri #1930/#1929/#1924.
+- [x] Reconcile project clone/fork adapter and Control CTL-02/03/05/06/07/10 contribution dispositions against current Application and UI ownership.
+- [ ] Complete older PR inventory and per-file review for remaining Control, Protection, Studies, instrumentation and plugin/dynamics contributions; source-level presence is not engineer acceptance.
+- [ ] Complete the canonical Modification_Register.txt update and fetch-back.
