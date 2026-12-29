@@ -3938,3 +3938,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **Working branch:** `sh11/a3-20-reconcile-2026-12-29-r4`.
 
 - [x] Include recommission in the existing locked-layer mutation preflight; locked SLD nodes cannot be identity-qualified through this command.
+
+
+### A3.17 — Line/Cable incarnation constructor compatibility — 2026-12-29
+- [x] Forward `equipment_incarnation_id` through Line construction.
+- [x] Repair Cable's malformed Branch super-call and forward the incarnation.
+- [x] Preserve known incarnation across Line↔Cable conversion; missing historical evidence remains unqualified.
+- [ ] Verify direct Line/Cable construction, create/undo/redo and replacement/undo/redo when authorized.
+- [ ] Confirm all other equipment-family constructors and lifecycle paths; A3.12 family reconciliation remains open.
+- Status: source selectively integrated; acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
