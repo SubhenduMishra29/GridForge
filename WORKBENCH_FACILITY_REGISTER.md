@@ -671,3 +671,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - `BranchModelService.replace_branch_model()` now forwards the original branch's exact `equipment_incarnation_id` into the replacement Line or Cable. Logical branch ID and exact canonical endpoints remain unchanged; undo restores the original object and redo replacement retains the same incarnation.
 - Ordinary direct construction is classified as trusted new equipment and uses the base constructor's generated UUID default. Application create commands supply their command-owned token. Legacy import/restore must explicitly pass `None`; Core deserialization remains the separate DTO reconstruction route in B4 and must not generate a token for historical records.
 - Inspected the active Application bootstrap composition; no direct Core equipment construction owner was found there. Network restoration uses `object.__new__` and DTO state restore and is deferred to B4. Branch replacement file fetched back and its identity-preservation path verified. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+## 2026-12-29 — A3.17 Line/Cable constructor and legacy compatibility
+
+- Completed the Line constructor pass-through for `equipment_incarnation_id`, matching the already updated LineModelService creation call.
+- Corrected Cable's malformed Branch super-constructor call and forwarded the same identity field.
+- Kept canonical #2022's Line↔Cable incarnation-preservation rule and hardened its read for legacy restored objects: a missing attribute remains `None` rather than raising or manufacturing an identity.
+- Remaining: add expected-incarnation stale-command validation to `ReplaceBranchModelCommand`; audit direct bootstrap/import and remaining replacement paths.
+- Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
