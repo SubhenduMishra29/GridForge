@@ -6420,6 +6420,17 @@ class Application:
         # Application; its base registrations are part of this composition.
         self._bootstrap_handler_bindings = command_manager.handler_registry_snapshot()
 
+    @staticmethod
+    def _require_sld_insertion_topology_revision(network: Any) -> int:
+        """Return the authoritative post-mutation Core topology revision."""
+        state = getattr(network, "state", None)
+        revision = getattr(state, "topology_revision", None)
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+            raise RuntimeError(
+                "Committed SLD insertion requires an authoritative Core topology revision."
+            )
+        return revision
+
     def _coordinate_pre_commit(self, command: Command, result: ApplicationResult, transaction: Any) -> None:
         """Coordinate Core and persistent SLD semantic reconciliation in one transaction.
 
@@ -6798,7 +6809,7 @@ class Application:
                     output_endpoint=dict(metadata["output_endpoint"]),
                     endpoint_a=dict(metadata["endpoint_a"]),
                     endpoint_b=dict(metadata["endpoint_b"]),
-                    source_revision=int(getattr(getattr(network, "state", None), "topology_revision", 0)),
+                    source_revision=self._require_sld_insertion_topology_revision(network),
                     replacement_connection_ids=tuple(metadata["replacement_connection_ids"]),
                     terminal_anchors=metadata.get("terminal_anchors"),
                     transaction=transaction,
