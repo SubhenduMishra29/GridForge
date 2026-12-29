@@ -136,6 +136,7 @@ class Transformer(Branch):
         name: str = "",
         rate_mva: float | None = None,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         if impedance_basis is None:
             raise ValueError(
@@ -188,6 +189,7 @@ class Transformer(Branch):
             x=x,
             b=b,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
             rate_mva=rate_mva,
             in_service=in_service,
         )
