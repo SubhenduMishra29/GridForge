@@ -333,9 +333,10 @@ class NetworkReadService(ReadService):
     def instrumentation_equipment(self) -> tuple[InstrumentationEquipmentItemReadModel, ...]:
         """Project the active Network's existing RTD/Thermocouple objects and terminals.
 
-        The returned keys are presentation identities composed from equipment
-        incarnation (or legacy equipment ID) and canonical terminal role.
-        They are not persisted terminal numbers or replacement Core objects.
+        The returned keys follow the established presentation identity
+        convention: equipment ID plus canonical terminal role. Equipment
+        incarnation remains a separate provenance field. These keys are not
+        persisted Core terminal IDs or terminal numbers.
         """
         projected: list[InstrumentationEquipmentItemReadModel] = []
         for equipment_type, collection, configuration_field in (
@@ -345,10 +346,9 @@ class NetworkReadService(ReadService):
             for equipment in collection:
                 equipment_id = str(equipment.id)
                 incarnation_id = getattr(equipment, "equipment_incarnation_id", None)
-                identity_owner = incarnation_id or equipment_id
                 terminals = tuple(
                     InstrumentationTerminalReadModel(
-                        terminal_key=f"{identity_owner}::{terminal.role}",
+                        terminal_key=f"{equipment_id}:{terminal.role}",
                         equipment_id=equipment_id,
                         equipment_incarnation_id=incarnation_id,
                         terminal_role=str(terminal.role),
