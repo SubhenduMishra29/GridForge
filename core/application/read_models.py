@@ -1535,6 +1535,8 @@ class MeasurementChannelConfigurationReadModel:
     timestamp_domain: str | None
     stale_after: float | None
     producer_id: str | None
+    source_reference: Mapping[str, Any] | None = None
+    source_installation_id: str | None = None
 
     def __post_init__(self) -> None:
         for field_name in ("channel_id", "signal_type", "phase", "unit"):
@@ -1552,6 +1554,16 @@ class MeasurementChannelConfigurationReadModel:
             if not isinstance(self.source_terminal_reference, Mapping):
                 raise TypeError("source_terminal_reference must be a mapping or None.")
             object.__setattr__(self, "source_terminal_reference", _freeze(self.source_terminal_reference))
+        if self.source_reference is not None:
+            if not isinstance(self.source_reference, Mapping):
+                raise TypeError("source_reference must be a mapping or None.")
+            object.__setattr__(self, "source_reference", _freeze(self.source_reference))
+        if self.source_installation_id is not None and (
+            not isinstance(self.source_installation_id, str) or not self.source_installation_id.strip()
+        ):
+            raise ValueError("source_installation_id must be a non-empty string or None.")
+        if (self.source_reference is None) != (self.source_installation_id is None):
+            raise ValueError("Physical source reference and installation identity must be supplied together.")
         for field_name in ("nominal_value", "scale", "polarity"):
             value = getattr(self, field_name)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
