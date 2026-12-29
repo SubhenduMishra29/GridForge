@@ -161,6 +161,7 @@ class Fuse(ElectricalObject):
         rated_voltage_v: float | None = None,
         interrupting_rating_ka: float | None = None,
         phase_domain_conductor_roles: tuple[str, ...] | None = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Fuse.
@@ -203,6 +204,7 @@ class Fuse(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------
