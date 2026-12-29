@@ -24,6 +24,7 @@ from core.application.commands.equipment_deletion import create_equipment_delete
 from core.application.commands.simple_wire_commands import RemoveSimpleWireConnectionCommand
 from core.application.commands.committed_branch_replacement_commands import ReplaceCommittedSimpleWireCommand
 from core.network import TopologyEndpointReference
+from core.model import EndpointReference, EquipmentType
 from core.application.commands.draft_commands import RemoveDraftEquipmentCommand, RemoveDraftConnectionCommand
 from core.application.events import ProjectClosed, ProjectLoaded
 from core.application.commands.model_commands import ReplaceBranchModelCommand
@@ -693,8 +694,27 @@ class SLDController:
         ):
             raise ValueError("Selected SLD branch does not retain its canonical FROM/TO equipment terminals.")
 
-        source = _core_endpoint(from_link.source_endpoint)
-        target = _core_endpoint(to_link.target_endpoint)
+        def core_endpoint(endpoint: Any) -> EndpointReference:
+            if endpoint is None:
+                raise ValueError("Selected SLD branch lead is missing endpoint identity.")
+            if endpoint.kind.value == "bus":
+                return EndpointReference.bus(endpoint.bus_id, endpoint.attachment_id)
+            if endpoint.kind.value != "equipment":
+                raise ValueError(f"Unsupported SLD branch endpoint kind: {endpoint.kind!r}.")
+            endpoint_node = document.model.get_node(endpoint.node_id)
+            if endpoint_node.equipment_id != endpoint.equipment_id:
+                raise ValueError("SLD branch endpoint equipment does not match its canonical node.")
+            equipment_type_value = str(endpoint_node.properties.get("element_type", "")).strip().lower()
+            if not equipment_type_value:
+                raise ValueError("SLD branch endpoint node has no canonical equipment type.")
+            return EndpointReference.terminal(
+                equipment_type=EquipmentType(equipment_type_value),
+                equipment_id=endpoint.equipment_id,
+                terminal_role=endpoint.terminal_role,
+            )
+
+        source = core_endpoint(from_link.source_endpoint)
+        target = core_endpoint(to_link.target_endpoint)
         result = self._require_application().execute(ReplaceBranchModelCommand(
             branch_id=branch_id, expected_type=current.lower(), replacement_type=replacement,
             endpoint_from=source, endpoint_to=target,
