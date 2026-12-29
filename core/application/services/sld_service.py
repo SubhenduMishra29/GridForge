@@ -3916,6 +3916,10 @@ class SLDService:
             )
         source_endpoint = p.get("source_endpoint")
         target_endpoint = p.get("target_endpoint")
+        source_reference = p.get("source_reference")
+        target_reference = p.get("target_reference")
+        intent = p.get("intent")
+        core_binding = p.get("core_binding")
         route = p.get("route")
         presentation_owner = str(p.get("presentation_owner", "engineer"))
         projection_source = p.get("projection_source")
@@ -4008,6 +4012,10 @@ class SLDService:
                     ("route", current.route.to_dict() != expected_route),
                     ("properties", dict(current.properties) != properties),
                     ("layer_id", current.layer_id != layer_id),
+                    ("source_reference", (None if current.source_reference is None else current.source_reference.to_dict()) != source_reference),
+                    ("target_reference", (None if current.target_reference is None else current.target_reference.to_dict()) != target_reference),
+                    ("intent", (None if current.intent is None else current.intent.to_dict()) != intent),
+                    ("core_binding", (None if current.core_binding is None else current.core_binding.to_dict()) != core_binding),
                 ) if changed
             )
             if changed_fields:
@@ -4034,6 +4042,10 @@ class SLDService:
             route=route,
             properties=properties,
             layer_id=layer_id,
+            source_reference=source_reference,
+            target_reference=target_reference,
+            intent=intent,
+            core_binding=core_binding,
         )
         created_connection = self.document.model.get_connection_optional(connection_id)
         self.document.mark_modified()
