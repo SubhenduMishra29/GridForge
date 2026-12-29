@@ -4125,3 +4125,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define current conversion using explicit component/network bases and phase/line conventions.
 - [ ] Define typed injection aggregation and a simultaneous algebraic solve protocol with residual/conditioning/rejection evidence.
 - [ ] Implement and source-reconcile one minimal generator component adapter before adapting all #1623 plugins.
+
+### SH-11 A3.20 — RTD/Thermocouple route-health Inspector (2026-12-29)
+- Implemented immutable Application read model and read-only route-health catalogue for current and historical sensor terminal references.
+- Inspector now shows per-terminal route status and diagnostics for selected RTD/Thermocouple equipment.
+- Incarnation mismatch, unqualified legacy reference, missing sensor, out-of-service sensor, disconnected endpoint and retired/replaced carrier history remain distinct; no automatic repair or identity substitution occurs.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Save/reopen, project-switch, undo/redo interaction and engineer acceptance remain OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
