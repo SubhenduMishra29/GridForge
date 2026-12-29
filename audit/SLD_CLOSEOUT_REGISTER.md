@@ -482,3 +482,9 @@ Added an assertion that each injected partial SLD creation failure restores the 
 ### 2026-12-29 — B6.2 Core terminal identity conflict — DECISION REQUIRED
 - SLD v5 requires terminal_id, but Core Terminal/EndpointReference identity is equipment ID + terminal_role and has no independent persisted terminal ID.
 - No inferred or display-derived terminal IDs will be created. Recommended resolution is to align SLD v5 core_terminal references to equipment_id + semantic_role; alternative is a coordinated Core terminal-ID schema expansion. Await user approval before v5 endpoint implementation. B6 remains OPEN.
+
+### 2026-12-29 — B6.3 Core terminal identity alignment — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- User approved alignment with Core's existing terminal identity: equipment ID + semantic role. No independent durable terminal ID will be introduced.
+- SLD v5 `core_terminal` requires `node_id`, `equipment_id` and `semantic_role`; optional phase/conductor/terminal-block qualifiers are metadata only. `terminal_id` was removed from the strict typed reference contract and serializer.
+- SLDService Simple Wire insertion/replacement projection no longer fabricates `equipment_id:role` as a terminal ID.
+- Source fetch-back confirmed both changes. Core association validation, remaining typed intent/reference propagation, v4 migration and active v5 persistence remain open. No tests or runtime checks; engineering acceptance remains pending.
