@@ -3650,3 +3650,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Audit paired connection removal/undo compensation and remaining SLD mutation paths.
 - [ ] Keep controller/canvas migration and schema cutover blocked pending full service completion.
 - [ ] No tests/runtime/GUI/engineering acceptance claimed.
+
+
+### A3.17 — Line/Cable replacement incarnation continuity — 2026-12-29
+
+- [x] Extend `Line.__init__` with the canonical `equipment_incarnation_id` argument and forward it to `Branch`; the existing Line creation service already supplies this field.
+- [x] Correct Cable's Branch constructor argument list and forward `equipment_incarnation_id`.
+- [x] Preserve the old branch's incarnation when `BranchModelService` converts Line to Cable or Cable to Line.
+- [x] Preserve historical uncertainty: if the old object has no readable incarnation evidence, pass legacy-unqualified `None` rather than generating a replacement identity.
+- [x] Preserve undo semantics by retaining/restoring the original object instance.
+- [ ] Add expected-incarnation evidence to branch-replacement commands and reject stale replacement attempts after same-ID equipment recreation.
+- [ ] Continue auditing direct constructors, bootstrap/import and other replacement paths; keep relay/temperature models outside ElectricalObject identity unless their ownership contract changes.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
