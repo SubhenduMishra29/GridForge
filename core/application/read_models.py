@@ -1012,6 +1012,7 @@ class TemperatureInstrumentReadModel:
     physical_continuity_status: str = "UNVERIFIED"
     physical_route_ids: tuple[str, ...] = ()
     physical_continuity_diagnostics: tuple[str, ...] = ()
+    projection_diagnostics: tuple[str, ...] = ()
     channel_reconciliation: Mapping[str, Any] | None = None
     acquisition: Mapping[str, Any] | None = None
     join_status: str = "PARTIAL"
@@ -1078,6 +1079,10 @@ class TemperatureInstrumentReadModel:
         if any(not item for item in diagnostics):
             raise ValueError("physical continuity diagnostics must be non-empty strings.")
         object.__setattr__(self, "physical_continuity_diagnostics", diagnostics)
+        projection_diagnostics = tuple(str(item).strip() for item in self.projection_diagnostics)
+        if any(not item for item in projection_diagnostics):
+            raise ValueError("projection_diagnostics must contain non-empty strings.")
+        object.__setattr__(self, "projection_diagnostics", projection_diagnostics)
         join_status = str(self.join_status).strip().upper()
         if join_status not in {"JOINED", "PARTIAL"}:
             raise ValueError("TemperatureInstrumentReadModel join_status must be JOINED or PARTIAL.")
