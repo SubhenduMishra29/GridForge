@@ -7493,13 +7493,14 @@ class Application:
 
             typed_source_reference = None
             typed_target_reference = None
-            if source_ref.is_terminal and target_ref.is_terminal:
+            if source_ref.is_terminal:
                 typed_source_reference = {
                     "kind": "core_terminal",
                     "node_id": source["node_id"],
                     "equipment_id": str(source_ref.object_id),
                     "semantic_role": str(source_ref.terminal_role),
                 }
+            if target_ref.is_terminal:
                 typed_target_reference = {
                     "kind": "core_terminal",
                     "node_id": target["node_id"],
@@ -7508,7 +7509,7 @@ class Application:
                 }
             topology_state = getattr(network, "state", None)
             source_revision = getattr(topology_state, "topology_revision", None)
-            if source_ref.is_terminal and target_ref.is_terminal and (
+            if (typed_source_reference is not None or typed_target_reference is not None) and (
                 isinstance(source_revision, bool)
                 or not isinstance(source_revision, int)
                 or source_revision < 0
