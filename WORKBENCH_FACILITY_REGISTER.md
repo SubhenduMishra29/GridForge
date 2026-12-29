@@ -788,3 +788,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Cable's malformed Branch super-call is corrected and forwards the same identity field.
 - Line↔Cable replacement uses a legacy-safe identity read; missing historical evidence remains `None` rather than being inferred.
 - Selectively integrated from PR #2113 onto the current #2022 continuation head. Source-only; acceptance pending.
+
+
+## 2026-12-29 — SH-11 VIS-DRAW-06 palette stroke-weight parity
+- Equipment palette rendering now respects explicit canonical line `stroke_width` metadata, including the heavier Busbar primitive; the painter override is scoped and restored.
+- Source-only integration from PR #2100. Visual reference and GUI acceptance remain pending.
