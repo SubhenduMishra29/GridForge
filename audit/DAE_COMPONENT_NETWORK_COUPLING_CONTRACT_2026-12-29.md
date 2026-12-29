@@ -1,0 +1,96 @@
+# DAE Component-to-Network Coupling Contract — 2026-12-29
+
+## Purpose
+
+Define the safe integration boundary for the unintegrated Madhuri PR #1621/#1623 dynamic generator, load and transformer component families. This is a source-level contract decision, not numerical acceptance or production-readiness evidence.
+
+## Canonical authorities retained
+
+- `core/solver/dynamics/component_contract.py` is the solver-neutral, versioned dynamic-component contract.
+- `DynamicComponent` owns pure component initialization/evaluation against immutable `DynamicStageContext`.
+- `DynamicComponentEvaluation` carries component state derivatives and typed `DynamicTerminalOutput` records.
+- `DynamicComponentStateLayout` is the only heterogeneous component state pack/unpack/derivative-layout authority.
+- `MultiMachineSystem` owns the combined machine + heterogeneous component global state vector.
+- `DAESolver` owns the DAE derivative/evaluation coordination and receives an algebraic network solver callback.
+- Core `Network`, its canonical `TopologySnapshot`, and its phase-domain conductor graph remain the only topology and physical conductor authorities.
+- Application owns project/activation-scoped binding capture and study composition. No solver/UI module may reach into mutable Application state.
+
+## Verified source facts
+
+1. `DynamicComponentTerminalBinding` currently captures component ID, equipment ID/type, exact Core terminal role, Bus ID, project ID, activation generation and topology revision.
+2. The binding does not yet capture a physical conductor ID/role or explicit phase mapping.
+3. `DynamicTerminalOutput` carries per-unit terminal voltage/current, active/reactive power, current base, power base, positive-into-network sign convention and optional canonical `DynamicTerminalIdentity`.
+4. `resolve_component_terminal_outputs()` resolves only exact `(equipment_id, terminal_role)` identities against captured component bindings; legacy labels are rejected.
+5. Core phase-domain conductor nodes carry explicit `conductor_id`, `conductor_role`, equipment/terminal identity, optional Bus identity and topology endpoint reference. The phase-domain graph is not an SLD graphics model.
+6. `DAESolver.network_solver` currently accepts only `(state, time)`; it cannot receive component current injections.
+7. `DAESolver.derivatives()` and `evaluate()` solve the algebraic network first, then create component contexts and call `MultiMachineSystem.derivatives()`.
+8. `MultiMachineSystem.derivatives()` evaluates component physics and assembles component state derivatives, but discards the returned `terminal_outputs` after evaluation.
+9. Consequently, the current solver supports heterogeneous component state derivatives but does not couple those components' terminal current outputs into the algebraic network solve.
+
+## Required contract layers
+
+### A. Application-captured terminal/conductor binding
+
+The Application must capture a detached immutable binding from:
+- component identity;
+- Core equipment identity and exact terminal role;
+- physical phase-domain conductor identity and conductor role;
+- canonical Bus/network injection node identity;
+- project ID, activation generation and topology revision;
+- electrical base and units required for current conversion.
+
+The binding must be resolved against one current, clean Core topology snapshot. Stale project, activation or topology provenance must fail closed. A terminal with ambiguous or multiple unresolved conductor paths cannot be injected. Do not infer phase from labels, terminal order, symbol placement or nominal equipment type.
+
+### B. Typed component output aggregation
+
+The solver boundary must accept only outputs with exact canonical Core terminal identity and a matching captured binding. It must:
+- reject legacy opaque labels for network injection;
+- reject duplicate terminal/conductor outputs and duplicate component bindings;
+- preserve the declared positive-into-network sign convention;
+- convert current using explicit component and network bases (including phase/line convention where applicable);
+- aggregate currents only when they share the same canonical network injection node and compatible electrical bases;
+- retain per-component/per-terminal provenance for diagnostics.
+
+### C. Algebraic network solve coupling
+
+A single DAE stage needs a coupled algebraic protocol. Component terminal currents may depend on terminal voltages, while the network voltage solution depends on those currents. Therefore a single sequential pass (network solve, then component evaluation) is not a valid general coupling algorithm.
+
+The coupling authority must provide an explicitly selected method for solving the simultaneous algebraic relation:
+- a network solver callback that accepts typed component injections, or
+- a documented iterative/coupled solver strategy with explicit convergence, residual, conditioning, damping/continuation and rejection evidence.
+
+Do not silently introduce a fixed-point iteration or treat a legacy mapping callback as verified. Every accepted coupled solution must bind voltage, injection, topology revision, stage time, residual and conditioning evidence into the same `AlgebraicNetworkSolution` provenance.
+
+### D. Stage purity and integration semantics
+
+Component evaluation must remain deterministic/pure for a given state, stage time, voltage/input context and captured provenance. Intermediate RK/trapezoidal stages must not mutate committed Application or plugin state. Rejected stages must not publish results or advance accepted-step state. Any future stateful plugin lifecycle must define an explicit accepted-step commit boundary and rollback semantics before it is registered in the DAE.
+
+### E. Ownership and API boundary
+
+- Core owns physical topology/conductor identities and electrical object state.
+- Application captures project-scoped bindings and owns plugin composition/lifecycle.
+- Solver owns state integration, component evaluation and the coupled algebraic solve protocol.
+- Plugins implement the versioned physics contract only; they do not create network topology, mutate Core, or own a competing integrator/state layout.
+- UI only presents the resulting read models and diagnostics.
+
+## Explicit non-goals
+
+- Do not copy PR #1621's obsolete `DynamicStateComponent`, `DynamicComponentInputs`, `DynamicTerminalInjection` contract or duplicate state-layout modules.
+- Do not copy PR #1623's 39 historical plugin/composition paths unchanged.
+- Do not add a second network solver, network topology registry, component state layout or project equipment registry.
+- Do not infer conductor phase from display labels or terminal order.
+- Do not wire plugin composition into bootstrap before binding capture, coupled solve quality, cancellation, activation fencing and accepted-step semantics are defined.
+- Do not mark transient studies, generator/load dynamics or transformer dynamics as complete based on source presence alone.
+
+## Next implementation slice
+
+1. Inspect canonical phase-domain graph/snapshot APIs and define deterministic resolution from Core equipment terminal identity to one or more conductor nodes and network injection nodes.
+2. Define the electrical base conversion contract, including phase/line and positive-current conventions.
+3. Add an immutable, solver-neutral coupled injection input/result contract with strict provenance and validation.
+4. Adapt one minimal generator plugin to the current `DynamicComponent` API without activating it in Application bootstrap.
+5. Only after that, define the algebraic network solver extension and integrate it with `DAESolver` using explicit quality/rejection semantics.
+6. Adapt remaining generator/load/transformer plugin families and Application composition after the first vertical slice is source-reconciled.
+
+## Verification boundary
+
+Source-only inspection and documentation updates only. No tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI, accessibility or numerical checks were run. No PR was merged or closed. PR #2022 remains unmerged.
