@@ -4201,3 +4201,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Join exact sensor lead mappings to canonical wiring carrier paths and per-instrument physical continuity status.
 - [ ] Add Control consumer mapping and restrict Control source pickers to explicitly commissioned/qualified channels.
 - **Verification:** source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
+
+
+### SH-11 A3.20 — RTD/Thermocouple route health (source integrated 2026-12-29)
+- [x] Add immutable Application route-health evidence for HEALTHY, DISCONNECTED, OUT_OF_SERVICE, REPLACED, MISSING, STALE and HISTORICAL.
+- [x] Preserve schema 11 and earlier readability while schema 12 carries optional equipment-incarnation identity on physical terminal references.
+- [x] Preserve legacy unqualified sensor records as visible stale evidence; exclude them from new terminal-picker choices.
+- [ ] Verify persistence round-trip, project switching, stale event handling, Inspector navigation and complete wiring journeys.
+- Status: SOURCE INTEGRATED — ACCEPTANCE OPEN.
+
+### SH-11 A3.21 — Temperature MeasurementChannel and consumer reconciliation (source integrated 2026-12-29)
+- [x] Add read-only sensor/interface-to-MeasurementChannel source, terminal, signal-type and unit reconciliation.
+- [x] Join live sample availability/validity separately from configuration matching.
+- [x] Join exact Control/Protection consumer endpoint identity, compatibility, route status and diagnostics.
+- [x] Extend the existing acquisition-aware Instrumentation workspace; do not replace its 27-column acquisition projection.
+- [ ] Verify project/activation transitions, save/reopen, stale-event behavior, rendered GUI and end-to-end commissioning/consumer journeys.
+- Status: SOURCE INTEGRATED — ACCEPTANCE OPEN. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
