@@ -652,6 +652,8 @@ class _SLDSchema4To5(SLDMigration):
     def _endpoint_reference(endpoint: Any, node_id: str) -> dict[str, Any] | None:
         if not isinstance(endpoint, Mapping):
             return None
+        if endpoint.get("node_id") != node_id:
+            return None
         if endpoint.get("kind") == "equipment":
             role = endpoint.get("terminal_role")
             if not isinstance(role, str) or not role.strip():
@@ -839,9 +841,23 @@ def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None
                 SLDCoreConnectionBinding.from_dict(connection["core_binding"])
         except (TypeError, ValueError, KeyError) as exc:
             raise SLDMigrationError(f"{context} typed connection contract is invalid: {exc}") from exc
+        for reference_field, node_field in (("source_reference", "source_node_id"), ("target_reference", "target_node_id")):
+            reference = connection[reference_field]
+            if reference is not None:
+                if not isinstance(reference, Mapping) or reference.get("node_id") != connection[node_field]:
+                    raise SLDMigrationError(f"{context} {reference_field} does not match its connection endpoint node.")
         route = connection["route"]
         if not isinstance(route, Mapping) or set(route) != {"routing_mode", "ownership", "points"}:
             raise SLDMigrationError(f"{context} route is invalid.")
+        if route.get("routing_mode") not in SLD_ROUTING_MODES or route.get("ownership") not in SLD_ROUTE_OWNERSHIP:
+            raise SLDMigrationError(f"{context} route mode or ownership is invalid.")
+        if not isinstance(route.get("points"), list):
+            raise SLDMigrationError(f"{context} route points must be an array.")
+        for point in route["points"]:
+            if not isinstance(point, (list, tuple)) or len(point) != 2:
+                raise SLDMigrationError(f"{context} route points must be coordinate pairs.")
+            _sld_number(point[0], "route x", context)
+            _sld_number(point[1], "route y", context)
         if not isinstance(connection["properties"], Mapping):
             raise SLDMigrationError(f"{context} properties must be an object.")
     if not isinstance(data["annotation_blocks"], list) or not isinstance(data["layers"], list):
