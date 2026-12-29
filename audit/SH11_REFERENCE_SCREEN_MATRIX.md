@@ -787,3 +787,9 @@ The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window ar
 - FBD is confirmed as spatial: `FBDWorkspaceView` owns `FBDCanvas` through `EngineeringCanvasView` and the canonical `NavigationController`.
 - The FBD authoring status row now includes a live zoom percentage, initialized from the controller and refreshed through its listener. Listener cleanup occurs before view disposal.
 - Previous statement that FBD spatial applicability was unconfirmed is superseded. Visual comparison and GUI acceptance remain pending; no tests/runtime/GUI checks were run.
+
+### SH-11 Phase 1B — selection-context source reconciliation (2026-12-29)
+
+- Control Ladder: canonical selection is single-target. Multiple component identities, multiple connection identities, or simultaneous component/connection identities fail closed and clear the Control Inspector/canvas projection rather than displaying an arbitrary last item.
+- SLD: Properties/Inspector projection clears when canonical SLD selection becomes empty and on document/project activation transitions.
+- Visual selection, empty-Inspector legibility and contextual action availability still require reference-by-reference GUI acceptance. Study case/result context remains a separate open source task.
