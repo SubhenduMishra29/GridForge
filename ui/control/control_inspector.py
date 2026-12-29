@@ -1168,7 +1168,7 @@ class ControlInspector(QWidget):
                     "No explicit commissioning evidence is available.",
                 )
                 self._signal_status.setText(
-                    f"{len(withheld_instrument_channels)} instrument-backed MeasurementChannel(s) withheld "
+                    f"{len(withheld_instrument_channels)} non-qualified MeasurementChannel(s) withheld "
                     f"until explicitly QUALIFIED. {first_diagnostic}"
                 )
         except RuntimeError as exc:
