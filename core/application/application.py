@@ -10105,14 +10105,17 @@ class Application:
                 instrument.id: service.instrument_physical_continuity_status(instrument.id)
                 for instrument in service.inventory.instruments
             }
+            projection_diagnostics: list[str] = []
             try:
                 channel_reconciliation = self.read_temperature_signal_consumer_reconciliation()
-            except (RuntimeError, TypeError, ValueError, KeyError):
+            except (RuntimeError, TypeError, ValueError, KeyError) as exc:
                 channel_reconciliation = ()
+                projection_diagnostics.append(f"Channel/consumer reconciliation unavailable: {exc}")
             try:
                 acquisition_status = self.read_instrumentation_acquisition_status()
-            except (RuntimeError, TypeError, ValueError, KeyError):
+            except (RuntimeError, TypeError, ValueError, KeyError) as exc:
                 acquisition_status = None
+                projection_diagnostics.append(f"Acquisition status unavailable: {exc}")
             from .temperature_instrument_projection import build_temperature_instrument_read_models
             return build_temperature_instrument_read_models(
                 project_id=lifecycle.context.project_id,
@@ -10123,6 +10126,7 @@ class Application:
                 continuity=continuity,
                 channel_reconciliation=channel_reconciliation,
                 acquisition_status=acquisition_status,
+                projection_diagnostics=tuple(projection_diagnostics),
             )
 
     def read_measurement_channel_configurations(self) -> tuple[MeasurementChannelConfigurationReadModel, ...]:
