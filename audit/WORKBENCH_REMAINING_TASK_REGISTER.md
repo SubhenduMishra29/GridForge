@@ -4014,3 +4014,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete persistence and multi-workspace terminal projection acceptance.
 - [ ] Resolve RTD/Thermocouple/TemperatureInstrument cross-canvas ownership with the instrumentation domain aggregate.
 - Status: source audit substantially reconciled; no speculative edits. No runtime or GUI checks performed.
+
+
+### A3.12 dispatch trace completion — 2026-12-29
+- [x] Cross-reference the 21 electrical equipment create/delete commands to `ModelCommandHandlers` and bootstrap's `model` registration.
+- [x] Confirm specialist dispatch for CT/CVT/PT, separate Protection-owned Relay handling, and separate TemperatureInstrument inventory handling.
+- [x] Confirm presentation geometry is removed from Core payload and carried as metadata to the Application pre-commit SLD projection path.
+- [ ] Verify family-wide undo/redo, save/reopen and engineer workflows when authorized.
+- [ ] Resolve RTD/Thermocouple and instrumentation terminal availability across SLD/Control/Instrumentation canvases under their owning domain aggregate.
+- Status: A3.12 source inventory/dispatch reconciliation complete; acceptance pending.
