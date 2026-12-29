@@ -12,11 +12,14 @@ from collections.abc import Mapping
 from typing import Any
 
 from core.network import Network
+from core.network.electrical_boundary import EndpointCompatibility
+from core.model import EndpointReference
 from core.application.sld_presentation_types import (
     SLDCoreConnectionBinding,
     SLDCoreEquipmentBinding,
     SLDConnectionIntent,
     SLDEndpointReference,
+    SLDEquipmentAuthoring,
 )
 
 from ..validation import (
@@ -348,6 +351,35 @@ class ValidationService:
                 ]
                 if len(matches) != 1:
                     issue("SLD_V5_TERMINAL_ROLE_UNRESOLVED", f"Core equipment {reference.equipment_id!r} does not expose exactly one owned terminal with semantic role {reference.semantic_role!r}.", connection_id, "SLD_CONNECTION")
+            elif reference.kind == "authoring_terminal":
+                node = node_by_id.get(reference.node_id)
+                if node is None:
+                    issue("SLD_V5_AUTHORING_NODE_UNRESOLVED", f"SLD v5 connection {connection_id!r} {side} authoring endpoint references a missing node.", connection_id, "SLD_CONNECTION")
+                    return reference
+                try:
+                    authoring = SLDEquipmentAuthoring.from_dict(node.get("authoring"))
+                except (TypeError, ValueError) as exc:
+                    issue("SLD_V5_AUTHORING_CONTRACT_INVALID", f"SLD v5 node {reference.node_id!r} has no valid authoring terminal contract: {exc}", connection_id, "SLD_CONNECTION")
+                    return reference
+                matches = [
+                    terminal for terminal in authoring.terminal_interfaces
+                    if terminal.role == reference.semantic_role
+                    and all(
+                        getattr(reference, field) is None
+                        or getattr(terminal, field) == getattr(reference, field)
+                        for field in ("phase", "conductor", "terminal_block")
+                    )
+                ]
+                if len(matches) != 1:
+                    issue("SLD_V5_AUTHORING_TERMINAL_UNRESOLVED", f"SLD v5 node {reference.node_id!r} does not expose exactly one authoring terminal matching role {reference.semantic_role!r} and its supplied qualifiers.", connection_id, "SLD_CONNECTION")
+            elif reference.kind == "bus_attachment":
+                try:
+                    EndpointCompatibility.validate_reference(
+                        EndpointReference.bus(reference.bus_id, reference.attachment_id),
+                        network,
+                    )
+                except (TypeError, ValueError, KeyError) as exc:
+                    issue("SLD_V5_BUS_ATTACHMENT_UNRESOLVED", f"SLD v5 connection {connection_id!r} {side} Bus attachment cannot be resolved in Core: {exc}", connection_id, "SLD_CONNECTION")
             return reference
 
         for index, connection in enumerate(connections):
