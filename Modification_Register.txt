@@ -25409,3 +25409,9 @@ BranchModelService Line↔Cable replacement now forwards the exact old.equipment
 - In-memory legacy equipment IDs serialize only as legacy_unqualified bindings. Connections without an explicit intent serialize as incomplete with legacy endpoint provenance and no Core binding. This prevents accidental Core topology promotion.
 - ProjectPersistenceService._normalize_presentation_collection now applies the active v5 schema constant and schema-dispatched canonical validator through its existing boundary; no duplicate node/connection collections or route owners were introduced.
 - Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Project activation and save/reopen acceptance remain pending.
+
+
+A3.8.5 refinement — v5 canonical boundary hardening
+- Completed strict layer registry validation (unique IDs, required default layer, contiguous order, visibility/lock flags, finite opacity range), node/connection layer references, annotation block identity/field/geometry checks, and route mode/ownership/point validation.
+- Typed endpoint references are validated against the corresponding connection node. During v4 migration, equipment terminal references are emitted as core_terminal only when the endpoint equipment ID exactly matches the referenced legacy node equipment ID; otherwise endpoint evidence remains in migration provenance without a typed reference.
+- Direct legacy v4 document validation remains explicit even though v5 is now active.
