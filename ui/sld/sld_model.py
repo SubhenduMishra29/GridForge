@@ -451,16 +451,36 @@ class SLDConnection:
             node_field = name.replace("_reference", "_node_id")
             if reference is not None and reference.node_id != getattr(self, node_field):
                 raise ValueError(f"{name}.node_id must match {node_field}")
-        if self.core_binding is not None and self.intent is not None and self.intent.state != "bound":
-            raise ValueError("Core-bound SLD connection intent must have state='bound'")
+        if self.core_binding is None:
+            if self.intent is not None and self.intent.state == "bound":
+                raise ValueError("bound SLD connection intent requires an explicit Core connection binding")
+        else:
+            if self.intent is None or self.intent.state != "bound":
+                raise ValueError("Core-bound SLD connections require an explicit bound intent")
+            if self.source_reference is None or self.target_reference is None:
+                raise ValueError("Core-bound SLD connections require both typed endpoint references")
+            if self.source_reference != self.core_binding.source_endpoint:
+                raise ValueError("source_reference must match the Core connection binding source endpoint")
+            if self.target_reference != self.core_binding.target_endpoint:
+                raise ValueError("target_reference must match the Core connection binding target endpoint")
+            if self.core_binding.connection_id == self.connection_id:
+                # Presentation and Core identities are separate namespaces;
+                # equal values are not prohibited, but no inference is made.
+                pass
         self.validate()
 
     def validate(self) -> None:
-        """Validate endpoint identity against the connection's node identity."""
+        """Validate endpoint identity against the connection's node identity and binding."""
         if self.source_endpoint is not None and self.source_endpoint.node_id != self.source_node_id:
             raise ValueError("source_endpoint.node_id must match source_node_id")
         if self.target_endpoint is not None and self.target_endpoint.node_id != self.target_node_id:
             raise ValueError("target_endpoint.node_id must match target_node_id")
+        for name, reference, node_id in (
+            ("source_reference", self.source_reference, self.source_node_id),
+            ("target_reference", self.target_reference, self.target_node_id),
+        ):
+            if reference is not None and reference.node_id != node_id:
+                raise ValueError(f"{name}.node_id must match its connection endpoint node identity")
 
     def to_dict(self) -> Dict[str, Any]:
         return {
