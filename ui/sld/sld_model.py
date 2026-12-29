@@ -509,6 +509,23 @@ class SLDConnection:
                     "reason": "Explicit engineering reconciliation is required before Core promotion.",
                 },
             )
+        else:
+            # v5 has one typed endpoint-reference representation. Preserve any
+            # still-populated v4 endpoint payload as provenance even when an
+            # explicit intent already exists; otherwise serialization would
+            # silently discard endpoint evidence merely because intent was set.
+            provenance = dict(intent.provenance)
+            if self.source_endpoint is not None:
+                provenance.setdefault("legacy_source_endpoint", self.source_endpoint.to_dict())
+            if self.target_endpoint is not None:
+                provenance.setdefault("legacy_target_endpoint", self.target_endpoint.to_dict())
+            if provenance != dict(intent.provenance):
+                intent = SLDConnectionIntent(
+                    kind=intent.kind,
+                    state=intent.state,
+                    provenance=provenance,
+                    validation=intent.validation,
+                )
         if intent.state == "bound" and self.core_binding is None:
             raise ValueError("bound v5 SLD connections require an explicit Core connection binding")
         return {
