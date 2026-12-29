@@ -1194,11 +1194,16 @@ class SLDService:
         if core_binding is not None:
             if not isinstance(core_binding, Mapping):
                 raise TypeError("core_binding must be a mapping.")
-            bound_equipment_id = core_binding.get("equipment_id")
-            if not isinstance(bound_equipment_id, str) or not bound_equipment_id.strip():
-                raise ValueError("typed Core equipment binding requires a non-empty equipment_id.")
+            typed_binding = SLDCoreEquipmentBinding.from_dict(core_binding)
+            bound_equipment_id = typed_binding.equipment_id
             if equipment_id is not None and str(equipment_id) != bound_equipment_id:
                 raise ValueError("legacy equipment_id conflicts with typed Core equipment binding.")
+            if typed_binding.equipment_incarnation_id is not None:
+                authoritative_incarnation_id = getattr(authoritative_value, "equipment_incarnation_id", None)
+                if authoritative_incarnation_id != typed_binding.equipment_incarnation_id:
+                    raise ValueError(
+                        "SLD Core equipment binding incarnation does not match the transaction-visible Core object."
+                    )
             self._validate_equipment_reference(
                 bound_equipment_id,
                 authoritative_value=authoritative_value,
@@ -3364,6 +3369,14 @@ class SLDService:
                 # invent a presentation location from electrical identity.
                 return node_id, None, None
 
+        branch_incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+        branch_binding = {
+            "kind": "equipment",
+            "equipment_id": branch_id,
+            "binding_revision": 0,
+        }
+        if branch_incarnation_id is not None:
+            branch_binding["equipment_incarnation_id"] = branch_incarnation_id
         node_result = self.execute(
             AddSLDNodeCommand(
                 node_id=node_id,
@@ -3373,6 +3386,7 @@ class SLDService:
                 presentation_owner="projection",
                 projection_source="core_transaction",
                 element_type=kind,
+                core_binding=branch_binding,
                 correlation_id=correlation_id,
                 causation_id=causation_id,
             ),
@@ -3606,6 +3620,14 @@ class SLDService:
         document_model.remove_connection(original_connection_id)
         self.document.mark_modified()
 
+        branch_incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+        branch_binding = {
+            "kind": "equipment",
+            "equipment_id": branch_id,
+            "binding_revision": 0,
+        }
+        if branch_incarnation_id is not None:
+            branch_binding["equipment_incarnation_id"] = branch_incarnation_id
         node_result = self.execute(
             AddSLDNodeCommand(
                 node_id=node_id,
@@ -3615,6 +3637,7 @@ class SLDService:
                 presentation_owner="projection",
                 projection_source="core_transaction",
                 element_type=branch_element_type,
+                core_binding=branch_binding,
                 presentation_rotation=rotation,
                 layer_id=layer_id,
                 correlation_id=correlation_id,
