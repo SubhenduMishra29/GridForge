@@ -3920,3 +3920,19 @@ A3.8.14 Line/Cable endpoint reconnection status:
 
 
 A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
+
+
+## 2026-12-29 — SH-11 A3.19/A3.20 legacy SLD equipment recommission
+- [x] Add typed Core binding to schema-4 SLD node serialization and deserialization while keeping legacy equipment IDs explicitly unqualified.
+- [x] Preserve typed binding through schema-4-to-v5 migration; do not infer or mint incarnation UUIDs.
+- [x] Forward node authoring and binding through the existing SLD Application command boundary.
+- [x] Add immutable recommission command and transactional SLDService dispatch.
+- [x] Verify selected node's exact logical ID, reviewed legacy binding snapshot, live Core object identity, canonical incarnation UUID and explicit equipment-type agreement before binding.
+- [x] Persist a monotonic binding-generation high-water mark and use an identity/evidence-guarded undo inverse.
+- [x] Expose an Application-owned detached preview and controller operation without leaking Core objects to UI.
+- [x] Add Inspector confirmation dialog, mandatory engineering note, explicit confirmation, and post-dialog activation/document/selection/live-preview revalidation.
+- [ ] Verify migration/save-reopen, generation monotonicity, transaction rollback and undo/redo when authorized.
+- [ ] Verify visual layout, dialog interaction/cancellation, stale-scope blocking and evidence presentation in the running GUI.
+- **Status:** source implementation complete for this tranche; acceptance OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run. No PRs merged or closed.
+- **Baseline:** canonical PR #2022 current head at start of batch: `a22c01f337dd0200fa0c4aeba17d677018e4d253`.
+- **Working branch:** `sh11/a3-20-reconcile-2026-12-29-r4`.
