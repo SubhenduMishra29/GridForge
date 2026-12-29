@@ -722,3 +722,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - SLD schema validation and Core association validation remain v4-specific. ProjectPersistenceService validates the presentation collection during load before workspace deserialization, so migration/validation/save activation must be coordinated.
 - B6 implementation order: v5 envelope/revisions/quarantine; typed connection intent/reference/binding propagation; v4→v5 compatibility adapter; v5 structural/Core association validation; active persistence/workspace adapter; source regression and authorized save/reopen acceptance. Project package schema version remains independent.
 - No B6 schema activation or runtime claim. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-29 — B6.1 SLDController typed connection forwarding
+
+- SLDController.add_connection now preserves typed source/target references, connection intent and Core connection binding when forwarding to AddSLDConnectionCommand. It also forwards connection kind, Core connection grouping ID, presentation owner and projection source.
+- This closes the controller's typed-data dropping gap only. Missing intents/references are not synthesized here; branch-lead and Simple Wire projection paths plus v4 migration still require explicit v5 contracts. Source fetch-back only; acceptance pending.
