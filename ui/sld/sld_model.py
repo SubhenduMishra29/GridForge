@@ -208,6 +208,15 @@ class SLDNode:
             self.core_binding = SLDCoreEquipmentBinding.from_dict(self.core_binding)
         elif self.core_binding is not None and not isinstance(self.core_binding, SLDCoreEquipmentBinding):
             raise TypeError("core_binding must be SLDCoreEquipmentBinding, mapping, or None")
+        if self.core_binding is None and self.equipment_id is not None:
+            # Direct/bootstrap construction has only a logical ID unless an
+            # authoritative binding is supplied. Preserve it as unqualified.
+            self.core_binding = SLDCoreEquipmentBinding(
+                equipment_id=self.equipment_id,
+                incarnation_id=None,
+                binding_revision=None,
+                qualification="legacy_unqualified",
+            )
         if self.core_binding is not None and self.equipment_id not in (None, self.core_binding.equipment_id):
             raise ValueError("legacy equipment_id conflicts with typed Core binding")
 
