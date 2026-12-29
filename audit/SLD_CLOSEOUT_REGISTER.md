@@ -345,3 +345,10 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Separate route-geometry source coverage parameterizes first/middle/last route segments and verifies unselected route prefix/suffix preservation.
 - These are complementary but not yet one integrated feeder journey. The three-CT lifecycle source does not assert root-anchored CTFeederSequence order after each insertion, and the route-geometry matrix does not exercise CT polarity/topology/undo/save together.
 - SLD-13 remains open until the combined root-assigned first/middle/last journey, endpoint-orientation/polarity matrix, route continuity and live rendered acceptance are covered. No tests edited or executed.
+
+
+### SLD — committed insertion topology revision integrity (2026-12-29)
+- SLD insertion reconciliation requires an explicit non-negative Core topology revision; absence is rejected rather than silently represented as revision zero.
+- Application supplies the post-mutation Core Network topology revision through a fail-closed accessor for both replacement connection bindings.
+- Remaining: define equipment binding-generation/incarnation semantics; verify each connection binding against live Core identity/endpoints/revision; complete pair-removal and branch-replacement compensation; audit all mutation, snapshot, undo and redo paths.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
