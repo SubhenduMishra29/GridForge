@@ -429,3 +429,8 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - BranchModelService Line↔Cable replacement now carries forward the original `equipment_incarnation_id`; canonical branch ID and endpoint object identity are retained. Undo restores the original object and redo replacement retains its incarnation.
 - Trusted direct new construction uses base default UUID generation. Command-driven creation supplies its immutable command token. Historical import/restore must explicitly remain legacy-unqualified (`None`); DTO deserialization is a separate `object.__new__` path and will be wired in B4. Application bootstrap composition inspection found no direct Core equipment constructor owner.
 - Branch replacement source fetched back and verified. B4 DTO/network restoration, B5 SLD binding, B6 active v5 adapter and B7 lifecycle/rollback remain. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+### SLD — A3.17 Line/Cable incarnation constructor compatibility (2026-12-29)
+
+Completed the remaining Line/Cable constructor support for the canonical #2022 equipment-incarnation contract. Line accepts and forwards the token to Branch; Cable's malformed super-call argument list is corrected and forwards the token. BranchModelService retains #2022's identity-preserving conversion rule and now treats absent legacy incarnation evidence as unqualified. Expected-incarnation stale-command validation and broader direct-construction classification remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run; engineering acceptance pending.
