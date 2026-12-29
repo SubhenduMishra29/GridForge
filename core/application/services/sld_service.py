@@ -1225,11 +1225,19 @@ class SLDService:
                     raise ValueError(
                         "Qualified SLD equipment binding does not resolve to a live Core equipment object."
                     ) from exc
+                if authoritative_value is None:
+                    raise ValueError(
+                        "Qualified SLD equipment binding does not resolve to a live Core equipment object."
+                    )
             self._validate_equipment_reference(
                 bound_equipment_id,
                 authoritative_value=authoritative_value,
             )
-            if authoritative_value is not None:
+            if binding_value.qualification == "qualified":
+                if authoritative_value is None:
+                    raise ValueError(
+                        "Qualified SLD equipment binding requires authoritative Core incarnation evidence."
+                    )
                 self._require_qualified_binding(binding_value, authoritative_value)
                 # The service, not the caller or a restored payload, owns every
                 # newly issued binding generation.
@@ -1238,6 +1246,8 @@ class SLDService:
                     incarnation_id=binding_value.incarnation_id,
                     binding_revision=self._next_binding_generation(),
                 )
+            # Explicit legacy-unqualified bindings stay unqualified even when
+            # a current Core object happens to share their logical equipment ID.
             core_binding = binding_value.to_dict()
         elif equipment_id is not None:
             self._validate_equipment_reference(
