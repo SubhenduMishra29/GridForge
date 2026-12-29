@@ -638,3 +638,6 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - Each updated lead receives its ordered typed endpoint references, intent and Core binding when the external endpoint is a terminal. Bus-ended leads remain explicitly incomplete/unbound until the canonical Bus terminal-point identity contract is available.
 - Route geometry, route ownership, paired lead identities and branch-node identity are preserved. Per-lead inverse snapshots restore endpoint descriptors, typed refs, intent and Core binding while guarding against independent route/state changes.
 - Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
