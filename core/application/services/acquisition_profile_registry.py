@@ -46,6 +46,7 @@ class AcquisitionProfileRegistry:
     def __init__(self) -> None:
         self._lock = RLock()
         self._project_id: str | None = None
+        self._activation_generation = 0
         self._profiles: dict[str, RegisteredAcquisitionProfile] = {}
         self._definitions: tuple[dict[str, Any], ...] = ()
 
@@ -53,6 +54,11 @@ class AcquisitionProfileRegistry:
     def project_id(self) -> str | None:
         with self._lock:
             return self._project_id
+
+    @property
+    def activation_generation(self) -> int:
+        with self._lock:
+            return self._activation_generation
 
     @property
     def profiles(self) -> Mapping[str, RegisteredAcquisitionProfile]:
@@ -100,7 +106,10 @@ class AcquisitionProfileRegistry:
             candidate.append(deepcopy(dict(profile)))
             # RLock keeps the read/validate/replace sequence serializable across
             # concurrent authoring calls; activate commits only after full validation.
-            self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
+            self.activate(
+                project_id=project_id, profiles=candidate, network=network, channels=channels,
+                generation=self._activation_generation,
+            )
             return self.require(profile_id)
 
     def remove_profile(
@@ -120,31 +129,35 @@ class AcquisitionProfileRegistry:
     def deactivate(self) -> None:
         with self._lock:
             self._project_id = None
+            self._activation_generation = 0
             self._profiles = {}
             self._definitions = ()
 
     def snapshot_state(self) -> tuple[Any, ...]:
         with self._lock:
             return (
-                self._project_id, dict(self._profiles),
+                self._project_id, self._activation_generation, dict(self._profiles),
                 tuple(deepcopy(item) for item in self._definitions),
             )
 
     def restore_state(self, state: tuple[Any, ...]) -> None:
-        if not isinstance(state, tuple) or len(state) != 3 or not isinstance(state[1], Mapping):
+        if not isinstance(state, tuple) or len(state) != 4 or not isinstance(state[2], Mapping):
             raise TypeError("Acquisition registry snapshot is invalid.")
         with self._lock:
             self._project_id = state[0]
-            self._profiles = dict(state[1])
-            self._definitions = tuple(deepcopy(item) for item in state[2])
+            self._activation_generation = state[1]
+            self._profiles = dict(state[2])
+            self._definitions = tuple(deepcopy(item) for item in state[3])
 
     def activate(
         self, *, project_id: str | None, profiles: Sequence[Mapping[str, Any]],
-        network: Any, channels: Mapping[str, Any],
+        network: Any, channels: Mapping[str, Any], generation: int = 1,
     ) -> None:
         """Validate every typed profile before atomically replacing active state."""
         if not isinstance(project_id, str) or not project_id.strip():
             raise AcquisitionProfileRegistryError("A project identity is required to activate acquisition profiles.")
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
+            raise ValueError("Acquisition profile activation generation must be a positive integer.")
         if network is None or not callable(getattr(network, "get_by_identity", None)):
             raise TypeError("Candidate Network must expose get_by_identity().")
         if not isinstance(channels, Mapping):
@@ -184,6 +197,7 @@ class AcquisitionProfileRegistry:
                 raise AcquisitionProfileRegistryError(f"Invalid acquisition profile at index {index}: {exc}") from exc
         with self._lock:
             self._project_id = project_id.strip()
+            self._activation_generation = generation
             self._profiles = candidate
             self._definitions = tuple(deepcopy(dict(item)) for item in profiles)
 
