@@ -3819,11 +3819,17 @@ class SLDService:
         branch_id: str,
         branch_kind: str,
         core_object: Any,
+        source_endpoint: Mapping[str, Any],
+        target_endpoint: Mapping[str, Any],
+        source_reference: Mapping[str, Any] | None,
+        target_reference: Mapping[str, Any] | None,
+        source_revision: int | None,
+        command_id: Any = None,
         transaction: Transaction,
         correlation_id: Any = None,
         causation_id: Any = None,
     ) -> tuple[str, str, str]:
-        """Atomically replace one persistent Simple Wire companion with a Line/Cable symbol and two links."""
+        """Atomically replace one persistent Simple Wire companion with a typed Line/Cable projection."""
         from ..commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand
 
         if not isinstance(replaced_connection_id, str) or not replaced_connection_id.strip():
@@ -3933,8 +3939,15 @@ class SLDService:
         rotation = math.degrees(math.atan2(tangent[1], tangent[0]))
         branch_element_type = kind
         branch_connection_kind = kind.upper()
-        source_endpoint = original.source_endpoint.to_dict()
-        target_endpoint = original.target_endpoint.to_dict()
+        source_endpoint = dict(source_endpoint)
+        target_endpoint = dict(target_endpoint)
+        if (
+            source_endpoint.get("node_id") != original.source_node_id
+            or target_endpoint.get("node_id") != original.target_node_id
+            or source_endpoint != original.source_endpoint.to_dict()
+            or target_endpoint != original.target_endpoint.to_dict()
+        ):
+            raise ValueError("Replacement endpoint mappings must exactly match the committed Simple Wire presentation endpoints.")
         branch_from_endpoint = {
             "kind": "equipment",
             "node_id": node_id,
@@ -3953,6 +3966,18 @@ class SLDService:
             "attachment_id": None,
             "terminal_point_id": None,
         }
+        branch_from_reference = {
+            "kind": "core_terminal", "node_id": node_id,
+            "equipment_id": branch_id, "semantic_role": "FROM",
+        }
+        branch_to_reference = {
+            "kind": "core_terminal", "node_id": node_id,
+            "equipment_id": branch_id, "semantic_role": "TO",
+        }
+        if (source_reference is not None or target_reference is not None) and (
+            isinstance(source_revision, bool) or not isinstance(source_revision, int) or source_revision < 0
+        ):
+            raise ValueError("Typed replacement leads require a non-negative Core topology generation.")
         left_route = {
             "routing_mode": route_snapshot.get("routing_mode", "orthogonal"),
             "ownership": route_snapshot.get("ownership", "auto"),
@@ -4026,6 +4051,28 @@ class SLDService:
                 target_node_id=node_id,
                 source_endpoint=source_endpoint,
                 target_endpoint=branch_from_endpoint,
+                source_reference=source_reference,
+                target_reference=branch_from_reference,
+                intent={
+                    "kind": kind,
+                    "state": "bound" if source_reference is not None else "incomplete",
+                    "provenance": {
+                        "source": "application_core_transaction",
+                        "command_id": None if command_id is None else str(command_id),
+                        "connection_id": branch_id,
+                        "operation": "committed_simple_wire_replacement",
+                        "lead_role": "FROM",
+                        "reason": None if source_reference is not None else "external_bus_terminal_point_identity_unavailable",
+                    },
+                    "validation": {"status": "passed" if source_reference is not None else "pending"},
+                },
+                core_binding=None if source_reference is None else {
+                    "record_type": kind,
+                    "connection_id": branch_id,
+                    "source_revision": source_revision,
+                    "source_endpoint": dict(source_reference),
+                    "target_endpoint": branch_from_reference,
+                },
                 route=left_route,
                 connection_kind=branch_connection_kind,
                 core_connection_id=branch_id,
@@ -4046,6 +4093,28 @@ class SLDService:
                 target_node_id=original.target_node_id,
                 source_endpoint=branch_to_endpoint,
                 target_endpoint=target_endpoint,
+                source_reference=branch_to_reference,
+                target_reference=target_reference,
+                intent={
+                    "kind": kind,
+                    "state": "bound" if target_reference is not None else "incomplete",
+                    "provenance": {
+                        "source": "application_core_transaction",
+                        "command_id": None if command_id is None else str(command_id),
+                        "connection_id": branch_id,
+                        "operation": "committed_simple_wire_replacement",
+                        "lead_role": "TO",
+                        "reason": None if target_reference is not None else "external_bus_terminal_point_identity_unavailable",
+                    },
+                    "validation": {"status": "passed" if target_reference is not None else "pending"},
+                },
+                core_binding=None if target_reference is None else {
+                    "record_type": kind,
+                    "connection_id": branch_id,
+                    "source_revision": source_revision,
+                    "source_endpoint": branch_to_reference,
+                    "target_endpoint": dict(target_reference),
+                },
                 route=right_route,
                 connection_kind=branch_connection_kind,
                 core_connection_id=branch_id,
