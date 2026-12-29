@@ -3132,3 +3132,11 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - Physical wiring remains owned by InstrumentationWiringService. No MeasurementChannel, SLD power node, duplicate terminal or UI wiring authority is created.
 - Added a deterministic 1-based equipment-local display index in authoritative Core terminal tuple order, validated as contiguous with unique roles/keys. It is presentation-only, not Core state, manufacturer designation, WiringTerminalReference.designation, or terminal-block TerminalPoint.terminal_number. A governed manufacturer/as-built designation source and any project-wide numbering scope remain open.
 - Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks. Rendered workspace, project-switch, commissioning and end-to-end engineer acceptance remain pending.
+
+### GF-MASTER-0214 — RTD/Thermocouple acquisition producer identity bridge (2026-12-29)
+
+- Control FBD signal mapping consumes MeasurementChannels; physical RTD/Thermocouple Core terminals are instrumentation wiring endpoints, not Control ports.
+- RTD/Thermocouple acquisition profiles already validate a TEMPERATURE channel and Celsius units. Their runtime path authenticates the adapter attestation against the profile source ID and then authenticates the same producer against MeasurementChannel.producer_id.
+- Corrected AcquisitionProfileRegistry to require producer_id == configuration.sensor_id for RTD/Thermocouple profiles, preventing a profile/channel mismatch from surviving activation and failing only at sample publication.
+- No MeasurementChannel, profile, adapter or Control binding is auto-created. Explicit temperature channel/profile authoring and project source-interface commissioning remain open.
+- Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
