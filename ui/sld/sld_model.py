@@ -463,10 +463,6 @@ class SLDConnection:
                 raise ValueError("source_reference must match the Core connection binding source endpoint")
             if self.target_reference != self.core_binding.target_endpoint:
                 raise ValueError("target_reference must match the Core connection binding target endpoint")
-            if self.core_binding.connection_id == self.connection_id:
-                # Presentation and Core identities are separate namespaces;
-                # equal values are not prohibited, but no inference is made.
-                pass
         self.validate()
 
     def validate(self) -> None:
