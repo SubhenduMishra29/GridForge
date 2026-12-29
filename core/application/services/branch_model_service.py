@@ -53,7 +53,7 @@ class BranchModelService(ModelServiceSupport):
         # only an independently created branch receives a new incarnation.
         common = {
             "id": branch_id,
-            "equipment_incarnation_id": old.equipment_incarnation_id,
+            "equipment_incarnation_id": getattr(old, "equipment_incarnation_id", None),
             "endpoint_from": old_endpoint_from,
             "endpoint_to": old_endpoint_to,
             "name": old.name,
