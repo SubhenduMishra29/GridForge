@@ -3340,18 +3340,36 @@ class SLDService:
 
     def reconcile_branch_model_replacement(
         self, *, connection_id: str, expected_kind: str, replacement_kind: str,
-        transaction: Transaction,
+        core_object: Any, transaction: Transaction,
     ) -> None:
-        """Change only the Line/Cable semantic kind; retain route and endpoint presentation."""
+        """Change Line/Cable presentation only for the exact preserved Core incarnation."""
+        expected = str(expected_kind).strip().upper()
+        replacement = str(replacement_kind).strip().upper()
+        if (expected, replacement) not in {("LINE", "CABLE"), ("CABLE", "LINE")}:
+            raise ValueError("SLD branch replacement supports only LINE/CABLE conversion.")
+        core_id = getattr(core_object, "id", None)
+        if core_id is None or str(core_id) != str(connection_id):
+            raise ValueError("The replacement Core branch does not match the requested branch identity.")
+        core_kind = str(getattr(core_object, "element_type", "")).strip().upper()
+        if core_kind != replacement:
+            raise ValueError(
+                f"Replacement Core branch type mismatch: expected {replacement}, found {core_kind or 'UNSPECIFIED'}."
+            )
+        node = self.document.model.get_node_by_equipment_id_optional(str(connection_id))
+        if node is not None:
+            binding = getattr(node, "core_binding", None)
+            if isinstance(binding, Mapping):
+                binding = SLDCoreEquipmentBinding.from_dict(binding)
+            if not isinstance(binding, SLDCoreEquipmentBinding):
+                raise ValueError(
+                    f"SLD branch node for {connection_id!r} has no typed incarnation binding; recommission is required."
+                )
+            self._require_qualified_binding(binding, core_object)
         connection = self.document.model.get_connection_optional(str(connection_id))
         if connection is None:
             raise ValueError(f"SLD branch presentation {connection_id!r} is missing.")
         properties = connection.properties
         current_kind = str(properties.get("connection_kind", "")).strip().upper()
-        expected = str(expected_kind).strip().upper()
-        replacement = str(replacement_kind).strip().upper()
-        if (expected, replacement) not in {("LINE", "CABLE"), ("CABLE", "LINE")}:
-            raise ValueError("SLD branch replacement supports only LINE/CABLE conversion.")
         if current_kind != expected:
             raise ValueError(
                 f"Stale SLD branch kind: expected {expected}, found {current_kind or 'UNSPECIFIED'}."
