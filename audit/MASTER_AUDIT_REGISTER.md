@@ -3106,3 +3106,12 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 - PR #1623 contributes 39 unique generator/load/transformer telemetry and Application-composition paths absent from target. The PR itself states the composition is not wired to bootstrap and does not claim a production shared DAE lifecycle. Those modules depend on the superseded #1621 API and are not safe to transplant unchanged.
 - New blocker: adapt the unique plugin families to the target DynamicComponent/DynamicStageContext/DynamicTerminalOutput contract and define one accepted-step-aware Application composition for network current injection, algebraic solve, rejection rollback and accepted-step commit. See `audit/MADHURI_CONTRIBUTION_RECONCILIATION_2026-12-29.md`.
 - Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+
+### GF-MASTER-0211 — DAE component terminal-output coupling gap (2026-12-29)
+
+- Target source review confirms `MultiMachineSystem.derivatives()` evaluates registered components and assembles their state derivatives but does not pass `DynamicComponentEvaluation.terminal_outputs` into the algebraic network solver.
+- Target `DAESolver.derivatives()/evaluate()` currently solve the algebraic network before component stage evaluation, so same-stage component current outputs cannot influence that network solve.
+- Current terminal output data also needs an explicit Core-owned terminal/equipment-to-phase/bus/topology/current-base binding; phase must not be inferred from display labels.
+- This is a genuine remaining #1621/#1623 integration gap. Required next source slice is one accepted-step-aware algebraic coupling protocol with rejected-stage rollback and no duplicate solver/state/topology authority. Evidence: `audit/MADHURI_CONTRIBUTION_RECONCILIATION_2026-12-29.md`.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
