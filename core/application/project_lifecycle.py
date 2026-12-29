@@ -174,27 +174,6 @@ class ProjectLifecycleService:
 
     @property
     def context(self) -> ProjectContext | None: return self._context
-    def snapshot_presentation_collection(self) -> ProjectPresentationCollection | None:
-        """Return the live project presentation collection for lifecycle observers.
-
-        The provider is the workspace's canonical open-document registry
-        boundary. Returning its snapshot lets Application services observe
-        project-wide identities without creating a second document authority.
-        """
-        self._ensure_not_disposed()
-        provider = self._presentation_collection_snapshot_provider
-        if provider is not None:
-            collection = provider()
-            if not isinstance(collection, ProjectPresentationCollection):
-                raise TypeError(
-                    "Presentation collection snapshot provider must return "
-                    "ProjectPresentationCollection."
-                )
-            return collection
-        if self._presentation is None:
-            return None
-        return ProjectPresentationCollection.single(self._presentation)
-
     @property
     def drawing_register(self) -> DrawingRegister | None:
         """Return the immutable register owned by the active project lifecycle."""
