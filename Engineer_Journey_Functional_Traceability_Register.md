@@ -4191,3 +4191,12 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - The composition root projects the same Application-owned mode into the SLD editor as it already does for Control, Protection and Studies.
 - Application command guards remain the final protection against mutation through alternate routes; this is a presentation/interaction correction, not a replacement authorization layer.
 - **Status:** SOURCE IMPLEMENTED — UNACCEPTED. GUI inspection, keyboard/shortcut bypass review and end-to-end read-only acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### A3.8.1 — SLD Core binding qualification and generation ownership (2026-12-29)
+
+- During SLD equipment-node creation, a qualified binding must resolve to the exact live Core equipment incarnation through transaction-visible evidence or the Application Core Network context.
+- SLDService is the sole allocator of new binding generations; caller-supplied revisions cannot be replayed as newly issued generations.
+- Historical legacy-unqualified records remain unqualified and are never upgraded from a logical equipment ID alone.
+- Failed creation may consume a generation but cannot cause its reuse; this preserves monotonic allocation.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Fetch-back confirms the source edits. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
