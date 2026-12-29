@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 import math
 from typing import Any, ClassVar, Dict, Mapping
+from uuid import UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,6 +195,7 @@ class SLDCoreEquipmentBinding:
 
     equipment_id: str
     binding_revision: int
+    equipment_incarnation_id: str | None = None
     kind: Literal["equipment"] = "equipment"
 
     def __post_init__(self) -> None:
@@ -202,18 +204,37 @@ class SLDCoreEquipmentBinding:
         object.__setattr__(self, "equipment_id", _require_non_empty_sld_text(self.equipment_id, "equipment_id"))
         if isinstance(self.binding_revision, bool) or not isinstance(self.binding_revision, int) or self.binding_revision < 0:
             raise ValueError("binding_revision must be a non-negative integer")
+        incarnation_id = self.equipment_incarnation_id
+        if incarnation_id is not None:
+            if not isinstance(incarnation_id, str):
+                raise TypeError("equipment_incarnation_id must be a canonical UUID string or None")
+            try:
+                normalized = str(UUID(incarnation_id))
+            except (TypeError, ValueError, AttributeError) as exc:
+                raise ValueError("equipment_incarnation_id must be a canonical UUID string") from exc
+            if normalized != incarnation_id:
+                raise ValueError("equipment_incarnation_id must use canonical lowercase UUID form")
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"kind": self.kind, "equipment_id": self.equipment_id, "binding_revision": self.binding_revision}
+        payload = {"kind": self.kind, "equipment_id": self.equipment_id, "binding_revision": self.binding_revision}
+        if self.equipment_incarnation_id is not None:
+            payload["equipment_incarnation_id"] = self.equipment_incarnation_id
+        return payload
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "SLDCoreEquipmentBinding":
         if not isinstance(data, Mapping):
             raise TypeError("Core equipment binding payload must be a mapping")
-        allowed = {"kind", "equipment_id", "binding_revision"}
-        if set(data) != allowed:
+        required = {"kind", "equipment_id", "binding_revision"}
+        allowed = required | {"equipment_incarnation_id"}
+        if not required.issubset(data) or set(data) - allowed:
             raise ValueError("Invalid Core equipment binding fields; expected " + ", ".join(sorted(allowed)))
-        return cls(equipment_id=data["equipment_id"], binding_revision=data["binding_revision"], kind=data["kind"])
+        return cls(
+            equipment_id=data["equipment_id"],
+            binding_revision=data["binding_revision"],
+            equipment_incarnation_id=data.get("equipment_incarnation_id"),
+            kind=data["kind"],
+        )
 
 
 @dataclass(frozen=True, slots=True)
