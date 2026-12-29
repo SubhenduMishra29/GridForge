@@ -244,6 +244,19 @@ class AcquisitionRuntimeService:
         adapter_id = adapter.adapter_id
         if not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip():
             raise ValueError("adapter_id must be a canonical non-empty string.")
+        declared_profiles = tuple(
+            profile for profile in self._registry.profiles.values()
+            if profile.source_id == source_id and profile.adapter_id is not None
+        )
+        mismatches = tuple(
+            profile.profile_id for profile in declared_profiles
+            if profile.adapter_id != adapter_id
+        )
+        if mismatches:
+            raise ValueError(
+                f"Adapter {adapter_id!r} does not match the declared adapter identity "
+                f"for acquisition profile(s): {', '.join(sorted(mismatches))}."
+            )
         with self._lock:
             self._adapters[source_id] = adapter
 
