@@ -1462,7 +1462,7 @@ class SLDService:
         node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
         if node is None:
             return
-        previous = node.to_dict()
+        previous = self._snapshot_node_state(node)
         # Convert the already-mutated Core object into the existing
         # presentation projection shape without querying Application
         # ReadService. The Core object remains the authoritative source.
@@ -2221,7 +2221,7 @@ class SLDService:
             route=route,
         )
 
-        node_snapshot = existing_node.to_dict() if existing_node is not None else None
+        node_snapshot = self._snapshot_node_state(existing_node) if existing_node is not None else None
         previous_document_modified = bool(getattr(self.document, "modified", False))
         source_node = self.document.model.get_node(old_connection.source_node_id)
         target_node = self.document.model.get_node(old_connection.target_node_id)
