@@ -3561,3 +3561,19 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Implement durable project-level quarantine and atomic all-document migration.
 - [ ] Author fixture builders and golden expected outputs; do not execute tests.
 - [ ] Keep A3 and schema version cutover blocked until source integration is complete.
+
+
+### Typed SLD command and service propagation — 2026-12-29
+
+- [x] Add typed authoring and Core binding fields to AddSLDNodeCommand payload.
+- [x] Add typed endpoint-reference, intent and Core binding fields to AddSLDConnectionCommand payload.
+- [x] Validate typed node Core identity against the Application transaction-visible Core object/read state and reject legacy alias conflicts.
+- [x] Forward typed node authoring and Core binding through SLDService to SLDModel.create_node.
+- [x] Include typed node state in the node-creation inverse signature.
+- [x] Forward typed connection references, intent and Core binding through SLDService to SLDModel.create_connection.
+- [x] Include typed connection state in the connection-creation inverse guard.
+- [ ] Preserve typed fields in all SLDService remove/restore snapshots, branch replacement, rollback and undo/redo journals.
+- [ ] Update controller/canvas consumers to resolve typed Core bindings while retaining v4 compatibility.
+- [ ] Implement durable project-level quarantine and atomic all-document migration.
+- [ ] Author fixture builders and golden expected outputs; do not execute tests.
+- [ ] Keep A3 and schema version cutover blocked until source integration is complete.
