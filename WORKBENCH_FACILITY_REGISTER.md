@@ -711,3 +711,14 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Successful conversion updates the branch node's semantic element_type and the paired lead connections' connection_kind only. It preserves the existing binding generation, route geometry and endpoint identities. Undo restores exact node/lead property snapshots and checks object identity/state before restoration.
 - New branch projection paths verify the Core object's type against branch_kind and pass the authoritative Core object into AddSLDNode, producing a qualified new binding generation.
 - Source fetch-back only. B5.3 undo/redo regression and full engineer-journey acceptance remain open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks were run.
+
+
+## 2026-12-29 — B6 active SLD v5 persistence dependency audit
+
+- Active ProjectWorkspaceAdapter remains on SLD schema v4 (to_dict/from_dict). Typed v5 methods are not active.
+- The current v5 document envelope lacks the frozen document/engineering/presentation revision counters. SLDConnection v5 serialization requires an explicit intent and a Core binding for any bound intent.
+- Live production paths still omit required typed connection data: SLDController.add_connection drops typed refs/intent/binding; branch lead and Simple Wire projection paths construct connections without complete v5 intent/reference/binding contracts.
+- v4 compatibility migration currently emits null node core_binding when no resolver can prove identity; it must emit typed legacy_unqualified binding with preserved logical ID and null incarnation/generation, while retaining original payload in quarantine.
+- SLD schema validation and Core association validation remain v4-specific. ProjectPersistenceService validates the presentation collection during load before workspace deserialization, so migration/validation/save activation must be coordinated.
+- B6 implementation order: v5 envelope/revisions/quarantine; typed connection intent/reference/binding propagation; v4→v5 compatibility adapter; v5 structural/Core association validation; active persistence/workspace adapter; source regression and authorized save/reopen acceptance. Project package schema version remains independent.
+- No B6 schema activation or runtime claim. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
