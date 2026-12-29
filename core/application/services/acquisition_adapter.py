@@ -228,7 +228,7 @@ class AcquisitionRuntimeService:
         self._channels = measurement_channel_service
         self._health = health_service
         self._sensor_resolver = sensor_resolver
-        self._adapters: dict[str, AcquisitionAdapter] = {}
+        self._adapters: dict[str, tuple[str, int, AcquisitionAdapter]] = {}
         self._lock = RLock()
 
     def bind_sensor_resolver(self, resolver: Any) -> None:
@@ -244,6 +244,10 @@ class AcquisitionRuntimeService:
         adapter_id = adapter.adapter_id
         if not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip():
             raise ValueError("adapter_id must be a canonical non-empty string.")
+        project_id = self._registry.project_id
+        generation = self._registry.activation_generation
+        if not isinstance(project_id, str) or not project_id.strip() or generation < 1:
+            raise RuntimeError("Acquisition adapter registration requires an active project generation.")
         source_profiles = tuple(
             profile for profile in self._registry.profiles.values()
             if profile.source_id == source_id
@@ -270,15 +274,19 @@ class AcquisitionRuntimeService:
                 f"for acquisition profile(s): {', '.join(sorted(mismatches))}."
             )
         with self._lock:
-            self._adapters[source_id] = adapter
+            self._adapters[source_id] = (project_id, generation, adapter)
 
     def registered_adapter_id(self, source_id: str) -> str | None:
         """Return the registered adapter identity without exposing the adapter object."""
         if not isinstance(source_id, str) or not source_id.strip() or source_id != source_id.strip():
             raise ValueError("source_id must be a canonical non-empty string.")
+        project_id = self._registry.project_id
+        generation = self._registry.activation_generation
         with self._lock:
-            adapter = self._adapters.get(source_id)
-            return adapter.adapter_id if adapter is not None else None
+            entry = self._adapters.get(source_id)
+            if entry is None or entry[0] != project_id or entry[1] != generation:
+                return None
+            return entry[2].adapter_id
 
     def unregister_adapter(self, source_id: str) -> None:
         with self._lock:
@@ -288,10 +296,20 @@ class AcquisitionRuntimeService:
         profile = self._registry.require(profile_id)
         channel_id = profile.channel_id
         try:
+            project_id = self._registry.project_id
+            generation = self._registry.activation_generation
             with self._lock:
-                adapter = self._adapters.get(profile.source_id)
-            if adapter is None:
-                raise LookupError(f"No acquisition adapter registered for source {profile.source_id!r}.")
+                entry = self._adapters.get(profile.source_id)
+            if (
+                entry is None
+                or entry[0] != project_id
+                or entry[1] != generation
+            ):
+                raise LookupError(
+                    f"No acquisition adapter registered for source {profile.source_id!r} "
+                    "in the active project generation."
+                )
+            adapter = entry[2]
             reading = adapter.acquire(profile)
             if not isinstance(reading, AcquisitionReading):
                 raise TypeError("Acquisition adapter must return AcquisitionReading.")
