@@ -3828,3 +3828,13 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Verify multi-document save/reopen preserves all node binding revisions, connection intents and Core connection bindings.
 - [x] Correct source-level document-switch allocator behavior when inactive documents contain higher binding generations; complete-collection observation now seeds the monotonic allocator.\n- [ ] Verify the allocator behavior with authorized multi-document lifecycle checks.
 - Status: source audit/correction committed; lifecycle acceptance remains open.
+
+
+## 2026-12-29 — A3.8.7 SLD connection lifecycle
+- [x] Enforce bound intent and Core binding presence in both directions.
+- [x] Require both typed endpoint references for Core-bound SLD connections.
+- [x] Require typed endpoint references to equal the Core binding endpoint contracts and match the connection's node IDs.
+- [x] Enforce the same endpoint/binding checks in canonical v5 migration validation.
+- [x] Source-review add/remove, selection deletion, route edits, series insertion, reconciliation rollback, snapshots and undo/redo for preservation of typed connection state and sole route ownership.
+- [ ] Authorized runtime verification of connection create/reconnect/delete, undo/redo, project save/reopen, and Core topology consistency.
+- Status: source correction complete; acceptance pending.
