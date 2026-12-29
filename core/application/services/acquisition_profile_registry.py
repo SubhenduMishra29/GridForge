@@ -262,6 +262,12 @@ class AcquisitionProfileRegistry:
                 raise ValueError("RTD/thermocouple profiles require a TEMPERATURE MeasurementChannel.")
             if channel.unit not in ("degC", "°C", "C"):
                 raise ValueError("RTD/thermocouple profiles currently require a Celsius MeasurementChannel.")
+            if getattr(channel, "producer_id", None) != configuration.sensor_id:
+                raise ValueError(
+                    f"{kind} acquisition profile source {configuration.sensor_id!r} must match "
+                    "its MeasurementChannel producer_id; otherwise the signed acquisition "
+                    "attestation cannot be accepted by the channel."
+                )
         else:
             if channel.signal_type is not configuration.signal_type:
                 raise ValueError("Analog profile signal type does not match its MeasurementChannel.")
