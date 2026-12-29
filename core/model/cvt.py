@@ -194,6 +194,7 @@ class CapacitiveVoltageTransformer(ElectricalObject):
         h2_endpoint: Any = None,
         x1_endpoint: Any = None,
         x2_endpoint: Any = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Capacitive Voltage Transformer.
@@ -248,6 +249,7 @@ class CapacitiveVoltageTransformer(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------
