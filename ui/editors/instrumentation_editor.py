@@ -117,10 +117,12 @@ class InstrumentationEditor(QWidget):
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
         """Capture independent splitter proportions for this editor."""
-        return {
-            splitter_id: tuple(int(value) for value in splitter.sizes())
-            for splitter_id, splitter in self._splitters.items()
-        }
+        captured: dict[str, tuple[int, ...]] = {}
+        for splitter_id, splitter in self._splitters.items():
+            sizes = tuple(int(value) for value in splitter.sizes())
+            if sum(sizes) > 0:
+                captured[splitter_id] = sizes
+        return captured
 
     def apply_workspace_preferences(
         self,
