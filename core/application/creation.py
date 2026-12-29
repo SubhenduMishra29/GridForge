@@ -407,6 +407,7 @@ class CreationCommitIntent:
     conditional_requirements: tuple[Mapping[str, Any], ...] = ()
     equipment_type: str = ""
     command_field_dispositions: Mapping[str, Mapping[str, str]] | None = None
+    terminal_requirements: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if not all(isinstance(v, str) and v.strip() for v in (self.command_type, self.id_field, self.object_id)):
@@ -421,6 +422,7 @@ class CreationCommitIntent:
         object.__setattr__(self, "endpoints", MappingProxyType(dict(self.endpoints)))
         object.__setattr__(self, "parameter_contract", tuple(MappingProxyType(dict(x)) for x in self.parameter_contract))
         object.__setattr__(self, "conditional_requirements", tuple(MappingProxyType(dict(x)) for x in self.conditional_requirements))
+        object.__setattr__(self, "terminal_requirements", tuple(MappingProxyType(dict(x)) for x in self.terminal_requirements))
         if self.command_field_dispositions is not None:
             object.__setattr__(
                 self,
@@ -490,6 +492,9 @@ def canonicalize_creation_intent(intent: "CreationCommitIntent", canonical_contr
         canonical_contract=canonical_contract,
         command_field_dispositions=intent.command_field_dispositions,
     )
+    resolved_terminal_requirements = resolve_terminal_requirements_from_contract(
+        canonical_contract, intent.values
+    )
     return CreationCommitIntent(
         command_type=canonical_contract["command_type"],
         id_field=canonical_contract["id_field"],
@@ -503,7 +508,31 @@ def canonicalize_creation_intent(intent: "CreationCommitIntent", canonical_contr
         conditional_requirements=canonical_contract["conditional_requirements"],
         equipment_type=canonical_contract["equipment_type"],
         command_field_dispositions=canonical_contract.get("command_field_dispositions", {}),
+        terminal_requirements=resolved_terminal_requirements,
     )
+
+
+def resolve_terminal_requirements_from_contract(
+    canonical_contract: Mapping[str, Any], values: Mapping[str, Any]
+) -> tuple[Mapping[str, Any], ...]:
+    """Resolve static and selected terminal records using trusted contract data only."""
+    resolved = list(canonical_contract.get("terminal_requirements", ()))
+    for variant in canonical_contract.get("terminal_variants", ()):
+        selector_id = variant["selector_parameter_id"]
+        selected = values.get(selector_id)
+        if isinstance(selected, Mapping) and "value" in selected:
+            selected = selected["value"]
+        if selected is None:
+            raise ValueError(f"{selector_id}: terminal variant selector is required before command preparation.")
+        selector_value = str(selected).strip()
+        try:
+            resolved.extend(variant["variants"][selector_value])
+        except KeyError as exc:
+            raise ValueError(f"Unsupported terminal variant {selector_value!r} for {selector_id!r}.") from exc
+    names = [str(item.get("terminal_name", "")).strip() for item in resolved]
+    if any(not name for name in names) or len(names) != len(set(names)):
+        raise ValueError("Resolved creation terminal inventory contains blank or duplicate roles.")
+    return tuple(MappingProxyType(dict(item)) for item in resolved)
 
 
 def validate_creation_values(equipment_type, values, parameter_mapping, parameter_contract, conditional_requirements=()):
