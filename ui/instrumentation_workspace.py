@@ -41,14 +41,15 @@ class InstrumentationWorkspace(QWidget):
         self._scope_label.setObjectName("InstrumentationProjectScope")
         self._refresh_button = QPushButton("Refresh inventory and acquisition status", self)
         self._refresh_button.clicked.connect(self.refresh)
-        self._table = QTableWidget(0, 17, self)
+        self._table = QTableWidget(0, 19, self)
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
             "Equipment", "Equipment ID", "Equipment incarnation", "Type",
             "Configuration", "In service", "Terminal index", "Terminal role",
             "Terminal identity key", "Core endpoint", "Measurement channel",
             "Acquisition profile", "Adapter ID", "Adapter registered",
-            "Channel quality", "Sample validity", "Acquisition status",
+            "Channel quality", "Sample validity", "Sample age (s)",
+            "Latest producer diagnostic", "Acquisition status",
         ))
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -89,6 +90,9 @@ class InstrumentationWorkspace(QWidget):
             acquisition_by_equipment = {
                 item.equipment_id: item for item in acquisition_snapshot.items
             }
+            diagnostics_by_channel: dict[str, list[Any]] = {}
+            for diagnostic in acquisition_snapshot.diagnostics:
+                diagnostics_by_channel.setdefault(diagnostic.channel_id, []).append(diagnostic)
             acquisition_unavailable = False
         except (RuntimeError, ValueError):
             acquisition_by_equipment = {}
@@ -122,6 +126,16 @@ class InstrumentationWorkspace(QWidget):
                 ) if acquisition is not None and acquisition.adapter_id else "—",
                 acquisition.channel_quality if acquisition is not None and acquisition.channel_quality else "—",
                 acquisition.channel_validity if acquisition is not None and acquisition.channel_validity else "—",
+                (
+                    f"{acquisition.sample_age_seconds:.3f}"
+                    if acquisition is not None and acquisition.sample_age_seconds is not None else "—"
+                ),
+                (
+                    f"{diagnostics_by_channel[acquisition.channel_id][-1].severity}: "
+                    f"{diagnostics_by_channel[acquisition.channel_id][-1].code} — "
+                    f"{diagnostics_by_channel[acquisition.channel_id][-1].message}"
+                    if acquisition is not None and acquisition.channel_id in diagnostics_by_channel else "—"
+                ),
                 (
                     acquisition.status if acquisition is not None
                     else "Unavailable" if acquisition_unavailable else "No status"
