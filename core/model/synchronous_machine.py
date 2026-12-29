@@ -87,6 +87,7 @@ class SynchronousMachine(ElectricalObject, Injection):
         rated_voltage_kv: float | None = None,
         frequency_hz: float = 50.0,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a synchronous machine.
@@ -130,6 +131,7 @@ class SynchronousMachine(ElectricalObject, Injection):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------
