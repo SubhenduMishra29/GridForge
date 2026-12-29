@@ -1138,8 +1138,11 @@ class ControlInspector(QWidget):
                     )
             for channel in self._application.read_measurement_channels():
                 if (
-                    is_instrument_backed_measurement_source_type(channel.source_equipment_type)
-                    and channel.commissioning_status != "QUALIFIED"
+                    channel.commissioning_status != "QUALIFIED"
+                    and (
+                        is_instrument_backed_measurement_source_type(channel.source_equipment_type)
+                        or channel.commissioning_status not in {"NOT_REQUIRED", "QUALIFIED"}
+                    )
                 ):
                     withheld_instrument_channels.append(
                         (channel.channel_id, channel.commissioning_status, tuple(channel.commissioning_diagnostics))
