@@ -3662,3 +3662,15 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Add/retain regression source for batch/standalone identity mismatch, missing/legacy binding, rollback, undo and redo; execute only when authorized.
 - [ ] Complete B5.3 Line/Cable branch replacement incarnation audit and B6 active SLD v5 persistence wiring.
 - **Disposition:** source implemented and fetched back; engineering acceptance remains OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-29 — SLD B5.3 Line/Cable replacement incarnation continuity
+
+- [x] Pass authoritative replacement Core object from Application into SLD branch-model reconciliation.
+- [x] Verify exact logical ID, replacement Core type and existing SLD node's qualified incarnation binding.
+- [x] Reconcile branch node and paired lead semantic kinds while preserving binding generation, route geometry and endpoint identity.
+- [x] Reject duplicate/missing node bindings, orphan/partial lead sets, stale kinds and foreign direct-connection collisions.
+- [x] Preserve undo identity/state guards for node and lead properties.
+- [ ] Add/retain source regression for connected/unconnected branch conversion, stale incarnation, rollback, undo and redo; execute only when authorized.
+- [ ] Complete B6 active SLD v5 persistence wiring and full SLD engineer-journey acceptance.
+- **Disposition:** B5.3 source implementation fetched back; engineering acceptance remains OPEN. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks.
