@@ -36,6 +36,7 @@ from ui.canvas.canvas_composition import CanvasComposer, CanvasComposition, Read
 from ui.control.control_surface_host import ControlSurfaceHost
 from ui.control.control_workspace import ControlWorkspace
 from ui.protection.protection_workspace import ProtectionWorkspace
+from ui.instrumentation_workspace import InstrumentationWorkspace
 from ui.instrumentation_wiring_navigation import InstrumentationWiringNavigator
 from ui.canvas.grid_scene import GridScene
 from ui.canvas.sld_canvas_projection import SLDCanvasProjection
@@ -83,7 +84,7 @@ from ui.sld.sld_read_synchronizer import SLDReadSynchronizer
 from ui.workspace.project_workspace import ProjectWorkspaceLifecycle
 from ui.workspace.project_workspace_adapter import ProjectWorkspaceApplicationAdapter, ProjectWorkspaceChanged
 from ui.workspace.workspace_controller import WorkspaceController
-from ui.workspace.workspace_defaults import CONTROL_WORKSPACE_ID, LIBRARY_WORKSPACE_ID, PROTECTION_WORKSPACE_ID, SLD_WORKSPACE_ID, STUDY_WORKSPACE_ID, default_workspaces
+from ui.workspace.workspace_defaults import CONTROL_WORKSPACE_ID, INSTRUMENTATION_WORKSPACE_ID, LIBRARY_WORKSPACE_ID, PROTECTION_WORKSPACE_ID, SLD_WORKSPACE_ID, STUDY_WORKSPACE_ID, default_workspaces
 from ui.workspace.workspace_manager import WorkspaceManager
 from ui.workspace.workspace_realizer import WorkspaceRealizer
 from ui.workspace.engineering_context import EngineeringContextStore
@@ -212,6 +213,7 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     for key, workspace_type in (
         ("control_workspace", ControlWorkspace),
         ("protection_workspace", ProtectionWorkspace),
+        ("instrumentation_workspace", InstrumentationWorkspace),
     ):
         workspace = resources.get(key)
         if isinstance(workspace, workspace_type):
@@ -554,6 +556,11 @@ def _build_application_impl(
     )
     resources["protection_workspace"] = protection_workspace
     protection_workspace.subscribe()
+    instrumentation_workspace = InstrumentationWorkspace(
+        application=gridforge_application,
+        parent=None,
+    )
+    resources["instrumentation_workspace"] = instrumentation_workspace
     sld_tool_definitions = contextual_tool_definitions(
         tool_manager.get_tool_ids(),
         editor_type="sld",
@@ -608,6 +615,7 @@ def _build_application_impl(
             "sld": canvas_composition.widget,
             "control": control_workspace.editor_canvas,
             "protection": protection_workspace.editor_canvas,
+            "instrumentation": instrumentation_workspace,
         },
         application=gridforge_application,
         tool_definitions=contextual_tool_definitions_all,
@@ -1764,6 +1772,7 @@ def _build_application_impl(
         "sld": (SLD_WORKSPACE_ID, "sld"),
         "control": (CONTROL_WORKSPACE_ID, "control"),
         "protection": (PROTECTION_WORKSPACE_ID, "protection"),
+        "instrumentation": (INSTRUMENTATION_WORKSPACE_ID, "instrumentation"),
         "studies": (STUDY_WORKSPACE_ID, "study"),
         "libraries": (LIBRARY_WORKSPACE_ID, "libraries"),
     }
@@ -1835,6 +1844,7 @@ def _build_application_impl(
             control_workspace,
             protection_workspace,
             workspace_surface_host.widget("study-editor"),
+            workspace_surface_host.widget("instrumentation-editor"),
             study_cases_panel,
         ):
             apply_mode = getattr(editor, "set_workbench_mode", None)
@@ -1847,6 +1857,7 @@ def _build_application_impl(
             ("sld", "SLD"),
             ("control", "Control"),
             ("protection", "Protection"),
+            ("instrumentation", "Instrumentation"),
             ("studies", "Studies"),
             ("libraries", "Libraries"),
             ("reports", "Reports"),
@@ -2394,6 +2405,7 @@ def _build_application_impl(
         ),
         "control": shared_contextual_actions,
         "protection": shared_contextual_actions,
+        "instrumentation": shared_contextual_actions,
         "studies": shared_contextual_actions,
     }
     for workspace_id, editor_type in (
@@ -3447,6 +3459,7 @@ def _build_application_impl(
         # remain alive until EngineeringPluginHost has unregistered every
         # plugin-owned study handler and event-bus callback.
         _dispose_sld_editor()
+        workspace_surface_host.editor_host.unregister_editor("instrumentation-editor")
         _dispose_library_editor()
 
     ui_lifecycle = UILifecycle(
