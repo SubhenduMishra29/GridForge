@@ -6451,6 +6451,44 @@ class Application:
             if command.command_type == "sld.delete_selection_batch"
             else ()
         )
+        selection_batch_child_results: dict[str, Any] = {}
+        if command.command_type == "sld.delete_selection_batch":
+            raw_child_results = result.value
+            if (
+                not isinstance(raw_child_results, tuple)
+                or len(raw_child_results) != len(selection_batch_children)
+            ):
+                raise ValueError(
+                    "Selection delete batch did not return one authoritative result for every child command."
+                )
+            expected_children: dict[str, Command] = {}
+            for child in selection_batch_children:
+                if not isinstance(child, Command):
+                    raise ValueError("Selection delete batch contains a non-canonical child command.")
+                child_id = str(child.command_id)
+                if child_id in expected_children:
+                    raise ValueError("Selection delete batch contains duplicate child command identities.")
+                expected_children[child_id] = child
+            for record in raw_child_results:
+                if not isinstance(record, tuple) or len(record) != 3:
+                    raise ValueError("Selection delete batch child result record is malformed.")
+                child_id, child_type, child_result = record
+                if not isinstance(child_id, str) or not child_id:
+                    raise ValueError("Selection delete batch child result has no command identity.")
+                expected_child = expected_children.get(child_id)
+                if expected_child is None or expected_child.command_type != child_type:
+                    raise ValueError(
+                        "Selection delete batch child result does not belong to its expected command."
+                    )
+                if child_id in selection_batch_child_results:
+                    raise ValueError("Selection delete batch returned duplicate child results.")
+                if not bool(getattr(child_result, "success", False)):
+                    raise ValueError(
+                        f"Selection delete child {child_type!r} returned no successful ApplicationResult."
+                    )
+                selection_batch_child_results[child_id] = child_result
+            if set(selection_batch_child_results) != set(expected_children):
+                raise ValueError("Selection delete batch child result identities are incomplete.")
         if command.command_type == "sld.delete_selection_batch":
             # Every typed equipment deletion is a Core topology mutation.
             # Keep this capability check aligned with equipment_deletion.py;
@@ -6564,6 +6602,7 @@ class Application:
             )
             return
         deleted_element_ids: set[str] = set()
+        deleted_core_objects: dict[str, Any] = {}
         delete_commands = (
             tuple(
                 child for child in selection_batch_children
@@ -6581,11 +6620,11 @@ class Application:
                 and key not in {"command_id", "correlation_id", "causation_id", "project_id"}
             ]
             if isinstance(explicit_element_id, str) and explicit_element_id.strip():
-                deleted_element_ids.add(explicit_element_id.strip())
+                equipment_id = explicit_element_id.strip()
             elif len(identity_fields) == 1:
                 value = payload.get(identity_fields[0])
                 if isinstance(value, str) and value.strip():
-                    deleted_element_ids.add(value.strip())
+                    equipment_id = value.strip()
                 else:
                     raise ValueError(
                         f"{delete_command.command_type} requires a non-empty canonical element identity."
@@ -6594,6 +6633,28 @@ class Application:
                 raise ValueError(
                     f"{delete_command.command_type} does not expose one unambiguous canonical element identity."
                 )
+            child_result = (
+                selection_batch_child_results.get(str(delete_command.command_id))
+                if command_type == "sld.delete_selection_batch"
+                else result
+            )
+            if child_result is None or not bool(getattr(child_result, "success", False)):
+                raise ValueError(
+                    f"{delete_command.command_type} has no authoritative successful child result."
+                )
+            deleted_object = getattr(child_result, "value", None)
+            actual_id = getattr(deleted_object, "id", None)
+            if deleted_object is None or actual_id is None or str(actual_id) != equipment_id:
+                raise ValueError(
+                    f"{delete_command.command_type} result identity mismatch: expected "
+                    f"{equipment_id!r}, got {actual_id!r}."
+                )
+            if equipment_id in deleted_core_objects:
+                raise ValueError(
+                    f"Selection deletion contains duplicate Core equipment identity {equipment_id!r}."
+                )
+            deleted_element_ids.add(equipment_id)
+            deleted_core_objects[equipment_id] = deleted_object
         removed_reviews = {
             element_id: self._configuration_reviews[element_id]
             for element_id in deleted_element_ids
@@ -6627,6 +6688,7 @@ class Application:
                         if child.command_type in {"model.delete_line", "model.delete_cable"}:
                             self._sld_service.reconcile_element_delete(
                                 equipment_id=deleted_identity,
+                                core_object=deleted_core_objects[deleted_identity],
                                 transaction=transaction,
                             )
                 # Branch deletion above also removes its two SLD lead
@@ -6645,6 +6707,7 @@ class Application:
                 for equipment_id in sorted(deleted_element_ids - branch_delete_ids):
                     self._sld_service.reconcile_element_delete(
                         equipment_id=equipment_id,
+                        core_object=deleted_core_objects[equipment_id],
                         transaction=transaction,
                     )
             deleted_protection_equipment = {
@@ -7067,11 +7130,7 @@ class Application:
                     connection_id=connection_id,
                     transaction=transaction,
                 )
-                if command_type in {"model.delete_line", "model.delete_cable"}:
-                    self._sld_service.reconcile_element_delete(
-                        equipment_id=connection_id,
-                        transaction=transaction,
-                    )
+
 
         if not command_type.startswith("model."):
             return
@@ -7083,8 +7142,14 @@ class Application:
             return
 
         if action == "delete":
+            deleted_object = deleted_core_objects.get(element_id)
+            if deleted_object is None:
+                raise ValueError(
+                    f"Delete command {command_type!r} has no authoritative removed Core object."
+                )
             self._sld_service.reconcile_element_delete(
                 equipment_id=element_id,
+                core_object=deleted_object,
                 transaction=transaction,
             )
             return
