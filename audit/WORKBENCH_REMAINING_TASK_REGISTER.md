@@ -3982,3 +3982,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Fail closed for Control additive multi-component, multi-connection and mixed-domain selections; clear both owned selection domains and suppress recursive reconciliation notifications.
 - [ ] Verify wheel/toolbar/fit/reset, FBD page changes, Control selection/deselection, Inspector state, workspace transitions and listener teardown in an authorized GUI session.
 - Status: source selectively integrated from PR #2122; GUI/keyboard/accessibility acceptance pending. No runtime checks run.
+
+
+### A3.18 — SLD Line/Cable stale-incarnation fence — 2026-12-29
+- [x] Add a canonical expected-incarnation token to `ReplaceBranchModelCommand`.
+- [x] Reject Line/Cable replacement if the live Core object is legacy-unqualified or no longer matches the selected SLD incarnation.
+- [x] Resolve the SLD branch equipment node and paired FROM/TO links before constructing canonical Core endpoints.
+- [x] Audit branch-node binding qualification and live-incarnation consistency using `SLDCoreEquipmentBinding.incarnation_id`.
+- [ ] Verify same-logical-ID recreation is rejected; verify Line↔Cable replacement and undo/redo preserve the original incarnation.
+- [ ] Verify save/reopen and full SLD branch engineer journey when authorized.
+- Status: adapted source integration complete; acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
