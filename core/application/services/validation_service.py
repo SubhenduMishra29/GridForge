@@ -383,6 +383,50 @@ class ValidationService:
                     continue
                 if binding.source_endpoint != source or binding.target_endpoint != target:
                     issue("SLD_V5_CORE_CONNECTION_ENDPOINT_MISMATCH", f"Bound SLD v5 connection {connection_id!r} typed endpoints do not match its Core connection binding.", connection_id, "SLD_CONNECTION")
+                    continue
+                if binding.record_type.strip().lower() != intent.kind.strip().lower():
+                    issue("SLD_V5_CORE_CONNECTION_KIND_MISMATCH", f"Bound SLD v5 connection {connection_id!r} intent kind does not match its Core record discriminator.", connection_id, "SLD_CONNECTION")
+                    continue
+                if binding.source_revision > network.topology_revision:
+                    issue("SLD_V5_CORE_CONNECTION_REVISION_INVALID", f"Bound SLD v5 connection {connection_id!r} references a future Core topology revision.", connection_id, "SLD_CONNECTION")
+                    continue
+                try:
+                    core_connection = network.connectivity.get(binding.connection_id)
+                except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                    issue("SLD_V5_CORE_CONNECTION_UNRESOLVED", f"Bound SLD v5 connection {connection_id!r} references missing Core connectivity record {binding.connection_id!r}: {exc}", connection_id, "SLD_CONNECTION")
+                    continue
+                if (
+                    getattr(core_connection, "connection_id", None) != binding.connection_id
+                    or str(getattr(core_connection, "kind", "")).strip().lower() != binding.record_type.strip().lower()
+                ):
+                    issue("SLD_V5_CORE_CONNECTION_IDENTITY_MISMATCH", f"Bound SLD v5 connection {connection_id!r} Core record identity or type does not match its binding.", connection_id, "SLD_CONNECTION")
+                    continue
+
+                def core_endpoint_identity(endpoint: Any) -> tuple[Any, ...] | None:
+                    if getattr(endpoint, "is_terminal", False):
+                        reference = endpoint.terminal_reference
+                        return ("core_terminal", reference.object_id, reference.terminal_role, None, None)
+                    if getattr(endpoint, "is_bus", False):
+                        reference = endpoint.bus_reference
+                        return ("bus_attachment", None, None, reference.object_id, reference.attachment_id)
+                    return None
+
+                expected_core_endpoints = (
+                    core_endpoint_identity(core_connection.endpoint_a),
+                    core_endpoint_identity(core_connection.endpoint_b),
+                )
+                actual_core_endpoints = tuple(
+                    (
+                        reference.kind,
+                        reference.equipment_id,
+                        reference.semantic_role,
+                        reference.bus_id,
+                        reference.attachment_id,
+                    )
+                    for reference in (source, target)
+                )
+                if any(endpoint is None for endpoint in expected_core_endpoints) or actual_core_endpoints != expected_core_endpoints:
+                    issue("SLD_V5_CORE_CONNECTION_RECORD_ENDPOINT_MISMATCH", f"Bound SLD v5 connection {connection_id!r} endpoint pair does not match the authoritative Core connectivity record.", connection_id, "SLD_CONNECTION")
             elif raw_binding is not None:
                 issue("SLD_V5_UNBOUND_CONNECTION_HAS_CORE_BINDING", f"Unbound SLD v5 connection {connection_id!r} must not carry an active Core connection binding.", connection_id, "SLD_CONNECTION")
 
