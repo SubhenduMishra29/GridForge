@@ -73,3 +73,45 @@ This is a source-level reconciliation of the inspected Madhuri contribution set.
 3. Port only unique, still-valid source changes through the current Application/Core/UI ownership boundaries.
 4. Update the canonical registers after the source dispositions are stable.
 5. Fetch back all changed files and verify the target branch head.
+
+
+## Additional older contribution dispositions — 2026-12-29
+
+### PR #1682 — startup, phase-domain and multi-plugin exchange
+- PR state: closed, unmerged draft; 31 files; historical branch based on an older continuation head.
+- `core/application/network_exchange.py` is byte-identical between the PR branch and target: `9e8c222e0992a91759f920ea72c67c6de79add01`.
+- `core/application/power_flow_exchange.py` is byte-identical: `a8013f576390bcccf79c8d35f932c6bf183b4541`.
+- `core/model/endpoint_reference.py` is a different target revision and must be treated as a later canonical contract, not overwritten by the fork.
+- Disposition: retain the exchange foundations; do not merge startup/workflow or historical branch changes wholesale.
+
+### PR #1628 — physical instrumentation and electrical dynamics
+- PR state: closed, unmerged draft; 78 files; branch description explicitly distinguishes integrated physical instrumentation from pending dynamics adaptation.
+- `core/measurement/measurement_source.py` is byte-identical on target: `c287a83d246fc3ad3213b1607308d208fcb30bf0`.
+- `core/application/instrumentation_wiring_schedule_export.py` is byte-identical on target: `5c8837823d991f70b0412e16ee3d73d82cce607b`.
+- `core/application/services/project_instrumentation_service.py` is a later target revision; its change removes a redundant instrumentation import and clarifies the canonical Network/project-scope fence.
+- Disposition: retain physical measurement-source and schedule foundations. Do not infer complete electrical-dynamics/network coupling from this PR; dynamics remain separately governed by the DAE/plugin contracts and their open engineering integration work.
+
+### PR #1624 — instrumentation wiring schedule export
+- PR state: closed, unmerged draft; 10 files.
+- Export builder `core/application/instrumentation_wiring_schedule_export.py` is byte-identical on target: `5c8837823d991f70b0412e16ee3d73d82cce607b`.
+- UI export panel is a later target revision with accessibility metadata, Application unbinding and stronger all-or-none publication rollback.
+- Disposition: feature is present and improved; no cherry-pick.
+
+### PR #1694 — versioned dynamic component and DAE foundation
+- PR state: closed, unmerged draft; the PR description reports eight production files byte-identical on target.
+- Independently confirmed `core/solver/dynamics/component_contract.py` (`132238fb81fbef385badeb1c0ae7399122678f2d`) and `core/solver/dynamics/dae_solver.py` (`5315504a11755a11dc4c5d9f95b929045125be6b`) are byte-identical.
+- Disposition: retain the existing versioned component/DAE foundation. Heterogeneous network coupling, terminal current injection and validated physical model coverage remain explicit follow-up items; the PR is not evidence those are complete.
+
+### PR #1871 — ANSI 24/32 generator relay foundations
+- PR state: closed, unmerged draft; historical branch changed 195 files.
+- Target `core/protection/generator_protection.py` and `core/protection/function_catalog.py` are later revisions, not copies of the PR branch. The target includes authenticated producer clock epoch continuity, broader engineering unit normalization and expanded ANSI function catalogue/settings contracts beyond the PR's PARTIAL-only relay state.
+- Disposition: retain the more advanced target implementation. Do not import the historical 195-file branch; verify each further ANSI 24/32 acceptance gap independently.
+
+### PR #1964 and #2007 — report document and reproducible package lineage
+- PR #1964 is a closed, unmerged 317-file draft. Its `core/application/report_document.py` is superseded by a later target revision with strict immutable rehydration and additional validation.
+- PR #2007 is a closed, unmerged 339-file draft. `core/application/report_package.py` is byte-identical between its branch and target: `8fff1d2034113b52d1ad07fd383c3d428ca7b824`.
+- Disposition: retain current report document/package source; no wholesale branch merge. Report publication, persistence, archive lineage and engineer acceptance remain independently tracked.
+
+## Reconciliation status update
+
+The inspected contribution set now includes PRs #1682, #1628, #1624, #1694, #1871, #1964 and #2007 in addition to #2089, #2066, #2041, #2010 and #1968. These are source-level dispositions based on fetched file revisions and blob SHA comparisons. The complete historical Madhuri PR inventory is still not closed; the remaining older PRs and uninspected files of large historical branches remain open for reconciliation.
