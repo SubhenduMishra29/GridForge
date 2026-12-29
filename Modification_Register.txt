@@ -25568,3 +25568,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - SLDController resolves the canonical branch projection node and its typed `SLDCoreEquipmentBinding`, validates the paired FROM/TO presentation leads, reconstructs canonical Core endpoints and submits the captured incarnation token.
 - SLD branch presentation audit now reports legacy-unqualified and incarnation-mismatched branch nodes. Adapted the earlier PR #2114 intent to the current canonical `incarnation_id` field; did not import its obsolete `equipment_incarnation_id` binding shape. The existing authoritative Core-object projection path already creates the typed binding, so no duplicate Application binding path was added.
 - Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. Acceptance remains open.
+
+
+## 2026-12-29 — GridForge continuation integration consolidation
+- Integrated PR #2123 into the #2022 continuation branch at squash commit `61bc89ddb1f492338c832222a8c3c1d0804cc1cf` (A3.19/A3.20 typed binding persistence, v5 migration, generation high-water mark and engineer-confirmed recommission).
+- Integrated PR #2124 at squash commit `dc7b3868d89c875a716dd1649ecf8c438054c5dc` (A3.17/A3.18 Line/Cable incarnation compatibility/fence and unique SH-11 UI corrections).
+- Closed the 20 superseded/overlapping contribution drafts after posting per-PR reconciliation notes; source branches and commit histories remain preserved. PR #2022 is the sole remaining open PR and remains Draft against `main`.
+- Current #2022 head: `dc7b3868d89c875a716dd1649ecf8c438054c5dc`. No merge to `main` was performed.
+- Verification boundary remains source-only: no tests/imports/compilation/CI/startup/runtime/GUI/keyboard/accessibility/numerical checks. Persistence round-trip, undo/redo, visual and engineer acceptance remain pending. A3.12 equipment-family lifecycle reconciliation remains open.
