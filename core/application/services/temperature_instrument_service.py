@@ -387,9 +387,9 @@ class TemperatureInstrumentService:
             refs.extend(receiver.terminals)
         seen = set()
         for reference in refs:
-            if reference.canonical_identity in seen:
+            if reference.qualified_identity in seen:
                 continue
-            seen.add(reference.canonical_identity)
+            seen.add(reference.qualified_identity)
             cls._validate_terminal(network, reference, wiring_inventory)
 
     @staticmethod
