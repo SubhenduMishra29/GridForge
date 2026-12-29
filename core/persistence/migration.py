@@ -722,8 +722,18 @@ class _SLDSchema4To5(SLDMigration):
 
 
 def migrate_sld_v4_to_v5(data: Mapping[str, Any]) -> dict[str, Any]:
-    """Migrate a detached v4 SLD payload without changing the active package schema."""
-    return _SLDSchema4To5().migrate(data)
+    """Migrate a detached v4 SLD payload using its owning project identity."""
+    if not isinstance(data, Mapping):
+        raise SLDMigrationError("SLD v4 payload must be a mapping.")
+    project_id = data.get("project_id")
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise SLDMigrationError("SLD v4-to-v5 migration requires a stable project_id.")
+    return _SLDSchema4To5().migrate(
+        data,
+        project_id=project_id,
+        document_index=0,
+        existing_document_ids=set(),
+    )
 
 
 def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None = None) -> None:
