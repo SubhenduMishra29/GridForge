@@ -406,6 +406,54 @@ class SLDService:
                         "core_connection_id": core_id,
                         "presentation_owner": owner,
                     })
+                # Typed Core binding is the persisted authority link. Legacy
+                # core_connection_id properties remain useful for migration
+                # diagnostics, but cannot substitute for the typed contract.
+                binding = getattr(connection, "core_binding", None)
+                if binding is None:
+                    diagnostics.append({
+                        "code": "CORE_CONNECTION_BINDING_MISSING",
+                        "connection_id": str(connection.connection_id),
+                        "core_connection_id": core_id,
+                        "document_id": None if document_id is None else str(document_id),
+                    })
+                else:
+                    if str(binding.connection_id) != core_id:
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_ID_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_connection_id": str(binding.connection_id),
+                        })
+                    if str(binding.record_type).strip().lower() not in {"simple_wire", "simplewire"}:
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_TYPE_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_record_type": str(binding.record_type),
+                        })
+                    if (
+                        connection.source_reference != binding.source_endpoint
+                        or connection.target_reference != binding.target_endpoint
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_ENDPOINT_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                        })
+                    topology_revision = getattr(network, "topology_revision", None)
+                    if (
+                        isinstance(topology_revision, int)
+                        and not isinstance(topology_revision, bool)
+                        and binding.source_revision != topology_revision
+                    ):
+                        diagnostics.append({
+                            "code": "STALE_CORE_SOURCE_REVISION",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_source_revision": binding.source_revision,
+                            "authoritative_topology_revision": topology_revision,
+                        })
             for diagnostic in diagnostics[document_diagnostic_start:]:
                 diagnostic.setdefault(
                     "document_id",
