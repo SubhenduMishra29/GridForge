@@ -4218,3 +4218,11 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 - Typed v5 serializer/deserializer methods exist but are dormant. The migration registry has no SLD 4-to-5 step; `SLD_SCHEMA_VERSION` remains 4.
 - v5 connections require explicit intent and typed endpoint references. Legacy v4 connections must migrate conservatively as incomplete/non-authoritative unless exact Core binding evidence can be established.
 - **Status:** BLOCKING PERSISTENCE DEFECT IDENTIFIED; implementation pending. Do not claim save/reopen integrity or lifecycle acceptance.
+
+
+### A3.8.4 — Detached v4-to-v5 migration contract (2026-12-29)
+
+- Added conservative migration and canonical v5 structural validation helpers.
+- Legacy equipment references become `legacy_unqualified` bindings only; incarnation UUIDs and generations are never inferred.
+- Legacy connection endpoint provenance is retained. Typed endpoint references are emitted only for structurally complete legacy equipment terminal roles or bus attachment triples. Every migrated connection remains `incomplete` and unbound pending engineering reconciliation.
+- Active package persistence remains schema 4; this staged helper is not yet registered or wired into save/load. Save/reopen acceptance remains open.
