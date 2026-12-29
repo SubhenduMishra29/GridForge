@@ -3650,3 +3650,12 @@ Status: PARTIAL — Ladder and Protection source paths implemented; SLD/FBD/Stud
 - [ ] Audit paired connection removal/undo compensation and remaining SLD mutation paths.
 - [ ] Keep controller/canvas migration and schema cutover blocked pending full service completion.
 - [ ] No tests/runtime/GUI/engineering acceptance claimed.
+
+### SH-11 — live SLD zoom status feedback (2026-12-29)
+
+- [x] Reuse the existing `NavigationController.add_zoom_changed_listener()` contract to refresh the SLD editor's existing status strip whenever zoom changes.
+- [x] Display the authoritative relative zoom as a rounded percentage alongside existing grid/object snap, endpoint radius, terminal visibility and selection status; no second zoom/status state owner or new action was introduced.
+- [x] Detach the listener in `SLDEditor.dispose_editor()` before disposing the canvas aggregate.
+- [x] Fetch back `ui/editors/sld/sld_editor.py` and confirm subscription, percentage projection and cleanup.
+- [ ] Verify wheel zoom, toolbar zoom, fit/reset, document/workspace transitions and editor disposal in authorized GUI acceptance.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-11 remains PARTIAL.
