@@ -4002,3 +4002,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete save/reopen, undo/redo, persistence round-trip and multi-document acceptance.
 - [ ] Complete GUI, keyboard/accessibility and engineer-journey acceptance after authorization.
 - Status: integration consolidation complete at source level; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks run. #2022 remains unmerged into `main`.
+
+
+## 2026-12-29 — A3.12 equipment-family lifecycle audit
+- [x] Reconcile the 21 ElectricalObject families against constructor incarnation support, Application service forwarding, Network add/remove and transaction inverse patterns.
+- [x] Confirm exact-object delete restoration and typed delete capability coverage for the electrical family set.
+- [x] Confirm Relay is a separate Protection-owned aggregate, not an `ElectricalObject`; preserve its own reference-aware deletion lifecycle.
+- [x] Confirm SLD deletion requires a qualified binding to the exact live Core incarnation; engineer-owned connections are orphan-preserved and the full restore inverse rejects identity collisions.
+- [ ] Cross-reference every catalogue command to its registered handler and service invocation.
+- [ ] Complete redo/new-incarnation and undo-delete/original-incarnation source trace across all handlers.
+- [ ] Complete persistence and multi-workspace terminal projection acceptance.
+- [ ] Resolve RTD/Thermocouple/TemperatureInstrument cross-canvas ownership with the instrumentation domain aggregate.
+- Status: source audit substantially reconciled; no speculative edits. No runtime or GUI checks performed.
