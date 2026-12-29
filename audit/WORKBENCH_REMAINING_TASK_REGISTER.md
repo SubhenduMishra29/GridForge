@@ -4134,6 +4134,6 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Add a read-only Instrumentation workspace and register it through the canonical EditorHost/WorkspaceRealizer route.
 - [x] Subscribe the projection to project, network, element and topology lifecycle events; retain failed unsubscriptions for retry.
 - [x] Preserve physical wiring ownership in InstrumentationWiringService; do not create MeasurementChannels or SLD power nodes.
-- [ ] Define and approve any sequential terminal numbering policy. Current stable presentation key is equipment incarnation (or legacy equipment ID) plus canonical terminal role; Core has no independent persisted terminal ID/number field.
+- [ ] Define and approve any sequential terminal numbering policy. Current presentation key follows the established equipment ID plus canonical terminal role convention; equipment incarnation is separate provenance. Core Terminal has no independent persisted terminal ID/number field. `TerminalPoint.terminal_number` is scoped to physical terminal-block points, not sensor Core terminals.
 - [ ] Complete project-switch/stale-event acceptance, rendered GUI comparison, selection/navigation, wiring schedule linkage and commissioning journeys.
 - **Verification:** source fetch-back only. No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
