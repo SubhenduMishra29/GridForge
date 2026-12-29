@@ -612,3 +612,12 @@ A3.8.8 — Core-to-SLD connection reconciliation audit
 - The inverse restores the full legacy and typed state and guards against independent route or binding changes. Core and SLD inverses remain in one transaction.
 - Topology-generation mismatch is now reported as `CORE_TOPOLOGY_GENERATION_DRIFT`, a network-wide provenance signal rather than an individual connection validity verdict.
 - Source fetch-back only. Undo/redo, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+### A3.8.12 — Line/Cable typed lead binding (2026-12-29)
+- Confirmed the Core model owns one Line/Cable branch object with canonical FROM and TO terminals. The SLD projection remains one branch node and two persistent lead connections.
+- Application verifies exact Core branch identity, terminal ownership/roles and attached endpoint object identity before creating the SLD projection.
+- Each lead is independently bound to the same Core branch record using its own ordered typed endpoint references. External terminal references and branch FROM/TO references use the canonical Core terminal roles.
+- Bus-ended leads remain explicitly incomplete/unbound until the canonical Bus terminal-point identity is available. The opposite lead may still receive a valid binding. The audit now distinguishes intentional incomplete lead state from a missing binding and checks bound intent consistency.
+- No new Core topology records are created for the SLD leads. Existing route geometry and paired-link identities remain the sole SLD route representation.
+- Source fetch-back only. Undo/redo, project activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; no PRs merged.
