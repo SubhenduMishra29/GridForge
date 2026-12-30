@@ -1057,7 +1057,7 @@ class EventManager:
         )
         if not event.triggered:
             raise EventError(f"Event '{event.event_id}' is already pending and does not require retry().")
-        if latest is None or not (
+        if latest is None or latest.transaction_status == "rollback_failed" or not (
             latest.status == "failed"
             or latest.transaction_status == "rolled_back"
         ):
