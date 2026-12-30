@@ -3,6 +3,7 @@ The projection does not reconcile or invalidate persisted records.
 """
 from __future__ import annotations
 from dataclasses import dataclass
+from math import isclose
 from typing import Any, Mapping, Sequence
 
 _STATES = {"READY", "MISSING", "STALE", "INVALIDATED", "AMBIGUOUS", "UNQUALIFIED"}
@@ -109,8 +110,18 @@ def project_transformer_differential_association_readiness(
             diagnostics.append("binding CT identity differs from lifecycle record")
         if getattr(binding, "source_equipment_id", None) != record.transformer_id:
             diagnostics.append("binding transformer identity differs from lifecycle record")
+        if record.scheme_id != scheme_id:
+            diagnostics.append("lifecycle record belongs to a different differential scheme")
+        if getattr(binding, "electrical_side", "").strip().upper() != record.winding_side:
+            diagnostics.append("binding winding side differs from lifecycle record")
+        if getattr(binding, "phase_or_sequence", "").strip().upper() != record.phase_or_sequence:
+            diagnostics.append("binding phase membership differs from lifecycle record")
+        if getattr(binding, "instrument_primary_side", None) != record.ct_primary_side:
+            diagnostics.append("binding CT primary side differs from lifecycle record")
+        if getattr(binding, "instrument_primary_component_fingerprint", None) != record.ct_primary_component_fingerprint:
+            diagnostics.append("binding CT primary topology fingerprint differs from lifecycle record")
         try:
-            if float(binding.instrument_ratio) != float(association.ct_ratio):
+            if not isclose(float(binding.instrument_ratio), float(association.ct_ratio), rel_tol=1e-9, abs_tol=0.0):
                 diagnostics.append("binding CT ratio differs from live resolver output")
         except (AttributeError, TypeError, ValueError):
             diagnostics.append("binding CT ratio is unavailable or unqualified")
