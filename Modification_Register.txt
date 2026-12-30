@@ -25860,3 +25860,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Application bootstrap now registers this factory under its exact model/version. The transient initialization path validates the configured Bus against the captured terminal binding, supplies exact signed equipment P/Q converted to pu on the explicitly configured machine MVA base, and supplies explicitly configured mechanical power and phase sequence. Runtime DAE stage contexts carry the same explicit mechanical-power and phase-sequence contract.
 - The generic component factory path remains fail-closed for any association that does not use this exact model identity/version and complete configuration. Physical-conductor injection continues through the existing typed binding/current-base validation path.
 - Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+[A3.62 — STD-08 per-stage association and lifecycle identity enforcement | SOURCE CORRECTED | 2026-12-30]
+- Corrected the generic component DAE-stage context builder to reconcile the persisted association against the exact captured terminal binding on every stage: component ID, Core equipment ID, project ID and activation generation must match.
+- The currently prepared DynamicComponent identity/model ID/version must also match the persisted association identity before its model configuration is used to populate mechanical-power, phase-sequence and machine-MVA provenance.
+- Retained the explicit configured Bus check and existing stage voltage-base and terminal binding checks. This closes a stale/replaced-association path where a stage could otherwise consume configuration from a different equipment or lifecycle scope.
+- Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
