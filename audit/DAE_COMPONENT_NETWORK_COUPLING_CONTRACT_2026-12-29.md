@@ -104,3 +104,15 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - This is identity-contract groundwork only. It does not yet capture bindings from the Core phase-domain graph, define current-base conversion, emit typed current injections, or couple the injections into the DAE algebraic solve. No transient component/network integration is enabled by this change.
 - Next in the same workstream: capture these records from the exact current `PhaseDomainConductorNetwork` and canonical Bus attachment references; then define explicit current-base conversion before any injection path is added.
 - Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-30 — Second implementation slice: canonical Core graph capture
+
+- Added explicit `conductor_roles` to the persistent `DynamicMachineModelAssociation` contract and its dictionary round-trip. Empty remains the legacy/default state; no phase inventory is assumed.
+- Extended the existing single-terminal physical-conductor projection to support Core `SynchronousMachine` equipment, which owns exactly one canonical Terminal.
+- Extended `Network.build_phase_domain_conductor_snapshot()` to accept the explicit Application-supplied conductor inventory without mutating Core topology.
+- Added `resolve_dynamic_component_conductor_bindings()`: it requires the authoritative clean Network snapshot and matching phase-domain graph provenance, checks exact equipment/terminal/Bus attachment identity, and resolves the physical conductor through explicit CONTINUITY edges to the exact Bus attachment and Busbar nodes.
+- Wired StudyPreparationService to capture bindings only when every dynamic association supplies an explicit conductor inventory; partial inventories are rejected. Existing associations with no conductor inventory retain their legacy preparation path and do not receive a conductor binding.
+- Carried the typed binding records into `DetachedTransientNetworkState` and `PreparedTransientStability` provenance, with project/activation/topology, component identity, uniqueness and Bus-membership validation.
+- This remains binding capture/provenance only. It does not yet convert current bases, form conductor-current injections, or feed dynamic outputs into the DAE algebraic solve. Dynamic network coupling remains incomplete and is not claimed enabled.
+- Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
