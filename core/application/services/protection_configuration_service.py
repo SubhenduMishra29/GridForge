@@ -1562,6 +1562,17 @@ class ProtectionConfigurationService:
                 message="Differential scheme target does not resolve to a Core Transformer.",
                 details={"scheme_id": scheme.scheme_id, "transformer_id": scheme.protected_object_id},
             )
+        topology_diagnostics = self.validate_measurement_binding_associations(network)
+        relevant_diagnostics = tuple(
+            diagnostic for diagnostic in topology_diagnostics
+            if any(f"binding={binding_id!r}" in diagnostic for binding_id in scheme.measurement_binding_ids)
+        )
+        if relevant_diagnostics:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_DIFFERENTIAL_CT_TOPOLOGY_INVALID",
+                message="Transformer differential CT primary-side associations require explicit topology reconciliation.",
+                details={"scheme_id": scheme.scheme_id, "diagnostics": relevant_diagnostics},
+            )
         bindings = {}
         current_transformers = {}
         for binding_id in scheme.measurement_binding_ids:
