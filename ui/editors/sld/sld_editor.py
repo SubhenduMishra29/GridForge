@@ -751,9 +751,22 @@ class SLDEditor(QWidget):
             self._last_visible_region_sizes["overlay"] = int(sidebar_sizes[1])
 
         bottom_sizes = self._region_splitters["bottom"].sizes()
+        bottom_both_visible = all(
+            not self._region_widgets[region_id].isHidden()
+            for region_id in ("elements", "diagnostics")
+        )
         for region_id, index in (("elements", 0), ("diagnostics", 1)):
             frame = self._region_widgets[region_id]
-            if not frame.isHidden() and index < len(bottom_sizes) and bottom_sizes[index] > 0:
+            if (
+                not frame.isHidden()
+                and index < len(bottom_sizes)
+                and bottom_sizes[index] > 0
+                # When one pane is already collapsed, Qt expands its sibling
+                # to consume the available height. Do not mistake that
+                # temporary expanded extent for the sibling's preferred size
+                # and overwrite the snapshot captured before the first hide.
+                and (bottom_both_visible or region_id not in self._last_visible_region_sizes)
+            ):
                 self._last_visible_region_sizes[region_id] = int(bottom_sizes[index])
 
     def _restore_region_size(
