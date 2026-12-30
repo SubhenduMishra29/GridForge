@@ -1,7 +1,7 @@
 # A3.46 — Transformer 87T readiness and Inspector projection
 
 Date: 2026-12-30
-Canonical baseline: PR #2022 latest head `d3437f838475f826b14e6a365927f58d11275beb`.
+Canonical baseline: PR #2022 latest head `db9e3fa969367cb13fadce50bea4d8320166e7b1`.
 Prerequisites: A3.43–A3.45 transformer 87T commissioning evidence, approval persistence and live evidence provider, selectively reconstructed onto this baseline.
 
 ## Read-only projection
