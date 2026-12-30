@@ -10,7 +10,8 @@ schema v3 adds typed detached event-transition reconstruction, schema v4 adds
 typed discontinuities, schema v5 adds typed study extensions, schema v6 adds
 sample-aligned transient branch-current and switch-state channels, schema v7
 adds conductor-temperature channels, and schema v8 adds per-sample equipment
-service states. Each schema version has an explicit decoder compatibility rule.
+service states, and schema v12 adds coupled component/network convergence evidence.
+Each schema version has an explicit decoder compatibility rule.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ from core.solver.short_circuit.result import (
 
 
 ARCHIVE_FORMAT = "GridForgeStudyResult"
-ARCHIVE_SCHEMA_VERSION = 11
+ARCHIVE_SCHEMA_VERSION = 12
 
 
 class StudyResultArchiveError(RuntimeError):
@@ -526,6 +527,10 @@ def _decode_value(value: Any, *, schema_version: int = 1) -> Any:
                 decoded_fields.setdefault("branch_currents", {})
                 decoded_fields.setdefault("switch_states", {})
                 decoded_fields.setdefault("switch_availability_states", {})
+            if schema_version < 12:
+                decoded_fields.setdefault("coupling_iterations", None)
+                decoded_fields.setdefault("coupling_residual", None)
+                decoded_fields.setdefault("coupling_tolerance", None)
             if set(decoded_fields) != allowed_fields:
                 raise StudyResultArchiveError(
                     "Persisted AlgebraicNetworkSolution fields do not match its canonical contract."
