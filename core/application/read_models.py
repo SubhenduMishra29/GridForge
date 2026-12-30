@@ -1576,10 +1576,10 @@ class TransientResultPresentationReadModel:
     source_time_end_s: float | None = None
     display_policy: str = "exact"
     provenance: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
-    component_coupling: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
-    event_boundary_component_coupling: tuple[Mapping[str, Any], ...] = ()
     algebraic_quality: tuple[TransientAlgebraicQualityReadModel, ...] = ()
     discontinuities: tuple[TransientDiscontinuityReadModel, ...] = ()
+    component_coupling: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    event_boundary_component_coupling: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
