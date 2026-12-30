@@ -250,6 +250,10 @@ class EngineeringEditorHost(QWidget):
                         if callable(add_note):
                             add_note(f"Editor workspace teardown also failed: {exc!r}")
         finally:
+            # Never leave a failed or partially torn-down editor visible after
+            # its active identity has been cleared. A retained widget remains
+            # registered for an explicit cleanup retry, but is not presented.
+            self._stack.setCurrentIndex(-1)
             self._clear_active_identity()
         if first_error is not None:
             raise first_error
