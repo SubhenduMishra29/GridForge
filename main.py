@@ -4062,29 +4062,9 @@ def main(
             )
         except BaseException:
             logging.getLogger(__name__).exception(
-                "Application shell teardown reported failures; retrying retained cleanup operations."
+                "Application shell shutdown remains incomplete after bounded retries."
             )
-            _shutdown_components_with_retries(
-                ui_lifecycle=ui_lifecycle,
-                workspace_controller=workspace_controller,
-                ui_update_boundary=ui_update_boundary,
-                plugin_manager=plugin_manager,
-                engineering_plugin_host=(
-                    engineering_plugin_host
-                    if isinstance(engineering_plugin_host, EngineeringPluginHost)
-                    else None
-                ),
-                motor_dynamics_dashboard=(
-                    motor_dynamics_dashboard
-                    if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget)
-                    else None
-                ),
-                application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
-                control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
-                protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
-                sld_controller=resources.get("sld_controller") if isinstance(resources.get("sld_controller"), SLDController) else None,
-                cleanup_state=resources,
-            )
+            raise
 
 
 if __name__ == "__main__": raise SystemExit(main())
