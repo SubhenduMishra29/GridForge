@@ -488,6 +488,10 @@ class TransientResultViewWidget(QWidget):
             for key in provenance_keys
             if key in model.provenance
         }
+        solver_details["component_coupling"] = dict(model.component_coupling)
+        solver_details["event_boundary_component_coupling"] = tuple(
+            dict(item) for item in model.event_boundary_component_coupling
+        )
         self._solver_provenance.setText(
             f"Solver provenance: {solver_details!r}" if solver_details else "Solver provenance: no additional fields recorded."
         )
@@ -830,6 +834,11 @@ class TransientResultViewWidget(QWidget):
             f"Status: {quality.status}",
             f"Accepted: {quality.accepted}; quality verified: {quality.quality_verified}",
             f"Solver: {quality.solver_name}",
+            (
+                f"Component/network coupling: iterations={display(quality.coupling_iterations)}; "
+                f"normalized voltage residual={display(quality.coupling_residual)}; "
+                f"tolerance={display(quality.coupling_tolerance)}"
+            ),
             (
                 f"Absolute residual: {display(quality.absolute_residual_norm)}; "
                 f"normalized residual: {display(quality.normalized_residual)}; "
