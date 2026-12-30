@@ -324,16 +324,29 @@ class EngineeringEditorHost(QWidget):
             if not retry_steps and editor_id is not None:
                 self._editor_deactivation_retry_steps.pop(editor_id, None)
         finally:
-            # Never leave a failed or partially torn-down editor visible after
-            # its active identity has been cleared. A retained widget remains
-            # registered for an explicit cleanup retry, but is not presented.
-            self._stack.setCurrentIndex(-1)
-            self._clear_active_identity()
-            if editor_id is not None:
-                self._editor_deactivation_in_progress.discard(editor_id)
-                if first_error is None and not retry_steps:
-                    if self._editor_teardown_status.get(editor_id) == "deactivating":
-                        self._editor_teardown_status.pop(editor_id, None)
+            # Presentation teardown is an independently retryable phase. A
+            # Qt stack failure must not skip identity clearing or release the
+            # re-entrancy guard.
+            try:
+                self._stack.setCurrentIndex(-1)
+            except BaseException as exc:
+                if editor_id is not None:
+                    retry_steps.add("stack")
+                if first_error is None:
+                    first_error = exc
+                else:
+                    add_note = getattr(first_error, "add_note", None)
+                    if callable(add_note):
+                        add_note(f"Editor stack presentation cleanup also failed: {exc!r}")
+            finally:
+                try:
+                    self._clear_active_identity()
+                finally:
+                    if editor_id is not None:
+                        self._editor_deactivation_in_progress.discard(editor_id)
+                        if first_error is None and not retry_steps:
+                            if self._editor_teardown_status.get(editor_id) == "deactivating":
+                                self._editor_teardown_status.pop(editor_id, None)
         if first_error is not None:
             if editor_id is not None and retry_steps:
                 self._editor_teardown_status[editor_id] = "deactivation_failed"
@@ -370,6 +383,17 @@ class EngineeringEditorHost(QWidget):
                             add_note(f"Workspace deactivation retry also failed: {exc!r}")
             else:
                 pending.discard("workspace")
+        if "stack" in pending:
+            try:
+                self._stack.setCurrentIndex(-1)
+                pending.discard("stack")
+            except BaseException as exc:
+                if first_error is None:
+                    first_error = exc
+                else:
+                    add_note = getattr(first_error, "add_note", None)
+                    if callable(add_note):
+                        add_note(f"Editor stack presentation retry also failed: {exc!r}")
         if not pending:
             self._editor_deactivation_retry_steps.pop(editor_id, None)
             if self._editor_teardown_status.get(editor_id) == "deactivation_failed":
