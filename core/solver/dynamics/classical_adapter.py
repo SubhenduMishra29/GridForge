@@ -25,6 +25,7 @@ class ClassicalMachineContractAdapter:
     power_base_mva: float
     equilibrium_tolerance: float = 1e-8
     model_version: str = "1"
+    phase_sequence: str | None = None
 
     def __post_init__(self) -> None:
         if not self.terminal_id.strip():
@@ -38,6 +39,8 @@ class ClassicalMachineContractAdapter:
                 raise ValueError(f"{name} must be finite and greater than zero.")
         if not self.model_version.strip():
             raise ValueError("model_version cannot be empty.")
+        if self.phase_sequence is not None and self.phase_sequence not in {"ABC", "ACB"}:
+            raise ValueError("phase_sequence must be explicitly ABC or ACB when supplied.")
 
     @property
     def identity(self) -> DynamicComponentIdentity:
@@ -107,7 +110,11 @@ class ClassicalMachineContractAdapter:
         else:
             raise ValueError("Classical-machine stage has no voltage for its exact bound terminal Bus.")
         try:
-            captured_base = float(provenance["bus_voltage_base_kv"])
+            captured_base = float(
+                provenance.get("bus_voltage_base_kv", provenance["voltage_base_kv"])
+                if "bus_voltage_base_kv" not in provenance
+                else provenance["bus_voltage_base_kv"]
+            )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Classical-machine stage lacks its captured Power Flow voltage base.") from exc
         if not np.isclose(voltage_base, captured_base, rtol=1e-9, atol=1e-12):
@@ -120,6 +127,12 @@ class ClassicalMachineContractAdapter:
             raise ValueError("Classical-machine stage requires explicit mechanical_power input.") from exc
         return complex(voltage), float(voltage_base), identity, mechanical_power
 
+    def _phase_sequence(self, context: DynamicStageContext) -> str:
+        value = context.provenance.get("phase_sequence", self.phase_sequence)
+        if value not in {"ABC", "ACB"}:
+            raise ValueError("Classical-machine phase sequence must be explicitly supplied by captured provenance or model configuration.")
+        return value
+
     def initialize(self, context: DynamicStageContext) -> DynamicInitializationResult:
         try:
             voltage, voltage_base, _, mechanical_power = self._stage_inputs(context)
@@ -127,7 +140,7 @@ class ClassicalMachineContractAdapter:
                 context.external_inputs_pu["electrical_power_p"],
                 context.external_inputs_pu["electrical_power_q"],
             )
-            phase_sequence = context.provenance["phase_sequence"]
+            phase_sequence = self._phase_sequence(context)
         except KeyError as exc:
             raise ValueError(f"Missing required classical-machine Power Flow input: {exc.args[0]}.") from exc
         if phase_sequence not in {"ABC", "ACB"}:
@@ -168,7 +181,7 @@ class ClassicalMachineContractAdapter:
     ) -> DynamicComponentEvaluation:
         try:
             voltage, voltage_base, terminal_identity, mechanical_power = self._stage_inputs(context)
-            phase_sequence = context.provenance["phase_sequence"]
+            phase_sequence = self._phase_sequence(context)
         except KeyError as exc:
             raise ValueError(f"Missing required classical-machine stage input: {exc.args[0]}.") from exc
         if phase_sequence not in {"ABC", "ACB"}:
