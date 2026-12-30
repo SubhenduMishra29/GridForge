@@ -197,6 +197,7 @@ class SimulationEvent:
 
     revision_reader: Callable[[], int | None] | None = None
     operation: EventOperation | None = None
+    transaction_owner: Any | None = None
 
     def __post_init__(
         self,
@@ -250,6 +251,13 @@ class SimulationEvent:
             raise EventError("revision_reader must be callable when supplied.")
         if self.operation is not None and not isinstance(self.operation, EventOperation):
             raise EventError("operation must be an EventOperation when supplied.")
+        if self.transaction_owner is not None and not all(
+            callable(getattr(self.transaction_owner, name, None))
+            for name in ("snapshot_event_state", "restore_event_state")
+        ):
+            raise EventError(
+                "transaction_owner must provide callable snapshot_event_state() and restore_event_state() methods."
+            )
 
     def reset(
         self,
@@ -368,6 +376,7 @@ class EventExecution:
     description: str = ""
     metadata: Mapping[str, Any] = field(default_factory=dict)
     status: str = "succeeded"
+    transaction_status: str = "not_applicable"
     failure_type: str | None = None
     failure_message: str | None = None
     pre_event_revision: int | None = None
@@ -388,10 +397,12 @@ class EventExecution:
             raise ValueError("Event execution event_type must be non-empty.")
         if not isinstance(self.metadata, Mapping):
             raise TypeError("Event execution metadata must be a mapping.")
-        if self.status not in {"succeeded", "failed"}:
-            raise ValueError("Event execution status must be succeeded or failed.")
-        if self.status == "failed" and (not self.failure_type or self.failure_message is None):
-            raise ValueError("Failed event executions require failure type and message evidence.")
+        if self.status not in {"succeeded", "failed", "not_attempted"}:
+            raise ValueError("Event execution status must be succeeded, failed or not_attempted.")
+        if self.status in {"failed", "not_attempted"} and (not self.failure_type or self.failure_message is None):
+            raise ValueError("Failed or not-attempted event executions require failure type and message evidence.")
+        if self.transaction_status not in {"not_applicable", "committed", "rolled_back", "rollback_failed"}:
+            raise ValueError("Event transaction status is invalid.")
         if self.status == "succeeded" and (self.failure_type is not None or self.failure_message is not None):
             raise ValueError("Successful event executions cannot carry action-failure evidence.")
         if self.post_event_re_evaluation_status not in {"not_run", "succeeded", "failed"}:
@@ -568,6 +579,7 @@ class EventManager:
         ] | None = None,
         revision_reader: Callable[[], int | None] | None = None,
         operation: EventOperation | None = None,
+        transaction_owner: Any | None = None,
     ) -> SimulationEvent:
         """
         Register a simulation event.
@@ -600,6 +612,7 @@ class EventManager:
             ),
             revision_reader=revision_reader,
             operation=operation,
+            transaction_owner=transaction_owner,
         )
 
         self._events[
@@ -627,6 +640,7 @@ class EventManager:
         ] | None = None,
         revision_reader: Callable[[], int | None] | None = None,
         operation: EventOperation | None = None,
+        transaction_owner: Any | None = None,
     ) -> SimulationEvent:
         """
         Register an event using the legacy method name.
@@ -650,6 +664,7 @@ class EventManager:
             metadata=metadata,
             revision_reader=revision_reader,
             operation=operation,
+            transaction_owner=transaction_owner,
         )
 
     # ==================================================================
@@ -732,11 +747,7 @@ class EventManager:
             and event.time <= current_time + self._tolerance
         ]
         self._validate_candidate_batches(candidates)
-        # A validated batch is dispatched sequentially in canonical
-        # time/priority/ID order. Mutations are visible to later actions;
-        # an already-applied prefix is not rolled back if a later action fails.
-        for event in candidates:
-            executions.append(self._execute_event(event, dispatch_time=current_time))
+        executions.extend(self._dispatch_candidates(candidates, dispatch_time=current_time))
 
         return tuple(
             executions
@@ -813,25 +824,103 @@ class EventManager:
         ]
 
         self._validate_candidate_batches(candidates)
-        # The batch is sequential and prevalidated; the DAE solver re-evaluates
-        # the network once after the complete batch returns.
-        for event in candidates:
-            executions.append(self._execute_event(event, dispatch_time=end))
+        executions.extend(self._dispatch_candidates(candidates, dispatch_time=end))
 
         return tuple(
             executions
         )
 
-    def _validate_candidate_batches(self, candidates: list[SimulationEvent]) -> None:
-        """Reject duplicate target mutations before any event in a batch executes."""
-        ordered = sorted(candidates, key=self._sort_key)
+    def _candidate_batches(self, candidates: list[SimulationEvent]) -> list[list[SimulationEvent]]:
+        """Group candidates by simultaneous scheduled time in canonical order."""
         batches: list[list[SimulationEvent]] = []
-        for event in ordered:
+        for event in sorted(candidates, key=self._sort_key):
             if not batches or event.time - batches[-1][0].time > self._tolerance:
                 batches.append([event])
             else:
                 batches[-1].append(event)
-        for batch in batches:
+        return batches
+
+    def _dispatch_candidates(
+        self,
+        candidates: list[SimulationEvent],
+        *,
+        dispatch_time: float,
+    ) -> tuple[EventExecution, ...]:
+        """Dispatch simultaneous batches, atomically when they have an owner."""
+        executions: list[EventExecution] = []
+        for batch in self._candidate_batches(candidates):
+            owners = {id(event.transaction_owner) for event in batch if event.transaction_owner is not None}
+            has_unowned = any(event.transaction_owner is None for event in batch)
+            if not owners:
+                for event in batch:
+                    executions.append(self._execute_event(event, dispatch_time=dispatch_time))
+                continue
+            if has_unowned or len(owners) != 1:
+                raise EventBatchConflictError(
+                    "A simultaneous event batch must use one shared transaction owner; "
+                    "mixed or distinct transaction owners are not permitted."
+                )
+            owner = batch[0].transaction_owner
+            if owner is None or any(event.transaction_owner is not owner for event in batch):
+                raise EventBatchConflictError("A simultaneous event batch has inconsistent transaction ownership.")
+            executions.extend(self._execute_transactional_batch(batch, owner, dispatch_time=dispatch_time))
+        return tuple(executions)
+
+    def _execute_transactional_batch(
+        self,
+        batch: list[SimulationEvent],
+        owner: Any,
+        *,
+        dispatch_time: float,
+    ) -> tuple[EventExecution, ...]:
+        """Execute one study-owned batch with snapshot/restore rollback semantics."""
+        snapshot = owner.snapshot_event_state()
+        history_start = len(self._history)
+        try:
+            for event in batch:
+                self._execute_event(event, dispatch_time=dispatch_time)
+        except Exception:
+            try:
+                owner.restore_event_state(snapshot)
+            except Exception as rollback_error:
+                self._annotate_transaction_history(history_start, "rollback_failed")
+                raise EventError(
+                    "Transient event batch failed and its transaction owner could not restore the pre-batch state."
+                ) from rollback_error
+            self._annotate_transaction_history(history_start, "rolled_back")
+            attempted_ids = {item.event_id for item in self._history[history_start:]}
+            for event in batch:
+                if event.event_id in attempted_ids:
+                    continue
+                event.triggered = True
+                revision = self._read_revision(event)
+                self._history.append(EventExecution(
+                    event_id=event.event_id,
+                    event_type=event.event_type,
+                    time=event.time,
+                    scheduled_time=event.time,
+                    dispatch_time=dispatch_time,
+                    priority=event.priority,
+                    description=event.description,
+                    metadata=event.metadata,
+                    status="not_attempted",
+                    transaction_status="rolled_back",
+                    failure_type="AtomicBatchAborted",
+                    failure_message="This event was not dispatched because an earlier action in its atomic batch failed.",
+                    pre_event_revision=revision,
+                    post_event_revision=revision,
+                ))
+            raise
+        self._annotate_transaction_history(history_start, "committed")
+        return tuple(self._history[history_start:])
+
+    def _annotate_transaction_history(self, start: int, status: str) -> None:
+        for index in range(start, len(self._history)):
+            self._history[index] = replace(self._history[index], transaction_status=status)
+
+    def _validate_candidate_batches(self, candidates: list[SimulationEvent]) -> None:
+        """Reject duplicate target mutations before any event in a batch executes."""
+        for batch in self._candidate_batches(candidates):
             seen: dict[tuple[str, str], SimulationEvent] = {}
             for event in batch:
                 operation = event.operation
@@ -946,9 +1035,12 @@ class EventManager:
         )
         if not event.triggered:
             raise EventError(f"Event '{event.event_id}' is already pending and does not require retry().")
-        if latest is None or latest.status != "failed":
+        if latest is None or not (
+            latest.status in {"failed", "not_attempted"}
+            or latest.transaction_status in {"rolled_back", "rollback_failed"}
+        ):
             raise EventError(
-                f"Event '{event.event_id}' can only be retried after a recorded failed attempt."
+                f"Event '{event.event_id}' can only be retried after a failed or rolled-back batch attempt."
             )
         event.triggered = False
         return event
@@ -1124,6 +1216,7 @@ def create_event(
         Any,
     ] | None = None,
     operation: EventOperation | None = None,
+    transaction_owner: Any | None = None,
 ) -> SimulationEvent:
     """
     Convenience factory for creating a SimulationEvent.
@@ -1142,6 +1235,7 @@ def create_event(
             else dict(metadata)
         ),
         operation=operation,
+        transaction_owner=transaction_owner,
     )
 
 
