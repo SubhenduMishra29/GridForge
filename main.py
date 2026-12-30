@@ -3466,14 +3466,20 @@ def _build_application_impl(
     # UILifecycle.shutdown. Shutdown must only release remaining presentation
     # document state; it must never re-run the Application project transition
     # and accidentally prompt/save a dirty project a second time.
+    presentation_cleanup_progress = {
+        "playback_overlay": False,
+        "editor_host": False,
+    }
+
     def _cleanup_presentation() -> None:
-        # Playback labels are transient child items; release them before the
-        # canonical SLD scene and its equipment items are disposed.
-        transient_sld_playback_overlay.clear()
-        # The host owns every registered editor and its retryable disposal,
-        # stack-removal and parent-detachment phases. Shutdown closes the
-        # registration gate and preserves incomplete editors for lifecycle retry.
-        workspace_surface_host.editor_host.shutdown()
+        # Keep independently completed presentation phases across UILifecycle
+        # retries. The host further tracks per-editor disposal/removal phases.
+        if not presentation_cleanup_progress["playback_overlay"]:
+            transient_sld_playback_overlay.clear()
+            presentation_cleanup_progress["playback_overlay"] = True
+        if not presentation_cleanup_progress["editor_host"]:
+            workspace_surface_host.editor_host.shutdown()
+            presentation_cleanup_progress["editor_host"] = True
 
     ui_lifecycle = UILifecycle(
         workspace_ready=lambda: project_workspace_adapter.state.workspace_id is not None,
