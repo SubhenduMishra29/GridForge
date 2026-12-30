@@ -154,9 +154,23 @@ class ProtectionConfigurationService:
                 details={"binding_id": binding.binding_id, "transformer_id": record.transformer_id,
                          "ct_id": record.ct_id},
             ) from exc
+        scheme_matches = tuple(
+            scheme for scheme in active.differential_schemes
+            if scheme.scheme_id == record.scheme_id
+            and binding.binding_id in scheme.measurement_binding_ids
+        )
+        if len(scheme_matches) != 1 or scheme_matches[0].protected_object_id != record.transformer_id:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_SCHEME_MISMATCH",
+                message="Lifecycle evidence must belong to the active differential scheme protecting this exact transformer.",
+                details={"binding_id": binding.binding_id, "scheme_id": record.scheme_id},
+            )
         if (
-            transformer.id != binding.source_equipment_id
+            not transformer.in_service
+            or not ct.in_service
+            or transformer.id != binding.source_equipment_id
             or ct.id != binding.instrument_id
+            or binding.instrument_ratio != ct.ratio
             or transformer.equipment_incarnation_id != record.transformer_incarnation_id
             or ct.equipment_incarnation_id != record.ct_incarnation_id
             or ct.polarity.value != record.ct_polarity
