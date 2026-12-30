@@ -19,7 +19,10 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 from uuid import uuid4
 
-from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelAssociation,
+    DynamicComponentModelAssociation,
+)
 from core.application.project import ProjectContext
 from core.application.configuration_review import ConfigurationReviewRecord
 from core.cad.drawing_register import DrawingRegister
@@ -87,6 +90,7 @@ class LoadedProject:
     presentation: Mapping[str, Any] | None = None
     presentation_collection: Mapping[str, Any] | None = None
     dynamic_models: tuple[DynamicMachineModelAssociation, ...] = ()
+    dynamic_component_models: tuple[DynamicComponentModelAssociation, ...] = ()
     protection_configuration: ProtectionProjectConfiguration | None = None
     measurement_definitions: tuple[Mapping[str, Any], ...] = ()
     control_configuration: ControlConfiguration | None = None
@@ -220,6 +224,19 @@ class ProjectPersistenceService:
             )
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid dynamic machine model association: {exc}") from exc
+        try:
+            raw_dynamic_component_models = project.get("dynamic_component_models", [])
+            if not isinstance(raw_dynamic_component_models, list):
+                raise ValueError("dynamic_component_models must be an array.")
+            dynamic_component_models = tuple(
+                DynamicComponentModelAssociation.from_dict(
+                    item, project_id=project_id, activation_generation=1
+                )
+                for item in raw_dynamic_component_models
+            )
+            DynamicComponentModelRegistry(dynamic_component_models)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid dynamic component model association: {exc}") from exc
 
         measurement_definitions = project["measurement"]["channels"]
         document_ids = tuple(
@@ -409,7 +426,7 @@ class ProjectPersistenceService:
         context = ProjectContext(project_id=project_id, name=name, path=package)
         self._validate_project_state(
             context, network, presentation, presentation_collection,
-            dynamic_models, protection_configuration, control_configuration,
+            dynamic_models, dynamic_component_models, protection_configuration, control_configuration,
             measurement_definitions,
         )
         return LoadedProject(
@@ -418,6 +435,7 @@ class ProjectPersistenceService:
             presentation=presentation,
             presentation_collection=presentation_collection,
             dynamic_models=dynamic_models,
+            dynamic_component_models=dynamic_component_models,
             protection_configuration=protection_configuration,
             measurement_definitions=tuple(dict(item) for item in measurement_definitions),
             control_configuration=control_configuration,
@@ -602,6 +620,7 @@ class ProjectPersistenceService:
              presentation: Mapping[str, Any] | str | Path | None = None,
              path: str | Path | None = None,
              *, dynamic_models: Sequence[DynamicMachineModelAssociation] = (),
+             dynamic_component_models: Sequence[DynamicComponentModelAssociation] = (),
              protection_configuration: ProtectionProjectConfigurationSnapshot | None = None,
              measurement_definitions: Sequence[Mapping[str, Any]] = (),
              control_configuration: ControlConfiguration | None = None,
@@ -708,6 +727,18 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("dynamic_models contains an association for a different project.")
         if len({(item.project_id, item.activation_generation) for item in dynamic_models}) > 1:
             raise ProjectPersistenceError("dynamic_models contains mixed project-generation provenance.")
+        if not isinstance(dynamic_component_models, Sequence) or isinstance(dynamic_component_models, (str, bytes)):
+            raise TypeError("dynamic_component_models must be a sequence.")
+        if any(not isinstance(item, DynamicComponentModelAssociation) for item in dynamic_component_models):
+            raise TypeError("dynamic_component_models contains an invalid association.")
+        if any(item.project_id != context.project_id for item in dynamic_component_models):
+            raise ProjectPersistenceError("dynamic_component_models contains an association for a different project.")
+        if len({(item.project_id, item.activation_generation) for item in dynamic_component_models}) > 1:
+            raise ProjectPersistenceError("dynamic_component_models contains mixed project-generation provenance.")
+        try:
+            DynamicComponentModelRegistry(tuple(dynamic_component_models))
+        except (TypeError, ValueError) as exc:
+            raise ProjectPersistenceError(f"Invalid dynamic component model registry: {exc}") from exc
         protection_snapshot = protection_configuration
         if protection_snapshot is not None:
             if not isinstance(protection_snapshot, ProtectionProjectConfigurationSnapshot):
@@ -857,7 +888,7 @@ class ProjectPersistenceService:
         )
         self._validate_project_state(
             context, network, active_presentation, canonical_collection,
-            tuple(dynamic_models), protection_configuration, control_configuration,
+            tuple(dynamic_models), tuple(dynamic_component_models), protection_configuration, control_configuration,
             measurement_definitions,
         )
         document_ids = tuple(item["document_id"] for item in documents)
@@ -889,6 +920,7 @@ class ProjectPersistenceService:
             "network": serialize_network(network),
             "presentations": canonical_collection,
             "dynamic_models": [item.to_dict() for item in dynamic_models],
+            "dynamic_component_models": [item.to_dict() for item in sorted(dynamic_component_models, key=lambda item: item.component_id)],
             "measurement": {"channels": [dict(item) for item in measurement_definitions]},
             "study_cases": [self._serialize_study_case(item) for item in study_cases],
             "instrumentation_wiring": serialize_instrumentation_wiring(instrumentation_wiring),
@@ -1701,7 +1733,7 @@ class ProjectPersistenceService:
         if not isinstance(project, Mapping):
             raise ProjectPersistenceError("Canonical project representation must be an object.")
         allowed = {
-            "schema", "project", "network", "presentations", "dynamic_models",
+            "schema", "project", "network", "presentations", "dynamic_models", "dynamic_component_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "instrumentation",
@@ -1810,6 +1842,21 @@ class ProjectPersistenceService:
         dynamic_models = project.get("dynamic_models")
         if not isinstance(dynamic_models, list):
             raise ProjectPersistenceError("Canonical dynamic_models must be an array.")
+        dynamic_component_models = project.get("dynamic_component_models", [])
+        if not isinstance(dynamic_component_models, list) or any(not isinstance(item, Mapping) for item in dynamic_component_models):
+            raise ProjectPersistenceError("Canonical dynamic_component_models must be an array of objects.")
+        try:
+            component_associations = tuple(
+                DynamicComponentModelAssociation.from_dict(
+                    item,
+                    project_id=str(project.get("project", {}).get("project_id", "")),
+                    activation_generation=1,
+                )
+                for item in dynamic_component_models
+            )
+            DynamicComponentModelRegistry(component_associations)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical dynamic component model association: {exc}") from exc
         measurement = project.get("measurement")
         if not isinstance(measurement, Mapping):
             raise ProjectPersistenceError("Canonical measurement must be an object.")
@@ -1909,7 +1956,7 @@ class ProjectPersistenceService:
                 )
 
     @staticmethod
-    def _validate_project_state(context: ProjectContext, network: Network, presentation: Mapping[str, Any] | None, presentation_collection: Mapping[str, Any] | None, dynamic_models: Sequence[DynamicMachineModelAssociation], protection_configuration: ProtectionProjectConfiguration | None, control_configuration: ControlConfiguration | None = None, measurement_definitions: Sequence[Mapping[str, Any]] = ()) -> None:
+    def _validate_project_state(context: ProjectContext, network: Network, presentation: Mapping[str, Any] | None, presentation_collection: Mapping[str, Any] | None, dynamic_models: Sequence[DynamicMachineModelAssociation], dynamic_component_models: Sequence[DynamicComponentModelAssociation] = (), protection_configuration: ProtectionProjectConfiguration | None, control_configuration: ControlConfiguration | None = None, measurement_definitions: Sequence[Mapping[str, Any]] = ()) -> None:
         """Validate cross-domain project invariants at load/save boundaries."""
         channel_ids: set[str] = set()
         for definition in measurement_definitions:
@@ -1992,6 +2039,24 @@ class ProjectPersistenceService:
                 raise ProjectPersistenceError(f"Dynamic model association '{association.machine_id}' does not reference a SynchronousMachine.")
             if bus.element_type != "BUS":
                 raise ProjectPersistenceError(f"Dynamic model association '{association.bus_id}' does not reference a Bus.")
+        component_ids: set[str] = set()
+        for association in dynamic_component_models:
+            if association.project_id != context.project_id:
+                raise ProjectPersistenceError(
+                    f"Dynamic component association '{association.component_id}' belongs to another project."
+                )
+            if association.component_id in component_ids:
+                raise ProjectPersistenceError(
+                    f"Duplicate dynamic component association identity: {association.component_id}."
+                )
+            component_ids.add(association.component_id)
+            try:
+                network.get_by_identity(association.equipment_id)
+            except KeyError as exc:
+                raise ProjectPersistenceError(
+                    f"Dynamic component association '{association.component_id}' references missing Core equipment "
+                    f"'{association.equipment_id}'."
+                ) from exc
         if control_configuration is not None:
             if control_configuration.project_id != context.project_id: raise ProjectPersistenceError("Control configuration project_id does not match active project.")
             try: control_configuration.validate()
