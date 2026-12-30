@@ -7,10 +7,15 @@ compensation, infer topology, normalize current, or enable protection.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from types import MappingProxyType
+from hashlib import sha256
+import json
 from typing import Mapping, Any
 
+from core.model import CurrentTransformer, EndpointReference, EquipmentType
 from core.model.transformer import Transformer
+from core.network.connectivity import ConnectivityResolver
+from core.network.topology_endpoint_reference import TopologyEndpointReference
+from core.network.network import Network
 from core.model.transformer_zero_sequence_contracts import TransformerVectorGroupConfiguration
 
 
@@ -129,6 +134,116 @@ class TransformerDifferentialWindingContract:
                 self.vector_group.validate_winding_connections(hv, lv)
             except (TypeError, ValueError) as exc:
                 diagnostics.append(f"vector-group/winding connection mismatch: {exc}")
+        return tuple(diagnostics)
+
+    def validate_live_topology(
+        self,
+        transformer: Transformer,
+        network: Network,
+        bindings_by_id: Mapping[str, Any],
+    ) -> tuple[str, ...]:
+        """Reconcile each declared winding CT against authoritative live topology.
+
+        A passing result proves only physical CT-to-winding membership and the
+        persisted P1/P2 component identity. It does not prove commissioning,
+        CT ratio/polarity correctness, relay-zone direction, or compensation.
+        """
+        diagnostics: list[str] = []
+        if not isinstance(transformer, Transformer):
+            return ("protected object is not an authoritative Core Transformer.",)
+        if not isinstance(network, Network):
+            return ("authoritative Core Network is unavailable.",)
+        if transformer.id != self.transformer_id:
+            diagnostics.append("contract transformer identity does not match the active Core Transformer.")
+            return tuple(diagnostics)
+        if not isinstance(bindings_by_id, Mapping):
+            return ("bindings_by_id must be an authoritative binding mapping.",)
+
+        resolver = ConnectivityResolver(network)
+        for association in self.associations:
+            prefix = f"{association.winding} winding CT {association.ct_id!r}"
+            binding = bindings_by_id.get(association.measurement_binding_id)
+            if binding is None:
+                diagnostics.append(f"{prefix}: declared measurement binding is missing.")
+                continue
+            if getattr(binding, "instrument_id", None) != association.ct_id:
+                diagnostics.append(f"{prefix}: measurement binding resolves to a different instrument identity.")
+                continue
+            if str(getattr(binding, "measurement_type", "")).strip().lower() != "current":
+                diagnostics.append(f"{prefix}: measurement binding is not a current input.")
+                continue
+            try:
+                instrument = network.get_by_identity(association.ct_id)
+                if not isinstance(instrument, CurrentTransformer):
+                    raise ValueError("declared instrument is not an authoritative Core CurrentTransformer")
+                if not instrument.in_service:
+                    raise ValueError("declared CT is out of service")
+                terminal_role = (
+                    transformer.hv_terminal_role if association.winding == "HV"
+                    else transformer.lv_terminal_role
+                )
+                if not isinstance(terminal_role, str) or not terminal_role.strip():
+                    raise ValueError(f"transformer {association.winding} terminal role is not explicitly configured")
+                winding_endpoint = TopologyEndpointReference.from_terminal(
+                    EndpointReference.terminal(
+                        equipment_type=EquipmentType("transformer"),
+                        equipment_id=transformer.id,
+                        terminal_role=terminal_role,
+                    )
+                )
+                primary_references = {
+                    role: TopologyEndpointReference.from_terminal(
+                        EndpointReference.terminal(
+                            equipment_type=EquipmentType("ct"),
+                            equipment_id=instrument.id,
+                            terminal_role=role,
+                        )
+                    )
+                    for role in ("P1", "P2")
+                }
+                components = {
+                    role: resolver.topology_component(reference)
+                    for role, reference in primary_references.items()
+                }
+                if set(components["P1"]) == set(components["P2"]):
+                    raise ValueError("CT P1 and P2 resolve to the same topology component")
+                matching_roles = tuple(
+                    role for role, component in components.items()
+                    if winding_endpoint in component
+                )
+                expected_role = association.ct_primary_side.removesuffix("_SIDE")
+                if len(matching_roles) != 1:
+                    raise ValueError(
+                        f"transformer {association.winding} terminal belongs to {len(matching_roles)} CT primary components"
+                    )
+                if matching_roles[0] != expected_role:
+                    raise ValueError(
+                        f"transformer {association.winding} terminal is on {matching_roles[0]}, "
+                        f"not declared {expected_role}"
+                    )
+                component = components[expected_role]
+                identities = []
+                for reference in component:
+                    if reference.is_terminal:
+                        endpoint = reference.terminal_reference
+                        identities.append(("terminal", endpoint.equipment_type.value, endpoint.object_id, endpoint.terminal_role))
+                    elif reference.is_bus:
+                        endpoint = reference.bus_reference
+                        identities.append(("bus", endpoint.object_id, endpoint.attachment_id))
+                    elif reference.is_junction:
+                        identities.append(("junction", reference.junction_id))
+                    else:
+                        raise ValueError("CT primary component contains an unsupported topology endpoint kind")
+                payload = json.dumps(sorted(identities), ensure_ascii=True, separators=(",", ":"))
+                fingerprint = "ct-primary-component:v1:" + sha256(payload.encode("ascii")).hexdigest()
+                persisted_side = getattr(binding, "instrument_primary_side", None)
+                persisted_fingerprint = getattr(binding, "instrument_primary_component_fingerprint", None)
+                if persisted_side != expected_role:
+                    diagnostics.append(f"{prefix}: binding persisted primary side is missing or differs from live topology.")
+                if persisted_fingerprint != fingerprint:
+                    diagnostics.append(f"{prefix}: binding P1/P2 component fingerprint is stale or missing.")
+            except (TypeError, ValueError, KeyError, AttributeError) as exc:
+                diagnostics.append(f"{prefix}: live topology reconciliation failed closed: {exc}.")
         return tuple(diagnostics)
 
     def to_dict(self) -> dict[str, Any]:
