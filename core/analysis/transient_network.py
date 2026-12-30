@@ -1051,8 +1051,30 @@ class PreparedTransientStability:
         if set(switch_connections) != set(switch_states):
             raise ValueError("Switch Bus connections, conduction states and availability states must have identical identities.")
 
+        injection_index = {item.equipment_id: item for item in prepared_power_flow.injections}
+        resolved_machine_bases: dict[str, float] = {}
         definitions: list[DynamicMachineModelDefinition] = []
         for association in associations:
+            injection = injection_index.get(association.machine_id)
+            if injection is None or injection.bus_id != association.bus_id:
+                raise ValueError(f"Dynamic machine {association.machine_id!r} requires an exact Core injection on its associated Bus.")
+            if injection.equipment_type not in {"SYNCHRONOUS_MACHINE", "SynchronousMachine"}:
+                raise ValueError(f"Dynamic machine {association.machine_id!r} does not resolve to Core SynchronousMachine equipment.")
+            machine_base = association.machine_base_mva if association.machine_base_mva is not None else injection.rated_power_mva
+            if machine_base is None or injection.rated_power_mva is None or injection.rated_voltage_kv is None:
+                raise ValueError(f"Dynamic machine {association.machine_id!r} requires captured Core rated MVA and rated kV.")
+            if not np.isclose(float(machine_base), float(injection.rated_power_mva), rtol=1e-9, atol=1e-9):
+                raise ValueError(f"Dynamic machine {association.machine_id!r} configured MVA base conflicts with Core nameplate.")
+            if association.mechanical_power_basis != "machine_per_unit":
+                raise ValueError(f"Dynamic machine {association.machine_id!r} must explicitly declare mechanical_power_basis='machine_per_unit'.")
+            resolved_machine_bases[association.machine_id] = float(machine_base)
+            definitions.append(
+                DynamicMachineModelDefinition(
+                    machine_id=association.machine_id, bus_id=association.bus_id,
+                    parameters=association.parameters, mechanical_power=association.mechanical_power,
+                    model_type=association.model_type,
+                )
+            )
             definitions.append(
                 DynamicMachineModelDefinition(
                     machine_id=association.machine_id,
@@ -1067,10 +1089,24 @@ class PreparedTransientStability:
         initial_states: list[float] = []
         mechanical: dict[str, float] = {}
         for definition in definitions:
-            prepared_initial = DynamicInitialStatePreparation.prepare(
-                power_flow_result,
-                prepared_power_flow.input,
-                definition,
+            injection = injection_index[definition.machine_id]
+            bus_index = prepared_power_flow.bus_ids.index(definition.bus_id)
+            operating_point = {
+                "equipment_id": injection.equipment_id, "equipment_type": injection.equipment_type,
+                "bus_id": injection.bus_id, "p_mw": injection.p_mw, "q_mvar": injection.q_mvar,
+                "rated_power_mva": injection.rated_power_mva, "rated_voltage_kv": injection.rated_voltage_kv,
+                "system_base_mva": prepared_power_flow.base_mva,
+                "terminal_voltage_base_kv": prepared_power_flow.bus_voltage_bases[definition.bus_id],
+                "terminal_voltage_magnitude_pu": power_flow_result.voltage_magnitudes[bus_index],
+                "terminal_voltage_angle_rad": power_flow_result.voltage_angles[bus_index],
+                "power_flow_snapshot_id": power_flow_result.snapshot_id,
+            }
+            association = next(item for item in associations if item.machine_id == definition.machine_id)
+            prepared_initial = DynamicInitialStatePreparation.prepare_equipment_operating_point(
+                power_flow_result, prepared_power_flow.input, definition, operating_point,
+                machine_base_mva=resolved_machine_bases[definition.machine_id],
+                machine_rated_voltage_kv=float(injection.rated_voltage_kv),
+                mechanical_power_basis=str(association.mechanical_power_basis),
             )
             machine_factory = _TRANSIENT_MACHINE_MODEL_FACTORIES[definition.model_type]
             machines.append(machine_factory(definition, prepared_initial))
@@ -1227,7 +1263,7 @@ class PreparedTransientStability:
             switch_connections=switch_connections,
             machine_connection_paths=machine_connection_paths,
             machine_rotor_policies=machine_rotor_policies,
-            machine_base_mva=machine_base_mva or {},
+            machine_base_mva=resolved_machine_bases,
             nominal_frequency_hz=float(prepared_power_flow.nominal_frequency_hz),
             project_id=project_id,
             activation_generation=activation_generation,
