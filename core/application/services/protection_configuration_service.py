@@ -121,6 +121,199 @@ class ProtectionConfigurationService:
         payload = json.dumps(canonical, ensure_ascii=True, separators=(",", ":"))
         return "ct-primary-component:v1:" + sha256(payload.encode("ascii")).hexdigest()
 
+    def record_transformer_differential_association_lifecycle(self, record: Any) -> ProtectionMeasurementBinding:
+        """Persist a new verified lifecycle revision for one transformer CT binding."""
+        from core.protection.transformer_differential_association_lifecycle import (
+            TransformerDifferentialAssociationLifecycle,
+        )
+        if not isinstance(record, TransformerDifferentialAssociationLifecycle):
+            raise TypeError("record must be TransformerDifferentialAssociationLifecycle.")
+        active = self._require_configuration()
+        try:
+            binding = active.get_measurement_binding(record.binding_id)
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_MEASUREMENT_BINDING_NOT_FOUND",
+                message=f"Protection measurement binding not found: {record.binding_id}",
+                details={"binding_id": record.binding_id},
+            ) from exc
+        network = self._network_provider() if self._network_provider is not None else None
+        if network is None:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_NETWORK_UNAVAILABLE",
+                message="Persisting transformer association lifecycle evidence requires the authoritative Core Network.",
+                details={"binding_id": binding.binding_id},
+            )
+        try:
+            transformer = network.get_by_identity(record.transformer_id)
+            ct = network.get_by_identity(record.ct_id)
+        except (KeyError, ValueError) as exc:
+            raise ResourceError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_EQUIPMENT_NOT_FOUND",
+                message="Transformer differential association equipment identity is not present in the active Network.",
+                details={"binding_id": binding.binding_id, "transformer_id": record.transformer_id,
+                         "ct_id": record.ct_id},
+            ) from exc
+        scheme_matches = tuple(
+            scheme for scheme in active.differential_schemes
+            if scheme.scheme_id == record.scheme_id
+            and binding.binding_id in scheme.measurement_binding_ids
+        )
+        if len(scheme_matches) != 1 or scheme_matches[0].protected_object_id != record.transformer_id:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_SCHEME_MISMATCH",
+                message="Lifecycle evidence must belong to the active differential scheme protecting this exact transformer.",
+                details={"binding_id": binding.binding_id, "scheme_id": record.scheme_id},
+            )
+        if (
+            not transformer.in_service
+            or not ct.in_service
+            or transformer.id != binding.source_equipment_id
+            or ct.id != binding.instrument_id
+            or binding.instrument_ratio != ct.ratio
+            or transformer.equipment_incarnation_id != record.transformer_incarnation_id
+            or ct.equipment_incarnation_id != record.ct_incarnation_id
+            or ct.polarity.value != record.ct_polarity
+            or ct.primary_rated_current_a != record.ct_primary_rated_current_a
+            or ct.secondary_rated_current_a != record.ct_secondary_rated_current_a
+            or binding.instrument_primary_side != record.ct_primary_side
+            or binding.instrument_primary_component_fingerprint != record.ct_primary_component_fingerprint
+            or binding.source_endpoint_reference.terminal_role != record.winding_terminal_role
+            or binding.electrical_side.strip().upper() != record.winding_side
+            or binding.phase_or_sequence.strip().upper() != record.phase_or_sequence
+        ):
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_SNAPSHOT_MISMATCH",
+                message="Lifecycle evidence does not match the current Transformer, CT and binding snapshot.",
+                details={"binding_id": binding.binding_id},
+            )
+        if record.status != "ACTIVE":
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_NOT_ACTIVE",
+                message="Only a freshly verified ACTIVE association lifecycle revision can be recorded.",
+                details={"binding_id": binding.binding_id, "status": record.status},
+            )
+        try:
+            replacement = binding.with_transformer_differential_association_lifecycle(record)
+            active.replace_measurement_binding(replacement)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_PERSISTENCE_FAILED",
+                message="Transformer differential association lifecycle could not be persisted.",
+                details={"binding_id": binding.binding_id, "diagnostic": str(exc)},
+            ) from exc
+        return replacement
+
+    def reconcile_transformer_differential_association_lifecycle(
+        self, *, binding_id: str
+    ) -> tuple[str, ...]:
+        """Compare persisted association evidence with live equipment and invalidate stale evidence."""
+        active = self._require_configuration()
+        try:
+            binding = active.get_measurement_binding(binding_id)
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_MEASUREMENT_BINDING_NOT_FOUND",
+                message=f"Protection measurement binding not found: {binding_id}",
+                details={"binding_id": binding_id},
+            ) from exc
+        record = binding.transformer_differential_association_lifecycle
+        if record is None:
+            return ("transformer differential association lifecycle evidence is not persisted",)
+        if record.status != "ACTIVE":
+            return (f"transformer differential association lifecycle is {record.status}",)
+        network = self._network_provider() if self._network_provider is not None else None
+        if network is None:
+            return ("active Core Network is unavailable; association lifecycle cannot be reconciled",)
+        diagnostics = []
+        try:
+            transformer = network.get_by_identity(record.transformer_id)
+            ct = network.get_by_identity(record.ct_id)
+        except (KeyError, ValueError):
+            diagnostics.append("transformer or CT identity is no longer present in the active Network")
+        else:
+            scheme_matches = tuple(
+                scheme for scheme in active.differential_schemes
+                if scheme.scheme_id == record.scheme_id
+                and binding.binding_id in scheme.measurement_binding_ids
+                and scheme.protected_object_id == record.transformer_id
+            )
+            checks = (
+                (len(scheme_matches) == 1, "active differential scheme membership or protected transformer changed"),
+                (binding.source_equipment_id == record.transformer_id,
+                 "binding transformer identity changed"),
+                (binding.instrument_id == record.ct_id, "binding CT identity changed"),
+                (binding.instrument_ratio == ct.ratio, "binding CT ratio changed"),
+                (binding.electrical_side.strip().upper() == record.winding_side,
+                 "transformer winding side changed"),
+                (transformer.equipment_incarnation_id == record.transformer_incarnation_id,
+                 "transformer equipment incarnation changed"),
+                (ct.equipment_incarnation_id == record.ct_incarnation_id,
+                 "CT equipment incarnation changed"),
+                (ct.polarity.value == record.ct_polarity, "CT physical polarity changed"),
+                (ct.primary_rated_current_a == record.ct_primary_rated_current_a,
+                 "CT primary rated current changed"),
+                (ct.secondary_rated_current_a == record.ct_secondary_rated_current_a,
+                 "CT secondary rated current changed"),
+                (binding.instrument_primary_side == record.ct_primary_side,
+                 "CT primary-side association changed"),
+                (binding.instrument_primary_component_fingerprint == record.ct_primary_component_fingerprint,
+                 "CT primary topology fingerprint changed"),
+                (binding.source_endpoint_reference.terminal_role == record.winding_terminal_role,
+                 "transformer winding terminal role changed"),
+                (binding.phase_or_sequence.strip().upper() == record.phase_or_sequence,
+                 "phase/sequence membership changed"),
+                (transformer.in_service and ct.in_service, "transformer or CT is out of service"),
+            )
+            diagnostics.extend(message for valid, message in checks if not valid)
+        if diagnostics:
+            replacement = binding.invalidate_transformer_differential_association(
+                "; ".join(diagnostics)
+            )
+            active.replace_measurement_binding(replacement)
+            return tuple(diagnostics)
+        return ()
+
+    def invalidate_transformer_differential_association(
+        self, *, binding_id: str, reason: str
+    ) -> ProtectionMeasurementBinding:
+        """Persist an explicit invalidation revision for a transformer 87T CT binding.
+
+        This changes only Protection project association metadata. It does not
+        mutate physical equipment, topology, commissioning state or relay state.
+        """
+        if not isinstance(binding_id, str) or not binding_id.strip():
+            raise ValueError("binding_id must be a non-empty string.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("reason must be a non-empty string.")
+        active = self._require_configuration()
+        try:
+            binding = active.get_measurement_binding(binding_id.strip())
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_MEASUREMENT_BINDING_NOT_FOUND",
+                message=f"Protection measurement binding not found: {binding_id}",
+                details={"binding_id": binding_id},
+            ) from exc
+        if binding.source_endpoint_reference.equipment_type is None or (
+            binding.source_endpoint_reference.equipment_type.value != "transformer"
+        ):
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_TARGET_INVALID",
+                message="Transformer differential association invalidation requires a transformer source endpoint.",
+                details={"binding_id": binding.binding_id},
+            )
+        try:
+            replacement = binding.invalidate_transformer_differential_association(reason)
+            active.replace_measurement_binding(replacement)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_INVALIDATION_FAILED",
+                message="Transformer differential association could not be invalidated.",
+                details={"binding_id": binding.binding_id, "diagnostic": str(exc)},
+            ) from exc
+        return replacement
+
     def validate_measurement_binding_associations(
         self,
         network: Network | None = None,
