@@ -508,6 +508,35 @@ class PreparedTransientStability:
             "schema_version": 1,
             "model_family": "synchronous_machine",
             "machine_models": tuple(machine_models),
+            "generic_dynamic_components": tuple({
+                "component_id": component.identity.component_id,
+                "model_id": component.identity.model_id,
+                "model_version": component.identity.model_version,
+                "state_descriptors": tuple({
+                    "name": item.name,
+                    "unit": item.unit,
+                    "base": item.base,
+                    "initial_value": item.initial_value,
+                    "initial_value_provenance": item.initial_value_provenance,
+                } for item in component.state_descriptors),
+                "initial_state": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].state,
+                "equilibrium_residual_norm": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].equilibrium_residual_norm,
+                "equilibrium_tolerance": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].equilibrium_tolerance,
+                "equilibrium_verified": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].equilibrium_verified,
+                "initialization_provenance": dict(
+                    self.dynamic_component_initializations[
+                        component.identity.component_id
+                    ].provenance
+                ),
+            } for component in self.dynamic_components),
         }
         result: dict[str, object] = {
             "project_id": self.project_id,
@@ -594,6 +623,12 @@ class PreparedTransientStability:
             raise TypeError("power_flow_result must be PowerFlowResult.")
         if not isinstance(dynamic_models, DynamicMachineModelRegistry):
             raise TypeError("dynamic_models must be DynamicMachineModelRegistry.")
+        if dynamic_component_models is not None and not isinstance(dynamic_component_models, DynamicComponentModelRegistry):
+            raise TypeError("dynamic_component_models must be DynamicComponentModelRegistry or None.")
+        if model_factories is not None and not isinstance(model_factories, DynamicComponentModelFactoryRegistry):
+            raise TypeError("model_factories must be DynamicComponentModelFactoryRegistry or None.")
+        if dynamic_component_models is not None and dynamic_component_models.all() and model_factories is None:
+            raise ValueError("Generic dynamic component associations require the exact model factory registry.")
         if not isinstance(source_revision, (tuple, list)) or len(source_revision) != 4 or any(
             isinstance(value, bool) or not isinstance(value, int) or value < 0
             for value in source_revision
