@@ -91,6 +91,13 @@ The organisational identity-provider decision is approved. V2 now exposes an inj
 
 This does not yet constitute a complete commissioning workflow. Dedicated append-only commands, evidence capture, audit persistence, invalidation and A3.26 qualification integration remain open. No commissioning approval or operational release is claimed.
 
+## A3.28.1 — Transformer ANSI 87 evaluation safety gate
+
+- The generic differential kernel now refuses every scheme whose protected object type is `transformer`, even when its configured phase-compensation map contains only zero values. This prevents direct kernel callers from treating un-compensated winding currents as a valid transformer differential evaluation.
+- The Application evaluation path also returns a typed, fail-closed domain error for transformer schemes before sample evaluation. The error identifies the scheme and protected transformer and states that the winding/CT association and transformer compensation contract is not implemented.
+- No settings, phase shift, vector group, winding association, CT ratio or polarity are inferred. Existing non-transformer differential evaluation is unchanged.
+- This is a source-level safety boundary, not transformer ANSI 87 implementation or operational acceptance.
+
 ## Status
 
 SOURCE AUDIT COMPLETE — IMPLEMENTATION OPEN.
