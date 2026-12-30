@@ -145,11 +145,16 @@ class DetachedTransientNetworkState:
         binding_keys = tuple((item.component_id, item.terminal_role) for item in bindings)
         if len(binding_keys) != len(set(binding_keys)):
             raise ValueError("Detached component terminal bindings must have unique component/terminal identities.")
+        binding_source_topology_revision = (
+            self.source_revision[1]
+            if self.source_revision is not None and len(self.source_revision) == 4
+            else self.topology_revision
+        )
         for binding in bindings:
             if binding.project_id != self.project_id or binding.activation_generation != self.activation_generation:
                 raise ValueError("Detached component terminal binding project/activation provenance is stale.")
-            if self.topology_revision is not None and binding.topology_revision != self.topology_revision:
-                raise ValueError("Detached component terminal binding topology revision is stale.")
+            if binding_source_topology_revision is not None and binding.topology_revision != binding_source_topology_revision:
+                raise ValueError("Detached component terminal binding source-topology revision is stale.")
             if binding.bus_id not in bus_ids:
                 raise ValueError(f"Detached component terminal binding references unknown Bus {binding.bus_id!r}.")
         object.__setattr__(self, "component_terminal_bindings", bindings)
@@ -167,8 +172,8 @@ class DetachedTransientNetworkState:
         for binding in conductor_bindings:
             if binding.project_id != self.project_id or binding.activation_generation != self.activation_generation:
                 raise ValueError("Detached component conductor binding project/activation provenance is stale.")
-            if self.topology_revision is not None and binding.topology_revision != self.topology_revision:
-                raise ValueError("Detached component conductor binding topology revision is stale.")
+            if binding_source_topology_revision is not None and binding.topology_revision != binding_source_topology_revision:
+                raise ValueError("Detached component conductor binding source-topology revision is stale.")
             if binding.bus_id not in bus_ids:
                 raise ValueError(f"Detached component conductor binding references unknown Bus {binding.bus_id!r}.")
         object.__setattr__(self, "component_conductor_bindings", conductor_bindings)
@@ -1277,6 +1282,8 @@ class TransientNetworkSolver:
         network_state: DetachedTransientNetworkState,
         machine_system: MultiMachineSystem,
         *,
+        system_base_mva: float | None = None,
+        bus_voltage_bases_kv: Mapping[str, float] | None = None,
         residual_tolerance: float = 1e-10,
         condition_limit: float = 1e12,
     ) -> None:
@@ -1284,11 +1291,6 @@ class TransientNetworkSolver:
             raise TypeError("network_state must be DetachedTransientNetworkState.")
         if not isinstance(machine_system, MultiMachineSystem):
             raise TypeError("machine_system must be MultiMachineSystem.")
-        if machine_system.component_count:
-            raise TypeError(
-                "TransientNetworkSolver currently assembles classical synchronous-machine Norton sources only; "
-                "contract-backed component terminal-current/network coupling is not yet supported."
-            )
         machine_ids = tuple(machine.machine_id for machine in machine_system.machines)
         if len(machine_ids) != len(set(machine_ids)):
             raise ValueError("Transient network solver received duplicate dynamic machine identities.")
@@ -1305,14 +1307,29 @@ class TransientNetworkSolver:
             raise ValueError("condition_limit must be finite and greater than one.")
         self.network_state = network_state
         self.machine_system = machine_system
+        self.system_base_mva = None if system_base_mva is None else float(system_base_mva)
+        if self.system_base_mva is not None and (not np.isfinite(self.system_base_mva) or self.system_base_mva <= 0.0):
+            raise ValueError("Transient network system_base_mva must be positive and finite.")
+        self.bus_voltage_bases_kv = {str(key): float(value) for key, value in (bus_voltage_bases_kv or {}).items()}
+        if any(not np.isfinite(value) or value <= 0.0 for value in self.bus_voltage_bases_kv.values()):
+            raise ValueError("Transient network Bus voltage bases must be positive and finite.")
         self.residual_tolerance = float(residual_tolerance)
         self.condition_limit = float(condition_limit)
 
-    def solve(self, state: np.ndarray, time: float) -> AlgebraicNetworkSolution:
+    def solve(
+        self,
+        state: np.ndarray,
+        time: float,
+        component_injection_input: DynamicAlgebraicInjectionInput | None = None,
+    ) -> AlgebraicNetworkSolution:
         evaluation_time = float(time)
         if not np.isfinite(evaluation_time):
             raise ValueError("Transient algebraic evaluation time must be finite.")
         dynamic_state = self.machine_system.validate_global_state(np.asarray(state, dtype=float))
+        if self.machine_system.component_count and component_injection_input is None:
+            raise ValueError("Registered dynamic components require an explicit same-stage algebraic current-injection input; omission is not treated as zero current.")
+        if component_injection_input is not None:
+            self._validate_component_injection_input(component_injection_input, evaluation_time)
         passive = YBusBuilder().build(_PreparedTransientPassiveView(self.network_state))
         matrix = passive.matrix.toarray().astype(np.complex128, copy=True)
         matrix, bus_to_index, reduced_bus_ids = self._contract_closed_switches(
@@ -1344,11 +1361,20 @@ class TransientNetworkSolver:
             source[index] += admittance * e_internal
             source_ids.append(str(machine.machine_id))
 
+        if component_injection_input is not None:
+            for node in component_injection_input.nodes:
+                if node.bus_id not in bus_to_index:
+                    raise ValueError(f"Component injection references Bus {node.bus_id!r} outside the contracted algebraic network.")
+                # Positive-into-network per-unit current is the RHS source in Y V = I.
+                source[bus_to_index[node.bus_id]] += node.current_system_pu
+                source_ids.extend(f"component:{item.component_id}:{item.terminal_role}" for item in node.contributions)
+
         # Partition after detached switch contraction. Each supported-source
         # island is solved independently so a singular block cannot hide the
         # result and diagnostics of another island.
         island_partition = self._partition_islands(
-            self.network_state, self.machine_system, bus_to_index, reduced_bus_ids
+            self.network_state, self.machine_system, bus_to_index, reduced_bus_ids,
+            component_injection_input=component_injection_input,
         )
         if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
             raise ValueError(
@@ -1407,10 +1433,29 @@ class TransientNetworkSolver:
                     machine.machine_id: float(machine.parameters.H)
                     for machine in self.machine_system.machines
                 },
+                "component_current_injection_input": None if component_injection_input is None else {
+                    "fingerprint": component_injection_input.fingerprint,
+                    "simulation_time": component_injection_input.simulation_time,
+                    "source_revision": component_injection_input.source_revision,
+                    "topology_revision": component_injection_input.topology_revision,
+                    "system_base_mva": component_injection_input.system_power_base_mva,
+                    "bus_ids": tuple(node.bus_id for node in component_injection_input.nodes),
+                    "contributions": tuple({
+                        "bus_id": node.bus_id, "component_id": item.component_id,
+                        "equipment_id": item.equipment_id, "terminal_role": item.terminal_role,
+                        "conductor_ids": item.conductor_ids,
+                        "bus_conductor_node_ids": item.bus_conductor_node_ids,
+                        "bus_attachment_ids": item.bus_attachment_ids,
+                        "current_system_pu": item.current_system_pu,
+                    } for node in component_injection_input.nodes for item in node.contributions),
+                },
                 "island_partition": {
                     "schema_version": 1,
                     "topology_revision": self.network_state.topology_revision,
-                    "supported_source_types": ("classical_synchronous_machine_norton",),
+                    "supported_source_types": (
+                        "classical_synchronous_machine_norton",
+                        *(("dynamic_component_terminal_current_injection",) if component_injection_input is not None else ()),
+                    ),
                     "aggregate_condition_policy": "maximum_of_island_condition_numbers",
                     "aggregate_residual_policy": "maximum_of_island_normalized_backward_errors",
                     "islands": tuple(island_solve_records),
@@ -1440,6 +1485,58 @@ class TransientNetworkSolver:
             }),
             **context,
         )
+
+    def _validate_component_injection_input(
+        self,
+        injection_input: DynamicAlgebraicInjectionInput,
+        evaluation_time: float,
+    ) -> None:
+        if not isinstance(injection_input, DynamicAlgebraicInjectionInput):
+            raise TypeError("component_injection_input must be DynamicAlgebraicInjectionInput.")
+        state = self.network_state
+        if state.project_id is None or state.activation_generation is None or state.source_revision is None:
+            raise ValueError("Component current injection requires complete detached project/activation/source provenance.")
+        if (injection_input.project_id != state.project_id
+            or injection_input.activation_generation != state.activation_generation
+            or injection_input.source_revision != state.source_revision
+            or injection_input.topology_revision != state.source_revision[1]):
+            raise ValueError("Component current injection project, activation or source-topology provenance is stale.")
+        if not np.isclose(injection_input.simulation_time, evaluation_time, rtol=0.0, atol=1e-12):
+            raise ValueError("Component current injection time does not match the algebraic DAE stage.")
+        if self.system_base_mva is None or not np.isclose(
+            injection_input.system_power_base_mva, self.system_base_mva, rtol=1e-9, atol=1e-12
+        ):
+            raise ValueError("Component current injection requires an exact matching prepared system MVA base.")
+        if not self.bus_voltage_bases_kv:
+            raise ValueError("Component current injection requires the prepared Bus voltage-base map.")
+        dynamic_component_ids = {item.identity.component_id for item in self.machine_system.components}
+        binding_keys = {
+            (item.component_id, item.equipment_id, item.terminal_role, item.conductor_id,
+             item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
+            for item in state.component_conductor_bindings
+        }
+        for node in injection_input.nodes:
+            if node.bus_id not in state.bus_ids:
+                raise ValueError(f"Component injection references unknown canonical Bus {node.bus_id!r}.")
+            expected_voltage_base = self.bus_voltage_bases_kv.get(node.bus_id)
+            if expected_voltage_base is None or not np.isclose(
+                node.system_voltage_base_kv, expected_voltage_base, rtol=1e-9, atol=1e-12
+            ):
+                raise ValueError(f"Component injection voltage base does not match canonical Bus {node.bus_id!r}.")
+            for contribution in node.contributions:
+                if contribution.component_id not in dynamic_component_ids:
+                    raise ValueError(f"Component injection references unregistered dynamic component {contribution.component_id!r}.")
+                if contribution.sign_convention != "positive_into_network":
+                    raise ValueError("Component injection current direction must be positive_into_network.")
+                physical_keys = {
+                    (contribution.component_id, contribution.equipment_id, contribution.terminal_role,
+                     conductor_id, bus_node_id, attachment_id, node.bus_id)
+                    for conductor_id, bus_node_id, attachment_id in zip(
+                        contribution.conductor_ids, contribution.bus_conductor_node_ids, contribution.bus_attachment_ids
+                    )
+                }
+                if not physical_keys.issubset(binding_keys):
+                    raise ValueError("Component injection phase identities do not match the captured Core conductor bindings.")
 
     @staticmethod
     def _solve_island_blocks(
@@ -1596,6 +1693,8 @@ class TransientNetworkSolver:
         machine_system: MultiMachineSystem,
         bus_to_index: Mapping[str, int],
         reduced_bus_ids: tuple[str, ...],
+        *,
+        component_injection_input: DynamicAlgebraicInjectionInput | None = None,
     ) -> tuple[dict[str, object], ...]:
         """Build deterministic components from the effective detached conductive network."""
         parent = {index: index for index in range(len(reduced_bus_ids))}
