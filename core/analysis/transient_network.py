@@ -1194,6 +1194,24 @@ class PreparedTransientStability:
                     ensure_ascii=False,
                     separators=(",", ":"),
                 )
+                equipment_injections = tuple(
+                    item for item in prepared_power_flow.injections
+                    if item.equipment_id == binding.equipment_id
+                )
+                if len(equipment_injections) != 1:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires exactly one "
+                        "captured equipment-level Power Flow injection record."
+                    )
+                equipment_injection = equipment_injections[0]
+                if (
+                    equipment_injection.terminal_role != binding.terminal_role
+                    or equipment_injection.bus_id != binding.bus_id
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} Power Flow injection "
+                        "does not match its exact Core terminal and Bus binding."
+                    )
                 voltage_base_kv = float(prepared_power_flow.bus_voltage_bases[binding.bus_id])
                 context_provenance = {
                     "project_id": project_id,
@@ -1206,8 +1224,19 @@ class PreparedTransientStability:
                     "bus_id": binding.bus_id,
                     "bus_voltage_base_kv": repr(voltage_base_kv),
                     "system_power_base_mva": repr(float(prepared_power_flow.base_mva)),
+                    "equipment_power_p_mw": repr(float(equipment_injection.p_mw)),
+                    "equipment_power_q_mvar": repr(float(equipment_injection.q_mvar)),
+                    "equipment_power_convention": "signed_Core_injection_mw_mvar",
                     "voltage_convention": "positive_sequence_bus_per_unit; angle_radians",
                 }
+                if equipment_injection.rated_power_mva is not None:
+                    context_provenance["equipment_rated_power_mva"] = repr(
+                        float(equipment_injection.rated_power_mva)
+                    )
+                if equipment_injection.rated_voltage_kv is not None:
+                    context_provenance["equipment_rated_voltage_kv"] = repr(
+                        float(equipment_injection.rated_voltage_kv)
+                    )
                 context = DynamicStageContext(
                     simulation_time=0.0,
                     terminal_voltages_pu={
