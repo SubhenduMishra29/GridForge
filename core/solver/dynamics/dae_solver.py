@@ -58,7 +58,11 @@ import numpy as np
 
 from .integrator import Integrator
 from .multimachine import MultiMachineSystem
-from .component_contract import DynamicStageContext, DynamicAlgebraicInjectionResult
+from .component_contract import (
+    DynamicAlgebraicInjectionInput,
+    DynamicStageContext,
+    DynamicAlgebraicInjectionResult,
+)
 
 
 # ======================================================================
