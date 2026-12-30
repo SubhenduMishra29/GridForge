@@ -58,7 +58,7 @@ import numpy as np
 
 from .integrator import Integrator
 from .multimachine import MultiMachineSystem
-from .component_contract import DynamicStageContext
+from .component_contract import DynamicStageContext, DynamicAlgebraicInjectionResult
 
 
 # ======================================================================
@@ -92,6 +92,7 @@ class AlgebraicNetworkSolution:
     switch_availability_states: Mapping[str, bool] = field(default_factory=dict)
     diagnostics: tuple[str, ...] = ()
     equipment_states: Mapping[str, bool] = field(default_factory=dict)
+    component_injection_result: DynamicAlgebraicInjectionResult | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.branch_currents, Mapping) or not isinstance(self.switch_states, Mapping) or not isinstance(self.switch_availability_states, Mapping) or not isinstance(self.equipment_states, Mapping):
@@ -149,6 +150,16 @@ class AlgebraicNetworkSolution:
             raise ValueError("topology_revision must be a non-negative integer.")
         if self.simulation_time is not None and not np.isfinite(float(self.simulation_time)):
             raise ValueError("simulation_time must be finite.")
+        if self.component_injection_result is not None:
+            result = self.component_injection_result
+            if not isinstance(result, DynamicAlgebraicInjectionResult):
+                raise TypeError("component_injection_result must use DynamicAlgebraicInjectionResult.")
+            if self.simulation_time is None or not np.isclose(result.simulation_time, float(self.simulation_time), rtol=0.0, atol=1e-12):
+                raise ValueError("Component injection result time must match the algebraic solution time.")
+            if self.topology_revision is None or result.topology_revision != self.topology_revision:
+                raise ValueError("Component injection result topology revision must match the algebraic solution.")
+            if result.accepted != self.accepted or dict(result.bus_voltages) != voltages:
+                raise ValueError("Component injection result acceptance and Bus voltages must match the algebraic solution.")
         object.__setattr__(self, "bus_voltages", MappingProxyType(voltages))
         object.__setattr__(self, "bus_ids", tuple(str(value) for value in self.bus_ids))
         object.__setattr__(self, "source_ids", tuple(str(value) for value in self.source_ids))
