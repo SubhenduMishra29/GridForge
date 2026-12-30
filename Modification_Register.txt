@@ -25737,3 +25737,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Source fetch-back/static inspection only; no executable or numerical verification.
 
 - Provenance follow-through: the transient study manifest now records the combined machine/component state layout, global state size, deterministic slices and exact combined initial state. Component slice offsets are expressed in global-vector coordinates.
+
+[A3.43 — Transient Application execution-path binding | 2026-12-30]
+- The transient-stability Application composition root now uses PreparedTransientStability.dynamic_system and its combined_initial_state rather than reconstructing a machine-only MultiMachineSystem and passing only the machine state vector.
+- If the prepared system contains generic dynamic components, Application now refuses the study with a specific explanation because the transient network algebraic solver does not yet consume their terminal-current injections. This prevents silent omission and false machine-only completion.
+- DAESolver/MultiMachineSystem already support component context/evaluation contracts, but the production stage-context provider that resolves exact Core terminal bindings to stage Bus phasors and lifecycle provenance remains unimplemented.
+- No heterogeneous component execution is enabled. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
