@@ -179,3 +179,12 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - The composition root creates and exposes the registry on Application and supplies it to study preparation. There are currently no production dynamic-component factories registered. A persisted association with an unknown/unavailable model therefore fails closed; no component is silently skipped or substituted.
 - This slice does not instantiate component physics, derive equilibrium states, register components with `MultiMachineSystem`, or couple current injections into the DAE/network solver.
 - Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-30 — Ninth implementation slice: component construction and equilibrium-validation boundary
+
+- Extended the exact-version factory protocol with an explicit `create_component(association)` operation. A registered factory must now both validate its immutable configuration and construct a component; validation-only registrations are no longer sufficient.
+- Added `DynamicComponentModelFactoryRegistry.create_and_initialize()`. It checks the supplied detached `DynamicStageContext` against the association's exact project and activation generation, requires operating-point terminal voltage data, constructs through the exact model/version factory, and verifies the returned component identity against the persisted association.
+- Initialization must return the canonical `DynamicInitializationResult`; state dimensions are checked against the component descriptors and equilibrium evidence must be verified within its declared tolerance. Construction/initialization failures are contextualized and fail closed.
+- The method deliberately accepts a caller-supplied context; it does not yet build that context from Power Flow bus phasors and canonical terminal bindings. No production component factory is registered, so no generic component physics is executable yet.
+- Next dependency: derive a detached per-component Power Flow initialization context from exact successful PF result/snapshot identity, terminal-to-Bus bindings and source revision, then pass it to this boundary. Component registration and network-current coupling remain open.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
