@@ -25694,3 +25694,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Applies the corresponding symmetrical-component positive-sequence projection and retains physical-current, system-pu, terminal and lifecycle provenance.
 - This is balanced positive-sequence reduction only; no zero/negative-sequence, neutral/earth or phase-domain fault network is claimed. The reduced record is not yet consumed by TransientNetworkSolver, and application bootstrap does not yet construct/register these dynamic component evaluators.
 - Source fetch-back only; no executable/numerical verification.
+
+[A3.37 — Generic dynamic-component model association | 2026-12-30]
+- Added project/activation-scoped DynamicComponentModelAssociation and DynamicComponentModelRegistry with exact component/equipment identity, model_id/model_version, immutable JSON-compatible configuration and to_dict/from_dict serialization.
+- Configuration is restricted to deterministic JSON-compatible values; non-finite floats, unsupported objects, unordered sets and invalid keys are rejected.
+- Exported through core.analysis. This does not yet add project package persistence, activation snapshots, factory dispatch, Study preparation, component initialization or bootstrap registration. No model physics or version is assumed.
+- Source fetch-back only; no executable or numerical verification.
