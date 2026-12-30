@@ -41,6 +41,7 @@ from core.solver.dynamics.component_contract import (
     DynamicComponentEvaluation,
     DynamicConductorCurrentInjection,
     DynamicAlgebraicInjectionInput,
+    DynamicComponentStageEvaluation,
     DynamicAlgebraicInjectionResult,
     build_dynamic_algebraic_injection_input,
     DynamicInitializationResult,
@@ -672,23 +673,23 @@ class PreparedTransientStability:
         state: np.ndarray,
         simulation_time: float,
         bus_voltages_pu: Mapping[str, complex],
-    ) -> DynamicAlgebraicInjectionInput:
-        """Evaluate every prepared component at one DAE stage and build its network input.
+    ) -> DynamicComponentStageEvaluation:
+        """Evaluate every prepared component once and retain both DAE equation outputs.
 
-        The supplied Bus voltages are the current algebraic coupling iterate. This
-        method is side-effect-free: it evaluates the already prepared component
-        instances against the captured global state and detached Core bindings,
-        then returns an immutable, provenance-bound injection input. It does not
-        perform the outer voltage/current convergence loop or accept an integrator
-        step.
+        The exact evaluation objects used to create terminal-current injections
+        are returned alongside their contexts. The DAE reuses these same objects
+        for differential derivative assembly after the network coupling converges.
         """
         if not self.dynamic_components:
-            raise ValueError("A component algebraic injection input requires at least one prepared dynamic component.")
+            raise ValueError("A component algebraic injection stage requires at least one prepared dynamic component.")
         state_vector = self.dynamic_system.validate_global_state(np.asarray(state, dtype=float))
         component_states = self.dynamic_system.unpack_component_states(state_vector)
         stage_time = float(simulation_time)
         if not np.isfinite(stage_time):
             raise ValueError("Dynamic component algebraic stage time must be finite.")
+        voltage_iterate = MappingProxyType({str(key): complex(value) for key, value in bus_voltages_pu.items()})
+        contexts: dict[str, DynamicStageContext] = {}
+        evaluations: dict[str, DynamicComponentEvaluation] = {}
         injections: list[DynamicConductorCurrentInjection] = []
         for component in self.dynamic_components:
             component_id = component.identity.component_id
@@ -696,17 +697,24 @@ class PreparedTransientStability:
                 component_id,
                 state_vector,
                 stage_time,
-                bus_voltages_pu,
+                voltage_iterate,
             )
             evaluation = component.evaluate(context, component_states[component_id])
             if not isinstance(evaluation, DynamicComponentEvaluation):
                 raise TypeError(
                     f"Dynamic component {component_id!r} returned an invalid stage evaluation."
                 )
+            contexts[component_id] = context
+            evaluations[component_id] = evaluation
             injections.extend(self.component_current_injections(component_id, evaluation))
-        return self.build_algebraic_injection_input(
+        injection_input = self.build_algebraic_injection_input(
             tuple(injections),
             simulation_time=stage_time,
+        )
+        return DynamicComponentStageEvaluation(
+            injection_input=injection_input,
+            component_contexts=contexts,
+            component_evaluations=evaluations,
         )
 
     @property
