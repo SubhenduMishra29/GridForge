@@ -4275,3 +4275,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Prevent generic TemperatureInstrumentInventory replacement from modifying or erasing commissioning_records; reserve history mutation for a dedicated authenticated Application lifecycle command.
 - [x] Include commissioning_records in the temperature inventory semantic event collection contract.
 - [ ] Implement trusted principal/policy provider and dedicated append-only approval/revocation/recommissioning command; a stored actor ID is not authentication.
+
+## 2026-12-30 — Transformer equipment-integrated monitoring and protection (GF-MASTER-0220)
+
+- [x] Inspect canonical Transformer Core model and preserve electrical-data ownership.
+- [x] Inspect BTD/OTD/WTD records, instrumentation wiring, MeasurementChannel qualification and existing alarm/trip associations.
+- [x] Inspect Relay, ProtectionElement, ProtectionProjectConfiguration, transformer differential scheme and Protection Study architecture.
+- [x] Confirm ANSI 49 is PARTIAL and no declared Buchholz gas/oil-surge, pressure-protection or oil-level function contract exists in the inspected Protection catalogue.
+- [x] Record that BTD applicability is manufacturer/equipment-specific and must not be universalised.
+- [ ] Resolve and incarnation-qualify each monitoring function's owning Core equipment identity; preserve legacy references as unresolved/stale until explicitly reconciled.
+- [ ] Build equipment-context read projections over existing canonical monitoring and Protection records.
+- [ ] Add missing typed Buchholz, pressure/gas and oil-level input/output semantics only after defining their manufacturer/project-specific configuration and action contracts.
+- [ ] Reconcile monitoring alarm/trip associations to exact ProtectionElement, scheme, MeasurementChannel and Application action target.
+- [ ] Define general equipment/function commissioning evidence and lifecycle, separate from study-model validation.
+- [ ] Supply trusted organisational identity/policy authorisation; approval must remain blocked when unavailable.
+- [ ] Source-level acceptance review and register freeze; runtime/test/GUI/engineering acceptance remains deferred.
+- **Status:** source audit complete; implementation open. No runtime or numerical acceptance claimed.
