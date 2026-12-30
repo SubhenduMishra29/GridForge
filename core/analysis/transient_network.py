@@ -309,6 +309,7 @@ class PreparedTransientStability:
     dynamic_component_initializations: Mapping[str, DynamicInitializationResult] = field(
         default_factory=lambda: MappingProxyType({})
     )
+    dynamic_component_associations: tuple[object, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -369,8 +370,20 @@ class PreparedTransientStability:
             descriptors = tuple(component.state_descriptors)
             if len(initializations[identity.component_id].state) != len(descriptors):
                 raise ValueError("Prepared dynamic component state dimensions must match its declared descriptors.")
+        associations = tuple(self.dynamic_component_associations)
+        association_ids = tuple(str(getattr(item, "component_id", "")) for item in associations)
+        if len(association_ids) != len(set(association_ids)) or set(association_ids) != set(component_ids):
+            if associations or dynamic_components:
+                raise ValueError("Prepared dynamic component associations, instances and initialization records must have identical unique identities.")
+        for association in associations:
+            if (
+                getattr(association, "project_id", None) != self.project_id
+                or getattr(association, "activation_generation", None) != self.activation_generation
+            ):
+                raise ValueError("Prepared dynamic component association project/activation provenance is stale.")
         object.__setattr__(self, "dynamic_components", dynamic_components)
         object.__setattr__(self, "dynamic_component_initializations", MappingProxyType(initializations))
+        object.__setattr__(self, "dynamic_component_associations", associations)
         if self.network.project_id != self.project_id:
             raise ValueError("Detached transient Network project identity does not match PreparedTransientStability.")
         if self.network.activation_generation != self.activation_generation:
@@ -509,6 +522,7 @@ class PreparedTransientStability:
             "model_family": "synchronous_machine",
             "machine_models": tuple(machine_models),
             "generic_dynamic_components": tuple({
+                "association": self.dynamic_component_associations[index].to_dict(),
                 "component_id": component.identity.component_id,
                 "model_id": component.identity.model_id,
                 "model_version": component.identity.model_version,
@@ -889,6 +903,7 @@ class PreparedTransientStability:
             thermal_environment,
             generic_components,
             generic_initializations,
+            tuple(component_associations),
         )
 
     @staticmethod
