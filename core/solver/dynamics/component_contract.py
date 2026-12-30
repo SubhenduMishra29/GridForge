@@ -460,6 +460,8 @@ __all__ = [
     "DynamicTerminalIdentity",
     "DynamicTerminalOutput",
     "DynamicComponentTerminalBinding",
+    "DynamicComponentConductorBinding",
+    "validate_component_conductor_bindings",
     "DynamicComponentEvaluation",
     "DynamicInitializationResult",
     "DynamicComponent",
