@@ -66,7 +66,7 @@ from .machine_models import (
 )
 from .component_contract import (
     DynamicComponent, DynamicComponentContractError, DynamicComponentEvaluation,
-    DynamicStageContext, validate_initialization,
+    DynamicStageContext, validate_component_evaluation, validate_initialization,
 )
 from .component_state_layout import DynamicComponentStateLayout
 
@@ -819,6 +819,7 @@ class MultiMachineSystem:
         *,
         machine_connection_states: Mapping[str, bool] | None = None,
         component_contexts: Mapping[str, DynamicStageContext] | None = None,
+        component_evaluations: Mapping[str, DynamicComponentEvaluation] | None = None,
         time: float = 0.0,
     ) -> np.ndarray:
         """
@@ -915,6 +916,11 @@ class MultiMachineSystem:
                 raise MultiMachineError(f"Component stage contexts must match exactly; missing={sorted(expected-supplied)}, extra={sorted(supplied-expected)}.")
             component_state = x[self._machine_state_size:]
             local_states = self._component_layout.unpack_states(component_state)
+            supplied_evaluations = None if component_evaluations is None else dict(component_evaluations)
+            if supplied_evaluations is not None and set(supplied_evaluations) != expected:
+                raise MultiMachineError(
+                    "Component evaluations must match exactly the registered component identities."
+                )
             evaluations = {}
             for component in self._components:
                 component_id = component.identity.component_id
@@ -922,9 +928,13 @@ class MultiMachineSystem:
                 if not isinstance(context, DynamicStageContext):
                     raise MultiMachineError(f"Invalid stage context for component {component_id}.")
                 try:
-                    evaluation = component.evaluate(context, local_states[component_id])
+                    if supplied_evaluations is None:
+                        evaluation = component.evaluate(context, local_states[component_id])
+                    else:
+                        evaluation = supplied_evaluations[component_id]
                     if not isinstance(evaluation, DynamicComponentEvaluation):
-                        raise DynamicComponentContractError("evaluate() returned an invalid evaluation type.")
+                        raise DynamicComponentContractError("Stage evaluation has an invalid type.")
+                    validate_component_evaluation(component, local_states[component_id], evaluation)
                     evaluations[component_id] = evaluation
                 except (DynamicComponentContractError, ValueError, TypeError) as exc:
                     raise MultiMachineError(f"Component {component_id} evaluation rejected: {exc}") from exc
@@ -932,8 +942,8 @@ class MultiMachineSystem:
                 derivative[self._machine_state_size:] = np.asarray(self._component_layout.assemble_derivatives(component_state, evaluations), dtype=float)
             except DynamicComponentContractError as exc:
                 raise MultiMachineError(f"Component derivative assembly rejected: {exc}") from exc
-        elif component_contexts:
-            raise MultiMachineError("Component contexts supplied without registered components.")
+        elif component_contexts or component_evaluations:
+            raise MultiMachineError("Component stage data supplied without registered components.")
 
         if not np.all(
             np.isfinite(
