@@ -906,6 +906,15 @@ class TransientStabilitySolver:
                 try:
                     event_batch = self.event_manager.process_interval(previous_time, self._time)
                 except Exception as exc:
+                    try:
+                        self._refresh_component_coupling_seed(pre_event_solution)
+                    except Exception as seed_error:
+                        raise failure(
+                            f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s.",
+                            stage="event_dispatch_seed_restore",
+                            cause=seed_error,
+                            failing_time=self._time,
+                        ) from seed_error
                     attempted = self.event_manager.history[history_start:]
                     executions.extend(attempted)
                     if attempted:
@@ -1036,6 +1045,12 @@ class TransientStabilitySolver:
             try:
                 event_batch = self.event_manager.process_interval(previous_time, self._time)
             except Exception as exc:
+                try:
+                    self._refresh_component_coupling_seed(pre_event_solution)
+                except Exception as seed_error:
+                    raise TransientStabilityError(
+                        f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s."
+                    ) from seed_error
                 attempted = self.event_manager.history[history_start:]
                 if attempted:
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
@@ -1086,6 +1101,12 @@ class TransientStabilitySolver:
         try:
             executions = self.event_manager.process(self._time)
         except Exception as exc:
+            try:
+                self._refresh_component_coupling_seed(pre_solution)
+            except Exception as seed_error:
+                raise TransientStabilityError(
+                    f"Current-time event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s."
+                ) from seed_error
             attempted = self.event_manager.history[history_start:]
             if attempted:
                 self._last_due_discontinuity = self._make_discontinuity(pre_solution, attempted, None, post_status="dispatch_failed")
