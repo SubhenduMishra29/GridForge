@@ -807,6 +807,12 @@ class SLDEditor(QWidget):
         # initial-layout state is established.
         if not getattr(self, "_initial_sizes_pending", False):
             return
+        # Workspace hosts commonly hide inactive editor widgets without
+        # destroying them. Do not realize queued dimensions against geometry
+        # retained from a deactivated workspace; showEvent retries the current
+        # workspace's queue after this editor becomes active again.
+        if not self.isVisible():
+            return
 
         # The outer body and central canvas establish the usable workbench
         # geometry. Apply canonical defaults once they are ready; nested
