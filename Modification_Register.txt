@@ -26021,3 +26021,8 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - The batch-run failure builder now captures the detached event owner's observed final topology revision, breaker states, and switch availability states into the failed partial result provenance, matching the existing successful-result evidence.
 - Failed partial results classify the observed runtime boundary as PARTIAL_COMMIT_REQUIRES_REINITIALIZATION, ROLLBACK_FAILED_REQUIRES_REINITIALIZATION, or OBSERVED_AT_FAILURE based on retained discontinuity outcomes. This does not relabel the last accepted pre-event trajectory sample as a post-event electrical solution.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[A3.92] STD-08 — Expose incremental-step event runtime failure provenance
+- Added last_step_runtime_state_provenance as an immutable read-only projection of the detached event owner's observed topology revision, breaker states, and switch availability states when the most recent incremental step fails during current-time dispatch, interval dispatch, or post-event DAE re-evaluation.
+- Failure classification distinguishes partial commit and rollback failure as requiring reinitialization; other observed failure-boundary states are explicitly labelled OBSERVED_AT_FAILURE. The projection is cleared on a new step, successful reinitialization, and reset so stale failure evidence is not presented as current.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
