@@ -149,6 +149,9 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_attempt = 0
         self._shutdown_diagnostics_publish_lock = Lock()
         self._shutdown_diagnostics_publish_in_progress = False
+        self._shutdown_diagnostics_source_revision_lock = Lock()
+        self._shutdown_diagnostics_source_revision = 0
+        self._shutdown_diagnostics_committed_source_revision = 0
         self._workspace_activation_handler: Callable[[str], None] | None = None
         self._contextual_toolbar: QToolBar | None = None
         self._contextual_action_router: Any | None = None
@@ -1027,6 +1030,12 @@ class MainWindow(QMainWindow):
             self._shutdown_diagnostics_publish_in_progress = False
             self._shutdown_diagnostics_publish_lock.release()
 
+    def reserve_shutdown_diagnostics_source_revision(self) -> int:
+        """Reserve an ordering token before collecting a shutdown progress snapshot."""
+        with self._shutdown_diagnostics_source_revision_lock:
+            self._shutdown_diagnostics_source_revision += 1
+            return self._shutdown_diagnostics_source_revision
+
     @property
     def shutdown_diagnostics_publish_in_progress(self) -> bool:
         """Return whether this window is currently publishing diagnostics."""
@@ -1043,6 +1052,16 @@ class MainWindow(QMainWindow):
             raise ValueError(
                 f"shutdown diagnostics snapshot is missing required fields: {tuple(sorted(missing))!r}"
             )
+
+        source_revision = snapshot.get("source_revision")
+        if (
+            not isinstance(source_revision, int)
+            or isinstance(source_revision, bool)
+            or source_revision <= 0
+        ):
+            raise ValueError("shutdown diagnostics source_revision must be a positive integer.")
+        if source_revision <= self._shutdown_diagnostics_committed_source_revision:
+            raise RuntimeError("A stale or out-of-order shutdown diagnostics snapshot was rejected.")
 
         status = snapshot["status"]
         if status not in {"incomplete", "complete"}:
@@ -1377,6 +1396,7 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_label = label
         self._shutdown_diagnostics_snapshot = frozen_snapshot
         self._shutdown_diagnostics_attempt = attempt
+        self._shutdown_diagnostics_committed_source_revision = source_revision
         committed_history = tuple(
             MappingProxyType({
                 "attempt": entry["attempt"],
