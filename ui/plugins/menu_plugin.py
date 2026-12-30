@@ -105,16 +105,17 @@ class MenuPlugin(QObject):
                 self._menus[spec.menu_id] = menu
                 self._owned_top_level_menus.append(menu)
                 self._populate_menu(menu, spec.actions, router)
-            # Keep the MainWindow-owned Modes menu before View.
+            # Keep the MainWindow-owned Modes menu inside Window so the
+            # requested native top-level menu sequence remains exact.
             modes_action = next((
                 action for action in menu_bar.actions()
                 if action.menu() is not None
                 and action.menu().objectName() == "GridForgeModesMenu"
             ), None)
-            view_menu = self._menus.get("view")
-            if modes_action is not None and view_menu is not None:
+            window_menu = self._menus.get("window")
+            if modes_action is not None and window_menu is not None:
                 menu_bar.removeAction(modes_action)
-                menu_bar.insertMenu(view_menu.menuAction(), modes_action)
+                window_menu.addAction(modes_action)
             self._initialized = True
             return menu_bar
         except Exception:
@@ -368,8 +369,8 @@ def default_menus() -> tuple[MenuSpec, ...]:
         )),
         MenuSpec("library", "Library", (
             a("view.libraries_workspace", "Engineering Libraries"),
-            a("view.equipment_browser", "Equipment Browser", separator_before=True),
-            unavailable("Import / manage library packages — provider unavailable", "Library package provider is not registered."),
+            unavailable("Library package import / management — provider unavailable", "Library package provider is not registered."),
+            unavailable("Equipment catalogue management — provider unavailable", "Library catalogue management provider is not registered."),
         )),
         MenuSpec("warehouse", "Warehouse", (
             unavailable("Warehouse inventory — provider unavailable", "Warehouse domain provider is not registered."),
@@ -393,14 +394,14 @@ def default_menus() -> tuple[MenuSpec, ...]:
         )),
         MenuSpec("tools", "Tools", (
             a("help.command_palette", "Command Palette", "Ctrl+K"),
-            a("view.toggle_tool_settings", "Tool Settings", separator_before=True),
             unavailable("Engineering utilities — provider unavailable", "Engineering utility provider is not registered."),
+            unavailable("Preferences and diagnostics — provider unavailable", "Engineering utility provider is not registered."),
         )),
         MenuSpec("window", "Window", (
             sub("window.panels", "Workspace Panels",
-                a("view.toggle_explorer", "Project Explorer"),
-                a("view.toggle_inspector", "Inspector"),
-                a("view.toggle_messages", "Messages & Diagnostics"),
+                unavailable("Project Explorer visibility is managed from View → Panels", "Use the canonical View panel command."),
+                unavailable("Inspector visibility is managed from View → Panels", "Use the canonical View panel command."),
+                unavailable("Messages visibility is managed from View → Panels", "Use the canonical View panel command."),
             ),
             unavailable("Arrange Windows — provider unavailable", "Window arrangement provider is not registered."),
             unavailable("Reset Workspace Layout — provider unavailable", "Workspace layout reset provider is not registered."),
