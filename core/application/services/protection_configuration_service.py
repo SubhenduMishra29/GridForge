@@ -18,7 +18,7 @@ from typing import Any
 from core.application.errors import DomainError, ResourceError
 from core.application.results import ApplicationResult
 from core.application.transaction import Transaction
-from core.model import Branch, Bus, CurrentTransformer, CVT, PT, EndpointReference, EquipmentType
+from core.model import Branch, Bus, CurrentTransformer, CVT, PT, EndpointReference, EquipmentType, Transformer
 from core.model.endpoint_reference import is_canonical_bus_attachment_id
 from core.network.connectivity import ConnectivityResolver
 from core.network.topology_endpoint_reference import TopologyEndpointReference
@@ -34,6 +34,7 @@ from core.protection.differential import (
 from core.protection.function_catalog import ProtectionFunctionStatus, get_protection_function
 from core.protection.input_contracts import validate_protection_input_contracts
 from core.protection.protection_measurement_binding import ProtectionMeasurementBinding
+from core.protection.transformer_differential_association import resolve_transformer_differential_ct_associations
 from core.application.synchronism_check import SynchronismCheckProjectConfiguration
 from core.protection.project_configuration import (
     ProtectionFunctionConfiguration,
@@ -1519,6 +1520,90 @@ class ProtectionConfigurationService:
                 "protection_element_id": scheme.protection_element_id,
             },
         )
+
+    def resolve_transformer_differential_ct_associations(self, scheme_id: str):
+        """Resolve explicit transformer HV/LV CT membership without evaluating 87T."""
+        if not isinstance(scheme_id, str) or not scheme_id.strip():
+            raise ValueError("scheme_id must be a non-empty string.")
+        active = self._require_configuration()
+        try:
+            scheme = active.get_differential_scheme(scheme_id.strip())
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_DIFFERENTIAL_SCHEME_NOT_FOUND",
+                message=f"Differential protection scheme not found: {scheme_id}",
+                details={"scheme_id": scheme_id},
+            ) from exc
+        self._validate_differential_scheme_ownership(active, scheme)
+        if scheme.protected_object_type != "transformer":
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_DIFFERENTIAL_TARGET_INVALID",
+                message="Transformer CT association resolution requires a transformer differential scheme.",
+                details={"scheme_id": scheme.scheme_id, "protected_object_type": scheme.protected_object_type},
+            )
+        network = self._network_provider() if self._network_provider is not None else None
+        if network is None:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_DIFFERENTIAL_NETWORK_UNAVAILABLE",
+                message="Transformer CT association resolution requires the authoritative Core Network.",
+                details={"scheme_id": scheme.scheme_id},
+            )
+        try:
+            transformer = network.get_by_identity(scheme.protected_object_id)
+        except (KeyError, ValueError) as exc:
+            raise ResourceError(
+                code="PROTECTION_TRANSFORMER_NOT_FOUND",
+                message=f"Protected transformer not found: {scheme.protected_object_id}",
+                details={"scheme_id": scheme.scheme_id, "transformer_id": scheme.protected_object_id},
+            ) from exc
+        if not isinstance(transformer, Transformer):
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_TARGET_NOT_TRANSFORMER",
+                message="Differential scheme target does not resolve to a Core Transformer.",
+                details={"scheme_id": scheme.scheme_id, "transformer_id": scheme.protected_object_id},
+            )
+        bindings = {}
+        current_transformers = {}
+        for binding_id in scheme.measurement_binding_ids:
+            try:
+                binding = active.get_measurement_binding(binding_id)
+            except KeyError as exc:
+                raise ResourceError(
+                    code="PROTECTION_DIFFERENTIAL_BINDING_NOT_FOUND",
+                    message=f"Transformer differential binding not found: {binding_id}",
+                    details={"scheme_id": scheme.scheme_id, "binding_id": binding_id},
+                ) from exc
+            bindings[binding_id] = binding
+            try:
+                instrument = network.get_by_identity(binding.instrument_id)
+            except (KeyError, ValueError) as exc:
+                raise ResourceError(
+                    code="PROTECTION_DIFFERENTIAL_CT_NOT_FOUND",
+                    message=f"Transformer differential CT not found: {binding.instrument_id}",
+                    details={"scheme_id": scheme.scheme_id, "binding_id": binding_id,
+                             "instrument_id": binding.instrument_id},
+                ) from exc
+            if not isinstance(instrument, CurrentTransformer):
+                raise DomainError(
+                    code="PROTECTION_DIFFERENTIAL_INSTRUMENT_NOT_CT",
+                    message="Transformer differential binding instrument must resolve to a Core CurrentTransformer.",
+                    details={"scheme_id": scheme.scheme_id, "binding_id": binding_id,
+                             "instrument_id": binding.instrument_id},
+                )
+            current_transformers[instrument.id] = instrument
+        try:
+            return resolve_transformer_differential_ct_associations(
+                transformer=transformer,
+                scheme=scheme,
+                bindings=bindings,
+                current_transformers=current_transformers,
+            )
+        except (TypeError, ValueError) as exc:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_DIFFERENTIAL_CT_ASSOCIATION_INVALID",
+                message="Transformer differential winding-to-CT association evidence is incomplete or inconsistent.",
+                details={"scheme_id": scheme.scheme_id, "diagnostic": str(exc)},
+            ) from exc
 
     def evaluate_differential_scheme(
         self, *, scheme_id: str, samples: Mapping[str, DifferentialCurrentSample]
