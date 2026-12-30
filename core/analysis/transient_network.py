@@ -1271,7 +1271,7 @@ class _PreparedTransientPassiveView:
 
 
 class TransientNetworkSolver:
-    """Solve detached passive network plus classical-machine Norton injections."""
+    """Solve detached passive network with machine Norton and typed component-current sources."""
 
     def __init__(
         self,
