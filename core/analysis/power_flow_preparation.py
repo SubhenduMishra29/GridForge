@@ -144,6 +144,8 @@ class PreparedInjection:
     bus_id: str
     p_mw: float
     q_mvar: float
+    rated_power_mva: float | None = None
+    rated_voltage_kv: float | None = None
 
     def __post_init__(self) -> None:
         for field_name in ("equipment_id", "equipment_type", "terminal_role", "bus_id"):
@@ -156,6 +158,13 @@ class PreparedInjection:
             if not math.isfinite(value):
                 raise ValueError(f"Prepared injection {field_name} must be finite.")
             object.__setattr__(self, field_name, value)
+        for field_name in ("rated_power_mva", "rated_voltage_kv"):
+            raw = getattr(self, field_name)
+            if raw is not None:
+                value = float(raw)
+                if not math.isfinite(value) or value <= 0.0:
+                    raise ValueError(f"Prepared injection {field_name} must be positive and finite when supplied.")
+                object.__setattr__(self, field_name, value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -400,6 +409,14 @@ class PowerFlowPreparation:
                     bus_id=str(bus_id),
                     p_mw=self._finite(p_mw, f"Injection '{equipment_id}' active power"),
                     q_mvar=self._finite(q_mvar, f"Injection '{equipment_id}' reactive power"),
+                    rated_power_mva=(
+                        None if getattr(equipment, "rated_power_mva", None) is None
+                        else self._finite_positive(getattr(equipment, "rated_power_mva"), f"Injection '{equipment_id}' rated power")
+                    ),
+                    rated_voltage_kv=(
+                        None if getattr(equipment, "rated_voltage_kv", None) is None
+                        else self._finite_positive(getattr(equipment, "rated_voltage_kv"), f"Injection '{equipment_id}' rated voltage")
+                    ),
                 ))
         return tuple(sorted(prepared, key=lambda item: item.equipment_id))
 
