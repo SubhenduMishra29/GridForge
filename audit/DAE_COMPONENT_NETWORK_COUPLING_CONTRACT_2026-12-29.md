@@ -208,3 +208,5 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - The prepared object retains the scoped system and immutable tuple representation of the combined initial state. Registration does not call initialize() a second time, so it does not replace or silently recompute the retained equilibrium evidence.
 - TransientNetworkSolver still explicitly rejects nonzero component_count. This registration slice therefore does not enable simulation or alter network/DAE solving. Component output evaluation, terminal current injection, iterative algebraic coupling and accepted-step semantics remain pending.
 - Verification: source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+- Provenance follow-through: the transient study manifest now records the combined dynamic-system model family, machine/component counts, global state size, deterministic machine and component slices, and the exact combined initial state. Component slice offsets are expressed in the combined vector after the synchronous-machine region.
