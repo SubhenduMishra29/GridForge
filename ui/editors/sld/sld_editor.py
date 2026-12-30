@@ -492,22 +492,30 @@ class SLDEditor(QWidget):
 
     def set_document_lifecycle(self, document_manager: object, *, activate, new_document, close_document) -> None:
         """Bind the tab strip to the canonical document lifecycle."""
+        if self._workspace_splitter_callbacks_disposed:
+            return
         self._document_tabs.bind(document_manager, activate=activate, new_document=new_document, close_document=close_document)
         self._refresh_canvas_controls()
         self._refresh_canvas_status()
 
     def refresh_document_tabs(self) -> None:
+        if self._workspace_splitter_callbacks_disposed:
+            return
         self._document_tabs.refresh()
         self._refresh_canvas_controls()
         self._refresh_canvas_status()
 
     def set_maximize_callback(self, callback) -> None:
+        if self._workspace_splitter_callbacks_disposed:
+            return
         if callback is not None and not callable(callback):
             raise TypeError("callback must be callable or None.")
         self._maximize_callback = callback
 
     def workspace_region_visibility(self) -> dict[str, bool]:
         """Capture effective visibility for canonical workspace regions."""
+        if self._workspace_splitter_callbacks_disposed:
+            return {}
         editor = getattr(self._editor_context, "editor", None)
         allowed = {region.region_id for region in getattr(editor, "regions", ())}
         return {
@@ -520,6 +528,8 @@ class SLDEditor(QWidget):
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
         """Capture splitter geometry while retaining preferred sizes for hidden panes."""
+        if self._workspace_splitter_callbacks_disposed:
+            return {}
         self._capture_last_visible_splitter_sizes()
         region_keys = {
             "body": ("left", "canvas", "sidebar"),
@@ -729,6 +739,8 @@ class SLDEditor(QWidget):
         return not frame.isHidden()
 
     def apply_editor_definition(self, definition: object) -> None:
+        if self._workspace_splitter_callbacks_disposed:
+            return
         preferred: dict[str, int] = {}
         first_application = not self._editor_definition_applied
         old_preferred = self._region_preferred_sizes.copy()
@@ -1326,6 +1338,8 @@ class SLDEditor(QWidget):
             button.blockSignals(False)
 
     def set_presentation_maximized(self, maximized: bool) -> None:
+        if self._workspace_splitter_callbacks_disposed:
+            return
         maximized = bool(maximized)
         if self._presentation_maximized == maximized:
             return
@@ -1598,6 +1612,8 @@ class SLDEditor(QWidget):
 
     def set_workbench_mode(self, mode: str) -> None:
         """Keep SLD inspection available while gating authoring-only controls."""
+        if self._workspace_splitter_callbacks_disposed:
+            return
         normalized = str(mode).strip().lower()
         if normalized not in {"edit", "study"}:
             raise ValueError("mode must be 'edit' or 'study'.")
@@ -1610,6 +1626,8 @@ class SLDEditor(QWidget):
         self._tool_settings.setEnabled(editing_enabled)
 
     def set_editor_context(self, context: object | None) -> None:
+        if self._workspace_splitter_callbacks_disposed:
+            return
         self._editor_context = context
         setter = getattr(self._tool_shelf, "refresh_runtime_state", None)
         if callable(setter):
