@@ -940,19 +940,30 @@ class TransientStabilitySolver:
                 try:
                     event_batch = self.event_manager.process_interval(previous_time, self._time)
                 except Exception as exc:
+                    # Capture dispatch evidence before attempting seed recovery:
+                    # recovery itself may fail, but must not erase the event history.
+                    attempted = tuple(self.event_manager.history[history_start:])
+                    executions.extend(attempted)
+                    dispatch_discontinuity = (
+                        self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
+                        if attempted and any(item.status != "not_attempted" for item in attempted)
+                        else None
+                    )
                     try:
                         self._refresh_component_coupling_seed(pre_event_solution)
                     except Exception as seed_error:
+                        if dispatch_discontinuity is not None:
+                            discontinuities.append(dispatch_discontinuity)
+                        if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
+                            self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
                         raise failure(
                             f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s.",
                             stage="event_dispatch_seed_restore",
                             cause=seed_error,
                             failing_time=self._time,
                         ) from seed_error
-                    attempted = self.event_manager.history[history_start:]
-                    executions.extend(attempted)
-                    if attempted and any(item.status != "not_attempted" for item in attempted):
-                        discontinuities.append(self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed"))
+                    if dispatch_discontinuity is not None:
+                        discontinuities.append(dispatch_discontinuity)
                     if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
                         self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
                     dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
@@ -1083,16 +1094,25 @@ class TransientStabilitySolver:
             try:
                 event_batch = self.event_manager.process_interval(previous_time, self._time)
             except Exception as exc:
+                # Preserve the dispatch record before seed recovery, which can
+                # fail independently of the event transaction.
+                attempted = tuple(self.event_manager.history[history_start:])
+                self._last_step_event_executions = self._last_step_event_executions + attempted
+                dispatch_discontinuity = (
+                    self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
+                    if attempted and any(item.status != "not_attempted" for item in attempted)
+                    else None
+                )
+                if dispatch_discontinuity is not None:
+                    self._last_step_discontinuity = dispatch_discontinuity
                 try:
                     self._refresh_component_coupling_seed(pre_event_solution)
                 except Exception as seed_error:
                     raise TransientStabilityError(
-                        f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s."
+                        f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s.",
+                        failing_stage="event_dispatch_seed_restore",
+                        cause_type=type(seed_error).__name__,
                     ) from seed_error
-                attempted = self.event_manager.history[history_start:]
-                self._last_step_event_executions = self._last_step_event_executions + tuple(attempted)
-                if attempted and any(item.status != "not_attempted" for item in attempted):
-                    self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
                 dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
                 raise TransientStabilityError(
                     f"Event dispatch failed at t={self._time:.12g} s; inspect last_step_discontinuity.",
