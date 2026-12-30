@@ -600,7 +600,12 @@ class SLDEditor(QWidget):
                 continue
             setter = getattr(self, "set_region_visible", None)
             if callable(setter):
-                setter(region_id, visible, user=True)
+                # Persisted workspace visibility is a preference, not a fresh
+                # manual action. Preserve its override semantics without
+                # invalidating the saved splitter dimensions loaded alongside it.
+                setter(region_id, visible, user=False)
+                self._region_user_overrides.add(region_id)
+                self._region_user_visibility[region_id] = visible
             else:
                 frame.setVisible(visible)
 
@@ -877,6 +882,26 @@ class SLDEditor(QWidget):
         """Give an engineer's drag precedence over deferred saved geometry."""
         if splitter_id in self._pending_workspace_splitter_sizes:
             self._workspace_splitter_user_adjustments.add(splitter_id)
+
+    def _invalidate_deferred_splitter_preferences(self, region_id: str) -> None:
+        """Discard pending sizes invalidated by an explicit panel-layout change."""
+        affected = {
+            "tool_shelf": {"left", "body"},
+            "explorer": {"left", "body"},
+            "sidebar": {"sidebar", "body"},
+            "overlay": {"sidebar", "body"},
+            "tool_settings": {"center"},
+            "elements": {"bottom"},
+            "diagnostics": {"bottom"},
+        }.get(region_id, set())
+        for splitter_id in affected:
+            if splitter_id in self._pending_workspace_splitter_sizes:
+                self._pending_workspace_splitter_sizes.pop(splitter_id, None)
+                self._workspace_splitter_user_adjustments.add(splitter_id)
+        self._initial_sizes_pending = (
+            not self._canonical_initial_sizes_applied
+            or bool(self._pending_workspace_splitter_sizes)
+        )
 
     def _capture_last_visible_splitter_sizes(self) -> None:
         """Remember non-collapsed user sizes before a panel is hidden."""
@@ -1161,6 +1186,8 @@ class SLDEditor(QWidget):
             self.region_visibility_changed.emit(region_id, bool(self.region_visibility(region_id)))
             return
         was_visible = not frame.isHidden()
+        if user and was_visible != visible:
+            self._invalidate_deferred_splitter_preferences(region_id)
         if was_visible and not visible:
             self._capture_last_visible_splitter_sizes()
         frame.setVisible(visible)
