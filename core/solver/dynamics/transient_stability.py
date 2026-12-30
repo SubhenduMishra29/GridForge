@@ -225,7 +225,13 @@ class TransientDiscontinuity:
         ids = tuple(str(value) for value in self.event_ids)
         if ids != tuple(item.event_id for item in executions):
             raise ValueError("Discontinuity event IDs must match ordered event executions.")
-        if self.post_status not in {"succeeded", "dispatch_failed", "post_evaluation_failed"}:
+        if self.post_status not in {
+            "succeeded",
+            "dispatch_failed",
+            "post_evaluation_failed",
+            "post_evaluation_failed_rolled_back",
+            "post_evaluation_rollback_failed",
+        }:
             raise ValueError("Unsupported discontinuity post-state status.")
         pre_state = np.asarray(self.pre_state, dtype=float).copy()
         if pre_state.ndim != 1 or not np.all(np.isfinite(pre_state)):
