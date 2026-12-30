@@ -3220,3 +3220,6 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 
 ## 2026-12-30 — SH-11 A3.22 contribution integration
 Integrated Madhuri PR #2129 into the #2022 continuation branch at squash commit `96e103b321846ef3ddffd65bdce76b27b34a4e1f`. Project/activation-scoped AcquisitionProfileChanged invalidation now covers profile upsert/removal and atomic temperature-channel/profile command execute/undo/redo; Instrumentation projection refreshes on physical wiring, Protection and Control dependency events. Source-only; worker-thread delivery and engineer acceptance remain open.
+
+### A3.27 follow-on — append-only history protection
+Generic temperature inventory replacement now rejects any modification to `commissioning_records`; the Application event contract recognizes that collection for the future dedicated command. This prevents ordinary instrument/calibration updates and generic undo from silently rewriting approval history. No positive approval action is exposed yet: actor identity and a persisted record are not authentication. Trusted identity/policy authorization and dedicated append-only Application lifecycle remain open. Source fetch-back only; no tests/runtime/GUI checks.
