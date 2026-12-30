@@ -3303,3 +3303,5 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - PreparedTransientStability retains generic component objects and initialization evidence in its provenance manifest.
 - This remains source implementation only. No production factories are registered; generic components are not registered with MultiMachineSystem and their terminal currents are not coupled into the network/DAE solve. Acceptance and numerical verification remain open.
 - Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+- Follow-up source hardening retains the exact persisted generic association/configuration in the prepared study manifest, rejects duplicate equipment/component ownership across the machine and generic registries, and requires the exact terminal key plus complete Power Flow provenance at the factory boundary.
