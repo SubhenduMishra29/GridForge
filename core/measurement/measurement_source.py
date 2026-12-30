@@ -10,6 +10,7 @@ import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any
 
 
@@ -170,6 +171,14 @@ class PhysicalMeasurementSource:
         )
 
 
+class MeasurementInstallationMode(str, Enum):
+    """Physical relationship between an instrument and monitored equipment."""
+
+    INTEGRAL = "integral"
+    EXTERNAL = "external"
+    LEGACY_UNQUALIFIED = "legacy_unqualified"
+
+
 @dataclass(frozen=True, slots=True)
 class MeasurementSourceInstallation:
     """Project-declared physical installation/monitoring association.
@@ -185,6 +194,7 @@ class MeasurementSourceInstallation:
     monitored_equipment_type: str
     monitored_point_id: str
     installation_location: str | None = None
+    installation_mode: MeasurementInstallationMode | str = MeasurementInstallationMode.LEGACY_UNQUALIFIED
 
     def __post_init__(self) -> None:
         for field in ("installation_id", "source_id", "interface_id",
@@ -194,6 +204,15 @@ class MeasurementSourceInstallation:
             self, "monitored_equipment_type",
             _token(self.monitored_equipment_type, "monitored_equipment_type"),
         )
+        try:
+            mode = self.installation_mode if isinstance(self.installation_mode, MeasurementInstallationMode) else MeasurementInstallationMode(str(self.installation_mode).strip().lower())
+        except (TypeError, ValueError) as exc:
+            raise ValueError("installation_mode must be integral, external, or legacy_unqualified.") from exc
+        object.__setattr__(self, "installation_mode", mode)
+        if mode is MeasurementInstallationMode.LEGACY_UNQUALIFIED and self.installation_location is not None:
+            # Location is descriptive only; it must never be used to infer
+            # integral/external ownership for legacy records.
+            pass
         if self.installation_location is not None:
             object.__setattr__(
                 self, "installation_location",
@@ -208,21 +227,26 @@ class MeasurementSourceInstallation:
             "monitored_equipment_type": self.monitored_equipment_type,
             "monitored_point_id": self.monitored_point_id,
             "installation_location": self.installation_location,
+            "installation_mode": self.installation_mode.value,
         }
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "MeasurementSourceInstallation":
         if not isinstance(data, Mapping):
             raise TypeError("Measurement source installation must be a mapping.")
-        expected = {"installation_id", "source_id", "interface_id",
-                    "monitored_equipment_id", "monitored_equipment_type",
-                    "monitored_point_id", "installation_location"}
-        if set(data) != expected:
+        legacy = {"installation_id", "source_id", "interface_id",
+                  "monitored_equipment_id", "monitored_equipment_type",
+                  "monitored_point_id", "installation_location"}
+        current = legacy | {"installation_mode"}
+        if set(data) not in (legacy, current):
             raise ValueError("Measurement source installation fields are not canonical.")
-        return cls(**{key: data[key] for key in expected})
+        values = {key: data[key] for key in data}
+        values.setdefault("installation_mode", MeasurementInstallationMode.LEGACY_UNQUALIFIED)
+        return cls(**values)
 
 
 __all__ = [
+    "MeasurementInstallationMode",
     "MeasurementSourceInstallation",
     "MeasurementSourceInterface",
     "PhysicalMeasurementSource",
