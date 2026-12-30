@@ -4271,3 +4271,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Instrumentation workspace refreshes on physical wiring, Protection, Control component/connection/dependency/program, temperature inventory, MeasurementChannel, acquisition adapter/profile, Core network/topology and project lifecycle events.
 - Refresh events invalidate presentation only; projections re-read authoritative Application state and do not mutate engineering records.
 - Status: SOURCE IMPLEMENTED — ENGINEER ACCEPTANCE OPEN. Worker-thread delivery, live freshness refresh cadence, save/reopen, undo/redo, project-switch and engineer acceptance remain pending.
+
+- [x] Prevent generic TemperatureInstrumentInventory replacement from modifying or erasing commissioning_records; reserve history mutation for a dedicated authenticated Application lifecycle command.
+- [x] Include commissioning_records in the temperature inventory semantic event collection contract.
+- [ ] Implement trusted principal/policy provider and dedicated append-only approval/revocation/recommissioning command; a stored actor ID is not authentication.
