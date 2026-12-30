@@ -1216,6 +1216,70 @@ class MainWindow(QMainWindow):
                 )
             del next_history[:excess]
 
+        # Validate the staged retained ledger and its eviction aggregate as one
+        # coherent view before any Qt presentation or public state is changed.
+        if len(next_history) > self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT:
+            raise RuntimeError("Shutdown diagnostics history exceeds its configured bound.")
+        retained_attempts = [int(entry["attempt"]) for entry in next_history]
+        if (
+            any(value <= 0 for value in retained_attempts)
+            or retained_attempts != sorted(set(retained_attempts))
+            or (retained_attempts and retained_attempts[-1] != attempt)
+        ):
+            raise RuntimeError("Shutdown diagnostics retained attempt order is inconsistent.")
+        retained_ids = set(retained_attempts)
+        for entry in next_history:
+            entry_attempt = int(entry["attempt"])
+            for field in ("superseded_attempts", "recovered_attempts"):
+                references = tuple(entry.get(field, ()))
+                if len(references) != len(set(references)):
+                    raise RuntimeError(f"Shutdown diagnostics {field} contains duplicate attempt IDs.")
+                if any(
+                    not isinstance(reference, int)
+                    or isinstance(reference, bool)
+                    or reference <= 0
+                    or reference >= entry_attempt
+                    for reference in references
+                ):
+                    raise RuntimeError(f"Shutdown diagnostics {field} contains an invalid attempt ID.")
+                if any(reference in retained_ids for reference in references):
+                    raise RuntimeError(
+                        f"Shutdown diagnostics {field} duplicates an attempt still represented in retained history."
+                    )
+
+        summary_fields = (
+            "pruned_records", "incomplete_records", "complete_records",
+            "recovered_records", "superseded_records",
+            "superseded_attempt_references", "recovered_attempt_references",
+        )
+        for field in summary_fields:
+            value = next_pruned_summary.get(field)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise RuntimeError(f"Shutdown diagnostics eviction summary has an invalid {field} count.")
+        if (
+            next_pruned_summary["incomplete_records"]
+            + next_pruned_summary["complete_records"]
+            != next_pruned_summary["pruned_records"]
+            or next_pruned_summary["recovered_records"] > next_pruned_summary["incomplete_records"]
+            or next_pruned_summary["superseded_records"] > next_pruned_summary["incomplete_records"]
+        ):
+            raise RuntimeError("Shutdown diagnostics eviction outcome counts are inconsistent.")
+        first_pruned = next_pruned_summary.get("first_pruned_attempt")
+        last_pruned = next_pruned_summary.get("last_pruned_attempt")
+        if next_pruned_summary["pruned_records"] == 0:
+            if first_pruned is not None or last_pruned is not None:
+                raise RuntimeError("Empty shutdown diagnostics eviction summary has attempt boundaries.")
+        elif (
+            not isinstance(first_pruned, int)
+            or isinstance(first_pruned, bool)
+            or not isinstance(last_pruned, int)
+            or isinstance(last_pruned, bool)
+            or first_pruned <= 0
+            or last_pruned < first_pruned
+            or (retained_attempts and last_pruned >= retained_attempts[0])
+        ):
+            raise RuntimeError("Shutdown diagnostics eviction boundaries conflict with retained history.")
+
         lifecycle_phase = lifecycle["phase"]
         pending_editors = registered_ids
         failures = tuple(
