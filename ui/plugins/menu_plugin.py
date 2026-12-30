@@ -147,6 +147,13 @@ class MenuPlugin(QObject):
 
             if not isinstance(item, MenuActionSpec):
                 raise TypeError("Menu entries must be MenuActionSpec or MenuSubmenuSpec.")
+            if not item.action_id:
+                action = QAction(item.text, self)
+                action.setEnabled(False)
+                action.setToolTip("This menu is reserved for a domain command provider that is not registered yet.")
+                action.setStatusTip(action.toolTip())
+                menu.addAction(action)
+                continue
             if item.action_id in self._actions:
                 raise ValueError(f"Duplicate menu action ID: {item.action_id!r}")
             router.require(item.action_id)
@@ -259,7 +266,12 @@ class MenuPlugin(QObject):
 
 
 def default_menus() -> tuple[MenuSpec, ...]:
-    """Return a compact engineering menu taxonomy using existing action IDs."""
+    """Return the native engineering menu taxonomy using canonical action IDs.
+
+    Menus whose domain command providers have not yet been registered remain
+    visible with an explicit disabled explanation; they never advertise a
+    command that the action router cannot dispatch.
+    """
     def a(
         action_id: str,
         text: str,
@@ -276,65 +288,100 @@ def default_menus() -> tuple[MenuSpec, ...]:
     ) -> MenuSubmenuSpec:
         return MenuSubmenuSpec(menu_id, title, tuple(items), separator_before)
 
+    def pending(menu_id: str) -> MenuSubmenuSpec:
+        return sub(
+            f"{menu_id}.availability",
+            "Availability",
+            MenuActionSpec("", "Commands are not registered in this workspace yet."),
+        )
+
     return (
         MenuSpec("file", "File", (
             a("project.new", "New Project", "Ctrl+N"),
             a("project.open", "Open Project…", "Ctrl+O"),
             a("project.save", "Save Project", "Ctrl+S"),
             a("project.save_as", "Save Project As…", "Ctrl+Shift+S"),
-            a("project.merge_preview", "Compare / Merge Revisions…", separator_before=True),
             a("project.close", "Close Project", "Ctrl+W", True),
             a("application.exit", "Exit", "Alt+F4", True),
         )),
         MenuSpec("edit", "Edit", (
-            a("edit.undo", "Undo", "Ctrl+Z"),
-            a("edit.redo", "Redo", "Ctrl+Y"),
-            a("edit.undo_project", "Undo Project Change", separator_before=True),
-            a("edit.redo_project", "Redo Project Change"),
-            a("edit.delete_selection", "Delete Selection", "Delete", True),
-            a("edit.select_all", "Select All", "Ctrl+A"),
-            a("edit.copy", "Copy", "Ctrl+C"),
-            a("edit.paste", "Paste", "Ctrl+V"),
+            a("undo", "Undo", "Ctrl+Z"),
+            a("redo", "Redo", "Ctrl+Y"),
+            a("copy", "Copy", "Ctrl+C", True),
+            a("paste", "Paste", "Ctrl+V"),
+            a("delete", "Delete Selection", "Delete"),
+            a("edit.select_all", "Select All", "Ctrl+A", True),
             a("edit.cut", "Cut", "Ctrl+X"),
-            a("edit.rotate", "Rotate 90° Clockwise", "R", separator_before=True),
+            a("edit.rotate", "Rotate 90° Clockwise", "R", True),
             a("edit.rotate_ccw", "Rotate 90° Counter-clockwise", "Shift+R"),
+            a("edit.mirror_horizontal", "Mirror Horizontally", separator_before=True),
+            a("edit.mirror_vertical", "Mirror Vertically"),
         )),
         MenuSpec("view", "View", (
             sub("view.panels", "Panels",
                 a("view.toggle_explorer", "Project Explorer"),
-                a("view.layers", "SLD Layers"),
-                a("view.equipment_browser", "Equipment Browser"),
+                a("view.toggle_tool_shelf", "Tool Shelf"),
+                a("view.toggle_elements", "Elements"),
                 a("view.toggle_inspector", "Inspector"),
                 a("view.toggle_tool_settings", "Tool Settings"),
                 a("view.toggle_messages", "Messages & Diagnostics"),
             ),
-            sub("view.navigation", "Canvas Navigation",
-                a("view.fit", "Fit SLD View"),
-                a("view.zoom_in", "Zoom In"),
-                a("view.zoom_out", "Zoom Out"),
-                a("view.pan", "Pan"),
+            sub("view.display", "Display",
+                a("view.layers", "SLD Layers"),
+                a("view.equipment_browser", "Equipment Browser"),
             ),
-            sub("view.network", "Network Views",
-                a("view.topology", "Network Topology"),
-                a("view.map", "Geographic / Layout Map"),
-            ),
-            a("view.maximize_editor", "Maximize Editor", "Ctrl+Space"),
         )),
-        MenuSpec("network", "Network", (
-            a("network.commit_draft", "Commit Network Draft", "Ctrl+Shift+Enter"),
+        MenuSpec("project", "Project", (
+            a("project.clone", "Clone Project…"),
+            a("project.fork", "Fork Project…"),
+            a("network.commit_draft", "Commit Network Draft", "Ctrl+Shift+Enter", True),
         )),
-        MenuSpec("study", "Studies", (
-            a("study.cases", "Study Cases"),
-            a("view.reports", "Reports", separator_before=True),
+        MenuSpec("default", "Default", (
+            pending("default"),
+        )),
+        MenuSpec("revision-control", "Rev Control", (
+            a("project.merge_preview", "Compare / Merge Revisions…"),
+            a("undo_project", "Undo Project Change", separator_before=True),
+            a("redo_project", "Redo Project Change"),
+        )),
+        MenuSpec("library", "Library", (
+            a("view.libraries_workspace", "Open Libraries Workspace"),
+            a("view.equipment_browser", "Equipment Browser", separator_before=True),
+        )),
+        MenuSpec("warehouse", "Warehouse", (
+            pending("warehouse"),
+        )),
+        MenuSpec("rules", "Rules", (
+            a("view.layers", "SLD Layers and Display Rules"),
+        )),
+        MenuSpec("real-time", "Real-Time", (
+            pending("real-time"),
+        )),
+        MenuSpec("data-x", "Data-X", (
+            a("view.reports", "Engineering Reports"),
+        )),
+        MenuSpec("tools", "Tools", (
+            a("help.command_palette", "Command Palette", "Ctrl+K"),
+            a("select", "Select Tool", separator_before=True),
+            a("move", "Move Tool"),
+            a("pan", "Pan View"),
+            a("zoom_in", "Zoom In"),
+            a("zoom_out", "Zoom Out"),
+            a("fit_view", "Fit View"),
+        )),
+        MenuSpec("window", "Window", (
+            a("view.sld_workspace", "SLD Workspace"),
+            a("view.control_workspace", "Control Workspace"),
+            a("view.protection_workspace", "Protection Workspace"),
+            a("view.study_workspace", "Studies Workspace"),
+            a("view.maximize_editor", "Maximize / Restore Editor", "Ctrl+Space", True),
         )),
         MenuSpec("help", "Help", (
-            a("help.command_palette", "Command Palette", "Ctrl+K"),
             a("help.getting_started", "Getting Started"),
             a("help.recovery_artifacts", "Recovery Artifact Evidence…", separator_before=True),
             a("help.about", "About GridForge"),
         )),
     )
-
 
 def create_menu_plugin(parent: Optional[QObject] = None) -> MenuPlugin:
     return MenuPlugin(parent=parent)
