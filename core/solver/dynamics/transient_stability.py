@@ -1220,10 +1220,11 @@ class TransientStabilitySolver:
         try:
             owner.restore_event_state(snapshot)
             self._refresh_component_coupling_seed(pre_event_solution)
-        except Exception:
+        except Exception as rollback_error:
             return self.event_manager.annotate_post_event_transaction_rollback(
                 executions,
                 succeeded=False,
+                failure=rollback_error,
             )
         return self.event_manager.annotate_post_event_transaction_rollback(
             executions,
