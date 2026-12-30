@@ -1175,6 +1175,7 @@ class DAESolver:
 __all__ = [
     "AlgebraicNetworkSolution",
     "NetworkSolver",
+    "ComponentInjectionProvider",
     "MechanicalPowerMap",
     "DAESolverError",
     "DAEConfigurationError",
