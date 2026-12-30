@@ -186,7 +186,6 @@ class TransientStabilityError(RuntimeError):
         failing_time: float | None = None,
         failing_stage: str = "solver",
         cause_type: str | None = None,
-        failing_stage: str = "solver",
     ) -> None:
         super().__init__(message)
         self.partial_result = partial_result
@@ -194,7 +193,6 @@ class TransientStabilityError(RuntimeError):
         self.failing_time = None if failing_time is None else float(failing_time)
         self.failing_stage = str(failing_stage)
         self.cause_type = None if cause_type is None else str(cause_type)
-        self.failing_stage = str(failing_stage)
         self.diagnostic_message = str(message)
 
 
@@ -812,7 +810,6 @@ class TransientStabilitySolver:
                 failing_time=failing_time,
                 failing_stage=stage,
                 cause_type=type(cause).__name__ if cause is not None else None,
-                failing_stage=stage,
             )
 
         cancelled_at_entry = should_cancel is not None and should_cancel()
