@@ -204,7 +204,9 @@ class ToolShelf(QWidget):
             button.setText("" if self._compact_mode else definition.display_name)
             button.setCheckable(True)
             button.setAutoRaise(True)
-            button.setIconSize(QSize(22, 22))
+            # Preserve the canonical 72:52 electrical-symbol artwork ratio.
+            # Generic interaction icons remain resolved by the same provider.
+            button.setIconSize(QSize(28, 20))
             button.setToolButtonStyle(
                 Qt.ToolButtonStyle.ToolButtonIconOnly
                 if self._compact_mode
