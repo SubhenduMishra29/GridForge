@@ -330,8 +330,10 @@ def _shutdown_components(
         stop_on_error=True,
     )
     if errors:
+        failed_contexts = ", ".join(context for context, _error in errors)
         raise BaseExceptionGroup(
-            "One or more application shell resources failed to dispose; failed operations remain retryable.",
+            "Application shell shutdown failed in: "
+            f"{failed_contexts}. Failed operations remain retryable.",
             [error for _context, error in errors],
         )
 
