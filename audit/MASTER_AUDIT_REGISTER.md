@@ -3223,3 +3223,12 @@ Integrated Madhuri PR #2129 into the #2022 continuation branch at squash commit 
 
 ### A3.27 follow-on — append-only history protection
 Generic temperature inventory replacement now rejects any modification to `commissioning_records`; the Application event contract recognizes that collection for the future dedicated command. This prevents ordinary instrument/calibration updates and generic undo from silently rewriting approval history. No positive approval action is exposed yet: actor identity and a persisted record are not authentication. Trusted identity/policy authorization and dedicated append-only Application lifecycle remain open. Source fetch-back only; no tests/runtime/GUI checks.
+
+## GF-MASTER-0220 — Transformer equipment-integrated monitoring and protection — SOURCE AUDIT COMPLETE, IMPLEMENTATION OPEN
+
+- Reframed the temperature-only development track as equipment-associated monitoring and protection, retaining canonical Core equipment, MeasurementChannel, Control, Protection, Application and Study ownership.
+- Existing transformer differential configuration supports `protected_object_type="transformer"`; ANSI 49 thermal overload is PARTIAL. No declared Buchholz gas/oil-surge, pressure-protection or oil-level function contract was found in the inspected Protection catalogue.
+- `TemperatureInstrument.asset_id` is used as the associated equipment ID in source fixtures but is not currently resolved/incarnation-qualified by the temperature service. Existing alarm/trip bindings do not alone validate the owning equipment, ProtectionElement or action-target join.
+- Temperature-specific commissioning history is not a general equipment/function commissioning lifecycle. Trusted identity/organisational authorisation and approved functional-test evidence remain prerequisites; study-model validation stays independent.
+- See `audit/TRANSFORMER_EQUIPMENT_MONITORING_PROTECTION_RECONCILIATION_2026-12-30.md`. Next: canonical equipment association/incarnation contract and read projection, then only the missing typed Protection function contracts. BTD remains manufacturer/equipment-specific.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, accessibility or numerical checks were run.
