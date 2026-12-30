@@ -38,6 +38,7 @@ from core.protection.transformer_differential_commissioning_approval import (
 from core.protection.transformer_differential_commissioning_approval_persistence import (
     project_scheme_commissioning_approval_status,
     read_scheme_approval_history,
+    scheme_configuration_fingerprint,
     with_appended_approval_record,
 )
 
@@ -98,6 +99,12 @@ class TransformerDifferentialCommissioningService:
                 message="Transformer 87T differential scheme is not present in the active Protection configuration.",
                 details={"scheme_id": snapshot.scheme_id},
             ) from exc
+        if snapshot.scheme_configuration_fingerprint != scheme_configuration_fingerprint(scheme):
+            raise DomainError(
+                code="PROTECTION_87T_SCHEME_CONFIGURATION_STALE",
+                message="87T commissioning evidence does not match the current differential scheme configuration.",
+                details={"scheme_id": scheme.scheme_id},
+            )
         if (
             scheme.protected_object_type != "transformer"
             or scheme.protected_object_id != snapshot.transformer_id
