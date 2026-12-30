@@ -232,6 +232,7 @@ class TransientDiscontinuity:
             "dispatch_failed_rolled_back",
             "dispatch_failed_rollback_failed",
             "post_evaluation_failed",
+            "post_evaluation_failed_partial_commit",
             "post_evaluation_failed_rolled_back",
             "post_evaluation_rollback_failed",
         }:
@@ -1139,7 +1140,7 @@ class TransientStabilitySolver:
                         else (
                             "post_evaluation_rollback_failed"
                             if event_transaction is not None
-                            else "post_evaluation_failed"
+                            else "post_evaluation_failed_partial_commit"
                         )
                     )
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status)
@@ -1229,7 +1230,7 @@ class TransientStabilitySolver:
                     else (
                         "post_evaluation_rollback_failed"
                         if event_transaction is not None
-                        else "post_evaluation_failed"
+                        else "post_evaluation_failed_partial_commit"
                     )
                 )
                 self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, None, post_status=rollback_status)
