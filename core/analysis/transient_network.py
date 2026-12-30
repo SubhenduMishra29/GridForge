@@ -550,7 +550,7 @@ class PreparedTransientStability:
                         component.identity.component_id
                     ].provenance
                 ),
-            } for component in self.dynamic_components),
+            } for index, component in enumerate(self.dynamic_components)),
         }
         result: dict[str, object] = {
             "project_id": self.project_id,
