@@ -25987,3 +25987,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Preserve action-attempt discontinuity evidence and the accepted pre-event trajectory sample in run() partial results when seed recovery fails. Snapshot-acquisition batches containing only not_attempted records remain evidence, not electrical discontinuities.
 - Incremental step() retains the captured execution records and dispatch discontinuity when seed recovery fails, and reports the distinct event_dispatch_seed_restore stage/cause type.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[A3.86] STD-08 — Reconcile interval-dispatch discontinuities with atomic rollback outcome
+- Interval dispatch failures now distinguish ordinary dispatch failure, successful atomic rollback (dispatch_failed_rolled_back), and failed atomic rollback (dispatch_failed_rollback_failed) using the immutable EventExecution transaction evidence.
+- A rolled-back dispatch discontinuity reports the accepted pre-event topology revision rather than the transient revision observed during an event action. Rollback-failure evidence retains the recorded post-event revision and is not represented as restored.
+- Batches containing only not_attempted snapshot-acquisition records remain execution evidence without an electrical discontinuity.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
