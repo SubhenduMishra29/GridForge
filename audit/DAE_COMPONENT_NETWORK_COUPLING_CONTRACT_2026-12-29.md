@@ -215,7 +215,7 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 
 - Corrected the transient-stability Application composition root to consume PreparedTransientStability.dynamic_system rather than constructing a new machine-only MultiMachineSystem(prepared.machines). The prepared combined initial state is now the state passed to TransientStabilityAnalysis.
 - Added an explicit Application-level refusal when the prepared system contains generic dynamic components. The current transient network algebraic solver does not yet consume their terminal-current injections; the study now fails with a specific explanation rather than silently dropping prepared components and running an incomplete machine-only study.
-- The low-level DAESolver and MultiMachineSystem already provide a component-context provider/evaluation path, but no production stage-context provider currently resolves each component's canonical Core terminal binding against the stage Bus phasors and lifecycle provenance. That is the next dependency; this slice deliberately does not fabricate one.
+- The low-level DAESolver and MultiMachineSystem provide a component-context provider/evaluation path. PreparedTransientStability now supplies the production detached stage-context provider, resolving each component's exact captured Core terminal binding against complete stage Bus phasors, explicit Bus voltage base and project/activation/topology/source-revision provenance.
 - No heterogeneous component execution or network coupling is enabled. Solver current injection and iterative algebraic coupling remain open.
 - Verification: source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
 
