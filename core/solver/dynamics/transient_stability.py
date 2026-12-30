@@ -1034,12 +1034,10 @@ class TransientStabilitySolver:
             )
 
         result_provenance = dict(self.provenance)
-        runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
-        runtime_event_state = getattr(runtime_owner, "event_state", None)
-        if runtime_event_state is not None:
-            result_provenance["final_detached_network_revision"] = runtime_event_state.topology_revision
-            result_provenance["final_switch_states"] = dict(runtime_event_state.breaker_states)
-            result_provenance["switch_availability_states"] = dict(runtime_event_state.snapshot.switch_available_states)
+        result_provenance.update(self._event_runtime_state_provenance(
+            tuple(discontinuities),
+            observation_status="OBSERVED_AT_COMPLETION",
+        ))
 
         return self._build_result(
             times, states, voltages, powers, algebraic_quality, executions, discontinuities,
@@ -1353,48 +1351,90 @@ class TransientStabilitySolver:
     def _event_runtime_state_provenance(
         self,
         discontinuities: tuple[TransientDiscontinuity, ...] = (),
+        *,
+        observation_status: str = "OBSERVED_AT_FAILURE",
     ) -> Mapping[str, object]:
-        """Return one immutable runtime-state projection for batch and step failures."""
-        owner = getattr(self.dae_solver.network_solver, "__self__", None)
-        if owner is None:
-            return MappingProxyType({
-                "final_detached_network_revision": None,
-                "final_switch_states": MappingProxyType({}),
-                "switch_availability_states": MappingProxyType({}),
-                "final_event_runtime_state_status": "OWNER_UNAVAILABLE",
-                "event_runtime_state_capture_status": "UNAVAILABLE",
-                "event_runtime_state_unavailable_reason": "Network solver has no bound event-state owner.",
-            })
-        event_state = getattr(owner, "event_state", None)
-        if event_state is None:
-            return MappingProxyType({
-                "final_detached_network_revision": None,
-                "final_switch_states": MappingProxyType({}),
-                "switch_availability_states": MappingProxyType({}),
-                "final_event_runtime_state_status": "EVENT_STATE_UNAVAILABLE",
-                "event_runtime_state_capture_status": "UNAVAILABLE",
-                "event_runtime_state_unavailable_reason": "Bound network owner does not expose detached event state.",
-            })
+        """Return a detached, failure-safe projection of event-owned runtime state."""
         statuses = {item.post_status for item in discontinuities}
         if statuses.intersection({
             "dispatch_failed_partial_commit",
             "post_evaluation_failed_partial_commit",
         }):
-            status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
+            runtime_status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
         elif statuses.intersection({
             "dispatch_failed_rollback_failed",
             "post_evaluation_rollback_failed",
         }):
-            status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
+            runtime_status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
         else:
-            status = "OBSERVED_AT_FAILURE"
+            runtime_status = observation_status
+
+        revision = None
+        breaker_states: Mapping[str, bool] = MappingProxyType({})
+        availability_states: Mapping[str, bool] = MappingProxyType({})
+        failures: list[str] = []
+        try:
+            owner = getattr(self.dae_solver.network_solver, "__self__", None)
+        except Exception as exc:
+            owner = None
+            failures.append(f"event owner lookup failed: {type(exc).__name__}: {exc}")
+        if owner is None:
+            capture_status = "UNAVAILABLE" if not failures else "FAILED"
+            reason = "Network solver has no bound event-state owner." if not failures else "; ".join(failures)
+            runtime_status = "OWNER_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
+        else:
+            try:
+                event_state = getattr(owner, "event_state", None)
+            except Exception as exc:
+                event_state = None
+                failures.append(f"event-state lookup failed: {type(exc).__name__}: {exc}")
+            if event_state is None:
+                capture_status = "UNAVAILABLE" if not failures else "FAILED"
+                reason = "Bound network owner does not expose detached event state." if not failures else "; ".join(failures)
+                runtime_status = "EVENT_STATE_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
+            else:
+                try:
+                    raw_revision = event_state.topology_revision
+                    if isinstance(raw_revision, bool) or not isinstance(raw_revision, int) or raw_revision < 0:
+                        raise ValueError("topology_revision must be a non-negative integer")
+                    revision = raw_revision
+                except Exception as exc:
+                    failures.append(f"topology revision unavailable: {type(exc).__name__}: {exc}")
+
+                def capture_switch_map(raw: object, field_name: str) -> Mapping[str, bool]:
+                    if not isinstance(raw, Mapping):
+                        raise TypeError(f"{field_name} must be a mapping")
+                    converted: dict[str, bool] = {}
+                    for key, value in raw.items():
+                        identity = str(key).strip()
+                        if not identity or not isinstance(value, bool):
+                            raise ValueError(f"{field_name} contains an invalid identity or non-boolean state")
+                        converted[identity] = value
+                    return MappingProxyType(converted)
+
+                try:
+                    breaker_states = capture_switch_map(event_state.breaker_states, "breaker_states")
+                except Exception as exc:
+                    failures.append(f"breaker states unavailable: {type(exc).__name__}: {exc}")
+                try:
+                    snapshot = event_state.snapshot
+                    availability_states = capture_switch_map(
+                        snapshot.switch_available_states,
+                        "switch_available_states",
+                    )
+                except Exception as exc:
+                    failures.append(f"switch availability unavailable: {type(exc).__name__}: {exc}")
+                capture_status = "CAPTURED" if not failures else "PARTIAL"
+                reason = None if not failures else "; ".join(failures)
+                if failures:
+                    runtime_status = "CAPTURE_PARTIAL"
         return MappingProxyType({
-            "final_detached_network_revision": event_state.topology_revision,
-            "final_switch_states": MappingProxyType(dict(event_state.breaker_states)),
-            "switch_availability_states": MappingProxyType(dict(event_state.snapshot.switch_available_states)),
-            "final_event_runtime_state_status": status,
-            "event_runtime_state_capture_status": "CAPTURED",
-            "event_runtime_state_unavailable_reason": None,
+            "final_detached_network_revision": revision,
+            "final_switch_states": breaker_states,
+            "switch_availability_states": availability_states,
+            "final_event_runtime_state_status": runtime_status,
+            "event_runtime_state_capture_status": capture_status,
+            "event_runtime_state_unavailable_reason": reason,
         })
 
     def _refresh_component_coupling_seed(self, solution: DAESolution) -> None:
