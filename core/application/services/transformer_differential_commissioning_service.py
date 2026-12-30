@@ -259,6 +259,10 @@ class TransformerDifferentialCommissioningService:
             snapshot = self._live_snapshot_provider(scheme.scheme_id)
         except Exception:
             return "UNQUALIFIED"
+        if not isinstance(snapshot, TransformerDifferentialCommissioningSnapshot):
+            return "UNQUALIFIED"
+        if self._scope_provider() != (snapshot.project_id, snapshot.activation_generation):
+            return "STALE"
         status = project_scheme_commissioning_approval_status(scheme, snapshot)
         if status not in {"APPROVED", "REVOKED"}:
             return status
