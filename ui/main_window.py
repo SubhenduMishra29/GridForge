@@ -1110,6 +1110,24 @@ class MainWindow(QMainWindow):
         for index, operation in enumerate(failed_operations):
             require_string(operation, f"failed_operations[{index}]")
 
+        # A completed shutdown is terminal for this MainWindow. Reject stale
+        # incomplete reports rather than allowing a delayed retry callback to
+        # regress the visible status or rewrite recovered history.
+        current_status = self._shutdown_diagnostics_snapshot.get("status")
+        if current_status == "complete" and status != "complete":
+            raise RuntimeError(
+                "A completed shutdown diagnostics report cannot be regressed."
+            )
+        if status == "complete":
+            if not lifecycle["complete"] or not editor_host["complete"]:
+                raise ValueError(
+                    "A complete shutdown report requires completed lifecycle and editor-host teardown."
+                )
+            if failed_operations:
+                raise ValueError(
+                    "A complete shutdown report cannot contain failed operations."
+                )
+
         # Prepare every state transition locally. No public snapshot, attempt ID,
         # recovery marker or history entry is committed until the status surface
         # has accepted the complete presentation update.
