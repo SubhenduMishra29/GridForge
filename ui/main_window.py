@@ -114,6 +114,7 @@ class MainWindow(QMainWindow):
         self._controller = controller
         self._plugin_registry = plugin_registry
         self._close_handler = close_handler
+        self._close_event_in_progress = False
 
         self._central_widget: QWidget | None = None
 
@@ -1009,16 +1010,23 @@ class MainWindow(QMainWindow):
         self._close_handler = close_handler
 
     def closeEvent(self, event: Any) -> None:
-        """Resolve dirty-project shutdown before allowing the Qt window to close."""
-        if self._close_handler is None:
-            # Closing without the composition-owned transition boundary could
-            # bypass dirty-project resolution; fail closed.
+        """Resolve project state and complete shell teardown before Qt closes."""
+        if self._close_handler is None or self._close_event_in_progress:
             event.ignore()
             return
-        if self._close_handler():
-            event.accept()
-        else:
+        self._close_event_in_progress = True
+        try:
+            if self._close_handler():
+                event.accept()
+            else:
+                event.ignore()
+        except BaseException:
+            # Never allow an exception in a Qt close callback to bypass the
+            # composition-owned retry path or accept a partially torn-down shell.
             event.ignore()
+            raise
+        finally:
+            self._close_event_in_progress = False
 
     def publish_shutdown_diagnostics(self, snapshot: Mapping[str, object]) -> None:
         """Serialize diagnostics publication and reject overlapping attempts."""
