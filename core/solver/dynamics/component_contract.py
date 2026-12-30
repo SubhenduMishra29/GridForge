@@ -559,6 +559,7 @@ class DynamicConductorCurrentInjection:
     bus_id: str
     current_a: complex
     current_system_pu: complex
+    phase_sequence: str
     project_id: str
     activation_generation: int
     topology_revision: int
@@ -577,6 +578,8 @@ class DynamicConductorCurrentInjection:
         if role not in {"A", "B", "C"}:
             raise DynamicComponentContractError("Positive-sequence phase injection supports only A/B/C conductors.")
         object.__setattr__(self, "conductor_role", role)
+        if self.phase_sequence not in {"ABC", "ACB"}:
+            raise DynamicComponentContractError("phase_sequence must be explicitly 'ABC' or 'ACB'.")
         for field in ("current_a", "current_system_pu"):
             value = complex(getattr(self, field))
             if not isfinite(value.real) or not isfinite(value.imag):
@@ -650,12 +653,114 @@ def map_positive_sequence_current_to_conductors(
             bus_id=binding.bus_id,
             current_a=conversion.physical_current_a * factor,
             current_system_pu=conversion.system_current_pu * factor,
+            phase_sequence=output.phase_sequence,
             project_id=binding.project_id,
             activation_generation=binding.activation_generation,
             topology_revision=binding.topology_revision,
         ))
     return tuple(result)
 
+
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicPositiveSequenceCurrentInjection:
+    """Auditable positive-sequence reduction of one physical ABC terminal set."""
+
+    component_id: str
+    equipment_id: str
+    terminal_role: str
+    bus_id: str
+    current_a: complex
+    current_system_pu: complex
+    phase_sequence: str
+    conductor_ids: tuple[str, str, str]
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+
+    def __post_init__(self) -> None:
+        for field in ("component_id", "equipment_id", "terminal_role", "bus_id", "project_id"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise DynamicComponentContractError(f"{field} cannot be empty.")
+            object.__setattr__(self, field, value.strip())
+        if self.phase_sequence not in {"ABC", "ACB"}:
+            raise DynamicComponentContractError("phase_sequence must be explicitly 'ABC' or 'ACB'.")
+        conductor_ids = tuple(str(item).strip() for item in self.conductor_ids)
+        if len(conductor_ids) != 3 or any(not item for item in conductor_ids) or len(set(conductor_ids)) != 3:
+            raise DynamicComponentContractError("Positive-sequence reduction requires three distinct conductor identities.")
+        object.__setattr__(self, "conductor_ids", conductor_ids)
+        for field in ("current_a", "current_system_pu"):
+            value = complex(getattr(self, field))
+            if not isfinite(value.real) or not isfinite(value.imag):
+                raise DynamicComponentContractError(f"{field} must be finite.")
+            object.__setattr__(self, field, value)
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise DynamicComponentContractError("activation_generation must be positive.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("topology_revision must be non-negative.")
+
+
+def reduce_abc_conductor_injections_to_positive_sequence(
+    injections: Sequence[DynamicConductorCurrentInjection],
+) -> tuple[DynamicPositiveSequenceCurrentInjection, ...]:
+    """Reduce complete balanced ABC/ACB terminal sets into positive-sequence current.
+
+    This is the explicit boundary between physical phase-current records and
+    the existing positive-sequence network model. It does not model zero- or
+    negative-sequence network response.
+    """
+    items = tuple(injections)
+    if any(not isinstance(item, DynamicConductorCurrentInjection) for item in items):
+        raise DynamicComponentContractError("Positive-sequence reduction accepts typed conductor injections only.")
+    groups: dict[tuple[str, str, str, str, str, int, int, str], list[DynamicConductorCurrentInjection]] = {}
+    for item in items:
+        key = (
+            item.component_id, item.equipment_id, item.terminal_role, item.bus_id,
+            item.project_id, item.activation_generation, item.topology_revision,
+            item.phase_sequence,
+        )
+        groups.setdefault(key, []).append(item)
+    result = []
+    rotation = complex(-0.5, sqrt(3.0) / 2.0)
+    for key in sorted(groups):
+        group = groups[key]
+        roles = tuple(item.conductor_role for item in group)
+        if len(group) != 3 or set(roles) != {"A", "B", "C"}:
+            raise DynamicComponentContractError(
+                f"Positive-sequence reduction requires exactly one A/B/C injection per terminal; group={key!r}."
+            )
+        if len({item.conductor_id for item in group}) != 3:
+            raise DynamicComponentContractError("Positive-sequence reduction received duplicate conductor identities.")
+        if len({item.bus_attachment_id for item in group}) != 3:
+            raise DynamicComponentContractError("Each physical phase conductor must retain its own exact Bus attachment.")
+        by_role = {item.conductor_role: item for item in group}
+        ia, ib, ic = (by_role[role] for role in ("A", "B", "C"))
+        if key[-1] == "ABC":
+            factor_b, factor_c = rotation, rotation.conjugate()
+        else:
+            factor_b, factor_c = rotation.conjugate(), rotation
+        current_a = (ia.current_a + factor_b * ib.current_a + factor_c * ic.current_a) / 3.0
+        current_system_pu = (
+            ia.current_system_pu
+            + factor_b * ib.current_system_pu
+            + factor_c * ic.current_system_pu
+        ) / 3.0
+        result.append(DynamicPositiveSequenceCurrentInjection(
+            component_id=key[0],
+            equipment_id=key[1],
+            terminal_role=key[2],
+            bus_id=key[3],
+            current_a=current_a,
+            current_system_pu=current_system_pu,
+            phase_sequence=key[7],
+            conductor_ids=(ia.conductor_id, ib.conductor_id, ic.conductor_id),
+            project_id=key[4],
+            activation_generation=key[5],
+            topology_revision=key[6],
+        ))
+    return tuple(result)
 
 __all__ = [
     "DYNAMIC_COMPONENT_CONTRACT_VERSION",
@@ -667,6 +772,8 @@ __all__ = [
     "DynamicTerminalOutput",
     "DynamicCurrentBaseConversion",
     "DynamicConductorCurrentInjection",
+    "DynamicPositiveSequenceCurrentInjection",
+    "reduce_abc_conductor_injections_to_positive_sequence",
     "convert_dynamic_terminal_current_to_system_pu",
     "map_positive_sequence_current_to_conductors",
     "DynamicComponentTerminalBinding",
