@@ -30,7 +30,11 @@ from core.numerical.ybus import YBusBuilder
 from core.model.conductor import ConductorThermalEnvironment
 from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
 from core.solver.dynamics.machine_models import ClassicalSynchronousMachine
-from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
+from core.solver.dynamics.component_contract import (
+    DynamicComponentTerminalBinding,
+    DynamicComponentConductorBinding,
+    validate_component_conductor_bindings,
+)
 from core.solver.dynamics.multimachine import MultiMachineSystem
 from core.solver.power_flow.result import PowerFlowResult
 from core.analysis.transient_scenario import (
@@ -89,6 +93,7 @@ class DetachedTransientNetworkState:
     active_fault: object | None = None
     topology_revision: int | None = None
     component_terminal_bindings: tuple[DynamicComponentTerminalBinding, ...] = ()
+    component_conductor_bindings: tuple[DynamicComponentConductorBinding, ...] = ()
 
     def __post_init__(self) -> None:
         bus_ids = tuple(str(bus_id) for bus_id in self.bus_ids)
@@ -134,6 +139,25 @@ class DetachedTransientNetworkState:
             if binding.bus_id not in bus_ids:
                 raise ValueError(f"Detached component terminal binding references unknown Bus {binding.bus_id!r}.")
         object.__setattr__(self, "component_terminal_bindings", bindings)
+        conductor_bindings = tuple(self.component_conductor_bindings)
+        if any(not isinstance(item, DynamicComponentConductorBinding) for item in conductor_bindings):
+            raise TypeError("Detached component conductor bindings must use the immutable typed contract.")
+        conductor_keys = tuple(
+            (item.component_id, item.terminal_role, item.conductor_role)
+            for item in conductor_bindings
+        )
+        if len(conductor_keys) != len(set(conductor_keys)):
+            raise ValueError("Detached component conductor bindings must have unique component/terminal/conductor identities.")
+        if len({item.bus_conductor_node_id for item in conductor_bindings}) != len(conductor_bindings):
+            raise ValueError("Detached component conductor bindings cannot reuse a Bus conductor node.")
+        for binding in conductor_bindings:
+            if binding.project_id != self.project_id or binding.activation_generation != self.activation_generation:
+                raise ValueError("Detached component conductor binding project/activation provenance is stale.")
+            if self.topology_revision is not None and binding.topology_revision != self.topology_revision:
+                raise ValueError("Detached component conductor binding topology revision is stale.")
+            if binding.bus_id not in bus_ids:
+                raise ValueError(f"Detached component conductor binding references unknown Bus {binding.bus_id!r}.")
+        object.__setattr__(self, "component_conductor_bindings", conductor_bindings)
         if any(type(value) is not bool for value in self.breaker_states.values()):
             raise TypeError("Detached transient breaker states must be explicit bool values.")
         if any(type(value) is not bool for value in self.switch_available_states.values()):
@@ -199,6 +223,22 @@ class DetachedTransientNetworkState:
         object.__setattr__(self, "equipment_states", MappingProxyType(equipment_states))
         object.__setattr__(self, "machine_connection_paths", MappingProxyType(paths))
         object.__setattr__(self, "machine_rotor_policies", MappingProxyType(policies))
+        unknown_conductor_components = {
+            item.component_id for item in self.component_conductor_bindings
+        } - set(paths)
+        if unknown_conductor_components:
+            raise ValueError(
+                "Detached component conductor bindings reference unknown dynamic components: "
+                f"{sorted(unknown_conductor_components)!r}."
+            )
+        for component_id in sorted({item.component_id for item in self.component_conductor_bindings}):
+            validate_component_conductor_bindings(
+                component_id,
+                tuple(item for item in self.component_conductor_bindings if item.component_id == component_id),
+                project_id=str(self.project_id or ""),
+                activation_generation=int(self.activation_generation or 0),
+                topology_revision=int(self.topology_revision if self.topology_revision is not None else -1),
+            )
         object.__setattr__(self, "machine_base_mva", MappingProxyType(machine_bases))
         nominal_frequency = self.nominal_frequency_hz
         if nominal_frequency is not None:
@@ -430,6 +470,7 @@ class PreparedTransientStability:
                 (key, tuple(value)) for key, value in self.network.machine_connection_paths.items()
             )),
             "machine_rotor_policies": tuple(sorted(self.network.machine_rotor_policies.items())),
+            "component_conductor_bindings": tuple(sorted((item.component_id, item.equipment_id, item.terminal_role, item.conductor_id, item.conductor_role, item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id) for item in self.network.component_conductor_bindings)),
         }
         topology_fingerprint = hashlib.sha256(
             json.dumps(topology_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -469,6 +510,21 @@ class PreparedTransientStability:
             ),
             "power_flow_operating_point": self.power_flow_operating_point,
             "event_scenario": self.event_scenario,
+            "component_conductor_bindings": tuple({
+                "component_id": item.component_id,
+                "equipment_id": item.equipment_id,
+                "equipment_type": item.equipment_type,
+                "terminal_role": item.terminal_role,
+                "conductor_id": item.conductor_id,
+                "conductor_role": item.conductor_role,
+                "equipment_conductor_node_id": item.equipment_conductor_node_id,
+                "bus_conductor_node_id": item.bus_conductor_node_id,
+                "bus_attachment_id": item.bus_attachment_id,
+                "bus_id": item.bus_id,
+                "project_id": item.project_id,
+                "activation_generation": item.activation_generation,
+                "topology_revision": item.topology_revision,
+            } for item in self.network.component_conductor_bindings),
             "conductor_thermal_environment": None if self.thermal_environment is None else {
                 "ambient_temperature_c": self.thermal_environment.ambient_temperature_c,
                 "convective_heat_transfer_w_m2_c": self.thermal_environment.convective_heat_transfer_w_m2_c,
@@ -493,6 +549,7 @@ class PreparedTransientStability:
         machine_rotor_policies: Mapping[str, str],
         machine_base_mva: Mapping[str, float] | None = None,
         component_terminal_bindings: tuple[DynamicComponentTerminalBinding, ...] = (),
+        component_conductor_bindings: tuple[DynamicComponentConductorBinding, ...] = (),
         switch_states: Mapping[str, bool],
         switch_available_states: Mapping[str, bool],
         switch_connections: Mapping[str, tuple[str, str]],
@@ -670,6 +727,7 @@ class PreparedTransientStability:
             },
             topology_revision=prepared_power_flow.topology_revision,
             component_terminal_bindings=component_terminal_bindings,
+            component_conductor_bindings=component_conductor_bindings,
         )
         return cls(
             network,
