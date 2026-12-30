@@ -742,14 +742,18 @@ class TransientStabilitySolver:
     def initialize(self, state: np.ndarray, *, time: float | None = None) -> np.ndarray:
         """Initialize from one detached dynamic state vector."""
         candidate = self.dae_solver.machine_system.validate_global_state(np.asarray(state, dtype=float)).copy()
-        self._time = self.start_time if time is None else float(time)
-        if not math.isfinite(self._time):
+        candidate_time = self.start_time if time is None else float(time)
+        if not math.isfinite(candidate_time):
             raise ValueError("initial time must be finite.")
-        if self._time < self.start_time or self._time > self.end_time:
+        if candidate_time < self.start_time or candidate_time > self.end_time:
             raise ValueError("initial time must lie within [start_time, end_time].")
-        initial_solution = self.dae_solver.evaluate(candidate, self._time)
+        # Evaluate and validate all derived coupling data before publishing the
+        # new coordinator boundary. A failed re-initialization must leave the
+        # previously accepted state/time pair untouched.
+        initial_solution = self.dae_solver.evaluate(candidate, candidate_time)
         self._refresh_component_coupling_seed(initial_solution)
         self._state = candidate
+        self._time = float(candidate_time)
         self._last_step_discontinuity = None
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
