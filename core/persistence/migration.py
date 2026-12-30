@@ -156,6 +156,7 @@ class _ProjectSchema2To3(ProjectMigration):
             raise ProjectMigrationError("Project schema 2-to-3 received a non-schema-2 payload.")
         result.setdefault("measurement", {"channels": []})
         result.setdefault("dynamic_models", [])
+        result.setdefault("dynamic_component_models", [])
         result["schema"] = self.target_schema
         return result
 
@@ -1323,6 +1324,7 @@ class ProjectPersistenceMigration:
         # Normalize required canonical containers even when an older file
         # already advertises the current project schema.
         current.setdefault("dynamic_models", [])
+        current.setdefault("dynamic_component_models", [])
         current.setdefault("measurement", {"channels": []})
         current.setdefault("study_cases", [])
         current.setdefault("ct_transient_models", [])
