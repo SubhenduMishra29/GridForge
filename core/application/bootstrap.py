@@ -52,6 +52,7 @@ from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.fault_types import FaultType
 
 from .application import Application
+from .commissioning_authorization import OrganisationalCommissioningIdentityProvider
 from .ct_transient_commands import CTTransientModelApplicationService, CTTransientModelCommandHandler
 from .ct_commissioning import (
     CTCommissioningEvidenceManager,
@@ -240,6 +241,7 @@ def create_application(
     protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
     protection_operator_authorization_provider: Any | None = None,
     protection_operator_authorization_audit_sink: Any | None = None,
+    commissioning_identity_provider: OrganisationalCommissioningIdentityProvider | None = None,
     protection_audit_checkpoint_signer: Any | None = None,
     protection_audit_checkpoint_repository: Any | None = None,
     measurement_clock: Callable[[], float] | None = None,
@@ -266,6 +268,10 @@ def create_application(
         getattr(protection_operator_authorization_audit_sink, "append_authorization_record", None)
     ):
         raise TypeError("protection_operator_authorization_audit_sink must implement append_authorization_record.")
+    if commissioning_identity_provider is not None and not callable(
+        getattr(commissioning_identity_provider, "authorize_commissioning", None)
+    ):
+        raise TypeError("commissioning_identity_provider must implement authorize_commissioning or be None.")
     if (protection_audit_checkpoint_signer is None) != (protection_audit_checkpoint_repository is None):
         raise ValueError("Protection audit checkpoint signer and repository must be configured together.")
 
@@ -1000,6 +1006,7 @@ def create_application(
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
         project_instrumentation_service=project_instrumentation_service,
+        commissioning_identity_provider=commissioning_identity_provider,
     )
     application._control_fbd_layout = ControlFBDLayout.from_legacy_control_data(
         control_service.configuration.to_dict()
@@ -2722,6 +2729,7 @@ def recover_application(
     protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
     protection_operator_authorization_provider: Any | None = None,
     protection_operator_authorization_audit_sink: Any | None = None,
+    commissioning_identity_provider: OrganisationalCommissioningIdentityProvider | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -2772,6 +2780,7 @@ def recover_application(
         protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
         protection_operator_authorization_provider=protection_operator_authorization_provider,
         protection_operator_authorization_audit_sink=protection_operator_authorization_audit_sink,
+        commissioning_identity_provider=commissioning_identity_provider,
         protection_audit_checkpoint_signer=protection_audit_checkpoint_signer,
         protection_audit_checkpoint_repository=protection_audit_checkpoint_repository,
         measurement_clock=measurement_clock,        measurement_clock_domain=measurement_clock_domain,
