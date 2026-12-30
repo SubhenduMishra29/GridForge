@@ -77,6 +77,7 @@ def resolve_transformer_differential_ct_associations(
     scheme: DifferentialProtectionSchemeConfiguration,
     bindings: Mapping[str, ProtectionMeasurementBinding],
     current_transformers: Mapping[str, CurrentTransformer],
+    allow_incomplete: bool = False,
 ) -> tuple[TransformerDifferentialCTAssociation, ...]:
     """Resolve and validate explicit HV/LV CT membership for a transformer scheme.
 
@@ -111,6 +112,8 @@ def resolve_transformer_differential_ct_associations(
     phases_by_side: dict[str, set[str]] = {"HV": set(), "LV": set()}
     for binding_id in scheme.measurement_binding_ids:
         binding = bindings.get(binding_id)
+        if binding is None and allow_incomplete:
+            continue
         if not isinstance(binding, ProtectionMeasurementBinding):
             raise ValueError(f"Missing or invalid transformer differential binding: {binding_id}.")
         if binding.protection_element_id != scheme.protection_element_id:
@@ -186,8 +189,9 @@ def resolve_transformer_differential_ct_associations(
             current_direction=direction,
         ))
 
-    if not phases_by_side["HV"] or not phases_by_side["LV"]:
-        raise ValueError("Transformer differential zone must explicitly include CT membership on both HV and LV windings.")
-    if phases_by_side["HV"] != phases_by_side["LV"]:
-        raise ValueError("Transformer HV and LV CT phase membership sets must match exactly.")
+    if not allow_incomplete:
+        if not phases_by_side["HV"] or not phases_by_side["LV"]:
+            raise ValueError("Transformer differential zone must explicitly include CT membership on both HV and LV windings.")
+        if phases_by_side["HV"] != phases_by_side["LV"]:
+            raise ValueError("Transformer HV and LV CT phase membership sets must match exactly.")
     return tuple(resolved)
