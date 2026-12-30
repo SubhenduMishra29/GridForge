@@ -746,7 +746,10 @@ class SLDEditor(QWidget):
                 preferred_regions=changed_preferred | (affected if first_application else set()),
             )
             if self._initial_sizes_pending:
-                self._initial_sizes_pending = not self._splitters_have_geometry()
+                self._initial_sizes_pending = (
+                    not self._canonical_initial_sizes_applied
+                    or bool(self._pending_workspace_splitter_sizes)
+                )
         self._region_splitters["left"].setVisible(
             not self._region_widgets["explorer"].isHidden() or not self._region_widgets["tool_shelf"].isHidden()
         )
