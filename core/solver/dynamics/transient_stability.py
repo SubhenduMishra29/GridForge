@@ -1140,6 +1140,41 @@ class TransientStabilitySolver:
         result_provenance = dict(self.provenance if provenance is None else provenance)
         result_provenance["execution_status"] = str(execution_status)
         machine_system = self.dae_solver.machine_system
+        if machine_system.component_count:
+            missing_coupling = [
+                index for index, quality in enumerate(algebraic_quality)
+                if quality.coupling_iterations is None
+                or quality.coupling_residual is None
+                or quality.coupling_tolerance is None
+            ]
+            if missing_coupling:
+                raise ValueError(
+                    "A heterogeneous transient trajectory cannot publish accepted samples "
+                    f"without coupled DAE convergence evidence; missing sample indices={missing_coupling}."
+                )
+            coupling_iterations = tuple(int(item.coupling_iterations) for item in algebraic_quality)
+            coupling_residuals = tuple(float(item.coupling_residual) for item in algebraic_quality)
+            coupling_tolerances = tuple(float(item.coupling_tolerance) for item in algebraic_quality)
+            result_provenance["component_coupling"] = {
+                "schema_version": 1,
+                "status": "CONVERGENCE_VERIFIED" if algebraic_quality else "NO_ACCEPTED_SAMPLES",
+                "sampling": "one_record_per_accepted_transient_sample",
+                "stage_count": len(algebraic_quality),
+                "iterations": coupling_iterations,
+                "normalized_voltage_residuals": coupling_residuals,
+                "tolerances": coupling_tolerances,
+                "maximum_iterations": max(coupling_iterations, default=0),
+                "maximum_normalized_voltage_residual": max(coupling_residuals, default=0.0),
+                "maximum_declared_tolerance": max(coupling_tolerances, default=0.0),
+                "coupling_method": "damped_fixed_point_component_current_bus_voltage_iteration",
+            }
+        else:
+            result_provenance["component_coupling"] = {
+                "schema_version": 1,
+                "status": "NOT_APPLICABLE_MACHINE_ONLY",
+                "sampling": "not_applicable",
+                "stage_count": 0,
+            }
         result_provenance["machine_frequency"] = {
             "schema_version": 1,
             "model": "nominal_frequency_hz * (1 + omega_pu)",
