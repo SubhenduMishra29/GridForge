@@ -2686,9 +2686,10 @@ def create_application(
         if machine_system.component_count:
             raise ValueError(
                 "Transient Stability execution is not enabled for contract-backed dynamic components: "
-                "the transient network algebraic solver does not yet consume component terminal-current "
-                "injections. The prepared component instances and initial states are retained, but the "
-                "study is refused rather than silently omitting those components."
+                "the DAE coordinator does not yet construct same-stage component-current inputs from "
+                "component evaluations and iterate them with the algebraic network solution to a "
+                "convergence-qualified stage result. The prepared component instances and initial states "
+                "are retained, but the study is refused rather than silently omitting those components."
             )
         event_state = TransientEventState.from_snapshot(prepared.network)
         network_runtime = TransientNetworkRuntime(event_state, machine_system, thermal_environment=prepared.thermal_environment, base_mva=prepared.base_mva, bus_voltage_bases_kv=prepared.bus_voltage_bases_kv)
