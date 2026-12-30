@@ -25973,3 +25973,7 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Current-time dispatch failures retain the due EventExecution records and accepted pre-event DAE solution. run() includes those records and the accepted boundary in its partial result even when no discontinuity exists. Incremental step() exposes the same evidence through last_step_event_executions while leaving last_step_discontinuity unset for a pre-dispatch snapshot failure.
 - Interval-dispatch failures likewise create dispatch_failed discontinuities only when at least one event action was attempted. Existing event history remains complete.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+[A3.83] STD-08 — Preserve complete per-step event execution evidence
+- Clear last_step_event_executions together with last_step_discontinuity after validating the step request, before end-time rejection or dispatch. This prevents stale evidence from a previous step being exposed by a rejected new step.
+- Append interval-boundary event execution records to any current-time records already captured in the same step. Preserve both successful and failed post-event re-evaluation records; do not overwrite current-time evidence.
+- Source-only correction. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
