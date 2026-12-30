@@ -4253,13 +4253,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify undo/redo, project switching, stale evidence invalidation, Control cycle refusal diagnostics and complete engineer acceptance.
 - Status: FAIL-CLOSED SOURCE GATE INTEGRATED — POSITIVE COMMISSIONING RECORD OPEN. No tests/runtime/GUI checks.
 
-### Next: A3.27 — Explicit temperature commissioning record and lifecycle
-- [ ] Await engineering approval of the mandatory commissioning evidence and authorization fields.
-- [ ] Add persistent record/command/revoke/recommission lifecycle only after the evidence contract is approved.
-- [ ] Bind record to exact instrument incarnation, physical wiring, receiver, calibration revision, MeasurementChannel configuration and acquisition source fingerprint.
-- [ ] Invalidate qualification on any relevant provenance/configuration change; never silently carry approval to replacement equipment or changed wiring.
-- [ ] Publish qualified status only from a current, explicit approved record; retain audit history.
-- Status: DESIGN INPUT REQUIRED.
+### A3.27 — Explicit temperature commissioning record and lifecycle
+- [x] Confirm approval policy: one authorised engineer may prepare, verify and approve when organisation policy permits; separate people are supported when policy requires separation of duties.
+- [x] Add immutable APPROVED/REVOKED record model with stable instrument/channel identity, role identities, policy/principal identity, timestamp, evidence revision, snapshot and SHA-256 fingerprint.
+- [x] Add optional commissioning_records to TemperatureInstrumentInventory and schema-1 backward-compatible serialization/deserialization; legacy projects without the field remain readable.
+- [ ] Authenticate acting principals and enforce the organisation's role/separation-of-duties policy through a trusted provider.
+- [ ] Capture evidence from Application-owned state: exact Core sensor incarnation, physical wiring, receiver/interface, calibration revision/validity, MeasurementChannel configuration, acquisition profile and adapter provenance.
+- [ ] Add append-only Application approval, revocation and recommissioning commands; generic inventory replacement/undo must not erase audit history.
+- [ ] Compare current evidence fingerprint with the approved snapshot and invalidate qualification on every relevant provenance/configuration change.
+- [ ] Connect current approval to the A3.26 Control qualification gate; only a current explicit approval may return QUALIFIED.
+- [ ] Add legacy mapping diagnostics/migration and complete save/reopen, project-switch, undo/redo and engineer acceptance when authorised.
+- Status: PARTIAL SOURCE IMPLEMENTATION — PERSISTENT RECORD MODEL/CODEC ADDED; AUTHORIZATION, EVIDENCE, COMMAND LIFECYCLE AND QUALIFICATION INTEGRATION OPEN. Source-only; no tests/runtime/GUI checks.
 
 ### SH-11 A3.22 — Sensor acquisition and consumer dependency invalidation (2026-12-29)
 - Preserved canonical A3.21 read-only sensor, MeasurementChannel, route-health and Control/Protection consumer reconciliation.
