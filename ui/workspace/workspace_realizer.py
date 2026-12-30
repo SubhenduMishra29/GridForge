@@ -203,17 +203,17 @@ class WorkspaceRealizer:
                 )
                 activate(editor_id, area=area, region_id=region_id, context=context)
                 if preferences is not None:
+                    if isinstance(preferences, dict):
+                        visibility = preferences.get('region_visibility', {})
+                        splitter_sizes = preferences.get('splitter_sizes', {})
+                    else:
+                        if getattr(preferences, 'workspace_id', None) != workspace_id:
+                            raise WorkspaceRealizationError('Workspace preferences do not match the target workspace.')
+                        visibility = dict(preferences.region_visibility)
+                        splitter_sizes = dict(preferences.splitter_sizes)
                     widget = self._editor_host.widget(editor_id)
                     apply_preferences = getattr(widget, 'apply_workspace_preferences', None)
                     if callable(apply_preferences):
-                        if isinstance(preferences, dict):
-                            visibility = preferences.get('region_visibility', {})
-                            splitter_sizes = preferences.get('splitter_sizes', {})
-                        else:
-                            if getattr(preferences, 'workspace_id', None) != workspace_id:
-                                raise WorkspaceRealizationError('Workspace preferences do not match the target workspace.')
-                            visibility = dict(preferences.region_visibility)
-                            splitter_sizes = dict(preferences.splitter_sizes)
                         try:
                             apply_preferences(
                                 region_visibility=visibility,
