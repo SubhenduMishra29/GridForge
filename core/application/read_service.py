@@ -2066,6 +2066,9 @@ class StudyReadService:
                 branch_currents=quality_value("branch_currents", {}),
                 switch_states=quality_value("switch_states", {}),
                 switch_availability_states=quality_value("switch_availability_states", {}),
+                coupling_iterations=quality_value("coupling_iterations"),
+                coupling_residual=quality_value("coupling_residual"),
+                coupling_tolerance=quality_value("coupling_tolerance"),
             ))
         algebraic_quality = tuple(quality_records)
         discontinuity_records = []
@@ -2157,6 +2160,8 @@ class StudyReadService:
             source_time_end_s=source_time_end,
             display_policy=display_policy,
             provenance=provenance,
+            component_coupling=provenance.get("component_coupling", {}),
+            event_boundary_component_coupling=tuple(provenance.get("event_boundary_component_coupling", ())),
             algebraic_quality=algebraic_quality,
             discontinuities=discontinuities,
         )
@@ -3346,6 +3351,31 @@ class StudyReadService:
                 "diagnostics": ["Record identity was not present in the verifier's valid or invalid record set."],
             }
 
+        def transient_engineering_evidence(record: Any) -> dict[str, Any] | None:
+            value = getattr(record, "value", None)
+            if isinstance(value, TransientStabilityResult):
+                result_provenance = value.provenance
+                quality = value.algebraic_quality
+            elif isinstance(value, Mapping) and value.get("$dataclass") == (
+                f"{TransientStabilityResult.__module__}.{TransientStabilityResult.__qualname__}"
+            ):
+                result_fields = value.get("fields")
+                if not isinstance(result_fields, Mapping):
+                    raise ValueError("Archived transient result export has no canonical fields mapping.")
+                result_provenance = result_fields.get("provenance", {})
+                quality = result_fields.get("algebraic_quality", ())
+            else:
+                return None
+            if not isinstance(result_provenance, Mapping):
+                raise ValueError("Transient engineering evidence provenance must be a mapping.")
+            return {
+                "component_coupling": encode(result_provenance.get("component_coupling", {})),
+                "event_boundary_component_coupling": encode(
+                    result_provenance.get("event_boundary_component_coupling", ())
+                ),
+                "accepted_sample_algebraic_quality": encode(quality),
+            }
+
         def record_payload(record: Any) -> dict[str, Any]:
             return {
                 "source_kind": "archive" if isinstance(record, ArchivedStudyResultReadModel) else "live",
@@ -3365,6 +3395,7 @@ class StudyReadService:
                 "integrity_message": getattr(record, "integrity_message", ""),
                 "metadata": encode(record.metadata),
                 "archive_integrity": archive_integrity(record),
+                "transient_engineering_evidence": transient_engineering_evidence(record),
                 "value": encode(record.value),
             }
 
