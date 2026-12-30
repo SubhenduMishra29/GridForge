@@ -25718,3 +25718,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - No component state, voltage, base or model behaviour is synthesized. The method requires a caller-supplied stage context and does not yet derive it from the exact successful Power Flow snapshot/terminal bindings.
 - No production generic dynamic-component factory is registered. MultiMachineSystem registration, DAE/network injection and iterative stage coupling remain open.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+[A3.41 — Power Flow operating-point context for generic dynamic components | 2026-12-30]
+- StudyPreparationService resolves each persisted generic dynamic component to its exact detached Core equipment object, unique owned Core terminal and unique canonical TopologySnapshot Bus attachment. The resulting DynamicComponentTerminalBinding is retained in the detached transient network state.
+- PreparedTransientStability derives the initial terminal voltage from the matching Bus index in the exact successful PowerFlowResult, whose snapshot ID, Bus ordering and model/topology source revision are validated against PreparedPowerFlow. Angle interpretation is radians, matching the existing synchronous-machine Power Flow initialization contract.
+- DynamicStageContext records project/activation/topology revision, Power Flow snapshot ID, full source revision, exact equipment/terminal/Bus identity, Bus voltage base, system MVA base and voltage convention.
+- Exact-version factories now construct and initialize generic components from that context. Initialization evidence must echo the exact context provenance, match state descriptors and provide verified equilibrium residual evidence.
+- PreparedTransientStability retains initialized components and their state/equilibrium evidence in the study provenance manifest.
+- No production factories are registered; no heterogeneous component is enabled by default. MultiMachineSystem registration, DAE/network current injection, iterative stage convergence and accepted-step semantics remain open. Source fetch-back only; no executable/numerical verification.
