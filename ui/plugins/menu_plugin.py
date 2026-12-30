@@ -328,7 +328,6 @@ def default_menus() -> tuple[MenuSpec, ...]:
             ),
             sub("view.display", "Display",
                 a("view.layers", "SLD Layers"),
-                a("view.equipment_browser", "Equipment Browser"),
             ),
         )),
         MenuSpec("project", "Project", (
@@ -346,13 +345,12 @@ def default_menus() -> tuple[MenuSpec, ...]:
         )),
         MenuSpec("library", "Library", (
             a("view.libraries_workspace", "Open Libraries Workspace"),
-            a("view.equipment_browser", "Equipment Browser", separator_before=True),
         )),
         MenuSpec("warehouse", "Warehouse", (
             pending("warehouse"),
         )),
         MenuSpec("rules", "Rules", (
-            a("view.layers", "SLD Layers and Display Rules"),
+            pending("rules"),
         )),
         MenuSpec("real-time", "Real-Time", (
             pending("real-time"),
