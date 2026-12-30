@@ -11498,7 +11498,7 @@ class Application:
                 raise RuntimeError("Temperature instrument semantic event lacks inventory snapshots.")
             collection_names = (
                 "instruments", "interfaces", "receiver_inputs", "alarm_trip_bindings",
-                "thermocouple_cable_specs", "calibrations",
+                "thermocouple_cable_specs", "calibrations", "commissioning_records",
             )
             changed_collections = tuple(
                 name for name in collection_names
