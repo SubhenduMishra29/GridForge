@@ -25668,3 +25668,12 @@ A3.31 — Persisted transformer differential association lifecycle (2026-12-30)
 - A3.30 winding-to-CT resolver remains in PR #2132 and requires reconciliation onto the current #2022 baseline before integrated acceptance.
 - Audit: audit/A3_31_TRANSFORMER_DIFFERENTIAL_ASSOCIATION_LIFECYCLE_2026-12-30.md.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+A3.33 — Read-only transformer differential association readiness projection (2026-12-30)
+- Added immutable per-binding and scheme-level readiness result types with READY, MISSING, STALE, INVALIDATED, AMBIGUOUS and UNQUALIFIED states.
+- Added a pure projection that compares explicit resolver output, active Protection binding identity, persisted A3.31 lifecycle record and current scheme current-direction evidence.
+- Duplicate associations and resolver associations outside the declared scheme are reported as AMBIGUOUS; missing, invalidated and mismatched evidence fail closed.
+- Projection performs no lifecycle reconciliation, invalidation, equipment/topology mutation, commissioning mutation or relay operation.
+- Direction is compared against the active scheme's current_directions map because A3.31 lifecycle records do not persist current_direction. No readiness claim is made when direction evidence is missing or inconsistent.
+- A3.30 resolver module and service integration remain in PR #2132 and are not yet present on the #2022 baseline; this projection is a standalone source contribution pending reconciliation of that dependency.
+- No tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/accessibility/numerical checks.
