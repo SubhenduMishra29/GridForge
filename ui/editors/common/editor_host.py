@@ -56,6 +56,28 @@ class EngineeringEditorHost(QWidget):
         """Whether every registered editor has completed host-owned teardown."""
         return self._shutdown_complete
 
+    @property
+    def shutdown_progress(self) -> dict[str, object]:
+        """Return a detached snapshot of host shutdown state without advancing it."""
+        return {
+            "started": self._shutdown_requested,
+            "in_progress": self._shutdown_in_progress,
+            "complete": self._shutdown_complete,
+            "registered_editor_ids": tuple(self._editors),
+            "editor_teardown_status": tuple(
+                (editor_id, self._editor_teardown_status.get(editor_id))
+                for editor_id in self._editors
+            ),
+            "deactivation_retry_steps": tuple(
+                (editor_id, tuple(sorted(steps)))
+                for editor_id, steps in self._editor_deactivation_retry_steps.items()
+            ),
+            "removal_completed_steps": tuple(
+                (editor_id, tuple(sorted(steps)))
+                for editor_id, steps in self._editor_removal_completed_steps.items()
+            ),
+        }
+
     def shutdown(self) -> None:
         """Tear down all editors; a failed phase remains registered for retry."""
         if self._shutdown_complete:
