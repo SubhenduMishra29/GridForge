@@ -817,7 +817,7 @@ class TransientStabilitySolver:
         # evidence from an earlier operation visible as the latest step.
         self._last_step_discontinuity = None
         self._last_step_event_executions = ()
-        self._last_step_runtime_state_provenance = MappingProxyType({})
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
         self._last_due_event_executions = ()
@@ -1084,7 +1084,7 @@ class TransientStabilitySolver:
             raise ValueError("dt must be a finite number greater than zero.")
         self._last_step_discontinuity = None
         self._last_step_event_executions = ()
-        self._last_step_runtime_state_provenance = MappingProxyType({})
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
         if self._time >= self.end_time - self.event_manager.tolerance:
             raise TransientStabilityError("Simulation has reached end_time.")
         # Keep incremental stepping consistent with run(): dispatch events
@@ -1288,7 +1288,7 @@ class TransientStabilitySolver:
         self._last_due_event_executions = ()
         self._last_due_pre_solution = None
         self._last_step_event_executions = ()
-        self._last_step_runtime_state_provenance = MappingProxyType({})
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
 
     def _append_discontinuity_pre_sample(
         self,
