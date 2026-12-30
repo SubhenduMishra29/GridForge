@@ -243,3 +243,14 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - DynamicConductorCurrentInjection now records physical amperes, system per-unit current, positive-into-network direction, component and system MVA/kV bases, exact conductor/node/attachment/Bus identity and lifecycle provenance.
 - This creates detached physical injection records only. No records are yet passed to TransientNetworkSolver or a DAE algebraic callback; same-stage coupled solve, convergence evidence and accepted/rejected-step semantics remain open.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+ 
+
+## 2026-12-30 — Fifteenth implementation slice: typed algebraic injection input/result contracts
+
+- Added immutable DynamicAlgebraicInjectionInput, DynamicAlgebraicInjectionNode and DynamicAlgebraicInjectionResult contracts. The result is cryptographically bound to the exact canonical input fingerprint and carries stage time, topology/source revision, acceptance status, Bus voltages, residual and conditioning evidence.
+- Positive-sequence reduction now retains the exact A/B/C Bus conductor-node IDs and attachment IDs, explicit system MVA/kV bases and positive-into-network direction. It rejects inconsistent phase bases/directions or repeated Bus conductor nodes.
+- Added deterministic exact-Bus aggregation: multiple component terminal contributions may sum only at the same canonical Bus ID, with matching project, activation generation, topology revision and compatible system bases. Every aggregate retains its component/equipment/terminal and physical conductor provenance; duplicate component-terminal contributions are rejected.
+- PreparedTransientStability.build_algebraic_injection_input() checks each physical injection against the prepared study's exact captured conductor binding and Bus voltage base before constructing the immutable input. Canonical SHA-256 fingerprint covers stage, lifecycle/source revisions, exact Bus nodes, currents, bases and retained conductor/attachment identities.
+- The typed result contract requires accepted status to include finite residual and conditioning evidence within declared limits. Rejected/non-converged/singular/ill-conditioned statuses remain explicit.
+- This is contract and detached-input preparation only. TransientNetworkSolver does not yet consume these inputs, and no coupled result is produced. Same-stage voltage/current iteration, solver integration and DAE accepted/rejected-step semantics remain open.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
