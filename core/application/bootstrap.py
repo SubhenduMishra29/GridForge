@@ -1306,6 +1306,8 @@ def create_application(
     dynamic_models = DynamicMachineModelRegistry()
     dynamic_component_models = DynamicComponentModelRegistry()
     dynamic_component_model_factories = DynamicComponentModelFactoryRegistry()
+    from core.solver.dynamics.classical_adapter import ClassicalSynchronousMachineFactory
+    dynamic_component_model_factories.register(ClassicalSynchronousMachineFactory())
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     sampled_signal_conditioning_service = SampledSignalConditioningService()
