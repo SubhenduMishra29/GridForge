@@ -1228,6 +1228,7 @@ class PreparedTransientStability:
                     )
                 voltage_base_kv = float(prepared_power_flow.bus_voltage_bases[binding.bus_id])
                 context_provenance = {
+                    "component_id": association.component_id,
                     "project_id": project_id,
                     "activation_generation": str(activation_generation),
                     "topology_revision": str(prepared_power_flow.topology_revision),
