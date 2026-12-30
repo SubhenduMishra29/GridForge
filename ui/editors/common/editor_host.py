@@ -24,6 +24,7 @@ class EngineeringEditorHost(QWidget):
         # registered, so callers can distinguish normal editors from cleanup
         # requiring an explicit retry.
         self._editor_teardown_status: dict[str, str] = {}
+        self._editor_deactivation_retry_steps: dict[str, set[str]] = {}
         self._editor_context: Any | None = None
         self._active_area: Any | None = None
         self._active_editor_id: str | None = None
@@ -82,6 +83,13 @@ class EngineeringEditorHost(QWidget):
             except BaseException:
                 self._editor_teardown_status[editor_id] = "deactivation_failed"
                 raise
+        elif self._editor_deactivation_retry_steps.get(editor_id):
+            self._editor_teardown_status[editor_id] = "deactivating"
+            try:
+                self._retry_editor_deactivation(editor_id, widget)
+            except BaseException:
+                self._editor_teardown_status[editor_id] = "deactivation_failed"
+                raise
         self._editor_teardown_status[editor_id] = "disposing"
         dispose = getattr(widget, "dispose_editor", None)
         if callable(dispose):
@@ -93,6 +101,7 @@ class EngineeringEditorHost(QWidget):
         self._stack.removeWidget(widget)
         self._editors.pop(editor_id, None)
         self._editor_teardown_status.pop(editor_id, None)
+        self._editor_deactivation_retry_steps.pop(editor_id, None)
         widget.setParent(None)
         return widget
 
@@ -251,33 +260,75 @@ class EngineeringEditorHost(QWidget):
         self.setProperty("gridforge_area_maximized", False)
 
     def deactivate(self) -> None:
-        """Deactivate the active editor and clear all host identity, even on failure."""
-        widget = self._editors.get(self._active_editor_id or "")
+        """Deactivate the active editor and retain any failed cleanup phases."""
+        editor_id = self._active_editor_id
+        widget = self._editors.get(editor_id or "")
         restore_presentation = getattr(widget, "set_presentation_maximized", None) if widget is not None else None
         deactivate_workspace = getattr(widget, "deactivate_workspace", None) if widget is not None else None
+        retry_steps = self._editor_deactivation_retry_steps.setdefault(editor_id, set()) if editor_id is not None else set()
         first_error: BaseException | None = None
         try:
             if self._maximized_area_id is not None and callable(restore_presentation):
                 try:
                     restore_presentation(False)
+                    retry_steps.discard("presentation")
                 except BaseException as exc:
+                    retry_steps.add("presentation")
                     first_error = exc
             if callable(deactivate_workspace):
                 try:
                     deactivate_workspace()
+                    retry_steps.discard("workspace")
                 except BaseException as exc:
+                    retry_steps.add("workspace")
                     if first_error is None:
                         first_error = exc
                     else:
                         add_note = getattr(first_error, "add_note", None)
                         if callable(add_note):
                             add_note(f"Editor workspace teardown also failed: {exc!r}")
+            if not retry_steps and editor_id is not None:
+                self._editor_deactivation_retry_steps.pop(editor_id, None)
         finally:
             # Never leave a failed or partially torn-down editor visible after
             # its active identity has been cleared. A retained widget remains
             # registered for an explicit cleanup retry, but is not presented.
             self._stack.setCurrentIndex(-1)
             self._clear_active_identity()
+        if first_error is not None:
+            raise first_error
+
+    def _retry_editor_deactivation(self, editor_id: str, widget: QWidget) -> None:
+        """Retry only deactivation phases that failed before host identity cleared."""
+        pending = self._editor_deactivation_retry_steps.get(editor_id)
+        if not pending:
+            return
+        first_error: BaseException | None = None
+        if "presentation" in pending:
+            restore_presentation = getattr(widget, "set_presentation_maximized", None)
+            if callable(restore_presentation):
+                try:
+                    restore_presentation(False)
+                    pending.discard("presentation")
+                except BaseException as exc:
+                    first_error = exc
+        if "workspace" in pending:
+            deactivate_workspace = getattr(widget, "deactivate_workspace", None)
+            if callable(deactivate_workspace):
+                try:
+                    deactivate_workspace()
+                    pending.discard("workspace")
+                except BaseException as exc:
+                    if first_error is None:
+                        first_error = exc
+                    else:
+                        add_note = getattr(first_error, "add_note", None)
+                        if callable(add_note):
+                            add_note(f"Workspace deactivation retry also failed: {exc!r}")
+            else:
+                pending.discard("workspace")
+        if not pending:
+            self._editor_deactivation_retry_steps.pop(editor_id, None)
         if first_error is not None:
             raise first_error
 
