@@ -175,6 +175,7 @@ class TransformerDifferentialCommissioningRecord:
     evidence_revision: int
     evidence_fingerprint: str
     authorization_id: str
+    provider_reference: str
     policy_id: str
     authenticated_principal_id: str
     prepared_by: str | None
@@ -186,7 +187,7 @@ class TransformerDifferentialCommissioningRecord:
     def __post_init__(self) -> None:
         for field in (
             "record_id", "project_id", "scheme_id", "authorization_id",
-            "policy_id", "authenticated_principal_id",
+            "provider_reference", "policy_id", "authenticated_principal_id",
         ):
             object.__setattr__(self, field, _required_text(getattr(self, field), field))
         try:
@@ -225,7 +226,7 @@ class TransformerDifferentialCommissioningRecord:
             raise TypeError("snapshot must be a TransformerDifferentialCommissioningSnapshot.")
         required_authorization_fields = (
             "action", "project_id", "activation_generation", "scope_type", "scope_id",
-            "evidence_revision", "evidence_fingerprint", "authorization_id", "policy_id",
+            "evidence_revision", "evidence_fingerprint", "authorization_id", "provider_reference", "policy_id",
             "authenticated_principal_id", "prepared_by", "verified_by", "approved_by", "issued_at",
         )
         if any(not hasattr(authorization, field) for field in required_authorization_fields):
@@ -257,6 +258,7 @@ class TransformerDifferentialCommissioningRecord:
             evidence_revision=snapshot.evidence_revision,
             evidence_fingerprint=snapshot.evidence_fingerprint,
             authorization_id=authorization.authorization_id,
+            provider_reference=authorization.provider_reference,
             policy_id=authorization.policy_id,
             authenticated_principal_id=authorization.authenticated_principal_id,
             prepared_by=authorization.prepared_by,
@@ -276,6 +278,7 @@ class TransformerDifferentialCommissioningRecord:
             "evidence_revision": self.evidence_revision,
             "evidence_fingerprint": self.evidence_fingerprint,
             "authorization_id": self.authorization_id,
+            "provider_reference": self.provider_reference,
             "policy_id": self.policy_id,
             "authenticated_principal_id": self.authenticated_principal_id,
             "prepared_by": self.prepared_by,
