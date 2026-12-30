@@ -4309,3 +4309,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define explicit component/network current-base and phase/line conversion.
 - [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
 - [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
+
+- [x] Define explicit component/system current-base conversion for the supported balanced three-phase positive-sequence terminal convention, reusing PerUnitSystem.
+- [ ] Define explicit sequence-to-physical-conductor current mapping; do not infer A/B/C phase allocation from the conductor graph.
+- [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
+- [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
