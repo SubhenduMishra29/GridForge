@@ -1089,18 +1089,21 @@ class MainWindow(QMainWindow):
         for index, operation in enumerate(failed_operations):
             require_string(operation, f"failed_operations[{index}]")
 
-        # Normalize only after the entire incoming structure has passed validation.
+        # Prepare every state transition locally. No public snapshot, attempt ID,
+        # recovery marker or history entry is committed until the status surface
+        # has accepted the complete presentation update.
         detached_snapshot = {
             key: dict(value) if isinstance(value, Mapping) else value
             for key, value in snapshot.items()
         }
         detached_snapshot["failed_operations"] = failed_operations
-        self._shutdown_diagnostics_snapshot = _freeze_diagnostic_value(detached_snapshot)
-        self._shutdown_diagnostics_attempt += 1
-        attempt = self._shutdown_diagnostics_attempt
+        frozen_snapshot = _freeze_diagnostic_value(detached_snapshot)
+        attempt = self._shutdown_diagnostics_attempt + 1
         outcome = status
+
+        next_history = [dict(entry) for entry in self._shutdown_diagnostics_history]
         previous_unresolved = [
-            entry for entry in self._shutdown_diagnostics_history
+            entry for entry in next_history
             if entry.get("status") == "incomplete" and not entry.get("recovered", False)
         ]
         if outcome == "complete":
@@ -1125,7 +1128,7 @@ class MainWindow(QMainWindow):
             superseded_attempts = tuple(dict.fromkeys(superseded_attempts_list))
             superseded_failed_operations = tuple(dict.fromkeys(superseded_operations))
             recovered_attempts = []
-        self._shutdown_diagnostics_history.append({
+        next_history.append({
             "attempt": attempt,
             "status": outcome,
             "recovered": False,
@@ -1133,11 +1136,11 @@ class MainWindow(QMainWindow):
             "superseded_attempts": superseded_attempts,
             "superseded_failed_operations": superseded_failed_operations,
             "recovered_attempts": tuple(recovered_attempts),
-            "snapshot": _freeze_diagnostic_value(detached_snapshot),
+            "snapshot": frozen_snapshot,
         })
-        excess = len(self._shutdown_diagnostics_history) - self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
+        excess = len(next_history) - self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
         if excess > 0:
-            del self._shutdown_diagnostics_history[:excess]
+            del next_history[:excess]
 
         lifecycle_phase = lifecycle["phase"]
         pending_editors = registered_ids
@@ -1145,16 +1148,9 @@ class MainWindow(QMainWindow):
             f"{editor_id} ({editor_status or 'pending'})"
             for editor_id, editor_status in teardown_status
         )
-        if self._shutdown_diagnostics_label is None:
-            label = QLabel(self)
-            label.setObjectName("GridForgeShutdownDiagnostics")
-            label.setAccessibleName("Application shutdown diagnostics")
-            label.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            self.statusBar().addPermanentWidget(label, 1)
-            self._shutdown_diagnostics_label = label
         if outcome == "complete":
             summary = f"Shutdown complete — attempt {attempt}"
-            if any(entry.get("recovered_by_attempt") == attempt for entry in self._shutdown_diagnostics_history):
+            if any(entry.get("recovered_by_attempt") == attempt for entry in next_history):
                 summary += "; previous failures recovered"
             description = "Application shutdown completed successfully. "
         else:
@@ -1164,15 +1160,69 @@ class MainWindow(QMainWindow):
             if failures:
                 summary += "; " + ", ".join(failures)
             description = "Application shutdown remains incomplete. "
-        self._shutdown_diagnostics_label.setText(summary)
-        self._shutdown_diagnostics_label.setAccessibleDescription(
+        accessible_description = (
             description
             + f"Lifecycle state: {lifecycle_phase}. "
             + f"Registered editors awaiting teardown: {', '.join(pending_editors) or 'none'}. "
             + f"Failed operations: {', '.join(failed_operations) or 'none'}. "
             + f"Editor teardown states: {', '.join(failures) or 'none reported'}."
         )
-        self._shutdown_diagnostics_label.setVisible(True)
+
+        label = self._shutdown_diagnostics_label
+        created_label = label is None
+        if label is None:
+            label = QLabel(self)
+        previous_text = label.text() if not created_label else ""
+        previous_description = label.accessibleDescription() if not created_label else ""
+        previous_visibility = label.isVisible() if not created_label else False
+        attached = False
+        try:
+            if created_label:
+                label.setObjectName("GridForgeShutdownDiagnostics")
+                label.setAccessibleName("Application shutdown diagnostics")
+                label.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            label.setText(summary)
+            label.setAccessibleDescription(accessible_description)
+            if created_label:
+                self.statusBar().addPermanentWidget(label, 1)
+                attached = True
+            label.setVisible(True)
+        except BaseException as presentation_error:
+            rollback_errors: list[BaseException] = []
+            if created_label:
+                if attached:
+                    try:
+                        self.statusBar().removeWidget(label)
+                    except BaseException as rollback_error:
+                        rollback_errors.append(rollback_error)
+                try:
+                    label.deleteLater()
+                except BaseException as rollback_error:
+                    rollback_errors.append(rollback_error)
+            else:
+                for rollback in (
+                    lambda: label.setText(previous_text),
+                    lambda: label.setAccessibleDescription(previous_description),
+                    lambda: label.setVisible(previous_visibility),
+                ):
+                    try:
+                        rollback()
+                    except BaseException as rollback_error:
+                        rollback_errors.append(rollback_error)
+            for rollback_error in rollback_errors:
+                try:
+                    presentation_error.add_note(
+                        f"Shutdown diagnostics presentation rollback also failed: {rollback_error!r}"
+                    )
+                except BaseException:
+                    pass
+            raise
+
+        # Commit only after the presentation update has completed.
+        self._shutdown_diagnostics_label = label
+        self._shutdown_diagnostics_snapshot = frozen_snapshot
+        self._shutdown_diagnostics_attempt = attempt
+        self._shutdown_diagnostics_history = next_history
 
     @property
     def shutdown_diagnostics(self) -> Mapping[str, object]:
