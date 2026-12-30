@@ -26045,3 +26045,10 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Each runtime field is captured independently and validated before publication. Valid fields remain available in an immutable partial projection; invalid or missing fields remain explicitly unknown. Capture outcome is reported as CAPTURED, PARTIAL, UNAVAILABLE, or FAILED with a diagnostic reason where appropriate.
 - Successful batch completion now uses the same guarded projection and is explicitly labelled OBSERVED_AT_COMPLETION; failure and recovery classifications remain distinct.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[2026-12-30] WB-06 — Keep every native menu synchronized with canonical routed action state
+- Connected every top-level menu and every nested submenu to the existing MenuPlugin.refresh_enabled_states() projection when the menu opens. This refreshes enabled/disabled and checkable/checked states from UIActionRouter at the point the engineer inspects the menu, instead of refreshing only View → Panels or waiting until after a command dispatch.
+- Preserved the canonical UIActionRouter as the only action-state and dispatch authority. No new handlers, command IDs, provider stubs, duplicate state, or menu ownership were introduced.
+- Updated the menu bar accessible description to state the exact 14-menu native sequence.
+- Provider-dependent entries remain explicitly disabled until their owning providers/actions are registered; this change does not falsely enable them.
+- Verification: source fetch-back and Git comparison only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or accessibility checks were run. Engineering acceptance remains pending.
