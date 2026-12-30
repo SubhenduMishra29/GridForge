@@ -26032,3 +26032,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Canonical fields are final_detached_network_revision, final_switch_states, switch_availability_states, and final_event_runtime_state_status. Both paths use identical partial-commit and rollback-failure recovery classifications.
 - Batch run now clears stale incremental-step runtime-state provenance when it begins, preventing a previous step's failure snapshot from appearing current.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[A3.94] STD-08 — Make unavailable event runtime-state provenance explicit
+- The canonical runtime-state projection no longer returns an ambiguous empty mapping when the network solver has no bound event owner or the owner exposes no detached event state.
+- It now preserves the canonical topology/switch fields as unknown (null revision and immutable empty state maps), reports capture status UNAVAILABLE, and identifies OWNER_UNAVAILABLE versus EVENT_STATE_UNAVAILABLE with an explicit reason. Successful capture reports CAPTURED and a null unavailable reason.
+- This prevents consumers from interpreting missing runtime-state evidence as a verified empty topology or switch state.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
