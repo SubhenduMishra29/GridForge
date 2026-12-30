@@ -21,7 +21,7 @@ from .dynamic_component_factory import (
     DynamicComponentModelFactory,
     DynamicComponentModelFactoryRegistry,
 )
-from .classical_adapter import ClassicalMachineContractAdapter
+from .classical_adapter import ClassicalMachineContractAdapter, ClassicalSynchronousMachineFactory
 from .component_state_layout import DynamicComponentStateSlice, DynamicComponentStateLayout
 from .component_contract import (
     DYNAMIC_COMPONENT_CONTRACT_VERSION,
@@ -85,6 +85,7 @@ __all__ = [
     "DynamicComponentModelFactory",
     "DynamicComponentModelFactoryRegistry",
     "ClassicalMachineContractAdapter",
+    "ClassicalSynchronousMachineFactory",
     "DynamicComponentStateSlice",
     "DynamicComponentStateLayout",
     "DYNAMIC_COMPONENT_CONTRACT_VERSION",
