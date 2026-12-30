@@ -316,8 +316,21 @@ class _ClassicalSynchronousMachineFactoryComponent:
     def _adapter(self, context):
         from core.base.per_unit import PerUnitSystem
         voltage_base = float(context.provenance.get("bus_voltage_base_kv", context.provenance.get("voltage_base_kv", "0")))
-        if voltage_base <= 0.0:
+        if not np.isfinite(voltage_base) or voltage_base <= 0.0:
             raise ValueError("Classical machine factory requires the captured Core terminal voltage base.")
+        try:
+            equipment_rated_voltage = float(context.provenance["equipment_rated_voltage_kv"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(
+                "Classical machine factory requires exact Core equipment rated-voltage provenance."
+            ) from exc
+        if not np.isfinite(equipment_rated_voltage) or equipment_rated_voltage <= 0.0:
+            raise ValueError("Classical machine Core rated voltage must be positive and finite.")
+        if not np.isclose(voltage_base, equipment_rated_voltage, rtol=1e-9, atol=1e-9):
+            raise ValueError(
+                "Classical machine rated line-to-line voltage base does not match its captured terminal Bus base; "
+                "an explicit transformer/base-conversion model is required."
+            )
         if context.provenance.get("bus_id") != self.machine.bus_id:
             raise ValueError("Classical machine configured Bus does not match the captured Core terminal binding.")
         if context.provenance.get("phase_sequence") != self.phase_sequence:
