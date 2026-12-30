@@ -3329,3 +3329,10 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Contexts preserve exact terminal identity, Bus ID, explicit Bus voltage base, project ID, activation generation, topology revision and four-part source revision. DynamicStageContext stores the new terminal Bus/base channels immutably.
 - Stale or ambiguous bindings, missing Bus voltages/bases and non-finite stage values fail closed. The provider uses no live Network lookup.
 - Generic-component execution remains blocked until component terminal outputs are mapped to physical conductor currents and consumed by a same-stage iterative algebraic solve. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## GF-MASTER-0226 — STD-08 physical conductor-current mapping — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- PreparedTransientStability now resolves typed component terminal outputs against exact captured Core terminal bindings and conductor bindings and converts declared component current to the prepared system base.
+- Physical ABC conductor injection records retain positive-into-network direction, component/system electrical bases, conductor/node/attachment identities, Bus identity and project/activation/topology provenance.
+- The mapper fails closed for missing terminal identities, stale binding provenance, missing system bases and unsupported/incomplete non-ABC phase paths. It does not inject into the algebraic network solver.
+- Same-stage network-current consumption and iterative algebraic coupling remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
