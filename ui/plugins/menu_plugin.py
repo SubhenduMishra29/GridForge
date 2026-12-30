@@ -347,7 +347,7 @@ def default_menus() -> tuple[MenuSpec, ...]:
             a("view.libraries_workspace", "Open Libraries Workspace"),
         )),
         MenuSpec("warehouse", "Warehouse", (
-            pending("warehouse"),
+            a("view.equipment_browser", "Equipment Browser"),
         )),
         MenuSpec("rules", "Rules", (
             pending("rules"),
