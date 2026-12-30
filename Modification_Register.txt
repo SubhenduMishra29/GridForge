@@ -25702,7 +25702,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Source fetch-back only; no executable or numerical verification.
 
 [A3.38 — Dynamic component package persistence and activation snapshot | 2026-12-30]
-- Added optional canonical .gridforge project.json dynamic_component_models collection with migration defaults for older/current-schema packages.
+- Added optional canonical .gridforge project.json dynamic_component_models collection with older-schema migration defaults and a current-schema empty-load fallback that preserves existing project-history digests.
 - Load/save/canonical validation cover typed records, immutable JSON configuration, project/activation scope, duplicate component identity and existing Core equipment references. Loaded records receive the new activation generation; clone/fork rebind project_id and reset generation to 1.
 - LoadedProject exposes records; Application composition root owns/activates/clears/restores DynamicComponentModelRegistry and includes it in save. ProjectSnapshot and draft snapshot derivation carry the exact associations.
 - Model factory dispatch, model-specific configuration validation, component initial-state/equilibrium construction, solver registration and DAE current coupling remain pending. Source fetch-back only.
