@@ -1481,6 +1481,39 @@ class MainWindow(QMainWindow):
             + f"Editor teardown states: {', '.join(failures) or 'none reported'}."
         )
 
+        # Allocate the complete immutable public state before touching Qt.
+        # This keeps publication failure-atomic even if snapshot construction fails.
+        committed_history = tuple(
+            MappingProxyType({
+                "attempt": entry["attempt"],
+                "source_revision": entry["source_revision"],
+                "source_revision_gap_count": entry["source_revision_gap_count"],
+                "first_source_revision_gap": entry["first_source_revision_gap"],
+                "last_source_revision_gap": entry["last_source_revision_gap"],
+                "status": entry["status"],
+                "recovered": entry["recovered"],
+                "recovered_by_attempt": entry.get("recovered_by_attempt"),
+                "superseded": entry.get("superseded", False),
+                "superseded_attempts": tuple(entry.get("superseded_attempts", ())),
+                "superseded_failed_operations": tuple(entry.get("superseded_failed_operations", ())),
+                "recovered_attempts": tuple(entry.get("recovered_attempts", ())),
+                "snapshot": entry["snapshot"],
+            })
+            for entry in next_history
+        )
+        committed_summary = MappingProxyType({
+            **next_pruned_summary,
+            "retained_records": len(next_history),
+            "history_limit": self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT,
+        })
+        next_history_state = MappingProxyType({
+            "attempt": attempt,
+            "source_revision": source_revision,
+            "history": committed_history,
+            "summary": committed_summary,
+            "source_revision_gaps": MappingProxyType(dict(next_gap_state)),
+        })
+
         label = self._shutdown_diagnostics_label
         created_label = label is None
         if label is None:
@@ -1533,46 +1566,17 @@ class MainWindow(QMainWindow):
                     pass
             raise
 
-        # Commit only after the presentation update has completed.
+        # Commit only after the presentation update has completed. All
+        # immutable projections were staged before the Qt mutation.
         self._shutdown_diagnostics_label = label
         self._shutdown_diagnostics_snapshot = frozen_snapshot
         self._shutdown_diagnostics_attempt = attempt
-        with self._shutdown_diagnostics_source_revision_lock:
-            self._shutdown_diagnostics_committed_source_revision = source_revision
-        committed_history = tuple(
-            MappingProxyType({
-                "attempt": entry["attempt"],
-                "source_revision": entry["source_revision"],
-                "source_revision_gap_count": entry["source_revision_gap_count"],
-                "first_source_revision_gap": entry["first_source_revision_gap"],
-                "last_source_revision_gap": entry["last_source_revision_gap"],
-                "status": entry["status"],
-                "recovered": entry["recovered"],
-                "recovered_by_attempt": entry.get("recovered_by_attempt"),
-                "superseded": entry.get("superseded", False),
-                "superseded_attempts": tuple(entry.get("superseded_attempts", ())),
-                "superseded_failed_operations": tuple(entry.get("superseded_failed_operations", ())),
-                "recovered_attempts": tuple(entry.get("recovered_attempts", ())),
-                "snapshot": entry["snapshot"],
-            })
-            for entry in next_history
-        )
-        committed_summary = MappingProxyType({
-            **next_pruned_summary,
-            "retained_records": len(next_history),
-            "history_limit": self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT,
-        })
         self._shutdown_diagnostics_history = next_history
         self._shutdown_diagnostics_history_pruned_summary = next_pruned_summary
-        # One reference swap publishes history and eviction provenance at the
-        # same attempt revision to all read-only consumers.
-        self._shutdown_diagnostics_history_state = MappingProxyType({
-            "attempt": attempt,
-            "source_revision": source_revision,
-            "history": committed_history,
-            "summary": committed_summary,
-            "source_revision_gaps": MappingProxyType(dict(next_gap_state)),
-        })
+        with self._shutdown_diagnostics_source_revision_lock:
+            self._shutdown_diagnostics_committed_source_revision = source_revision
+            # One reference swap publishes history and gap provenance together.
+            self._shutdown_diagnostics_history_state = next_history_state
 
     @property
     def shutdown_diagnostics(self) -> Mapping[str, object]:
