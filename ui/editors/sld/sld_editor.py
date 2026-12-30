@@ -832,9 +832,13 @@ class SLDEditor(QWidget):
             if (
                 splitter is None
                 or len(sizes) != splitter.count()
+                or not splitter.isVisible()
                 or splitter.width() <= 0
                 or splitter.height() <= 0
             ):
+                # A splitter hidden by a workspace visibility choice is not
+                # geometry-ready, even if Qt retains its previous dimensions.
+                # Keep its saved record until the containing pane is shown.
                 remaining[splitter_id] = sizes
                 continue
             horizontal = splitter.orientation() == Qt.Orientation.Horizontal
@@ -1173,6 +1177,12 @@ class SLDEditor(QWidget):
         # Repeated contextual refreshes must not reset a deliberate splitter drag.
         if was_visible != visible:
             self._apply_splitter_sizes(affected={region_id})
+            # Visibility changes can make a previously deferred nested
+            # splitter eligible for saved-size restoration. Its show/resize
+            # events retry the queue; keep realization armed in the meantime.
+            if self._pending_workspace_splitter_sizes:
+                self._initial_sizes_pending = True
+                self._realize_pending_initial_sizes()
         self._sync_panel_buttons()
         self.region_visibility_changed.emit(region_id, bool(self.region_visibility(region_id)))
 
