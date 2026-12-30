@@ -25700,3 +25700,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Configuration is restricted to deterministic JSON-compatible values; non-finite floats, unsupported objects, unordered sets and invalid keys are rejected.
 - Exported through core.analysis. This does not yet add project package persistence, activation snapshots, factory dispatch, Study preparation, component initialization or bootstrap registration. No model physics or version is assumed.
 - Source fetch-back only; no executable or numerical verification.
+
+
+[A3.36 — Typed transformer ANSI 87T compensation and supervision evidence contract — 2026-12-30]
+- Selectively restored the typed transformer-specific contract absent from refreshed canonical #2022 head adc2f5a00cbcdf1a5ee6a173957d3de0a4f24505.
+- Added immutable schema-v1 compensation convention evidence for exact transformer identity/incarnation, explicit HV/LV winding order, phase sequence, primary-ampere basis, zone-positive direction, CT polarity ownership, phase-shift sign, ratio normalization, zero-sequence treatment and source evidence references.
+- Requires exactly one explicit supervision evidence record for inrush, overexcitation and CT saturation. Configured and approved-not-applicable evidence require their corresponding profile/vendor/revision or approval/rationale references; missing/unqualified records remain incomplete.
+- This contract does not calculate compensation, infer vector-group clock-to-relay signs, normalize currents, implement vendor thresholds, evaluate differential current or authorize trips/breaker operations. Existing fail-closed 87T boundary remains unchanged.
+- Contract persistence and A3.37 lifecycle integration are deliberately separate next steps; no parallel persistence authority was introduced.
+- Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/persistence round-trip/numerical checks.
