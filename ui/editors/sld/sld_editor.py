@@ -402,12 +402,11 @@ class SLDEditor(QWidget):
         # parent editor's show/resize events. Observe their resize events so
         # pending initialization always gets another geometry-ready attempt.
         self._workspace_splitter_user_adjustments: set[str] = set()
+        self._workspace_splitter_generation = 0
+        self._workspace_splitter_move_slots: dict[str, object] = {}
         for splitter_id, splitter in self._region_splitters.items():
             splitter.installEventFilter(self)
-            splitter.splitterMoved.connect(
-                lambda _position, _index, region_splitter_id=splitter_id:
-                    self._on_workspace_splitter_moved(region_splitter_id)
-            )
+        self._bind_workspace_splitter_move_slots()
         self._presentation_maximized = False
         self._maximize_callback = None
 
@@ -549,6 +548,9 @@ class SLDEditor(QWidget):
         # Splitter snapshots belong to the workspace whose preferences were
         # last applied. Never carry collapsed-pane history into another layout.
         self._last_visible_region_sizes.clear()
+        # Invalidate callbacks already queued by the previous workspace
+        # activation before resetting its deferred geometry state.
+        self._advance_workspace_splitter_generation()
         # Deferred dimensions are scoped to one workspace realization only.
         self._pending_workspace_splitter_sizes.clear()
         self._workspace_splitter_user_adjustments.clear()
@@ -578,8 +580,9 @@ class SLDEditor(QWidget):
         visibility = region_visibility or {}
         sizes_by_splitter = splitter_sizes or {}
 
-        # A new preference application supersedes any dimensions deferred by
-        # an earlier workspace activation on this reusable editor widget.
+        # A new preference application supersedes both pending dimensions
+        # and splitter-move callbacks queued by an earlier activation.
+        self._advance_workspace_splitter_generation()
         self._pending_workspace_splitter_sizes.clear()
         self._workspace_splitter_user_adjustments.clear()
 
@@ -884,8 +887,37 @@ class SLDEditor(QWidget):
             self._realize_pending_initial_sizes()
         return super().eventFilter(watched, event)
 
-    def _on_workspace_splitter_moved(self, splitter_id: str) -> None:
-        """Give an engineer's drag precedence over deferred saved geometry."""
+    def _bind_workspace_splitter_move_slots(self) -> None:
+        """Bind move callbacks to the current workspace activation generation."""
+        for splitter_id, splitter in self._region_splitters.items():
+            previous = self._workspace_splitter_move_slots.get(splitter_id)
+            if previous is not None:
+                try:
+                    splitter.splitterMoved.disconnect(previous)
+                except (RuntimeError, TypeError):
+                    pass
+            generation = self._workspace_splitter_generation
+            slot = (
+                lambda _position, _index, region_splitter_id=splitter_id,
+                activation_generation=generation:
+                    self._on_workspace_splitter_moved(
+                        region_splitter_id, activation_generation
+                    )
+            )
+            self._workspace_splitter_move_slots[splitter_id] = slot
+            splitter.splitterMoved.connect(slot)
+
+    def _advance_workspace_splitter_generation(self) -> None:
+        """Reject delayed move callbacks originating in an earlier activation."""
+        self._workspace_splitter_generation += 1
+        self._bind_workspace_splitter_move_slots()
+
+    def _on_workspace_splitter_moved(
+        self, splitter_id: str, activation_generation: int | None = None
+    ) -> None:
+        """Give current-workspace engineer drags precedence over saved geometry."""
+        if activation_generation != self._workspace_splitter_generation:
+            return
         if splitter_id in self._pending_workspace_splitter_sizes:
             self._workspace_splitter_user_adjustments.add(splitter_id)
 
