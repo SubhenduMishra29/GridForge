@@ -36,7 +36,7 @@ from .project_configuration import (
     ProtectionProjectConfiguration,
     ProtectionProjectConfigurationSnapshot,
 )
-from .differential import (
+from .transformer_differential import (\n    TransformerDifferentialWindingAssociation,\n    TransformerDifferentialWindingContract,\n)\nfrom .differential import (
     DifferentialRestraintMethod,
     DifferentialProtectionSettings,
     DifferentialCurrentSample,
@@ -86,7 +86,7 @@ __all__ = [
     "ResidualCurrentInputConfiguration", "ResidualCurrentSample", "ResidualCurrentSourceSample", "normalize_residual_current_source", "resolve_residual_current",
     "ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration", "ProtectionZoneConfiguration",
     "ProtectionProjectConfiguration", "ProtectionProjectConfigurationSnapshot",
-    "DifferentialRestraintMethod", "DifferentialProtectionSettings",
+    "TransformerDifferentialWindingAssociation", "TransformerDifferentialWindingContract",\n    "DifferentialRestraintMethod", "DifferentialProtectionSettings",
     "DifferentialCurrentSample", "DifferentialPhaseResult",
     "DifferentialProtectionResult", "DifferentialProtectionEvaluationReport", "DifferentialProtectionSchemeEvaluator", "evaluate_differential_scheme",
     "ProtectionFunctionSpecification", "ProtectionFunctionStatus",
