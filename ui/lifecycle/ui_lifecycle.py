@@ -75,6 +75,18 @@ class UILifecycle:
     def closed(self) -> bool:
         return self._phase is UILifecyclePhase.CLOSED
 
+    @property
+    def close_progress(self) -> dict[str, object]:
+        """Return a detached lifecycle shutdown snapshot without running callbacks."""
+        return {
+            "phase": self._phase.value,
+            "in_progress": self._close_in_progress,
+            "document_close_pending": self._document_close_pending,
+            "workspace_teardown_complete": self._workspace_teardown_complete,
+            "cleanup_complete": self._cleanup_complete,
+            "complete": self._phase is UILifecyclePhase.CLOSED,
+        }
+
     def start(self) -> UILifecyclePhase:
         """Run the ordered bootstrap/shell/workspace stages."""
         self._require_phase(UILifecyclePhase.NEW)
