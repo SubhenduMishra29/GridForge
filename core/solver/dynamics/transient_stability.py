@@ -1016,6 +1016,12 @@ class TransientStabilitySolver:
         if step_dt <= self.event_manager.tolerance:
             raise TransientStabilityError("Simulation failed to advance toward the next event or end time.")
         solution = self.dae_solver.step(self._state, previous_time, step_dt)
+        if not math.isfinite(float(solution.time)):
+            raise TransientStabilityError("Integrator returned a non-finite simulation time; the last accepted boundary was preserved.")
+        if solution.time <= previous_time:
+            raise TransientStabilityError("Simulation time failed to advance; the last accepted boundary was preserved.")
+        if solution.time > step_end + self.event_manager.tolerance:
+            raise TransientStabilityError("Integrator advanced beyond the requested event or end-time boundary; the last accepted boundary was preserved.")
         self._state = solution.state.copy()
         self._time = float(solution.time)
         if next_event_time is not None and abs(self._time - next_event_time) <= self.event_manager.tolerance:
