@@ -661,6 +661,28 @@ class DAESolver:
         """Compatibility boundary returning only the converged algebraic record."""
         return self._solve_coupled_stage(state, time)[0]
 
+    def refresh_component_coupling_seed(
+        self,
+        bus_voltages_pu: Mapping[str, complex],
+    ) -> None:
+        """Replace the next component-coupling seed with an accepted event-boundary solution."""
+        if self.component_injection_provider is None:
+            return
+        try:
+            refreshed = {str(bus_id): complex(value) for bus_id, value in bus_voltages_pu.items()}
+        except Exception as exc:
+            raise DAEConfigurationError("Event-boundary coupling seed must be a finite Bus-voltage mapping.") from exc
+        if set(refreshed) != set(self.initial_bus_voltages_pu):
+            raise DAEConfigurationError(
+                "Event-boundary coupling seed must preserve the exact prepared Network Bus identity set."
+            )
+        if any(
+            not bus_id or not np.isfinite(value.real) or not np.isfinite(value.imag)
+            for bus_id, value in refreshed.items()
+        ):
+            raise DAEConfigurationError("Event-boundary coupling seed contains an invalid Bus identity or non-finite voltage.")
+        self.initial_bus_voltages_pu = refreshed
+
     def solve_algebraic(
         self,
         state: np.ndarray,
