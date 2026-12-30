@@ -891,7 +891,9 @@ class TransientStabilitySolver:
                         stage="event_action", cause=exc, failing_time=self._time,
                     ) from exc
                 try:
+                    self._refresh_component_coupling_seed(pre_event_solution)
                     solution = self.dae_solver.evaluate(self._state, self._time)
+                    self._refresh_component_coupling_seed(solution)
                 except Exception as exc:
                     annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
                     executions.extend(annotated)
@@ -990,7 +992,9 @@ class TransientStabilitySolver:
                     f"Event dispatch failed at t={self._time:.12g} s; inspect last_step_discontinuity."
                 ) from exc
             try:
+                self._refresh_component_coupling_seed(pre_event_solution)
                 solution = self.dae_solver.evaluate(self._state, self._time)
+                self._refresh_component_coupling_seed(solution)
             except Exception as exc:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
                 if event_batch:
@@ -1025,7 +1029,9 @@ class TransientStabilitySolver:
                 self._last_due_discontinuity = self._make_discontinuity(pre_solution, attempted, None, post_status="dispatch_failed")
             raise TransientStabilityError(f"Current-time event dispatch failed at t={self._time:.12g} s.") from exc
         try:
+            self._refresh_component_coupling_seed(pre_solution)
             post_solution = self.dae_solver.evaluate(self._state, self._time)
+            self._refresh_component_coupling_seed(post_solution)
         except Exception as exc:
             annotated = self.event_manager.annotate_post_event_re_evaluation(executions, succeeded=False, failure=exc)
             if annotated:
@@ -1078,6 +1084,12 @@ class TransientStabilitySolver:
             algebraic_quality[-1] = self._algebraic_quality(solution)
             return
         self._record(solution, times, states, voltages, powers, algebraic_quality)
+
+    def _refresh_component_coupling_seed(self, solution: DAESolution) -> None:
+        """Carry an accepted pre/post-event voltage solution into the next DAE coupling solve."""
+        refresh = getattr(self.dae_solver, "refresh_component_coupling_seed", None)
+        if callable(refresh):
+            refresh(solution.terminal_voltages)
 
     def _algebraic_quality(self, solution: DAESolution) -> AlgebraicNetworkSolution:
         quality = solution.algebraic_quality
