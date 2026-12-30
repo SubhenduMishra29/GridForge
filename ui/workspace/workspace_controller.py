@@ -259,6 +259,8 @@ class WorkspaceController:
     def _ensure_open(self) -> None:
         if self._closed:
             raise RuntimeError("WorkspaceController is closed.")
+        if bool(getattr(self._realizer.editor_host, "shutdown_started", False)):
+            raise RuntimeError("Workspace transitions are unavailable because editor-host shutdown has started.")
 
 
 __all__ = ["WorkspaceController"]
