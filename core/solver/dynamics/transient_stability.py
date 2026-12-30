@@ -1188,20 +1188,35 @@ class TransientStabilitySolver:
         try:
             executions = self.event_manager.process(self._time)
         except Exception as exc:
+            # Capture immutable dispatch evidence before attempting coupling-seed
+            # recovery: recovery can fail independently of the event transaction.
+            attempted = tuple(self.event_manager.history[history_start:])
+            self._last_due_event_executions = attempted
+            action_attempted = tuple(item for item in attempted if item.status != "not_attempted")
+            dispatch_status = (
+                "dispatch_failed_rolled_back"
+                if attempted and all(item.transaction_status == "rolled_back" for item in attempted)
+                else (
+                    "dispatch_failed_rollback_failed"
+                    if attempted and any(item.transaction_status == "rollback_failed" for item in attempted)
+                    else "dispatch_failed"
+                )
+            )
+            if action_attempted:
+                self._last_due_discontinuity = self._make_discontinuity(
+                    pre_solution, attempted, None, post_status=dispatch_status
+                )
             try:
                 self._refresh_component_coupling_seed(pre_solution)
             except Exception as seed_error:
                 raise TransientStabilityError(
-                    f"Current-time event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s."
+                    f"Current-time event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s.",
+                    failing_stage="event_dispatch_seed_restore",
+                    cause_type=type(seed_error).__name__,
                 ) from seed_error
-            attempted = self.event_manager.history[history_start:]
-            self._last_due_event_executions = tuple(attempted)
-            action_attempted = tuple(item for item in attempted if item.status != "not_attempted")
-            if action_attempted:
-                self._last_due_discontinuity = self._make_discontinuity(pre_solution, tuple(attempted), None, post_status="dispatch_failed")
-            dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_dispatch"
+            dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
             raise TransientStabilityError(
-                f"Current-time event dispatch failed at t={self._time:.12g} s.",
+                f"Current-time event dispatch failed at t={self._time:.12g} s; inspect retained due-event evidence.",
                 failing_stage=dispatch_stage,
                 cause_type=type(exc).__name__,
             ) from exc
