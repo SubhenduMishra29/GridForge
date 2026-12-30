@@ -20,6 +20,10 @@ class EngineeringEditorHost(QWidget):
     def __init__(self, *, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._editors: dict[str, QWidget] = {}
+        # Retain the last failed teardown phase while its widget remains
+        # registered, so callers can distinguish normal editors from cleanup
+        # requiring an explicit retry.
+        self._editor_teardown_status: dict[str, str] = {}
         self._editor_context: Any | None = None
         self._active_area: Any | None = None
         self._active_editor_id: str | None = None
@@ -38,6 +42,12 @@ class EngineeringEditorHost(QWidget):
     @property
     def active_editor_id(self) -> str | None:
         return self._active_editor_id
+
+    def editor_teardown_status(self, editor_id: str) -> str | None:
+        """Return the current teardown phase, or None when no cleanup is pending."""
+        if editor_id not in self._editors:
+            return None
+        return self._editor_teardown_status.get(editor_id)
 
     @property
     def active_area(self) -> Any | None:
@@ -66,12 +76,23 @@ class EngineeringEditorHost(QWidget):
         if widget is None:
             return None
         if editor_id == self._active_editor_id:
-            self.deactivate()
+            self._editor_teardown_status[editor_id] = "deactivating"
+            try:
+                self.deactivate()
+            except BaseException:
+                self._editor_teardown_status[editor_id] = "deactivation_failed"
+                raise
+        self._editor_teardown_status[editor_id] = "disposing"
         dispose = getattr(widget, "dispose_editor", None)
         if callable(dispose):
-            dispose()
+            try:
+                dispose()
+            except BaseException:
+                self._editor_teardown_status[editor_id] = "disposal_failed"
+                raise
         self._stack.removeWidget(widget)
         self._editors.pop(editor_id, None)
+        self._editor_teardown_status.pop(editor_id, None)
         widget.setParent(None)
         return widget
 
