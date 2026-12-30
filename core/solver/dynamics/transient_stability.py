@@ -15,7 +15,7 @@ from typing import Callable, Mapping
 import numpy as np
 
 from .dae_solver import AlgebraicNetworkSolution, DAESolution, DAESolver
-from .events import EventExecution, EventManager
+from .events import EventExecution, EventManager, SimulationEvent
 from core.model.conductor import ConductorRole, ConductorThermalModel
 from core.model.distributed_conductor_thermal import DistributedConductorThermalModel
 
