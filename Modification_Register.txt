@@ -25981,3 +25981,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - At the start of an initialized batch run, clear coordinator-level last-step and current-time due-event evidence from earlier operations. The run continues to build its own execution/discontinuity evidence in local result collections.
 - This also clears stale evidence when cancellation is requested at run entry, without dispatching pending events or altering the accepted state/time.
 - Source-only correction. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[A3.85] STD-08 — Preserve interval-dispatch evidence when coupling-seed recovery fails
+- In both batch run() and incremental step(), capture the event-manager history slice immediately when interval dispatch raises, before attempting accepted pre-event coupling-seed recovery. EventExecution records therefore remain available even if the independent recovery operation also fails.
+- Preserve action-attempt discontinuity evidence and the accepted pre-event trajectory sample in run() partial results when seed recovery fails. Snapshot-acquisition batches containing only not_attempted records remain evidence, not electrical discontinuities.
+- Incremental step() retains the captured execution records and dispatch discontinuity when seed recovery fails, and reports the distinct event_dispatch_seed_restore stage/cause type.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
