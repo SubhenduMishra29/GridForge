@@ -543,6 +543,8 @@ class SLDEditor(QWidget):
         # Splitter snapshots belong to the workspace whose preferences were
         # last applied. Never carry collapsed-pane history into another layout.
         self._last_visible_region_sizes.clear()
+        # Deferred dimensions are scoped to one workspace realization only.
+        self._pending_workspace_splitter_sizes.clear()
         for region in getattr(definition, "regions", ()) or ():
             region_id = getattr(region, "region_id", "")
             frame = self._region_widgets.get(region_id)
@@ -567,6 +569,10 @@ class SLDEditor(QWidget):
             raise TypeError("splitter_sizes must be a mapping.")
         visibility = region_visibility or {}
         sizes_by_splitter = splitter_sizes or {}
+
+        # A new preference application supersedes any dimensions deferred by
+        # an earlier workspace activation on this reusable editor widget.
+        self._pending_workspace_splitter_sizes.clear()
 
         # The editor widget may be reused across workspaces. Its in-memory
         # collapse/restore snapshots must be rebuilt from the target workspace,
