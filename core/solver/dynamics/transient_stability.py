@@ -944,8 +944,17 @@ class TransientStabilitySolver:
                     # recovery itself may fail, but must not erase the event history.
                     attempted = tuple(self.event_manager.history[history_start:])
                     executions.extend(attempted)
+                    dispatch_status = (
+                        "dispatch_failed_rolled_back"
+                        if attempted and all(item.transaction_status == "rolled_back" for item in attempted)
+                        else (
+                            "dispatch_failed_rollback_failed"
+                            if attempted and any(item.transaction_status == "rollback_failed" for item in attempted)
+                            else "dispatch_failed"
+                        )
+                    )
                     dispatch_discontinuity = (
-                        self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
+                        self._make_discontinuity(pre_event_solution, attempted, None, post_status=dispatch_status)
                         if attempted and any(item.status != "not_attempted" for item in attempted)
                         else None
                     )
@@ -1098,8 +1107,17 @@ class TransientStabilitySolver:
                 # fail independently of the event transaction.
                 attempted = tuple(self.event_manager.history[history_start:])
                 self._last_step_event_executions = self._last_step_event_executions + attempted
+                dispatch_status = (
+                    "dispatch_failed_rolled_back"
+                    if attempted and all(item.transaction_status == "rolled_back" for item in attempted)
+                    else (
+                        "dispatch_failed_rollback_failed"
+                        if attempted and any(item.transaction_status == "rollback_failed" for item in attempted)
+                        else "dispatch_failed"
+                    )
+                )
                 dispatch_discontinuity = (
-                    self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
+                    self._make_discontinuity(pre_event_solution, attempted, None, post_status=dispatch_status)
                     if attempted and any(item.status != "not_attempted" for item in attempted)
                     else None
                 )
@@ -1353,7 +1371,7 @@ class TransientStabilitySolver:
                 if post_quality is not None
                 else (
                     pre_quality.topology_revision
-                    if post_status == "post_evaluation_failed_rolled_back"
+                    if post_status in {"post_evaluation_failed_rolled_back", "dispatch_failed_rolled_back"}
                     else (executions[-1].post_event_revision if executions else None)
                 )
             ),
