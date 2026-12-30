@@ -551,6 +551,24 @@ class PreparedTransientStability:
         )
         if association is None:
             raise ValueError(f"Dynamic component {identity!r} has no persisted model association.")
+        if (
+            association.component_id != identity
+            or association.equipment_id != binding.equipment_id
+            or association.project_id != self.project_id
+            or association.activation_generation != self.activation_generation
+        ):
+            raise ValueError(
+                "Dynamic component association identity, Core equipment, project or activation "
+                "does not match the captured DAE terminal binding."
+            )
+        component = next(
+            (item for item in self.dynamic_components if item.identity.component_id == identity),
+            None,
+        )
+        if component is None or component.identity != association.identity:
+            raise ValueError(
+                "Dynamic component model identity/version does not match its persisted association."
+            )
         configuration = association.configuration
         if configuration.get("bus_id") != binding.bus_id:
             raise ValueError("Dynamic component configured Bus does not match its captured Core terminal binding.")
