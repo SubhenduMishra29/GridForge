@@ -1067,6 +1067,9 @@ class PreparedTransientStability:
                 raise ValueError(f"Dynamic machine {association.machine_id!r} configured MVA base conflicts with Core nameplate.")
             if association.mechanical_power_basis != "machine_per_unit":
                 raise ValueError(f"Dynamic machine {association.machine_id!r} must explicitly declare mechanical_power_basis='machine_per_unit'.")
+            configured_base = (machine_base_mva or {}).get(association.machine_id)
+            if configured_base is not None and not np.isclose(float(configured_base), float(machine_base), rtol=1e-9, atol=1e-9):
+                raise ValueError(f"Prepared machine MVA base for {association.machine_id!r} conflicts with the Core nameplate and dynamic association.")
             resolved_machine_bases[association.machine_id] = float(machine_base)
             definitions.append(
                 DynamicMachineModelDefinition(
