@@ -104,12 +104,14 @@ class LibraryEditor(QWidget):
         return {key: not value.isHidden() for key, value in self._region_widgets.items()}
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
+        """Capture visible splitter geometry without replacing hidden-pane history."""
         return {
             key: tuple(int(value) for value in splitter.sizes())
             for key, splitter in self._region_splitters.items()
-            if splitter.count() >= 2 and sum(splitter.sizes()) > 0
+            if splitter.count() >= 2
+            and all(not splitter.widget(index).isHidden() for index in range(splitter.count()))
+            and sum(int(value) for value in splitter.sizes()) > 0
         }
-
     def apply_editor_definition(self, definition: object) -> None:
         preferred: dict[str, int] = {}
         for region in getattr(definition, "regions", ()) or ():
