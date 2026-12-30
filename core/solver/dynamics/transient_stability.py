@@ -1677,12 +1677,16 @@ class TransientStabilitySolver:
             }
             for event in self.event_manager.events
         )
-        result_provenance.update(self._safe_event_runtime_state_provenance(
-            discontinuities,
-            observation_status=(
-                "OBSERVED_AT_COMPLETION" if execution_status != "failed" else "OBSERVED_AT_FAILURE"
-            ),
-        ))
+        # The caller captures runtime provenance at the solver boundary. Preserve
+        # that exact evidence; only synthesize it for direct builder callers that
+        # did not supply a capture record.
+        if "event_runtime_state_capture_status" not in result_provenance:
+            result_provenance.update(self._safe_event_runtime_state_provenance(
+                discontinuities,
+                observation_status=(
+                    "OBSERVED_AT_COMPLETION" if execution_status != "failed" else "OBSERVED_AT_FAILURE"
+                ),
+            ))
         conductor_temperatures, thermal_unavailable = self._conductor_temperature_trajectory(times, algebraic_quality, discontinuities)
         if thermal_unavailable:
             result_provenance["unavailable_physical_channels"]["conductor_temperature"] = dict(thermal_unavailable)
