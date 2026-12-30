@@ -132,3 +132,18 @@ path; the A3.28.1 transformer evaluation block remains authoritative.
 
 Verification: source fetch-back only. No tests, imports, compilation, CI,
 workflows, startup, runtime, GUI, or numerical checks were run.
+
+
+## A3.28.4 — Integral versus external instrument installation identity
+
+The existing Core Measurement source/installation contract now carries an explicit `installation_mode`:
+
+- `integral`: the physical instrument is part of the monitored equipment package. It still retains its own source/interface identity; the transformer is not assumed to contain any particular CT, PT/CVT or health-monitoring device.
+- `external`: the physical instrument is separately installed and associated with the monitored equipment through its own installation record. Its electrical terminal/topology validation remains a separate required step for electrical instruments; this classification alone does not prove connectivity or commissioning.
+- `legacy_unqualified`: compatibility value for pre-existing installation mappings that do not record the mode. It is deliberately unresolved; location text or naming is not used to infer integral/external status.
+
+New mapping writes persist the mode. Deserialization accepts the previous installation mapping shape and preserves it as `legacy_unqualified`, avoiding silent migration or invented ownership. Instrument source identity remains independent from the monitored equipment identity. Existing winding and monitoring-point association checks remain in force.
+
+This tranche does not implement CT/PT/CVT electrical topology validation, commissioning approval, MeasurementChannel qualification, duplicate active-authority arbitration, transformer differential compensation, or ANSI 87 enablement. A3.28.1 fail-closed evaluation protection remains required. No process-instrumentation subsystem or independent process sensors are introduced.
+
+Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
