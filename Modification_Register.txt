@@ -25866,3 +25866,10 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - The currently prepared DynamicComponent identity/model ID/version must also match the persisted association identity before its model configuration is used to populate mechanical-power, phase-sequence and machine-MVA provenance.
 - Retained the explicit configured Bus check and existing stage voltage-base and terminal binding checks. This closes a stale/replaced-association path where a stage could otherwise consume configuration from a different equipment or lifecycle scope.
 - Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+[A3.63 — STD-08 classical machine voltage-base identity and current-base guard | SOURCE CORRECTED | 2026-12-30]
+- Identified that the classical factory calculated its three-phase current base from the captured Bus voltage base but did not prove that this was also the Core synchronous-machine nameplate rated line-to-line voltage.
+- PreparedTransientStability now carries the exact rated-voltage value from the Power Flow equipment injection record into the immutable initialisation provenance and replays that captured value into every DAE-stage context.
+- ClassicalSynchronousMachineFactory now requires finite positive Core equipment rated-voltage provenance and rejects any mismatch against the captured terminal Bus voltage base before deriving the component current base. This prevents silently applying machine per-unit reactance/current on an incompatible kV base; a transformer or explicit base-conversion model is required for a differing base.
+- The existing positive-into-network current convention and explicit MVA/kV current-base conversion remain unchanged. ABC/ACB mapping remains restricted to complete physical A/B/C bindings; neutral/earth/unbalanced paths are not approximated.
+- Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
