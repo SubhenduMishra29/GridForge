@@ -38,7 +38,12 @@ from core.solver.dynamics.component_contract import (
     DynamicComponentTerminalBinding,
     DynamicComponentConductorBinding,
     DynamicStageContext,
+    DynamicComponentEvaluation,
+    DynamicConductorCurrentInjection,
     DynamicInitializationResult,
+    convert_dynamic_terminal_current_to_system_pu,
+    map_positive_sequence_current_to_conductors,
+    resolve_component_terminal_outputs,
     validate_component_conductor_bindings,
 )
 from core.solver.dynamics.multimachine import MultiMachineSystem
@@ -545,6 +550,71 @@ class PreparedTransientStability:
             terminal_bus_ids={terminal_key: binding.bus_id},
             terminal_voltage_bases_kv={terminal_key: voltage_base},
         )
+
+    def component_current_injections(
+        self,
+        component_id: str,
+        evaluation: DynamicComponentEvaluation,
+    ) -> tuple[DynamicConductorCurrentInjection, ...]:
+        """Resolve one component evaluation into exact, base-audited ABC injections.
+
+        This method creates detached physical-conductor injection records only.
+        It does not add them to the positive-sequence network solver; that requires
+        a separate same-stage algebraic coupling implementation.
+        """
+        identity = str(component_id).strip()
+        if not identity or not isinstance(evaluation, DynamicComponentEvaluation):
+            raise ValueError("An exact component identity and typed DynamicComponentEvaluation are required.")
+        if identity not in {item.identity.component_id for item in self.dynamic_components}:
+            raise ValueError(f"Dynamic component {identity!r} is not part of this prepared study.")
+        if not evaluation.terminal_outputs:
+            raise ValueError(f"Dynamic component {identity!r} produced no terminal-current outputs.")
+        if self.base_mva is None or not np.isfinite(self.base_mva) or self.base_mva <= 0.0:
+            raise ValueError("Physical conductor current mapping requires the prepared system MVA base.")
+        resolved = resolve_component_terminal_outputs(
+            identity,
+            evaluation.terminal_outputs,
+            self.network.component_terminal_bindings,
+        )
+        injections: list[DynamicConductorCurrentInjection] = []
+        for output, terminal_binding in resolved:
+            if (
+                terminal_binding.project_id != self.project_id
+                or terminal_binding.activation_generation != self.activation_generation
+                or terminal_binding.topology_revision != self.source_revision[1]
+            ):
+                raise ValueError("Dynamic terminal binding is stale or outside the prepared project/topology scope.")
+            system_voltage_base = self.bus_voltage_bases_kv.get(terminal_binding.bus_id)
+            if system_voltage_base is None or not np.isfinite(system_voltage_base) or system_voltage_base <= 0.0:
+                raise ValueError(f"Dynamic terminal Bus {terminal_binding.bus_id!r} has no explicit system voltage base.")
+            conductor_bindings = tuple(
+                item for item in self.network.component_conductor_bindings
+                if item.component_id == identity
+                and item.terminal_identity == terminal_binding.terminal_identity
+            )
+            if any(
+                item.bus_id != terminal_binding.bus_id
+                or item.project_id != self.project_id
+                or item.activation_generation != self.activation_generation
+                or item.topology_revision != self.source_revision[1]
+                for item in conductor_bindings
+            ):
+                raise ValueError("Physical conductor bindings do not match the exact captured terminal Bus and lifecycle provenance.")
+            conversion = convert_dynamic_terminal_current_to_system_pu(
+                output,
+                system_power_base_mva=self.base_mva,
+                system_voltage_base_kv=system_voltage_base,
+            )
+            injections.extend(map_positive_sequence_current_to_conductors(
+                identity,
+                output,
+                conversion,
+                conductor_bindings,
+            ))
+        keys = tuple((item.bus_conductor_node_id, item.bus_attachment_id) for item in injections)
+        if len(keys) != len(set(keys)):
+            raise ValueError("Dynamic component evaluation produced duplicate physical Bus-conductor injections.")
+        return tuple(injections)
 
     @property
     def provenance(self) -> Mapping[str, object]:
