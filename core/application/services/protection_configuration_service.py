@@ -53,6 +53,7 @@ from core.protection.transformer_differential_adapter_evidence_persistence impor
     invalidate_scheme_evidence,
     read_scheme_evidence,
     with_scheme_evidence,
+    project_scheme_evidence_readiness,
 )
 
 
@@ -1687,6 +1688,104 @@ class ProtectionConfigurationService:
                 "execution_authorized": False,
             },
         )
+
+    def project_transformer_differential_adapter_evidence_readiness(
+        self,
+        *,
+        scheme_id: str,
+        network: Network | None = None,
+    ):
+        """Project persisted 87T evidence against the authoritative live Core transformer.
+
+        This is read-only. It never commissions equipment, changes a scheme,
+        repairs evidence, evaluates differential current or authorizes a trip.
+        """
+        if not isinstance(scheme_id, str) or not scheme_id.strip():
+            raise ValueError("scheme_id must be a non-empty string.")
+        active = self._require_configuration()
+        try:
+            scheme = active.get_differential_scheme(scheme_id.strip())
+        except KeyError:
+            from core.protection.transformer_differential_adapter_evidence_lifecycle import (
+                TransformerDifferentialAdapterEvidenceReadiness,
+                TransformerDifferentialAdapterEvidenceReadinessProjection,
+            )
+            return TransformerDifferentialAdapterEvidenceReadinessProjection(
+                scheme_id.strip(),
+                TransformerDifferentialAdapterEvidenceReadiness.MISSING,
+                ("Differential scheme is not present in the active Protection configuration.",),
+                None, None, False, False,
+            )
+
+        evidence = read_scheme_evidence(scheme)
+        if evidence is None:
+            return project_scheme_evidence_readiness(
+                scheme=scheme,
+                live_transformer_id=None,
+                live_transformer_incarnation_id=None,
+                live_scheme_revision=None,
+            )
+
+        contract, lifecycle = evidence
+        active_network = network
+        if active_network is None and self._network_provider is not None:
+            active_network = self._network_provider()
+        if active_network is None:
+            from core.protection.transformer_differential_adapter_evidence_lifecycle import (
+                TransformerDifferentialAdapterEvidenceReadiness,
+                TransformerDifferentialAdapterEvidenceReadinessProjection,
+            )
+            return TransformerDifferentialAdapterEvidenceReadinessProjection(
+                scheme.scheme_id,
+                TransformerDifferentialAdapterEvidenceReadiness.UNQUALIFIED,
+                ("Authoritative Core Network is unavailable; live transformer incarnation cannot be proven.",),
+                lifecycle.contract_id, lifecycle.lifecycle_revision, False, False,
+            )
+
+        try:
+            transformer = active_network.get_by_identity(scheme.protected_object_id)
+        except (KeyError, ValueError):
+            transformer = None
+        from core.model.transformer import Transformer
+        if not isinstance(transformer, Transformer):
+            live_id = None
+            live_incarnation_id = None
+            diagnostic = "The scheme's protected object does not resolve to an authoritative Core Transformer."
+        else:
+            live_id = transformer.id
+            live_incarnation_id = transformer.equipment_incarnation_id
+            diagnostic = (
+                "The live Core Transformer has no qualified equipment incarnation identity."
+                if live_incarnation_id is None else None
+            )
+
+        if diagnostic is not None:
+            from core.protection.transformer_differential_adapter_evidence_lifecycle import (
+                TransformerDifferentialAdapterEvidenceReadiness,
+                TransformerDifferentialAdapterEvidenceReadinessProjection,
+            )
+            status = (
+                TransformerDifferentialAdapterEvidenceReadiness.UNQUALIFIED
+                if transformer is not None and live_incarnation_id is None
+                else TransformerDifferentialAdapterEvidenceReadiness.STALE
+            )
+            return TransformerDifferentialAdapterEvidenceReadinessProjection(
+                scheme.scheme_id, status, (diagnostic,), lifecycle.contract_id,
+                lifecycle.lifecycle_revision, False, False,
+            )
+
+        projection = project_scheme_evidence_readiness(
+            scheme=scheme,
+            live_transformer_id=live_id,
+            live_transformer_incarnation_id=live_incarnation_id,
+            # The lifecycle is invalidated by the owning scheme-update route.
+            # Aggregate revision is intentionally not compared here: unrelated
+            # Protection configuration changes must not stale this scheme.
+            live_scheme_revision=lifecycle.scheme_revision,
+        )
+        if projection.status.value == "EVIDENCE_COMPLETE" and not projection.evidence_complete:
+            raise RuntimeError("Readiness projection invariant violated.")
+        return projection
 
     def evaluate_differential_scheme(
         self, *, scheme_id: str, samples: Mapping[str, DifferentialCurrentSample]
