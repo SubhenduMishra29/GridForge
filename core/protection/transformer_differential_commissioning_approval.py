@@ -13,7 +13,6 @@ import hashlib
 import json
 from typing import Any, Mapping
 
-from core.application.commissioning_authorization import CommissioningAuthorization
 
 
 def _required_text(value: object, field: str) -> str:
@@ -91,7 +90,7 @@ class TransformerDifferentialCommissioningSnapshot:
         ):
             object.__setattr__(self, field, _positive_revision(getattr(self, field), field))
         for field in (
-            "association_fingerprint", "ct_evidence_snapshot_fingerprint", "compensation_fingerprint",
+            "association_fingerprint", "scheme_configuration_fingerprint", "ct_evidence_snapshot_fingerprint", "compensation_fingerprint",
             "supervision_fingerprint",
         ):
             object.__setattr__(self, field, _fingerprint(getattr(self, field), field))
@@ -117,6 +116,7 @@ class TransformerDifferentialCommissioningSnapshot:
             "scheme_id": self.scheme_id,
             "transformer_id": self.transformer_id,
             "transformer_incarnation_id": self.transformer_incarnation_id,
+            "scheme_configuration_fingerprint": self.scheme_configuration_fingerprint,
             "transformer_revision": self.transformer_revision,
             "topology_revision": self.topology_revision,
             "association_id": self.association_id,
@@ -143,7 +143,7 @@ class TransformerDifferentialCommissioningSnapshot:
             raise TypeError("87T commissioning snapshot must be a mapping.")
         expected = {
             "project_id", "activation_generation", "scheme_id", "transformer_id",
-            "transformer_incarnation_id", "transformer_revision", "topology_revision", "association_id",
+            "transformer_incarnation_id", "scheme_configuration_fingerprint", "transformer_revision", "topology_revision", "association_id",
             "association_fingerprint", "high_voltage_winding_id",
             "low_voltage_winding_id", "measurement_binding_ids",
             "ct_commissioning_ids", "ct_evidence_snapshot_fingerprint", "compensation_contract_id",
@@ -214,7 +214,7 @@ class TransformerDifferentialCommissioningRecord:
     def from_authorization(
         cls,
         snapshot: TransformerDifferentialCommissioningSnapshot,
-        authorization: CommissioningAuthorization,
+        authorization: Any,
         *,
         record_id: str,
         recorded_at: str,
@@ -223,8 +223,13 @@ class TransformerDifferentialCommissioningRecord:
         """Accept only provider authorization for this exact project/scheme/evidence."""
         if not isinstance(snapshot, TransformerDifferentialCommissioningSnapshot):
             raise TypeError("snapshot must be a TransformerDifferentialCommissioningSnapshot.")
-        if not isinstance(authorization, CommissioningAuthorization):
-            raise TypeError("authorization must be a provider-issued CommissioningAuthorization.")
+        required_authorization_fields = (
+            "action", "project_id", "activation_generation", "scope_type", "scope_id",
+            "evidence_revision", "evidence_fingerprint", "authorization_id", "policy_id",
+            "authenticated_principal_id", "prepared_by", "verified_by", "approved_by", "issued_at",
+        )
+        if any(not hasattr(authorization, field) for field in required_authorization_fields):
+            raise TypeError("authorization must expose the provider-issued commissioning authorization fields.")
         expected_action = "APPROVE" if authorization.action == "APPROVE" else "REVOKE"
         expected = (
             snapshot.project_id, snapshot.activation_generation, "transformer_87t",
