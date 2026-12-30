@@ -94,3 +94,13 @@ Component evaluation must remain deterministic/pure for a given state, stage tim
 ## Verification boundary
 
 Source-only inspection and documentation updates only. No tests, imports, compilation, lint, CI/workflows, startup/runtime, GUI, accessibility or numerical checks were run. No PR was merged or closed. PR #2022 remains unmerged.
+
+
+## 2026-12-30 — First implementation slice: conductor binding identity contract
+
+- Added `DynamicComponentConductorBinding` to `core/solver/dynamics/component_contract.py` and exported it from the dynamics package.
+- The immutable record captures exact component/equipment/terminal identity, physical conductor ID and role, equipment-side conductor node, Bus-side conductor node, Bus attachment identity, Bus ID, project, activation generation and topology revision.
+- Added `validate_component_conductor_bindings()` to reject empty or unsupported identities, duplicate conductor bindings, duplicate Bus injection-node bindings, mixed terminal identities and stale project/activation/topology provenance.
+- This is identity-contract groundwork only. It does not yet capture bindings from the Core phase-domain graph, define current-base conversion, emit typed current injections, or couple the injections into the DAE algebraic solve. No transient component/network integration is enabled by this change.
+- Next in the same workstream: capture these records from the exact current `PhaseDomainConductorNetwork` and canonical Bus attachment references; then define explicit current-base conversion before any injection path is added.
+- Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
