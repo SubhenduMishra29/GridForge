@@ -4407,3 +4407,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - DynamicConductorCurrentInjection now preserves explicit positive-into-network direction, all conversion bases, equipment/terminal/conductor identity, equipment and Bus conductor-node IDs, Bus attachment, Bus ID and project/activation/topology provenance.
 - Only complete balanced ABC/ACB positive-sequence terminals are supported. Neutral/earth/auxiliary, unbalanced and incomplete mappings remain fail-closed. The output is a detached injection artifact only; same-stage algebraic solver consumption remains unimplemented.
 - **Disposition:** Source implemented; acceptance open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### STD-08 — Fifteenth implementation slice: typed algebraic injection input/result
+- Added immutable solver-neutral algebraic injection node/input/result contracts. Exact Bus ID is the only aggregation key; contributions retain component, equipment, terminal, conductor-node and attachment provenance.
+- PreparedTransientStability validates physical injections against the captured Core conductor binding set, prepared system MVA base, exact Bus voltage base and project/activation/topology/source revision before producing the deterministic SHA-256 stage input.
+- Result acceptance requires the exact input fingerprint, matching source/topology revision, finite Bus voltages and residual/conditioning evidence within explicit limits. Rejected/non-converged/singular/ill-conditioned statuses remain explicit.
+- Source implementation only. TransientNetworkSolver consumption, coupled voltage/current iteration and accepted/rejected-step integration remain unfinished; STD-08 is not complete or accepted.
