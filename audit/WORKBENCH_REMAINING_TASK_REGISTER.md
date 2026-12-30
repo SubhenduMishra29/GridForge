@@ -4319,3 +4319,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define and validate reduction of the explicit ABC injection records into the existing positive-sequence algebraic network representation, preserving current sign and system base.
 - [ ] Integrate component evaluation and current injection into an iterative DAE algebraic solve with convergence/quality evidence.
 - [ ] Preserve cancellation, stage evaluation and accepted-step semantics through coupled DAE execution.
+
+- [x] Define and validate reduction of explicit ABC/ACB conductor-current records into the supported balanced positive-sequence current representation, retaining physical and system-base provenance.
+- [ ] Consume reduced positive-sequence component injections in the transient Y-bus source vector and island/source quality accounting.
+- [ ] Connect dynamic component construction, state registration and exact terminal/conductor bindings through StudyPreparationService and the application bootstrap execution path.
+- [ ] Integrate component evaluation/current injection into an iterative DAE algebraic solve with convergence and rejection evidence.
+- [ ] Preserve cancellation, stage evaluation and accepted-step semantics through coupled DAE execution.
