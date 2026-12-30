@@ -113,9 +113,7 @@ class TransformerDifferentialCommissioningService:
                 message="87T commissioning snapshot does not match the current authoritative live evidence.",
                 details={"scheme_id": scheme.scheme_id},
             )
-        if (
-            live.project_id != scheme.project_id if hasattr(scheme, "project_id") else live.project_id != configuration.project_id
-        ):
+        if live.project_id != configuration.project_id:
             raise DomainError(
                 code="PROTECTION_87T_PROJECT_IDENTITY_MISMATCH",
                 message="Live 87T commissioning evidence belongs to another project.",
@@ -167,7 +165,7 @@ class TransformerDifferentialCommissioningService:
     ) -> ApplicationResult[DifferentialProtectionSchemeConfiguration]:
         self._require_transaction(transaction)
         configuration, scheme = self._resolve_current(snapshot)
-        if project_scheme_commissioning_approval_status(scheme, snapshot) == "APPROVED":
+        if self.project_status(scheme.scheme_id) == "APPROVED":
             raise DomainError(
                 code="PROTECTION_87T_ALREADY_APPROVED",
                 message="The exact current 87T commissioning evidence is already approved.",
@@ -208,7 +206,7 @@ class TransformerDifferentialCommissioningService:
             raise ValueError("A non-empty reason is required to revoke 87T commissioning approval.")
         configuration, scheme = self._resolve_current(snapshot)
         history = read_scheme_approval_history(scheme)
-        if not history or project_scheme_commissioning_approval_status(scheme, snapshot) != "APPROVED":
+        if not history or self.project_status(scheme.scheme_id) != "APPROVED":
             raise DomainError(
                 code="PROTECTION_87T_APPROVAL_NOT_CURRENT",
                 message="There is no current approval for this exact 87T evidence snapshot to revoke.",
