@@ -137,3 +137,13 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - The mapper applies the corresponding 120-degree phase rotation and emits one typed current record per physical phase conductor. It does not synthesize neutral, earth, shield or auxiliary currents; those require a separate physical model.
 - These records are not yet consumed by `TransientNetworkSolver`. The existing solver remains a positive-sequence bus-phasor Y-bus and explicitly rejects component-backed coupling. A validated sequence reduction and iterative DAE algebraic coupling contract are still required before enabling network injection.
 - Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-30 — Fifth implementation slice: ABC to positive-sequence current reduction
+
+- Added an explicit `phase_sequence` field to every typed physical-conductor current injection. The value is preserved from the dynamic component output; it is not inferred from conductor identity.
+- Added `DynamicPositiveSequenceCurrentInjection` as an auditable reduction result with component/equipment/terminal/Bus identity, physical current, system per-unit current, phase sequence, conductor IDs and lifecycle provenance.
+- Added `reduce_abc_conductor_injections_to_positive_sequence()`. It groups by exact component/equipment/terminal/Bus and provenance, requires exactly one A/B/C injection and three distinct conductor and Bus-attachment identities, then applies the appropriate ABC or ACB symmetrical-component projection.
+- This reduction is valid only for the declared balanced positive-sequence contribution. It does not create zero- or negative-sequence network response, neutral/earth return current, or phase-domain fault behaviour.
+- The reduced records are not yet consumed by `TransientNetworkSolver`; no component evaluator is yet connected to the application bootstrap transient execution path. Solver injection, iterative DAE stage convergence and application runtime component construction remain open.
+- Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
