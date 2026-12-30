@@ -797,15 +797,6 @@ class DAESolver:
         algebraic_solution, derivatives = self._evaluate_stage(state, time)
         voltages = dict(algebraic_solution.bus_voltages)
 
-        try:
-            pass
-
-        except Exception as exc:
-            raise DAENumericalError(
-                "Dynamic derivative evaluation "
-                f"failed at t={time:.12g} s."
-            ) from exc
-
         derivatives = np.asarray(
             derivatives,
             dtype=float,
