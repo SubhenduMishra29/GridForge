@@ -62,6 +62,7 @@ class TransformerDifferentialCommissioningSnapshot:
     activation_generation: int
     scheme_id: str
     transformer_id: str
+    transformer_incarnation_id: str
     transformer_revision: int
     topology_revision: int
     association_id: str
