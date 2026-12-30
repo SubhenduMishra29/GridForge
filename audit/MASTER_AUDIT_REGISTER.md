@@ -3313,3 +3313,5 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - The TransientNetworkSolver still refuses systems with generic components. This source change is registration/state-layout completion only, not heterogeneous transient simulation.
 - Generic component stage evaluation, exact terminal output resolution, current injection, iterative DAE/network coupling and accepted-step semantics remain open.
 - Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+- The transient manifest also records the combined model family, machine/component counts, global state size, deterministic global state slices and exact combined initial state.
