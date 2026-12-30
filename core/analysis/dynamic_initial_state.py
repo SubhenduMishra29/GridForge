@@ -231,6 +231,28 @@ class DynamicInitialStatePreparation:
         if abs(internal_emf) <= 1e-12:
             raise ValueError("Derived internal EMF is too small for rotor-angle initialization.")
         rotor_angle, speed_deviation = float(cmath.phase(internal_emf)), float(params.initial_omega)
+
+        # The classical solver model uses Efd as the fixed internal-EMF
+        # magnitude. A Power Flow-derived rotor angle is not an equilibrium
+        # for that model unless its authored Efd reproduces the same internal
+        # EMF and terminal P/Q on the declared machine base.
+        internal_emf_magnitude_residual = abs(float(params.Efd) - abs(internal_emf))
+        if internal_emf_magnitude_residual > float(equilibrium_tolerance_pu):
+            raise ValueError(
+                "Classical-machine Efd does not reproduce the Power Flow-derived "
+                f"internal-EMF magnitude on machine base: residual={internal_emf_magnitude_residual:.9g} pu."
+            )
+        model_internal_emf = complex(params.Efd) * cmath.exp(1j * rotor_angle)
+        model_current = (model_internal_emf - terminal_voltage) / (1j * params.Xd_prime)
+        model_electrical_power = terminal_voltage * model_current.conjugate()
+        electrical_power_residual = abs(model_electrical_power - electrical_power)
+        if electrical_power_residual > float(equilibrium_tolerance_pu):
+            raise ValueError(
+                "Classical-machine electrical output does not reproduce the exact "
+                "Power Flow equipment P/Q on machine base: "
+                f"complex-power residual={electrical_power_residual:.9g} pu."
+            )
+
         mechanical_power = float(machine.mechanical_power)
         residual = mechanical_power - electrical_power.real - params.D * speed_deviation
         if abs(residual) > float(equilibrium_tolerance_pu):
