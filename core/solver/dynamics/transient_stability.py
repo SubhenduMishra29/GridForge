@@ -228,6 +228,7 @@ class TransientDiscontinuity:
         if self.post_status not in {
             "succeeded",
             "dispatch_failed",
+            "dispatch_failed_partial_commit",
             "dispatch_failed_rolled_back",
             "dispatch_failed_rollback_failed",
             "post_evaluation_failed",
