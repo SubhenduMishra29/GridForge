@@ -1440,6 +1440,7 @@ class TransientNetworkSolver:
                         "bus_id": node.bus_id, "component_id": item.component_id,
                         "equipment_id": item.equipment_id, "terminal_role": item.terminal_role,
                         "conductor_ids": item.conductor_ids,
+                        "equipment_conductor_node_ids": item.equipment_conductor_node_ids,
                         "bus_conductor_node_ids": item.bus_conductor_node_ids,
                         "bus_attachment_ids": item.bus_attachment_ids,
                         "current_system_pu": item.current_system_pu,
@@ -1524,7 +1525,7 @@ class TransientNetworkSolver:
         dynamic_component_ids = {item.identity.component_id for item in self.machine_system.components}
         binding_keys = {
             (item.component_id, item.equipment_id, item.terminal_role, item.conductor_id,
-             item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
+             item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
             for item in state.component_conductor_bindings
         }
         for node in injection_input.nodes:
@@ -1542,9 +1543,10 @@ class TransientNetworkSolver:
                     raise ValueError("Component injection current direction must be positive_into_network.")
                 physical_keys = {
                     (contribution.component_id, contribution.equipment_id, contribution.terminal_role,
-                     conductor_id, bus_node_id, attachment_id, node.bus_id)
-                    for conductor_id, bus_node_id, attachment_id in zip(
-                        contribution.conductor_ids, contribution.bus_conductor_node_ids, contribution.bus_attachment_ids
+                     conductor_id, equipment_node_id, bus_node_id, attachment_id, node.bus_id)
+                    for conductor_id, equipment_node_id, bus_node_id, attachment_id in zip(
+                        contribution.conductor_ids, contribution.equipment_conductor_node_ids,
+                        contribution.bus_conductor_node_ids, contribution.bus_attachment_ids
                     )
                 }
                 if not physical_keys.issubset(binding_keys):
