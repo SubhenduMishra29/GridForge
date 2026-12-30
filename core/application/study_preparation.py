@@ -10,7 +10,10 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from core.analysis.dynamic_model_association import DynamicMachineModelRegistry
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelRegistry,
+    resolve_dynamic_component_conductor_bindings,
+)
 from core.analysis.power_flow_preparation import PreparedPowerFlow, PowerFlowPreparation
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_preparation import ShortCircuitPreparation
@@ -216,6 +219,9 @@ class StudyPreparationService:
             if len(records) == 1
         }
         component_terminal_bindings: list[DynamicComponentTerminalBinding] = []
+        component_equipment: dict[str, tuple[str, str, str]] = {}
+        conductor_roles_by_equipment: dict[tuple[str, str], tuple[str, ...]] = {}
+        associations = dynamic_models.all()
         machine_connection_paths: dict[str, tuple[str, ...]] = {}
         machine_rotor_policies: dict[str, str] = {}
         machine_base_mva: dict[str, float] = {}
@@ -258,7 +264,7 @@ class StudyPreparationService:
                 and not bool(getattr(switch, "blown", False))
             )
 
-        for association in dynamic_models.all():
+        for association in associations:
             machine_id = str(association.machine_id)
             bus_id = str(association.bus_id)
             if association.project_id != self._execution_context.project_id:
@@ -328,6 +334,15 @@ class StudyPreparationService:
                     topology_revision=self.topology.topology_revision,
                 )
             )
+            component_equipment[machine_id] = (
+                attachment.equipment_type,
+                machine_id,
+                attached_bus_id,
+            )
+            if association.conductor_roles:
+                conductor_roles_by_equipment[(attachment.equipment_type, machine_id)] = (
+                    association.conductor_roles
+                )
             if not association.connection_path:
                 raise ValueError(
                     f"Dynamic machine '{machine_id}' on Bus '{bus_id}' has no persisted "
@@ -397,6 +412,38 @@ class StudyPreparationService:
                 "TopologySnapshot used by this StudyExecutionContext."
             )
 
+        component_conductor_bindings = ()
+        if associations and any(item.conductor_roles for item in associations):
+            missing_inventories = tuple(
+                item.machine_id for item in associations if not item.conductor_roles
+            )
+            if missing_inventories:
+                raise ValueError(
+                    "Transient component conductor binding requires an explicit physical "
+                    "conductor inventory for every dynamic machine; missing="
+                    f"{missing_inventories!r}."
+                )
+            if set(conductor_roles_by_equipment) != {
+                (target[0], target[1]) for target in component_equipment.values()
+            }:
+                raise ValueError(
+                    "Transient physical conductor inventories do not cover the exact "
+                    "dynamic equipment identities."
+                )
+            phase_domain_network = (
+                self._execution_context.project_snapshot.network
+                .build_phase_domain_conductor_snapshot(
+                    single_terminal_conductor_roles_by_equipment=conductor_roles_by_equipment
+                )
+            )
+            component_conductor_bindings = resolve_dynamic_component_conductor_bindings(
+                self._execution_context.project_snapshot.network,
+                self.topology,
+                phase_domain_network,
+                component_equipment=component_equipment,
+                conductor_roles_by_equipment=conductor_roles_by_equipment,
+            )
+
         return PreparedTransientStability.from_power_flow(
             prepared_power_flow,
             power_flow_result,
@@ -413,6 +460,7 @@ class StudyPreparationService:
             machine_rotor_policies=machine_rotor_policies,
             machine_base_mva=machine_base_mva,
             component_terminal_bindings=tuple(component_terminal_bindings),
+            component_conductor_bindings=component_conductor_bindings,
             switch_states=switch_states,
             switch_available_states=switch_available_states,
             switch_connections=switch_connections,
