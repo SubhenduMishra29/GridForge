@@ -130,6 +130,8 @@ class MainWindow(QMainWindow):
             "pruned_records": 0,
             "first_pruned_attempt": None,
             "last_pruned_attempt": None,
+            "first_pruned_source_revision": None,
+            "last_pruned_source_revision": None,
             "incomplete_records": 0,
             "complete_records": 0,
             "recovered_records": 0,
@@ -1226,6 +1228,10 @@ class MainWindow(QMainWindow):
             evicted = next_history[:excess]
             for entry in evicted:
                 evicted_attempt = int(entry["attempt"])
+                evicted_source_revision = int(entry["source_revision"])
+                if next_pruned_summary["first_pruned_source_revision"] is None:
+                    next_pruned_summary["first_pruned_source_revision"] = evicted_source_revision
+                next_pruned_summary["last_pruned_source_revision"] = evicted_source_revision
                 next_pruned_summary["pruned_records"] = int(next_pruned_summary["pruned_records"]) + 1
                 if next_pruned_summary["first_pruned_attempt"] is None:
                     next_pruned_summary["first_pruned_attempt"] = evicted_attempt
@@ -1251,6 +1257,22 @@ class MainWindow(QMainWindow):
         if len(next_history) > self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT:
             raise RuntimeError("Shutdown diagnostics history exceeds its configured bound.")
         retained_attempts = [int(entry["attempt"]) for entry in next_history]
+        retained_source_revisions = [entry.get("source_revision") for entry in next_history]
+        if (
+            any(
+                not isinstance(value, int) or isinstance(value, bool) or value <= 0
+                for value in retained_source_revisions
+            )
+            or retained_source_revisions != sorted(set(retained_source_revisions))
+            or (retained_source_revisions and retained_source_revisions[-1] != source_revision)
+            or any(
+                entry.get("snapshot", {}).get("source_revision") != entry.get("source_revision")
+                for entry in next_history
+            )
+        ):
+            raise RuntimeError("Shutdown diagnostics retained source-revision provenance is inconsistent.")
+        if frozen_snapshot.get("source_revision") != source_revision:
+            raise RuntimeError("Shutdown diagnostics latest snapshot source revision is inconsistent.")
         if (
             any(value <= 0 for value in retained_attempts)
             or retained_attempts != sorted(set(retained_attempts))
@@ -1302,9 +1324,31 @@ class MainWindow(QMainWindow):
             raise RuntimeError("Shutdown diagnostics eviction outcome counts are inconsistent.")
         first_pruned = next_pruned_summary.get("first_pruned_attempt")
         last_pruned = next_pruned_summary.get("last_pruned_attempt")
+        first_pruned_source_revision = next_pruned_summary.get("first_pruned_source_revision")
+        last_pruned_source_revision = next_pruned_summary.get("last_pruned_source_revision")
         if next_pruned_summary["pruned_records"] == 0:
-            if first_pruned is not None or last_pruned is not None:
-                raise RuntimeError("Empty shutdown diagnostics eviction summary has attempt boundaries.")
+            if (
+                first_pruned is not None or last_pruned is not None
+                or first_pruned_source_revision is not None
+                or last_pruned_source_revision is not None
+            ):
+                raise RuntimeError("Empty shutdown diagnostics eviction summary has attempt or source-revision boundaries.")
+        elif (
+            not isinstance(first_pruned_source_revision, int)
+            or isinstance(first_pruned_source_revision, bool)
+            or not isinstance(last_pruned_source_revision, int)
+            or isinstance(last_pruned_source_revision, bool)
+            or first_pruned_source_revision <= 0
+            or last_pruned_source_revision < first_pruned_source_revision
+            or (
+                retained_source_revisions
+                and last_pruned_source_revision >= retained_source_revisions[0]
+            )
+            or last_pruned_source_revision >= source_revision
+        ):
+            raise RuntimeError("Shutdown diagnostics eviction source-revision boundaries conflict with retained history.")
+        if next_pruned_summary["pruned_records"] == 0:
+            pass
         elif (
             not isinstance(first_pruned, int)
             or isinstance(first_pruned, bool)
