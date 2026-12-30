@@ -12,6 +12,7 @@ from typing import Any
 
 from core.analysis.dynamic_model_association import (
     DynamicMachineModelRegistry,
+    DynamicComponentModelRegistry,
     resolve_dynamic_component_conductor_bindings,
 )
 from core.analysis.power_flow_preparation import PreparedPowerFlow, PowerFlowPreparation
@@ -20,6 +21,7 @@ from core.analysis.short_circuit_preparation import ShortCircuitPreparation
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.transient_network import PreparedTransientStability
 from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
+from core.solver.dynamics.dynamic_component_factory import DynamicComponentModelFactoryRegistry
 from core.network.electrical_boundary import conduction_state
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
 from core.solver.power_flow.result import PowerFlowResult
@@ -145,6 +147,8 @@ class StudyPreparationService:
         prepared_power_flow: PreparedPowerFlow,
         power_flow_result: PowerFlowResult,
         dynamic_models: DynamicMachineModelRegistry,
+        dynamic_component_models: DynamicComponentModelRegistry | None = None,
+        model_factories: DynamicComponentModelFactoryRegistry | None = None,
     ) -> PreparedTransientStability:
         """Prepare a detached transient study from an already-solved PF operating point."""
         if not isinstance(configuration, TransientStabilityStudyConfiguration):
@@ -155,6 +159,46 @@ class StudyPreparationService:
             raise TypeError("power_flow_result must be PowerFlowResult.")
         if not isinstance(dynamic_models, DynamicMachineModelRegistry):
             raise TypeError("dynamic_models must be DynamicMachineModelRegistry.")
+        if dynamic_component_models is not None and not isinstance(
+            dynamic_component_models, DynamicComponentModelRegistry
+        ):
+            raise TypeError("dynamic_component_models must be DynamicComponentModelRegistry.")
+        if model_factories is not None and not isinstance(
+            model_factories, DynamicComponentModelFactoryRegistry
+        ):
+            raise TypeError("model_factories must be DynamicComponentModelFactoryRegistry.")
+
+        component_associations = (
+            () if dynamic_component_models is None else dynamic_component_models.all()
+        )
+        if component_associations and model_factories is None:
+            raise ValueError(
+                "Transient Stability has persisted dynamic-component associations but no "
+                "Application-owned model factory registry; execution is refused."
+            )
+        for association in component_associations:
+            if association.project_id != self._execution_context.project_id:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} belongs to another project."
+                )
+            if association.activation_generation != self._execution_context.activation_generation:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} belongs to another activation generation."
+                )
+            try:
+                equipment = self._execution_context.project_snapshot.network.get_by_identity(
+                    association.equipment_id
+                )
+            except KeyError as exc:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} references missing Core equipment "
+                    f"{association.equipment_id!r}."
+                ) from exc
+            if str(getattr(equipment, "id", "")) != association.equipment_id:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} did not resolve to its exact Core equipment identity."
+                )
+            model_factories.validate_association(association)
 
         revision = self._execution_context.source_revision
         expected_revision = (
