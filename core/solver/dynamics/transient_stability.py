@@ -1096,8 +1096,8 @@ class TransientStabilitySolver:
                 self._refresh_component_coupling_seed(solution)
             except Exception as exc:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
-                self._last_step_event_executions = self._last_step_event_executions + tuple(annotated)
                 annotated = self._rollback_post_event_transaction(event_transaction, pre_event_solution, annotated)
+                self._last_step_event_executions = self._last_step_event_executions + tuple(annotated)
                 if event_batch:
                     rollback_status = (
                         "post_evaluation_failed_rolled_back"
@@ -1163,6 +1163,7 @@ class TransientStabilitySolver:
         except Exception as exc:
             annotated = self.event_manager.annotate_post_event_re_evaluation(executions, succeeded=False, failure=exc)
             annotated = self._rollback_post_event_transaction(event_transaction, pre_solution, annotated)
+            self._last_due_event_executions = tuple(annotated)
             if annotated:
                 rollback_status = (
                     "post_evaluation_failed_rolled_back"
