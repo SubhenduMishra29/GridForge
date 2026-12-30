@@ -1426,8 +1426,6 @@ class TransientStabilitySolver:
                     failures.append(f"switch availability unavailable: {type(exc).__name__}: {exc}")
                 capture_status = "CAPTURED" if not failures else "PARTIAL"
                 reason = None if not failures else "; ".join(failures)
-                if failures:
-                    runtime_status = "CAPTURE_PARTIAL"
         return MappingProxyType({
             "final_detached_network_revision": revision,
             "final_switch_states": breaker_states,
