@@ -75,11 +75,18 @@ class EngineeringEditorHost(QWidget):
         widget.setParent(None)
         return widget
 
+    @staticmethod
+    def _is_editor_disposed(widget: QWidget) -> bool:
+        state = getattr(widget, "is_disposed", False)
+        return bool(state() if callable(state) else state)
+
     def register_editor(self, editor_id: str, widget: QWidget) -> None:
         if not isinstance(editor_id, str) or not editor_id.strip():
             raise ValueError("editor_id must be a non-empty string.")
         if not isinstance(widget, QWidget):
             raise TypeError("widget must be QWidget.")
+        if self._is_editor_disposed(widget):
+            raise RuntimeError(f"Cannot register disposed editor: {editor_id!r}.")
         if editor_id in self._editors:
             raise ValueError(f"Editor already registered: {editor_id!r}")
         self._editors[editor_id] = widget
@@ -96,6 +103,8 @@ class EngineeringEditorHost(QWidget):
         widget = self._editors.get(editor_id)
         if widget is None:
             raise KeyError(f"Unknown editor: {editor_id!r}")
+        if self._is_editor_disposed(widget):
+            raise RuntimeError(f"Cannot activate disposed editor: {editor_id!r}.")
         previous_id = self._active_editor_id
         previous_context = self._editor_context
         previous_widget = self._editors.get(previous_id or "")
