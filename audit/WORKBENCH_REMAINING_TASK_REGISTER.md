@@ -4274,6 +4274,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Prevent generic TemperatureInstrumentInventory replacement from modifying or erasing commissioning_records; reserve history mutation for a dedicated authenticated Application lifecycle command.
 - [x] Include commissioning_records in the temperature inventory semantic event collection contract.
+- [x] Define injectable organisational identity/policy provider protocol and exact evidence-bound authorization request/response.
+- [x] Add Application fail-closed authorization gate and composition/recovery injection; absent provider or unavailable/invalid/mismatched response blocks authorization.
+- [ ] Implement dedicated append-only approval/revocation/recommissioning command using the provider authorization; a stored actor ID is not authentication.
 - [ ] Implement trusted principal/policy provider and dedicated append-only approval/revocation/recommissioning command; a stored actor ID is not authentication.
 
 ## 2026-12-30 — Transformer equipment-integrated monitoring and protection (GF-MASTER-0220)
