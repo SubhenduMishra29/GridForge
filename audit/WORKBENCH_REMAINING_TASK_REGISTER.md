@@ -4387,10 +4387,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Bind Application transient execution to PreparedTransientStability.dynamic_system and combined_initial_state.
 - [x] Refuse generic-component studies explicitly while the network algebraic solver cannot consume component terminal-current injections; do not silently rebuild a machine-only system.
-- [ ] Build the production DAE stage-context provider from exact Core terminal bindings, stage Bus phasors, system bases and project/activation/topology provenance.
+- [x] Build the production DAE stage-context provider from exact Core terminal bindings, stage Bus phasors, detached Bus voltage bases and project/activation/topology/source-revision provenance.
 - [ ] Connect typed component terminal outputs to exact conductor/Bus injection identities.
 - [ ] Implement supported current injection and iterative algebraic DAE coupling.
-- **Disposition:** The execution path now uses the prepared dynamic-system artifact. Generic-component execution remains deliberately blocked until stage context and electrical network coupling are implemented.
+- **Disposition:** The execution path uses the prepared dynamic-system artifact and the detached per-component DAE stage-context provider is source-implemented. Generic-component execution remains deliberately blocked until typed terminal-current injection and same-stage iterative electrical network coupling are implemented.
 - **Verification:** source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
 
 
