@@ -1419,14 +1419,6 @@ class TransientStabilitySolver:
                 if runtime_status == observation_status:
                     runtime_status = "EVENT_STATE_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
             else:
-                try:
-                    raw_revision = event_state.topology_revision
-                    if isinstance(raw_revision, bool) or not isinstance(raw_revision, int) or raw_revision < 0:
-                        raise ValueError("topology_revision must be a non-negative integer")
-                    revision = raw_revision
-                except Exception as exc:
-                    failures.append(f"topology revision unavailable: {type(exc).__name__}: {exc}")
-
                 def capture_switch_map(raw: object, field_name: str) -> Mapping[str, bool]:
                     if not isinstance(raw, Mapping):
                         raise TypeError(f"{field_name} must be a mapping")
@@ -1439,9 +1431,24 @@ class TransientStabilitySolver:
                     return MappingProxyType(converted)
 
                 try:
-                    breaker_states = capture_switch_map(event_state.breaker_states, "breaker_states")
+                    snapshotter = getattr(event_state, "snapshot_event_state", None)
+                    if not callable(snapshotter):
+                        raise AttributeError("event state does not provide snapshot_event_state()")
+                    runtime_snapshot = snapshotter()
+                    raw_revision = runtime_snapshot.topology_revision
+                    if raw_revision is not None and (
+                        isinstance(raw_revision, bool)
+                        or not isinstance(raw_revision, int)
+                        or raw_revision < 0
+                    ):
+                        raise ValueError("topology_revision must be null or a non-negative integer")
+                    revision = raw_revision
+                    breaker_states = capture_switch_map(
+                        runtime_snapshot.breaker_states,
+                        "breaker_states",
+                    )
                 except Exception as exc:
-                    failures.append(f"breaker states unavailable: {type(exc).__name__}: {exc}")
+                    failures.append(f"coherent event-state snapshot unavailable: {type(exc).__name__}: {exc}")
                 try:
                     snapshot = event_state.snapshot
                     availability_states = capture_switch_map(
