@@ -68,7 +68,18 @@ class EngineeringEditorHost(QWidget):
             # Reverse registration order so later workspaces release their
             # owned resources before the editors they may depend on.
             for editor_id in reversed(tuple(self._editors)):
-                self.unregister_editor(editor_id)
+                try:
+                    self.unregister_editor(editor_id)
+                except BaseException as exc:
+                    phase = self._editor_teardown_status.get(editor_id, "unknown")
+                    try:
+                        exc.add_note(
+                            f"EngineeringEditorHost shutdown editor={editor_id!r}, "
+                            f"teardown_phase={phase!r}."
+                        )
+                    except BaseException:
+                        pass
+                    raise
             self._shutdown_complete = not self._editors
         finally:
             self._shutdown_in_progress = False
