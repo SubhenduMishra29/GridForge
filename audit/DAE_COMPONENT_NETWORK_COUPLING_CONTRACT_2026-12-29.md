@@ -116,3 +116,14 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - Carried the typed binding records into `DetachedTransientNetworkState` and `PreparedTransientStability` provenance, with project/activation/topology, component identity, uniqueness and Bus-membership validation.
 - This remains binding capture/provenance only. It does not yet convert current bases, form conductor-current injections, or feed dynamic outputs into the DAE algebraic solve. Dynamic network coupling remains incomplete and is not claimed enabled.
 - Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-30 — Third implementation slice: explicit current-base conversion
+
+- Reused the canonical `core.base.per_unit.PerUnitSystem`; no parallel per-unit framework was introduced.
+- Extended `DynamicTerminalOutput` with optional explicit `voltage_base_kv` and `base_convention`. The converter refuses outputs that omit either field.
+- Added `DynamicCurrentBaseConversion` and `convert_dynamic_terminal_current_to_system_pu()`. The supported contract is deliberately narrow: balanced three-phase, line-to-line RMS kV voltage bases, three-phase MVA power bases and line-current RMS amperes.
+- The converter validates that the declared component current base agrees with `MVA / (sqrt(3) × kV)`, converts the component per-unit current to physical amperes, then to the system per-unit current base. The system base uses the prepared Study's explicit system MVA and Bus voltage base.
+- This is terminal/positive-sequence base conversion only. It does not map positive-sequence current to individual A/B/C conductor currents, perform sequence transformations, or inject current into the DAE algebraic network. Physical conductor binding and numerical phase-domain coupling remain separate, unfinished tasks.
+- Existing DynamicTerminalOutput construction remains source-compatible because the new declarations are optional; however, conversion fails closed until the component explicitly supplies them.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
