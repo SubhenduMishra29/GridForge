@@ -7,6 +7,8 @@ this module never grants protection execution authority.
 from __future__ import annotations
 
 from dataclasses import replace
+from hashlib import sha256
+import json
 from typing import Any, Mapping
 
 from core.protection.project_configuration import DifferentialProtectionSchemeConfiguration
@@ -108,6 +110,23 @@ def preserve_approval_history(
     return replace(replacement, metadata=metadata)
 
 
+def scheme_configuration_fingerprint(
+    scheme: DifferentialProtectionSchemeConfiguration,
+) -> str:
+    """Fingerprint authored scheme configuration without its approval history."""
+    if not isinstance(scheme, DifferentialProtectionSchemeConfiguration):
+        raise TypeError("scheme must be DifferentialProtectionSchemeConfiguration.")
+    payload = scheme.to_dict()
+    metadata = dict(payload.get("metadata") or {})
+    metadata.pop(METADATA_KEY, None)
+    payload["metadata"] = metadata
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        allow_nan=False,
+    )
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def project_scheme_commissioning_approval_status(
     scheme: DifferentialProtectionSchemeConfiguration,
     snapshot: TransformerDifferentialCommissioningSnapshot | None,
@@ -118,8 +137,7 @@ def project_scheme_commissioning_approval_status(
         return "UNQUALIFIED"
     if snapshot.scheme_id != scheme.scheme_id:
         return "STALE"
-    current_fingerprint = scheme.metadata.get("transformer_differential_live_snapshot_fingerprint")
-    if current_fingerprint is not None and current_fingerprint != snapshot.evidence_fingerprint:
+    if snapshot.scheme_configuration_fingerprint != scheme_configuration_fingerprint(scheme):
         return "STALE"
     return transformer_differential_commissioning_status(snapshot, history)
 
@@ -132,5 +150,6 @@ __all__ = [
     "read_scheme_approval_history",
     "with_appended_approval_record",
     "preserve_approval_history",
+    "scheme_configuration_fingerprint",
     "project_scheme_commissioning_approval_status",
 ]
