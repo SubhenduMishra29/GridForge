@@ -1754,6 +1754,14 @@ class TransientNetworkSolver:
                     f"Dynamic machine '{machine.machine_id}' references unknown island Bus '{bus_id}'."
                 )
             sources_by_root[find(bus_to_index[bus_id])].append(str(machine.machine_id))
+        if component_injection_input is not None:
+            for node in component_injection_input.nodes:
+                if node.bus_id not in bus_to_index:
+                    raise ValueError(f"Component current source references unknown island Bus {node.bus_id!r}.")
+                root = find(bus_to_index[node.bus_id])
+                sources_by_root[root].extend(
+                    f"component:{item.component_id}:{item.terminal_role}" for item in node.contributions
+                )
 
         records = []
         ordered_roots = sorted(buses_by_root, key=lambda root: tuple(sorted(buses_by_root[root])))
