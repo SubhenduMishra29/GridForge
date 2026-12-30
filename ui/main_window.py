@@ -1184,8 +1184,10 @@ class MainWindow(QMainWindow):
             label.setText(summary)
             label.setAccessibleDescription(accessible_description)
             if created_label:
-                self.statusBar().addPermanentWidget(label, 1)
+                # Treat insertion as attempted before entering Qt: an exception
+                # may occur after the status bar has partially adopted the label.
                 attached = True
+                self.statusBar().addPermanentWidget(label, 1)
             label.setVisible(True)
         except BaseException as presentation_error:
             rollback_errors: list[BaseException] = []
