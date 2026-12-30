@@ -1021,10 +1021,10 @@ class MainWindow(QMainWindow):
             else:
                 event.ignore()
         except BaseException:
-            # Never allow an exception in a Qt close callback to bypass the
-            # composition-owned retry path or accept a partially torn-down shell.
+            # Qt event callbacks must not leak Python exceptions into the event
+            # dispatcher. The composition-owned handler reports the failure;
+            # this final guard always keeps a partially torn-down shell open.
             event.ignore()
-            raise
         finally:
             self._close_event_in_progress = False
 
