@@ -331,6 +331,7 @@ def default_menus() -> tuple[MenuSpec, ...]:
                 a("view.topology", "Network Topology"),
                 a("view.map", "Geographic / Layout Map"),
             ),
+            a("view.reports", "Engineering Reports"),
             a("view.maximize_editor", "Maximize / Restore Editor", "Ctrl+Space", True),
         )),
         MenuSpec("project", "Project", (
