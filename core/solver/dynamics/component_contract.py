@@ -7,7 +7,7 @@ network solver, plugin registry, or application orchestration.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite
+from math import isfinite, isclose
 from types import MappingProxyType
 from typing import Mapping, Protocol, Sequence, runtime_checkable
 
@@ -538,7 +538,7 @@ def convert_dynamic_terminal_current_to_system_pu(
         raise DynamicComponentContractError("All component and system electrical bases must be positive.")
 
     component_base_current_a = PerUnitSystem(component_power).i_base(component_voltage) * 1000.0
-    if not math.isclose(
+    if not isclose(
         output.current_base_a,
         component_base_current_a,
         rel_tol=1e-6,
