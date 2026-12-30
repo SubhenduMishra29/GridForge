@@ -425,7 +425,7 @@ def resolve_dynamic_component_conductor_bindings(
 
     resolved = tuple(bindings)
     component_ids = tuple(sorted(normalized_components))
-    return tuple(
+    for component_id in component_ids:
         validate_component_conductor_bindings(
             component_id,
             tuple(item for item in resolved if item.component_id == component_id),
@@ -433,8 +433,11 @@ def resolve_dynamic_component_conductor_bindings(
             activation_generation=phase_domain_network.activation_generation,
             topology_revision=phase_domain_network.topology_revision,
         )
-        for component_id in component_ids
-    )
+    return resolved
 
 
-__all__ = ["DynamicMachineModelAssociation", "DynamicMachineModelRegistry"]
+__all__ = [
+    "DynamicMachineModelAssociation",
+    "DynamicMachineModelRegistry",
+    "resolve_dynamic_component_conductor_bindings",
+]
