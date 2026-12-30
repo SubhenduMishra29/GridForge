@@ -739,6 +739,7 @@ class TransientStabilitySolver:
         self._last_due_event_executions: tuple[EventExecution, ...] = ()
         self._last_due_pre_solution: DAESolution | None = None
         self._last_step_event_executions: tuple[EventExecution, ...] = ()
+        self._last_step_runtime_state_provenance: Mapping[str, object] = MappingProxyType({})
 
     @property
     def initialized(self) -> bool:
@@ -756,6 +757,11 @@ class TransientStabilitySolver:
     def last_step_event_executions(self) -> tuple[EventExecution, ...]:
         """Return event execution evidence from the most recent incremental step."""
         return self._last_step_event_executions
+
+    @property
+    def last_step_runtime_state_provenance(self) -> Mapping[str, object]:
+        """Return detached event-owner state observed when the latest step failed."""
+        return self._last_step_runtime_state_provenance
 
     def initialize(self, state: np.ndarray, *, time: float | None = None) -> np.ndarray:
         """Initialize from one detached dynamic state vector."""
@@ -778,6 +784,7 @@ class TransientStabilitySolver:
         self._last_due_event_executions = ()
         self._last_due_pre_solution = None
         self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = MappingProxyType({})
         return candidate.copy()
 
     def run(
@@ -1080,6 +1087,7 @@ class TransientStabilitySolver:
             raise ValueError("dt must be a finite number greater than zero.")
         self._last_step_discontinuity = None
         self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = MappingProxyType({})
         if self._time >= self.end_time - self.event_manager.tolerance:
             raise TransientStabilityError("Simulation has reached end_time.")
         # Keep incremental stepping consistent with run(): dispatch events
@@ -1089,6 +1097,7 @@ class TransientStabilitySolver:
         except TransientStabilityError:
             self._last_step_discontinuity = self._last_due_discontinuity
             self._last_step_event_executions = self._last_due_event_executions
+            self._last_step_runtime_state_provenance = self._capture_event_runtime_state_provenance(self._last_step_discontinuity)
             raise
         self._last_step_discontinuity = self._last_due_discontinuity
         self._last_step_event_executions = self._last_due_event_executions
@@ -1133,6 +1142,7 @@ class TransientStabilitySolver:
                 )
                 if dispatch_discontinuity is not None:
                     self._last_step_discontinuity = dispatch_discontinuity
+                self._last_step_runtime_state_provenance = self._capture_event_runtime_state_provenance(dispatch_discontinuity)
                 try:
                     self._refresh_component_coupling_seed(pre_event_solution)
                 except Exception as seed_error:
@@ -1166,6 +1176,7 @@ class TransientStabilitySolver:
                         )
                     )
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status)
+                self._last_step_runtime_state_provenance = self._capture_event_runtime_state_provenance(self._last_step_discontinuity)
                 raise TransientStabilityError(f"Post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
             if event_batch:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=True)
@@ -1280,6 +1291,7 @@ class TransientStabilitySolver:
         self._last_due_event_executions = ()
         self._last_due_pre_solution = None
         self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = MappingProxyType({})
 
     def _append_discontinuity_pre_sample(
         self,
@@ -1355,6 +1367,35 @@ class TransientStabilitySolver:
             executions,
             succeeded=True,
         )
+
+    def _capture_event_runtime_state_provenance(
+        self,
+        discontinuity: TransientDiscontinuity | None,
+    ) -> Mapping[str, object]:
+        """Snapshot detached event-owner state alongside incremental failure evidence."""
+        owner = getattr(self.dae_solver.network_solver, "__self__", None)
+        event_state = getattr(owner, "event_state", None)
+        if event_state is None:
+            return MappingProxyType({})
+        statuses = set() if discontinuity is None else {discontinuity.post_status}
+        if statuses.intersection({
+            "dispatch_failed_partial_commit",
+            "post_evaluation_failed_partial_commit",
+        }):
+            status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
+        elif statuses.intersection({
+            "dispatch_failed_rollback_failed",
+            "post_evaluation_rollback_failed",
+        }):
+            status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
+        else:
+            status = "OBSERVED_AT_FAILURE"
+        return MappingProxyType({
+            "topology_revision": event_state.topology_revision,
+            "switch_states": MappingProxyType(dict(event_state.breaker_states)),
+            "switch_availability_states": MappingProxyType(dict(event_state.snapshot.switch_available_states)),
+            "runtime_state_status": status,
+        })
 
     def _refresh_component_coupling_seed(self, solution: DAESolution) -> None:
         """Carry an accepted pre/post-event voltage solution into the next DAE coupling solve."""
