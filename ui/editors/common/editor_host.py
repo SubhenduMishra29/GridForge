@@ -25,6 +25,8 @@ class EngineeringEditorHost(QWidget):
         # requiring an explicit retry.
         self._editor_teardown_status: dict[str, str] = {}
         self._editor_deactivation_retry_steps: dict[str, set[str]] = {}
+        self._editor_unregistration_in_progress: set[str] = set()
+        self._editor_deactivation_in_progress: set[str] = set()
         self._editor_context: Any | None = None
         self._active_area: Any | None = None
         self._active_editor_id: str | None = None
@@ -76,34 +78,40 @@ class EngineeringEditorHost(QWidget):
         widget = self._editors.get(editor_id)
         if widget is None:
             return None
-        if editor_id == self._active_editor_id:
-            self._editor_teardown_status[editor_id] = "deactivating"
-            try:
-                self.deactivate()
-            except BaseException:
-                self._editor_teardown_status[editor_id] = "deactivation_failed"
-                raise
-        elif self._editor_deactivation_retry_steps.get(editor_id):
-            self._editor_teardown_status[editor_id] = "deactivating"
-            try:
-                self._retry_editor_deactivation(editor_id, widget)
-            except BaseException:
-                self._editor_teardown_status[editor_id] = "deactivation_failed"
-                raise
-        self._editor_teardown_status[editor_id] = "disposing"
-        dispose = getattr(widget, "dispose_editor", None)
-        if callable(dispose):
-            try:
-                dispose()
-            except BaseException:
-                self._editor_teardown_status[editor_id] = "disposal_failed"
-                raise
-        self._stack.removeWidget(widget)
-        self._editors.pop(editor_id, None)
-        self._editor_teardown_status.pop(editor_id, None)
-        self._editor_deactivation_retry_steps.pop(editor_id, None)
-        widget.setParent(None)
-        return widget
+        if editor_id in self._editor_unregistration_in_progress:
+            raise RuntimeError(f"Editor {editor_id!r} is already being unregistered.")
+        self._editor_unregistration_in_progress.add(editor_id)
+        try:
+            if editor_id == self._active_editor_id:
+                self._editor_teardown_status[editor_id] = "deactivating"
+                try:
+                    self.deactivate()
+                except BaseException:
+                    self._editor_teardown_status[editor_id] = "deactivation_failed"
+                    raise
+            elif self._editor_deactivation_retry_steps.get(editor_id):
+                self._editor_teardown_status[editor_id] = "deactivating"
+                try:
+                    self._retry_editor_deactivation(editor_id, widget)
+                except BaseException:
+                    self._editor_teardown_status[editor_id] = "deactivation_failed"
+                    raise
+            self._editor_teardown_status[editor_id] = "disposing"
+            dispose = getattr(widget, "dispose_editor", None)
+            if callable(dispose):
+                try:
+                    dispose()
+                except BaseException:
+                    self._editor_teardown_status[editor_id] = "disposal_failed"
+                    raise
+            self._stack.removeWidget(widget)
+            self._editors.pop(editor_id, None)
+            self._editor_teardown_status.pop(editor_id, None)
+            self._editor_deactivation_retry_steps.pop(editor_id, None)
+            widget.setParent(None)
+            return widget
+        finally:
+            self._editor_unregistration_in_progress.discard(editor_id)
 
     @staticmethod
     def _is_editor_disposed(widget: QWidget) -> bool:
@@ -283,10 +291,15 @@ class EngineeringEditorHost(QWidget):
     def deactivate(self) -> None:
         """Deactivate the active editor and retain any failed cleanup phases."""
         editor_id = self._active_editor_id
+        if editor_id is not None and editor_id in self._editor_deactivation_in_progress:
+            raise RuntimeError(f"Editor {editor_id!r} deactivation is already in progress.")
         widget = self._editors.get(editor_id or "")
         restore_presentation = getattr(widget, "set_presentation_maximized", None) if widget is not None else None
         deactivate_workspace = getattr(widget, "deactivate_workspace", None) if widget is not None else None
         retry_steps = self._editor_deactivation_retry_steps.setdefault(editor_id, set()) if editor_id is not None else set()
+        if editor_id is not None:
+            self._editor_deactivation_in_progress.add(editor_id)
+            self._editor_teardown_status[editor_id] = "deactivating"
         first_error: BaseException | None = None
         try:
             if self._maximized_area_id is not None and callable(restore_presentation):
@@ -316,6 +329,11 @@ class EngineeringEditorHost(QWidget):
             # registered for an explicit cleanup retry, but is not presented.
             self._stack.setCurrentIndex(-1)
             self._clear_active_identity()
+            if editor_id is not None:
+                self._editor_deactivation_in_progress.discard(editor_id)
+                if first_error is None and not retry_steps:
+                    if self._editor_teardown_status.get(editor_id) == "deactivating":
+                        self._editor_teardown_status.pop(editor_id, None)
         if first_error is not None:
             if editor_id is not None and retry_steps:
                 self._editor_teardown_status[editor_id] = "deactivation_failed"
