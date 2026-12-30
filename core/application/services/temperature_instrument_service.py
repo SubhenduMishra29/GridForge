@@ -718,6 +718,11 @@ class TemperatureInstrumentService:
         if command.payload["expected_inventory"] is not self._inventory:
             raise ValueError("Temperature inventory changed since command preparation.")
         replacement = command.payload["replacement_inventory"]
+        if replacement.commissioning_records != self._inventory.commissioning_records:
+            raise ValueError(
+                "Commissioning history is append-only and cannot be changed by generic inventory replacement; "
+                "use the dedicated Application commissioning lifecycle."
+            )
         wiring_inventory = (
             self._instrumentation_wiring_service.inventory
             if self._instrumentation_wiring_service is not None else None
