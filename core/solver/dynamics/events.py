@@ -846,9 +846,18 @@ class EventManager:
         *,
         dispatch_time: float,
     ) -> tuple[EventExecution, ...]:
-        """Dispatch simultaneous batches, atomically when they have an owner."""
+        """Dispatch candidates atomically when one owner owns the complete due set."""
+        ordered = sorted(candidates, key=self._sort_key)
+        if ordered:
+            owner = ordered[0].transaction_owner
+            if owner is not None and all(event.transaction_owner is owner for event in ordered):
+                return self._execute_transactional_batch(
+                    ordered,
+                    owner,
+                    dispatch_time=dispatch_time,
+                )
         executions: list[EventExecution] = []
-        for batch in self._candidate_batches(candidates):
+        for batch in self._candidate_batches(ordered):
             owners = {id(event.transaction_owner) for event in batch if event.transaction_owner is not None}
             has_unowned = any(event.transaction_owner is None for event in batch)
             if not owners:
