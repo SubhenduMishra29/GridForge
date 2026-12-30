@@ -3315,3 +3315,10 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
 
 - The transient manifest also records the combined model family, machine/component counts, global state size, deterministic global state slices and exact combined initial state.
+
+## GF-MASTER-0224 — STD-08 Application execution-path binding — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+
+- Application transient composition now consumes the prepared MultiMachineSystem and combined initial state. It no longer reconstructs a machine-only system that could silently omit generic components.
+- Generic-component studies are explicitly refused until terminal-current injection is consumed by the transient network algebraic solver. No incomplete machine-only simulation is presented as a successful heterogeneous study.
+- Production stage-context provider, exact terminal-to-stage-phasor resolution, current injection and iterative DAE/network coupling remain open.
+- Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
