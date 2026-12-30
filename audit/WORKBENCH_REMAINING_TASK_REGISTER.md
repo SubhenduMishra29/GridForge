@@ -4380,3 +4380,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Implement iterative DAE stage convergence, rejection, cancellation and accepted-step evidence.
 - **Disposition:** Generic components are now registered and their initial states are assembled in the prepared MultiMachineSystem. TransientNetworkSolver remains explicitly fail-closed while generic network coupling is incomplete.
 - **Verification:** source fetch-back/static inspection only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks remain deferred.
+
+- [x] Include the prepared combined machine/component state layout, global slice offsets, global state size and exact combined initial state in the transient provenance manifest.
