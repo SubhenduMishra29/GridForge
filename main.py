@@ -323,6 +323,8 @@ def _shutdown_components(
     if application is not None:
         operations.append(("Application.shutdown", application.shutdown))
 
+    revision_provider = owner.get("_gridforge_shutdown_diagnostics_revision_provider")
+    source_revision = revision_provider() if callable(revision_provider) else None
     errors = _run_cleanup_queue(
         owner,
         key="_gridforge_shutdown_cleanup_pending",
@@ -334,6 +336,9 @@ def _shutdown_components(
     if callable(progress_provider) and callable(publisher):
         try:
             snapshot = progress_provider()
+            if source_revision is None:
+                raise RuntimeError("Shutdown diagnostics source revision provider is unavailable.")
+            snapshot["source_revision"] = source_revision
             snapshot["status"] = "incomplete" if errors else "complete"
             snapshot["failed_operations"] = tuple(context for context, _error in errors)
             publisher(snapshot)
@@ -3516,6 +3521,9 @@ def _build_application_impl(
 
     resources["_gridforge_shutdown_progress_provider"] = _shutdown_progress_snapshot
     resources["_gridforge_shutdown_diagnostics_publisher"] = window.publish_shutdown_diagnostics
+    resources["_gridforge_shutdown_diagnostics_revision_provider"] = (
+        window.reserve_shutdown_diagnostics_source_revision
+    )
 
     def project_transition_decision(context: object) -> object:
         project_name = getattr(context, "name", "the active project")
