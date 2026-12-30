@@ -1151,6 +1151,34 @@ class TransientStabilitySolver:
     ) -> TransientStabilityResult:
         result_provenance = dict(self.provenance if provenance is None else provenance)
         result_provenance["execution_status"] = str(execution_status)
+
+        def coupling_boundary_record(quality: AlgebraicNetworkSolution | None) -> Mapping[str, object] | None:
+            if quality is None:
+                return None
+            injection_result = quality.component_injection_result
+            return {
+                "topology_revision": quality.topology_revision,
+                "coupling_iterations": quality.coupling_iterations,
+                "normalized_voltage_residual": quality.coupling_residual,
+                "coupling_tolerance": quality.coupling_tolerance,
+                "component_injection_input_fingerprint": (
+                    None if injection_result is None else injection_result.input_fingerprint
+                ),
+                "component_injection_status": (
+                    None if injection_result is None else injection_result.status
+                ),
+            }
+
+        result_provenance["event_boundary_component_coupling"] = tuple(
+            {
+                "time": float(item.time),
+                "event_ids": tuple(item.event_ids),
+                "post_status": item.post_status,
+                "pre_event": coupling_boundary_record(item.pre_algebraic_quality),
+                "post_event": coupling_boundary_record(item.post_algebraic_quality),
+            }
+            for item in discontinuities
+        )
         machine_system = self.dae_solver.machine_system
         if machine_system.component_count:
             missing_coupling = [
