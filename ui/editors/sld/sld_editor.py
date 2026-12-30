@@ -404,6 +404,7 @@ class SLDEditor(QWidget):
         self._workspace_splitter_user_adjustments: set[str] = set()
         self._workspace_splitter_generation = 0
         self._workspace_splitter_move_slots: dict[str, object] = {}
+        self._workspace_splitter_callbacks_disposed = False
         for splitter_id, splitter in self._region_splitters.items():
             splitter.installEventFilter(self)
         self._bind_workspace_splitter_move_slots()
@@ -453,6 +454,15 @@ class SLDEditor(QWidget):
 
     def dispose_editor(self) -> None:
         """Permanently dispose the canvas aggregate owned by this editor."""
+        if self._workspace_splitter_callbacks_disposed:
+            return
+        self._workspace_splitter_callbacks_disposed = True
+        self._workspace_splitter_generation += 1
+        self._unbind_workspace_splitter_move_slots()
+        for splitter in self._region_splitters.values():
+            splitter.removeEventFilter(self)
+        self._pending_workspace_splitter_sizes.clear()
+        self._workspace_splitter_user_adjustments.clear()
         canvas_region = self._region_widgets.get("canvas")
         canvas_surface = canvas_region.contained_widget if canvas_region is not None else None
         dispose = getattr(canvas_surface, "dispose_canvas", None)
@@ -889,6 +899,8 @@ class SLDEditor(QWidget):
 
     def _bind_workspace_splitter_move_slots(self) -> None:
         """Bind move callbacks to the current workspace activation generation."""
+        if self._workspace_splitter_callbacks_disposed:
+            return
         for splitter_id, splitter in self._region_splitters.items():
             previous = self._workspace_splitter_move_slots.get(splitter_id)
             if previous is not None:
@@ -907,8 +919,21 @@ class SLDEditor(QWidget):
             self._workspace_splitter_move_slots[splitter_id] = slot
             splitter.splitterMoved.connect(slot)
 
+    def _unbind_workspace_splitter_move_slots(self) -> None:
+        """Disconnect only the callbacks owned by this editor instance."""
+        for splitter_id, splitter in self._region_splitters.items():
+            slot = self._workspace_splitter_move_slots.pop(splitter_id, None)
+            if slot is None:
+                continue
+            try:
+                splitter.splitterMoved.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass
+
     def _advance_workspace_splitter_generation(self) -> None:
         """Reject delayed move callbacks originating in an earlier activation."""
+        if self._workspace_splitter_callbacks_disposed:
+            return
         self._workspace_splitter_generation += 1
         self._bind_workspace_splitter_move_slots()
 
