@@ -25846,3 +25846,10 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Emit DynamicTerminalOutput with canonical DynamicTerminalIdentity, explicit three-phase line-to-line RMS voltage base, and phase sequence so the existing current-base conversion and physical-conductor binding path can validate it.
 - Initialization evidence now echoes all exact context provenance and includes both the derivative residual and complex Power Flow P/Q residual, satisfying the factory's provenance-equality contract.
 - Source-level correction only. Generic factory registration/composition and Power Flow input population remain separate integration work; tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical acceptance remain pending.
+
+[A3.60 — STD-08 generic component Power Flow input provenance | SOURCE CORRECTED | 2026-12-30]
+- Generic dynamic-component initialization now resolves exactly one PreparedInjection for the association's Core equipment and verifies its canonical terminal role and Bus against the already-captured terminal binding.
+- The detached DynamicStageContext provenance now carries the exact signed equipment P/Q in MW/MVAr, an explicit unit/convention marker, and optional Core nameplate MVA/kV values only when those values were actually captured. It does not allocate aggregate Bus power, convert to per-unit without a declared component base, or synthesize missing nameplate values.
+- This supplies the authoritative equipment operating-point evidence needed by a concrete model factory while retaining the existing exact Power Flow snapshot, project, activation and topology provenance.
+- Production factory registration remains blocked on a concrete model-family implementation that binds these values to explicit mechanical power, phase sequence and terminal-current bases. No incomplete factory was registered.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
