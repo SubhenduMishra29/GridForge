@@ -218,3 +218,10 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - The low-level DAESolver and MultiMachineSystem already provide a component-context provider/evaluation path, but no production stage-context provider currently resolves each component's canonical Core terminal binding against the stage Bus phasors and lifecycle provenance. That is the next dependency; this slice deliberately does not fabricate one.
 - No heterogeneous component execution or network coupling is enabled. Solver current injection and iterative algebraic coupling remain open.
 - Verification: source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-30 — Studies STD-08 DAE stage-context provider
+- Added an immutable DynamicStageContext extension that carries exact terminal-to-Bus identity and the corresponding explicit voltage base separately from the complete stage Bus-voltage map.
+- PreparedTransientStability now builds per-component stage contexts only from its captured Core terminal bindings, exact project/activation/topology/source revision, detached Bus voltage bases and current DAE-stage Bus phasors. It rejects stale/missing/ambiguous bindings, incomplete Bus voltage coverage and missing voltage bases.
+- The provider is a detached-snapshot contract; it does not query live Network objects or infer terminal identities. DAE execution remains blocked for generic components until component terminal outputs are resolved and injected into the same-stage algebraic network solve.
+- Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
