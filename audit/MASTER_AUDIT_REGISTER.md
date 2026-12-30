@@ -3336,3 +3336,10 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Physical ABC conductor injection records retain positive-into-network direction, component/system electrical bases, conductor/node/attachment identities, Bus identity and project/activation/topology provenance.
 - The mapper fails closed for missing terminal identities, stale binding provenance, missing system bases and unsupported/incomplete non-ABC phase paths. It does not inject into the algebraic network solver.
 - Same-stage network-current consumption and iterative algebraic coupling remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## GF-MASTER-0227 — STD-08 typed algebraic injection contracts — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Added immutable exact-Bus node aggregation, DAE-stage input and input-fingerprint-bound algebraic result contracts. Physical conductor node IDs and Bus attachment identities are retained through positive-sequence reduction.
+- PreparedTransientStability validates exact captured Core conductor bindings, electrical bases, lifecycle/source revisions and aggregates only contributions with the same exact Bus ID and compatible system bases.
+- Algebraic result acceptance is fail-closed and requires matching stage fingerprint, source/topology revision, finite voltages and residual/conditioning evidence. No solver consumption or heterogeneous transient execution is enabled yet.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
