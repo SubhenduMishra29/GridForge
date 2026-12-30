@@ -28,6 +28,8 @@ class EngineeringEditorHost(QWidget):
         self._editor_unregistration_in_progress: set[str] = set()
         self._editor_deactivation_in_progress: set[str] = set()
         self._editor_removal_completed_steps: dict[str, set[str]] = {}
+        self._shutdown_requested = False
+        self._shutdown_complete = False
         self._editor_context: Any | None = None
         self._active_area: Any | None = None
         self._active_editor_id: str | None = None
@@ -42,6 +44,22 @@ class EngineeringEditorHost(QWidget):
     @property
     def editor_ids(self) -> tuple[str, ...]:
         return tuple(self._editors)
+
+    @property
+    def shutdown_complete(self) -> bool:
+        """Whether every registered editor has completed host-owned teardown."""
+        return self._shutdown_complete
+
+    def shutdown(self) -> None:
+        """Tear down all editors; a failed phase remains registered for retry."""
+        if self._shutdown_complete:
+            return
+        self._shutdown_requested = True
+        # Reverse registration order so later workspaces release their owned
+        # resources before the editors they may depend on.
+        for editor_id in reversed(tuple(self._editors)):
+            self.unregister_editor(editor_id)
+        self._shutdown_complete = not self._editors
 
     @property
     def active_editor_id(self) -> str | None:
@@ -144,6 +162,8 @@ class EngineeringEditorHost(QWidget):
             raise TypeError("widget must be QWidget.")
         if self._is_editor_disposed(widget):
             raise RuntimeError(f"Cannot register disposed editor: {editor_id!r}.")
+        if self._shutdown_requested:
+            raise RuntimeError("Cannot register editors after host shutdown has started.")
         if editor_id in self._editors:
             raise ValueError(f"Editor already registered: {editor_id!r}")
         if (
@@ -204,6 +224,8 @@ class EngineeringEditorHost(QWidget):
         widget = self._editors.get(editor_id)
         if widget is None:
             raise KeyError(f"Unknown editor: {editor_id!r}")
+        if self._shutdown_requested:
+            raise RuntimeError("Cannot activate editors after host shutdown has started.")
         if self._is_editor_disposed(widget):
             raise RuntimeError(f"Cannot activate disposed editor: {editor_id!r}.")
         pending_teardown = next(
