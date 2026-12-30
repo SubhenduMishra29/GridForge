@@ -27,6 +27,7 @@ class EngineeringEditorHost(QWidget):
         self._editor_deactivation_retry_steps: dict[str, set[str]] = {}
         self._editor_unregistration_in_progress: set[str] = set()
         self._editor_deactivation_in_progress: set[str] = set()
+        self._editor_removal_completed_steps: dict[str, set[str]] = {}
         self._editor_context: Any | None = None
         self._active_area: Any | None = None
         self._active_editor_id: str | None = None
@@ -96,19 +97,37 @@ class EngineeringEditorHost(QWidget):
                 except BaseException:
                     self._editor_teardown_status[editor_id] = "deactivation_failed"
                     raise
-            self._editor_teardown_status[editor_id] = "disposing"
-            dispose = getattr(widget, "dispose_editor", None)
-            if callable(dispose):
+            completed = self._editor_removal_completed_steps.setdefault(editor_id, set())
+            if "dispose" not in completed:
+                self._editor_teardown_status[editor_id] = "disposing"
+                dispose = getattr(widget, "dispose_editor", None)
+                if callable(dispose):
+                    try:
+                        dispose()
+                    except BaseException:
+                        self._editor_teardown_status[editor_id] = "disposal_failed"
+                        raise
+                completed.add("dispose")
+            if "remove_from_stack" not in completed:
+                self._editor_teardown_status[editor_id] = "removing_from_stack"
                 try:
-                    dispose()
+                    self._stack.removeWidget(widget)
                 except BaseException:
-                    self._editor_teardown_status[editor_id] = "disposal_failed"
+                    self._editor_teardown_status[editor_id] = "stack_removal_failed"
                     raise
-            self._stack.removeWidget(widget)
+                completed.add("remove_from_stack")
+            if "detach_parent" not in completed:
+                self._editor_teardown_status[editor_id] = "detaching"
+                try:
+                    widget.setParent(None)
+                except BaseException:
+                    self._editor_teardown_status[editor_id] = "detachment_failed"
+                    raise
+                completed.add("detach_parent")
             self._editors.pop(editor_id, None)
             self._editor_teardown_status.pop(editor_id, None)
             self._editor_deactivation_retry_steps.pop(editor_id, None)
-            widget.setParent(None)
+            self._editor_removal_completed_steps.pop(editor_id, None)
             return widget
         finally:
             self._editor_unregistration_in_progress.discard(editor_id)
