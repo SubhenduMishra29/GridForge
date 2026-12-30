@@ -3018,6 +3018,9 @@ def _build_application_impl(
             )
         else:
             messages_panel.append_message(message)
+        refresh_inspector = getattr(properties_panel, "refresh_sld_annotation_controls", None)
+        if callable(refresh_inspector):
+            refresh_inspector()
 
     sld_canvas_render_system.bind_diagnostic_sink(_on_render_diagnostic)
     for diagnostic in sld_canvas_render_system.render_diagnostics:        _on_render_diagnostic(diagnostic)
