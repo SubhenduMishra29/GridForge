@@ -472,9 +472,16 @@ class TransformerDifferentialCommissioningLiveSnapshotProvider:
             "transformer_incarnation_id": transformer.equipment_incarnation_id,
             "transformer_revision": transformer_revision,
             "topology_revision": topology_revision,
+            "association_id": association_id,
             "association_fingerprint": association_fingerprint,
+            "high_voltage_winding_id": hv_winding_id,
+            "low_voltage_winding_id": lv_winding_id,
+            "measurement_binding_ids": tuple(sorted(scheme.measurement_binding_ids)),
+            "ct_commissioning_ids": tuple(commissioning_ids),
             "ct_evidence_snapshot_fingerprint": ct_snapshot.fingerprint,
+            "compensation_contract_id": contract.compensation.convention_id,
             "compensation_fingerprint": compensation_fingerprint,
+            "supervision_contract_id": contract.contract_id,
             "supervision_fingerprint": supervision_fingerprint,
         }
         evidence_revision = int(_canonical_fingerprint(revision_payload)[:15], 16) or 1
