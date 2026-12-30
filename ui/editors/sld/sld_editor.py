@@ -508,6 +508,9 @@ class SLDEditor(QWidget):
             self._region_user_overrides.clear()
             self._region_user_visibility.clear()
             self._restore_visibility.clear()
+        # Splitter snapshots belong to the workspace whose preferences were
+        # last applied. Never carry collapsed-pane history into another layout.
+        self._last_visible_region_sizes.clear()
         for region in getattr(definition, "regions", ()) or ():
             region_id = getattr(region, "region_id", "")
             frame = self._region_widgets.get(region_id)
@@ -525,6 +528,11 @@ class SLDEditor(QWidget):
             raise TypeError("splitter_sizes must be a mapping.")
         visibility = region_visibility or {}
         sizes_by_splitter = splitter_sizes or {}
+
+        # The editor widget may be reused across workspaces. Its in-memory
+        # collapse/restore snapshots must be rebuilt from the target workspace,
+        # not inherited from the previously active workspace.
+        self._last_visible_region_sizes.clear()
 
         for region_id, visible in visibility.items():
             if type(visible) is not bool:
@@ -572,6 +580,11 @@ class SLDEditor(QWidget):
                 minimum = child.minimumWidth() if horizontal else child.minimumHeight()
                 normalized_sizes.append(0 if value == 0 else max(value, minimum))
             splitter.setSizes(normalized_sizes)
+
+        # Seed restoration history from the just-applied workspace geometry.
+        # This keeps later hide/show operations consistent with its saved sizes.
+        self._capture_last_visible_splitter_sizes()
+
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
 
