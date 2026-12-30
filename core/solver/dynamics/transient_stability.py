@@ -228,6 +228,8 @@ class TransientDiscontinuity:
         if self.post_status not in {
             "succeeded",
             "dispatch_failed",
+            "dispatch_failed_rolled_back",
+            "dispatch_failed_rollback_failed",
             "post_evaluation_failed",
             "post_evaluation_failed_rolled_back",
             "post_evaluation_rollback_failed",
@@ -1417,6 +1419,21 @@ class TransientStabilitySolver:
                 "time": float(item.time),
                 "event_ids": tuple(item.event_ids),
                 "post_status": item.post_status,
+                "transaction_batch_ids": tuple(dict.fromkeys(
+                    execution.transaction_batch_id
+                    for execution in item.event_executions
+                    if execution.transaction_batch_id is not None
+                )),
+                "rollback_failures": tuple(
+                    {
+                        "event_id": execution.event_id,
+                        "transaction_batch_id": execution.transaction_batch_id,
+                        "failure_type": execution.rollback_failure_type,
+                        "failure_message": execution.rollback_failure_message,
+                    }
+                    for execution in item.event_executions
+                    if execution.transaction_status == "rollback_failed"
+                ),
                 "pre_event": coupling_boundary_record(item.pre_algebraic_quality),
                 "post_event": coupling_boundary_record(item.post_algebraic_quality),
             }
