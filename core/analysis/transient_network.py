@@ -545,10 +545,24 @@ class PreparedTransientStability:
             "bus_id": binding.bus_id,
             "voltage_base_kv": format(voltage_base, ".17g"),
         }
+        association = next(
+            (item for item in self.dynamic_component_associations if item.component_id == identity),
+            None,
+        )
+        if association is None:
+            raise ValueError(f"Dynamic component {identity!r} has no persisted model association.")
+        configuration = association.configuration
+        if configuration.get("bus_id") != binding.bus_id:
+            raise ValueError("Dynamic component configured Bus does not match its captured Core terminal binding.")
+        external_inputs = {}
+        if "mechanical_power_pu" in configuration:
+            external_inputs["mechanical_power"] = float(configuration["mechanical_power_pu"])
+        provenance["phase_sequence"] = str(configuration.get("phase_sequence", ""))
+        provenance["equipment_rated_power_mva"] = str(configuration.get("power_base_mva", ""))
         return DynamicStageContext(
             simulation_time=stage_time,
             terminal_voltages_pu=voltages,
-            external_inputs_pu={},
+            external_inputs_pu=external_inputs,
             topology_revision=self.source_revision[1],
             provenance=provenance,
             terminal_bus_ids={terminal_key: binding.bus_id},
@@ -1237,12 +1251,40 @@ class PreparedTransientStability:
                     context_provenance["equipment_rated_voltage_kv"] = repr(
                         float(equipment_injection.rated_voltage_kv)
                     )
+                configuration = association.configuration
+                if configuration.get("bus_id") != binding.bus_id:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} configured Bus does not "
+                        "match its captured Core terminal binding."
+                    )
+                power_base_mva = configuration.get("power_base_mva")
+                if isinstance(power_base_mva, bool) or not isinstance(power_base_mva, (int, float)) or not np.isfinite(power_base_mva) or float(power_base_mva) <= 0.0:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires an explicit positive power_base_mva."
+                    )
+                if equipment_injection.rated_power_mva is None or not np.isclose(
+                    float(power_base_mva), float(equipment_injection.rated_power_mva), rtol=1e-9, atol=1e-9
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} power base must match its captured Core nameplate MVA."
+                    )
+                phase_sequence = configuration.get("phase_sequence")
+                if phase_sequence not in {"ABC", "ACB"}:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires explicit ABC/ACB phase sequence."
+                    )
+                context_provenance["phase_sequence"] = phase_sequence
+                external_inputs = {
+                    "mechanical_power": float(configuration["mechanical_power_pu"]),
+                    "electrical_power_p": float(equipment_injection.p_mw) / float(power_base_mva),
+                    "electrical_power_q": float(equipment_injection.q_mvar) / float(power_base_mva),
+                } if "mechanical_power_pu" in configuration else {}
                 context = DynamicStageContext(
                     simulation_time=0.0,
                     terminal_voltages_pu={
                         terminal_key: cmath.rect(magnitude, angle_radians)
                     },
-                    external_inputs_pu={},
+                    external_inputs_pu=external_inputs,
                     topology_revision=prepared_power_flow.topology_revision,
                     provenance=context_provenance,
                 )
