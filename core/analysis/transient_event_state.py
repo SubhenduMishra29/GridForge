@@ -192,6 +192,17 @@ class TransientEventState:
         self.active_fault = snapshot.active_fault
         self.topology_revision = revision
 
+    def reset_to_initial_state(self) -> None:
+        """Restore the detached runtime to the immutable study-capture baseline."""
+        self.restore_event_state(
+            _TransientEventStateSnapshot(
+                breaker_states=self.snapshot.breaker_states,
+                equipment_states=self.snapshot.equipment_states,
+                active_fault=self.snapshot.active_fault,
+                topology_revision=self.snapshot.topology_revision,
+            )
+        )
+
     def is_machine_connected(self, machine_id: str) -> bool:
         key = str(machine_id)
         try:
