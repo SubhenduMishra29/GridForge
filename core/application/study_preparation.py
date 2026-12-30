@@ -323,6 +323,9 @@ class StudyPreparationService:
                     "its exact canonical Core equipment identity."
                 )
             terminals = tuple(getattr(equipment, "terminals", ()) or ())
+            if not terminals:
+                terminal = getattr(equipment, "terminal", None)
+                terminals = () if terminal is None else (terminal,)
             owned_terminals = tuple(
                 terminal for terminal in terminals
                 if getattr(terminal, "owner", None) is equipment
