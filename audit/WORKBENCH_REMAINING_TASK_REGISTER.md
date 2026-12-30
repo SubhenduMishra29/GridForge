@@ -4414,3 +4414,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - PreparedTransientStability validates physical injections against the captured Core conductor binding set, prepared system MVA base, exact Bus voltage base and project/activation/topology/source revision before producing the deterministic SHA-256 stage input.
 - Result acceptance requires the exact input fingerprint, matching source/topology revision, finite Bus voltages and residual/conditioning evidence within explicit limits. Rejected/non-converged/singular/ill-conditioned statuses remain explicit.
 - Source implementation only. TransientNetworkSolver consumption, coupled voltage/current iteration and accepted/rejected-step integration remain unfinished; STD-08 is not complete or accepted.
+
+
+### STD-08 — Sixteenth implementation slice: algebraic network source-vector consumption
+- Implemented optional typed component-current input in TransientNetworkSolver with fail-closed omission when dynamic components are registered.
+- Validates project/activation/source revision, stage time, system MVA/Bus voltage bases, component identity and exact physical phase conductor/equipment-node/Bus-node/attachment bindings.
+- Adds positive-into-network system-pu currents to the exact Bus RHS source index in Y V = I; includes component-only energized islands in source classification; records the exact input fingerprint and contribution provenance in the algebraic result.
+- Preserves source Core conductor bindings through event-state detached views and separates immutable source-topology provenance from event-local switching revision.
+- DAE-stage component output evaluation, same-stage voltage/current iteration and accepted/rejected-step semantics remain open. STD-08 is not complete or accepted.
