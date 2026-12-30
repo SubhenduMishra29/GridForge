@@ -173,6 +173,8 @@ class TransformerDifferentialAssociationLifecycleService:
         }
         if not network.topology_valid or network.topology_snapshot is None:
             raise RuntimeError("87T association lifecycle requires current valid Core Network topology.")
+        if network.topology_snapshot.topology_revision != network.topology_revision:
+            raise RuntimeError("87T association lifecycle received a stale Core topology snapshot.")
         _validate_live_ct_primary_topology(network, bindings, current_transformers)
         associations = resolve_transformer_differential_ct_associations(
             transformer=transformer,
@@ -279,6 +281,8 @@ class TransformerDifferentialAssociationLifecycleService:
             }
             if not network.topology_valid or network.topology_snapshot is None:
                 raise RuntimeError("87T association readiness requires current valid Core Network topology.")
+            if network.topology_snapshot.topology_revision != network.topology_revision:
+                raise RuntimeError("87T association readiness received a stale Core topology snapshot.")
             _validate_live_ct_primary_topology(network, bindings, current_transformers)
             associations = resolve_transformer_differential_ct_associations(
                 transformer=transformer,
