@@ -386,6 +386,7 @@ class EventExecution:
     post_event_re_evaluation_failure_message: str | None = None
     rollback_failure_type: str | None = None
     rollback_failure_message: str | None = None
+    transaction_batch_id: str | None = None
     transition: EventTransition | None = None
 
     def __post_init__(self) -> None:
@@ -414,6 +415,10 @@ class EventExecution:
             or self.post_event_re_evaluation_failure_message is None
         ):
             raise ValueError("Failed post-event re-evaluation requires failure type and message evidence.")
+        if self.transaction_batch_id is not None and (not isinstance(self.transaction_batch_id, str) or not self.transaction_batch_id.strip()):
+            raise ValueError("Event transaction batch ID must be a non-empty string when supplied.")
+        if self.transaction_batch_id is not None:
+            object.__setattr__(self, "transaction_batch_id", self.transaction_batch_id.strip())
         if self.transaction_status == "rollback_failed" and (
             not self.rollback_failure_type or self.rollback_failure_message is None
         ):
@@ -504,6 +509,7 @@ class EventManager:
         ] = {}
 
         self._execution_order = 0
+        self._transaction_sequence = 0
 
         self._history: list[
             EventExecution
@@ -895,6 +901,8 @@ class EventManager:
         """Execute one study-owned batch with snapshot/restore rollback semantics."""
         snapshot = owner.snapshot_event_state()
         history_start = len(self._history)
+        self._transaction_sequence += 1
+        transaction_batch_id = f"event-transaction-{self._transaction_sequence:08d}"
         try:
             for event in batch:
                 self._execute_event(event, dispatch_time=dispatch_time)
@@ -902,7 +910,7 @@ class EventManager:
             try:
                 owner.restore_event_state(snapshot)
             except Exception as rollback_error:
-                self._annotate_transaction_history(history_start, "rollback_failed", failure=rollback_error)
+                self._annotate_transaction_history(history_start, "rollback_failed", transaction_batch_id=transaction_batch_id, failure=rollback_error)
                 attempted_ids = {item.event_id for item in self._history[history_start:]}
                 for event in batch:
                     if event.event_id in attempted_ids:
@@ -930,7 +938,7 @@ class EventManager:
                 raise EventError(
                     "Transient event batch failed and its transaction owner could not restore the pre-batch state."
                 ) from rollback_error
-            self._annotate_transaction_history(history_start, "rolled_back")
+            self._annotate_transaction_history(history_start, "rolled_back", transaction_batch_id=transaction_batch_id)
             attempted_ids = {item.event_id for item in self._history[history_start:]}
             for event in batch:
                 if event.event_id in attempted_ids:
@@ -954,7 +962,7 @@ class EventManager:
                     post_event_revision=revision,
                 ))
             raise
-        self._annotate_transaction_history(history_start, "committed")
+        self._annotate_transaction_history(history_start, "committed", transaction_batch_id=transaction_batch_id)
         return tuple(self._history[history_start:])
 
     def _annotate_transaction_history(
@@ -962,8 +970,11 @@ class EventManager:
         start: int,
         status: str,
         *,
+        transaction_batch_id: str,
         failure: Exception | None = None,
     ) -> None:
+        if not transaction_batch_id:
+            raise EventError("Atomic event transaction requires a batch identity.")
         if status == "rollback_failed" and failure is None:
             raise EventError("Failed atomic event rollback requires its original exception evidence.")
         failure_type = None if failure is None else type(failure).__name__
@@ -972,6 +983,7 @@ class EventManager:
             self._history[index] = replace(
                 self._history[index],
                 transaction_status=status,
+                transaction_batch_id=transaction_batch_id,
                 rollback_failure_type=failure_type,
                 rollback_failure_message=failure_message,
             )
@@ -1101,21 +1113,21 @@ class EventManager:
                 f"Event '{event.event_id}' can only be retried after a failed or successfully rolled-back attempt."
             )
         if event.transaction_owner is not None and latest.transaction_status == "rolled_back":
-            # Re-arm the complete original simultaneous batch. Re-arming only
-            # one member would silently change the authored event scenario.
+            batch_id = latest.transaction_batch_id
+            if batch_id is None:
+                raise EventError("Rolled-back owned event has no transaction batch identity; safe retry is unavailable.")
+            # Re-arm every member of the original atomic due set, including
+            # events scheduled at different times within the same dispatch.
             for sibling in self._events.values():
                 if sibling.transaction_owner is not event.transaction_owner:
-                    continue
-                if abs(sibling.time - event.time) > self._tolerance:
                     continue
                 sibling_latest = next(
                     (item for item in reversed(self._history) if item.event_id == sibling.event_id),
                     None,
                 )
-                if sibling_latest is not None and (
-                    sibling_latest.transaction_status == "rolled_back"
-                    or sibling_latest.status == "not_attempted"
-                ):
+                if sibling_latest is not None and sibling_latest.transaction_batch_id == batch_id:
+                    if sibling_latest.transaction_status != "rolled_back":
+                        raise EventError("Atomic event batch history is inconsistent; safe retry is unavailable.")
                     sibling.triggered = False
         else:
             event.triggered = False
