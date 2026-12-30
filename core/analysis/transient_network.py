@@ -1073,13 +1073,6 @@ class PreparedTransientStability:
             resolved_machine_bases[association.machine_id] = float(machine_base)
             definitions.append(
                 DynamicMachineModelDefinition(
-                    machine_id=association.machine_id, bus_id=association.bus_id,
-                    parameters=association.parameters, mechanical_power=association.mechanical_power,
-                    model_type=association.model_type,
-                )
-            )
-            definitions.append(
-                DynamicMachineModelDefinition(
                     machine_id=association.machine_id,
                     bus_id=association.bus_id,
                     parameters=association.parameters,
