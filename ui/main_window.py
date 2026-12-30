@@ -126,6 +126,17 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_label: QLabel | None = None
         self._shutdown_diagnostics_snapshot: dict[str, object] = {}
         self._shutdown_diagnostics_history: list[dict[str, object]] = []
+        self._shutdown_diagnostics_history_pruned_summary: dict[str, object] = {
+            "pruned_records": 0,
+            "first_pruned_attempt": None,
+            "last_pruned_attempt": None,
+            "incomplete_records": 0,
+            "complete_records": 0,
+            "recovered_records": 0,
+            "superseded_records": 0,
+            "superseded_attempt_references": 0,
+            "recovered_attempt_references": 0,
+        }
         self._shutdown_diagnostics_attempt = 0
         self._shutdown_diagnostics_publish_lock = Lock()
         self._shutdown_diagnostics_publish_in_progress = False
@@ -1177,8 +1188,32 @@ class MainWindow(QMainWindow):
             "recovered_attempts": tuple(recovered_attempts),
             "snapshot": frozen_snapshot,
         })
+        # Fold evicted records into a bounded aggregate before pruning. The
+        # aggregate stores counts and boundary IDs, not a second attempt ledger.
+        next_pruned_summary = dict(self._shutdown_diagnostics_history_pruned_summary)
         excess = len(next_history) - self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
         if excess > 0:
+            evicted = next_history[:excess]
+            for entry in evicted:
+                evicted_attempt = int(entry["attempt"])
+                next_pruned_summary["pruned_records"] = int(next_pruned_summary["pruned_records"]) + 1
+                if next_pruned_summary["first_pruned_attempt"] is None:
+                    next_pruned_summary["first_pruned_attempt"] = evicted_attempt
+                next_pruned_summary["last_pruned_attempt"] = evicted_attempt
+                status_key = "incomplete_records" if entry.get("status") == "incomplete" else "complete_records"
+                next_pruned_summary[status_key] = int(next_pruned_summary[status_key]) + 1
+                if entry.get("recovered", False):
+                    next_pruned_summary["recovered_records"] = int(next_pruned_summary["recovered_records"]) + 1
+                if entry.get("superseded", False):
+                    next_pruned_summary["superseded_records"] = int(next_pruned_summary["superseded_records"]) + 1
+                next_pruned_summary["superseded_attempt_references"] = (
+                    int(next_pruned_summary["superseded_attempt_references"])
+                    + len(entry.get("superseded_attempts", ()))
+                )
+                next_pruned_summary["recovered_attempt_references"] = (
+                    int(next_pruned_summary["recovered_attempt_references"])
+                    + len(entry.get("recovered_attempts", ()))
+                )
             del next_history[:excess]
 
         lifecycle_phase = lifecycle["phase"]
@@ -1264,11 +1299,20 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_snapshot = frozen_snapshot
         self._shutdown_diagnostics_attempt = attempt
         self._shutdown_diagnostics_history = next_history
+        self._shutdown_diagnostics_history_pruned_summary = next_pruned_summary
 
     @property
     def shutdown_diagnostics(self) -> Mapping[str, object]:
         """Return a recursively immutable snapshot of the latest diagnostics."""
         return self._shutdown_diagnostics_snapshot
+
+    @property
+    def shutdown_diagnostics_history_summary(self) -> Mapping[str, object]:
+        """Return bounded aggregate provenance for records evicted from history."""
+        summary = dict(self._shutdown_diagnostics_history_pruned_summary)
+        summary["retained_records"] = len(self._shutdown_diagnostics_history)
+        summary["history_limit"] = self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
+        return MappingProxyType(summary)
 
     @property
     def shutdown_diagnostics_history(self) -> tuple[Mapping[str, object], ...]:
