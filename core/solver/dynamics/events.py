@@ -384,6 +384,8 @@ class EventExecution:
     post_event_re_evaluation_status: str = "not_run"
     post_event_re_evaluation_failure_type: str | None = None
     post_event_re_evaluation_failure_message: str | None = None
+    rollback_failure_type: str | None = None
+    rollback_failure_message: str | None = None
     transition: EventTransition | None = None
 
     def __post_init__(self) -> None:
@@ -412,6 +414,14 @@ class EventExecution:
             or self.post_event_re_evaluation_failure_message is None
         ):
             raise ValueError("Failed post-event re-evaluation requires failure type and message evidence.")
+        if self.transaction_status == "rollback_failed" and (
+            not self.rollback_failure_type or self.rollback_failure_message is None
+        ):
+            raise ValueError("Failed event transaction rollback requires failure type and message evidence.")
+        if self.transaction_status != "rollback_failed" and (
+            self.rollback_failure_type is not None or self.rollback_failure_message is not None
+        ):
+            raise ValueError("Only failed event transaction rollback may carry rollback-failure evidence.")
         for revision in (self.pre_event_revision, self.post_event_revision):
             if revision is not None and (
                 isinstance(revision, bool) or not isinstance(revision, int) or revision < 0
@@ -1134,9 +1144,16 @@ class EventManager:
         executions: tuple[EventExecution, ...],
         *,
         succeeded: bool,
+        failure: Exception | None = None,
     ) -> tuple[EventExecution, ...]:
-        """Record whether post-event algebraic failure restored the study-owned batch."""
+        """Record rollback outcome and retain the cause when restoration fails."""
+        if succeeded and failure is not None:
+            raise EventError("A successful event rollback cannot carry failure evidence.")
+        if not succeeded and failure is None:
+            raise EventError("A failed event rollback requires its original exception evidence.")
         status = "rolled_back" if succeeded else "rollback_failed"
+        failure_type = None if failure is None else type(failure).__name__
+        failure_message = None if failure is None else str(failure)
         updated_items: list[EventExecution] = []
         for execution in executions:
             if execution.transaction_status != "committed":
@@ -1155,7 +1172,12 @@ class EventManager:
                 raise EventError(
                     f"Event '{execution.event_id}' is not present in this EventManager history."
                 )
-            updated = replace(execution, transaction_status=status)
+            updated = replace(
+                execution,
+                transaction_status=status,
+                rollback_failure_type=failure_type,
+                rollback_failure_message=failure_message,
+            )
             self._history[history_index] = updated
             updated_items.append(updated)
         return tuple(updated_items)
