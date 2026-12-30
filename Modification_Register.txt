@@ -25687,3 +25687,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Added map_positive_sequence_current_to_conductors(), which requires a validated base conversion and exactly one A/B/C binding for the same terminal/Bus, then applies explicit 120-degree phase rotation.
 - No neutral, earth, shield or auxiliary currents are synthesized. Records are not yet consumed by TransientNetworkSolver; positive-sequence reduction and iterative DAE algebraic coupling remain open.
 - Source fetch-back only; no executable or numerical verification.
+
+[A3.36 — Physical ABC to positive-sequence injection reduction | 2026-12-30]
+- Added explicit phase_sequence to typed physical conductor current injections and preserved the declared ABC/ACB convention.
+- Added DynamicPositiveSequenceCurrentInjection and reduce_abc_conductor_injections_to_positive_sequence(), requiring exactly one A/B/C current, three distinct conductor IDs and exact per-phase Bus attachment identities for each terminal/provenance group.
+- Applies the corresponding symmetrical-component positive-sequence projection and retains physical-current, system-pu, terminal and lifecycle provenance.
+- This is balanced positive-sequence reduction only; no zero/negative-sequence, neutral/earth or phase-domain fault network is claimed. The reduced record is not yet consumed by TransientNetworkSolver, and application bootstrap does not yet construct/register these dynamic component evaluators.
+- Source fetch-back only; no executable/numerical verification.
