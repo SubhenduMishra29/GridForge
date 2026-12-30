@@ -26071,3 +26071,10 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Hardened the outermost capture-failure fallback to preserve higher-priority partial-commit and rollback-failure recovery classifications from discontinuity evidence; diagnostic capture failure remains recorded separately as FAILED.
 - Completed, cancelled, failed, and direct-builder fallback paths therefore share the same versioned field contract without allowing a diagnostic exception to mask a required reinitialization state.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+[A3.100] STD-08 — Align incremental-step provenance with the versioned result schema
+- Initialized and reset the incremental-step provenance property with the same schema-versioned field set used by batch results and defensive capture fallbacks. The no-capture state is explicit (NOT_CAPTURED / NOT_ATTEMPTED) rather than an ambiguous empty mapping.
+- Applied the same explicit state when a new step begins and after successful initialization/reset, while retaining captured FAILED/PARTIAL/UNAVAILABLE outcomes at actual incremental failure boundaries.
+- This keeps the public incremental-step provenance shape stable before capture, after reset, and across subsequent steps without claiming a runtime observation where none was made.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
