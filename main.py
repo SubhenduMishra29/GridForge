@@ -228,12 +228,12 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         if isinstance(workspace, workspace_type):
             operations.append((f"{key}.dispose", workspace.dispose))
 
-    canvas_composition = resources.get("canvas_composition")
-    if isinstance(canvas_composition, CanvasComposition):
-        operations.append(("CanvasComposition.dispose", canvas_composition.dispose))
     sld_controller = resources.get("sld_controller")
     if isinstance(sld_controller, SLDController):
         operations.append(("SLDController.dispose", sld_controller.dispose))
+    canvas_composition = resources.get("canvas_composition")
+    if isinstance(canvas_composition, CanvasComposition):
+        operations.append(("CanvasComposition.dispose", canvas_composition.dispose))
 
     window = resources.get("window")
     if isinstance(window, MainWindow):
@@ -293,6 +293,18 @@ def _shutdown_components(
 ) -> None:
     """Run the dependency-ordered, resumable application shutdown transaction."""
     owner = cleanup_state if cleanup_state is not None else {}
+    if control_workspace is None and isinstance(owner.get("control_workspace"), ControlWorkspace):
+        control_workspace = owner["control_workspace"]
+    if protection_workspace is None and isinstance(owner.get("protection_workspace"), ProtectionWorkspace):
+        protection_workspace = owner["protection_workspace"]
+    if sld_controller is None and isinstance(owner.get("sld_controller"), SLDController):
+        sld_controller = owner["sld_controller"]
+    if motor_dynamics_dashboard is None and isinstance(owner.get("motor_dynamics_dashboard"), MotorTelemetryDashboardWidget):
+        motor_dynamics_dashboard = owner["motor_dynamics_dashboard"]
+    if application is None and isinstance(owner.get("application"), Application):
+        application = owner["application"]
+    if engineering_plugin_host is None and isinstance(owner.get("engineering_plugin_host"), EngineeringPluginHost):
+        engineering_plugin_host = owner["engineering_plugin_host"]
     operations: list[tuple[str, Cleanup]] = []
 
     for registry_key in ("ui_timer_registry", "workspace_sync_retry_registry"):
@@ -313,8 +325,14 @@ def _shutdown_components(
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
         operations.append(("ProtectionWorkspace.dispose", protection_workspace.dispose))
+    instrumentation_workspace = owner.get("instrumentation_workspace")
+    if isinstance(instrumentation_workspace, InstrumentationWorkspace):
+        operations.append(("InstrumentationWorkspace.dispose", instrumentation_workspace.dispose))
     if sld_controller is not None:
         operations.append(("SLDController.dispose", sld_controller.dispose))
+    canvas_composition = owner.get("canvas_composition")
+    if isinstance(canvas_composition, CanvasComposition):
+        operations.append(("CanvasComposition.dispose", canvas_composition.dispose))
     if motor_dynamics_dashboard is not None:
         dispose_dashboard = getattr(motor_dynamics_dashboard, "dispose", None)
         if callable(dispose_dashboard):
