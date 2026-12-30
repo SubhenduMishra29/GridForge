@@ -747,7 +747,8 @@ class TransientStabilitySolver:
             raise ValueError("initial time must be finite.")
         if self._time < self.start_time or self._time > self.end_time:
             raise ValueError("initial time must lie within [start_time, end_time].")
-        self.dae_solver.evaluate(candidate, self._time)
+        initial_solution = self.dae_solver.evaluate(candidate, self._time)
+        self._refresh_component_coupling_seed(initial_solution)
         self._state = candidate
         self._last_step_discontinuity = None
         self._last_due_discontinuity = None
@@ -1087,12 +1088,18 @@ class TransientStabilitySolver:
         return annotated
 
     def reset(self) -> None:
+        """Return the coordinator and its detached runtime to the captured study baseline."""
+        runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
+        runtime_event_state = getattr(runtime_owner, "event_state", None)
+        reset_runtime = getattr(runtime_event_state, "reset_to_initial_state", None)
+        if callable(reset_runtime):
+            reset_runtime()
+        self.event_manager.reset()
         self._state = None
         self._time = self.start_time
         self._last_step_discontinuity = None
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
-        self.event_manager.reset()
 
     def _append_discontinuity_pre_sample(
         self,
