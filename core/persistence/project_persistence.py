@@ -22,6 +22,7 @@ from uuid import uuid4
 from core.analysis.dynamic_model_association import (
     DynamicMachineModelAssociation,
     DynamicComponentModelAssociation,
+    DynamicComponentModelRegistry,
 )
 from core.application.project import ProjectContext
 from core.application.configuration_review import ConfigurationReviewRecord
@@ -554,6 +555,12 @@ class ProjectPersistenceService:
             if not isinstance(association, dict):
                 raise ProjectPersistenceError(
                     "Duplicated dynamic model associations must be canonical objects."
+                )
+            association["activation_generation"] = 1
+        for association in duplicated.get("dynamic_component_models", ()):
+            if not isinstance(association, dict):
+                raise ProjectPersistenceError(
+                    "Duplicated dynamic component model associations must be canonical objects."
                 )
             association["activation_generation"] = 1
         # Study Cases retain authored inputs, but their source revision belongs
@@ -1956,7 +1963,7 @@ class ProjectPersistenceService:
                 )
 
     @staticmethod
-    def _validate_project_state(context: ProjectContext, network: Network, presentation: Mapping[str, Any] | None, presentation_collection: Mapping[str, Any] | None, dynamic_models: Sequence[DynamicMachineModelAssociation], dynamic_component_models: Sequence[DynamicComponentModelAssociation] = (), protection_configuration: ProtectionProjectConfiguration | None, control_configuration: ControlConfiguration | None = None, measurement_definitions: Sequence[Mapping[str, Any]] = ()) -> None:
+    def _validate_project_state(context: ProjectContext, network: Network, presentation: Mapping[str, Any] | None, presentation_collection: Mapping[str, Any] | None, dynamic_models: Sequence[DynamicMachineModelAssociation], dynamic_component_models: Sequence[DynamicComponentModelAssociation], protection_configuration: ProtectionProjectConfiguration | None, control_configuration: ControlConfiguration | None = None, measurement_definitions: Sequence[Mapping[str, Any]] = ()) -> None:
         """Validate cross-domain project invariants at load/save boundaries."""
         channel_ids: set[str] = set()
         for definition in measurement_definitions:
