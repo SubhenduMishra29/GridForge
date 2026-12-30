@@ -405,12 +405,12 @@ class PreparedTransientStability:
                 "Prepared synchronous-machine initial state does not match the registered machine layout."
             )
         machine_states = {
-            entry.machine.machine_id: machine_state_vector[
-                entry.state_slice.start:entry.state_slice.stop
+            machine.machine_id: machine_state_vector[
+                state_slice.start:state_slice.stop
             ].copy()
-            for entry in (
-                dynamic_system._entries[machine.machine_id]
-                for machine in dynamic_system.machines
+            for machine, state_slice in zip(
+                dynamic_system.machines,
+                dynamic_system.state_layout,
             )
         }
         component_states = {
