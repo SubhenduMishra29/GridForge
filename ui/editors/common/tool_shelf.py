@@ -196,7 +196,7 @@ class ToolShelf(QWidget):
             button.setAccessibleDescription(accessible_description)
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setToolTip(
-                f"{definition.display_name}"
+                f"{definition.display_name} · {definition.category}"
                 + (f"  [{definition.shortcuts[0]}]" if definition.shortcuts else "")
                 + (f" — {definition.description}" if definition.description else "")
             )
