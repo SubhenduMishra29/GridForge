@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_history_state: Mapping[str, object] = MappingProxyType({
             "attempt": 0,
             "source_revision": 0,
+            "snapshot": MappingProxyType({}),
             "history": (),
             "summary": MappingProxyType({
                 **self._shutdown_diagnostics_history_pruned_summary,
@@ -1185,7 +1186,7 @@ class MainWindow(QMainWindow):
         # A completed shutdown is terminal for this MainWindow. Reject stale
         # incomplete reports rather than allowing a delayed retry callback to
         # regress the visible status or rewrite recovered history.
-        current_status = self._shutdown_diagnostics_snapshot.get("status")
+        current_status = self._shutdown_diagnostics_history_state["snapshot"].get("status")
         if current_status == "complete" and status != "complete":
             raise RuntimeError(
                 "A completed shutdown diagnostics report cannot be regressed."
@@ -1509,6 +1510,7 @@ class MainWindow(QMainWindow):
         next_history_state = MappingProxyType({
             "attempt": attempt,
             "source_revision": source_revision,
+            "snapshot": frozen_snapshot,
             "history": committed_history,
             "summary": committed_summary,
             "source_revision_gaps": MappingProxyType(dict(next_gap_state)),
@@ -1580,8 +1582,8 @@ class MainWindow(QMainWindow):
 
     @property
     def shutdown_diagnostics(self) -> Mapping[str, object]:
-        """Return a recursively immutable snapshot of the latest diagnostics."""
-        return self._shutdown_diagnostics_snapshot
+        """Return the latest diagnostics from the same committed history snapshot."""
+        return self._shutdown_diagnostics_history_state["snapshot"]
 
     @property
     def shutdown_diagnostics_history_state(self) -> Mapping[str, object]:
