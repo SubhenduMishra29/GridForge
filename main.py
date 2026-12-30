@@ -152,38 +152,45 @@ def _run_cleanup_queue(
 ) -> list[tuple[str, BaseException]]:
     """Attempt pending cleanup once, retaining failures for retry only."""
     completed_key = f"{key}_completed"
+    in_progress_key = f"{key}_in_progress"
     if owner.get(completed_key) is True:
         return []
-    pending = owner.get(key)
-    if pending is None:
-        pending = list(operations)
-        owner[key] = pending
-    if not isinstance(pending, list):
-        raise TypeError(f"Cleanup queue {key!r} is not a list.")
+    if owner.get(in_progress_key) is True:
+        raise RuntimeError(f"Cleanup queue {key!r} is already running.")
+    owner[in_progress_key] = True
+    try:
+        pending = owner.get(key)
+        if pending is None:
+            pending = list(operations)
+            owner[key] = pending
+        if not isinstance(pending, list):
+            raise TypeError(f"Cleanup queue {key!r} is not a list.")
 
-    errors: list[tuple[str, BaseException]] = []
-    remaining: list[tuple[str, Cleanup]] = []
-    for index, (context, cleanup) in enumerate(pending):
-        try:
-            cleanup()
-        except BaseException as exc:
+        errors: list[tuple[str, BaseException]] = []
+        remaining: list[tuple[str, Cleanup]] = []
+        for index, (context, cleanup) in enumerate(pending):
             try:
-                exc.add_note(f"Cleanup operation: {context}")
-            except BaseException:
-                pass
-            errors.append((context, exc))
-            remaining.append((context, cleanup))
-            if stop_on_error:
-                remaining.extend(pending[index + 1 :])
-                break
+                cleanup()
+            except BaseException as exc:
+                try:
+                    exc.add_note(f"Cleanup operation: {context}")
+                except BaseException:
+                    pass
+                errors.append((context, exc))
+                remaining.append((context, cleanup))
+                if stop_on_error:
+                    remaining.extend(pending[index + 1 :])
+                    break
 
-    if remaining:
-        owner[key] = remaining
-        owner.pop(completed_key, None)
-    else:
-        owner.pop(key, None)
-        owner[completed_key] = True
-    return errors
+        if remaining:
+            owner[key] = remaining
+            owner.pop(completed_key, None)
+        else:
+            owner.pop(key, None)
+            owner[completed_key] = True
+        return errors
+    finally:
+        owner.pop(in_progress_key, None)
 
 
 def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, BaseException]]:
