@@ -183,8 +183,12 @@ class TransientEventState:
             isinstance(revision, bool) or not isinstance(revision, int) or revision < 0
         ):
             raise ValueError("Transient event rollback snapshot contains an invalid topology revision.")
-        self.breaker_states = dict(snapshot.breaker_states)
-        self.equipment_states = dict(snapshot.equipment_states)
+        restored_breaker_states = dict(snapshot.breaker_states)
+        restored_equipment_states = dict(snapshot.equipment_states)
+        self.breaker_states.clear()
+        self.breaker_states.update(restored_breaker_states)
+        self.equipment_states.clear()
+        self.equipment_states.update(restored_equipment_states)
         self.active_fault = snapshot.active_fault
         self.topology_revision = revision
 
