@@ -4392,3 +4392,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Implement supported current injection and iterative algebraic DAE coupling.
 - **Disposition:** The execution path now uses the prepared dynamic-system artifact. Generic-component execution remains deliberately blocked until stage context and electrical network coupling are implemented.
 - **Verification:** source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### STD-08 — Thirteenth implementation slice: detached DAE stage-context provider
+- Implemented a per-component stage-context provider on PreparedTransientStability. It consumes the exact captured Core equipment-terminal-to-Bus binding, complete stage Bus phasors, detached Bus voltage base, project/activation generation, topology revision and source revision.
+- DynamicStageContext now exposes terminal_bus_ids and terminal_voltage_bases_kv as immutable, exact-terminal-keyed mappings while preserving the full Bus-voltage mapping required by the existing DAE provider contract.
+- Missing/ambiguous/stale bindings, incomplete Bus voltage coverage, non-finite phasors and missing voltage bases fail closed. No live Network lookup or identity inference is performed.
+- This does not enable generic-component execution: terminal output/current injection and same-stage iterative algebraic coupling remain open. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
