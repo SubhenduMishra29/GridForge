@@ -3274,6 +3274,6 @@ Generic temperature inventory replacement now rejects any modification to `commi
 
 
 ### 2026-12-30 — Studies STD-08 dynamic component persistence and snapshot lifecycle
-- Implemented canonical `.gridforge` dynamic-component association persistence with migration defaults, strict validation, project clone/fork rebinding and activation-generation reset.
+- Implemented canonical `.gridforge` dynamic-component association persistence with older-schema migration defaults, current-schema empty-load fallback that preserves project-history digests, strict validation, project clone/fork rebinding and activation-generation reset.
 - Propagated records through LoadedProject, composition-root activation/rollback/save and detached ProjectSnapshot capture (including draft-study snapshot derivation).
 - Factory dispatch, component configuration validation, equilibrium initialization, solver registration and DAE coupling remain incomplete. Source fetch-back only; no executable verification.
