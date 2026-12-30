@@ -2447,7 +2447,14 @@ def _build_application_impl(
 
     window.configure_project_command_toolbar(
         action_router,
-        ("project.save", "undo_project", "redo_project"),
+        (
+            "project.new",
+            "project.open",
+            "project.save",
+            "project.save_as",
+            "undo_project",
+            "redo_project",
+        ),
         icon_provider=_action_icon,
     )
 
