@@ -984,13 +984,22 @@ class MainWindow(QMainWindow):
         }
         self._shutdown_diagnostics_snapshot = detached_snapshot
         attempt = len(self._shutdown_diagnostics_history) + 1
+        outcome = str(detached_snapshot.get("status", "incomplete"))
+        if outcome == "complete":
+            for entry in self._shutdown_diagnostics_history:
+                if entry.get("status") == "incomplete" and not entry.get("recovered", False):
+                    entry["recovered"] = True
+                    entry["recovered_by_attempt"] = attempt
         self._shutdown_diagnostics_history.append({
             "attempt": attempt,
+            "status": outcome,
+            "recovered": False,
             "snapshot": {
                 key: dict(value) if isinstance(value, dict) else value
                 for key, value in detached_snapshot.items()
             },
-        })        lifecycle = snapshot.get("lifecycle")
+        })
+        lifecycle = snapshot.get("lifecycle")
         editor_host = snapshot.get("editor_host")
         lifecycle_phase = str(lifecycle.get("phase", "unknown")) if isinstance(lifecycle, dict) else "unavailable"
         pending_editors = tuple(editor_host.get("registered_editor_ids", ())) if isinstance(editor_host, dict) else ()
@@ -1003,15 +1012,26 @@ class MainWindow(QMainWindow):
             label.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.statusBar().addPermanentWidget(label, 1)
             self._shutdown_diagnostics_label = label
-        summary = f"Shutdown incomplete — lifecycle: {lifecycle_phase}; editors pending: {len(pending_editors)}"
-        if failures:
-            summary += "; " + ", ".join(failures)
+        failed_operations = tuple(map(str, snapshot.get("failed_operations", ())))
+        if outcome == "complete":
+            summary = f"Shutdown complete — attempt {attempt}"
+            if any(entry.get("recovered_by_attempt") == attempt for entry in self._shutdown_diagnostics_history):
+                summary += "; previous failures recovered"
+            description = "Application shutdown completed successfully. "
+        else:
+            summary = f"Shutdown incomplete — attempt {attempt}; lifecycle: {lifecycle_phase}; editors pending: {len(pending_editors)}"
+            if failed_operations:
+                summary += "; failed operations: " + ", ".join(failed_operations)
+            if failures:
+                summary += "; " + ", ".join(failures)
+            description = "Application shutdown remains incomplete. "
         self._shutdown_diagnostics_label.setText(summary)
         self._shutdown_diagnostics_label.setAccessibleDescription(
-            "Application shutdown remains incomplete. "
-            f"Lifecycle state: {lifecycle_phase}. "
-            f"Registered editors awaiting teardown: {', '.join(map(str, pending_editors)) or 'none'}. "
-            f"Editor teardown states: {', '.join(failures) or 'none reported'}."
+            description
+            + f"Lifecycle state: {lifecycle_phase}. "
+            + f"Registered editors awaiting teardown: {', '.join(map(str, pending_editors)) or 'none'}. "
+            + f"Failed operations: {', '.join(failed_operations) or 'none'}. "
+            + f"Editor teardown states: {', '.join(failures) or 'none reported'}."
         )
         self._shutdown_diagnostics_label.setVisible(True)
 
@@ -1026,6 +1046,9 @@ class MainWindow(QMainWindow):
         return tuple(
             {
                 "attempt": entry["attempt"],
+                "status": entry["status"],
+                "recovered": entry["recovered"],
+                "recovered_by_attempt": entry.get("recovered_by_attempt"),
                 "snapshot": {
                     key: dict(value) if isinstance(value, dict) else value
                     for key, value in entry["snapshot"].items()
