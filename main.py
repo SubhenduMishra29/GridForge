@@ -214,6 +214,14 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
             operations.append(("ProjectWorkspaceApplicationAdapter.close_project", adapter.close_project))
         if isinstance(workspace_controller, WorkspaceController):
             operations.append(("WorkspaceController.close", workspace_controller.close))
+        # A partially composed shell may have created the editor host before
+        # UILifecycle was constructed. In that case no lifecycle callback owns
+        # editor teardown, so release it explicitly after workspace closure.
+        surface_host = resources.get("workspace_surface_host")
+        editor_host = getattr(surface_host, "editor_host", None)
+        shutdown_editor_host = getattr(editor_host, "shutdown", None)
+        if callable(shutdown_editor_host):
+            operations.append(("EngineeringEditorHost.shutdown", shutdown_editor_host))
 
     _append_owned_subscription_cleanup(operations, resources)
     ui_update_boundary = resources.get("ui_update_boundary")
@@ -3663,10 +3671,10 @@ def _build_application_impl(
         failure_handler=project_close_failure_handler,
     )
     def _request_application_close() -> bool:
-        """Resolve project state, then complete shell shutdown before Qt accepts close."""
-        if not close_controller.request_close():
-            return False
+        """Resolve project state and finish teardown before accepting Qt close."""
         try:
+            if not close_controller.request_close():
+                return False
             _shutdown_components_with_retries(
                 ui_lifecycle=ui_lifecycle,
                 workspace_controller=workspace_controller,
@@ -3680,19 +3688,23 @@ def _build_application_impl(
                 sld_controller=sld_controller,
                 cleanup_state=resources,
             )
+            return True
         except BaseException as exc:
-            logging.getLogger(__name__).exception(
-                "Application shutdown is incomplete; the window will remain open for retry."
-            )
+            try:
+                logging.getLogger(__name__).exception(
+                    "Application shutdown is incomplete; the window will remain open for retry."
+                )
+            except BaseException:
+                pass
             QMessageBox.warning(
                 window,
                 "GridForge Shutdown Incomplete",
-                "GridForge could not finish releasing every application resource. "
-                "The window will remain open so the retained cleanup phases can be retried.\n\n"
+                "GridForge could not finish resolving the project close or releasing every "
+                "application resource. The window will remain open so the operation can be "
+                "retried without accepting a partial shutdown.\n\n"
                 f"Details: {exc}",
             )
             return False
-        return True
 
     window.set_close_handler(_request_application_close)
     if status_plugin is None:
