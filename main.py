@@ -3644,7 +3644,39 @@ def _build_application_impl(
         save_as_path_provider=_choose_save_as_path,
         failure_handler=project_close_failure_handler,
     )
-    window.set_close_handler(close_controller.request_close)
+    def _request_application_close() -> bool:
+        """Resolve project state, then complete shell shutdown before Qt accepts close."""
+        if not close_controller.request_close():
+            return False
+        try:
+            _shutdown_components_with_retries(
+                ui_lifecycle=ui_lifecycle,
+                workspace_controller=workspace_controller,
+                ui_update_boundary=ui_update_boundary,
+                plugin_manager=plugin_manager,
+                engineering_plugin_host=engineering_plugin_host,
+                motor_dynamics_dashboard=motor_dynamics_dashboard,
+                application=gridforge_application,
+                control_workspace=control_workspace,
+                protection_workspace=protection_workspace,
+                sld_controller=sld_controller,
+                cleanup_state=resources,
+            )
+        except BaseException as exc:
+            logging.getLogger(__name__).exception(
+                "Application shutdown is incomplete; the window will remain open for retry."
+            )
+            QMessageBox.warning(
+                window,
+                "GridForge Shutdown Incomplete",
+                "GridForge could not finish releasing every application resource. "
+                "The window will remain open so the retained cleanup phases can be retried.\n\n"
+                f"Details: {exc}",
+            )
+            return False
+        return True
+
+    window.set_close_handler(_request_application_close)
     if status_plugin is None:
         raise RuntimeError("StatusPlugin is required for authoritative status integration.")
     status_plugin.bind_authoritative_state(
@@ -3720,7 +3752,7 @@ def _retry_retired_shell_cleanup(active_window: MainWindow) -> None:
     for old_window, old_shell, old_resources in retired:
         try:
             _old_app, _window, old_plugins, old_workspace, old_boundary, old_lifecycle = old_shell
-            _shutdown_components(
+            _shutdown_components_with_retries(
                 ui_lifecycle=old_lifecycle,
                 workspace_controller=old_workspace,
                 ui_update_boundary=old_boundary,
@@ -3927,7 +3959,7 @@ def recover_application_shell(
     old_sld_controller = current_resources.get("sld_controller")
     old_shell_cleanup_complete = False
     try:
-        _shutdown_components(
+        _shutdown_components_with_retries(
             ui_lifecycle=current_lifecycle,
             workspace_controller=current_workspace,
             ui_update_boundary=current_boundary,
@@ -3946,7 +3978,7 @@ def recover_application_shell(
             "Recovered shell is active; retrying failed old-shell cleanup operations."
         )
         try:
-            _shutdown_components(
+            _shutdown_components_with_retries(
                 ui_lifecycle=current_lifecycle,
                 workspace_controller=current_workspace,
                 ui_update_boundary=current_boundary,
@@ -4007,7 +4039,7 @@ def main(
     finally:
         _retry_retired_shell_cleanup(window)
         try:
-            _shutdown_components(
+            _shutdown_components_with_retries(
                 ui_lifecycle=ui_lifecycle,
                 workspace_controller=workspace_controller,
                 ui_update_boundary=ui_update_boundary,
@@ -4032,7 +4064,7 @@ def main(
             logging.getLogger(__name__).exception(
                 "Application shell teardown reported failures; retrying retained cleanup operations."
             )
-            _shutdown_components(
+            _shutdown_components_with_retries(
                 ui_lifecycle=ui_lifecycle,
                 workspace_controller=workspace_controller,
                 ui_update_boundary=ui_update_boundary,
