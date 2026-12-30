@@ -26051,3 +26051,10 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Routed batch failure, batch completion, and incremental-step runtime-state projections through a defensive wrapper. Any unexpected exception escaping the detailed provenance collector now produces an immutable CAPTURE_FAILED/FAILED fallback with unknown state fields and a bounded exception-type diagnostic.
 - The wrapper preserves the original solver exception/control flow; it does not convert diagnostic capture failure into a new solver failure. Detailed field-level partial capture remains available when the collector succeeds.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+[A3.97] STD-08 — Capture event runtime provenance from one coherent state snapshot
+- Replaced separate reads of mutable topology revision and breaker-state mapping with one call to the event owner's immutable snapshot_event_state() contract. Revision and breaker states now come from the same captured instant, avoiding mixed-time provenance if event state mutates during collection.
+- Preserved independently captured switch-availability provenance from the detached network snapshot. A missing/failing coherent snapshot is reported as partial capture; unknown mutable fields are not filled from separate live reads.
+- Accepts the event-state contract's legitimate null topology revision while continuing to reject malformed non-null revisions.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
