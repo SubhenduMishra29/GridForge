@@ -10,7 +10,8 @@ schema v3 adds typed detached event-transition reconstruction, schema v4 adds
 typed discontinuities, schema v5 adds typed study extensions, schema v6 adds
 sample-aligned transient branch-current and switch-state channels, schema v7
 adds conductor-temperature channels, and schema v8 adds per-sample equipment
-service states, and schema v12 adds coupled component/network convergence evidence.
+service states; schemas v9-v11 retain subsequent archive-envelope and execution-
+manifest evolution; schema v12 adds coupled component/network convergence evidence.
 Each schema version has an explicit decoder compatibility rule.
 """
 
