@@ -1,7 +1,9 @@
-"""Exact model/version dispatch for project-owned dynamic component configurations.
+"""Exact model/version dispatch and initialization for project-owned dynamic components.
 
-This registry validates model identity and model-specific configuration only.
-It does not construct component physics or claim that a model is executable.
+The registry resolves only an exact model ID/version. It validates immutable
+configuration, asks the registered factory to construct the matching physics
+implementation, and verifies its initial state against a caller-supplied,
+provenance-bound Power Flow stage context. It does not invent model defaults.
 """
 from __future__ import annotations
 
@@ -11,6 +13,11 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from core.analysis.dynamic_model_association import DynamicComponentModelAssociation
+    from core.solver.dynamics.component_contract import (
+        DynamicComponent,
+        DynamicInitializationResult,
+        DynamicStageContext,
+    )
 
 
 class DynamicComponentFactoryError(ValueError):
@@ -23,7 +30,7 @@ class UnknownDynamicComponentModelError(DynamicComponentFactoryError):
 
 @runtime_checkable
 class DynamicComponentModelFactory(Protocol):
-    """Model-owned configuration validator registered by the Application."""
+    """Model-owned configuration validator and physics-component constructor."""
 
     @property
     def model_id(self) -> str: ...
@@ -32,6 +39,10 @@ class DynamicComponentModelFactory(Protocol):
     def model_version(self) -> str: ...
 
     def validate_configuration(self, configuration: Mapping[str, Any]) -> None: ...
+
+    def create_component(
+        self, association: "DynamicComponentModelAssociation"
+    ) -> "DynamicComponent": ...
 
 
 class DynamicComponentModelFactoryRegistry:
@@ -45,12 +56,15 @@ class DynamicComponentModelFactoryRegistry:
         model_id = getattr(factory, "model_id", None)
         model_version = getattr(factory, "model_version", None)
         validator = getattr(factory, "validate_configuration", None)
+        creator = getattr(factory, "create_component", None)
         if not isinstance(model_id, str) or not model_id.strip():
             raise TypeError("Dynamic component factory must expose a non-empty model_id.")
         if not isinstance(model_version, str) or not model_version.strip():
             raise TypeError("Dynamic component factory must expose a non-empty model_version.")
         if not callable(validator):
             raise TypeError("Dynamic component factory must expose validate_configuration(configuration).")
+        if not callable(creator):
+            raise TypeError("Dynamic component factory must expose create_component(association).")
         return model_id.strip(), model_version.strip()
 
     def register(self, factory: DynamicComponentModelFactory) -> None:
@@ -82,7 +96,7 @@ class DynamicComponentModelFactoryRegistry:
         return factory
 
     def validate_association(
-        self, association: DynamicComponentModelAssociation
+        self, association: "DynamicComponentModelAssociation"
     ) -> DynamicComponentModelFactory:
         from core.analysis.dynamic_model_association import DynamicComponentModelAssociation
 
@@ -103,6 +117,82 @@ class DynamicComponentModelFactoryRegistry:
                 "must validate configuration without replacing or mutating the persisted configuration."
             )
         return factory
+
+    def create_and_initialize(
+        self,
+        association: "DynamicComponentModelAssociation",
+        context: "DynamicStageContext",
+    ) -> tuple["DynamicComponent", "DynamicInitializationResult"]:
+        """Construct and equilibrium-initialize one exact component association.
+
+        The caller must provide a detached stage context derived from the exact
+        successful Power Flow snapshot and canonical terminal bindings. This
+        method checks project/activation provenance and never synthesizes a
+        missing operating point or accepts an unverified equilibrium.
+        """
+        from core.solver.dynamics.component_contract import (
+            DynamicComponent,
+            DynamicInitializationResult,
+            DynamicStageContext,
+            validate_initialization,
+        )
+
+        factory = self.validate_association(association)
+        if not isinstance(context, DynamicStageContext):
+            raise TypeError("context must be a detached DynamicStageContext.")
+        expected_provenance = {
+            "project_id": association.project_id,
+            "activation_generation": str(association.activation_generation),
+        }
+        for key, expected in expected_provenance.items():
+            if context.provenance.get(key) != expected:
+                raise DynamicComponentFactoryError(
+                    f"Dynamic component {association.component_id!r} initialization context "
+                    f"does not match its exact {key} provenance."
+                )
+        if not context.terminal_voltages_pu:
+            raise DynamicComponentFactoryError(
+                f"Dynamic component {association.component_id!r} initialization requires "
+                "at least one exact Power Flow terminal voltage."
+            )
+        try:
+            component = factory.create_component(association)
+        except Exception as exc:
+            raise DynamicComponentFactoryError(
+                f"Factory construction failed for component {association.component_id!r}: {exc}"
+            ) from exc
+        if not isinstance(component, DynamicComponent):
+            raise DynamicComponentFactoryError(
+                f"Factory for {association.model_id!r} version {association.model_version!r} "
+                "did not return a component implementing the canonical DynamicComponent contract."
+            )
+        if component.identity != association.identity:
+            raise DynamicComponentFactoryError(
+                f"Constructed component identity for {association.component_id!r} does not "
+                "match the persisted model ID/version and component identity."
+            )
+        try:
+            initialization = component.initialize(context)
+        except Exception as exc:
+            raise DynamicComponentFactoryError(
+                f"Initial-state construction failed for component {association.component_id!r}: {exc}"
+            ) from exc
+        if not isinstance(initialization, DynamicInitializationResult):
+            raise DynamicComponentFactoryError(
+                f"Component {association.component_id!r} did not return DynamicInitializationResult."
+            )
+        try:
+            validate_initialization(component, initialization)
+        except Exception as exc:
+            raise DynamicComponentFactoryError(
+                f"Initial-state/equilibrium validation failed for component "
+                f"{association.component_id!r}: {exc}"
+            ) from exc
+        if initialization.equilibrium_residual_norm > initialization.equilibrium_tolerance:
+            raise DynamicComponentFactoryError(
+                f"Component {association.component_id!r} equilibrium residual exceeds tolerance."
+            )
+        return component, initialization
 
     def registered_versions(self, model_id: str | None = None) -> tuple[tuple[str, str], ...]:
         keys = tuple(sorted(self._factories))
