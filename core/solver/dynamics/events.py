@@ -1036,13 +1036,31 @@ class EventManager:
         if not event.triggered:
             raise EventError(f"Event '{event.event_id}' is already pending and does not require retry().")
         if latest is None or not (
-            latest.status in {"failed", "not_attempted"}
-            or latest.transaction_status in {"rolled_back", "rollback_failed"}
+            latest.status == "failed"
+            or latest.transaction_status == "rolled_back"
         ):
             raise EventError(
-                f"Event '{event.event_id}' can only be retried after a failed or rolled-back batch attempt."
+                f"Event '{event.event_id}' can only be retried after a failed or successfully rolled-back attempt."
             )
-        event.triggered = False
+        if event.transaction_owner is not None and latest.transaction_status == "rolled_back":
+            # Re-arm the complete original simultaneous batch. Re-arming only
+            # one member would silently change the authored event scenario.
+            for sibling in self._events.values():
+                if sibling.transaction_owner is not event.transaction_owner:
+                    continue
+                if abs(sibling.time - event.time) > self._tolerance:
+                    continue
+                sibling_latest = next(
+                    (item for item in reversed(self._history) if item.event_id == sibling.event_id),
+                    None,
+                )
+                if sibling_latest is not None and (
+                    sibling_latest.transaction_status == "rolled_back"
+                    or sibling_latest.status == "not_attempted"
+                ):
+                    sibling.triggered = False
+        else:
+            event.triggered = False
         return event
 
     def annotate_post_event_re_evaluation(
