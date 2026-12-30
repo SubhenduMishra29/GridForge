@@ -72,7 +72,7 @@ class TransformerDifferentialCompensationConvention:
             "grounding_evidence_ref",
         ):
             object.__setattr__(self, name, _required_text(getattr(self, name), name))
-        if isinstance(self.schema_version, bool) or self.schema_version != 1:
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version != 1:
             raise ValueError("Only transformer differential compensation schema_version=1 is supported.")
         order = tuple(str(side).strip().upper() for side in self.winding_order)
         if len(order) != 2 or set(order) != {"HV", "LV"}:
@@ -150,12 +150,12 @@ class TransformerDifferentialAdapterEvidenceContract:
     compensation: TransformerDifferentialCompensationConvention
     supervision: tuple[TransformerDifferentialSupervisionEvidence, ...]
     source_configuration_revision: str
-    approved_by_reference: str
+    approval_record_ref: str
 
     def __post_init__(self) -> None:
         for name in (
             "contract_id", "transformer_id", "transformer_incarnation_id",
-            "scheme_id", "source_configuration_revision", "approved_by_reference",
+            "scheme_id", "source_configuration_revision", "approval_record_ref",
         ):
             object.__setattr__(self, name, _required_text(getattr(self, name), name))
         if isinstance(self.scheme_revision, bool) or not isinstance(self.scheme_revision, int) or self.scheme_revision < 0:
