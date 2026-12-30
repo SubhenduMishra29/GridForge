@@ -25993,3 +25993,8 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - A rolled-back dispatch discontinuity reports the accepted pre-event topology revision rather than the transient revision observed during an event action. Rollback-failure evidence retains the recorded post-event revision and is not represented as restored.
 - Batches containing only not_attempted snapshot-acquisition records remain execution evidence without an electrical discontinuity.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[A3.87] STD-08 — Preserve rollback-failure diagnostics in interval discontinuity and partial-result provenance
+- Added dispatch_failed_rolled_back and dispatch_failed_rollback_failed to the immutable TransientDiscontinuity status contract. Previously introduced A3.86 statuses were rejected by __post_init__, potentially masking the original dispatch failure while constructing its discontinuity.
+- Event-boundary provenance now retains distinct transaction batch IDs and per-event rollback failure type/message for rollback_failed executions. Full immutable EventExecution records remain attached to the discontinuity and transient result.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
