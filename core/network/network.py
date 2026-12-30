@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Mapping, Optional
 
 from .connectivity import ConnectivityError, ConnectivityStore, SimpleWireConnection
 from .electrical_boundary import EndpointCompatibility, conduction_state
@@ -312,8 +312,16 @@ class Network:
     def add_thermocouple(self, sensor: Any) -> None: self._add(self.registry.add_thermocouple, sensor, affects_topology=False)
     def remove_thermocouple(self, sensor: Any) -> None: self._remove(self.registry.remove_thermocouple, sensor, affects_topology=False)
 
-    def build_phase_domain_conductor_snapshot(self):
-        """Freeze explicit conductor graph against current canonical topology."""
+    def build_phase_domain_conductor_snapshot(
+        self,
+        *,
+        single_terminal_conductor_roles_by_equipment: Mapping[tuple[str, str], Iterable[str]] | None = None,
+    ):
+        """Freeze explicit conductor graph against current canonical topology.
+
+        Single-terminal equipment conductor inventories must be supplied by
+        the owning Application study/model contract; Network never infers them.
+        """
         snapshot = self.topology_snapshot
         if snapshot is None:
             raise ValueError("Phase-domain conductor graph requires a current rebuilt topology snapshot.")
@@ -322,6 +330,7 @@ class Network:
             snapshot,
             additional_nodes=self.phase_domain_nodes,
             additional_connections=self.phase_domain_connections,
+            single_terminal_conductor_roles_by_equipment=single_terminal_conductor_roles_by_equipment,
         )
 
     def add_phase_domain_node(self, node: PhaseDomainConductorNode) -> None:
