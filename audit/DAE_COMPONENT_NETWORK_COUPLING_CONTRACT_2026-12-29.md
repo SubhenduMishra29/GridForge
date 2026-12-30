@@ -254,3 +254,15 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - The typed result contract requires accepted status to include finite residual and conditioning evidence within declared limits. Rejected/non-converged/singular/ill-conditioned statuses remain explicit.
 - This is contract and detached-input preparation only. TransientNetworkSolver does not yet consume these inputs, and no coupled result is produced. Same-stage voltage/current iteration, solver integration and DAE accepted/rejected-step semantics remain open.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-30 — Sixteenth implementation slice: transient network source-vector consumption
+
+- TransientNetworkSolver now accepts an optional DynamicAlgebraicInjectionInput; when generic dynamic components are registered, omission is rejected rather than interpreted as zero current.
+- Before assembly, the solver validates exact project/activation/source revision, source-topology revision, DAE stage time, system MVA base, Bus voltage bases, registered component identities and all three phase conductor/equipment-node/Bus-node/attachment identities against the detached Core conductor bindings.
+- The solver adds each already-aggregated positive-sequence per-unit current to the RHS source vector at the exact Bus index after ideal-switch contraction. The declared positive_into_network convention is consistent with the network equation Y V = I. Contributions that land on the same contracted ideal-switch node naturally sum in the numerical source vector while retaining distinct canonical Bus provenance.
+- Island partitioning now treats component current injections as supported dynamic sources, preventing component-only energized islands from being incorrectly classified under the zero-voltage/no-source policy.
+- TransientNetworkRuntime.solve() forwards the typed input and its prepared system/Bus voltage bases. Event-state detached views now retain the original Core terminal/conductor bindings; binding provenance is checked against the immutable source topology revision, not the event-local switching revision. The detached network no longer incorrectly requires generic component IDs to appear in the synchronous-machine switching-path registry.
+- AlgebraicNetworkSolution can carry a DynamicAlgebraicInjectionResult bound to the exact input fingerprint and source revision, with solver acceptance, Bus voltages, residual and conditioning evidence.
+- Boundary: the DAE still calls the network callback without constructing and supplying a component injection input. Therefore this slice does not enable heterogeneous transient execution or solve the voltage-dependent same-stage fixed-point problem. Bootstrap's existing fail-closed boundary remains authoritative. Next: DAE stage evaluation and iterative voltage/current coupling with explicit convergence/rejection and accepted-step semantics.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
