@@ -1715,7 +1715,7 @@ class ProtectionConfigurationService:
             },
         )
 
-    def resolve_transformer_differential_ct_associations(self, scheme_id: str):
+    def resolve_transformer_differential_ct_associations(self, scheme_id: str, *, allow_incomplete: bool = False):
         """Resolve explicit transformer HV/LV CT membership without evaluating 87T."""
         if not isinstance(scheme_id, str) or not scheme_id.strip():
             raise ValueError("scheme_id must be a non-empty string.")
@@ -1773,6 +1773,8 @@ class ProtectionConfigurationService:
             try:
                 binding = active.get_measurement_binding(binding_id)
             except KeyError as exc:
+                if allow_incomplete:
+                    continue
                 raise ResourceError(
                     code="PROTECTION_DIFFERENTIAL_BINDING_NOT_FOUND",
                     message=f"Transformer differential binding not found: {binding_id}",
@@ -1802,6 +1804,7 @@ class ProtectionConfigurationService:
                 scheme=scheme,
                 bindings=bindings,
                 current_transformers=current_transformers,
+                allow_incomplete=allow_incomplete,
             )
         except (TypeError, ValueError) as exc:
             raise DomainError(
@@ -1826,7 +1829,11 @@ class ProtectionConfigurationService:
                 message=f"Differential protection scheme not found: {scheme_id}",
                 details={"scheme_id": scheme_id},
             ) from exc
-        associations = self.resolve_transformer_differential_ct_associations(scheme.scheme_id)
+        # Readiness is a diagnostic projection: permit absent members to flow
+        # through as missing evidence rather than aborting the entire projection.
+        associations = self.resolve_transformer_differential_ct_associations(
+            scheme.scheme_id, allow_incomplete=True
+        )
         bindings = {}
         for binding_id in scheme.measurement_binding_ids:
             try:
