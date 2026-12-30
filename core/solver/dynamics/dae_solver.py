@@ -634,13 +634,64 @@ class DAESolver:
             if not np.isfinite(residual):
                 raise DAEAlgebraicError("Coupled algebraic voltage residual is non-finite.")
             if residual <= self.coupling_tolerance:
+                # Re-evaluate components at the solved Bus-voltage map. The
+                # first evaluation generated the injection that produced this
+                # solution, so its derivatives belong to the prior voltage guess.
+                final_voltage_iterate = MappingProxyType(dict(solved))
+                try:
+                    final_stage_evaluation = self.component_injection_provider(
+                        state.copy(), time, final_voltage_iterate
+                    )
+                    if not isinstance(final_stage_evaluation, DynamicComponentStageEvaluation):
+                        raise TypeError("Final component provider returned an invalid unified stage evaluation.")
+                    final_injection_input = final_stage_evaluation.injection_input
+                    if final_stage_evaluation.state_fingerprint != state_fingerprint:
+                        raise ValueError("Final component evaluation does not match the exact DAE global state.")
+                    if any(
+                        dict(context.terminal_voltages_pu) != dict(final_voltage_iterate)
+                        for context in final_stage_evaluation.component_contexts.values()
+                    ):
+                        raise ValueError("Final component derivatives were not evaluated at the converged Bus-voltage iterate.")
+                    if not np.isclose(final_injection_input.simulation_time, time, rtol=0.0, atol=1e-12):
+                        raise ValueError("Final component injection time does not match the DAE stage.")
+                    if set(final_stage_evaluation.component_evaluations) != {
+                        component.identity.component_id for component in self.machine_system.components
+                    }:
+                        raise ValueError("Final component stage evaluation does not cover the exact registered component identities.")
+                    final_raw_result = self.network_solver(state, time, final_injection_input)
+                except Exception as exc:
+                    raise DAEAlgebraicError(
+                        f"Final coupled component/network evaluation failed at t={time:.12g} s: {exc}"
+                    ) from exc
+                final_solution = self._coerce_algebraic_solution(final_raw_result, time)
+                if final_solution.component_injection_result is None:
+                    raise DAEAlgebraicError("Final network solve did not return component-injection result evidence.")
+                if final_solution.component_injection_result.input_fingerprint != final_injection_input.fingerprint:
+                    raise DAEAlgebraicError("Final network solve component-injection evidence does not match the final stage input.")
+                final_solved = dict(final_solution.bus_voltages)
+                if set(final_solved) != set(final_voltage_iterate):
+                    raise DAEAlgebraicError("Final coupled algebraic solve changed the exact Bus identity set.")
+                final_residual = max(
+                    (
+                        abs(final_solved[bus_id] - final_voltage_iterate[bus_id])
+                        / max(1.0, abs(final_solved[bus_id]), abs(final_voltage_iterate[bus_id]))
+                        for bus_id in final_voltage_iterate
+                    ),
+                    default=0.0,
+                )
+                if not np.isfinite(final_residual) or final_residual > self.coupling_tolerance:
+                    raise DAEAlgebraicError(
+                        f"Final coupled component/network stage rejected at t={time:.12g} s: "
+                        f"final voltage-current residual {final_residual:.6g} exceeds "
+                        f"tolerance {self.coupling_tolerance:.6g}."
+                    )
                 accepted_solution = replace(
-                    solution,
-                    coupling_iterations=iteration,
-                    coupling_residual=float(residual),
+                    final_solution,
+                    coupling_iterations=iteration + 1,
+                    coupling_residual=float(final_residual),
                     coupling_tolerance=self.coupling_tolerance,
                 )
-                return accepted_solution, stage_evaluation
+                return accepted_solution, final_stage_evaluation
             relaxation = self.coupling_relaxation
             guess = {
                 bus_id: (1.0 - relaxation) * guess[bus_id] + relaxation * solved[bus_id]
