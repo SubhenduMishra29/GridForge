@@ -7,6 +7,8 @@ network solver, plugin registry, or application orchestration.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 from math import isfinite, isclose, sqrt
 from types import MappingProxyType
 from typing import Mapping, Protocol, Sequence, runtime_checkable
@@ -707,6 +709,11 @@ class DynamicPositiveSequenceCurrentInjection:
     current_system_pu: complex
     phase_sequence: str
     conductor_ids: tuple[str, str, str]
+    bus_conductor_node_ids: tuple[str, str, str]
+    bus_attachment_ids: tuple[str, str, str]
+    system_power_base_mva: float
+    system_voltage_base_kv: float
+    sign_convention: str
     project_id: str
     activation_generation: int
     topology_revision: int
@@ -723,6 +730,18 @@ class DynamicPositiveSequenceCurrentInjection:
         if len(conductor_ids) != 3 or any(not item for item in conductor_ids) or len(set(conductor_ids)) != 3:
             raise DynamicComponentContractError("Positive-sequence reduction requires three distinct conductor identities.")
         object.__setattr__(self, "conductor_ids", conductor_ids)
+        for field in ("bus_conductor_node_ids", "bus_attachment_ids"):
+            values = tuple(str(item).strip() for item in getattr(self, field))
+            if len(values) != 3 or any(not item for item in values) or len(set(values)) != 3:
+                raise DynamicComponentContractError(f"{field} must contain three distinct exact phase identities.")
+            object.__setattr__(self, field, values)
+        for field in ("system_power_base_mva", "system_voltage_base_kv"):
+            value = _finite(getattr(self, field), field)
+            if value <= 0.0:
+                raise DynamicComponentContractError(f"{field} must be positive.")
+            object.__setattr__(self, field, value)
+        if self.sign_convention != "positive_into_network":
+            raise DynamicComponentContractError("Positive-sequence injection direction must be positive_into_network.")
         for field in ("current_a", "current_system_pu"):
             value = complex(getattr(self, field))
             if not isfinite(value.real) or not isfinite(value.imag):
@@ -769,6 +788,10 @@ def reduce_abc_conductor_injections_to_positive_sequence(
             raise DynamicComponentContractError("Each physical phase conductor must retain its own exact Bus attachment.")
         by_role = {item.conductor_role: item for item in group}
         ia, ib, ic = (by_role[role] for role in ("A", "B", "C"))
+        if len({(item.system_power_base_mva, item.system_voltage_base_kv, item.sign_convention) for item in group}) != 1:
+            raise DynamicComponentContractError("A physical ABC terminal set must share identical system bases and current direction.")
+        if len({item.bus_conductor_node_id for item in group}) != 3:
+            raise DynamicComponentContractError("Each phase injection must retain a distinct exact Bus conductor node.")
         if key[-1] == "ABC":
             factor_b, factor_c = rotation, rotation.conjugate()
         else:
@@ -788,11 +811,224 @@ def reduce_abc_conductor_injections_to_positive_sequence(
             current_system_pu=current_system_pu,
             phase_sequence=key[7],
             conductor_ids=(ia.conductor_id, ib.conductor_id, ic.conductor_id),
+            bus_conductor_node_ids=(ia.bus_conductor_node_id, ib.bus_conductor_node_id, ic.bus_conductor_node_id),
+            bus_attachment_ids=(ia.bus_attachment_id, ib.bus_attachment_id, ic.bus_attachment_id),
+            system_power_base_mva=ia.system_power_base_mva,
+            system_voltage_base_kv=ia.system_voltage_base_kv,
+            sign_convention=ia.sign_convention,
             project_id=key[4],
             activation_generation=key[5],
             topology_revision=key[6],
         ))
     return tuple(result)
+
+@dataclass(frozen=True, slots=True)
+class DynamicAlgebraicInjectionNode:
+    """Current contribution aggregated at one exact positive-sequence Bus node."""
+
+    bus_id: str
+    current_system_pu: complex
+    contributions: tuple[DynamicPositiveSequenceCurrentInjection, ...]
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+    system_power_base_mva: float
+    system_voltage_base_kv: float
+
+    def __post_init__(self) -> None:
+        for field in ("bus_id", "project_id"):
+            value = str(getattr(self, field)).strip()
+            if not value:
+                raise DynamicComponentContractError(f"{field} cannot be empty.")
+            object.__setattr__(self, field, value)
+        contributions = tuple(self.contributions)
+        if not contributions or any(not isinstance(item, DynamicPositiveSequenceCurrentInjection) for item in contributions):
+            raise DynamicComponentContractError("An algebraic injection node requires typed positive-sequence contributions.")
+        for item in contributions:
+            if (item.bus_id, item.project_id, item.activation_generation, item.topology_revision) != (
+                self.bus_id, self.project_id, self.activation_generation, self.topology_revision
+            ):
+                raise DynamicComponentContractError("Aggregated contributions must share exact Bus and lifecycle provenance.")
+            if not isclose(item.system_power_base_mva, self.system_power_base_mva, rel_tol=1e-9, abs_tol=1e-12):
+                raise DynamicComponentContractError("Aggregated contributions must share the same system MVA base.")
+            if not isclose(item.system_voltage_base_kv, self.system_voltage_base_kv, rel_tol=1e-9, abs_tol=1e-12):
+                raise DynamicComponentContractError("Aggregated contributions at one Bus must share the same voltage base.")
+        identities = tuple((item.component_id, item.equipment_id, item.terminal_role) for item in contributions)
+        if len(identities) != len(set(identities)):
+            raise DynamicComponentContractError("Duplicate component-terminal contributions at one injection node are not permitted.")
+        current = complex(self.current_system_pu)
+        if not isfinite(current.real) or not isfinite(current.imag):
+            raise DynamicComponentContractError("Aggregated system per-unit current must be finite.")
+        expected = sum((item.current_system_pu for item in contributions), 0j)
+        if not isclose(current.real, expected.real, rel_tol=1e-10, abs_tol=1e-12) or not isclose(current.imag, expected.imag, rel_tol=1e-10, abs_tol=1e-12):
+            raise DynamicComponentContractError("Aggregated node current does not equal the sum of its retained contributions.")
+        for field in ("system_power_base_mva", "system_voltage_base_kv"):
+            value = _finite(getattr(self, field), field)
+            if value <= 0.0:
+                raise DynamicComponentContractError(f"{field} must be positive.")
+            object.__setattr__(self, field, value)
+        object.__setattr__(self, "current_system_pu", current)
+        object.__setattr__(self, "contributions", tuple(sorted(contributions, key=lambda item: (item.component_id, item.equipment_id, item.terminal_role))))
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicAlgebraicInjectionInput:
+    """Immutable, provenance-bound component-current input for one DAE stage."""
+
+    simulation_time: float
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+    source_revision: tuple[int, int, int, int]
+    system_power_base_mva: float
+    nodes: tuple[DynamicAlgebraicInjectionNode, ...]
+    fingerprint: str = ""
+
+    def __post_init__(self) -> None:
+        time = _finite(self.simulation_time, "simulation_time")
+        project = str(self.project_id).strip()
+        if not project:
+            raise DynamicComponentContractError("Injection input project_id cannot be empty.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise DynamicComponentContractError("Injection input activation_generation must be positive.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("Injection input topology_revision must be non-negative.")
+        revision = tuple(self.source_revision)
+        if len(revision) != 4 or any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in revision) or revision[1] != self.topology_revision:
+            raise DynamicComponentContractError("Injection input source_revision must contain four non-negative integers and match topology_revision.")
+        base = _finite(self.system_power_base_mva, "system_power_base_mva")
+        if base <= 0.0:
+            raise DynamicComponentContractError("Injection input system MVA base must be positive.")
+        nodes = tuple(self.nodes)
+        if not nodes or any(not isinstance(item, DynamicAlgebraicInjectionNode) for item in nodes):
+            raise DynamicComponentContractError("Injection input requires typed, non-empty algebraic node aggregates.")
+        if len({item.bus_id for item in nodes}) != len(nodes):
+            raise DynamicComponentContractError("Injection input must contain exactly one aggregate per exact Bus node.")
+        for node in nodes:
+            if (node.project_id, node.activation_generation, node.topology_revision) != (project, self.activation_generation, self.topology_revision):
+                raise DynamicComponentContractError("Injection node lifecycle provenance does not match its stage input.")
+            if not isclose(node.system_power_base_mva, base, rel_tol=1e-9, abs_tol=1e-12):
+                raise DynamicComponentContractError("Injection node system MVA base does not match the stage input.")
+        canonical = {
+            "simulation_time": format(time, ".17g"), "project_id": project,
+            "activation_generation": self.activation_generation, "topology_revision": self.topology_revision,
+            "source_revision": revision, "system_power_base_mva": format(base, ".17g"),
+            "nodes": [{
+                "bus_id": node.bus_id,
+                "current_system_pu": [format(node.current_system_pu.real, ".17g"), format(node.current_system_pu.imag, ".17g")],
+                "system_voltage_base_kv": format(node.system_voltage_base_kv, ".17g"),
+                "contributions": [(item.component_id, item.equipment_id, item.terminal_role, item.conductor_ids, item.bus_conductor_node_ids, item.bus_attachment_ids) for item in node.contributions],
+            } for node in sorted(nodes, key=lambda item: item.bus_id)],
+        }
+        digest = hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        if self.fingerprint and self.fingerprint != digest:
+            raise DynamicComponentContractError("Injection input fingerprint does not match its canonical contents.")
+        object.__setattr__(self, "simulation_time", time)
+        object.__setattr__(self, "project_id", project)
+        object.__setattr__(self, "source_revision", revision)
+        object.__setattr__(self, "system_power_base_mva", base)
+        object.__setattr__(self, "nodes", tuple(sorted(nodes, key=lambda item: item.bus_id)))
+        object.__setattr__(self, "fingerprint", digest)
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicAlgebraicInjectionResult:
+    """Algebraic result bound to the exact component-injection input fingerprint."""
+
+    input_fingerprint: str
+    simulation_time: float
+    topology_revision: int
+    source_revision: tuple[int, int, int, int]
+    accepted: bool
+    status: str
+    bus_voltages: Mapping[str, complex]
+    normalized_residual: float | None
+    residual_tolerance: float | None
+    condition_number: float | None
+    condition_limit: float | None
+    diagnostics: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        fingerprint = str(self.input_fingerprint).strip()
+        if len(fingerprint) != 64 or any(char not in "0123456789abcdef" for char in fingerprint):
+            raise DynamicComponentContractError("Algebraic injection result requires a SHA-256 input fingerprint.")
+        time = _finite(self.simulation_time, "simulation_time")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("Algebraic injection result topology_revision must be non-negative.")
+        revision = tuple(self.source_revision)
+        if len(revision) != 4 or any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in revision) or revision[1] != self.topology_revision:
+            raise DynamicComponentContractError("Algebraic injection result source revision must match its topology revision.")
+        if self.status not in {"ACCEPTED", "REJECTED", "NON_CONVERGED", "SINGULAR", "ILL_CONDITIONED", "RESIDUAL_REJECTED", "NON_FINITE"}:
+            raise DynamicComponentContractError("Unsupported algebraic injection result status.")
+        if type(self.accepted) is not bool or self.accepted != (self.status == "ACCEPTED"):
+            raise DynamicComponentContractError("Algebraic injection result acceptance must agree with status.")
+        voltages = {str(key): complex(value) for key, value in self.bus_voltages.items()}
+        if any(not key or not isfinite(value.real) or not isfinite(value.imag) for key, value in voltages.items()):
+            raise DynamicComponentContractError("Algebraic injection result Bus voltages must have exact identities and finite values.")
+        if self.accepted:
+            required = (self.normalized_residual, self.residual_tolerance, self.condition_number, self.condition_limit)
+            if any(value is None for value in required):
+                raise DynamicComponentContractError("Accepted coupled results require residual and conditioning evidence.")
+            values = tuple(float(value) for value in required)
+            if any(not isfinite(value) for value in values) or values[0] < 0.0 or values[1] <= 0.0 or values[2] < 0.0 or values[3] <= 1.0:
+                raise DynamicComponentContractError("Accepted coupled result residual and conditioning evidence must be finite and within valid domains.")
+            if values[0] > values[1] or values[2] > values[3]:
+                raise DynamicComponentContractError("Accepted coupled result exceeds residual or conditioning limits.")
+        object.__setattr__(self, "input_fingerprint", fingerprint)
+        object.__setattr__(self, "simulation_time", time)
+        object.__setattr__(self, "source_revision", revision)
+        object.__setattr__(self, "bus_voltages", MappingProxyType(voltages))
+        object.__setattr__(self, "diagnostics", tuple(str(item) for item in self.diagnostics))
+
+
+def build_dynamic_algebraic_injection_input(
+    injections: Sequence[DynamicConductorCurrentInjection],
+    *,
+    simulation_time: float,
+    project_id: str,
+    activation_generation: int,
+    topology_revision: int,
+    source_revision: tuple[int, int, int, int],
+    system_power_base_mva: float,
+) -> DynamicAlgebraicInjectionInput:
+    """Reduce physical ABC injections and aggregate only at exact Bus IDs."""
+    physical = tuple(injections)
+    if not physical:
+        raise DynamicComponentContractError("Algebraic injection input requires at least one physical conductor contribution.")
+    if any(not isinstance(item, DynamicConductorCurrentInjection) for item in physical):
+        raise DynamicComponentContractError("Algebraic injection input accepts typed physical-conductor records only.")
+    for item in physical:
+        if (item.project_id, item.activation_generation, item.topology_revision) != (project_id, activation_generation, topology_revision):
+            raise DynamicComponentContractError("Physical injection provenance does not match the requested DAE stage.")
+        if not isclose(item.system_power_base_mva, system_power_base_mva, rel_tol=1e-9, abs_tol=1e-12):
+            raise DynamicComponentContractError("Physical injection system MVA base does not match the prepared system.")
+    positive = reduce_abc_conductor_injections_to_positive_sequence(physical)
+    grouped: dict[str, list[DynamicPositiveSequenceCurrentInjection]] = {}
+    for item in positive:
+        grouped.setdefault(item.bus_id, []).append(item)
+    nodes = []
+    for bus_id, contributions in sorted(grouped.items()):
+        bases = {(item.system_power_base_mva, item.system_voltage_base_kv) for item in contributions}
+        if len(bases) != 1:
+            raise DynamicComponentContractError(f"Contributions at Bus {bus_id!r} do not share compatible electrical bases.")
+        power_base, voltage_base = next(iter(bases))
+        nodes.append(DynamicAlgebraicInjectionNode(
+            bus_id=bus_id,
+            current_system_pu=sum((item.current_system_pu for item in contributions), 0j),
+            contributions=tuple(contributions),
+            project_id=project_id,
+            activation_generation=activation_generation,
+            topology_revision=topology_revision,
+            system_power_base_mva=power_base,
+            system_voltage_base_kv=voltage_base,
+        ))
+    return DynamicAlgebraicInjectionInput(
+        simulation_time=simulation_time, project_id=project_id,
+        activation_generation=activation_generation, topology_revision=topology_revision,
+        source_revision=source_revision, system_power_base_mva=system_power_base_mva,
+        nodes=tuple(nodes),
+    )
+
 
 __all__ = [
     "DYNAMIC_COMPONENT_CONTRACT_VERSION",
@@ -805,6 +1041,10 @@ __all__ = [
     "DynamicCurrentBaseConversion",
     "DynamicConductorCurrentInjection",
     "DynamicPositiveSequenceCurrentInjection",
+    "DynamicAlgebraicInjectionNode",
+    "DynamicAlgebraicInjectionInput",
+    "DynamicAlgebraicInjectionResult",
+    "build_dynamic_algebraic_injection_input",
     "reduce_abc_conductor_injections_to_positive_sequence",
     "convert_dynamic_terminal_current_to_system_pu",
     "map_positive_sequence_current_to_conductors",
