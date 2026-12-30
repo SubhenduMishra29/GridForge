@@ -5357,6 +5357,7 @@ class Application:
         network_snapshot.state.topology_revision = active_network.state.topology_revision
         network_snapshot.rebuild_topology()
         dynamic_models = tuple(getattr(getattr(self, "dynamic_models", None), "snapshot", lambda: ())())
+        dynamic_component_models = tuple(getattr(getattr(self, "dynamic_component_models", None), "snapshot", lambda: ())())
         revision_after = self.revision
         current_context = lifecycle.context
         if (
@@ -5375,6 +5376,7 @@ class Application:
             revision=revision_after,
             network=network_snapshot,
             dynamic_models=dynamic_models,
+            dynamic_component_models=dynamic_component_models,
         )
 
     def _build_draft_study_execution_context(
@@ -5447,6 +5449,7 @@ class Application:
             revision=base_snapshot.revision,
             network=candidate_network,
             dynamic_models=base_snapshot.dynamic_models,
+            dynamic_component_models=base_snapshot.dynamic_component_models,
         )
         execution_context = StudyExecutionContext(
             project_id=request.project_id,
