@@ -4325,3 +4325,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Connect dynamic component construction, state registration and exact terminal/conductor bindings through StudyPreparationService and the application bootstrap execution path.
 - [ ] Integrate component evaluation/current injection into an iterative DAE algebraic solve with convergence and rejection evidence.
 - [ ] Preserve cancellation, stage evaluation and accepted-step semantics through coupled DAE execution.
+
+- [x] Establish project/activation-scoped generic dynamic-component model association and registry with exact component/equipment identity, explicit model ID/version, immutable deterministic configuration and serialization methods.
+- [ ] Add canonical .gridforge persistence, migration/validation and project duplication semantics for dynamic-component associations.
+- [ ] Carry the association collection through ProjectSnapshot and project activation/save lifecycle.
+- [ ] Add explicit model ID/version factory dispatch and model-specific configuration validation; unknown or unavailable models must fail closed.
+- [ ] Prepare exact Core terminal/conductor bindings and equilibrium-verified initial component states from the captured Power Flow operating point.
+- [ ] Register prepared components with MultiMachineSystem and provide stage contexts from the same detached project/event state.
+- [ ] Couple component terminal currents into TransientNetworkSolver and iterate algebraic network/component evaluation to stage convergence.
