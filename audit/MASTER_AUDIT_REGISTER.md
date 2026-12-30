@@ -3271,3 +3271,9 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Source correction: generic component registration/state layout and DAE stage-context provider already exist in solver code. The project-owned association/factory/preparation/bootstrap path is absent.
 - Added immutable project-scoped dynamic-component model associations and registry with explicit model ID/version and deterministic JSON-compatible configuration. Public Analysis exports added.
 - Canonical package persistence, activation/snapshot propagation, factory dispatch, component initialization, MultiMachineSystem registration and network-current coupling remain open. No concrete component model was invented. Source fetch-back only.
+
+
+### 2026-12-30 — Studies STD-08 dynamic component persistence and snapshot lifecycle
+- Implemented canonical `.gridforge` dynamic-component association persistence with migration defaults, strict validation, project clone/fork rebinding and activation-generation reset.
+- Propagated records through LoadedProject, composition-root activation/rollback/save and detached ProjectSnapshot capture (including draft-study snapshot derivation).
+- Factory dispatch, component configuration validation, equilibrium initialization, solver registration and DAE coupling remain incomplete. Source fetch-back only; no executable verification.
