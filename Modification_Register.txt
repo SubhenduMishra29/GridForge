@@ -25718,3 +25718,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - No component state, voltage, base or model behaviour is synthesized. The method requires a caller-supplied stage context and does not yet derive it from the exact successful Power Flow snapshot/terminal bindings.
 - No production generic dynamic-component factory is registered. MultiMachineSystem registration, DAE/network injection and iterative stage coupling remain open.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+[A3.40 — Selective transformer ANSI 87T evidence reconciliation | 2026-12-30]
+- Fresh contribution branch created from canonical #2022 commit a15328c8b92f04f714339937f6beaf67cc43c212; stale PR #2142 history was not merged or rebased wholesale.
+- Reconciled typed compensation/supervision evidence contract, immutable lifecycle record, canonical metadata persistence and SHA-256 fingerprinting into the current canonical source tree.
+- Integrated transactional evidence record/invalidation and read-only live Core Transformer incarnation readiness projection into the latest ProtectionConfigurationService while preserving canonical source changes.
+- Generic differential-scheme edits preserve historical evidence and invalidate ACTIVE lifecycle state. Live readiness requires exact Transformer identity/incarnation; missing or legacy-unqualified incarnation cannot qualify.
+- No compensation math, 87T execution authorization, trip authorization or breaker operation. Existing fail-closed boundary remains unchanged.
+- Source fetch-back and Git compare only; no tests/imports/compilation/CI/runtime/GUI/persistence round-trip/numerical/protection execution checks.
