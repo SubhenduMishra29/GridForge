@@ -711,8 +711,12 @@ class PreparedTransientStability:
             tuple(injections),
             simulation_time=stage_time,
         )
+        state_fingerprint = hashlib.sha256(
+            np.asarray(state_vector, dtype=np.float64).tobytes()
+        ).hexdigest()
         return DynamicComponentStageEvaluation(
             injection_input=injection_input,
+            state_fingerprint=state_fingerprint,
             component_contexts=contexts,
             component_evaluations=evaluations,
         )
