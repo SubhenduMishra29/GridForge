@@ -41,6 +41,7 @@ from core.solver.dynamics.component_contract import (
     DynamicComponentEvaluation,
     DynamicConductorCurrentInjection,
     DynamicAlgebraicInjectionInput,
+    DynamicAlgebraicInjectionResult,
     build_dynamic_algebraic_injection_input,
     DynamicInitializationResult,
     convert_dynamic_terminal_current_to_system_pu,
@@ -1460,11 +1461,28 @@ class TransientNetworkSolver:
             "switch_availability_states": dict(self.network_state.switch_available_states),
             "equipment_states": dict(self.network_state.equipment_states),
         }
+        solved_bus_voltages = {
+            bus_id: complex(voltages[bus_to_index[bus_id]])
+            for bus_id in passive.bus_ids
+        }
+        component_injection_result = None
+        if component_injection_input is not None:
+            component_injection_result = DynamicAlgebraicInjectionResult(
+                input_fingerprint=component_injection_input.fingerprint,
+                simulation_time=evaluation_time,
+                topology_revision=component_injection_input.topology_revision,
+                source_revision=component_injection_input.source_revision,
+                accepted=overall_status == "ACCEPTED",
+                status=overall_status,
+                bus_voltages=solved_bus_voltages,
+                normalized_residual=aggregate_normalized_residual,
+                residual_tolerance=self.residual_tolerance,
+                condition_number=aggregate_condition,
+                condition_limit=self.condition_limit,
+                diagnostics=tuple(diagnostics),
+            )
         return AlgebraicNetworkSolution(
-            bus_voltages={
-                bus_id: complex(voltages[bus_to_index[bus_id]])
-                for bus_id in passive.bus_ids
-            },
+            bus_voltages=solved_bus_voltages,
             status=overall_status,
             accepted=overall_status == "ACCEPTED",
             quality_verified=True,
@@ -1475,9 +1493,8 @@ class TransientNetworkSolver:
             condition_number=aggregate_condition,
             condition_limit=self.condition_limit,
             diagnostics=tuple(diagnostics),
-            branch_currents=self._calculate_branch_currents({
-                bus_id: complex(voltages[bus_to_index[bus_id]]) for bus_id in passive.bus_ids
-            }),
+            branch_currents=self._calculate_branch_currents(solved_bus_voltages),
+            component_injection_result=component_injection_result,
             **context,
         )
 
