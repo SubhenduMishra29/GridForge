@@ -578,6 +578,11 @@ class DynamicConductorCurrentInjection:
     project_id: str
     activation_generation: int
     topology_revision: int
+    sign_convention: str
+    component_power_base_mva: float
+    component_voltage_base_kv: float
+    system_power_base_mva: float
+    system_voltage_base_kv: float
 
     def __post_init__(self) -> None:
         for field in (
@@ -595,10 +600,17 @@ class DynamicConductorCurrentInjection:
         object.__setattr__(self, "conductor_role", role)
         if self.phase_sequence not in {"ABC", "ACB"}:
             raise DynamicComponentContractError("phase_sequence must be explicitly 'ABC' or 'ACB'.")
+        if self.sign_convention != "positive_into_network":
+            raise DynamicComponentContractError("Conductor injection direction must be explicitly positive_into_network.")
         for field in ("current_a", "current_system_pu"):
             value = complex(getattr(self, field))
             if not isfinite(value.real) or not isfinite(value.imag):
                 raise DynamicComponentContractError(f"{field} must be finite.")
+            object.__setattr__(self, field, value)
+        for field in ("component_power_base_mva", "component_voltage_base_kv", "system_power_base_mva", "system_voltage_base_kv"):
+            value = _finite(getattr(self, field), field)
+            if value <= 0.0:
+                raise DynamicComponentContractError(f"{field} must be positive.")
             object.__setattr__(self, field, value)
         if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
             raise DynamicComponentContractError("activation_generation must be positive.")
@@ -672,6 +684,11 @@ def map_positive_sequence_current_to_conductors(
             project_id=binding.project_id,
             activation_generation=binding.activation_generation,
             topology_revision=binding.topology_revision,
+            sign_convention=output.sign_convention,
+            component_power_base_mva=conversion.component_power_base_mva,
+            component_voltage_base_kv=conversion.component_voltage_base_kv,
+            system_power_base_mva=conversion.system_power_base_mva,
+            system_voltage_base_kv=conversion.system_voltage_base_kv,
         ))
     return tuple(result)
 
