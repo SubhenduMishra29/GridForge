@@ -210,3 +210,11 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - Verification: source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
 
 - Provenance follow-through: the transient study manifest now records the combined dynamic-system model family, machine/component counts, global state size, deterministic machine and component slices, and the exact combined initial state. Component slice offsets are expressed in the combined vector after the synchronous-machine region.
+
+## 2026-12-30 — Twelfth implementation slice: Application execution-path binding
+
+- Corrected the transient-stability Application composition root to consume PreparedTransientStability.dynamic_system rather than constructing a new machine-only MultiMachineSystem(prepared.machines). The prepared combined initial state is now the state passed to TransientStabilityAnalysis.
+- Added an explicit Application-level refusal when the prepared system contains generic dynamic components. The current transient network algebraic solver does not yet consume their terminal-current injections; the study now fails with a specific explanation rather than silently dropping prepared components and running an incomplete machine-only study.
+- The low-level DAESolver and MultiMachineSystem already provide a component-context provider/evaluation path, but no production stage-context provider currently resolves each component's canonical Core terminal binding against the stage Bus phasors and lifecycle provenance. That is the next dependency; this slice deliberately does not fabricate one.
+- No heterogeneous component execution or network coupling is enabled. Solver current injection and iterative algebraic coupling remain open.
+- Verification: source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
