@@ -146,10 +146,21 @@ class EngineeringEditorHost(QWidget):
             raise RuntimeError(f"Cannot register disposed editor: {editor_id!r}.")
         if editor_id in self._editors:
             raise ValueError(f"Editor already registered: {editor_id!r}")
+        if (
+            editor_id in self._editor_unregistration_in_progress
+            or editor_id in self._editor_removal_completed_steps
+            or editor_id in self._editor_teardown_status
+            or editor_id in self._editor_deactivation_retry_steps
+        ):
+            raise RuntimeError(
+                f"Editor identity {editor_id!r} still has pending lifecycle state."
+            )
         if any(registered is widget for registered in self._editors.values()):
             raise ValueError("The same editor widget cannot be registered under multiple identities.")
-        self._editors[editor_id] = widget
+        # Attach to the Qt stack before publishing the registry identity. If
+        # Qt rejects the widget, no partially registered editor is exposed.
         self._stack.addWidget(widget)
+        self._editors[editor_id] = widget
 
     def activate(
         self,
@@ -166,10 +177,16 @@ class EngineeringEditorHost(QWidget):
             raise RuntimeError(f"Cannot activate disposed editor: {editor_id!r}.")
         pending_teardown = next(
             (
-                (pending_editor_id, self._editor_teardown_status.get(pending_editor_id) or "deactivation_failed")
+                (
+                    pending_editor_id,
+                    self._editor_teardown_status.get(pending_editor_id)
+                    or ("unregistration_in_progress" if pending_editor_id in self._editor_unregistration_in_progress else "removal_incomplete"),
+                )
                 for pending_editor_id in self._editors
                 if self._editor_teardown_status.get(pending_editor_id) is not None
                 or self._editor_deactivation_retry_steps.get(pending_editor_id)
+                or pending_editor_id in self._editor_unregistration_in_progress
+                or pending_editor_id in self._editor_removal_completed_steps
             ),
             None,
         )
