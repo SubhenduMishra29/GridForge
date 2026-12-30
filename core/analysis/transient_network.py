@@ -242,14 +242,9 @@ class DetachedTransientNetworkState:
         object.__setattr__(self, "equipment_states", MappingProxyType(equipment_states))
         object.__setattr__(self, "machine_connection_paths", MappingProxyType(paths))
         object.__setattr__(self, "machine_rotor_policies", MappingProxyType(policies))
-        unknown_conductor_components = {
-            item.component_id for item in self.component_conductor_bindings
-        } - set(paths)
-        if unknown_conductor_components:
-            raise ValueError(
-                "Detached component conductor bindings reference unknown dynamic components: "
-                f"{sorted(unknown_conductor_components)!r}."
-            )
+        # Component conductor identities belong to the generic dynamic-component
+        # registry, not the synchronous-machine switching-path map. Validate each
+        # complete conductor group below without conflating those two registries.
         for component_id in sorted({item.component_id for item in self.component_conductor_bindings}):
             validate_component_conductor_bindings(
                 component_id,
