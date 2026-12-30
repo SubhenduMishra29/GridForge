@@ -25728,3 +25728,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - No production factories are registered; no heterogeneous component is enabled by default. MultiMachineSystem registration, DAE/network current injection, iterative stage convergence and accepted-step semantics remain open. Source fetch-back only; no executable/numerical verification.
 
 - Follow-up hardening: retained each persisted DynamicComponentModelAssociation (including immutable configuration) with the prepared component and initialization evidence; included association configuration, state descriptors, initial state and equilibrium evidence in the transient provenance manifest. Factory initialization now requires the exact canonical JSON equipment/terminal key and complete Power Flow provenance, and rejects topology/equipment identity mismatch. Study preparation rejects duplicate equipment/component ownership across machine and generic registries.
+
+[A3.42 — Prepared MultiMachineSystem registration and combined initial state | 2026-12-30]
+- PreparedTransientStability now constructs and owns one deterministic MultiMachineSystem containing the prepared synchronous machines and exact-version generic dynamic components.
+- Builds the global initial state from the captured synchronous-machine state vector and the previously validated DynamicInitializationResult.state records. Uses public machine state_layout and component state layout; verifies exact dimensions and finite values.
+- Does not re-run component.initialize(), preserving the exact retained equilibrium evidence and avoiding a second potentially different initialization.
+- The transient network solver remains fail-closed for generic components. No simulation/network coupling is claimed; current-output consumption, iterative DAE coupling and accepted-step integration remain open.
+- Source fetch-back/static inspection only; no executable or numerical verification.
