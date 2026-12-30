@@ -59,6 +59,7 @@ from ui.core.qt import (
     QDockWidget,
     QLabel,
     QMainWindow,
+    QStyle,
     QToolBar,
     QSize,
     Qt,
@@ -545,8 +546,17 @@ class MainWindow(QMainWindow):
             raise TypeError("action_router must expose canonical dispatch().")
         if not isinstance(workspace_action_ids, dict):
             raise TypeError("workspace_action_ids must be a dictionary.")
-        # Short, readable labels avoid platform-dependent Unicode glyphs in
-        # the narrow pane rail. Each action retains its full accessible title.
+        # Prefer native Qt standard artwork for common navigation/panel
+        # actions; retain compact text fallbacks where no suitable symbol exists.
+        standard_icons = {
+            "view.maximize_editor": QStyle.StandardPixmap.SP_TitleBarMaxButton,
+            "view.toggle_explorer": QStyle.StandardPixmap.SP_DirOpenIcon,
+            "view.toggle_tool_shelf": QStyle.StandardPixmap.SP_FileDialogListView,
+            "view.toggle_elements": QStyle.StandardPixmap.SP_FileDialogContentsView,
+            "view.toggle_inspector": QStyle.StandardPixmap.SP_FileDialogInfoView,
+            "view.toggle_messages": QStyle.StandardPixmap.SP_MessageBoxInformation,
+            "view.toggle_tool_settings": QStyle.StandardPixmap.SP_ComputerIcon,
+        }
         glyphs = {
             "zoom_in": "+",
             "zoom_out": "−",
@@ -588,10 +598,10 @@ class MainWindow(QMainWindow):
         toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
-        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        toolbar.setIconSize(QSize(20, 20))
-        toolbar.setMinimumWidth(44)
-        toolbar.setMaximumWidth(52)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        toolbar.setIconSize(QSize(22, 22))
+        toolbar.setMinimumWidth(42)
+        toolbar.setMaximumWidth(48)
 
         actions: dict[str, QAction] = {}
         all_ids = tuple(dict.fromkeys(
@@ -604,10 +614,11 @@ class MainWindow(QMainWindow):
                 toolbar.addSeparator()
             definition = action_router.definition(action_id)
             action = QAction(glyphs.get(action_id, definition.title[:2]), self)
-            if icon_provider is not None:
-                icon = icon_provider(definition)
-                if icon is not None and not icon.isNull():
-                    action.setIcon(icon)
+            icon = icon_provider(definition) if icon_provider is not None else None
+            if icon is not None and not icon.isNull():
+                action.setIcon(icon)
+            elif action_id in standard_icons:
+                action.setIcon(self.style().standardIcon(standard_icons[action_id]))
             action.setObjectName(f"GridForgeUtility_{action_id.replace('.', '_')}")
             action.setToolTip(definition.description or definition.title)
             action.setStatusTip(definition.description or definition.title)
@@ -623,6 +634,8 @@ class MainWindow(QMainWindow):
                     if not action.icon().isNull()
                     else Qt.ToolButtonStyle.ToolButtonTextOnly
                 )
+                button.setAutoRaise(True)
+                button.setMinimumSize(QSize(30, 30))
                 button.setAccessibleName(definition.title)
                 button.setAccessibleDescription(definition.description or definition.title)
                 button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
