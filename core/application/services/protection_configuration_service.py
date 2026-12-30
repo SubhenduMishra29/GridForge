@@ -179,6 +179,7 @@ class ProtectionConfigurationService:
             or binding.instrument_primary_side != record.ct_primary_side
             or binding.instrument_primary_component_fingerprint != record.ct_primary_component_fingerprint
             or binding.source_endpoint_reference.terminal_role != record.winding_terminal_role
+            or binding.electrical_side.strip().upper() != record.winding_side
             or binding.phase_or_sequence.strip().upper() != record.phase_or_sequence
         ):
             raise DomainError(
@@ -231,7 +232,20 @@ class ProtectionConfigurationService:
         except (KeyError, ValueError):
             diagnostics.append("transformer or CT identity is no longer present in the active Network")
         else:
+            scheme_matches = tuple(
+                scheme for scheme in active.differential_schemes
+                if scheme.scheme_id == record.scheme_id
+                and binding.binding_id in scheme.measurement_binding_ids
+                and scheme.protected_object_id == record.transformer_id
+            )
             checks = (
+                (len(scheme_matches) == 1, "active differential scheme membership or protected transformer changed"),
+                (binding.source_equipment_id == record.transformer_id,
+                 "binding transformer identity changed"),
+                (binding.instrument_id == record.ct_id, "binding CT identity changed"),
+                (binding.instrument_ratio == ct.ratio, "binding CT ratio changed"),
+                (binding.electrical_side.strip().upper() == record.winding_side,
+                 "transformer winding side changed"),
                 (transformer.equipment_incarnation_id == record.transformer_incarnation_id,
                  "transformer equipment incarnation changed"),
                 (ct.equipment_incarnation_id == record.ct_incarnation_id,
