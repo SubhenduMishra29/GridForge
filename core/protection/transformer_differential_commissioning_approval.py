@@ -294,7 +294,7 @@ class TransformerDifferentialCommissioningRecord:
             raise TypeError("87T commissioning record must be a mapping.")
         expected = {
             "record_id", "action", "project_id", "activation_generation", "scheme_id",
-            "evidence_revision", "evidence_fingerprint", "authorization_id", "policy_id",
+            "evidence_revision", "evidence_fingerprint", "authorization_id", "provider_reference", "policy_id",
             "authenticated_principal_id", "prepared_by", "verified_by", "approved_by",
             "recorded_at", "reason",
         }
