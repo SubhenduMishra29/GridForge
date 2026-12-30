@@ -20,7 +20,10 @@ from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.power_flow_preparation import PreparedPowerFlow
 from core.analysis.short_circuit import ShortCircuitAnalysis
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
-from core.analysis.dynamic_model_association import DynamicMachineModelRegistry
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelRegistry,
+    DynamicComponentModelRegistry,
+)
 from core.analysis.transient_event_state import TransientEventState
 from core.analysis.transient_events import (
     schedule_breaker_close,
@@ -1298,6 +1301,7 @@ def create_application(
 
     persistence = ProjectPersistenceService()
     dynamic_models = DynamicMachineModelRegistry()
+    dynamic_component_models = DynamicComponentModelRegistry()
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     sampled_signal_conditioning_service = SampledSignalConditioningService()
@@ -1360,6 +1364,7 @@ def create_application(
         previous_lifecycle_context = application.project_lifecycle.context
         previous_lifecycle_network = application.project_lifecycle.network
         previous_dynamic_models = dynamic_models.snapshot()
+        previous_dynamic_component_models = dynamic_component_models.snapshot()
         previous_control_configuration = control_service.configuration
         previous_control_fbd_layout = getattr(application, "_control_fbd_layout", ControlFBDLayout())
         previous_control_signal_mapping = application.control_signal_mapping
@@ -1427,6 +1432,7 @@ def create_application(
             application._study_cases = dict(previous_study_cases)
             application.restore_engineering_report_catalog(previous_engineering_report_catalog)
             dynamic_models.replace(previous_dynamic_models)
+            dynamic_component_models.replace(previous_dynamic_component_models)
             restore_control_runtime()
             application._control_fbd_layout = previous_control_fbd_layout
 
@@ -1524,6 +1530,7 @@ def create_application(
                 application.protection_runtime_restore_status = "NO_SAVED_RUNTIME_STATE"
                 application.protection_presentation = None
                 dynamic_models.replace(())
+                dynamic_component_models.replace(())
                 application.set_draft_network(DraftNetwork.empty(context.project_id if context is not None else "closed-project", generation))
                 application._study_cases = {}
             else:
@@ -1607,6 +1614,15 @@ def create_application(
                         tuple(
                             replace(item, activation_generation=generation)
                             for item in loaded.dynamic_models
+                        )
+                    )
+                if loaded is None:
+                    dynamic_component_models.replace(())
+                else:
+                    dynamic_component_models.replace(
+                        tuple(
+                            replace(item, activation_generation=generation)
+                            for item in loaded.dynamic_component_models
                         )
                     )
                 # Draft authoring state is activated as one document-keyed
@@ -1709,6 +1725,17 @@ def create_application(
                 if association.activation_generation < 1:
                     raise ValueError(
                         f"Dynamic model association {association.machine_id!r} has invalid persisted "
+                        "activation provenance."
+                    )
+            for association in loaded.dynamic_component_models:
+                if association.project_id != context.project_id:
+                    raise ValueError(
+                        f"Dynamic component association {association.component_id!r} belongs to "
+                        f"project {association.project_id!r}, not {context.project_id!r}."
+                    )
+                if association.activation_generation < 1:
+                    raise ValueError(
+                        f"Dynamic component association {association.component_id!r} has invalid persisted "
                         "activation provenance."
                     )
             configuration = loaded.protection_configuration
@@ -1881,6 +1908,7 @@ def create_application(
             presentation,
             path,
             dynamic_models=dynamic_models.all(),
+            dynamic_component_models=dynamic_component_models.all(),
             protection_configuration=protection_snapshot,
             measurement_definitions=measurement_channel_service.serialize_definitions(),
             control_configuration=control_configuration,
@@ -2025,6 +2053,7 @@ def create_application(
         sampled_signal_conditioning_service.remove_channel(channel_id)
 
     application.dynamic_models = dynamic_models
+    application.dynamic_component_models = dynamic_component_models
     # The mutable manager remains private to the composition root; consumers
     # author changes through ct_transient_model_service and its command history.
     application.upsert_acquisition_profile = upsert_acquisition_profile
