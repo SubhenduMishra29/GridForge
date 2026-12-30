@@ -137,6 +137,20 @@ class EngineeringEditorHost(QWidget):
             raise KeyError(f"Unknown editor: {editor_id!r}")
         if self._is_editor_disposed(widget):
             raise RuntimeError(f"Cannot activate disposed editor: {editor_id!r}.")
+        pending_teardown = next(
+            (
+                (pending_editor_id, status)
+                for pending_editor_id, status in self._editor_teardown_status.items()
+                if status is not None
+            ),
+            None,
+        )
+        if pending_teardown is not None:
+            pending_editor_id, status = pending_teardown
+            raise RuntimeError(
+                f"Cannot activate editor {editor_id!r} while editor "
+                f"{pending_editor_id!r} teardown is incomplete ({status})."
+            )
         previous_id = self._active_editor_id
         previous_context = self._editor_context
         previous_widget = self._editors.get(previous_id or "")
