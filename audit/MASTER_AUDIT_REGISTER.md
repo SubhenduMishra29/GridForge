@@ -3259,3 +3259,9 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Added typed per-conductor current records and an explicit ABC/ACB positive-sequence mapping boundary. The mapper requires exact physical A/B/C bindings and a validated component-to-system current-base conversion.
 - Neutral/earth/auxiliary current paths are not synthesized. The records are not yet connected to the positive-sequence Y-bus or DAE solve.
 - Sequence reduction, iterative algebraic coupling and execution-stage acceptance remain open. Source fetch-back only.
+
+
+### 2026-12-30 — Studies STD-08 positive-sequence current reduction progress
+- Added a typed, provenance-bearing reduction from explicitly mapped physical ABC/ACB terminal currents to the supported balanced positive-sequence current representation.
+- Exact phase completeness and conductor/Bus-attachment uniqueness are required. Zero/negative sequence, neutral/earth return and phase-domain fault response are not inferred.
+- The reduced injection is not yet connected to the transient Y-bus or DAE execution. Dynamic component evaluator construction and bootstrap registration are also still missing. Source fetch-back only.
