@@ -884,6 +884,28 @@ class EventManager:
                 owner.restore_event_state(snapshot)
             except Exception as rollback_error:
                 self._annotate_transaction_history(history_start, "rollback_failed")
+                attempted_ids = {item.event_id for item in self._history[history_start:]}
+                for event in batch:
+                    if event.event_id in attempted_ids:
+                        continue
+                    event.triggered = True
+                    revision = self._read_revision(event)
+                    self._history.append(EventExecution(
+                        event_id=event.event_id,
+                        event_type=event.event_type,
+                        time=event.time,
+                        scheduled_time=event.time,
+                        dispatch_time=dispatch_time,
+                        priority=event.priority,
+                        description=event.description,
+                        metadata=event.metadata,
+                        status="not_attempted",
+                        transaction_status="rollback_failed",
+                        failure_type="AtomicBatchRollbackFailed",
+                        failure_message="This event was not dispatched because an earlier action failed and rollback could not be completed.",
+                        pre_event_revision=revision,
+                        post_event_revision=revision,
+                    ))
                 raise EventError(
                     "Transient event batch failed and its transaction owner could not restore the pre-batch state."
                 ) from rollback_error
