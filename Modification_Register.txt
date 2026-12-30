@@ -25665,3 +25665,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Added validate_component_conductor_bindings() for duplicate, mixed-terminal and stale-scope rejection; exported both symbols from core/solver/dynamics/__init__.py.
 - This is the first contract slice only. Core graph capture, electrical base conversion, current injection aggregation and DAE algebraic coupling remain incomplete and fail-closed. No plugin or dynamic component has been activated by this change.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+[A3.33 — Transient Core physical-conductor binding capture | 2026-12-30]
+- Added explicit conductor_roles to DynamicMachineModelAssociation, including immutable normalization and persistence round-trip; no default conductor inventory is inferred.
+- Extended Core single-terminal conductor projection to SynchronousMachine and allowed Network.build_phase_domain_conductor_snapshot() to receive explicit Application-supplied conductor inventory.
+- Added resolve_dynamic_component_conductor_bindings() to reconcile the authoritative clean TopologySnapshot, exact PhaseDomainConductorNetwork graph, canonical terminal identity, Bus attachment identity, physical conductor identity and Busbar continuity.
+- StudyPreparationService captures these bindings only when all dynamic associations supply complete explicit conductor inventories. Partial inventories fail closed; legacy associations with no inventory do not claim conductor-level binding.
+- DetachedTransientNetworkState and PreparedTransientStability now preserve and validate these records and include them in provenance/fingerprints.
+- Current-base conversion, typed conductor-current injection, DAE algebraic coupling and stage/accepted-step integration remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were performed; source fetch-back only.
