@@ -4298,9 +4298,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
  
 ### 2026-12-30 — Studies / STD-08 first implementation slice
 - [x] Added solver-neutral immutable physical-conductor binding identity contract and strict scope/uniqueness validation in the existing dynamic component contract.
-- [ ] Capture the binding from the canonical Core PhaseDomainConductorNetwork and exact Bus attachment references.
+- [x] Capture the binding from the canonical Core PhaseDomainConductorNetwork and exact Bus attachment references, using explicit dynamic-model conductor inventory.
 - [ ] Define explicit component/network current-base and phase/line conversion.
 - [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
 - [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
 - **Disposition:** source groundwork only; Transient Stability remains PARTIAL and is not enabled for heterogeneous component network coupling.
 - **Verification:** source fetch-back only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks remain deferred.
+
+- [x] Persist explicit conductor inventory on dynamic-machine associations and carry resolved conductor bindings into the detached transient snapshot/provenance.
+- [ ] Define explicit component/network current-base and phase/line conversion.
+- [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
+- [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
