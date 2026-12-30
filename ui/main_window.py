@@ -137,6 +137,15 @@ class MainWindow(QMainWindow):
             "superseded_attempt_references": 0,
             "recovered_attempt_references": 0,
         }
+        self._shutdown_diagnostics_history_state: Mapping[str, object] = MappingProxyType({
+            "attempt": 0,
+            "history": (),
+            "summary": MappingProxyType({
+                **self._shutdown_diagnostics_history_pruned_summary,
+                "retained_records": 0,
+                "history_limit": self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT,
+            }),
+        })
         self._shutdown_diagnostics_attempt = 0
         self._shutdown_diagnostics_publish_lock = Lock()
         self._shutdown_diagnostics_publish_in_progress = False
@@ -1368,26 +1377,7 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_label = label
         self._shutdown_diagnostics_snapshot = frozen_snapshot
         self._shutdown_diagnostics_attempt = attempt
-        self._shutdown_diagnostics_history = next_history
-        self._shutdown_diagnostics_history_pruned_summary = next_pruned_summary
-
-    @property
-    def shutdown_diagnostics(self) -> Mapping[str, object]:
-        """Return a recursively immutable snapshot of the latest diagnostics."""
-        return self._shutdown_diagnostics_snapshot
-
-    @property
-    def shutdown_diagnostics_history_summary(self) -> Mapping[str, object]:
-        """Return bounded aggregate provenance for records evicted from history."""
-        summary = dict(self._shutdown_diagnostics_history_pruned_summary)
-        summary["retained_records"] = len(self._shutdown_diagnostics_history)
-        summary["history_limit"] = self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
-        return MappingProxyType(summary)
-
-    @property
-    def shutdown_diagnostics_history(self) -> tuple[Mapping[str, object], ...]:
-        """Return recursively immutable diagnostic reports in attempt order."""
-        return tuple(
+        committed_history = tuple(
             MappingProxyType({
                 "attempt": entry["attempt"],
                 "status": entry["status"],
@@ -1399,8 +1389,42 @@ class MainWindow(QMainWindow):
                 "recovered_attempts": tuple(entry.get("recovered_attempts", ())),
                 "snapshot": entry["snapshot"],
             })
-            for entry in self._shutdown_diagnostics_history
+            for entry in next_history
         )
+        committed_summary = MappingProxyType({
+            **next_pruned_summary,
+            "retained_records": len(next_history),
+            "history_limit": self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT,
+        })
+        self._shutdown_diagnostics_history = next_history
+        self._shutdown_diagnostics_history_pruned_summary = next_pruned_summary
+        # One reference swap publishes history and eviction provenance at the
+        # same attempt revision to all read-only consumers.
+        self._shutdown_diagnostics_history_state = MappingProxyType({
+            "attempt": attempt,
+            "history": committed_history,
+            "summary": committed_summary,
+        })
+
+    @property
+    def shutdown_diagnostics(self) -> Mapping[str, object]:
+        """Return a recursively immutable snapshot of the latest diagnostics."""
+        return self._shutdown_diagnostics_snapshot
+
+    @property
+    def shutdown_diagnostics_history_state(self) -> Mapping[str, object]:
+        """Return history and eviction provenance from one committed attempt."""
+        return self._shutdown_diagnostics_history_state
+
+    @property
+    def shutdown_diagnostics_history_summary(self) -> Mapping[str, object]:
+        """Return eviction provenance from the latest committed history revision."""
+        return self._shutdown_diagnostics_history_state["summary"]
+
+    @property
+    def shutdown_diagnostics_history(self) -> tuple[Mapping[str, object], ...]:
+        """Return immutable reports from the latest committed history revision."""
+        return self._shutdown_diagnostics_history_state["history"]
 
     def _initialize_window(self) -> None:
         """Initialize basic Qt window properties."""
