@@ -8,6 +8,7 @@ provenance-bound Power Flow stage context. It does not invent model defaults.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
@@ -150,6 +151,43 @@ class DynamicComponentModelFactoryRegistry:
                     f"Dynamic component {association.component_id!r} initialization context "
                     f"does not match its exact {key} provenance."
                 )
+        required_context_fields = (
+            "topology_revision",
+            "power_flow_snapshot_id",
+            "source_revision",
+            "equipment_id",
+            "terminal_role",
+            "bus_id",
+            "bus_voltage_base_kv",
+            "system_power_base_mva",
+            "voltage_convention",
+        )
+        missing_context_fields = tuple(
+            key for key in required_context_fields
+            if not str(context.provenance.get(key, "")).strip()
+        )
+        if missing_context_fields:
+            raise DynamicComponentFactoryError(
+                f"Dynamic component {association.component_id!r} initialization context "
+                f"lacks required Power Flow provenance: {missing_context_fields!r}."
+            )
+        if (
+            context.topology_revision != int(context.provenance["topology_revision"])
+            or context.provenance["equipment_id"] != association.equipment_id
+        ):
+            raise DynamicComponentFactoryError(
+                f"Dynamic component {association.component_id!r} context topology or Core equipment identity is inconsistent."
+            )
+        expected_terminal_key = json.dumps(
+            [association.equipment_id, context.provenance["terminal_role"]],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        if set(context.terminal_voltages_pu) != {expected_terminal_key}:
+            raise DynamicComponentFactoryError(
+                f"Dynamic component {association.component_id!r} requires exactly its "
+                "canonical equipment/terminal voltage key."
+            )
         if not context.terminal_voltages_pu:
             raise DynamicComponentFactoryError(
                 f"Dynamic component {association.component_id!r} initialization requires "
