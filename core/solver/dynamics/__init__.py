@@ -15,6 +15,12 @@ from .machine_models import (
     MachineElectricalOutput,
 )
 from .multimachine import MultiMachineSystem
+from .dynamic_component_factory import (
+    DynamicComponentFactoryError,
+    UnknownDynamicComponentModelError,
+    DynamicComponentModelFactory,
+    DynamicComponentModelFactoryRegistry,
+)
 from .classical_adapter import ClassicalMachineContractAdapter
 from .component_state_layout import DynamicComponentStateSlice, DynamicComponentStateLayout
 from .component_contract import (
@@ -69,6 +75,10 @@ __all__ = [
     "ClassicalSynchronousMachine",
     "MachineElectricalOutput",
     "MultiMachineSystem",
+    "DynamicComponentFactoryError",
+    "UnknownDynamicComponentModelError",
+    "DynamicComponentModelFactory",
+    "DynamicComponentModelFactoryRegistry",
     "ClassicalMachineContractAdapter",
     "DynamicComponentStateSlice",
     "DynamicComponentStateLayout",
