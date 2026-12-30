@@ -1227,7 +1227,6 @@ class MainWindow(QMainWindow):
             or (retained_attempts and retained_attempts[-1] != attempt)
         ):
             raise RuntimeError("Shutdown diagnostics retained attempt order is inconsistent.")
-        retained_ids = set(retained_attempts)
         for entry in next_history:
             entry_attempt = int(entry["attempt"])
             for field in ("superseded_attempts", "recovered_attempts"):
