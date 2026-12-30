@@ -41,6 +41,7 @@ class DynamicMachineModelAssociation:
     project_id: str = ""
     activation_generation: int = 0
     machine_base_mva: float | None = None
+    conductor_roles: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.machine_id, str) or not self.machine_id.strip():
@@ -90,6 +91,18 @@ class DynamicMachineModelAssociation:
             if not math.isfinite(machine_base) or machine_base <= 0.0:
                 raise ValueError("machine_base_mva must be positive and finite when supplied.")
         object.__setattr__(self, "machine_base_mva", machine_base)
+        if isinstance(self.conductor_roles, (str, bytes)):
+            raise TypeError("conductor_roles must be an ordered collection, not a string.")
+        roles = tuple(self.conductor_roles)
+        if any(not isinstance(role, str) or not role.strip() for role in roles):
+            raise ValueError("conductor_roles must contain non-empty physical conductor role strings.")
+        roles = tuple(role.strip().upper() for role in roles)
+        allowed_roles = {"A", "B", "C", "N", "PE", "SHIELD", "PILOT", "OTHER"}
+        if any(role not in allowed_roles for role in roles):
+            raise ValueError("conductor_roles contains an unsupported physical conductor role.")
+        if len(roles) != len(set(roles)):
+            raise ValueError("conductor_roles cannot contain duplicate physical conductor roles.")
+        object.__setattr__(self, "conductor_roles", roles)
         object.__setattr__(self, "metadata", _freeze_metadata_value(self.metadata))
 
     def to_dict(self) -> dict[str, Any]:
@@ -104,6 +117,7 @@ class DynamicMachineModelAssociation:
             "model_type": self.model_type,
             "mechanical_power": self.mechanical_power,
             "machine_base_mva": self.machine_base_mva,
+            "conductor_roles": list(self.conductor_roles),
             "parameters": {"H": p.H, "Xd_prime": p.Xd_prime, "D": p.D, "Efd": p.Efd,
                            "initial_delta": p.initial_delta, "initial_omega": p.initial_omega},
             "metadata": dict(self.metadata),
@@ -126,6 +140,7 @@ class DynamicMachineModelAssociation:
             model_type=str(data.get("model_type", "")),
             mechanical_power=float(data.get("mechanical_power", 0.0)),
             machine_base_mva=data.get("machine_base_mva"),
+            conductor_roles=data.get("conductor_roles", ()),
             parameters=ClassicalMachineParameters(
                 H=float(parameters["H"]), Xd_prime=float(parameters["Xd_prime"]),
                 D=float(parameters.get("D", 0.0)), Efd=float(parameters.get("Efd", 1.0)),
