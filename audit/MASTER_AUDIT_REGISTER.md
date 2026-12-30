@@ -3293,3 +3293,13 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Added a fail-closed create-and-initialize path. It requires exact project/activation provenance in a detached DynamicStageContext, a non-empty terminal-voltage operating point, exact DynamicComponentIdentity equality with the persisted association, and a dimensionally valid DynamicInitializationResult with verified equilibrium residual within tolerance.
 - This is an initialization boundary, not Power Flow extraction: the caller-supplied context is not yet derived by StudyPreparationService from the exact successful PF result, canonical terminal-to-Bus bindings and source revision. No production generic component factory is registered.
 - MultiMachineSystem registration, DAE/network current injection, iterative algebraic coupling and accepted-step semantics remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## GF-MASTER-0222 — STD-08 generic dynamic component Power Flow initialization — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+
+- Generic dynamic component associations are resolved to exact detached Core equipment identities, unique owned Core terminals and unique canonical Bus attachments.
+- The exact successful PowerFlowResult supplies the terminal voltage through canonical Bus ordering after snapshot-ID, Bus-order and source model/topology revision checks. Angle handling follows the existing radians convention.
+- The initialization DynamicStageContext carries exact project/activation/topology, Power Flow snapshot ID, source revision, equipment/terminal/Bus identity, Bus voltage base and system MVA base.
+- Exact-version factories construct and initialize the component. The initialization result must echo context provenance, match state dimensions and provide verified equilibrium evidence within tolerance.
+- PreparedTransientStability retains generic component objects and initialization evidence in its provenance manifest.
+- This remains source implementation only. No production factories are registered; generic components are not registered with MultiMachineSystem and their terminal currents are not coupled into the network/DAE solve. Acceptance and numerical verification remain open.
+- Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
