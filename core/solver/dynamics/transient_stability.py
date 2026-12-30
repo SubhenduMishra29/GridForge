@@ -991,7 +991,7 @@ class TransientStabilitySolver:
                             else (
                                 "post_evaluation_rollback_failed"
                                 if event_transaction is not None
-                                else "post_evaluation_failed"
+                                else "post_evaluation_failed_partial_commit"
                             )
                         )
                         discontinuities.append(self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status))
