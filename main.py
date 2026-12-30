@@ -3670,11 +3670,18 @@ def _build_application_impl(
         save_as_path_provider=_choose_save_as_path,
         failure_handler=project_close_failure_handler,
     )
+    project_close_completed = False
+
     def _request_application_close() -> bool:
-        """Resolve project state and finish teardown before accepting Qt close."""
+        """Resolve project state once, then resume shell teardown until complete."""
+        nonlocal project_close_completed
         try:
-            if not close_controller.request_close():
-                return False
+            if not project_close_completed:
+                if not close_controller.request_close():
+                    return False
+                # A later resource-cleanup retry must not repeat Save/Discard or
+                # invoke Application.close_project() against an already closed project.
+                project_close_completed = True
             _shutdown_components_with_retries(
                 ui_lifecycle=ui_lifecycle,
                 workspace_controller=workspace_controller,
