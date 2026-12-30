@@ -51,6 +51,7 @@ integration stage.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+import hashlib
 from typing import Callable, Mapping
 from types import MappingProxyType
 
@@ -586,6 +587,17 @@ class DAESolver:
                 if not isinstance(stage_evaluation, DynamicComponentStageEvaluation):
                     raise TypeError("Component provider returned an invalid unified stage evaluation.")
                 injection_input = stage_evaluation.injection_input
+                state_fingerprint = hashlib.sha256(
+                    np.asarray(state, dtype=np.float64).tobytes()
+                ).hexdigest()
+                if stage_evaluation.state_fingerprint != state_fingerprint:
+                    raise ValueError("Component stage evaluation does not match the exact DAE global state.")
+                expected_voltage_iterate = dict(guess)
+                if any(
+                    dict(context.terminal_voltages_pu) != expected_voltage_iterate
+                    for context in stage_evaluation.component_contexts.values()
+                ):
+                    raise ValueError("Component stage evaluations were not calculated from the exact current Bus-voltage iterate.")
                 if not np.isclose(injection_input.simulation_time, time, rtol=0.0, atol=1e-12):
                     raise ValueError("Component injection input time does not match the DAE stage.")
                 if set(stage_evaluation.component_evaluations) != {
