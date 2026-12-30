@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
     WINDOW_TITLE = "GridForge V2"
     WINDOW_MINIMUM_WIDTH = 1200
     WINDOW_MINIMUM_HEIGHT = 800
+    SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT = 20
 
     def __init__(
         self,
@@ -109,6 +110,7 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_label: QLabel | None = None
         self._shutdown_diagnostics_snapshot: dict[str, object] = {}
         self._shutdown_diagnostics_history: list[dict[str, object]] = []
+        self._shutdown_diagnostics_attempt = 0
         self._workspace_activation_handler: Callable[[str], None] | None = None
         self._contextual_toolbar: QToolBar | None = None
         self._contextual_action_router: Any | None = None
@@ -983,22 +985,51 @@ class MainWindow(QMainWindow):
             for key, value in snapshot.items()
         }
         self._shutdown_diagnostics_snapshot = detached_snapshot
-        attempt = len(self._shutdown_diagnostics_history) + 1
+        self._shutdown_diagnostics_attempt += 1
+        attempt = self._shutdown_diagnostics_attempt
         outcome = str(detached_snapshot.get("status", "incomplete"))
+        previous_unresolved = [
+            entry for entry in self._shutdown_diagnostics_history
+            if entry.get("status") == "incomplete" and not entry.get("recovered", False)
+        ]
         if outcome == "complete":
-            for entry in self._shutdown_diagnostics_history:
-                if entry.get("status") == "incomplete" and not entry.get("recovered", False):
-                    entry["recovered"] = True
-                    entry["recovered_by_attempt"] = attempt
+            recovered_attempts: list[int] = []
+            for entry in previous_unresolved:
+                recovered_attempts.extend(entry.get("superseded_attempts", ()))
+                recovered_attempts.append(int(entry["attempt"]))
+                entry["recovered"] = True
+                entry["recovered_by_attempt"] = attempt
+            recovered_attempts = list(dict.fromkeys(recovered_attempts))
+            superseded_attempts: tuple[int, ...] = ()
+            superseded_failed_operations: tuple[str, ...] = ()
+        else:
+            superseded_attempts_list: list[int] = []
+            superseded_operations: list[str] = []
+            for entry in previous_unresolved:
+                superseded_attempts_list.extend(entry.get("superseded_attempts", ()))
+                superseded_attempts_list.append(int(entry["attempt"]))
+                superseded_operations.extend(entry.get("superseded_failed_operations", ()))
+                superseded_operations.extend(entry.get("snapshot", {}).get("failed_operations", ()))
+                entry["superseded"] = True
+            superseded_attempts = tuple(dict.fromkeys(superseded_attempts_list))
+            superseded_failed_operations = tuple(dict.fromkeys(superseded_operations))
+            recovered_attempts = []
         self._shutdown_diagnostics_history.append({
             "attempt": attempt,
             "status": outcome,
             "recovered": False,
+            "superseded": False,
+            "superseded_attempts": superseded_attempts,
+            "superseded_failed_operations": superseded_failed_operations,
+            "recovered_attempts": tuple(recovered_attempts),
             "snapshot": {
                 key: dict(value) if isinstance(value, dict) else value
                 for key, value in detached_snapshot.items()
             },
         })
+        excess = len(self._shutdown_diagnostics_history) - self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
+        if excess > 0:
+            del self._shutdown_diagnostics_history[:excess]
         lifecycle = snapshot.get("lifecycle")
         editor_host = snapshot.get("editor_host")
         lifecycle_phase = str(lifecycle.get("phase", "unknown")) if isinstance(lifecycle, dict) else "unavailable"
@@ -1049,6 +1080,10 @@ class MainWindow(QMainWindow):
                 "status": entry["status"],
                 "recovered": entry["recovered"],
                 "recovered_by_attempt": entry.get("recovered_by_attempt"),
+                "superseded": entry.get("superseded", False),
+                "superseded_attempts": tuple(entry.get("superseded_attempts", ())),
+                "superseded_failed_operations": tuple(entry.get("superseded_failed_operations", ())),
+                "recovered_attempts": tuple(entry.get("recovered_attempts", ())),
                 "snapshot": {
                     key: dict(value) if isinstance(value, dict) else value
                     for key, value in entry["snapshot"].items()
