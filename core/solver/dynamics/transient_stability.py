@@ -823,7 +823,7 @@ class TransientStabilitySolver:
         ) -> TransientStabilityError:
             diagnostic = str(cause) if cause is not None else str(message)
             failure_provenance = dict(self.provenance)
-            failure_provenance.update(self._event_runtime_state_provenance(tuple(discontinuities)))
+            failure_provenance.update(self._safe_event_runtime_state_provenance(tuple(discontinuities)))
             partial = self._build_result(
                 times, states, voltages, powers, algebraic_quality,
                 executions, discontinuities,
@@ -1034,7 +1034,7 @@ class TransientStabilitySolver:
             )
 
         result_provenance = dict(self.provenance)
-        result_provenance.update(self._event_runtime_state_provenance(
+        result_provenance.update(self._safe_event_runtime_state_provenance(
             tuple(discontinuities),
             observation_status="OBSERVED_AT_COMPLETION",
         ))
@@ -1077,7 +1077,7 @@ class TransientStabilitySolver:
         except TransientStabilityError:
             self._last_step_discontinuity = self._last_due_discontinuity
             self._last_step_event_executions = self._last_due_event_executions
-            self._last_step_runtime_state_provenance = self._event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
+            self._last_step_runtime_state_provenance = self._safe_event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
             raise
         self._last_step_discontinuity = self._last_due_discontinuity
         self._last_step_event_executions = self._last_due_event_executions
@@ -1122,7 +1122,7 @@ class TransientStabilitySolver:
                 )
                 if dispatch_discontinuity is not None:
                     self._last_step_discontinuity = dispatch_discontinuity
-                self._last_step_runtime_state_provenance = self._event_runtime_state_provenance(() if dispatch_discontinuity is None else (dispatch_discontinuity,))
+                self._last_step_runtime_state_provenance = self._safe_event_runtime_state_provenance(() if dispatch_discontinuity is None else (dispatch_discontinuity,))
                 try:
                     self._refresh_component_coupling_seed(pre_event_solution)
                 except Exception as seed_error:
@@ -1156,7 +1156,7 @@ class TransientStabilitySolver:
                         )
                     )
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status)
-                self._last_step_runtime_state_provenance = self._event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
+                self._last_step_runtime_state_provenance = self._safe_event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
                 raise TransientStabilityError(f"Post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
             if event_batch:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=True)
@@ -1347,6 +1347,30 @@ class TransientStabilitySolver:
             executions,
             succeeded=True,
         )
+
+    def _safe_event_runtime_state_provenance(
+        self,
+        discontinuities: tuple[TransientDiscontinuity, ...] = (),
+        *,
+        observation_status: str = "OBSERVED_AT_FAILURE",
+    ) -> Mapping[str, object]:
+        """Prevent diagnostic projection failures from masking solver outcomes."""
+        try:
+            return self._event_runtime_state_provenance(
+                discontinuities,
+                observation_status=observation_status,
+            )
+        except Exception as exc:
+            return MappingProxyType({
+                "final_detached_network_revision": None,
+                "final_switch_states": MappingProxyType({}),
+                "switch_availability_states": MappingProxyType({}),
+                "final_event_runtime_state_status": "CAPTURE_FAILED",
+                "event_runtime_state_capture_status": "FAILED",
+                "event_runtime_state_unavailable_reason": (
+                    "Runtime-state provenance projection failed: " + type(exc).__name__
+                ),
+            })
 
     def _event_runtime_state_provenance(
         self,
