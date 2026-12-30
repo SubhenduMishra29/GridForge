@@ -9967,7 +9967,8 @@ class Application:
         with self._execution_lock:
             lifecycle = self.project_lifecycle
             if (
-                not lifecycle.has_project
+                lifecycle is None
+                or not lifecycle.has_project
                 or lifecycle.state != "ACTIVE"
                 or lifecycle.context is None
             ):
