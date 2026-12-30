@@ -191,6 +191,116 @@ class DynamicComponentTerminalBinding:
 
 
 @dataclass(frozen=True, slots=True)
+class DynamicComponentConductorBinding:
+    """Exact, detached mapping for one physical conductor of a component terminal.
+
+    This record deliberately captures identity only. Electrical base conversion
+    and current injection are separate contracts and must not be inferred from
+    conductor role, equipment type, or Bus nominal voltage.
+    """
+
+    component_id: str
+    equipment_id: str
+    equipment_type: str
+    terminal_role: str
+    conductor_id: str
+    conductor_role: str
+    equipment_conductor_node_id: str
+    bus_conductor_node_id: str
+    bus_attachment_id: str
+    bus_id: str
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+
+    def __post_init__(self) -> None:
+        for field in (
+            "component_id", "equipment_id", "equipment_type", "terminal_role",
+            "conductor_id", "conductor_role", "equipment_conductor_node_id",
+            "bus_conductor_node_id", "bus_attachment_id", "bus_id", "project_id",
+        ):
+            value = str(getattr(self, field)).strip()
+            if not value:
+                raise DynamicComponentContractError(f"{field} cannot be empty.")
+            object.__setattr__(self, field, value)
+        role = self.conductor_role.upper()
+        if role not in {"A", "B", "C", "N", "PE", "SHIELD", "PILOT", "OTHER"}:
+            raise DynamicComponentContractError(
+                f"Unsupported physical conductor role {self.conductor_role!r}."
+            )
+        object.__setattr__(self, "conductor_role", role)
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise DynamicComponentContractError("activation_generation must be a positive integer.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("topology_revision must be a non-negative integer.")
+        if self.equipment_conductor_node_id == self.bus_conductor_node_id:
+            raise DynamicComponentContractError(
+                "Equipment and Bus conductor node identities must remain distinct."
+            )
+
+    @property
+    def terminal_identity(self) -> tuple[str, str]:
+        return self.equipment_id, self.terminal_role
+
+    @property
+    def conductor_identity(self) -> tuple[str, str, str]:
+        return self.equipment_id, self.terminal_role, self.conductor_id
+
+
+def validate_component_conductor_bindings(
+    component_id: str,
+    bindings: Sequence[DynamicComponentConductorBinding],
+    *,
+    project_id: str,
+    activation_generation: int,
+    topology_revision: int,
+) -> tuple[DynamicComponentConductorBinding, ...]:
+    """Validate a complete captured conductor-binding set for one component.
+
+    The caller supplies the expected activation scope. This function does not
+    resolve topology or manufacture missing phase/conductor associations.
+    """
+    identity = str(component_id).strip()
+    project = str(project_id).strip()
+    if not identity or not project:
+        raise DynamicComponentContractError("component_id and project_id are required.")
+    if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+        raise DynamicComponentContractError("activation_generation must be a positive integer.")
+    if isinstance(topology_revision, bool) or not isinstance(topology_revision, int) or topology_revision < 0:
+        raise DynamicComponentContractError("topology_revision must be a non-negative integer.")
+    items = tuple(bindings)
+    if not items or any(not isinstance(item, DynamicComponentConductorBinding) for item in items):
+        raise DynamicComponentContractError(
+            "A component requires one or more typed physical-conductor bindings."
+        )
+    if any(item.component_id != identity for item in items):
+        raise DynamicComponentContractError(
+            "Conductor bindings must belong to the exact requested component identity."
+        )
+    if any(
+        item.project_id != project
+        or item.activation_generation != activation_generation
+        or item.topology_revision != topology_revision
+        for item in items
+    ):
+        raise DynamicComponentContractError(
+            "Conductor binding project, activation, and topology provenance must match exactly."
+        )
+    conductor_keys = tuple(item.conductor_identity for item in items)
+    bus_nodes = tuple(item.bus_conductor_node_id for item in items)
+    if len(conductor_keys) != len(set(conductor_keys)):
+        raise DynamicComponentContractError("Duplicate physical conductor bindings are not permitted.")
+    if len(bus_nodes) != len(set(bus_nodes)):
+        raise DynamicComponentContractError("A component cannot bind multiple outputs to one Bus conductor node.")
+    terminal_roles = {item.terminal_identity for item in items}
+    if len(terminal_roles) != 1:
+        raise DynamicComponentContractError(
+            "One conductor-binding set must describe exactly one canonical equipment terminal."
+        )
+    return items
+
+
+@dataclass(frozen=True, slots=True)
 class DynamicComponentEvaluation:
     derivatives: tuple[float, ...]
     terminal_outputs: tuple[DynamicTerminalOutput, ...]
