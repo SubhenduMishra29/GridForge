@@ -147,3 +147,13 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - This reduction is valid only for the declared balanced positive-sequence contribution. It does not create zero- or negative-sequence network response, neutral/earth return current, or phase-domain fault behaviour.
 - The reduced records are not yet consumed by `TransientNetworkSolver`; no component evaluator is yet connected to the application bootstrap transient execution path. Solver injection, iterative DAE stage convergence and application runtime component construction remain open.
 - Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-30 — Sixth implementation slice: project-owned dynamic-component model association
+
+- Source review correction: `MultiMachineSystem` already supports registration, deterministic state layout, component state packing and typed component derivative evaluation. `DAESolver` already accepts a component context provider. The missing production path is the project-owned model definition/factory, preparation, component registration and network-current coupling—not the generic component protocol or state layout itself.
+- Added `DynamicComponentModelAssociation` and `DynamicComponentModelRegistry` beside the existing machine-model association. Each association carries exact component/equipment identity, model ID/version, project/activation provenance and immutable JSON-compatible model configuration.
+- Configuration accepts only deterministic JSON-compatible values: string-keyed mappings, ordered arrays, strings, booleans, integers, finite floats and null. Unsupported objects, sets and non-finite numeric values fail closed.
+- Added serialization/deserialization methods and public Analysis exports. This is the authored association boundary only: it is not yet wired into `.gridforge` persistence, project activation/snapshotting, model factory dispatch, study preparation, component initialization or bootstrap registration.
+- No concrete component physics or model version has been invented. No component is instantiated from an unrecognized model ID/version.
+- Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
