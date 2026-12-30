@@ -42,6 +42,15 @@ Canonical baseline: PR #2022, branch `balance/engineering-workbench-continuation
 
 The new record type and persistence codec do not yet make a temperature MeasurementChannel QUALIFIED. A3.26 remains fail-closed until a complete, current, explicitly approved record is created through the trusted Application workflow and its evidence fingerprint still matches current project state.
 
+## A3.27 provider boundary — source implemented, workflow still open
+
+- Added `core/application/commissioning_authorization.py` with a deployment-injected `OrganisationalCommissioningIdentityProvider` protocol.
+- The provider authenticates the acting principal and evaluates current organisational policy, including prepared/verified/approved role assignment and separation-of-duties requirements. The same principal may fill all three roles only when the provider's policy authorizes it.
+- Requests and provider-issued authorization records are bound to project ID, activation generation, commissioning scope, action, evidence revision and SHA-256 evidence fingerprint.
+- `Application.authorize_commissioning()` rejects inactive/stale project requests and delegates to the trusted provider. Missing provider, provider exception, malformed response or mismatched evidence/project binding denies authorization.
+- `create_application()` accepts `commissioning_identity_provider`; `recover_application()` accepts it explicitly for the replacement Application. If not supplied during recovery, the replacement remains fail-closed.
+- This is the trusted provider contract and Application gate only. No dedicated append-only approval/revocation/recommissioning command has yet been implemented; no persisted record becomes qualified merely by existing in a project package. A3.26 remains fail-closed.
+
 ## Verification
 
 Source fetch-back and static source inspection only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI, accessibility or numerical checks were run.
