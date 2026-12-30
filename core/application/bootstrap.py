@@ -110,7 +110,10 @@ from .services.transformer_differential_commissioning_service import (
 )
 from .services.transformer_differential_association_commands import (
     TransformerDifferentialAssociationCommandService,
+)from .services.transformer_differential_commissioning_read_service import (
+    TransformerDifferentialCommissioningReadService,
 )
+
 from .services.measurement_channel_service import (
     MeasurementChannelService,
     MeasurementSampleAttestation,
@@ -332,19 +335,20 @@ def create_application(
     )
     transformer_87t_live_snapshot_provider = None
     transformer_87t_commissioning_service = None
-    if transformer_revision_provider is not None and commissioning_identity_provider is not None:
+    if transformer_revision_provider is not None:
         transformer_87t_live_snapshot_provider = TransformerDifferentialCommissioningLiveSnapshotProvider(
             configuration_provider=lambda: protection_configuration_service.configuration,
             network_provider=active_network_provider,
             scope_provider=active_project_scope,
             transformer_revision_provider=transformer_revision_provider,
         )
-        transformer_87t_commissioning_service = TransformerDifferentialCommissioningService(
-            configuration_provider=lambda: protection_configuration_service.configuration,
-            scope_provider=active_project_scope,
-            live_snapshot_provider=transformer_87t_live_snapshot_provider,
-            authorization_provider=commissioning_identity_provider,
-        )
+        if commissioning_identity_provider is not None:
+            transformer_87t_commissioning_service = TransformerDifferentialCommissioningService(
+                configuration_provider=lambda: protection_configuration_service.configuration,
+                scope_provider=active_project_scope,
+                live_snapshot_provider=transformer_87t_live_snapshot_provider,
+                authorization_provider=commissioning_identity_provider,
+            )
 
     def register_handlers(target: dict[str, Any], source: Any, family: str) -> None:
         """Merge one handler family into the single Application registry.
@@ -1079,6 +1083,14 @@ def create_application(
     application.transformer_differential_association = TransformerDifferentialAssociationCommandService(
         execute=application.execute,
     )
+    application.transformer_differential_commissioning_read_service = (
+        TransformerDifferentialCommissioningReadService(
+            association_service=transformer_association_lifecycle_service,
+            live_snapshot_provider=transformer_87t_live_snapshot_provider,
+            commissioning_service=transformer_87t_commissioning_service,
+        )
+    )
+    application.transformer_differential_commissioning_service = transformer_87t_commissioning_service
     if transformer_87t_commissioning_service is not None:
         application.transformer_differential_commissioning = TransformerDifferentialCommissioningCommandService(
             execute=application.execute,
