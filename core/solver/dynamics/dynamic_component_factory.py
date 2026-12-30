@@ -192,6 +192,16 @@ class DynamicComponentModelFactoryRegistry:
             raise DynamicComponentFactoryError(
                 f"Component {association.component_id!r} equilibrium residual exceeds tolerance."
             )
+        missing_provenance = {
+            key: value
+            for key, value in context.provenance.items()
+            if initialization.provenance.get(key) != value
+        }
+        if missing_provenance:
+            raise DynamicComponentFactoryError(
+                f"Component {association.component_id!r} initialization evidence does not "
+                f"echo the exact Power Flow/context provenance fields: {tuple(sorted(missing_provenance))!r}."
+            )
         return component, initialization
 
     def registered_versions(self, model_id: str | None = None) -> tuple[tuple[str, str], ...]:
