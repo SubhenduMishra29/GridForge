@@ -93,7 +93,10 @@ class MenuPlugin(QObject):
         menu_bar = main_window.menuBar()
         menu_bar.setObjectName("GridForgeMenuBar")
         menu_bar.setAccessibleName("GridForge application menu")
-        menu_bar.setAccessibleDescription("Application commands grouped by project, editing, view, studies and help.")
+        menu_bar.setAccessibleDescription(
+            "Native application menus: File, Edit, View, Project, Default, Rev Control, "
+            "Library, Warehouse, Rules, Real-Time, Data-X, Tools, Window and Help."
+        )
         self._context = context
         self._menu_bar = menu_bar
         try:
@@ -102,6 +105,7 @@ class MenuPlugin(QObject):
                 menu.setObjectName(f"menu.{spec.menu_id}")
                 menu.setAccessibleName(spec.title)
                 menu.setAccessibleDescription(f"{spec.title} commands")
+                menu.aboutToShow.connect(self.refresh_enabled_states)
                 self._menus[spec.menu_id] = menu
                 self._owned_top_level_menus.append(menu)
                 self._populate_menu(menu, spec.actions, router)
@@ -140,9 +144,8 @@ class MenuPlugin(QObject):
                 submenu.setObjectName(f"menu.{item.menu_id}")
                 submenu.setAccessibleName(item.title)
                 submenu.setAccessibleDescription(f"{item.title} commands")
+                submenu.aboutToShow.connect(self.refresh_enabled_states)
                 self._menus[item.menu_id] = submenu
-                if item.menu_id == "view.panels":
-                    submenu.aboutToShow.connect(self.refresh_enabled_states)
                 self._populate_menu(submenu, item.items, router)
                 continue
 
