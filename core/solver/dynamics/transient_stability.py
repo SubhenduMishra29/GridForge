@@ -1381,7 +1381,8 @@ class TransientStabilitySolver:
         if owner is None:
             capture_status = "UNAVAILABLE" if not failures else "FAILED"
             reason = "Network solver has no bound event-state owner." if not failures else "; ".join(failures)
-            runtime_status = "OWNER_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
+            if runtime_status == observation_status:
+                runtime_status = "OWNER_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
         else:
             try:
                 event_state = getattr(owner, "event_state", None)
@@ -1391,7 +1392,8 @@ class TransientStabilitySolver:
             if event_state is None:
                 capture_status = "UNAVAILABLE" if not failures else "FAILED"
                 reason = "Bound network owner does not expose detached event state." if not failures else "; ".join(failures)
-                runtime_status = "EVENT_STATE_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
+                if runtime_status == observation_status:
+                    runtime_status = "EVENT_STATE_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
             else:
                 try:
                     raw_revision = event_state.topology_revision
