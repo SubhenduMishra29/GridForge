@@ -187,4 +187,254 @@ class DynamicMachineModelRegistry:
         return tuple(self._associations[key] for key in sorted(self._associations))
 
 
+def resolve_dynamic_component_conductor_bindings(
+    network: object,
+    topology_snapshot: object,
+    phase_domain_network: object,
+    *,
+    component_equipment: Mapping[str, tuple[str, str, str]],
+    conductor_roles_by_equipment: Mapping[tuple[str, str], tuple[str, ...]],
+):
+    """Resolve explicit dynamic-component conductors to exact Core Bus nodes.
+
+    component_equipment maps each solver component identity to
+    (equipment_type, equipment_id, expected_bus_id). The separate conductor
+    inventory is mandatory. No bus, phase, conductor, or terminal association
+    is inferred from names, labels, nominal voltage, or machine parameters.
+    """
+    from core.network.phase_domain_conductor_network import (
+        PhaseDomainConductorNetwork,
+        PhaseDomainConnectionKind,
+        PhaseDomainNodeKind,
+    )
+    from core.network.topology_snapshot import TopologySnapshot
+    from core.solver.dynamics.component_contract import (
+        DynamicComponentConductorBinding,
+        validate_component_conductor_bindings,
+    )
+
+    if network is None or not callable(getattr(network, "get_by_identity", None)):
+        raise TypeError("An authoritative Core Network is required.")
+    if not isinstance(topology_snapshot, TopologySnapshot):
+        raise TypeError("topology_snapshot must be the canonical TopologySnapshot.")
+    if not isinstance(phase_domain_network, PhaseDomainConductorNetwork):
+        raise TypeError("phase_domain_network must be PhaseDomainConductorNetwork.")
+    if getattr(network, "topology_dirty", True):
+        raise ValueError("Dynamic conductor binding requires clean captured Core topology.")
+    canonical_snapshot = getattr(network, "topology_snapshot", None)
+    if not isinstance(canonical_snapshot, TopologySnapshot) or canonical_snapshot != topology_snapshot:
+        raise ValueError("Supplied topology snapshot is not the authoritative Network snapshot.")
+    scope = (
+        topology_snapshot.project_id,
+        topology_snapshot.activation_generation,
+        topology_snapshot.topology_revision,
+    )
+    graph_scope = (
+        phase_domain_network.project_id,
+        phase_domain_network.activation_generation,
+        phase_domain_network.topology_revision,
+    )
+    if graph_scope != scope:
+        raise ValueError(
+            "Phase-domain graph project, activation generation and topology revision "
+            "must match the canonical topology snapshot exactly."
+        )
+    if not isinstance(component_equipment, Mapping) or not component_equipment:
+        raise ValueError("component_equipment must explicitly map every dynamic component.")
+    if not isinstance(conductor_roles_by_equipment, Mapping):
+        raise TypeError("conductor_roles_by_equipment must be an explicit mapping.")
+
+    normalized_components: dict[str, tuple[str, str, str]] = {}
+    used_equipment: set[str] = set()
+    for raw_component_id, raw_target in component_equipment.items():
+        if not isinstance(raw_component_id, str) or not raw_component_id.strip():
+            raise ValueError("Dynamic component identities must be non-empty strings.")
+        if not isinstance(raw_target, tuple) or len(raw_target) != 3:
+            raise TypeError(
+                "Each component target must be (equipment_type, equipment_id, expected_bus_id)."
+            )
+        equipment_type, equipment_id, expected_bus_id = raw_target
+        values = (equipment_type, equipment_id, expected_bus_id)
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            raise ValueError("Dynamic component equipment targets must contain three non-empty strings.")
+        component_id = raw_component_id.strip()
+        target = tuple(value.strip() for value in values)
+        if target[0] not in {"generator", "motor", "load"}:
+            raise ValueError(f"Unsupported dynamic equipment type {target[0]!r}.")
+        if target[1] in used_equipment:
+            raise ValueError("One Core equipment identity cannot be bound to multiple dynamic components.")
+        used_equipment.add(target[1])
+        if component_id in normalized_components:
+            raise ValueError(f"Duplicate dynamic component identity {component_id!r}.")
+        normalized_components[component_id] = target
+
+    expected_inventory_keys = {(item[0], item[1]) for item in normalized_components.values()}
+    if set(conductor_roles_by_equipment) != expected_inventory_keys:
+        raise ValueError(
+            "Explicit conductor inventory must cover exactly the mapped dynamic equipment identities."
+        )
+
+    bindings = []
+    for component_id, (equipment_type, equipment_id, expected_bus_id) in sorted(normalized_components.items()):
+        try:
+            device = network.get_by_identity(equipment_id)
+        except (KeyError, LookupError) as exc:
+            raise ValueError(f"Unknown dynamic equipment identity {equipment_id!r}.") from exc
+        actual_type = str(getattr(device, "TYPE", "")).strip().lower()
+        if actual_type != equipment_type:
+            raise ValueError(
+                f"Dynamic equipment {equipment_id!r} has type {actual_type!r}, "
+                f"not the explicitly mapped type {equipment_type!r}."
+            )
+        if getattr(device, "in_service", True) is not True:
+            raise ValueError(f"Dynamic equipment {equipment_id!r} is not in service.")
+        terminals = tuple(getattr(device, "terminals", ()) or ())
+        if not terminals:
+            terminal = getattr(device, "terminal", None)
+            terminals = () if terminal is None else (terminal,)
+        if len(terminals) != 1:
+            raise ValueError(
+                f"Dynamic equipment {equipment_id!r} must expose exactly one canonical Terminal."
+            )
+        terminal = terminals[0]
+        terminal_role = getattr(terminal, "role", None)
+        if (
+            getattr(terminal, "owner", None) is not device
+            or not isinstance(terminal_role, str)
+            or not terminal_role.strip()
+        ):
+            raise ValueError(
+                f"Dynamic equipment {equipment_id!r} does not expose an owned canonical Terminal."
+            )
+        attachments = tuple(
+            item for item in topology_snapshot.equipment_bus_attachments
+            if item.equipment_id == equipment_id
+            and item.equipment_type == equipment_type
+            and item.terminal_role == terminal_role
+        )
+        if len(attachments) != 1 or attachments[0].bus_attachment_id is None:
+            raise ValueError(
+                f"Dynamic equipment {equipment_id!r} requires exactly one canonical Bus attachment."
+            )
+        attachment = attachments[0]
+        if attachment.bus_id != expected_bus_id:
+            raise ValueError(
+                f"Dynamic component {component_id!r} Bus identity contradicts Core topology: "
+                f"expected {expected_bus_id!r}, found {attachment.bus_id!r}."
+            )
+
+        raw_roles = conductor_roles_by_equipment[(equipment_type, equipment_id)]
+        if isinstance(raw_roles, (str, bytes)):
+            raise TypeError("Physical conductor roles must be an ordered collection, not a string.")
+        roles = tuple(raw_roles)
+        if not roles or any(not isinstance(role, str) or not role.strip() for role in roles):
+            raise ValueError(f"Dynamic equipment {equipment_id!r} requires explicit conductor roles.")
+        normalized_roles = tuple(role.strip().upper() for role in roles)
+        if len(normalized_roles) != len(set(normalized_roles)):
+            raise ValueError(f"Dynamic equipment {equipment_id!r} has duplicate conductor roles.")
+
+        terminal_nodes = tuple(
+            node for node in phase_domain_network.nodes
+            if node.kind is PhaseDomainNodeKind.EQUIPMENT_TERMINAL
+            and node.equipment_id == equipment_id
+            and node.terminal_role == terminal_role
+        )
+        if {node.conductor_role for node in terminal_nodes} != set(normalized_roles):
+            raise ValueError(
+                f"Phase-domain terminal conductor inventory for {equipment_id!r} "
+                "does not exactly match the explicit dynamic conductor inventory."
+            )
+
+        for role in normalized_roles:
+            matching_terminal_nodes = tuple(
+                node for node in terminal_nodes if node.conductor_role == role
+            )
+            if len(matching_terminal_nodes) != 1:
+                raise ValueError(
+                    f"Expected one exact {role} terminal conductor node for {equipment_id!r}; "
+                    f"found {len(matching_terminal_nodes)}."
+                )
+            terminal_node = matching_terminal_nodes[0]
+            incident = phase_domain_network.connections_for_node(terminal_node.node_id)
+            bus_edges = tuple(
+                edge for edge in incident
+                if edge.kind is PhaseDomainConnectionKind.CONTINUITY
+                and (
+                    phase_domain_network.node(
+                        edge.to_node_id if edge.from_node_id == terminal_node.node_id else edge.from_node_id
+                    ).kind is PhaseDomainNodeKind.BUS_CONDUCTOR
+                )
+            )
+            if len(bus_edges) != 1:
+                raise ValueError(
+                    f"Dynamic terminal conductor {terminal_node.node_id!r} must have exactly "
+                    "one explicit continuity edge to its Bus attachment conductor."
+                )
+            edge = bus_edges[0]
+            bus_node_id = edge.to_node_id if edge.from_node_id == terminal_node.node_id else edge.from_node_id
+            bus_node = phase_domain_network.node(bus_node_id)
+            bus_reference = bus_node.topology_reference
+            if (
+                bus_node.kind is not PhaseDomainNodeKind.BUS_CONDUCTOR
+                or bus_node.conductor_role != role
+                or bus_node.bus_id != expected_bus_id
+                or bus_reference is None
+                or not bus_reference.is_bus
+                or bus_reference.bus_reference.object_id != expected_bus_id
+                or bus_reference.bus_reference.attachment_id != attachment.bus_attachment_id
+            ):
+                raise ValueError(
+                    f"Resolved Bus conductor for {equipment_id!r}/{role} does not match "
+                    "the exact canonical Bus attachment."
+                )
+            bus_incident = phase_domain_network.connections_for_node(bus_node_id)
+            busbar_edges = tuple(
+                item for item in bus_incident
+                if item.kind is PhaseDomainConnectionKind.CONTINUITY
+                and phase_domain_network.node(
+                    item.to_node_id if item.from_node_id == bus_node_id else item.from_node_id
+                ).kind is PhaseDomainNodeKind.BUSBAR_CONDUCTOR
+            )
+            if len(busbar_edges) != 1:
+                raise ValueError(
+                    f"Bus attachment conductor {bus_node_id!r} must resolve to exactly one Busbar conductor."
+                )
+            busbar_node = phase_domain_network.node(
+                busbar_edges[0].to_node_id
+                if busbar_edges[0].from_node_id == bus_node_id
+                else busbar_edges[0].from_node_id
+            )
+            if busbar_node.bus_id != expected_bus_id or busbar_node.conductor_role != role:
+                raise ValueError("Resolved Busbar conductor identity or physical role is inconsistent.")
+
+            bindings.append(DynamicComponentConductorBinding(
+                component_id=component_id,
+                equipment_id=equipment_id,
+                equipment_type=equipment_type,
+                terminal_role=terminal_role,
+                conductor_id=terminal_node.conductor_id,
+                conductor_role=role,
+                equipment_conductor_node_id=terminal_node.node_id,
+                bus_conductor_node_id=bus_node.node_id,
+                bus_attachment_id=attachment.bus_attachment_id,
+                bus_id=expected_bus_id,
+                project_id=phase_domain_network.project_id,
+                activation_generation=phase_domain_network.activation_generation,
+                topology_revision=phase_domain_network.topology_revision,
+            ))
+
+    resolved = tuple(bindings)
+    component_ids = tuple(sorted(normalized_components))
+    return tuple(
+        validate_component_conductor_bindings(
+            component_id,
+            tuple(item for item in resolved if item.component_id == component_id),
+            project_id=phase_domain_network.project_id,
+            activation_generation=phase_domain_network.activation_generation,
+            topology_revision=phase_domain_network.topology_revision,
+        )
+        for component_id in component_ids
+    )
+
+
 __all__ = ["DynamicMachineModelAssociation", "DynamicMachineModelRegistry"]
