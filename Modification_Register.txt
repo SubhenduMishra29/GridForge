@@ -25910,3 +25910,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - If complete-set restoration fails, history is marked rollback_failed and the unattempted suffix is quarantined. Mixed-owner and unowned candidate sets do not receive a false whole-set atomicity guarantee; their existing per-simultaneous-batch transaction boundary remains in force.
 - This specifically protects current-time dispatch when a study is initialized at a time that makes multiple previously scheduled events due. Normal future event-boundary dispatch remains deterministic.
 - Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Numerical and engineering acceptance remain pending.
+
+
+[A3.69 — STD-08 rollback preserves detached state dictionary identity | SOURCE CORRECTED | 2026-12-30]
+- Corrected TransientEventState.restore_event_state(): breaker_states and equipment_states are now restored in place after the existing identity-set, value-type and topology-revision validations. The state dictionaries retain their object identity across rollback, so any solver/runtime consumer holding a reference observes the restored values instead of a stale pre-rollback mapping.
+- Snapshot values are first copied into detached local dictionaries before the live mappings are cleared and updated. Active fault and topology revision restoration remain unchanged; the supported TransientFault value is immutable.
+- Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Numerical and engineering acceptance remain pending.
