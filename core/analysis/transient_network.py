@@ -310,6 +310,8 @@ class PreparedTransientStability:
         default_factory=lambda: MappingProxyType({})
     )
     dynamic_component_associations: tuple[object, ...] = ()
+    dynamic_system: MultiMachineSystem = field(init=False, repr=False, compare=False)
+    combined_initial_state: tuple[float, ...] = field(init=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -388,6 +390,50 @@ class PreparedTransientStability:
             raise ValueError("Detached transient Network project identity does not match PreparedTransientStability.")
         if self.network.activation_generation != self.activation_generation:
             raise ValueError("Detached transient Network activation generation does not match PreparedTransientStability.")
+        # Register the already-constructed, equilibrium-validated components
+        # into one deterministic system owned by this exact prepared snapshot.
+        dynamic_system = MultiMachineSystem(
+            self.machines,
+            components=dynamic_components,
+        )
+        machine_state_vector = np.asarray(self.initial_state, dtype=float)
+        expected_machine_state_size = sum(
+            entry.size for entry in dynamic_system.state_layout
+        )
+        if machine_state_vector.ndim != 1 or machine_state_vector.size != expected_machine_state_size:
+            raise ValueError(
+                "Prepared synchronous-machine initial state does not match the registered machine layout."
+            )
+        machine_states = {
+            entry.machine.machine_id: machine_state_vector[
+                entry.state_slice.start:entry.state_slice.stop
+            ].copy()
+            for entry in (
+                dynamic_system._entries[machine.machine_id]
+                for machine in dynamic_system.machines
+            )
+        }
+        component_states = {
+            component_id: tuple(initializations[component_id].state)
+            for component_id in dynamic_system.component_state_layout.component_ids
+        } if dynamic_components else None
+        try:
+            combined_state = dynamic_system.pack_states(
+                machine_states,
+                component_states,
+            )
+        except Exception as exc:
+            raise ValueError(
+                f"Prepared dynamic system rejected its captured initial state: {exc}"
+            ) from exc
+        if combined_state.size != dynamic_system.state_size or not np.all(np.isfinite(combined_state)):
+            raise ValueError("Prepared combined dynamic initial state is dimensionally invalid or non-finite.")
+        object.__setattr__(self, "dynamic_system", dynamic_system)
+        object.__setattr__(
+            self,
+            "combined_initial_state",
+            tuple(float(value) for value in combined_state),
+        )
         if self.network.source_revision != self.source_revision:
             raise ValueError("Detached transient Network source revision does not match PreparedTransientStability.")
         if self.network.topology_revision != self.source_revision[1]:
