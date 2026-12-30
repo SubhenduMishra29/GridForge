@@ -565,8 +565,31 @@ class PreparedTransientStability:
         ).hexdigest()
         manifest = {
             "schema_version": 1,
-            "model_family": "synchronous_machine",
+            "model_family": "multi_machine_with_contract_components",
             "machine_models": tuple(machine_models),
+            "dynamic_system_layout": {
+                "machine_count": self.dynamic_system.machine_count,
+                "component_count": self.dynamic_system.component_count,
+                "state_size": self.dynamic_system.state_size,
+                "machine_slices": tuple({
+                    "machine_id": item.machine_id,
+                    "start": item.start,
+                    "stop": item.stop,
+                } for item in self.dynamic_system.state_layout),
+                "component_slices": tuple({
+                    "component_id": item.component_id,
+                    "start": item.start + sum(
+                        entry.size for entry in self.dynamic_system.state_layout
+                    ),
+                    "stop": item.stop + sum(
+                        entry.size for entry in self.dynamic_system.state_layout
+                    ),
+                } for item in (
+                    () if self.dynamic_system.component_state_layout is None
+                    else self.dynamic_system.component_state_layout.slices
+                )),
+                "combined_initial_state": self.combined_initial_state,
+            },
             "generic_dynamic_components": tuple({
                 "association": self.dynamic_component_associations[index].to_dict(),
                 "component_id": component.identity.component_id,
