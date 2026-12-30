@@ -934,6 +934,35 @@ class DynamicAlgebraicInjectionInput:
 
 
 @dataclass(frozen=True, slots=True)
+class DynamicComponentStageEvaluation:
+    """One immutable component evaluation shared by algebraic and differential DAE equations."""
+
+    injection_input: DynamicAlgebraicInjectionInput
+    component_contexts: Mapping[str, DynamicStageContext]
+    component_evaluations: Mapping[str, DynamicComponentEvaluation]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.injection_input, DynamicAlgebraicInjectionInput):
+            raise DynamicComponentContractError("Stage evaluation requires a typed algebraic injection input.")
+        contexts = dict(self.component_contexts)
+        evaluations = dict(self.component_evaluations)
+        if not contexts or set(contexts) != set(evaluations):
+            raise DynamicComponentContractError("Stage contexts and component evaluations must cover identical non-empty component identities.")
+        for component_id, context in contexts.items():
+            if not str(component_id).strip() or not isinstance(context, DynamicStageContext):
+                raise DynamicComponentContractError("Stage context entries require exact component identities and typed contexts.")
+            if not isinstance(evaluations[component_id], DynamicComponentEvaluation):
+                raise DynamicComponentContractError("Stage evaluation entries must use DynamicComponentEvaluation.")
+            if not isclose(context.simulation_time, self.injection_input.simulation_time, rel_tol=0.0, abs_tol=1e-12):
+                raise DynamicComponentContractError("Component stage context time differs from its injection input.")
+        voltage_maps = {tuple(sorted(context.terminal_voltages_pu.items())) for context in contexts.values()}
+        if len(voltage_maps) != 1:
+            raise DynamicComponentContractError("All component evaluations in one stage must use the same Bus-voltage iterate.")
+        object.__setattr__(self, "component_contexts", MappingProxyType(contexts))
+        object.__setattr__(self, "component_evaluations", MappingProxyType(evaluations))
+
+
+@dataclass(frozen=True, slots=True)
 class DynamicAlgebraicInjectionResult:
     """Algebraic result bound to the exact component-injection input fingerprint."""
 
