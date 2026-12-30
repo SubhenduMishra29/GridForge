@@ -517,7 +517,16 @@ class SLDEditor(QWidget):
                     "left": "left",
                 }.get(key, key)
                 frame = self._region_widgets.get(region_id)
-                visible = frame is not None and not frame.isHidden()
+                if key == "left":
+                    visible = any(
+                        not self._region_widgets[name].isHidden()
+                        for name in ("explorer", "tool_shelf")
+                    )
+                elif key == "inspector":
+                    frame = self._region_widgets.get("sidebar")
+                    visible = frame is not None and not frame.isHidden()
+                else:
+                    visible = frame is not None and not frame.isHidden()
                 remembered = self._last_visible_region_sizes.get(key)
                 value = current[index] if visible and current[index] > 0 else remembered
                 values.append(max(0, int(value)) if value is not None else max(0, current[index]))
@@ -600,8 +609,16 @@ class SLDEditor(QWidget):
             }.get(splitter_id, ())
             if len(region_keys) == len(sizes):
                 for region_id, value in zip(region_keys, sizes):
-                    frame = self._region_widgets.get(region_id)
-                    if frame is not None and frame.isHidden() and value > 0:
+                    frame_id = "sidebar" if region_id == "inspector" else region_id
+                    frame = self._region_widgets.get(frame_id)
+                    if region_id == "left":
+                        hidden = all(
+                            self._region_widgets[name].isHidden()
+                            for name in ("explorer", "tool_shelf")
+                        )
+                    else:
+                        hidden = frame is not None and frame.isHidden()
+                    if hidden and value > 0:
                         self._last_visible_region_sizes[region_id] = int(value)
             # Preferences are persisted across application versions and window
             # geometries. A formerly valid pane size may be smaller than the
