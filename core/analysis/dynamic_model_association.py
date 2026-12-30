@@ -61,6 +61,7 @@ class DynamicMachineModelAssociation:
     project_id: str = ""
     activation_generation: int = 0
     machine_base_mva: float | None = None
+    mechanical_power_basis: str | None = None
     conductor_roles: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
@@ -103,6 +104,10 @@ class DynamicMachineModelAssociation:
             )
         object.__setattr__(self, "disconnected_rotor_policy", policy)
         object.__setattr__(self, "mechanical_power", float(self.mechanical_power))
+        power_basis = self.mechanical_power_basis
+        if power_basis is not None and power_basis != "machine_per_unit":
+            raise ValueError("mechanical_power_basis must be explicitly declared as machine_per_unit when supplied.")
+        object.__setattr__(self, "mechanical_power_basis", power_basis)
         machine_base = self.machine_base_mva
         if machine_base is not None:
             if isinstance(machine_base, bool):
@@ -137,6 +142,7 @@ class DynamicMachineModelAssociation:
             "model_type": self.model_type,
             "mechanical_power": self.mechanical_power,
             "machine_base_mva": self.machine_base_mva,
+            "mechanical_power_basis": self.mechanical_power_basis,
             "conductor_roles": list(self.conductor_roles),
             "parameters": {"H": p.H, "Xd_prime": p.Xd_prime, "D": p.D, "Efd": p.Efd,
                            "initial_delta": p.initial_delta, "initial_omega": p.initial_omega},
@@ -160,6 +166,7 @@ class DynamicMachineModelAssociation:
             model_type=str(data.get("model_type", "")),
             mechanical_power=float(data.get("mechanical_power", 0.0)),
             machine_base_mva=data.get("machine_base_mva"),
+            mechanical_power_basis=data.get("mechanical_power_basis"),
             conductor_roles=data.get("conductor_roles", ()),
             parameters=ClassicalMachineParameters(
                 H=float(parameters["H"]), Xd_prime=float(parameters["Xd_prime"]),
