@@ -1677,12 +1677,12 @@ class TransientStabilitySolver:
             }
             for event in self.event_manager.events
         )
-        runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
-        runtime_event_state = getattr(runtime_owner, "event_state", None)
-        if runtime_event_state is not None:
-            result_provenance["final_detached_network_revision"] = runtime_event_state.topology_revision
-            result_provenance["final_switch_states"] = dict(runtime_event_state.breaker_states)
-            result_provenance["switch_availability_states"] = dict(runtime_event_state.snapshot.switch_available_states)
+        result_provenance.update(self._safe_event_runtime_state_provenance(
+            discontinuities,
+            observation_status=(
+                "OBSERVED_AT_COMPLETION" if execution_status != "failed" else "OBSERVED_AT_FAILURE"
+            ),
+        ))
         conductor_temperatures, thermal_unavailable = self._conductor_temperature_trajectory(times, algebraic_quality, discontinuities)
         if thermal_unavailable:
             result_provenance["unavailable_physical_channels"]["conductor_temperature"] = dict(thermal_unavailable)
