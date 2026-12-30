@@ -4294,3 +4294,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Supply trusted organisational identity/policy authorisation; approval must remain blocked when unavailable.
 - [ ] Source-level acceptance review and register freeze; runtime/test/GUI/engineering acceptance remains deferred.
 - **Status:** source audit complete; implementation open. No runtime or numerical acceptance claimed.
+
+ 
+### 2026-12-30 — Studies / STD-08 first implementation slice
+- [x] Added solver-neutral immutable physical-conductor binding identity contract and strict scope/uniqueness validation in the existing dynamic component contract.
+- [ ] Capture the binding from the canonical Core PhaseDomainConductorNetwork and exact Bus attachment references.
+- [ ] Define explicit component/network current-base and phase/line conversion.
+- [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
+- [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
+- **Disposition:** source groundwork only; Transient Stability remains PARTIAL and is not enabled for heterogeneous component network coupling.
+- **Verification:** source fetch-back only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks remain deferred.
