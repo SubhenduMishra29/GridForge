@@ -1571,7 +1571,7 @@ def build_single_terminal_equipment_conductor_nodes(
 ) -> tuple[tuple[PhaseDomainConductorNode, ...], tuple[PhaseDomainConnection, ...]]:
     """Build explicit phase-domain terminal nodes for single-terminal injections.
 
-    Generator, Motor and Load each own one canonical Terminal, but their
+    Generator, SynchronousMachine, Motor and Load each own one canonical Terminal, but their
     physical phase inventory is not encoded by that generic Terminal role.
     Callers must therefore supply an explicit equipment-to-conductor-role
     inventory. No phase count, conductor role, Bus, or attachment is inferred.
@@ -1592,7 +1592,7 @@ def build_single_terminal_equipment_conductor_nodes(
     if not isinstance(conductor_roles_by_equipment, Mapping):
         raise TypeError("conductor_roles_by_equipment must be an explicit mapping.")
 
-    allowed_types = {"generator", "motor", "load"}
+    allowed_types = {"generator", "synchronous_machine", "motor", "load"}
     allowed_roles = {"A", "B", "C", "N", "PE", "SHIELD", "PILOT", "OTHER"}
     normalized: dict[tuple[str, str], tuple[str, ...]] = {}
     for raw_key, raw_roles in conductor_roles_by_equipment.items():
