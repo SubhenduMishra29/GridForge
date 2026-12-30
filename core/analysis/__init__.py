@@ -33,6 +33,8 @@ from core.analysis.short_circuit_preparation import ShortCircuitPreparation
 from core.analysis.dynamic_model_association import (
     DynamicMachineModelAssociation,
     DynamicMachineModelRegistry,
+    DynamicComponentModelAssociation,
+    DynamicComponentModelRegistry,
     resolve_dynamic_component_conductor_bindings,
 )
 from core.analysis.dynamic_initial_state import (
@@ -113,6 +115,8 @@ __all__ = [
     "ShortCircuitPreparation",
     "DynamicMachineModelAssociation",
     "DynamicMachineModelRegistry",
+    "DynamicComponentModelAssociation",
+    "DynamicComponentModelRegistry",
     "resolve_dynamic_component_conductor_bindings",
     "CLASSICAL_SYNCHRONOUS_MACHINE_MODEL_TYPE",
     "DynamicMachineModelDefinition",
