@@ -493,15 +493,37 @@ class SLDEditor(QWidget):
         }
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
-        """Capture visible splitter geometry without replacing hidden-pane history."""
-        return {
-            splitter_id: tuple(int(value) for value in splitter.sizes())
-            for splitter_id, splitter in self._region_splitters.items()
-            if splitter is not None
-            and splitter.count() >= 2
-            and all(not splitter.widget(index).isHidden() for index in range(splitter.count()))
-            and sum(int(value) for value in splitter.sizes()) > 0
+        """Capture splitter geometry while retaining preferred sizes for hidden panes."""
+        self._capture_last_visible_splitter_sizes()
+        region_keys = {
+            "body": ("left", "canvas", "sidebar"),
+            "left": ("explorer", "tool_shelf"),
+            "center": ("tool_settings", "canvas"),
+            "sidebar": ("inspector", "overlay"),
+            "bottom": ("elements", "diagnostics"),
         }
+        captured: dict[str, tuple[int, ...]] = {}
+        for splitter_id, splitter in self._region_splitters.items():
+            keys = region_keys.get(splitter_id, ())
+            if splitter is None or splitter.count() < 2 or len(keys) != splitter.count():
+                continue
+            current = [int(value) for value in splitter.sizes()]
+            if len(current) != len(keys):
+                continue
+            values = []
+            for index, key in enumerate(keys):
+                region_id = {
+                    "inspector": "inspector",
+                    "left": "left",
+                }.get(key, key)
+                frame = self._region_widgets.get(region_id)
+                visible = frame is not None and not frame.isHidden()
+                remembered = self._last_visible_region_sizes.get(key)
+                value = current[index] if visible and current[index] > 0 else remembered
+                values.append(max(0, int(value)) if value is not None else max(0, current[index]))
+            if sum(values) > 0:
+                captured[splitter_id] = tuple(values)
+        return captured
     def reset_workspace_preferences(self, definition: object) -> None:
         """Discard user overrides so canonical workspace defaults are restored."""
         if hasattr(self, "_region_user_overrides"):
@@ -567,6 +589,20 @@ class SLDEditor(QWidget):
                 raise ValueError(f"Splitter {splitter_id!r} contains invalid dimensions.")
             if sum(sizes) <= 0:
                 raise ValueError(f"Splitter {splitter_id!r} dimensions have no positive extent.")
+            # Preserve hidden panes' saved preferred extents separately from
+            # Qt's zero-sized collapsed geometry so they restore correctly.
+            region_keys = {
+                "body": ("left", "canvas", "sidebar"),
+                "left": ("explorer", "tool_shelf"),
+                "center": ("tool_settings", "canvas"),
+                "sidebar": ("inspector", "overlay"),
+                "bottom": ("elements", "diagnostics"),
+            }.get(splitter_id, ())
+            if len(region_keys) == len(sizes):
+                for region_id, value in zip(region_keys, sizes):
+                    frame = self._region_widgets.get(region_id)
+                    if frame is not None and frame.isHidden() and value > 0:
+                        self._last_visible_region_sizes[region_id] = int(value)
             # Preferences are persisted across application versions and window
             # geometries. A formerly valid pane size may be smaller than the
             # current editor's minimum after a layout change or on a smaller
