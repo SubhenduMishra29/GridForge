@@ -25716,3 +25716,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Generic differential scheme updates preserve the prior evidence envelope but invalidate its ACTIVE lifecycle, preventing an edited scheme from retaining current evidence qualification.
 - Contract scheme_revision is required to equal the next aggregate revision at evidence recording. This lifecycle persistence does not prove live transformer incarnation, commissioning acceptance, numerical compensation validity, ANSI 87T execution readiness or trip authority; existing fail-closed evaluation remains unchanged.
 - Source fetch-back and Git compare only; no tests/imports/compilation/CI/runtime/GUI/persistence round-trip/numerical/protection execution checks.
+
+
+[A3.39 — Read-only live transformer identity readiness projection | 2026-12-30]
+- Added an Application read-only readiness projection for persisted transformer ANSI 87T adapter evidence, resolving the exact protected object through authoritative Core Network identity.
+- Requires a live Core Transformer and exact immutable equipment_incarnation_id match with the persisted contract/lifecycle. Missing Network, wrong object type or missing/legacy-unqualified incarnation cannot produce EVIDENCE_COMPLETE.
+- Preserves explicit INVALIDATED and contract-fingerprint STALE states before live identity lookup; retains MISSING, STALE, UNQUALIFIED and EVIDENCE_COMPLETE distinctions from the existing persistence/lifecycle projection.
+- Does not compare the aggregate Protection revision, because unrelated project changes must not stale a scheme. Relies on the existing scheme-update route to invalidate evidence; per-scheme revision authority remains a known limitation for out-of-band mutation.
+- Read-only only. No commissioning, compensation calculation, ANSI 87T evaluation, execution authorization, trip authority or breaker operation.
+- Source-only change. No tests/imports/compilation/CI/runtime/GUI/persistence round-trip/numerical/protection execution checks. Selective reconciliation against the refreshed canonical #2022 base remains required.
