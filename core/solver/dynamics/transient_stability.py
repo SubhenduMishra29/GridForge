@@ -1356,9 +1356,25 @@ class TransientStabilitySolver:
     ) -> Mapping[str, object]:
         """Return one immutable runtime-state projection for batch and step failures."""
         owner = getattr(self.dae_solver.network_solver, "__self__", None)
+        if owner is None:
+            return MappingProxyType({
+                "final_detached_network_revision": None,
+                "final_switch_states": MappingProxyType({}),
+                "switch_availability_states": MappingProxyType({}),
+                "final_event_runtime_state_status": "OWNER_UNAVAILABLE",
+                "event_runtime_state_capture_status": "UNAVAILABLE",
+                "event_runtime_state_unavailable_reason": "Network solver has no bound event-state owner.",
+            })
         event_state = getattr(owner, "event_state", None)
         if event_state is None:
-            return MappingProxyType({})
+            return MappingProxyType({
+                "final_detached_network_revision": None,
+                "final_switch_states": MappingProxyType({}),
+                "switch_availability_states": MappingProxyType({}),
+                "final_event_runtime_state_status": "EVENT_STATE_UNAVAILABLE",
+                "event_runtime_state_capture_status": "UNAVAILABLE",
+                "event_runtime_state_unavailable_reason": "Bound network owner does not expose detached event state.",
+            })
         statuses = {item.post_status for item in discontinuities}
         if statuses.intersection({
             "dispatch_failed_partial_commit",
@@ -1377,6 +1393,8 @@ class TransientStabilitySolver:
             "final_switch_states": MappingProxyType(dict(event_state.breaker_states)),
             "switch_availability_states": MappingProxyType(dict(event_state.snapshot.switch_available_states)),
             "final_event_runtime_state_status": status,
+            "event_runtime_state_capture_status": "CAPTURED",
+            "event_runtime_state_unavailable_reason": None,
         })
 
     def _refresh_component_coupling_seed(self, solution: DAESolution) -> None:
