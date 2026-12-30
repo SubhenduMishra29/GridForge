@@ -25680,3 +25680,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Added DynamicCurrentBaseConversion and convert_dynamic_terminal_current_to_system_pu() for balanced three-phase line-to-line RMS voltage bases, three-phase MVA bases and line-current RMS amperes.
 - Validates component current base against MVA/(sqrt(3) × kV), converts component pu current to amperes, then into the explicit Study system current base.
 - This does not perform positive-sequence-to-phase-conductor allocation or DAE network injection. Those remain open. Source fetch-back only; no executable/numerical verification.
+
+[A3.35 — Typed transient phase-conductor current injections | 2026-12-30]
+- Added explicit optional phase_sequence declaration to DynamicTerminalOutput; mapping requires ABC or ACB.
+- Added immutable DynamicConductorCurrentInjection with exact equipment/conductor/Bus identities, physical A, system pu current and project/activation/topology provenance.
+- Added map_positive_sequence_current_to_conductors(), which requires a validated base conversion and exactly one A/B/C binding for the same terminal/Bus, then applies explicit 120-degree phase rotation.
+- No neutral, earth, shield or auxiliary currents are synthesized. Records are not yet consumed by TransientNetworkSolver; positive-sequence reduction and iterative DAE algebraic coupling remain open.
+- Source fetch-back only; no executable or numerical verification.
