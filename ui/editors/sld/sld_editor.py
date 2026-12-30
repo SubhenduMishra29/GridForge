@@ -401,8 +401,13 @@ class SLDEditor(QWidget):
         # Nested splitters can receive their first usable geometry after the
         # parent editor's show/resize events. Observe their resize events so
         # pending initialization always gets another geometry-ready attempt.
-        for splitter in self._region_splitters.values():
+        self._workspace_splitter_user_adjustments: set[str] = set()
+        for splitter_id, splitter in self._region_splitters.items():
             splitter.installEventFilter(self)
+            splitter.splitterMoved.connect(
+                lambda _position, _index, region_splitter_id=splitter_id:
+                    self._on_workspace_splitter_moved(region_splitter_id)
+            )
         self._presentation_maximized = False
         self._maximize_callback = None
 
@@ -546,6 +551,7 @@ class SLDEditor(QWidget):
         self._last_visible_region_sizes.clear()
         # Deferred dimensions are scoped to one workspace realization only.
         self._pending_workspace_splitter_sizes.clear()
+        self._workspace_splitter_user_adjustments.clear()
         for region in getattr(definition, "regions", ()) or ():
             region_id = getattr(region, "region_id", "")
             frame = self._region_widgets.get(region_id)
@@ -575,6 +581,7 @@ class SLDEditor(QWidget):
         # A new preference application supersedes any dimensions deferred by
         # an earlier workspace activation on this reusable editor widget.
         self._pending_workspace_splitter_sizes.clear()
+        self._workspace_splitter_user_adjustments.clear()
 
         # The editor widget may be reused across workspaces. Its in-memory
         # collapse/restore snapshots must be rebuilt from the target workspace,
@@ -817,6 +824,10 @@ class SLDEditor(QWidget):
         pending = self._pending_workspace_splitter_sizes
         remaining: dict[str, list[int]] = {}
         for splitter_id, sizes in pending.items():
+            # A user drag takes precedence over a saved dimension that was
+            # waiting for this nested splitter to receive usable geometry.
+            if splitter_id in self._workspace_splitter_user_adjustments:
+                continue
             splitter = self._region_splitters.get(splitter_id)
             if (
                 splitter is None
@@ -857,6 +868,11 @@ class SLDEditor(QWidget):
         ):
             self._realize_pending_initial_sizes()
         return super().eventFilter(watched, event)
+
+    def _on_workspace_splitter_moved(self, splitter_id: str) -> None:
+        """Give an engineer's drag precedence over deferred saved geometry."""
+        if splitter_id in self._pending_workspace_splitter_sizes:
+            self._workspace_splitter_user_adjustments.add(splitter_id)
 
     def _capture_last_visible_splitter_sizes(self) -> None:
         """Remember non-collapsed user sizes before a panel is hidden."""
