@@ -252,7 +252,7 @@ class DetachedTransientNetworkState:
                 tuple(item for item in self.component_conductor_bindings if item.component_id == component_id),
                 project_id=str(self.project_id or ""),
                 activation_generation=int(self.activation_generation or 0),
-                topology_revision=int(self.topology_revision if self.topology_revision is not None else -1),
+                topology_revision=int(binding_source_topology_revision if binding_source_topology_revision is not None else -1),
             )
         object.__setattr__(self, "machine_base_mva", MappingProxyType(machine_bases))
         nominal_frequency = self.nominal_frequency_hz
