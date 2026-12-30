@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from typing import Any
 
 from ui.styling import resolve_style_tokens
@@ -57,9 +59,9 @@ class EngineeringEditorHost(QWidget):
         return self._shutdown_complete
 
     @property
-    def shutdown_progress(self) -> dict[str, object]:
+    def shutdown_progress(self) -> MappingProxyType:
         """Return a detached snapshot of host shutdown state without advancing it."""
-        return {
+        return MappingProxyType({
             "started": self._shutdown_requested,
             "in_progress": self._shutdown_in_progress,
             "complete": self._shutdown_complete,
@@ -76,7 +78,7 @@ class EngineeringEditorHost(QWidget):
                 (editor_id, tuple(sorted(steps)))
                 for editor_id, steps in self._editor_removal_completed_steps.items()
             ),
-        }
+        })
 
     def shutdown(self) -> None:
         """Tear down all editors; a failed phase remains registered for retry."""
