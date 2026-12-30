@@ -1181,7 +1181,12 @@ class SLDEditor(QWidget):
             # Option 2: allow choices while maximized, but keep panels hidden.
             # Contextual automation cannot overwrite the user's pending restore state.
             if user:
+                previous_restore = self._restore_visibility.get(
+                    region_id, not frame.isHidden()
+                )
                 self._restore_visibility[region_id] = visible
+                if previous_restore != visible:
+                    self._invalidate_deferred_splitter_preferences(region_id)
             self._sync_panel_buttons()
             self.region_visibility_changed.emit(region_id, bool(self.region_visibility(region_id)))
             return
