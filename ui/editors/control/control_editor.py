@@ -116,13 +116,15 @@ class ControlEditor(QWidget):
         }
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
-        """Capture actual child dimensions for each stable editor splitter."""
+        """Capture visible splitter geometry without replacing hidden-pane history."""
         return {
             splitter_id: tuple(int(value) for value in splitter.sizes())
             for splitter_id, splitter in self._region_splitters.items()
-            if splitter is not None and splitter.count() >= 2 and sum(int(value) for value in splitter.sizes()) > 0
+            if splitter is not None
+            and splitter.count() >= 2
+            and all(not splitter.widget(index).isHidden() for index in range(splitter.count()))
+            and sum(int(value) for value in splitter.sizes()) > 0
         }
-
     def reset_workspace_preferences(self, definition: object) -> None:
         """Discard user overrides so canonical workspace defaults are restored."""
         if hasattr(self, "_region_user_overrides"):
