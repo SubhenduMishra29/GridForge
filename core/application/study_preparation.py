@@ -266,6 +266,20 @@ class StudyPreparationService:
         component_equipment: dict[str, tuple[str, str, str]] = {}
         conductor_roles_by_equipment: dict[tuple[str, str], tuple[str, ...]] = {}
         associations = dynamic_models.all()
+        machine_equipment_ids = {str(item.machine_id) for item in associations}
+        machine_component_ids = set(machine_equipment_ids)
+        generic_equipment_ids = {item.equipment_id for item in component_associations}
+        generic_component_ids = {item.component_id for item in component_associations}
+        if machine_equipment_ids & generic_equipment_ids:
+            raise ValueError(
+                "One canonical Core equipment identity cannot be registered simultaneously "
+                "as a synchronous-machine model and a generic dynamic component."
+            )
+        if machine_component_ids & generic_component_ids:
+            raise ValueError(
+                "Synchronous-machine and generic dynamic component IDs must be globally unique "
+                "within one transient study."
+            )
         machine_connection_paths: dict[str, tuple[str, ...]] = {}
         machine_rotor_policies: dict[str, str] = {}
         machine_base_mva: dict[str, float] = {}
