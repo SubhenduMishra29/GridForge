@@ -108,6 +108,7 @@ class MainWindow(QMainWindow):
         self._project_state_label: QLabel | None = None
         self._shutdown_diagnostics_label: QLabel | None = None
         self._shutdown_diagnostics_snapshot: dict[str, object] = {}
+        self._shutdown_diagnostics_history: list[dict[str, object]] = []
         self._workspace_activation_handler: Callable[[str], None] | None = None
         self._contextual_toolbar: QToolBar | None = None
         self._contextual_action_router: Any | None = None
@@ -977,8 +978,19 @@ class MainWindow(QMainWindow):
         """Publish a detached shutdown summary in the persistent shell status area."""
         if not isinstance(snapshot, dict):
             raise TypeError("shutdown diagnostics snapshot must be a dictionary.")
-        self._shutdown_diagnostics_snapshot = dict(snapshot)
-        lifecycle = snapshot.get("lifecycle")
+        detached_snapshot = {
+            key: dict(value) if isinstance(value, dict) else value
+            for key, value in snapshot.items()
+        }
+        self._shutdown_diagnostics_snapshot = detached_snapshot
+        attempt = len(self._shutdown_diagnostics_history) + 1
+        self._shutdown_diagnostics_history.append({
+            "attempt": attempt,
+            "snapshot": {
+                key: dict(value) if isinstance(value, dict) else value
+                for key, value in detached_snapshot.items()
+            },
+        })        lifecycle = snapshot.get("lifecycle")
         editor_host = snapshot.get("editor_host")
         lifecycle_phase = str(lifecycle.get("phase", "unknown")) if isinstance(lifecycle, dict) else "unavailable"
         pending_editors = tuple(editor_host.get("registered_editor_ids", ())) if isinstance(editor_host, dict) else ()
@@ -1007,6 +1019,20 @@ class MainWindow(QMainWindow):
     def shutdown_diagnostics(self) -> dict[str, object]:
         """Return a detached snapshot of the last published shutdown diagnostics."""
         return dict(self._shutdown_diagnostics_snapshot)
+
+    @property
+    def shutdown_diagnostics_history(self) -> tuple[dict[str, object], ...]:
+        """Return detached reports for every failed shutdown publication attempt."""
+        return tuple(
+            {
+                "attempt": entry["attempt"],
+                "snapshot": {
+                    key: dict(value) if isinstance(value, dict) else value
+                    for key, value in entry["snapshot"].items()
+                },
+            }
+            for entry in self._shutdown_diagnostics_history
+        )
 
     def _initialize_window(self) -> None:
         """Initialize basic Qt window properties."""
