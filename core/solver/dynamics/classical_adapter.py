@@ -80,15 +80,32 @@ class ClassicalMachineContractAdapter:
             ensure_ascii=False,
             separators=(",", ":"),
         )
-        if set(context.terminal_bus_ids) != {terminal_key} or set(context.terminal_voltage_bases_kv) != {terminal_key}:
-            raise ValueError("Classical-machine stage requires exactly one canonical terminal-to-Bus and voltage-base binding.")
-        bus_id = context.terminal_bus_ids[terminal_key]
+        if context.terminal_bus_ids:
+            if set(context.terminal_bus_ids) != {terminal_key}:
+                raise ValueError("Classical-machine stage requires exactly one canonical terminal-to-Bus binding.")
+            bus_id = context.terminal_bus_ids[terminal_key]
+        else:
+            # The factory's initial Power Flow context carries the exact Bus
+            # identity in provenance; subsequent DAE stages carry the explicit
+            # terminal-to-Bus map. Neither path resolves by display label.
+            bus_id = provenance.get("bus_id", "")
         if bus_id != provenance.get("bus_id") or bus_id != self.machine.bus_id:
             raise ValueError("Classical-machine terminal Bus does not match its exact prepared equipment binding.")
-        if set(context.terminal_voltages_pu) != {terminal_key}:
-            raise ValueError("Classical-machine voltage input must use the canonical equipment/terminal identity key.")
-        voltage = context.terminal_voltages_pu[terminal_key]
-        voltage_base = context.terminal_voltage_bases_kv[terminal_key]
+        if context.terminal_voltage_bases_kv:
+            if set(context.terminal_voltage_bases_kv) != {terminal_key}:
+                raise ValueError("Classical-machine stage requires exactly one terminal voltage-base binding.")
+            voltage_base = context.terminal_voltage_bases_kv[terminal_key]
+        else:
+            try:
+                voltage_base = float(provenance["bus_voltage_base_kv"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError("Classical-machine stage lacks its exact Power Flow voltage base.") from exc
+        if terminal_key in context.terminal_voltages_pu:
+            voltage = context.terminal_voltages_pu[terminal_key]
+        elif bus_id in context.terminal_voltages_pu:
+            voltage = context.terminal_voltages_pu[bus_id]
+        else:
+            raise ValueError("Classical-machine stage has no voltage for its exact bound terminal Bus.")
         try:
             captured_base = float(provenance["bus_voltage_base_kv"])
         except (KeyError, TypeError, ValueError) as exc:
