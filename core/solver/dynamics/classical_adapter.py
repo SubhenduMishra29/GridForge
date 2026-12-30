@@ -9,7 +9,7 @@ import numpy as np
 from .component_contract import (
     DynamicComponentEvaluation, DynamicComponentIdentity,
     DynamicInitializationResult, DynamicStageContext,
-    DynamicStateDescriptor, DynamicTerminalOutput,
+    DynamicStateDescriptor, DynamicTerminalIdentity, DynamicTerminalOutput,
     validate_component_evaluation,
 )
 from .machine_models import ClassicalSynchronousMachine
@@ -63,34 +63,86 @@ class ClassicalMachineContractAdapter:
             ),
         )
 
+    def _stage_inputs(
+        self, context: DynamicStageContext
+    ) -> tuple[complex, float, DynamicTerminalIdentity, float]:
+        """Resolve voltage and inputs only from the exact prepared Core terminal."""
+        import json
+
+        provenance = context.provenance
+        equipment_id = provenance.get("equipment_id", "")
+        terminal_role = provenance.get("terminal_role", "")
+        if not equipment_id or not terminal_role:
+            raise ValueError("Classical-machine stage requires exact Core equipment and terminal-role provenance.")
+        identity = DynamicTerminalIdentity(equipment_id, terminal_role)
+        terminal_key = json.dumps(
+            [identity.equipment_id, identity.terminal_role],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        if set(context.terminal_bus_ids) != {terminal_key} or set(context.terminal_voltage_bases_kv) != {terminal_key}:
+            raise ValueError("Classical-machine stage requires exactly one canonical terminal-to-Bus and voltage-base binding.")
+        bus_id = context.terminal_bus_ids[terminal_key]
+        if bus_id != provenance.get("bus_id") or bus_id != self.machine.bus_id:
+            raise ValueError("Classical-machine terminal Bus does not match its exact prepared equipment binding.")
+        if set(context.terminal_voltages_pu) != {terminal_key}:
+            raise ValueError("Classical-machine voltage input must use the canonical equipment/terminal identity key.")
+        voltage = context.terminal_voltages_pu[terminal_key]
+        voltage_base = context.terminal_voltage_bases_kv[terminal_key]
+        try:
+            captured_base = float(provenance["bus_voltage_base_kv"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Classical-machine stage lacks its captured Power Flow voltage base.") from exc
+        if not np.isclose(voltage_base, captured_base, rtol=1e-9, atol=1e-12):
+            raise ValueError("Classical-machine terminal voltage base does not match the captured Power Flow provenance.")
+        if provenance.get("component_id") != self.machine.machine_id:
+            raise ValueError("Classical-machine component identity does not match the prepared stage provenance.")
+        try:
+            mechanical_power = float(context.external_inputs_pu["mechanical_power"])
+        except KeyError as exc:
+            raise ValueError("Classical-machine stage requires explicit mechanical_power input.") from exc
+        return complex(voltage), float(voltage_base), identity, mechanical_power
+
     def initialize(self, context: DynamicStageContext) -> DynamicInitializationResult:
         try:
-            voltage = context.terminal_voltages_pu[self.machine.bus_id]
-            mechanical_power = context.external_inputs_pu["mechanical_power"]
+            voltage, voltage_base, _, mechanical_power = self._stage_inputs(context)
+            electrical_power = complex(
+                context.external_inputs_pu["electrical_power_p"],
+                context.external_inputs_pu["electrical_power_q"],
+            )
+            phase_sequence = context.provenance["phase_sequence"]
         except KeyError as exc:
-            raise ValueError(f"Missing required initialization input: {exc.args[0]}.") from exc
+            raise ValueError(f"Missing required classical-machine Power Flow input: {exc.args[0]}.") from exc
+        if phase_sequence not in {"ABC", "ACB"}:
+            raise ValueError("Classical-machine phase sequence must be explicitly declared as ABC or ACB.")
         state = self.machine.initial_state(
-            terminal_voltage=voltage, mechanical_power=mechanical_power,
+            terminal_voltage=voltage,
+            electrical_power=electrical_power,
+            mechanical_power=mechanical_power,
             time=context.simulation_time,
         )
         output = self.machine.electrical_output(
             state=state, terminal_voltage=voltage, time=context.simulation_time,
         )
+        power_residual = abs(complex(output.active_power, output.reactive_power) - electrical_power)
         derivatives = self.machine.derivatives(
             state=state, terminal_voltage=voltage,
             mechanical_power=mechanical_power, electrical_power=output.active_power,
             time=context.simulation_time,
         )
-        residual = float(np.linalg.norm(derivatives, ord=2))
+        residual = max(float(np.linalg.norm(derivatives, ord=2)), float(power_residual))
         return DynamicInitializationResult(
             state=tuple(float(value) for value in state),
             equilibrium_residual_norm=residual,
             equilibrium_tolerance=self.equilibrium_tolerance,
             equilibrium_verified=residual <= self.equilibrium_tolerance,
             provenance={
+                **dict(context.provenance),
                 "initializer": "ClassicalSynchronousMachine.initial_state",
-                "residual": "Euclidean norm of classical derivative vector",
-                "topology_revision": str(context.topology_revision),
+                "residual": "maximum of classical derivative norm and complex Power Flow P/Q residual",
+                "component_model_version": self.model_version,
+                "terminal_voltage_base_kv": format(voltage_base, ".17g"),
+                "phase_sequence": phase_sequence,
             },
         )
 
@@ -98,10 +150,12 @@ class ClassicalMachineContractAdapter:
         self, context: DynamicStageContext, state: Sequence[float]
     ) -> DynamicComponentEvaluation:
         try:
-            voltage = context.terminal_voltages_pu[self.machine.bus_id]
-            mechanical_power = context.external_inputs_pu["mechanical_power"]
+            voltage, voltage_base, terminal_identity, mechanical_power = self._stage_inputs(context)
+            phase_sequence = context.provenance["phase_sequence"]
         except KeyError as exc:
-            raise ValueError(f"Missing required stage input: {exc.args[0]}.") from exc
+            raise ValueError(f"Missing required classical-machine stage input: {exc.args[0]}.") from exc
+        if phase_sequence not in {"ABC", "ACB"}:
+            raise ValueError("Classical-machine phase sequence must be explicitly declared as ABC or ACB.")
         local_state = np.asarray(tuple(state), dtype=float)
         electrical = self.machine.electrical_output(
             state=local_state, terminal_voltage=voltage, time=context.simulation_time,
@@ -115,16 +169,21 @@ class ClassicalMachineContractAdapter:
             derivatives=tuple(float(value) for value in derivative),
             terminal_outputs=(DynamicTerminalOutput(
                 terminal_id=self.terminal_id,
+                terminal_identity=terminal_identity,
                 terminal_voltage_pu=electrical.terminal_voltage,
                 current_injection_pu=electrical.current,
                 active_power_pu=electrical.active_power,
                 reactive_power_pu=electrical.reactive_power,
                 current_base_a=self.current_base_a,
                 power_base_mva=self.power_base_mva,
+                voltage_base_kv=voltage_base,
+                base_convention="three_phase_line_to_line_rms",
+                phase_sequence=phase_sequence,
             ),),
         )
         validate_component_evaluation(self, local_state, result)
         return result
+
 
 
 __all__ = ["ClassicalMachineContractAdapter"]
