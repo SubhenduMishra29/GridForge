@@ -114,6 +114,12 @@ from .services.measurement_channel_service import MeasurementChannelService
 from .services.instrumentation_wiring_service import InstrumentationWiringService
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .services.temperature_instrument_service import TemperatureInstrumentService
+from .commissioning_authorization import (
+    CommissioningAuthorization,
+    CommissioningAuthorizationRequest,
+    OrganisationalCommissioningIdentityProvider,
+    require_commissioning_authorization,
+)
 from .commands.temperature_instrument_commands import SET_TEMPERATURE_INSTRUMENT_INVENTORY
 from .measurement_channel_qualification import is_instrument_backed_measurement_source_type
 from .protection_dependency import build_protection_dependency_registry
@@ -172,7 +178,8 @@ class Application:
                  protection_execution_audit_store: ProtectionExecutionAuditStore | None = None,
                  instrumentation_wiring_service: InstrumentationWiringService | None = None,
                  temperature_instrument_service: TemperatureInstrumentService | None = None,
-                 project_instrumentation_service: ProjectInstrumentationService | None = None) -> None:
+                 project_instrumentation_service: ProjectInstrumentationService | None = None,
+                 commissioning_identity_provider: OrganisationalCommissioningIdentityProvider | None = None) -> None:
         if not isinstance(command_manager, CommandManager): raise TypeError("Application command_manager must be a CommandManager.")
         if read_service is not None and not isinstance(read_service, ReadService): raise TypeError("Application read_service must implement ReadService.")
         if control_signal_mapping is not None and not isinstance(control_signal_mapping, ControlSignalMapping): raise TypeError("Application control_signal_mapping must be a ControlSignalMapping or None.")
@@ -190,6 +197,10 @@ class Application:
             project_instrumentation_service, ProjectInstrumentationService
         ):
             raise TypeError("project_instrumentation_service must be a ProjectInstrumentationService or None.")
+        if commissioning_identity_provider is not None and not callable(
+            getattr(commissioning_identity_provider, "authorize_commissioning", None)
+        ):
+            raise TypeError("commissioning_identity_provider must implement authorize_commissioning or be None.")
         if protection_execution_audit_store is not None and not isinstance(protection_execution_audit_store, ProtectionExecutionAuditStore):
             raise TypeError("protection_execution_audit_store must be a ProtectionExecutionAuditStore or None.")
         self._protection_execution_audit_store = protection_execution_audit_store
@@ -216,6 +227,7 @@ class Application:
         self._instrumentation_wiring_service = instrumentation_wiring_service
         self._temperature_instrument_service = temperature_instrument_service
         self._project_instrumentation_service = project_instrumentation_service
+        self._commissioning_identity_provider = commissioning_identity_provider
         self._project_instrumentation = ProjectInstrumentationCollection("unbound")
         self._measurement_channel_service = measurement_channel_service
         self._measurement_channel_read_service = (
@@ -10089,6 +10101,33 @@ class Application:
         if service.project_id != lifecycle.context.project_id or service.activation_generation != lifecycle.activation_generation:
             raise RuntimeError("Temperature instrument inventory is stale for the active project generation.")
         return service.inventory
+
+    def authorize_commissioning(
+        self, request: CommissioningAuthorizationRequest
+    ) -> CommissioningAuthorization:
+        """Require organisational authorization for one exact active-project evidence revision.
+
+        The provider is deployment-injected. Missing, unavailable, malformed,
+        stale or mismatched authorization always blocks commissioning.
+        """
+        if not isinstance(request, CommissioningAuthorizationRequest):
+            raise TypeError("request must be a CommissioningAuthorizationRequest.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if (
+                not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+                or lifecycle.context is None
+            ):
+                raise RuntimeError("Commissioning authorization requires an active project.")
+            if (
+                request.project_id != lifecycle.context.project_id
+                or request.activation_generation != lifecycle.activation_generation
+            ):
+                raise RuntimeError("Commissioning authorization request belongs to a stale project activation.")
+            return require_commissioning_authorization(
+                self._commissioning_identity_provider, request
+            )
 
     def read_temperature_instrument_details(self) -> tuple[TemperatureInstrumentReadModel, ...]:
         """Return detached per-instrument engineering projections for the active project."""
