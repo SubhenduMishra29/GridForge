@@ -300,9 +300,12 @@ class SLDEditor(QWidget):
         body.setStretchFactor(0, 0)
         body.setStretchFactor(1, 1)
         body.setStretchFactor(2, 0)
-        # One compact left workstation column, the largest possible drawing
-        # surface, and a right-side properties/inspector region.
-        body.setSizes([260, 900, 240])
+        # Match the reference's narrow left engineering-tool palette and
+        # preserve the maximum practical width for the SLD drawing surface.
+        # The 156 px left column crosses ToolShelf's compact-mode threshold
+        # while retaining its 100 px search affordance and 132 px compact
+        # minimum; the right inspector column remains independently restorable.
+        body.setSizes([156, 900, 220])
 
         elements_region = EditorRegionFrame("Elements", parent=self)
         elements_region.set_widget(elements or QWidget(self))
