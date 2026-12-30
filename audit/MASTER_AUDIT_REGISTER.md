@@ -3343,3 +3343,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - PreparedTransientStability validates exact captured Core conductor bindings, electrical bases, lifecycle/source revisions and aggregates only contributions with the same exact Bus ID and compatible system bases.
 - Algebraic result acceptance is fail-closed and requires matching stage fingerprint, source/topology revision, finite voltages and residual/conditioning evidence. No solver consumption or heterogeneous transient execution is enabled yet.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## GF-MASTER-0228 — STD-08 algebraic network current-source assembly — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- TransientNetworkSolver now consumes the typed algebraic injection input and assembles its exact-Bus positive-sequence currents into the Y-bus RHS source vector with provenance and electrical-base checks.
+- Component sources participate in island energization classification. Detached event views preserve captured Core conductor identity while keeping immutable source topology distinct from event-local switching revisions. Algebraic results can carry input-fingerprint-bound component injection evidence.
+- No DAE same-stage current evaluation/iteration is wired yet; heterogeneous transient execution remains blocked pending the next coupling slice and authorized verification.
+- Contribution check (2026-12-30): 17 additional open PRs were found beyond #2022; all are Madhuri Protection/transformer-87T contributions (A3.28 and A3.34–A3.42). No Studies/STD-08 PR was found. The newest stacked Protection drafts are based on historical #2022 heads and compare as diverged from the current continuation head; they are not imported into the Studies source path or merged wholesale. Preserve them for a separate Protection reconciliation pass after the current Studies completion sequence; their branches/history remain open and untouched.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
