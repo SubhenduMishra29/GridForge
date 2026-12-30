@@ -561,6 +561,8 @@ class SLDEditor(QWidget):
         return captured
     def reset_workspace_preferences(self, definition: object) -> None:
         """Discard user overrides so canonical workspace defaults are restored."""
+        if self._workspace_splitter_callbacks_disposed:
+            return
         if hasattr(self, "_region_user_overrides"):
             self._region_user_overrides.clear()
             self._region_user_visibility.clear()
@@ -593,6 +595,8 @@ class SLDEditor(QWidget):
 
     def apply_workspace_preferences(self, *, region_visibility: object = None, splitter_sizes: object = None) -> None:
         """Apply validated, workspace-compatible presentation overrides."""
+        if self._workspace_splitter_callbacks_disposed:
+            return
         if region_visibility is not None and not isinstance(region_visibility, dict):
             raise TypeError("region_visibility must be a mapping.")
         if splitter_sizes is not None and not isinstance(splitter_sizes, dict):
@@ -826,6 +830,8 @@ class SLDEditor(QWidget):
         return all(splitter.width() > 0 and splitter.height() > 0 for splitter in required)
 
     def _realize_pending_initial_sizes(self) -> None:
+        if self._workspace_splitter_callbacks_disposed:
+            return
         # Qt can deliver early widget events during construction, before the
         # initial-layout state is established.
         if not getattr(self, "_initial_sizes_pending", False):
@@ -889,16 +895,22 @@ class SLDEditor(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        if self._workspace_splitter_callbacks_disposed:
+            return
         # The parent layout may assign usable geometry after showEvent.
         self._realize_pending_initial_sizes()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        if self._workspace_splitter_callbacks_disposed:
+            return
         # Retry only while initial realization is pending; never reset a user's
         # splitter positions after the first successful realization.
         self._realize_pending_initial_sizes()
 
     def eventFilter(self, watched, event) -> bool:
+        if self._workspace_splitter_callbacks_disposed:
+            return super().eventFilter(watched, event)
         if (
             getattr(self, "_initial_sizes_pending", False)
             and watched in getattr(self, "_region_splitters", {}).values()
@@ -1241,6 +1253,8 @@ class SLDEditor(QWidget):
             sidebar_splitter.setSizes([inspector_size, overlay_size])
 
     def set_region_visible(self, region_id: str, visible: bool, *, user: bool = True) -> None:
+        if self._workspace_splitter_callbacks_disposed:
+            return
         if region_id not in self._region_widgets:
             raise KeyError(f"Unknown SLD region: {region_id!r}")
         if region_id in {"header", "canvas", "status"}:
