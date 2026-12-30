@@ -739,7 +739,24 @@ class TransientStabilitySolver:
         self._last_due_event_executions: tuple[EventExecution, ...] = ()
         self._last_due_pre_solution: DAESolution | None = None
         self._last_step_event_executions: tuple[EventExecution, ...] = ()
-        self._last_step_runtime_state_provenance: Mapping[str, object] = MappingProxyType({})
+        self._last_step_runtime_state_provenance: Mapping[str, object] = (
+            self._uncaptured_event_runtime_state_provenance()
+        )
+
+    @staticmethod
+    def _uncaptured_event_runtime_state_provenance() -> Mapping[str, object]:
+        """Return the versioned schema when no failure-boundary capture was required."""
+        return MappingProxyType({
+            "event_runtime_state_schema_version": 1,
+            "final_detached_network_revision": None,
+            "final_switch_states": MappingProxyType({}),
+            "switch_availability_states": MappingProxyType({}),
+            "final_event_runtime_state_status": "NOT_CAPTURED",
+            "event_runtime_state_capture_status": "NOT_ATTEMPTED",
+            "event_runtime_state_unavailable_reason": (
+                "No incremental-step failure boundary has required runtime-state capture."
+            ),
+        })
 
     @property
     def initialized(self) -> bool:
@@ -784,7 +801,7 @@ class TransientStabilitySolver:
         self._last_due_event_executions = ()
         self._last_due_pre_solution = None
         self._last_step_event_executions = ()
-        self._last_step_runtime_state_provenance = MappingProxyType({})
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
         return candidate.copy()
 
     def run(
