@@ -112,6 +112,8 @@ class CommissioningAuthorization:
             getattr(self, field) for field in ("prepared_by", "verified_by", "approved_by")
         ):
             raise ValueError("Approval requires provider-authorized prepared_by, verified_by and approved_by identities.")
+        if action == "APPROVE" and self.approved_by != self.authenticated_principal_id:
+            raise ValueError("The authenticated principal must be the approving actor for this authorization.")
 
 
 class OrganisationalCommissioningIdentityProvider(Protocol):
