@@ -1173,6 +1173,7 @@ class TransientStabilitySolver:
                 self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, None, post_status=rollback_status)
             raise TransientStabilityError(f"Current-time post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
         annotated = self.event_manager.annotate_post_event_re_evaluation(executions, succeeded=True)
+        self._last_due_event_executions = tuple(annotated)
         if annotated:
             self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, post_solution, post_status="succeeded")
             self._last_due_post_solution = post_solution
