@@ -4399,3 +4399,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - DynamicStageContext now exposes terminal_bus_ids and terminal_voltage_bases_kv as immutable, exact-terminal-keyed mappings while preserving the full Bus-voltage mapping required by the existing DAE provider contract.
 - Missing/ambiguous/stale bindings, incomplete Bus voltage coverage, non-finite phasors and missing voltage bases fail closed. No live Network lookup or identity inference is performed.
 - This does not enable generic-component execution: terminal output/current injection and same-stage iterative algebraic coupling remain open. Source-only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### STD-08 — Fourteenth implementation slice: physical conductor current mapping
+- Implemented PreparedTransientStability.component_current_injections() for typed component evaluations. Outputs are resolved only against exact captured Core terminal identities, then matched to the corresponding exact physical-conductor bindings.
+- Current conversion uses declared component three-phase MVA/line-line RMS kV/current bases and the prepared system MVA plus bound Bus voltage base. Physical A/B/C phase currents and system per-unit currents are recorded.
+- DynamicConductorCurrentInjection now preserves explicit positive-into-network direction, all conversion bases, equipment/terminal/conductor identity, equipment and Bus conductor-node IDs, Bus attachment, Bus ID and project/activation/topology provenance.
+- Only complete balanced ABC/ACB positive-sequence terminals are supported. Neutral/earth/auxiliary, unbalanced and incomplete mappings remain fail-closed. The output is a detached injection artifact only; same-stage algebraic solver consumption remains unimplemented.
+- **Disposition:** Source implemented; acceptance open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
