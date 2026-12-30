@@ -3241,3 +3241,9 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Authorization is bound to active project/activation, scope, action, evidence revision and fingerprint. Missing/unavailable provider, exceptions, malformed response, stale scope or evidence mismatch deny authorization.
 - Composition and recovery accept the provider explicitly; recovery without reinjection remains blocked.
 - Dedicated append-only commissioning commands, evidence capture, durable authorization audit, invalidation and A3.26 qualification integration remain open. No positive commissioning status is yet enabled by this tranche.
+
+
+### 2026-12-30 — Studies STD-08 source implementation progress
+- The #2022 continuation branch now captures explicit physical-conductor inventory on DynamicMachineModelAssociation, resolves it through the authoritative Core PhaseDomainConductorNetwork and exact Bus attachment/Busbar continuity, and carries typed binding records into detached transient preparation and provenance.
+- Legacy associations without an explicit inventory remain unbound; partial inventories fail closed. No phase, conductor or base is inferred.
+- This is not completion of GF-MASTER-0015: current-base conversion, conductor-current injection and DAE algebraic network coupling remain open. Source fetch-back only; executable/numerical verification remains deferred.
