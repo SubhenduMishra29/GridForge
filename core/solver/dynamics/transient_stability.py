@@ -1165,6 +1165,23 @@ class TransientStabilitySolver:
                 self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, solution, post_status="succeeded")
         return solution
 
+    @staticmethod
+    def _dispatch_failure_status(executions: tuple[EventExecution, ...]) -> str:
+        """Classify the aggregate outcome when one or more due batches fail."""
+        if any(
+            item.status == "succeeded"
+            and item.transaction_status in {"committed", "not_applicable"}
+            for item in executions
+        ):
+            # Earlier independent batches (or unowned events) may already have
+            # committed before a later atomic batch failed.
+            return "dispatch_failed_partial_commit"
+        if any(item.transaction_status == "rollback_failed" for item in executions):
+            return "dispatch_failed_rollback_failed"
+        if executions and all(item.transaction_status == "rolled_back" for item in executions):
+            return "dispatch_failed_rolled_back"
+        return "dispatch_failed"
+
     def _process_due_events(self) -> tuple[EventExecution, ...]:
         """Dispatch events due at the current time and refresh algebraic state.
 
