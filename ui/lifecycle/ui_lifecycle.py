@@ -22,6 +22,8 @@ rely on garbage collection as a lifecycle mechanism.
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from enum import Enum
 from typing import Callable
 
@@ -76,16 +78,16 @@ class UILifecycle:
         return self._phase is UILifecyclePhase.CLOSED
 
     @property
-    def close_progress(self) -> dict[str, object]:
+    def close_progress(self) -> MappingProxyType:
         """Return a detached lifecycle shutdown snapshot without running callbacks."""
-        return {
+        return MappingProxyType({
             "phase": self._phase.value,
             "in_progress": self._close_in_progress,
             "document_close_pending": self._document_close_pending,
             "workspace_teardown_complete": self._workspace_teardown_complete,
             "cleanup_complete": self._cleanup_complete,
             "complete": self._phase is UILifecyclePhase.CLOSED,
-        }
+        })
 
     def start(self) -> UILifecyclePhase:
         """Run the ordered bootstrap/shell/workspace stages."""
