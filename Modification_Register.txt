@@ -26045,3 +26045,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Each runtime field is captured independently and validated before publication. Valid fields remain available in an immutable partial projection; invalid or missing fields remain explicitly unknown. Capture outcome is reported as CAPTURED, PARTIAL, UNAVAILABLE, or FAILED with a diagnostic reason where appropriate.
 - Successful batch completion now uses the same guarded projection and is explicitly labelled OBSERVED_AT_COMPLETION; failure and recovery classifications remain distinct.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+[A3.96] STD-08 — Prevent runtime-state diagnostics from masking transient solver outcomes
+- Routed batch failure, batch completion, and incremental-step runtime-state projections through a defensive wrapper. Any unexpected exception escaping the detailed provenance collector now produces an immutable CAPTURE_FAILED/FAILED fallback with unknown state fields and a bounded exception-type diagnostic.
+- The wrapper preserves the original solver exception/control flow; it does not convert diagnostic capture failure into a new solver failure. Detailed field-level partial capture remains available when the collector succeeds.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
