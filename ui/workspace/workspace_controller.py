@@ -210,9 +210,15 @@ class WorkspaceController:
             return
         captured = self._realizer.capture_workspace_preferences()
         visibility = captured.get("region_visibility", {})
-        splitters = captured.get("splitter_sizes", {})
-        if not isinstance(visibility, dict) or not isinstance(splitters, dict):
+        captured_splitters = captured.get("splitter_sizes", {})
+        if not isinstance(visibility, dict) or not isinstance(captured_splitters, dict):
             return
+        # A splitter containing a hidden region is intentionally omitted by the
+        # editor capture contract. Retain its last complete geometry rather than
+        # replacing it with a transient zero-sized hidden child.
+        previous = self._preference_store.load(workspace_id)
+        splitters = dict(previous.splitter_sizes) if previous is not None else {}
+        splitters.update(captured_splitters)
         proportions = {
             splitter_id: tuple(value / sum(values) for value in values)
             for splitter_id, values in splitters.items()
@@ -226,7 +232,6 @@ class WorkspaceController:
         )
         self._preference_store.save(preferences)
         self._preference_store.sync()
-
     def _bind_visibility_signal(self) -> None:
         self._disconnect_visibility_signal()
         layout = self._realizer.realized_layout
