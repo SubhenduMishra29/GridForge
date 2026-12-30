@@ -26,6 +26,7 @@ from core.analysis.transformer_model_applicability import TransformerModelApplic
 from core.analysis.power_flow_preparation import (
     PreparedBranch,
     PreparedPowerFlow,
+    PreparedInjection,
     PreparedShunt,
     PreparedTransformer,
 )
@@ -1304,6 +1305,14 @@ class PreparedTransientStability:
                 "id": item.shunt_id, "bus_id": item.bus_id,
                 "g_pu": item.g_pu, "b_pu": item.b_pu, "in_service": item.in_service,
             } for item in prepared.shunts),
+            "injections": tuple({
+                "equipment_id": item.equipment_id,
+                "equipment_type": item.equipment_type,
+                "terminal_role": item.terminal_role,
+                "bus_id": item.bus_id,
+                "p_mw": item.p_mw,
+                "q_mvar": item.q_mvar,
+            } for item in prepared.injections),
         }
         return PowerFlowOperatingPointSnapshot(
             snapshot_id=prepared.input.snapshot_id,
