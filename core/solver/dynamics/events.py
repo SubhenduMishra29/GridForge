@@ -902,7 +902,7 @@ class EventManager:
             try:
                 owner.restore_event_state(snapshot)
             except Exception as rollback_error:
-                self._annotate_transaction_history(history_start, "rollback_failed")
+                self._annotate_transaction_history(history_start, "rollback_failed", failure=rollback_error)
                 attempted_ids = {item.event_id for item in self._history[history_start:]}
                 for event in batch:
                     if event.event_id in attempted_ids:
@@ -922,6 +922,8 @@ class EventManager:
                         transaction_status="rollback_failed",
                         failure_type="AtomicBatchRollbackFailed",
                         failure_message="This event was not dispatched because an earlier action failed and rollback could not be completed.",
+                        rollback_failure_type=type(rollback_error).__name__,
+                        rollback_failure_message=str(rollback_error),
                         pre_event_revision=revision,
                         post_event_revision=revision,
                     ))
@@ -955,9 +957,24 @@ class EventManager:
         self._annotate_transaction_history(history_start, "committed")
         return tuple(self._history[history_start:])
 
-    def _annotate_transaction_history(self, start: int, status: str) -> None:
+    def _annotate_transaction_history(
+        self,
+        start: int,
+        status: str,
+        *,
+        failure: Exception | None = None,
+    ) -> None:
+        if status == "rollback_failed" and failure is None:
+            raise EventError("Failed atomic event rollback requires its original exception evidence.")
+        failure_type = None if failure is None else type(failure).__name__
+        failure_message = None if failure is None else str(failure)
         for index in range(start, len(self._history)):
-            self._history[index] = replace(self._history[index], transaction_status=status)
+            self._history[index] = replace(
+                self._history[index],
+                transaction_status=status,
+                rollback_failure_type=failure_type,
+                rollback_failure_message=failure_message,
+            )
 
     def _validate_candidate_batches(self, candidates: list[SimulationEvent]) -> None:
         """Reject duplicate target mutations before any event in a batch executes."""
