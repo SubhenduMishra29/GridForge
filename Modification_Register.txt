@@ -26058,3 +26058,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Preserved independently captured switch-availability provenance from the detached network snapshot. A missing/failing coherent snapshot is reported as partial capture; unknown mutable fields are not filled from separate live reads.
 - Accepts the event-state contract's legitimate null topology revision while continuing to reject malformed non-null revisions.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+[A3.98] STD-08 — Preserve solver-boundary runtime provenance through result construction
+- Removed unconditional second runtime-state capture from the result builder. Batch success and failure paths already capture provenance at their solver boundary; the builder now preserves that exact evidence rather than replacing it with a later live-state observation.
+- Retained a guarded fallback capture for direct result-builder callers that provide no event-runtime capture record, so the builder remains self-contained without overwriting an existing CAPTURED/PARTIAL/FAILED/UNAVAILABLE outcome.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
