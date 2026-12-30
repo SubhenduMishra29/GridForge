@@ -4314,3 +4314,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define explicit sequence-to-physical-conductor current mapping; do not infer A/B/C phase allocation from the conductor graph.
 - [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
 - [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
+
+- [x] Add typed physical ABC conductor-current injection records from explicitly declared balanced positive-sequence outputs and captured A/B/C bindings.
+- [ ] Define and validate reduction of the explicit ABC injection records into the existing positive-sequence algebraic network representation, preserving current sign and system base.
+- [ ] Integrate component evaluation and current injection into an iterative DAE algebraic solve with convergence/quality evidence.
+- [ ] Preserve cancellation, stage evaluation and accepted-step semantics through coupled DAE execution.
