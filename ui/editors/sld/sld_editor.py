@@ -309,19 +309,29 @@ class SLDEditor(QWidget):
 
         elements_region = EditorRegionFrame("Elements", parent=self)
         elements_region.set_widget(elements or QWidget(self))
+        # Bottom utility panes are optional, but must retain enough vertical
+        # extent to expose their primary content when opened together.
+        elements_region.setMinimumHeight(96)
         elements_region.setVisible(False)
 
         diagnostics_region = EditorRegionFrame("Messages", parent=self)
         diagnostics_region.set_widget(diagnostics or QWidget(self))
+        diagnostics_region.setMinimumHeight(120)
         diagnostics_region.setVisible(False)
 
         bottom = QSplitter(Qt.Orientation.Vertical, self)
+        bottom.setObjectName("SLDBottomUtilitySplitter")
+        bottom.setAccessibleName("SLD bottom utility panels")
+        bottom.setAccessibleDescription(
+            "Resize the optional Elements and Messages panels independently. "
+            "Each panel can be hidden or restored from the workspace utility controls."
+        )
         bottom.setChildrenCollapsible(True)
         bottom.addWidget(elements_region)
         bottom.addWidget(diagnostics_region)
         bottom.setStretchFactor(0, 1)
         bottom.setStretchFactor(1, 1)
-        bottom.setSizes([140, 160])
+        bottom.setSizes([112, 144])
         bottom.setVisible(False)
 
         status_region = EditorRegionFrame("Status", parent=self)
