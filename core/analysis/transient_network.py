@@ -26,7 +26,6 @@ from core.analysis.transformer_model_applicability import TransformerModelApplic
 from core.analysis.power_flow_preparation import (
     PreparedBranch,
     PreparedPowerFlow,
-    PreparedInjection,
     PreparedShunt,
     PreparedTransformer,
 )
@@ -1312,6 +1311,8 @@ class PreparedTransientStability:
                 "bus_id": item.bus_id,
                 "p_mw": item.p_mw,
                 "q_mvar": item.q_mvar,
+                "rated_power_mva": item.rated_power_mva,
+                "rated_voltage_kv": item.rated_voltage_kv,
             } for item in prepared.injections),
         }
         return PowerFlowOperatingPointSnapshot(
