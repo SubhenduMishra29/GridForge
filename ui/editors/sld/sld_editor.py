@@ -396,6 +396,7 @@ class SLDEditor(QWidget):
         self._last_visible_region_sizes: dict[str, int] = {}
         self._editor_definition_applied = False
         self._initial_sizes_pending = True
+        self._pending_workspace_splitter_sizes: dict[str, list[int]] = {}
         # Nested splitters can receive their first usable geometry after the
         # parent editor's show/resize events. Observe their resize events so
         # pending initialization always gets another geometry-ready attempt.
@@ -650,7 +651,13 @@ class SLDEditor(QWidget):
                 child = splitter.widget(index)
                 minimum = child.minimumWidth() if horizontal else child.minimumHeight()
                 normalized_sizes.append(0 if value == 0 else max(value, minimum))
-            splitter.setSizes(normalized_sizes)
+            if self._splitters_have_geometry():
+                splitter.setSizes(normalized_sizes)
+            else:
+                # The editor can be activated before its parent layout assigns
+                # usable splitter geometry. Keep persisted sizes until the
+                # canonical editor layout has completed its first realization.
+                self._pending_workspace_splitter_sizes[splitter_id] = normalized_sizes
 
         # Seed restoration history from the just-applied workspace geometry.
         # This keeps later hide/show operations consistent with its saved sizes.
@@ -777,6 +784,20 @@ class SLDEditor(QWidget):
         # events while splitter geometry is being recalculated.
         self._initial_sizes_pending = False
         self._apply_splitter_sizes(self._region_preferred_sizes)
+        pending = self._pending_workspace_splitter_sizes
+        self._pending_workspace_splitter_sizes = {}
+        for splitter_id, sizes in pending.items():
+            splitter = self._region_splitters.get(splitter_id)
+            if splitter is None or len(sizes) != splitter.count():
+                continue
+            horizontal = splitter.orientation() == Qt.Orientation.Horizontal
+            normalized = []
+            for index, value in enumerate(sizes):
+                child = splitter.widget(index)
+                minimum = child.minimumWidth() if horizontal else child.minimumHeight()
+                normalized.append(0 if value == 0 else max(int(value), minimum))
+            splitter.setSizes(normalized)
+        self._capture_last_visible_splitter_sizes()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
