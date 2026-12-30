@@ -30,6 +30,7 @@ class EngineeringEditorHost(QWidget):
         self._editor_removal_completed_steps: dict[str, set[str]] = {}
         self._shutdown_requested = False
         self._shutdown_complete = False
+        self._shutdown_in_progress = False
         self._editor_context: Any | None = None
         self._active_area: Any | None = None
         self._active_editor_id: str | None = None
@@ -59,12 +60,18 @@ class EngineeringEditorHost(QWidget):
         """Tear down all editors; a failed phase remains registered for retry."""
         if self._shutdown_complete:
             return
+        if self._shutdown_in_progress:
+            raise RuntimeError("EngineeringEditorHost.shutdown() is already in progress.")
         self._shutdown_requested = True
-        # Reverse registration order so later workspaces release their owned
-        # resources before the editors they may depend on.
-        for editor_id in reversed(tuple(self._editors)):
-            self.unregister_editor(editor_id)
-        self._shutdown_complete = not self._editors
+        self._shutdown_in_progress = True
+        try:
+            # Reverse registration order so later workspaces release their
+            # owned resources before the editors they may depend on.
+            for editor_id in reversed(tuple(self._editors)):
+                self.unregister_editor(editor_id)
+            self._shutdown_complete = not self._editors
+        finally:
+            self._shutdown_in_progress = False
 
     @property
     def active_editor_id(self) -> str | None:
