@@ -1727,6 +1727,16 @@ class ProtectionConfigurationService:
             )
 
         contract, lifecycle = evidence
+        if (
+            lifecycle.status is TransformerDifferentialAdapterEvidenceLifecycleStatus.INVALIDATED
+            or contract_fingerprint(contract) != lifecycle.contract_fingerprint
+        ):
+            return project_scheme_evidence_readiness(
+                scheme=scheme,
+                live_transformer_id=None,
+                live_transformer_incarnation_id=None,
+                live_scheme_revision=None,
+            )
         active_network = network
         if active_network is None and self._network_provider is not None:
             active_network = self._network_provider()
