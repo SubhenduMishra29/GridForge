@@ -1109,6 +1109,7 @@ class PreparedTransientStability:
                 power_flow_result, prepared_power_flow.input, definition, operating_point,
                 machine_base_mva=resolved_machine_bases[definition.machine_id],
                 machine_rated_voltage_kv=float(injection.rated_voltage_kv),
+                system_base_mva=float(prepared_power_flow.base_mva),
                 mechanical_power_basis=str(association.mechanical_power_basis),
             )
             machine_factory = _TRANSIENT_MACHINE_MODEL_FACTORIES[definition.model_type]
