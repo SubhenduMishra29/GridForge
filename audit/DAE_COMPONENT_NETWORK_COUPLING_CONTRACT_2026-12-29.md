@@ -200,3 +200,11 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - Verification: source fetch-back/static source inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were performed.
 
 - Follow-up hardening: the exact-version factory boundary now requires the canonical JSON-encoded equipment/terminal key and all Power Flow provenance fields; it rejects a context whose topology revision or equipment identity contradicts the association. PreparedTransientStability also retains each immutable persisted association/configuration alongside the constructed component and initialization evidence. Study preparation rejects duplicate Core equipment or component identities across the synchronous-machine and generic-component registries.
+
+## 2026-12-30 — Eleventh implementation slice: prepared dynamic-system registration
+
+- PreparedTransientStability now owns a deterministic MultiMachineSystem containing its already-prepared synchronous machines and all exact-version generic DynamicComponent instances constructed and equilibrium-initialized from the captured Power Flow operating point.
+- The combined global initial state is assembled from the existing prepared synchronous-machine state vector and the retained generic DynamicInitializationResult.state values. Machine slices use the public deterministic state_layout; generic component slices use the component state layout. The final vector must match the system state size and contain only finite values.
+- The prepared object retains the scoped system and immutable tuple representation of the combined initial state. Registration does not call initialize() a second time, so it does not replace or silently recompute the retained equilibrium evidence.
+- TransientNetworkSolver still explicitly rejects nonzero component_count. This registration slice therefore does not enable simulation or alter network/DAE solving. Component output evaluation, terminal current injection, iterative algebraic coupling and accepted-step semantics remain pending.
+- Verification: source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
