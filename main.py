@@ -51,6 +51,7 @@ from ui.core.action_definition import ActionDefinition
 from ui.core.action_catalog import build_action_definitions, surface_action_definitions
 from ui.dialogs.command_palette import CommandPaletteDialog, GettingStartedDialog
 from ui.dialogs.new_project_dialog import NewProjectDialog
+from ui.dialogs.open_project_dialog import OpenProjectDialog
 from ui.dialogs.project_merge_head_selection import ProjectMergeHeadSelectionDialog
 from ui.dialogs.project_merge_sld_comparison import ProjectMergeSLDComparisonWidget
 from ui.core.tool_manager import ToolManager
@@ -938,10 +939,11 @@ def _build_application_impl(
         _refresh_status()
 
     def _open_project() -> None:
-        path, _ = QFileDialog.getOpenFileName(window, "Open GridForge Project", "", "GridForge Project (*.gridforge);;All Files (*)")
-        if path:
-            project_workspace_adapter.open_project(path)
-            _refresh_status()
+        dialog = OpenProjectDialog(parent=window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        project_workspace_adapter.open_project(dialog.project_path)
+        _refresh_status()
 
     def _save_project() -> None:
         context = gridforge_application.project_lifecycle.context
