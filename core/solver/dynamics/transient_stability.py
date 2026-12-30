@@ -876,6 +876,12 @@ class TransientStabilitySolver:
 
             if event_boundary and next_event_time is not None and abs(self._time - next_event_time) <= self.event_manager.tolerance:
                 pre_event_solution = solution
+                due_events = tuple(
+                    event for event in self.event_manager.pending_events
+                    if event.time > previous_time - self.event_manager.tolerance
+                    and event.time <= self._time + self.event_manager.tolerance
+                )
+                event_transaction = self._capture_event_transaction(due_events)
                 history_start = len(self.event_manager.history)
                 try:
                     event_batch = self.event_manager.process_interval(previous_time, self._time)
@@ -896,9 +902,19 @@ class TransientStabilitySolver:
                     self._refresh_component_coupling_seed(solution)
                 except Exception as exc:
                     annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
+                    annotated = self._rollback_post_event_transaction(event_transaction, pre_event_solution, annotated)
                     executions.extend(annotated)
                     if event_batch:
-                        discontinuities.append(self._make_discontinuity(pre_event_solution, annotated, None, post_status="post_evaluation_failed"))
+                        rollback_status = (
+                            "post_evaluation_failed_rolled_back"
+                            if event_transaction is not None and annotated[-1].transaction_status == "rolled_back"
+                            else (
+                                "post_evaluation_rollback_failed"
+                                if event_transaction is not None
+                                else "post_evaluation_failed"
+                            )
+                        )
+                        discontinuities.append(self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status))
                     if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
                         self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
                     raise failure(
@@ -981,6 +997,12 @@ class TransientStabilitySolver:
         self._time = float(solution.time)
         if next_event_time is not None and abs(self._time - next_event_time) <= self.event_manager.tolerance:
             pre_event_solution = solution
+            due_events = tuple(
+                event for event in self.event_manager.pending_events
+                if event.time > previous_time - self.event_manager.tolerance
+                and event.time <= self._time + self.event_manager.tolerance
+            )
+            event_transaction = self._capture_event_transaction(due_events)
             history_start = len(self.event_manager.history)
             try:
                 event_batch = self.event_manager.process_interval(previous_time, self._time)
@@ -997,8 +1019,18 @@ class TransientStabilitySolver:
                 self._refresh_component_coupling_seed(solution)
             except Exception as exc:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
+                annotated = self._rollback_post_event_transaction(event_transaction, pre_event_solution, annotated)
                 if event_batch:
-                    self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status="post_evaluation_failed")
+                    rollback_status = (
+                        "post_evaluation_failed_rolled_back"
+                        if event_transaction is not None and annotated[-1].transaction_status == "rolled_back"
+                        else (
+                            "post_evaluation_rollback_failed"
+                            if event_transaction is not None
+                            else "post_evaluation_failed"
+                        )
+                    )
+                    self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status)
                 raise TransientStabilityError(f"Post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
             if event_batch:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=True)
@@ -1020,6 +1052,7 @@ class TransientStabilitySolver:
         if not due:
             return ()
         pre_solution = self.dae_solver.evaluate(self._state, self._time)
+        event_transaction = self._capture_event_transaction(due)
         history_start = len(self.event_manager.history)
         try:
             executions = self.event_manager.process(self._time)
@@ -1034,8 +1067,18 @@ class TransientStabilitySolver:
             self._refresh_component_coupling_seed(post_solution)
         except Exception as exc:
             annotated = self.event_manager.annotate_post_event_re_evaluation(executions, succeeded=False, failure=exc)
+            annotated = self._rollback_post_event_transaction(event_transaction, pre_solution, annotated)
             if annotated:
-                self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, None, post_status="post_evaluation_failed")
+                rollback_status = (
+                    "post_evaluation_failed_rolled_back"
+                    if event_transaction is not None and annotated[-1].transaction_status == "rolled_back"
+                    else (
+                        "post_evaluation_rollback_failed"
+                        if event_transaction is not None
+                        else "post_evaluation_failed"
+                    )
+                )
+                self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, None, post_status=rollback_status)
             raise TransientStabilityError(f"Current-time post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
         annotated = self.event_manager.annotate_post_event_re_evaluation(executions, succeeded=True)
         if annotated:
@@ -1084,6 +1127,46 @@ class TransientStabilitySolver:
             algebraic_quality[-1] = self._algebraic_quality(solution)
             return
         self._record(solution, times, states, voltages, powers, algebraic_quality)
+
+    @staticmethod
+    def _capture_event_transaction(events: tuple[SimulationEvent, ...]) -> tuple[object, object] | None:
+        """Capture one owner snapshot when every due event shares that owner."""
+        if not events or any(event.transaction_owner is None for event in events):
+            return None
+        owners = {id(event.transaction_owner) for event in events}
+        if len(owners) != 1:
+            return None
+        owner = events[0].transaction_owner
+        snapshotter = getattr(owner, "snapshot_event_state", None)
+        restorer = getattr(owner, "restore_event_state", None)
+        if not callable(snapshotter) or not callable(restorer):
+            raise TransientStabilityError(
+                "Study-owned transient events require a complete snapshot/restore transaction contract."
+            )
+        return owner, snapshotter()
+
+    def _rollback_post_event_transaction(
+        self,
+        transaction: tuple[object, object] | None,
+        pre_event_solution: DAESolution,
+        executions: tuple[EventExecution, ...],
+    ) -> tuple[EventExecution, ...]:
+        """Restore event-owned state and the accepted pre-event coupling seed."""
+        if transaction is None or not executions:
+            return executions
+        owner, snapshot = transaction
+        try:
+            owner.restore_event_state(snapshot)
+            self._refresh_component_coupling_seed(pre_event_solution)
+        except Exception:
+            return self.event_manager.annotate_post_event_transaction_rollback(
+                executions,
+                succeeded=False,
+            )
+        return self.event_manager.annotate_post_event_transaction_rollback(
+            executions,
+            succeeded=True,
+        )
 
     def _refresh_component_coupling_seed(self, solution: DAESolution) -> None:
         """Carry an accepted pre/post-event voltage solution into the next DAE coupling solve."""
