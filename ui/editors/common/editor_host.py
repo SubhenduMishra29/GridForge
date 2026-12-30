@@ -89,6 +89,8 @@ class EngineeringEditorHost(QWidget):
             raise RuntimeError(f"Cannot register disposed editor: {editor_id!r}.")
         if editor_id in self._editors:
             raise ValueError(f"Editor already registered: {editor_id!r}")
+        if any(registered is widget for registered in self._editors.values()):
+            raise ValueError("The same editor widget cannot be registered under multiple identities.")
         self._editors[editor_id] = widget
         self._stack.addWidget(widget)
 
