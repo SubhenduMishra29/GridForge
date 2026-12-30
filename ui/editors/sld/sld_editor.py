@@ -659,7 +659,11 @@ class SLDEditor(QWidget):
                 child = splitter.widget(index)
                 minimum = child.minimumWidth() if horizontal else child.minimumHeight()
                 normalized_sizes.append(0 if value == 0 else max(value, minimum))
-            if splitter.width() > 0 and splitter.height() > 0:
+            if (
+                self._canonical_initial_sizes_applied
+                and splitter.width() > 0
+                and splitter.height() > 0
+            ):
                 splitter.setSizes(normalized_sizes)
             else:
                 # Nested splitters can become usable independently. Queue each
