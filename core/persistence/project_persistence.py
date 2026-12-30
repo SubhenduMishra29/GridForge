@@ -229,6 +229,13 @@ class ProjectPersistenceService:
             raw_dynamic_component_models = project.get("dynamic_component_models", [])
             if not isinstance(raw_dynamic_component_models, list):
                 raise ValueError("dynamic_component_models must be an array.")
+            for index, item in enumerate(raw_dynamic_component_models):
+                if not isinstance(item, Mapping):
+                    raise ValueError(f"dynamic_component_models[{index}] must be an object.")
+                if item.get("project_id") != project_id:
+                    raise ValueError(
+                        f"dynamic_component_models[{index}] project_id does not match project metadata."
+                    )
             dynamic_component_models = tuple(
                 DynamicComponentModelAssociation.from_dict(
                     item, project_id=project_id, activation_generation=1
@@ -1852,6 +1859,8 @@ class ProjectPersistenceService:
         dynamic_component_models = project.get("dynamic_component_models", [])
         if not isinstance(dynamic_component_models, list) or any(not isinstance(item, Mapping) for item in dynamic_component_models):
             raise ProjectPersistenceError("Canonical dynamic_component_models must be an array of objects.")
+        if any(item.get("project_id") != project_id for item in dynamic_component_models):
+            raise ProjectPersistenceError("Canonical dynamic_component_models contains a different project identity.")
         try:
             component_associations = tuple(
                 DynamicComponentModelAssociation.from_dict(
