@@ -732,6 +732,9 @@ class TransientStabilitySolver:
         self._last_step_discontinuity: TransientDiscontinuity | None = None
         self._last_due_discontinuity: TransientDiscontinuity | None = None
         self._last_due_post_solution: DAESolution | None = None
+        self._last_due_event_executions: tuple[EventExecution, ...] = ()
+        self._last_due_pre_solution: DAESolution | None = None
+        self._last_step_event_executions: tuple[EventExecution, ...] = ()
 
     @property
     def initialized(self) -> bool:
@@ -744,6 +747,11 @@ class TransientStabilitySolver:
     @property
     def last_step_discontinuity(self) -> TransientDiscontinuity | None:
         return self._last_step_discontinuity
+
+    @property
+    def last_step_event_executions(self) -> tuple[EventExecution, ...]:
+        """Return event execution evidence from the most recent incremental step."""
+        return self._last_step_event_executions
 
     def initialize(self, state: np.ndarray, *, time: float | None = None) -> np.ndarray:
         """Initialize from one detached dynamic state vector."""
@@ -763,6 +771,9 @@ class TransientStabilitySolver:
         self._last_step_discontinuity = None
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
+        self._last_step_event_executions = ()
         return candidate.copy()
 
     def run(
@@ -822,7 +833,11 @@ class TransientStabilitySolver:
                     discontinuities.append(boundary)
                     executions.extend(boundary.event_executions)
                     self._append_discontinuity_pre_sample(boundary, times, states, voltages, powers, algebraic_quality)
-                    raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
+                else:
+                    executions.extend(self._last_due_event_executions)
+                    accepted = self._last_due_pre_solution
+                    if accepted is not None:
+                        self._record_boundary_solution(accepted, times, states, voltages, powers, algebraic_quality)
                 raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
             executions.extend(due_executions)
             if self._last_due_discontinuity is not None:
@@ -859,7 +874,11 @@ class TransientStabilitySolver:
                     discontinuities.append(boundary)
                     executions.extend(boundary.event_executions)
                     self._append_discontinuity_pre_sample(boundary, times, states, voltages, powers, algebraic_quality)
-                    raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
+                else:
+                    executions.extend(self._last_due_event_executions)
+                    accepted = self._last_due_pre_solution
+                    if accepted is not None:
+                        self._record_boundary_solution(accepted, times, states, voltages, powers, algebraic_quality)
                 raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
             executions.extend(due_executions)
             if self._last_due_discontinuity is not None:
@@ -923,7 +942,7 @@ class TransientStabilitySolver:
                         ) from seed_error
                     attempted = self.event_manager.history[history_start:]
                     executions.extend(attempted)
-                    if attempted:
+                    if attempted and any(item.status != "not_attempted" for item in attempted):
                         discontinuities.append(self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed"))
                     if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
                         self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
@@ -1021,8 +1040,10 @@ class TransientStabilitySolver:
             self._process_due_events()
         except TransientStabilityError:
             self._last_step_discontinuity = self._last_due_discontinuity
+            self._last_step_event_executions = self._last_due_event_executions
             raise
         self._last_step_discontinuity = self._last_due_discontinuity
+        self._last_step_event_executions = self._last_due_event_executions
         previous_time = self._time
         step_end = min(previous_time + requested_dt, self.end_time)
         next_event_time = self.event_manager.next_event_time(previous_time)
@@ -1059,7 +1080,8 @@ class TransientStabilitySolver:
                         f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s."
                     ) from seed_error
                 attempted = self.event_manager.history[history_start:]
-                if attempted:
+                self._last_step_event_executions = tuple(attempted)
+                if attempted and any(item.status != "not_attempted" for item in attempted):
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
                 dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
                 raise TransientStabilityError(
@@ -1102,10 +1124,13 @@ class TransientStabilitySolver:
             return ()
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
         due = tuple(event for event in self.event_manager.pending_events if event.time <= self._time + self.event_manager.tolerance)
         if not due:
             return ()
         pre_solution = self.dae_solver.evaluate(self._state, self._time)
+        self._last_due_pre_solution = pre_solution
         event_transaction = self._capture_event_transaction(due)
         history_start = len(self.event_manager.history)
         try:
@@ -1118,8 +1143,10 @@ class TransientStabilitySolver:
                     f"Current-time event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s."
                 ) from seed_error
             attempted = self.event_manager.history[history_start:]
-            if attempted:
-                self._last_due_discontinuity = self._make_discontinuity(pre_solution, attempted, None, post_status="dispatch_failed")
+            self._last_due_event_executions = tuple(attempted)
+            action_attempted = tuple(item for item in attempted if item.status != "not_attempted")
+            if action_attempted:
+                self._last_due_discontinuity = self._make_discontinuity(pre_solution, tuple(attempted), None, post_status="dispatch_failed")
             dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_dispatch"
             raise TransientStabilityError(
                 f"Current-time event dispatch failed at t={self._time:.12g} s.",
@@ -1164,6 +1191,9 @@ class TransientStabilitySolver:
         self._last_step_discontinuity = None
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
+        self._last_step_event_executions = ()
 
     def _append_discontinuity_pre_sample(
         self,
