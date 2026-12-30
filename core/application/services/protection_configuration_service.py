@@ -121,6 +121,46 @@ class ProtectionConfigurationService:
         payload = json.dumps(canonical, ensure_ascii=True, separators=(",", ":"))
         return "ct-primary-component:v1:" + sha256(payload.encode("ascii")).hexdigest()
 
+    def invalidate_transformer_differential_association(
+        self, *, binding_id: str, reason: str
+    ) -> ProtectionMeasurementBinding:
+        """Persist an explicit invalidation revision for a transformer 87T CT binding.
+
+        This changes only Protection project association metadata. It does not
+        mutate physical equipment, topology, commissioning state or relay state.
+        """
+        if not isinstance(binding_id, str) or not binding_id.strip():
+            raise ValueError("binding_id must be a non-empty string.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("reason must be a non-empty string.")
+        active = self._require_configuration()
+        try:
+            binding = active.get_measurement_binding(binding_id.strip())
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_MEASUREMENT_BINDING_NOT_FOUND",
+                message=f"Protection measurement binding not found: {binding_id}",
+                details={"binding_id": binding_id},
+            ) from exc
+        if binding.source_endpoint_reference.equipment_type is None or (
+            binding.source_endpoint_reference.equipment_type.value != "transformer"
+        ):
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_TARGET_INVALID",
+                message="Transformer differential association invalidation requires a transformer source endpoint.",
+                details={"binding_id": binding.binding_id},
+            )
+        try:
+            replacement = binding.invalidate_transformer_differential_association(reason)
+            active.replace_measurement_binding(replacement)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise DomainError(
+                code="PROTECTION_TRANSFORMER_ASSOCIATION_INVALIDATION_FAILED",
+                message="Transformer differential association could not be invalidated.",
+                details={"binding_id": binding.binding_id, "diagnostic": str(exc)},
+            ) from exc
+        return replacement
+
     def validate_measurement_binding_associations(
         self,
         network: Network | None = None,
