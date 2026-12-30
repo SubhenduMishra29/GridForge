@@ -85,6 +85,10 @@ class EventError(
         self.execution = execution
 
 
+class EventSnapshotAcquisitionError(EventError):
+    """Raised when an owned event batch cannot capture its pre-dispatch snapshot."""
+
+
 class DuplicateEventError(
     EventError
 ):
@@ -927,7 +931,7 @@ class EventManager:
                     pre_event_revision=revision,
                     post_event_revision=revision,
                 ))
-            raise EventError(
+            raise EventSnapshotAcquisitionError(
                 "Transient event batch was not dispatched because its transaction owner could not capture a pre-batch snapshot."
             ) from snapshot_error
         try:
@@ -1423,6 +1427,7 @@ __all__ = [
     "EventExecution",
     "EventTransition",
     "EventError",
+    "EventSnapshotAcquisitionError",
     "DuplicateEventError",
     "UnknownEventError",
     "EventBatchConflictError",
