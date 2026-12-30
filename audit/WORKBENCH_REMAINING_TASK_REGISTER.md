@@ -4338,3 +4338,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Couple component terminal currents into TransientNetworkSolver and iterate algebraic network/component evaluation to stage convergence.
 
 - [ ] Define the persistence policy for equipment identity remapping if project duplication ever remaps Core equipment IDs; current clone/fork preserves those Core identities.
+
+### 2026-12-30 — Studies / STD-08 ninth implementation slice
+
+- [x] Extend the exact model/version factory contract with explicit component construction.
+- [x] Add fail-closed construction and initialization orchestration with exact persisted component/model identity checks.
+- [x] Require detached project/activation-scoped stage context and non-empty Power Flow terminal voltage evidence.
+- [x] Require canonical DynamicInitializationResult, exact state dimension and verified equilibrium residual within the declared tolerance.
+- [ ] Build the detached component initialization context from the exact successful Power Flow result and prepared snapshot, using exact canonical Core terminal-to-Bus bindings and explicit source/topology provenance.
+- [ ] Register prepared components with MultiMachineSystem and provide stage contexts from the same detached project/event state.
+- [ ] Couple component terminal currents into TransientNetworkSolver and iterate algebraic network/component evaluation to stage convergence.
+- **Disposition:** construction/initialization boundary implemented; actual Power Flow context extraction and production model factories remain open. No generic component is executable yet.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
