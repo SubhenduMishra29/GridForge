@@ -814,9 +814,31 @@ class TransientStabilitySolver:
             failing_time: float | None = None,
         ) -> TransientStabilityError:
             diagnostic = str(cause) if cause is not None else str(message)
+            failure_provenance = dict(self.provenance)
+            runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
+            runtime_event_state = getattr(runtime_owner, "event_state", None)
+            if runtime_event_state is not None:
+                failure_provenance["final_detached_network_revision"] = runtime_event_state.topology_revision
+                failure_provenance["final_switch_states"] = dict(runtime_event_state.breaker_states)
+                failure_provenance["switch_availability_states"] = dict(runtime_event_state.snapshot.switch_available_states)
+                boundary_statuses = {item.post_status for item in discontinuities}
+                if boundary_statuses.intersection({
+                    "dispatch_failed_partial_commit",
+                    "post_evaluation_failed_partial_commit",
+                }):
+                    runtime_status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
+                elif boundary_statuses.intersection({
+                    "dispatch_failed_rollback_failed",
+                    "post_evaluation_rollback_failed",
+                }):
+                    runtime_status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
+                else:
+                    runtime_status = "OBSERVED_AT_FAILURE"
+                failure_provenance["final_event_runtime_state_status"] = runtime_status
             partial = self._build_result(
                 times, states, voltages, powers, algebraic_quality,
                 executions, discontinuities,
+                provenance=failure_provenance,
                 execution_status="failed",
                 termination={
                     "status": "failed",
