@@ -25998,3 +25998,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Added dispatch_failed_rolled_back and dispatch_failed_rollback_failed to the immutable TransientDiscontinuity status contract. Previously introduced A3.86 statuses were rejected by __post_init__, potentially masking the original dispatch failure while constructing its discontinuity.
 - Event-boundary provenance now retains distinct transaction batch IDs and per-event rollback failure type/message for rollback_failed executions. Full immutable EventExecution records remain attached to the discontinuity and transient result.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[A3.88] STD-08 — Align current-time dispatch failure evidence with the interval-dispatch transaction contract
+- The current-time due-event path previously emitted only generic dispatch_failed status, even when the atomic transaction had been fully rolled back or rollback itself had failed. It now derives dispatch_failed_rolled_back / dispatch_failed_rollback_failed from the retained immutable EventExecution transaction outcomes, matching interval dispatch.
+- Captures and stores the event-history slice and builds any action-attempt discontinuity before attempting accepted pre-event coupling-seed recovery. If recovery fails independently, last_due_event_executions and rollback-aware discontinuity remain available; the failure stage is event_dispatch_seed_restore.
+- Snapshot-acquisition-only batches remain not_attempted evidence and do not become electrical discontinuities. Ordinary action failures retain the event_action stage.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
