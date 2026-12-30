@@ -159,6 +159,9 @@ class PowerFlowOperatingPointSnapshot:
             if record["bus_id"] not in buses:
                 raise ValueError("Power Flow equipment injection references a Bus outside the captured snapshot.")
             numeric_sequence((record["p_mw"], record["q_mvar"]), field_name="Equipment P/Q injection")
+            for optional_base in ("rated_power_mva", "rated_voltage_kv"):
+                if record.get(optional_base) is not None:
+                    numeric_sequence((record[optional_base],), field_name=f"Equipment {optional_base}", positive=True)
             injection_ids.append(record["equipment_id"])
         if len(injection_ids) != len(set(injection_ids)):
             raise ValueError("Power Flow equipment injection evidence contains duplicate equipment identities.")
@@ -187,6 +190,8 @@ class PowerFlowOperatingPointSnapshot:
             "bus_id": record["bus_id"],
             "p_mw": record["p_mw"],
             "q_mvar": record["q_mvar"],
+            "rated_power_mva": record.get("rated_power_mva"),
+            "rated_voltage_kv": record.get("rated_voltage_kv"),
             "terminal_voltage_magnitude_pu": self.solved_voltage_magnitudes[index],
             "terminal_voltage_angle_rad": self.solved_voltage_angles[index],
             "system_base_mva": self.base_mva,
