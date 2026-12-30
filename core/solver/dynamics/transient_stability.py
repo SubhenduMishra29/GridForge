@@ -800,6 +800,7 @@ class TransientStabilitySolver:
         # evidence from an earlier operation visible as the latest step.
         self._last_step_discontinuity = None
         self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = MappingProxyType({})
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
         self._last_due_event_executions = ()
@@ -822,26 +823,7 @@ class TransientStabilitySolver:
         ) -> TransientStabilityError:
             diagnostic = str(cause) if cause is not None else str(message)
             failure_provenance = dict(self.provenance)
-            runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
-            runtime_event_state = getattr(runtime_owner, "event_state", None)
-            if runtime_event_state is not None:
-                failure_provenance["final_detached_network_revision"] = runtime_event_state.topology_revision
-                failure_provenance["final_switch_states"] = dict(runtime_event_state.breaker_states)
-                failure_provenance["switch_availability_states"] = dict(runtime_event_state.snapshot.switch_available_states)
-                boundary_statuses = {item.post_status for item in discontinuities}
-                if boundary_statuses.intersection({
-                    "dispatch_failed_partial_commit",
-                    "post_evaluation_failed_partial_commit",
-                }):
-                    runtime_status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
-                elif boundary_statuses.intersection({
-                    "dispatch_failed_rollback_failed",
-                    "post_evaluation_rollback_failed",
-                }):
-                    runtime_status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
-                else:
-                    runtime_status = "OBSERVED_AT_FAILURE"
-                failure_provenance["final_event_runtime_state_status"] = runtime_status
+            failure_provenance.update(self._event_runtime_state_provenance(tuple(discontinuities)))
             partial = self._build_result(
                 times, states, voltages, powers, algebraic_quality,
                 executions, discontinuities,
@@ -1097,7 +1079,7 @@ class TransientStabilitySolver:
         except TransientStabilityError:
             self._last_step_discontinuity = self._last_due_discontinuity
             self._last_step_event_executions = self._last_due_event_executions
-            self._last_step_runtime_state_provenance = self._capture_event_runtime_state_provenance(self._last_step_discontinuity)
+            self._last_step_runtime_state_provenance = self._event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
             raise
         self._last_step_discontinuity = self._last_due_discontinuity
         self._last_step_event_executions = self._last_due_event_executions
@@ -1142,7 +1124,7 @@ class TransientStabilitySolver:
                 )
                 if dispatch_discontinuity is not None:
                     self._last_step_discontinuity = dispatch_discontinuity
-                self._last_step_runtime_state_provenance = self._capture_event_runtime_state_provenance(dispatch_discontinuity)
+                self._last_step_runtime_state_provenance = self._event_runtime_state_provenance(() if dispatch_discontinuity is None else (dispatch_discontinuity,))
                 try:
                     self._refresh_component_coupling_seed(pre_event_solution)
                 except Exception as seed_error:
@@ -1176,7 +1158,7 @@ class TransientStabilitySolver:
                         )
                     )
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status)
-                self._last_step_runtime_state_provenance = self._capture_event_runtime_state_provenance(self._last_step_discontinuity)
+                self._last_step_runtime_state_provenance = self._event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
                 raise TransientStabilityError(f"Post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
             if event_batch:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=True)
@@ -1368,16 +1350,16 @@ class TransientStabilitySolver:
             succeeded=True,
         )
 
-    def _capture_event_runtime_state_provenance(
+    def _event_runtime_state_provenance(
         self,
-        discontinuity: TransientDiscontinuity | None,
+        discontinuities: tuple[TransientDiscontinuity, ...] = (),
     ) -> Mapping[str, object]:
-        """Snapshot detached event-owner state alongside incremental failure evidence."""
+        """Return one immutable runtime-state projection for batch and step failures."""
         owner = getattr(self.dae_solver.network_solver, "__self__", None)
         event_state = getattr(owner, "event_state", None)
         if event_state is None:
             return MappingProxyType({})
-        statuses = set() if discontinuity is None else {discontinuity.post_status}
+        statuses = {item.post_status for item in discontinuities}
         if statuses.intersection({
             "dispatch_failed_partial_commit",
             "post_evaluation_failed_partial_commit",
@@ -1391,10 +1373,10 @@ class TransientStabilitySolver:
         else:
             status = "OBSERVED_AT_FAILURE"
         return MappingProxyType({
-            "topology_revision": event_state.topology_revision,
-            "switch_states": MappingProxyType(dict(event_state.breaker_states)),
+            "final_detached_network_revision": event_state.topology_revision,
+            "final_switch_states": MappingProxyType(dict(event_state.breaker_states)),
             "switch_availability_states": MappingProxyType(dict(event_state.snapshot.switch_available_states)),
-            "runtime_state_status": status,
+            "final_event_runtime_state_status": status,
         })
 
     def _refresh_component_coupling_seed(self, solution: DAESolution) -> None:
