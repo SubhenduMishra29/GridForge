@@ -785,6 +785,15 @@ class TransientStabilitySolver:
         if self._state is None:
             raise TransientStabilityError("Transient-stability solver must be initialized before run().")
 
+        # A batch run owns its result evidence; do not leave incremental-step
+        # evidence from an earlier operation visible as the latest step.
+        self._last_step_discontinuity = None
+        self._last_step_event_executions = ()
+        self._last_due_discontinuity = None
+        self._last_due_post_solution = None
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
+
         times: list[float] = []
         states: list[np.ndarray] = []
         voltages: list[dict[str, complex]] = []
