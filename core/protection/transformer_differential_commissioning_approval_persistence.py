@@ -72,13 +72,8 @@ def with_appended_approval_record(
     history = read_scheme_approval_history(scheme)
     if any(item.record_id == record.record_id for item in history):
         raise ValueError(f"Commissioning approval record already exists: {record.record_id}")
-    if history:
-        previous = history[-1]
-        if (
-            previous.project_id != record.project_id
-            or previous.activation_generation != record.activation_generation
-        ):
-            raise ValueError("Approval history cannot cross project activations.")
+    if any(item.project_id != record.project_id for item in history):
+        raise ValueError("Approval history cannot cross project identities.")
     metadata = dict(scheme.metadata)
     metadata[METADATA_KEY] = {
         "schema_version": SCHEMA_VERSION,
