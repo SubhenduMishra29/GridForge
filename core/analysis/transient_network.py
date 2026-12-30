@@ -561,9 +561,9 @@ class PreparedTransientStability:
     ) -> tuple[DynamicConductorCurrentInjection, ...]:
         """Resolve one component evaluation into exact, base-audited ABC injections.
 
-        This method creates detached physical-conductor injection records only.
-        It does not add them to the positive-sequence network solver; that requires
-        a separate same-stage algebraic coupling implementation.
+        The returned records are detached physical-conductor contributions.
+        They must pass through build_algebraic_injection_input() before they can
+        enter the positive-sequence network solver.
         """
         identity = str(component_id).strip()
         if not identity or not isinstance(evaluation, DynamicComponentEvaluation):
@@ -627,8 +627,9 @@ class PreparedTransientStability:
     ) -> DynamicAlgebraicInjectionInput:
         """Create a provenance-bound, exact-Bus aggregate for one DAE stage.
 
-        This is a typed input artifact only. It is not yet accepted by the
-        TransientNetworkSolver; same-stage algebraic consumption is a later slice.
+        The resulting typed input is consumed by TransientNetworkSolver.solve().
+        The DAE coordinator must still construct it from the component evaluations
+        at the same stage and iterate the voltage/current coupling to convergence.
         """
         if self.base_mva is None or not np.isfinite(self.base_mva) or self.base_mva <= 0.0:
             raise ValueError("Algebraic injection aggregation requires the prepared system MVA base.")
@@ -664,6 +665,48 @@ class PreparedTransientStability:
             topology_revision=self.source_revision[1],
             source_revision=self.source_revision,
             system_power_base_mva=self.base_mva,
+        )
+
+    def build_component_algebraic_injection_input(
+        self,
+        state: np.ndarray,
+        simulation_time: float,
+        bus_voltages_pu: Mapping[str, complex],
+    ) -> DynamicAlgebraicInjectionInput:
+        """Evaluate every prepared component at one DAE stage and build its network input.
+
+        The supplied Bus voltages are the current algebraic coupling iterate. This
+        method is side-effect-free: it evaluates the already prepared component
+        instances against the captured global state and detached Core bindings,
+        then returns an immutable, provenance-bound injection input. It does not
+        perform the outer voltage/current convergence loop or accept an integrator
+        step.
+        """
+        if not self.dynamic_components:
+            raise ValueError("A component algebraic injection input requires at least one prepared dynamic component.")
+        state_vector = self.dynamic_system.validate_global_state(np.asarray(state, dtype=float))
+        component_states = self.dynamic_system.unpack_component_states(state_vector)
+        stage_time = float(simulation_time)
+        if not np.isfinite(stage_time):
+            raise ValueError("Dynamic component algebraic stage time must be finite.")
+        injections: list[DynamicConductorCurrentInjection] = []
+        for component in self.dynamic_components:
+            component_id = component.identity.component_id
+            context = self.component_stage_context(
+                component_id,
+                state_vector,
+                stage_time,
+                bus_voltages_pu,
+            )
+            evaluation = component.evaluate(context, component_states[component_id])
+            if not isinstance(evaluation, DynamicComponentEvaluation):
+                raise TypeError(
+                    f"Dynamic component {component_id!r} returned an invalid stage evaluation."
+                )
+            injections.extend(self.component_current_injections(component_id, evaluation))
+        return self.build_algebraic_injection_input(
+            tuple(injections),
+            simulation_time=stage_time,
         )
 
     @property
