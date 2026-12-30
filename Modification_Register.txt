@@ -26026,3 +26026,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Added last_step_runtime_state_provenance as an immutable read-only projection of the detached event owner's observed topology revision, breaker states, and switch availability states when the most recent incremental step fails during current-time dispatch, interval dispatch, or post-event DAE re-evaluation.
 - Failure classification distinguishes partial commit and rollback failure as requiring reinitialization; other observed failure-boundary states are explicitly labelled OBSERVED_AT_FAILURE. The projection is cleared on a new step, successful reinitialization, and reset so stale failure evidence is not presented as current.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+[A3.93] STD-08 — Unify batch and incremental event runtime-state provenance
+- Replaced the batch-run failure builder's duplicated event-owner snapshot and status classification with the same immutable projection used by incremental-step diagnostics.
+- Canonical fields are final_detached_network_revision, final_switch_states, switch_availability_states, and final_event_runtime_state_status. Both paths use identical partial-commit and rollback-failure recovery classifications.
+- Batch run now clears stale incremental-step runtime-state provenance when it begins, preventing a previous step's failure snapshot from appearing current.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
