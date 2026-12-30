@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+import cmath
 import hashlib
 import json
 from types import MappingProxyType
@@ -17,7 +18,10 @@ from core.analysis.dynamic_initial_state import (
     DynamicInitialStatePreparation,
     DynamicMachineModelDefinition,
 )
-from core.analysis.dynamic_model_association import DynamicMachineModelRegistry
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelRegistry,
+    DynamicComponentModelRegistry,
+)
 from core.analysis.transformer_model_applicability import TransformerModelApplicabilityManifest
 from core.analysis.power_flow_preparation import (
     PreparedBranch,
@@ -33,9 +37,12 @@ from core.solver.dynamics.machine_models import ClassicalSynchronousMachine
 from core.solver.dynamics.component_contract import (
     DynamicComponentTerminalBinding,
     DynamicComponentConductorBinding,
+    DynamicStageContext,
+    DynamicInitializationResult,
     validate_component_conductor_bindings,
 )
 from core.solver.dynamics.multimachine import MultiMachineSystem
+from core.solver.dynamics.dynamic_component_factory import DynamicComponentModelFactoryRegistry
 from core.solver.power_flow.result import PowerFlowResult
 from core.analysis.transient_scenario import (
     PowerFlowOperatingPointSnapshot,
@@ -298,6 +305,10 @@ class PreparedTransientStability:
     power_flow_operating_point: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
     event_scenario: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
     thermal_environment: ConductorThermalEnvironment | None = None
+    dynamic_components: tuple[object, ...] = ()
+    dynamic_component_initializations: Mapping[str, DynamicInitializationResult] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -342,6 +353,24 @@ class PreparedTransientStability:
             raise TypeError("Prepared transient operating-point and event-scenario manifests must be mappings.")
         object.__setattr__(self, "power_flow_operating_point", MappingProxyType(dict(self.power_flow_operating_point)))
         object.__setattr__(self, "event_scenario", MappingProxyType(dict(self.event_scenario)))
+        dynamic_components = tuple(self.dynamic_components)
+        initializations = dict(self.dynamic_component_initializations)
+        component_ids = tuple(
+            str(getattr(getattr(item, "identity", None), "component_id", ""))
+            for item in dynamic_components
+        )
+        if len(component_ids) != len(set(component_ids)) or set(initializations) != set(component_ids):
+            if dynamic_components or initializations:
+                raise ValueError("Prepared dynamic components and initialization records must have identical unique identities.")
+        if not all(isinstance(item, DynamicInitializationResult) for item in initializations.values()):
+            raise TypeError("Prepared dynamic component initializations must use DynamicInitializationResult.")
+        for component in dynamic_components:
+            identity = component.identity
+            descriptors = tuple(component.state_descriptors)
+            if len(initializations[identity.component_id].state) != len(descriptors):
+                raise ValueError("Prepared dynamic component state dimensions must match its declared descriptors.")
+        object.__setattr__(self, "dynamic_components", dynamic_components)
+        object.__setattr__(self, "dynamic_component_initializations", MappingProxyType(initializations))
         if self.network.project_id != self.project_id:
             raise ValueError("Detached transient Network project identity does not match PreparedTransientStability.")
         if self.network.activation_generation != self.activation_generation:
@@ -542,6 +571,8 @@ class PreparedTransientStability:
         power_flow_result: PowerFlowResult,
         dynamic_models: DynamicMachineModelRegistry,
         *,
+        dynamic_component_models: DynamicComponentModelRegistry | None = None,
+        model_factories: DynamicComponentModelFactoryRegistry | None = None,
         project_id: str,
         activation_generation: int,
         source_revision: tuple[int, int, int, int],
@@ -677,6 +708,82 @@ class PreparedTransientStability:
             initial_states.extend(prepared_initial.state_vector)
             mechanical[definition.machine_id] = definition.mechanical_power
 
+        generic_components = ()
+        generic_initializations = {}
+        component_associations = (
+            () if dynamic_component_models is None else dynamic_component_models.all()
+        )
+        if component_associations:
+            if model_factories is None:
+                raise ValueError("Generic dynamic components require the exact Application model factory registry.")
+            binding_index: dict[str, list[DynamicComponentTerminalBinding]] = {}
+            for binding in component_terminal_bindings:
+                binding_index.setdefault(binding.component_id, []).append(binding)
+            constructed = []
+            for association in component_associations:
+                matches = binding_index.get(association.component_id, ())
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires exactly one captured Core terminal binding."
+                    )
+                binding = matches[0]
+                if (
+                    binding.equipment_id != association.equipment_id
+                    or binding.project_id != project_id
+                    or binding.activation_generation != activation_generation
+                    or binding.topology_revision != prepared_power_flow.topology_revision
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} terminal binding provenance is inconsistent."
+                    )
+                try:
+                    bus_index = prepared_power_flow.bus_ids.index(binding.bus_id)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} Bus is absent from the exact Power Flow result."
+                    ) from exc
+                magnitude = float(power_flow_result.voltage_magnitudes[bus_index])
+                angle_radians = float(power_flow_result.voltage_angles[bus_index])
+                if not np.isfinite(magnitude) or magnitude <= 0.0 or not np.isfinite(angle_radians):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} Power Flow terminal voltage is invalid."
+                    )
+                terminal_key = json.dumps(
+                    [binding.equipment_id, binding.terminal_role],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                voltage_base_kv = float(prepared_power_flow.bus_voltage_bases[binding.bus_id])
+                context_provenance = {
+                    "project_id": project_id,
+                    "activation_generation": str(activation_generation),
+                    "topology_revision": str(prepared_power_flow.topology_revision),
+                    "power_flow_snapshot_id": str(power_flow_result.snapshot_id),
+                    "source_revision": json.dumps(tuple(source_revision), separators=(",", ":")),
+                    "equipment_id": binding.equipment_id,
+                    "terminal_role": binding.terminal_role,
+                    "bus_id": binding.bus_id,
+                    "bus_voltage_base_kv": repr(voltage_base_kv),
+                    "system_power_base_mva": repr(float(prepared_power_flow.base_mva)),
+                    "voltage_convention": "positive_sequence_bus_per_unit; angle_radians",
+                }
+                context = DynamicStageContext(
+                    simulation_time=0.0,
+                    terminal_voltages_pu={
+                        terminal_key: cmath.rect(magnitude, angle_radians)
+                    },
+                    external_inputs_pu={},
+                    topology_revision=prepared_power_flow.topology_revision,
+                    provenance=context_provenance,
+                )
+                component, initialization = model_factories.create_and_initialize(
+                    association,
+                    context,
+                )
+                constructed.append(component)
+                generic_initializations[association.component_id] = initialization
+            generic_components = tuple(constructed)
+
         transformer_applicability = tuple(
             item.applicability_manifest.bind_source_revision(tuple(prepared_power_flow.source_revision))
             for item in prepared_power_flow.transformers
@@ -745,6 +852,8 @@ class PreparedTransientStability:
             cls._operating_point_manifest(prepared_power_flow, power_flow_result, project_id, activation_generation, tuple(prepared_power_flow.source_revision)),
             cls._event_scenario_manifest(event_scenario, simulation_window),
             thermal_environment,
+            generic_components,
+            generic_initializations,
         )
 
     @staticmethod
