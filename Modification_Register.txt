@@ -25694,3 +25694,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Applies the corresponding symmetrical-component positive-sequence projection and retains physical-current, system-pu, terminal and lifecycle provenance.
 - This is balanced positive-sequence reduction only; no zero/negative-sequence, neutral/earth or phase-domain fault network is claimed. The reduced record is not yet consumed by TransientNetworkSolver, and application bootstrap does not yet construct/register these dynamic component evaluators.
 - Source fetch-back only; no executable/numerical verification.
+
+
+[A3.37 — Transformer 87T adapter evidence lifecycle and readiness | 2026-12-30]
+- Added immutable lifecycle records binding one A3.36 evidence contract to exact scheme, transformer identity/incarnation and scheme revision; lifecycle revision is monotonic and invalidation requires an explicit reason.
+- Added read-only readiness projection distinguishing MISSING, STALE, INVALIDATED, UNQUALIFIED and EVIDENCE_COMPLETE. Projection never mutates evidence and execution_authorized is structurally fixed false.
+- Core lifecycle/projection primitive only; ProtectionProjectConfiguration persistence and Application service integration remain open. No numerical 87T adapter or trip/operation behavior is enabled.
+- Source fetch-back only; no tests, imports, compilation, CI, runtime, GUI or numerical checks.
