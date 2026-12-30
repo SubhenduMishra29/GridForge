@@ -404,7 +404,7 @@ def default_menus() -> tuple[MenuSpec, ...]:
                 unavailable("Messages visibility is managed from View → Panels", "Use the canonical View panel command."),
             ),
             unavailable("Arrange Windows — provider unavailable", "Window arrangement provider is not registered."),
-            unavailable("Reset Workspace Layout — provider unavailable", "Workspace layout reset provider is not registered."),
+            a("window.reset_workspace_layout", "Reset Workspace Layout"),
         )),
         MenuSpec("help", "Help", (
             a("help.getting_started", "Getting Started"),
