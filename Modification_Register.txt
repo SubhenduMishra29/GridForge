@@ -25718,3 +25718,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - No component state, voltage, base or model behaviour is synthesized. The method requires a caller-supplied stage context and does not yet derive it from the exact successful Power Flow snapshot/terminal bindings.
 - No production generic dynamic-component factory is registered. MultiMachineSystem registration, DAE/network injection and iterative stage coupling remain open.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+[A3.41 — Transformer 87T scheme configuration fingerprint | 2026-12-30]
+- Corrected the A3.40 readiness gap: the prior live scheme revision argument echoed the persisted lifecycle revision and did not independently bind evidence to current scheme contents.
+- Added deterministic SHA-256 fingerprinting of differential scheme configuration, excluding only its own transformer 87T evidence metadata envelope.
+- Persisted and checked the fingerprint in the immutable lifecycle record. Scheme deletion/recreation or changed settings/membership/directions/identity/metadata cannot retain readiness merely by reusing a scheme ID.
+- Legacy lifecycle records without the fingerprint remain readable but are STALE and require explicit evidence re-recording.
+- Reconstructed A3.40 integration against canonical base 345d0b5f1556dfbb194be13e8941d269b736ab3f; no stale PR history merged.
+- Source fetch-back and Git compare only; no tests/imports/compilation/CI/runtime/GUI/persistence round-trip/numerical/protection execution checks.
