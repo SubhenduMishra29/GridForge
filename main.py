@@ -1991,6 +1991,13 @@ def _build_application_impl(
         maximized = workspace_surface_host.editor_host.maximized_area_id == area_id
         workspace_surface_host.editor_host.set_area_maximized(area_id, not maximized)
 
+    def _reset_active_workspace_layout() -> None:
+        """Restore only the active workspace canonical presentation defaults."""
+        if workspace_controller.active_workspace_id is None:
+            return
+        workspace_controller.reset()
+        window.statusBar().showMessage("Active workspace layout restored to defaults.", 5000)
+
     def _rotate_sld_selection(rotation_degrees: float) -> bool:
         """Rotate only a complete, preflighted active SLD selection."""
         return bool(canvas_composition.view.apply_selection_rotation(rotation_degrees))
@@ -2038,6 +2045,7 @@ def _build_application_impl(
         "view.map": lambda: _activate_surface("map"),
         "view.reports": lambda: _navigate_from_application_chrome("reports"),
         "view.maximize_editor": _toggle_active_editor_maximize,
+        "window.reset_workspace_layout": _reset_active_workspace_layout,
         "view.toggle_explorer": lambda: _toggle_active_region("explorer"),
         "view.toggle_tool_shelf": lambda: _toggle_active_region("tool_shelf"),
         "view.toggle_elements": lambda: _toggle_active_region("elements"),
@@ -2243,6 +2251,8 @@ def _build_application_impl(
         if action_id in sld_only_actions and (not project_active or discipline != "sld"):
             return False
 
+        if action_id == "window.reset_workspace_layout":
+            return project_active and workspace_controller.active_workspace_id is not None
         if action_id in {"view.toggle_explorer", "view.toggle_tool_shelf", "view.toggle_elements", "view.toggle_inspector",
                          "view.toggle_messages", "view.toggle_tool_settings"}:
             region_id = {
