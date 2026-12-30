@@ -105,16 +105,17 @@ class MenuPlugin(QObject):
                 self._menus[spec.menu_id] = menu
                 self._owned_top_level_menus.append(menu)
                 self._populate_menu(menu, spec.actions, router)
-            # Keep the MainWindow-owned Modes menu before View.
+            # Preserve the MainWindow-owned Modes menu, but nest it under
+            # Window so the native top-level menu order remains stable.
             modes_action = next((
                 action for action in menu_bar.actions()
                 if action.menu() is not None
                 and action.menu().objectName() == "GridForgeModesMenu"
             ), None)
-            view_menu = self._menus.get("view")
-            if modes_action is not None and view_menu is not None:
+            window_menu = self._menus.get("window")
+            if modes_action is not None and window_menu is not None:
                 menu_bar.removeAction(modes_action)
-                menu_bar.insertMenu(view_menu.menuAction(), modes_action)
+                window_menu.addAction(modes_action)
             self._initialized = True
             return menu_bar
         except Exception:
