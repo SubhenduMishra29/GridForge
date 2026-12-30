@@ -405,6 +405,9 @@ class SLDEditor(QWidget):
         self._workspace_splitter_generation = 0
         self._workspace_splitter_move_slots: dict[str, object] = {}
         self._workspace_splitter_callbacks_disposed = False
+        self._workspace_splitter_disposal_complete = False
+        self._zoom_listener_disposed = False
+        self._canvas_disposed = False
         for splitter_id, splitter in self._region_splitters.items():
             splitter.installEventFilter(self)
         self._bind_workspace_splitter_move_slots()
@@ -468,28 +471,39 @@ class SLDEditor(QWidget):
         self._refresh_canvas_status()
 
     def dispose_editor(self) -> None:
-        """Permanently dispose the canvas aggregate owned by this editor."""
-        if self._workspace_splitter_callbacks_disposed:
+        """Permanently dispose owned resources, allowing failed phases to retry."""
+        if self._workspace_splitter_disposal_complete:
             return
-        self._workspace_splitter_callbacks_disposed = True
-        self._workspace_splitter_generation += 1
+        if not self._workspace_splitter_callbacks_disposed:
+            # Terminally reject activation immediately, even if a later cleanup
+            # phase fails and the host must retain this widget for retry.
+            self._workspace_splitter_callbacks_disposed = True
+            self._workspace_splitter_generation += 1
         self._unbind_workspace_splitter_move_slots()
         for splitter in self._region_splitters.values():
             splitter.removeEventFilter(self)
         self._pending_workspace_splitter_sizes.clear()
         self._workspace_splitter_user_adjustments.clear()
-        canvas_region = self._region_widgets.get("canvas")
-        canvas_surface = canvas_region.contained_widget if canvas_region is not None else None
-        dispose = getattr(canvas_surface, "dispose_canvas", None)
-        navigation = self._zoom_navigation_controller
-        remove_zoom_listener = getattr(
-            navigation, "remove_zoom_changed_listener", None
-        )
-        if callable(remove_zoom_listener):
-            remove_zoom_listener(self._zoom_changed_listener)
-        self._zoom_navigation_controller = None
-        if callable(dispose):
-            dispose()
+
+        if not self._zoom_listener_disposed:
+            navigation = self._zoom_navigation_controller
+            remove_zoom_listener = getattr(
+                navigation, "remove_zoom_changed_listener", None
+            )
+            if callable(remove_zoom_listener):
+                remove_zoom_listener(self._zoom_changed_listener)
+            self._zoom_listener_disposed = True
+            self._zoom_navigation_controller = None
+
+        if not self._canvas_disposed:
+            canvas_region = self._region_widgets.get("canvas")
+            canvas_surface = canvas_region.contained_widget if canvas_region is not None else None
+            dispose = getattr(canvas_surface, "dispose_canvas", None)
+            if callable(dispose):
+                dispose()
+            self._canvas_disposed = True
+
+        self._workspace_splitter_disposal_complete = True
 
     def _on_canvas_zoom_changed(self, _zoom_level: float) -> None:
         """Refresh the existing SLD status strip from authoritative zoom state."""
