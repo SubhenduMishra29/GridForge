@@ -3247,3 +3247,9 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - The #2022 continuation branch now captures explicit physical-conductor inventory on DynamicMachineModelAssociation, resolves it through the authoritative Core PhaseDomainConductorNetwork and exact Bus attachment/Busbar continuity, and carries typed binding records into detached transient preparation and provenance.
 - Legacy associations without an explicit inventory remain unbound; partial inventories fail closed. No phase, conductor or base is inferred.
 - This is not completion of GF-MASTER-0015: current-base conversion, conductor-current injection and DAE algebraic network coupling remain open. Source fetch-back only; executable/numerical verification remains deferred.
+
+
+### 2026-12-30 — Studies STD-08 current-base conversion progress
+- Added an explicit balanced three-phase terminal current-base conversion contract to the dynamics component boundary, reusing the canonical PerUnitSystem.
+- The conversion requires declared component voltage base and base convention, validates the component current base, and returns an auditable physical-ampere/system-per-unit conversion record.
+- This remains terminal/positive-sequence scoped. Phase-sequence-to-conductor allocation and DAE current injection are not implemented. Source fetch-back only; executable/numerical acceptance remains deferred.
