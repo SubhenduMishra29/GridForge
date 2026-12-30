@@ -329,14 +329,17 @@ def _shutdown_components(
         operations=operations,
         stop_on_error=True,
     )
+    progress_provider = owner.get("_gridforge_shutdown_progress_provider")
+    publisher = owner.get("_gridforge_shutdown_diagnostics_publisher")
+    if callable(progress_provider) and callable(publisher):
+        try:
+            snapshot = progress_provider()
+            snapshot["status"] = "incomplete" if errors else "complete"
+            snapshot["failed_operations"] = tuple(context for context, _error in errors)
+            publisher(snapshot)
+        except BaseException:
+            logging.getLogger(__name__).exception("Unable to publish application shutdown diagnostics.")
     if errors:
-        progress_provider = owner.get("_gridforge_shutdown_progress_provider")
-        publisher = owner.get("_gridforge_shutdown_diagnostics_publisher")
-        if callable(progress_provider) and callable(publisher):
-            try:
-                publisher(progress_provider())
-            except BaseException:
-                logging.getLogger(__name__).exception("Unable to publish application shutdown diagnostics.")
         failed_contexts = ", ".join(context for context, _error in errors)
         raise BaseExceptionGroup(
             "Application shell shutdown failed in: "
