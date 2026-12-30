@@ -7,9 +7,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from core.analysis.dynamic_model_association import DynamicComponentModelAssociation
+if TYPE_CHECKING:
+    from core.analysis.dynamic_model_association import DynamicComponentModelAssociation
 
 
 class DynamicComponentFactoryError(ValueError):
@@ -83,6 +84,8 @@ class DynamicComponentModelFactoryRegistry:
     def validate_association(
         self, association: DynamicComponentModelAssociation
     ) -> DynamicComponentModelFactory:
+        from core.analysis.dynamic_model_association import DynamicComponentModelAssociation
+
         if not isinstance(association, DynamicComponentModelAssociation):
             raise TypeError("association must be DynamicComponentModelAssociation.")
         factory = self.resolve(association.model_id, association.model_version)
