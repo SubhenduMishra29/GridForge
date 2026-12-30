@@ -449,10 +449,12 @@ class MainWindow(QMainWindow):
         toolbar.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
-        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        toolbar.setIconSize(QSize(14, 14))
-        toolbar.setMinimumHeight(30)
-        toolbar.setMaximumHeight(33)
+        # Keep the discipline command row compact and icon-led like the
+        # reference workbench. Actions without artwork retain readable text.
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        toolbar.setIconSize(QSize(18, 18))
+        toolbar.setMinimumHeight(32)
+        toolbar.setMaximumHeight(36)
         toolbar_layout = toolbar.layout()
         if toolbar_layout is not None:
             toolbar_layout.setSpacing(2)
@@ -507,6 +509,8 @@ class MainWindow(QMainWindow):
                     if not action.icon().isNull()
                     else Qt.ToolButtonStyle.ToolButtonTextOnly
                 )
+                action_button.setAutoRaise(True)
+                action_button.setMinimumSize(QSize(28, 28))
                 action_button.setAccessibleName(definition.title)
                 action_button.setAccessibleDescription(definition.description or definition.title)
                 action_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
