@@ -4350,3 +4350,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Couple component terminal currents into TransientNetworkSolver and iterate algebraic network/component evaluation to stage convergence.
 - **Disposition:** construction/initialization boundary implemented; actual Power Flow context extraction and production model factories remain open. No generic component is executable yet.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+### 2026-12-30 — Studies / STD-08 tenth implementation slice
+
+- [x] Resolve persisted generic component associations to exact detached Core equipment identities, owned Core terminals and unique canonical Bus attachments.
+- [x] Capture generic component terminal bindings alongside existing synchronous-machine terminal bindings in detached transient preparation.
+- [x] Derive per-component terminal voltage from the exact successful Power Flow result and canonical Bus ordering; preserve the existing radians angle convention.
+- [x] Bind initialization context to exact project/activation/topology, Power Flow snapshot ID, source revision, terminal identity, Bus identity, Bus voltage base and system MVA base.
+- [x] Construct and initialize each association through its exact model/version factory; require matching component identity, state dimensions, echoed provenance and verified equilibrium evidence.
+- [x] Retain initialized generic component objects and immutable initial-state/equilibrium evidence in PreparedTransientStability and its provenance manifest.
+- [ ] Register prepared generic components and their initial states with MultiMachineSystem using the same detached stage-context owner.
+- [ ] Evaluate generic component terminal outputs and consume their supported current injections in TransientNetworkSolver.
+- [ ] Implement iterative DAE algebraic/component stage coupling with convergence, rejection, cancellation and accepted-step evidence.
+- **Disposition:** Power Flow operating-point extraction and initialization are source-implemented. This does not yet enable heterogeneous dynamic simulation; no production generic model factories are registered.
+- **Verification:** source fetch-back/static inspection only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks remain deferred.
