@@ -15,7 +15,7 @@ from typing import Callable, Mapping
 import numpy as np
 
 from .dae_solver import AlgebraicNetworkSolution, DAESolution, DAESolver
-from .events import EventExecution, EventManager, SimulationEvent
+from .events import EventExecution, EventManager, EventSnapshotAcquisitionError, SimulationEvent
 from core.model.conductor import ConductorRole, ConductorThermalModel
 from core.model.distributed_conductor_thermal import DistributedConductorThermalModel
 
@@ -186,6 +186,7 @@ class TransientStabilityError(RuntimeError):
         failing_time: float | None = None,
         failing_stage: str = "solver",
         cause_type: str | None = None,
+        failing_stage: str = "solver",
     ) -> None:
         super().__init__(message)
         self.partial_result = partial_result
@@ -193,6 +194,7 @@ class TransientStabilityError(RuntimeError):
         self.failing_time = None if failing_time is None else float(failing_time)
         self.failing_stage = str(failing_stage)
         self.cause_type = None if cause_type is None else str(cause_type)
+        self.failing_stage = str(failing_stage)
         self.diagnostic_message = str(message)
 
 
@@ -810,6 +812,7 @@ class TransientStabilitySolver:
                 failing_time=failing_time,
                 failing_stage=stage,
                 cause_type=type(cause).__name__ if cause is not None else None,
+                failing_stage=stage,
             )
 
         cancelled_at_entry = should_cancel is not None and should_cancel()
@@ -822,8 +825,8 @@ class TransientStabilitySolver:
                     discontinuities.append(boundary)
                     executions.extend(boundary.event_executions)
                     self._append_discontinuity_pre_sample(boundary, times, states, voltages, powers, algebraic_quality)
-                    raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
-                raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
+                    raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
+                raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
             executions.extend(due_executions)
             if self._last_due_discontinuity is not None:
                 discontinuities.append(self._last_due_discontinuity)
@@ -859,8 +862,8 @@ class TransientStabilitySolver:
                     discontinuities.append(boundary)
                     executions.extend(boundary.event_executions)
                     self._append_discontinuity_pre_sample(boundary, times, states, voltages, powers, algebraic_quality)
-                    raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
-                raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
+                    raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
+                raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
             executions.extend(due_executions)
             if self._last_due_discontinuity is not None:
                 discontinuities.append(self._last_due_discontinuity)
@@ -927,9 +930,10 @@ class TransientStabilitySolver:
                         discontinuities.append(self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed"))
                     if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
                         self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
+                    dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
                     raise failure(
                         f"Event dispatch failed at t={self._time:.12g} s; partial trajectory retained.",
-                        stage="event_action", cause=exc, failing_time=self._time,
+                        stage=dispatch_stage, cause=exc, failing_time=self._time,
                     ) from exc
                 try:
                     self._refresh_component_coupling_seed(pre_event_solution)
@@ -1060,8 +1064,11 @@ class TransientStabilitySolver:
                 attempted = self.event_manager.history[history_start:]
                 if attempted:
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
+                dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
                 raise TransientStabilityError(
-                    f"Event dispatch failed at t={self._time:.12g} s; inspect last_step_discontinuity."
+                    f"Event dispatch failed at t={self._time:.12g} s; inspect last_step_discontinuity.",
+                    failing_stage=dispatch_stage,
+                    cause_type=type(exc).__name__,
                 ) from exc
             try:
                 self._refresh_component_coupling_seed(pre_event_solution)
@@ -1116,7 +1123,12 @@ class TransientStabilitySolver:
             attempted = self.event_manager.history[history_start:]
             if attempted:
                 self._last_due_discontinuity = self._make_discontinuity(pre_solution, attempted, None, post_status="dispatch_failed")
-            raise TransientStabilityError(f"Current-time event dispatch failed at t={self._time:.12g} s.") from exc
+            dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_dispatch"
+            raise TransientStabilityError(
+                f"Current-time event dispatch failed at t={self._time:.12g} s.",
+                failing_stage=dispatch_stage,
+                cause_type=type(exc).__name__,
+            ) from exc
         try:
             self._refresh_component_coupling_seed(pre_solution)
             post_solution = self.dae_solver.evaluate(self._state, self._time)
