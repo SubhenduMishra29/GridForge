@@ -1120,6 +1120,37 @@ class EventManager:
             updated_items.append(updated)
         return tuple(updated_items)
 
+    def annotate_post_event_transaction_rollback(
+        self,
+        executions: tuple[EventExecution, ...],
+        *,
+        succeeded: bool,
+    ) -> tuple[EventExecution, ...]:
+        """Record whether post-event algebraic failure restored the study-owned batch."""
+        status = "rolled_back" if succeeded else "rollback_failed"
+        updated_items: list[EventExecution] = []
+        for execution in executions:
+            if execution.transaction_status != "committed":
+                raise EventError(
+                    f"Event '{execution.event_id}' has no committed transaction to roll back."
+                )
+            history_index = next(
+                (
+                    index
+                    for index in range(len(self._history) - 1, -1, -1)
+                    if self._history[index] is execution
+                ),
+                None,
+            )
+            if history_index is None:
+                raise EventError(
+                    f"Event '{execution.event_id}' is not present in this EventManager history."
+                )
+            updated = replace(execution, transaction_status=status)
+            self._history[history_index] = updated
+            updated_items.append(updated)
+        return tuple(updated_items)
+
     def _execute_event(
         self,
         event: SimulationEvent,
