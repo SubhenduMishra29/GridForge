@@ -233,3 +233,13 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - DynamicConductorCurrentInjection now carries explicit positive-into-network direction and all component/system base values alongside equipment terminal, conductor, Core conductor-node, Bus conductor-node, Bus attachment, project, activation and topology identities.
 - Neutral, earth, shield, pilot, unbalanced and incomplete conductor sets remain rejected by this positive-sequence mapper; they require separate physical models. These records are not yet injected into the algebraic network solver.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-30 — Fourteenth implementation slice: exact component output to conductor-current mapping
+
+- Added a PreparedTransientStability boundary that resolves every typed DynamicTerminalOutput against the exact captured component/Core terminal binding and the matching physical-conductor binding set.
+- The boundary validates project, activation and topology provenance on both binding layers, requires the prepared system MVA base and the bound Bus voltage base, and reuses the canonical PerUnitSystem-backed current conversion.
+- The currently supported mapping is intentionally limited to complete balanced ABC/ACB positive-sequence terminals with exactly one A, B and C conductor. Neutral, earth, shield, pilot, auxiliary, unbalanced and incomplete conductor paths are rejected; they are not approximated as balanced phase current.
+- DynamicConductorCurrentInjection now records physical amperes, system per-unit current, positive-into-network direction, component and system MVA/kV bases, exact conductor/node/attachment/Bus identity and lifecycle provenance.
+- This creates detached physical injection records only. No records are yet passed to TransientNetworkSolver or a DAE algebraic callback; same-stage coupled solve, convergence evidence and accepted/rejected-step semantics remain open.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
