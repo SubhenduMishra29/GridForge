@@ -2682,7 +2682,14 @@ def create_application(
         )
         if token.cancelled:
             return None
-        machine_system = MultiMachineSystem(prepared.machines)
+        machine_system = prepared.dynamic_system
+        if machine_system.component_count:
+            raise ValueError(
+                "Transient Stability execution is not enabled for contract-backed dynamic components: "
+                "the transient network algebraic solver does not yet consume component terminal-current "
+                "injections. The prepared component instances and initial states are retained, but the "
+                "study is refused rather than silently omitting those components."
+            )
         event_state = TransientEventState.from_snapshot(prepared.network)
         network_runtime = TransientNetworkRuntime(event_state, machine_system, thermal_environment=prepared.thermal_environment, base_mva=prepared.base_mva, bus_voltage_bases_kv=prepared.bus_voltage_bases_kv)
         event_manager = EventManager()
@@ -2734,7 +2741,7 @@ def create_application(
         analysis = TransientStabilityAnalysis(
             solver,
             configuration,
-            prepared.initial_state,
+            prepared.combined_initial_state,
             # PreparedTransientStability is the authoritative source for
             # detached model/state descriptors and execution provenance.
             provenance=prepared.provenance,
