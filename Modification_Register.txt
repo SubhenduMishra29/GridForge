@@ -25903,3 +25903,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Retained canonical UIActionRouter dispatch, shortcut collision detection, dynamic enabled/checkable state refresh, and ownership-safe menu teardown. Project clone/fork, revision comparison, workspace navigation, reports, editing and view actions are routed through existing registered action IDs.
 - Remaining work: add complete domain-specific submenu inventories and command providers for Default, Rules and Real-Time; finish Data-X import/export commands; implement the multi-row toolbar command surfaces, native engineering dialogs, and full SLD-first workbench integration. This is a first source implementation slice, not full menu/toolbar/dialogue completion.
 - Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+[WB-MENU-01 follow-up — menu order and Warehouse binding | SOURCE CORRECTED | 2026-12-30]
+- Routed the Warehouse menu to the existing Equipment Browser action rather than leaving the menu empty.
+- Moved the existing MainWindow-owned Modes submenu under Window so it no longer inserts an extra top-level menu between Edit and View; the requested 14-menu top-level order is preserved while retaining the original Modes menu owner and action bindings.
+- Default, Rules and Real-Time remain explicitly unavailable pending their domain command providers; they are not represented as completed features.
+- Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
