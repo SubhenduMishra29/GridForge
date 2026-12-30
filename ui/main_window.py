@@ -1242,10 +1242,17 @@ class MainWindow(QMainWindow):
                     for reference in references
                 ):
                     raise RuntimeError(f"Shutdown diagnostics {field} contains an invalid attempt ID.")
-                if any(reference in retained_ids for reference in references):
-                    raise RuntimeError(
-                        f"Shutdown diagnostics {field} duplicates an attempt still represented in retained history."
+                for reference in references:
+                    retained_entry = next(
+                        (item for item in next_history if int(item["attempt"]) == reference),
+                        None,
                     )
+                    if retained_entry is not None:
+                        expected_flag = "superseded" if field == "superseded_attempts" else "recovered"
+                        if not retained_entry.get(expected_flag, False):
+                            raise RuntimeError(
+                                f"Shutdown diagnostics {field} disagrees with retained attempt {reference}."
+                            )
 
         summary_fields = (
             "pruned_records", "incomplete_records", "complete_records",
