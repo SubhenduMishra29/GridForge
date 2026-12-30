@@ -91,7 +91,6 @@ class LoadedProject:
     presentation: Mapping[str, Any] | None = None
     presentation_collection: Mapping[str, Any] | None = None
     dynamic_models: tuple[DynamicMachineModelAssociation, ...] = ()
-    dynamic_component_models: tuple[DynamicComponentModelAssociation, ...] = ()
     protection_configuration: ProtectionProjectConfiguration | None = None
     measurement_definitions: tuple[Mapping[str, Any], ...] = ()
     control_configuration: ControlConfiguration | None = None
@@ -115,6 +114,7 @@ class LoadedProject:
     project_history_archive: ProjectHistoryArchive | None = None
     control_runtime_state: Mapping[str, Any] | None = None
     drawing_register: DrawingRegister | None = None
+    dynamic_component_models: tuple[DynamicComponentModelAssociation, ...] = ()
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
