@@ -3253,3 +3253,9 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Added an explicit balanced three-phase terminal current-base conversion contract to the dynamics component boundary, reusing the canonical PerUnitSystem.
 - The conversion requires declared component voltage base and base convention, validates the component current base, and returns an auditable physical-ampere/system-per-unit conversion record.
 - This remains terminal/positive-sequence scoped. Phase-sequence-to-conductor allocation and DAE current injection are not implemented. Source fetch-back only; executable/numerical acceptance remains deferred.
+
+
+### 2026-12-30 — Studies STD-08 typed conductor-current injection progress
+- Added typed per-conductor current records and an explicit ABC/ACB positive-sequence mapping boundary. The mapper requires exact physical A/B/C bindings and a validated component-to-system current-base conversion.
+- Neutral/earth/auxiliary current paths are not synthesized. The records are not yet connected to the positive-sequence Y-bus or DAE solve.
+- Sequence reduction, iterative algebraic coupling and execution-stage acceptance remain open. Source fetch-back only.
