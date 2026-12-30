@@ -1212,8 +1212,14 @@ class TransientStabilitySolver:
             post_terminal_voltages=post.terminal_voltages if post is not None else None,
             post_electrical_powers=self._electrical_powers(post.state, post.terminal_voltages) if post is not None else None,
             post_algebraic_quality=post_quality,
-            post_topology_revision=post_quality.topology_revision if post_quality is not None else (
-                executions[-1].post_event_revision if executions else None
+            post_topology_revision=(
+                post_quality.topology_revision
+                if post_quality is not None
+                else (
+                    pre_quality.topology_revision
+                    if post_status == "post_evaluation_failed_rolled_back"
+                    else (executions[-1].post_event_revision if executions else None)
+                )
             ),
             post_status=post_status,
         )
