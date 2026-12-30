@@ -25893,3 +25893,13 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Explicit retry of a successfully rolled-back transactional event re-arms the complete original simultaneous batch, preserving the authored event scenario rather than retrying only one member. Existing immutable failure/rollback history is retained.
 - Scope is deliberately limited to the detached transient-study state contract. Arbitrary callbacks without a declared transaction owner remain non-transactional; no generic rollback guarantee is claimed for external side effects.
 - Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Numerical and engineering acceptance remain pending.
+
+
+[WB-MENU-01 — Native engineering menu foundation | SOURCE IMPLEMENTED | 2026-12-30]
+- Rebased the Madhuri workbench contribution branch on the exact current canonical PR #2022 head `93d4038dfd24b128fae235ea6ea81b7fbd75805f`; the baseline is the #2022 continuation branch, not a separately sampled mainline.
+- Replaced the previous six-menu taxonomy with the requested 14 native top-level menu names and order: File, Edit, View, Project, Default, Rev Control, Library, Warehouse, Rules, Real-Time, Data-X, Tools, Window, Help.
+- Corrected menu leaf bindings to use action IDs present in the canonical presentation action catalog. The prior menu definition referenced stale/nonexistent IDs such as `edit.undo`, `edit.copy`, `view.fit`, and `view.zoom_in`, which could fail during menu composition because MenuPlugin calls router.require for each leaf.
+- Added explicit disabled availability entries for Default, Warehouse, Rules and Real-Time where the corresponding domain command providers are not yet registered; no fake command dispatch or inert enabled controls are claimed.
+- Retained canonical UIActionRouter dispatch, shortcut collision detection, dynamic enabled/checkable state refresh, and ownership-safe menu teardown. Project clone/fork, revision comparison, workspace navigation, reports, editing and view actions are routed through existing registered action IDs.
+- Remaining work: add complete domain-specific submenu inventories and command providers for Default, Warehouse, Rules and Real-Time; finish Data-X import/export commands; implement the multi-row toolbar command surfaces, native engineering dialogs, and full SLD-first workbench integration. This is a first source implementation slice, not full menu/toolbar/dialogue completion.
+- Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
