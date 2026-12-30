@@ -4368,3 +4368,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Retain the exact persisted dynamic-component association and immutable model configuration with prepared instances and initialization evidence; include them in the transient provenance manifest.
 - [x] Reject duplicate Core equipment/component ownership across synchronous-machine and generic dynamic-component registries.
 - [x] Harden factory initialization against missing Power Flow provenance, terminal-key mismatch and topology/equipment identity mismatch.
+
+### 2026-12-30 — Studies / STD-08 eleventh implementation slice
+
+- [x] Register exact prepared generic component instances with the scoped MultiMachineSystem owned by PreparedTransientStability.
+- [x] Assemble one deterministic global initial state from prepared synchronous-machine states and retained equilibrium-validated generic component states.
+- [x] Validate machine/component state dimensions and finite combined state; do not re-run component initialization during registration.
+- [ ] Connect generic component evaluation to the transient DAE stage context.
+- [ ] Resolve component terminal outputs through exact captured Core terminal bindings.
+- [ ] Inject supported component currents into the transient network algebraic solution.
+- [ ] Implement iterative DAE stage convergence, rejection, cancellation and accepted-step evidence.
+- **Disposition:** Generic components are now registered and their initial states are assembled in the prepared MultiMachineSystem. TransientNetworkSolver remains explicitly fail-closed while generic network coupling is incomplete.
+- **Verification:** source fetch-back/static inspection only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks remain deferred.
