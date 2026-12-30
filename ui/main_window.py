@@ -149,6 +149,11 @@ class MainWindow(QMainWindow):
                 "retained_records": 0,
                 "history_limit": self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT,
             }),
+            "source_revision_gaps": MappingProxyType({
+                "count": 0,
+                "first": None,
+                "last": None,
+            }),
         })
         self._shutdown_diagnostics_attempt = 0
         self._shutdown_diagnostics_publish_lock = Lock()
@@ -1071,8 +1076,25 @@ class MainWindow(QMainWindow):
             or source_revision <= 0
         ):
             raise ValueError("shutdown diagnostics source_revision must be a positive integer.")
-        if source_revision <= self._shutdown_diagnostics_committed_source_revision:
-            raise RuntimeError("A stale or out-of-order shutdown diagnostics snapshot was rejected.")
+        with self._shutdown_diagnostics_source_revision_lock:
+            reserved_source_revision = self._shutdown_diagnostics_source_revision
+            committed_source_revision = self._shutdown_diagnostics_committed_source_revision
+            if source_revision > reserved_source_revision:
+                raise RuntimeError("Shutdown diagnostics used a source revision that was never reserved.")
+            if source_revision <= committed_source_revision:
+                raise RuntimeError("A stale or out-of-order shutdown diagnostics snapshot was rejected.")
+            previous_gaps = self._shutdown_diagnostics_history_state["source_revision_gaps"]
+            previous_gap_count = int(previous_gaps["count"])
+            first_gap = previous_gaps["first"]
+            last_gap = previous_gaps["last"]
+            newly_skipped = source_revision - committed_source_revision - 1
+            next_gap_state = {
+                "count": previous_gap_count + newly_skipped,
+                "first": first_gap if first_gap is not None else (
+                    committed_source_revision + 1 if newly_skipped else None
+                ),
+                "last": source_revision - 1 if newly_skipped else last_gap,
+            }
 
         status = snapshot["status"]
         if status not in {"incomplete", "complete"}:
@@ -1220,6 +1242,9 @@ class MainWindow(QMainWindow):
         next_history.append({
             "attempt": attempt,
             "source_revision": source_revision,
+            "source_revision_gap_count": next_gap_state["count"],
+            "first_source_revision_gap": next_gap_state["first"],
+            "last_source_revision_gap": next_gap_state["last"],
             "status": outcome,
             "recovered": False,
             "superseded": False,
@@ -1281,6 +1306,68 @@ class MainWindow(QMainWindow):
             raise RuntimeError("Shutdown diagnostics retained source-revision provenance is inconsistent.")
         if frozen_snapshot.get("source_revision") != source_revision:
             raise RuntimeError("Shutdown diagnostics latest snapshot source revision is inconsistent.")
+        gap_count = next_gap_state["count"]
+        first_gap = next_gap_state["first"]
+        last_gap = next_gap_state["last"]
+        if (
+            not isinstance(gap_count, int)
+            or isinstance(gap_count, bool)
+            or gap_count < 0
+            or (
+                gap_count == 0
+                and (first_gap is not None or last_gap is not None)
+            )
+            or (
+                gap_count > 0
+                and (
+                    not isinstance(first_gap, int)
+                    or isinstance(first_gap, bool)
+                    or not isinstance(last_gap, int)
+                    or isinstance(last_gap, bool)
+                    or first_gap <= 0
+                    or last_gap < first_gap
+                    or last_gap >= source_revision
+                    or gap_count > last_gap - first_gap + 1
+                )
+            )
+        ):
+            raise RuntimeError("Shutdown diagnostics source-revision gap provenance is invalid.")
+        previous_gap_count = -1
+        for entry in next_history:
+            entry_gap_count = entry.get("source_revision_gap_count")
+            entry_first_gap = entry.get("first_source_revision_gap")
+            entry_last_gap = entry.get("last_source_revision_gap")
+            if (
+                not isinstance(entry_gap_count, int)
+                or isinstance(entry_gap_count, bool)
+                or entry_gap_count < previous_gap_count
+                or entry_gap_count < 0
+                or (
+                    entry_gap_count == 0
+                    and (entry_first_gap is not None or entry_last_gap is not None)
+                )
+                or (
+                    entry_gap_count > 0
+                    and (
+                        not isinstance(entry_first_gap, int)
+                        or isinstance(entry_first_gap, bool)
+                        or not isinstance(entry_last_gap, int)
+                        or isinstance(entry_last_gap, bool)
+                        or entry_first_gap <= 0
+                        or entry_last_gap < entry_first_gap
+                        or entry_last_gap >= entry["source_revision"]
+                        or entry_gap_count > entry_last_gap - entry_first_gap + 1
+                    )
+                )
+            ):
+                raise RuntimeError("Shutdown diagnostics history has inconsistent source-revision gap provenance.")
+            previous_gap_count = entry_gap_count
+        if (
+            next_history[-1]["source_revision_gap_count"] != gap_count
+            or next_history[-1]["first_source_revision_gap"] != first_gap
+            or next_history[-1]["last_source_revision_gap"] != last_gap
+        ):
+            raise RuntimeError("Latest shutdown diagnostics history does not match the staged source-revision gap state.")
         if (
             any(value <= 0 for value in retained_attempts)
             or retained_attempts != sorted(set(retained_attempts))
@@ -1450,11 +1537,15 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_label = label
         self._shutdown_diagnostics_snapshot = frozen_snapshot
         self._shutdown_diagnostics_attempt = attempt
-        self._shutdown_diagnostics_committed_source_revision = source_revision
+        with self._shutdown_diagnostics_source_revision_lock:
+            self._shutdown_diagnostics_committed_source_revision = source_revision
         committed_history = tuple(
             MappingProxyType({
                 "attempt": entry["attempt"],
                 "source_revision": entry["source_revision"],
+                "source_revision_gap_count": entry["source_revision_gap_count"],
+                "first_source_revision_gap": entry["first_source_revision_gap"],
+                "last_source_revision_gap": entry["last_source_revision_gap"],
                 "status": entry["status"],
                 "recovered": entry["recovered"],
                 "recovered_by_attempt": entry.get("recovered_by_attempt"),
@@ -1480,6 +1571,7 @@ class MainWindow(QMainWindow):
             "source_revision": source_revision,
             "history": committed_history,
             "summary": committed_summary,
+            "source_revision_gaps": MappingProxyType(dict(next_gap_state)),
         })
 
     @property
@@ -1491,6 +1583,11 @@ class MainWindow(QMainWindow):
     def shutdown_diagnostics_history_state(self) -> Mapping[str, object]:
         """Return history and eviction provenance from one committed attempt."""
         return self._shutdown_diagnostics_history_state
+
+    @property
+    def shutdown_diagnostics_source_revision_gaps(self) -> Mapping[str, object]:
+        """Return the bounded aggregate of allocated revisions skipped by failed reports."""
+        return self._shutdown_diagnostics_history_state["source_revision_gaps"]
 
     @property
     def shutdown_diagnostics_history_summary(self) -> Mapping[str, object]:
