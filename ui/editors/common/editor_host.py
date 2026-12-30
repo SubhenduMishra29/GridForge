@@ -46,6 +46,11 @@ class EngineeringEditorHost(QWidget):
         return tuple(self._editors)
 
     @property
+    def shutdown_started(self) -> bool:
+        """Whether the host has closed its editor registration/activation gate."""
+        return self._shutdown_requested
+
+    @property
     def shutdown_complete(self) -> bool:
         """Whether every registered editor has completed host-owned teardown."""
         return self._shutdown_complete
