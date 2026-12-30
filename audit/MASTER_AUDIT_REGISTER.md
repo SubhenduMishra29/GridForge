@@ -3232,3 +3232,12 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Temperature-specific commissioning history is not a general equipment/function commissioning lifecycle. Trusted identity/organisational authorisation and approved functional-test evidence remain prerequisites; study-model validation stays independent.
 - See `audit/TRANSFORMER_EQUIPMENT_MONITORING_PROTECTION_RECONCILIATION_2026-12-30.md`. Next: canonical equipment association/incarnation contract and read projection, then only the missing typed Protection function contracts. BTD remains manufacturer/equipment-specific.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, accessibility or numerical checks were run.
+
+### GF-MASTER-0219 follow-on — organisational commissioning identity provider
+
+- **Status:** PROVIDER CONTRACT AND FAIL-CLOSED APPLICATION GATE SOURCE IMPLEMENTED — DEDICATED COMMISSIONING WORKFLOW OPEN.
+- Added injectable `OrganisationalCommissioningIdentityProvider` protocol and immutable request/authorization contracts.
+- Provider must authenticate the acting principal and enforce company policy for prepared/verified/approved assignments. Same-person approval is allowed only if policy permits; otherwise separation of duties is provider-enforced.
+- Authorization is bound to active project/activation, scope, action, evidence revision and fingerprint. Missing/unavailable provider, exceptions, malformed response, stale scope or evidence mismatch deny authorization.
+- Composition and recovery accept the provider explicitly; recovery without reinjection remains blocked.
+- Dedicated append-only commissioning commands, evidence capture, durable authorization audit, invalidation and A3.26 qualification integration remain open. No positive commissioning status is yet enabled by this tranche.
