@@ -57,6 +57,7 @@ class ProjectSnapshot:
     revision: Any
     network: Any
     dynamic_models: tuple[Any, ...] = ()
+    dynamic_component_models: tuple[Any, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -67,6 +68,12 @@ class ProjectSnapshot:
             raise ValueError("ProjectSnapshot requires a network snapshot.")
         object.__setattr__(self, "project_id", self.project_id.strip())
         object.__setattr__(self, "dynamic_models", tuple(self.dynamic_models))
+        object.__setattr__(self, "dynamic_component_models", tuple(self.dynamic_component_models))
+        for association in self.dynamic_component_models:
+            if getattr(association, "project_id", None) != self.project_id:
+                raise ValueError("ProjectSnapshot dynamic component association belongs to another project.")
+            if getattr(association, "activation_generation", None) != self.activation_generation:
+                raise ValueError("ProjectSnapshot dynamic component association belongs to another activation generation.")
 
 
 __all__ = ["ProjectContext", "ProjectSnapshot"]
