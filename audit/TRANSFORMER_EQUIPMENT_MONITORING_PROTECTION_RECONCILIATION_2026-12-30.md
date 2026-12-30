@@ -79,6 +79,18 @@ Latest source reviewed from the branch at this checkpoint; no merge into main is
 - No coupling of study acceptance to physical commissioning.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI, accessibility or numerical checks under the current source-only instruction.
 
+## Commissioning identity provider decision and implementation
+
+The organisational identity-provider decision is approved. V2 now exposes an injectable provider contract at the Application composition boundary:
+
+- `OrganisationalCommissioningIdentityProvider.authorize_commissioning(request)` is the deployment-owned authentication and policy adapter.
+- The provider must authenticate the acting principal and authorize role assignments under current organisational policy. One person may prepare, verify and approve only when that policy permits; otherwise the provider enforces separation of duties.
+- Authorization is bound to exact project, activation generation, equipment/function scope, action, evidence revision and fingerprint.
+- The Application denies when the provider is absent, unavailable, returns malformed evidence, or authorizes a different project/scope/evidence revision.
+- Recovery must explicitly re-inject the provider; otherwise commissioning remains blocked.
+
+This does not yet constitute a complete commissioning workflow. Dedicated append-only commands, evidence capture, audit persistence, invalidation and A3.26 qualification integration remain open. No commissioning approval or operational release is claimed.
+
 ## Status
 
 SOURCE AUDIT COMPLETE — IMPLEMENTATION OPEN.
