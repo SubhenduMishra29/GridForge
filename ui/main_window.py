@@ -293,8 +293,11 @@ class MainWindow(QMainWindow):
         state_label = QLabel("No project", toolbar)
         state_label.setObjectName("GridForgeProjectState")
         state_label.setProperty("saveState", "inactive")
-        state_label.setMinimumWidth(110)
-        state_label.setMaximumWidth(220)
+        # Keep the state projection readable without allowing a long project
+        # name to consume the engineering canvas width.
+        state_label.setMinimumWidth(180)
+        state_label.setMaximumWidth(360)
+        state_label.setWordWrap(False)
         state_label.setAccessibleName("Project, revision and save state")
         state_label.setAccessibleDescription("Read-only active project identity, revision and persistence status.")
         toolbar.addWidget(state_label)
