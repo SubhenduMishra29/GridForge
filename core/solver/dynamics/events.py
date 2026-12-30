@@ -1116,19 +1116,36 @@ class EventManager:
             batch_id = latest.transaction_batch_id
             if batch_id is None:
                 raise EventError("Rolled-back owned event has no transaction batch identity; safe retry is unavailable.")
-            # Re-arm every member of the original atomic due set, including
-            # events scheduled at different times within the same dispatch.
-            for sibling in self._events.values():
-                if sibling.transaction_owner is not event.transaction_owner:
-                    continue
-                sibling_latest = next(
-                    (item for item in reversed(self._history) if item.event_id == sibling.event_id),
+            batch_records = tuple(
+                item for item in self._history
+                if item.transaction_batch_id == batch_id
+            )
+            batch_event_ids = {item.event_id for item in batch_records}
+            if event.event_id not in batch_event_ids or not batch_event_ids:
+                raise EventError("Atomic event batch has no complete execution evidence; safe retry is unavailable.")
+            # Every member recorded in the original due set must still have
+            # that batch as its latest attempt. Never partially re-arm a batch
+            # after a member has acquired newer execution history.
+            latest_by_id = {
+                event_id: next(
+                    (item for item in reversed(self._history) if item.event_id == event_id),
                     None,
                 )
-                if sibling_latest is not None and sibling_latest.transaction_batch_id == batch_id:
-                    if sibling_latest.transaction_status != "rolled_back":
-                        raise EventError("Atomic event batch history is inconsistent; safe retry is unavailable.")
-                    sibling.triggered = False
+                for event_id in batch_event_ids
+            }
+            for event_id in batch_event_ids:
+                sibling = self._events.get(event_id)
+                sibling_latest = latest_by_id[event_id]
+                if (
+                    sibling is None
+                    or sibling.transaction_owner is not event.transaction_owner
+                    or sibling_latest is None
+                    or sibling_latest.transaction_batch_id != batch_id
+                    or sibling_latest.transaction_status != "rolled_back"
+                ):
+                    raise EventError("Atomic event batch history is no longer wholly retryable; safe retry is unavailable.")
+            for event_id in batch_event_ids:
+                self._events[event_id].triggered = False
         else:
             event.triggered = False
         return event
