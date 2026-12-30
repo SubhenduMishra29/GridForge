@@ -25673,3 +25673,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - StudyPreparationService captures these bindings only when all dynamic associations supply complete explicit conductor inventories. Partial inventories fail closed; legacy associations with no inventory do not claim conductor-level binding.
 - DetachedTransientNetworkState and PreparedTransientStability now preserve and validate these records and include them in provenance/fingerprints.
 - Current-base conversion, typed conductor-current injection, DAE algebraic coupling and stage/accepted-step integration remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were performed; source fetch-back only.
+
+[A3.34 — Transient dynamic current base conversion contract | 2026-12-30]
+- Reused core.base.per_unit.PerUnitSystem as the sole base-calculation authority.
+- Extended DynamicTerminalOutput with explicit voltage_base_kv and base_convention declarations; omitted declarations are rejected by the conversion boundary.
+- Added DynamicCurrentBaseConversion and convert_dynamic_terminal_current_to_system_pu() for balanced three-phase line-to-line RMS voltage bases, three-phase MVA bases and line-current RMS amperes.
+- Validates component current base against MVA/(sqrt(3) × kV), converts component pu current to amperes, then into the explicit Study system current base.
+- This does not perform positive-sequence-to-phase-conductor allocation or DAE network injection. Those remain open. Source fetch-back only; no executable/numerical verification.
