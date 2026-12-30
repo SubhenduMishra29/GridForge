@@ -709,6 +709,7 @@ class DynamicPositiveSequenceCurrentInjection:
     current_system_pu: complex
     phase_sequence: str
     conductor_ids: tuple[str, str, str]
+    equipment_conductor_node_ids: tuple[str, str, str]
     bus_conductor_node_ids: tuple[str, str, str]
     bus_attachment_ids: tuple[str, str, str]
     system_power_base_mva: float
@@ -730,7 +731,7 @@ class DynamicPositiveSequenceCurrentInjection:
         if len(conductor_ids) != 3 or any(not item for item in conductor_ids) or len(set(conductor_ids)) != 3:
             raise DynamicComponentContractError("Positive-sequence reduction requires three distinct conductor identities.")
         object.__setattr__(self, "conductor_ids", conductor_ids)
-        for field in ("bus_conductor_node_ids", "bus_attachment_ids"):
+        for field in ("equipment_conductor_node_ids", "bus_conductor_node_ids", "bus_attachment_ids"):
             values = tuple(str(item).strip() for item in getattr(self, field))
             if len(values) != 3 or any(not item for item in values) or len(set(values)) != 3:
                 raise DynamicComponentContractError(f"{field} must contain three distinct exact phase identities.")
@@ -811,6 +812,7 @@ def reduce_abc_conductor_injections_to_positive_sequence(
             current_system_pu=current_system_pu,
             phase_sequence=key[7],
             conductor_ids=(ia.conductor_id, ib.conductor_id, ic.conductor_id),
+            equipment_conductor_node_ids=(ia.equipment_conductor_node_id, ib.equipment_conductor_node_id, ic.equipment_conductor_node_id),
             bus_conductor_node_ids=(ia.bus_conductor_node_id, ib.bus_conductor_node_id, ic.bus_conductor_node_id),
             bus_attachment_ids=(ia.bus_attachment_id, ib.bus_attachment_id, ic.bus_attachment_id),
             system_power_base_mva=ia.system_power_base_mva,
@@ -917,7 +919,7 @@ class DynamicAlgebraicInjectionInput:
                 "bus_id": node.bus_id,
                 "current_system_pu": [format(node.current_system_pu.real, ".17g"), format(node.current_system_pu.imag, ".17g")],
                 "system_voltage_base_kv": format(node.system_voltage_base_kv, ".17g"),
-                "contributions": [(item.component_id, item.equipment_id, item.terminal_role, item.conductor_ids, item.bus_conductor_node_ids, item.bus_attachment_ids) for item in node.contributions],
+                "contributions": [(item.component_id, item.equipment_id, item.terminal_role, item.phase_sequence, item.conductor_ids, item.equipment_conductor_node_ids, item.bus_conductor_node_ids, item.bus_attachment_ids, item.sign_convention, format(item.system_power_base_mva, ".17g"), format(item.system_voltage_base_kv, ".17g")) for item in node.contributions],
             } for node in sorted(nodes, key=lambda item: item.bus_id)],
         }
         digest = hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
