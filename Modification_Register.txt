@@ -26038,3 +26038,10 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - It now preserves the canonical topology/switch fields as unknown (null revision and immutable empty state maps), reports capture status UNAVAILABLE, and identifies OWNER_UNAVAILABLE versus EVENT_STATE_UNAVAILABLE with an explicit reason. Successful capture reports CAPTURED and a null unavailable reason.
 - This prevents consumers from interpreting missing runtime-state evidence as a verified empty topology or switch state.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+[A3.95] STD-08 — Make event runtime-state provenance capture failure-safe
+- Hardened the shared batch/step runtime-state projection so exceptions from owner/event-state access and malformed topology revision, breaker-state, or switch-availability data cannot mask the original transient failure or abort result construction.
+- Each runtime field is captured independently and validated before publication. Valid fields remain available in an immutable partial projection; invalid or missing fields remain explicitly unknown. Capture outcome is reported as CAPTURED, PARTIAL, UNAVAILABLE, or FAILED with a diagnostic reason where appropriate.
+- Successful batch completion now uses the same guarded projection and is explicitly labelled OBSERVED_AT_COMPLETION; failure and recovery classifications remain distinct.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
