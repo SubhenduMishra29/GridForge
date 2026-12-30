@@ -444,6 +444,11 @@ class SLDEditor(QWidget):
 
     def clear_project_state(self) -> None:
         """Clear SLD presentation state after an actual project transition."""
+        # Disposal is terminal for this editor instance. A late project-change
+        # notification must not call into its already-disposed canvas aggregate
+        # or refresh presentation controls during teardown.
+        if self._workspace_splitter_callbacks_disposed:
+            return
         # Project replacement is a lifecycle boundary for the mounted canvas,
         # but splitter dimensions and panel visibility belong to the reusable
         # workbench workspace. Rebind generation-scoped move callbacks without
