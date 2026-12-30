@@ -55,9 +55,11 @@ SLD_EDITOR_REGIONS = (
     # Tool Shelf share a compact left column, Properties/Inspector sits on the
     # right, and Elements/Messages remain independently available below the
     # drawing. Every surrounding pane can be collapsed to reclaim canvas area.
-    # Keep the SLD first-run/reset layout focused on the drawing surface:
-    # Explorer and Inspector are opened on demand from the shared utility rail.
-    RegionDefinition("explorer", "explorer", visible=False, minimum_size=160, preferred_size=200),
+    # Keep the project hierarchy available beside the symbol/tool rail on
+    # first launch, matching the reference engineering workstation. The
+    # Inspector remains contextual so it does not consume drawing width until
+    # an engineer opens it from the shared utility rail.
+    RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=200),
     RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=120),
     RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=False, minimum_size=180, preferred_size=220),
     RegionDefinition(OVERLAY_REGION, OVERLAY_REGION, visible=False, minimum_size=0, preferred_size=0),
