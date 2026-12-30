@@ -135,6 +135,30 @@ class PreparedShunt:
 
 
 @dataclass(frozen=True, slots=True)
+class PreparedInjection:
+    """Detached equipment-level P/Q contribution used by the exact Power Flow solve."""
+
+    equipment_id: str
+    equipment_type: str
+    terminal_role: str
+    bus_id: str
+    p_mw: float
+    q_mvar: float
+
+    def __post_init__(self) -> None:
+        for field_name in ("equipment_id", "equipment_type", "terminal_role", "bus_id"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Prepared injection {field_name} must be non-empty.")
+            object.__setattr__(self, field_name, value.strip())
+        for field_name in ("p_mw", "q_mvar"):
+            value = float(getattr(self, field_name))
+            if not math.isfinite(value):
+                raise ValueError(f"Prepared injection {field_name} must be finite.")
+            object.__setattr__(self, field_name, value)
+
+
+@dataclass(frozen=True, slots=True)
 class PreparedPowerFlow:
     """Immutable, detached numerical Power Flow problem snapshot."""
 
@@ -151,6 +175,7 @@ class PreparedPowerFlow:
     source_revision: tuple[int, int, int, int] | None = None
     nominal_frequency_hz: float | None = None
     canonical_topology_fingerprint: str | None = None
+    injections: tuple[PreparedInjection, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.input, PowerFlowInput):
@@ -172,6 +197,15 @@ class PreparedPowerFlow:
         object.__setattr__(self, "branches", tuple(self.branches))
         object.__setattr__(self, "transformers", tuple(self.transformers))
         object.__setattr__(self, "shunts", tuple(self.shunts))
+        injections = tuple(self.injections)
+        if any(not isinstance(item, PreparedInjection) for item in injections):
+            raise TypeError("PreparedPowerFlow injections must contain PreparedInjection records.")
+        injection_ids = tuple(item.equipment_id for item in injections)
+        if len(injection_ids) != len(set(injection_ids)):
+            raise ValueError("PreparedPowerFlow injection equipment identities must be unique.")
+        if any(item.bus_id not in self.input.bus_ids for item in injections):
+            raise ValueError("PreparedPowerFlow injection records must reference a prepared Bus.")
+        object.__setattr__(self, "injections", injections)
         if self.project_id is not None:
             if not isinstance(self.project_id, str):
                 raise TypeError("Prepared Power Flow project_id must be a string when supplied.")
@@ -269,6 +303,7 @@ class PowerFlowPreparation:
         nominal_frequency_hz = self._prepare_nominal_frequency_hz(buses)
         canonical_topology_fingerprint = self.topology_snapshot.structural_fingerprint
 
+        injections = self._prepare_injections()
         p_spec: list[float] = []
         q_spec: list[float] = []
         q_min: list[float | None] = []
@@ -277,6 +312,14 @@ class PowerFlowPreparation:
         initial_va: list[float] = []
         for bus in buses:
             p, q, minimum_q, maximum_q = self._bus_power_spec(bus)
+            captured_p = sum(item.p_mw for item in injections if item.bus_id == str(bus.id))
+            captured_q = sum(item.q_mvar for item in injections if item.bus_id == str(bus.id))
+            if not math.isclose(captured_p, p, rel_tol=1e-10, abs_tol=1e-9) or not math.isclose(
+                captured_q, q, rel_tol=1e-10, abs_tol=1e-9
+            ):
+                raise ValueError(
+                    f"Equipment-level Power Flow injection evidence does not reconcile with Bus '{bus.id}' aggregate."
+                )
             s_pu = self._per_unit.to_pu_power(p, q)
             p_spec.append(s_pu.real)
             q_spec.append(s_pu.imag)
@@ -313,6 +356,7 @@ class PowerFlowPreparation:
             topology_revision=topology_revision,
             nominal_frequency_hz=nominal_frequency_hz,
             canonical_topology_fingerprint=canonical_topology_fingerprint,
+            injections=injections,
         )
         ybus = YBusBuilder().build(snapshot)
         return PreparedPowerFlow(
@@ -328,7 +372,36 @@ class PowerFlowPreparation:
             topology_revision=snapshot.topology_revision,
             nominal_frequency_hz=snapshot.nominal_frequency_hz,
             canonical_topology_fingerprint=snapshot.canonical_topology_fingerprint,
+            injections=injections,
         )
+
+    def _prepare_injections(self) -> tuple[PreparedInjection, ...]:
+        """Capture exact signed equipment P/Q values at their canonical Core terminal."""
+        attachment_keys = {
+            (record.equipment_id, record.terminal_role): record.bus_id
+            for record in self.topology_snapshot.equipment_bus_attachments
+        }
+        prepared: list[PreparedInjection] = []
+        for collection_name in self._INJECTION_COLLECTIONS:
+            for equipment in getattr(self.network, collection_name, ()):
+                if not isinstance(equipment, Injection) or not getattr(equipment, "in_service", True):
+                    continue
+                equipment_id = str(getattr(equipment, "id", equipment))
+                terminal = getattr(equipment, "terminal", None)
+                terminal_role = str(getattr(terminal, "role", "")).strip()
+                bus_id = attachment_keys.get((equipment_id, terminal_role))
+                if bus_id is None:
+                    continue
+                p_mw, q_mvar = equipment.get_power()
+                prepared.append(PreparedInjection(
+                    equipment_id=equipment_id,
+                    equipment_type=type(equipment).__name__,
+                    terminal_role=terminal_role,
+                    bus_id=str(bus_id),
+                    p_mw=self._finite(p_mw, f"Injection '{equipment_id}' active power"),
+                    q_mvar=self._finite(q_mvar, f"Injection '{equipment_id}' reactive power"),
+                ))
+        return tuple(sorted(prepared, key=lambda item: item.equipment_id))
 
     def _prepare_nominal_frequency_hz(self, buses: tuple[Any, ...]) -> float:
         """Resolve one explicit nominal frequency across active network Buses and Grid sources."""
