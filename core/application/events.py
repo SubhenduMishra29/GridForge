@@ -594,7 +594,7 @@ class TemperatureInstrumentInventoryChanged(ApplicationEvent):
         collections = tuple(changed_collections)
         allowed = {
             "instruments", "interfaces", "receiver_inputs", "alarm_trip_bindings",
-            "thermocouple_cable_specs", "calibrations",
+            "thermocouple_cable_specs", "calibrations", "commissioning_records",
         }
         if not collections or any(item not in allowed for item in collections):
             raise ValueError("changed_collections must identify supported temperature inventory collections.")
