@@ -26064,3 +26064,10 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Removed unconditional second runtime-state capture from the result builder. Batch success and failure paths already capture provenance at their solver boundary; the builder now preserves that exact evidence rather than replacing it with a later live-state observation.
 - Retained a guarded fallback capture for direct result-builder callers that provide no event-runtime capture record, so the builder remains self-contained without overwriting an existing CAPTURED/PARTIAL/FAILED/UNAVAILABLE outcome.
 - Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+[A3.99] STD-08 — Version runtime-state provenance schema and preserve recovery precedence
+- Added an explicit event-runtime provenance schema version to both normal and defensive-fallback projections. The result builder now recognizes a complete versioned projection rather than treating the mere presence of a capture-status field as proof that the schema is complete.
+- Hardened the outermost capture-failure fallback to preserve higher-priority partial-commit and rollback-failure recovery classifications from discontinuity evidence; diagnostic capture failure remains recorded separately as FAILED.
+- Completed, cancelled, failed, and direct-builder fallback paths therefore share the same versioned field contract without allowing a diagnostic exception to mask a required reinitialization state.
+- Source-only correction; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
