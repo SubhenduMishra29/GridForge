@@ -551,6 +551,13 @@ class SLDEditor(QWidget):
                 else:
                     frame.setVisible(bool(getattr(region, "visible", True)))
 
+        # Reapply the target editor definition even when it is identical to
+        # the previous workspace's definition. Otherwise Qt's live splitter
+        # geometry can survive a preference-free workspace transition.
+        self._editor_definition_applied = False
+        self._initial_sizes_pending = True
+        self.apply_editor_definition(definition)
+
     def apply_workspace_preferences(self, *, region_visibility: object = None, splitter_sizes: object = None) -> None:
         """Apply validated, workspace-compatible presentation overrides."""
         if region_visibility is not None and not isinstance(region_visibility, dict):
