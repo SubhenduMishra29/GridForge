@@ -583,21 +583,32 @@ class SLDEditor(QWidget):
 
         for splitter_id, supplied_sizes in sizes_by_splitter.items():
             splitter = self._region_splitters.get(splitter_id)
-            if splitter is None:
-                raise ValueError(f"Unsupported workspace splitter {splitter_id!r}.")
+            # Ignore splitter records from a newer/older editor layout. They
+            # must not invalidate compatible visibility or geometry records.
+            if splitter is None or splitter.count() < 2:
+                continue
             if not isinstance(supplied_sizes, (tuple, list)):
-                raise TypeError(f"Splitter {splitter_id!r} sizes must be a sequence.")
+                continue
             sizes = list(supplied_sizes)
             if splitter_id == "body" and splitter.count() == 3 and len(sizes) == 4:
                 # Migrate the former four-column SLD layout (Tool Shelf, Explorer,
                 # Canvas, Inspector) into the stacked left workstation column.
+                if any(type(value) is not int or value < 0 or value > 20000 for value in sizes):
+                    continue
                 sizes = [sizes[0] + sizes[1], sizes[2], sizes[3]]
-            if len(sizes) != splitter.count():
-                raise ValueError(f"Splitter {splitter_id!r} child count is incompatible.")
-            if any(type(value) is not int or value < 0 or value > 20000 for value in sizes):
-                raise ValueError(f"Splitter {splitter_id!r} contains invalid dimensions.")
+            if len(sizes) > splitter.count():
+                continue
+            # Partial records are common after workspace schema evolution.
+            # Keep current geometry for omitted or malformed entries and apply
+            # every valid supplied dimension independently.
+            current_sizes = [int(value) for value in splitter.sizes()]
+            sizes = sizes + current_sizes[len(sizes):]
+            sizes = [
+                value if type(value) is int and 0 <= value <= 20000 else current_sizes[index]
+                for index, value in enumerate(sizes)
+            ]
             if sum(sizes) <= 0:
-                raise ValueError(f"Splitter {splitter_id!r} dimensions have no positive extent.")
+                continue
             # Preserve hidden panes' saved preferred extents separately from
             # Qt's zero-sized collapsed geometry so they restore correctly.
             region_keys = {
