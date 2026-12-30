@@ -7,7 +7,7 @@ network solver, plugin registry, or application orchestration.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite, isclose
+from math import isfinite, isclose, sqrt
 from types import MappingProxyType
 from typing import Mapping, Protocol, Sequence, runtime_checkable
 
@@ -130,6 +130,7 @@ class DynamicTerminalOutput:
     terminal_identity: DynamicTerminalIdentity | None = None
     voltage_base_kv: float | None = None
     base_convention: str | None = None
+    phase_sequence: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.terminal_id, str) or not self.terminal_id.strip():
@@ -163,6 +164,8 @@ class DynamicTerminalOutput:
                 "Unsupported dynamic terminal base convention; expected explicit "
                 "'three_phase_line_to_line_rms'."
             )
+        if self.phase_sequence is not None and self.phase_sequence not in {"ABC", "ACB"}:
+            raise DynamicComponentContractError("phase_sequence must be explicitly 'ABC' or 'ACB'.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -564,6 +567,8 @@ def convert_dynamic_terminal_current_to_system_pu(
 
     "DynamicTerminalOutput",
     "DynamicCurrentBaseConversion",
+    "DynamicConductorCurrentInjection",
+    "map_positive_sequence_current_to_conductors",
     "convert_dynamic_terminal_current_to_system_pu",
     "DynamicComponentTerminalBinding",
     "DynamicComponentConductorBinding",
