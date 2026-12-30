@@ -127,3 +127,13 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - This is terminal/positive-sequence base conversion only. It does not map positive-sequence current to individual A/B/C conductor currents, perform sequence transformations, or inject current into the DAE algebraic network. Physical conductor binding and numerical phase-domain coupling remain separate, unfinished tasks.
 - Existing DynamicTerminalOutput construction remains source-compatible because the new declarations are optional; however, conversion fails closed until the component explicitly supplies them.
 - Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+## 2026-12-30 — Fourth implementation slice: typed ABC conductor-current injections
+
+- Added `phase_sequence` to `DynamicTerminalOutput`; phase sequence is optional for compatibility but mandatory for conductor mapping.
+- Added immutable `DynamicConductorCurrentInjection` records carrying exact Core equipment/conductor/Bus node identities, physical amperes, system per-unit current and project/activation/topology provenance.
+- Added `map_positive_sequence_current_to_conductors()`. It accepts only an explicitly declared ABC or ACB positive-sequence convention, a matching validated current-base conversion, and exactly one A/B/C binding for the same equipment terminal and Bus.
+- The mapper applies the corresponding 120-degree phase rotation and emits one typed current record per physical phase conductor. It does not synthesize neutral, earth, shield or auxiliary currents; those require a separate physical model.
+- These records are not yet consumed by `TransientNetworkSolver`. The existing solver remains a positive-sequence bus-phasor Y-bus and explicitly rejects component-backed coupling. A validated sequence reduction and iterative DAE algebraic coupling contract are still required before enabling network injection.
+- Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
