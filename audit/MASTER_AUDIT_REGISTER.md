@@ -3277,3 +3277,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Implemented canonical `.gridforge` dynamic-component association persistence with older-schema migration defaults, current-schema empty-load fallback that preserves project-history digests, strict validation, project clone/fork rebinding and activation-generation reset.
 - Propagated records through LoadedProject, composition-root activation/rollback/save and detached ProjectSnapshot capture (including draft-study snapshot derivation).
 - Factory dispatch, component configuration validation, equilibrium initialization, solver registration and DAE coupling remain incomplete. Source fetch-back only; no executable verification.
+
+## GF-MASTER-0190 — STD-08 exact dynamic component model/version dispatch — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+
+- Added an explicit Application-owned factory catalogue keyed by exact model ID and version, with duplicate rejection, immutable model-specific configuration validation and no fallback to another version.
+- Transient study preparation validates each persisted component association against project/activation provenance, exact detached Core equipment identity and the matching factory. Missing factories fail closed.
+- The composition root owns and exposes the registry. No production dynamic component factory is registered; this is a dispatch/configuration boundary, not an executable heterogeneous model implementation.
+- Component construction, equilibrium initialization, MultiMachineSystem registration and DAE/network current coupling remain open.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
