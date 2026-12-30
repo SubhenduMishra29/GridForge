@@ -69,7 +69,22 @@ from ui.core.qt import (
 from ui.core.controller import Controller
 from ui.plugins.plugin_registry import PluginRegistry
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
+
+
+def _freeze_diagnostic_value(value: object) -> object:
+    """Recursively detach and freeze values exposed by shutdown diagnostics."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({
+            key: _freeze_diagnostic_value(item)
+            for key, item in value.items()
+        })
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_diagnostic_value(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_diagnostic_value(item) for item in value)
+    return value
 
 
 class MainWindow(QMainWindow):
@@ -984,7 +999,7 @@ class MainWindow(QMainWindow):
             key: dict(value) if isinstance(value, dict) else value
             for key, value in snapshot.items()
         }
-        self._shutdown_diagnostics_snapshot = detached_snapshot
+        self._shutdown_diagnostics_snapshot = _freeze_diagnostic_value(detached_snapshot)
         self._shutdown_diagnostics_attempt += 1
         attempt = self._shutdown_diagnostics_attempt
         outcome = str(detached_snapshot.get("status", "incomplete"))
@@ -1022,10 +1037,7 @@ class MainWindow(QMainWindow):
             "superseded_attempts": superseded_attempts,
             "superseded_failed_operations": superseded_failed_operations,
             "recovered_attempts": tuple(recovered_attempts),
-            "snapshot": {
-                key: dict(value) if isinstance(value, dict) else value
-                for key, value in detached_snapshot.items()
-            },
+            "snapshot": _freeze_diagnostic_value(detached_snapshot),
         })
         excess = len(self._shutdown_diagnostics_history) - self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
         if excess > 0:
@@ -1067,15 +1079,15 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_label.setVisible(True)
 
     @property
-    def shutdown_diagnostics(self) -> dict[str, object]:
-        """Return a detached snapshot of the last published shutdown diagnostics."""
-        return dict(self._shutdown_diagnostics_snapshot)
+    def shutdown_diagnostics(self) -> Mapping[str, object]:
+        """Return a recursively immutable snapshot of the latest diagnostics."""
+        return self._shutdown_diagnostics_snapshot
 
     @property
-    def shutdown_diagnostics_history(self) -> tuple[dict[str, object], ...]:
-        """Return detached reports for every failed shutdown publication attempt."""
+    def shutdown_diagnostics_history(self) -> tuple[Mapping[str, object], ...]:
+        """Return recursively immutable diagnostic reports in attempt order."""
         return tuple(
-            {
+            MappingProxyType({
                 "attempt": entry["attempt"],
                 "status": entry["status"],
                 "recovered": entry["recovered"],
@@ -1084,11 +1096,8 @@ class MainWindow(QMainWindow):
                 "superseded_attempts": tuple(entry.get("superseded_attempts", ())),
                 "superseded_failed_operations": tuple(entry.get("superseded_failed_operations", ())),
                 "recovered_attempts": tuple(entry.get("recovered_attempts", ())),
-                "snapshot": {
-                    key: dict(value) if isinstance(value, dict) else value
-                    for key, value in entry["snapshot"].items()
-                },
-            }
+                "snapshot": entry["snapshot"],
+            })
             for entry in self._shutdown_diagnostics_history
         )
 
