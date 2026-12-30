@@ -139,6 +139,7 @@ class MainWindow(QMainWindow):
         }
         self._shutdown_diagnostics_history_state: Mapping[str, object] = MappingProxyType({
             "attempt": 0,
+            "source_revision": 0,
             "history": (),
             "summary": MappingProxyType({
                 **self._shutdown_diagnostics_history_pruned_summary,
@@ -1208,6 +1209,7 @@ class MainWindow(QMainWindow):
             recovered_attempts = []
         next_history.append({
             "attempt": attempt,
+            "source_revision": source_revision,
             "status": outcome,
             "recovered": False,
             "superseded": False,
@@ -1400,6 +1402,7 @@ class MainWindow(QMainWindow):
         committed_history = tuple(
             MappingProxyType({
                 "attempt": entry["attempt"],
+                "source_revision": entry["source_revision"],
                 "status": entry["status"],
                 "recovered": entry["recovered"],
                 "recovered_by_attempt": entry.get("recovered_by_attempt"),
@@ -1422,6 +1425,7 @@ class MainWindow(QMainWindow):
         # same attempt revision to all read-only consumers.
         self._shutdown_diagnostics_history_state = MappingProxyType({
             "attempt": attempt,
+            "source_revision": source_revision,
             "history": committed_history,
             "summary": committed_summary,
         })
