@@ -1752,6 +1752,10 @@ def _build_application_impl(
         *,
         preserve_sld_selection: bool = False,
     ) -> None:
+        # Host shutdown is a terminal presentation boundary. Reject navigation
+        # before any workspace, selection, tool or engineering context changes.
+        if workspace_surface_host.editor_host.shutdown_started:
+            raise RuntimeError("Workspace navigation is unavailable because editor-host shutdown has started.")
         # Publish context only after the canonical workspace transition succeeds.
         # The visible editor and action router must share one active discipline.
         workspace_controller.activate(workspace_id)
@@ -3462,28 +3466,14 @@ def _build_application_impl(
     # UILifecycle.shutdown. Shutdown must only release remaining presentation
     # document state; it must never re-run the Application project transition
     # and accidentally prompt/save a dirty project a second time.
-    def _dispose_sld_editor() -> None:
-        # Workspace teardown deactivates the retained editor first. Permanent
-        # unregistration then invokes SLDEditor.dispose_editor(), which releases
-        # the CanvasComposition and its renderer/navigation/interaction owners.
-        workspace_surface_host.editor_host.unregister_editor("sld-editor")
-
-    def _dispose_library_editor() -> None:
-        # The LibraryEditor owns the LibraryWorkspaceView subscription
-        # lifecycle. unregister_editor retains the widget if disposal fails,
-        # allowing the composition-root cleanup queue to retry it.
-        workspace_surface_host.editor_host.unregister_editor("library-editor")
-
     def _cleanup_presentation() -> None:
         # Playback labels are transient child items; release them before the
         # canonical SLD scene and its equipment items are disposed.
         transient_sld_playback_overlay.clear()
-        # UILifecycle owns presentation teardown only. Application executors
-        # remain alive until EngineeringPluginHost has unregistered every
-        # plugin-owned study handler and event-bus callback.
-        _dispose_sld_editor()
-        workspace_surface_host.editor_host.unregister_editor("instrumentation-editor")
-        _dispose_library_editor()
+        # The host owns every registered editor and its retryable disposal,
+        # stack-removal and parent-detachment phases. Shutdown closes the
+        # registration gate and preserves incomplete editors for lifecycle retry.
+        workspace_surface_host.editor_host.shutdown()
 
     ui_lifecycle = UILifecycle(
         workspace_ready=lambda: project_workspace_adapter.state.workspace_id is not None,
