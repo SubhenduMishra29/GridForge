@@ -352,9 +352,17 @@ class TransformerDifferentialCommissioningLiveSnapshotProvider:
             raise RuntimeError("Active project activation scope is unavailable or inconsistent.")
         if not network.topology_valid or network.topology_snapshot is None:
             raise RuntimeError("87T commissioning is blocked while Core Network topology is dirty or invalid.")
+        topology_snapshot = network.topology_snapshot
         topology_revision = network.topology_revision
         if isinstance(topology_revision, bool) or not isinstance(topology_revision, int) or topology_revision < 1:
             raise RuntimeError("A positive, valid Core Network topology revision is required.")
+        if topology_snapshot.topology_revision != topology_revision:
+            raise RuntimeError("Core topology snapshot revision does not match the active Network revision.")
+        if topology_snapshot.project_id not in {"UNSCOPED", configuration.project_id}:
+            raise RuntimeError("Core topology snapshot belongs to a different project identity.")
+        network_generation = getattr(network, "activation_generation", None)
+        if network_generation is not None and network_generation != scope[1]:
+            raise RuntimeError("Core topology snapshot belongs to a different project activation generation.")
 
         scheme = configuration.get_differential_scheme(scheme_id.strip())
         if scheme.protected_object_type != "transformer":
