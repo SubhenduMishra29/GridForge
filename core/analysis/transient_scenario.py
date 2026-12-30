@@ -142,6 +142,64 @@ class PowerFlowOperatingPointSnapshot:
         object.__setattr__(self, "bus_voltage_bases_kv", _freeze(bases))
         object.__setattr__(self, "input_data", _freeze(self.input_data))
         object.__setattr__(self, "network_model", _freeze(self.network_model))
+        raw_injections = self.network_model.get("injections", ())
+        if not isinstance(raw_injections, (tuple, list)):
+            raise TypeError("Power Flow equipment injection evidence must be an ordered sequence.")
+        injection_ids = []
+        for record in raw_injections:
+            if not isinstance(record, Mapping):
+                raise TypeError("Power Flow equipment injection evidence entries must be mappings.")
+            required = {"equipment_id", "equipment_type", "terminal_role", "bus_id", "p_mw", "q_mvar"}
+            if not required.issubset(record):
+                raise ValueError("Power Flow equipment injection evidence is missing required fields.")
+            for field_name in ("equipment_id", "equipment_type", "terminal_role", "bus_id"):
+                value = record[field_name]
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"Power Flow equipment injection {field_name} must be non-empty.")
+            if record["bus_id"] not in buses:
+                raise ValueError("Power Flow equipment injection references a Bus outside the captured snapshot.")
+            numeric_sequence((record["p_mw"], record["q_mvar"]), field_name="Equipment P/Q injection")
+            injection_ids.append(record["equipment_id"])
+        if len(injection_ids) != len(set(injection_ids)):
+            raise ValueError("Power Flow equipment injection evidence contains duplicate equipment identities.")
+
+    def equipment_operating_point(self, equipment_id: str) -> Mapping[str, Any]:
+        """Resolve one equipment's signed P/Q and solved terminal voltage from this exact PF snapshot."""
+        identity = str(equipment_id).strip()
+        if not identity:
+            raise ValueError("Equipment identity is required for operating-point resolution.")
+        records = tuple(
+            item for item in self.network_model.get("injections", ())
+            if item.get("equipment_id") == identity
+        )
+        if len(records) != 1:
+            raise ValueError(
+                f"Power Flow snapshot requires exactly one equipment injection record for {identity!r}; "
+                f"found {len(records)}."
+            )
+        record = records[0]
+        index = self.bus_ids.index(record["bus_id"])
+        return _freeze({
+            "schema_version": 1,
+            "equipment_id": identity,
+            "equipment_type": record["equipment_type"],
+            "terminal_role": record["terminal_role"],
+            "bus_id": record["bus_id"],
+            "p_mw": record["p_mw"],
+            "q_mvar": record["q_mvar"],
+            "terminal_voltage_magnitude_pu": self.solved_voltage_magnitudes[index],
+            "terminal_voltage_angle_rad": self.solved_voltage_angles[index],
+            "system_base_mva": self.base_mva,
+            "terminal_voltage_base_kv": self.bus_voltage_bases_kv[record["bus_id"]],
+            "nominal_frequency_hz": self.nominal_frequency_hz,
+            "power_flow_snapshot_id": self.snapshot_id,
+            "project_id": self.project_id,
+            "activation_generation": self.activation_generation,
+            "source_revision": self.source_revision,
+            "topology_revision": self.topology_revision,
+            "canonical_topology_fingerprint": self.canonical_topology_fingerprint,
+            "ybus_fingerprint": self.ybus_fingerprint,
+        })
 
     def as_dict(self) -> Mapping[str, Any]:
         return _freeze({
