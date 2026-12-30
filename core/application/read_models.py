@@ -1304,6 +1304,9 @@ class TransientAlgebraicQualityReadModel:
     branch_currents: Mapping[str, tuple[complex, complex]] = field(default_factory=lambda: MappingProxyType({}))
     switch_states: Mapping[str, bool] = field(default_factory=lambda: MappingProxyType({}))
     switch_availability_states: Mapping[str, bool] = field(default_factory=lambda: MappingProxyType({}))
+    coupling_iterations: int | None = None
+    coupling_residual: float | None = None
+    coupling_tolerance: float | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.sample_index, bool) or not isinstance(self.sample_index, int) or self.sample_index < 0:
@@ -1369,6 +1372,22 @@ class TransientAlgebraicQualityReadModel:
             or self.topology_revision < 0
         ):
             raise ValueError("Transient algebraic-quality topology_revision must be non-negative.")
+        coupling_values = (self.coupling_iterations, self.coupling_residual, self.coupling_tolerance)
+        if all(value is None for value in coupling_values):
+            pass
+        elif any(value is None for value in coupling_values):
+            raise ValueError("Transient coupling evidence must provide iterations, residual and tolerance together.")
+        else:
+            if isinstance(self.coupling_iterations, bool) or not isinstance(self.coupling_iterations, int) or self.coupling_iterations <= 0:
+                raise ValueError("Transient coupling iterations must be a positive integer.")
+            residual = float(self.coupling_residual)
+            tolerance = float(self.coupling_tolerance)
+            if not math.isfinite(residual) or residual < 0.0 or not math.isfinite(tolerance) or tolerance <= 0.0:
+                raise ValueError("Transient coupling residual and tolerance must be finite and within valid domains.")
+            if self.accepted and residual > tolerance:
+                raise ValueError("Accepted transient coupling evidence cannot exceed its tolerance.")
+            object.__setattr__(self, "coupling_residual", residual)
+            object.__setattr__(self, "coupling_tolerance", tolerance)
         object.__setattr__(self, "time_s", time_s)
         object.__setattr__(self, "status", self.status.strip())
         object.__setattr__(self, "solver_name", self.solver_name.strip())
@@ -1557,6 +1576,8 @@ class TransientResultPresentationReadModel:
     source_time_end_s: float | None = None
     display_policy: str = "exact"
     provenance: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    component_coupling: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    event_boundary_component_coupling: tuple[Mapping[str, Any], ...] = ()
     algebraic_quality: tuple[TransientAlgebraicQualityReadModel, ...] = ()
     discontinuities: tuple[TransientDiscontinuityReadModel, ...] = ()
 
@@ -1659,6 +1680,12 @@ class TransientResultPresentationReadModel:
                     raise ValueError("Transient algebraic-quality records must preserve exact source-index order and time alignment.")
         if not isinstance(self.provenance, Mapping):
             raise TypeError("Transient presentation provenance must be a mapping.")
+        if not isinstance(self.component_coupling, Mapping):
+            raise TypeError("Transient component-coupling evidence must be a mapping.")
+        component_coupling = _freeze(self.component_coupling)
+        event_boundary_coupling = tuple(self.event_boundary_component_coupling)
+        if any(not isinstance(item, Mapping) for item in event_boundary_coupling):
+            raise TypeError("Transient event-boundary coupling evidence must contain mappings.")
         object.__setattr__(self, "message", str(self.message))
         object.__setattr__(self, "time_s", times)
         object.__setattr__(self, "source_indices", source_indices)
@@ -1671,6 +1698,8 @@ class TransientResultPresentationReadModel:
         object.__setattr__(self, "events", events)
         object.__setattr__(self, "algebraic_quality", algebraic_quality)
         object.__setattr__(self, "discontinuities", discontinuities)
+        object.__setattr__(self, "component_coupling", component_coupling)
+        object.__setattr__(self, "event_boundary_component_coupling", tuple(_freeze(item) for item in event_boundary_coupling))
         object.__setattr__(self, "provenance", _freeze(self.provenance))
 
     @property
