@@ -50,7 +50,7 @@ integration stage.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Mapping
 from types import MappingProxyType
 
@@ -93,6 +93,9 @@ class AlgebraicNetworkSolution:
     diagnostics: tuple[str, ...] = ()
     equipment_states: Mapping[str, bool] = field(default_factory=dict)
     component_injection_result: DynamicAlgebraicInjectionResult | None = None
+    coupling_iterations: int | None = None
+    coupling_residual: float | None = None
+    coupling_tolerance: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.branch_currents, Mapping) or not isinstance(self.switch_states, Mapping) or not isinstance(self.switch_availability_states, Mapping) or not isinstance(self.equipment_states, Mapping):
@@ -150,6 +153,22 @@ class AlgebraicNetworkSolution:
             raise ValueError("topology_revision must be a non-negative integer.")
         if self.simulation_time is not None and not np.isfinite(float(self.simulation_time)):
             raise ValueError("simulation_time must be finite.")
+        coupling_values = (self.coupling_iterations, self.coupling_residual, self.coupling_tolerance)
+        if all(value is None for value in coupling_values):
+            pass
+        elif any(value is None for value in coupling_values):
+            raise ValueError("Coupled algebraic evidence must provide iterations, residual and tolerance together.")
+        else:
+            if isinstance(self.coupling_iterations, bool) or not isinstance(self.coupling_iterations, int) or self.coupling_iterations <= 0:
+                raise ValueError("Coupled algebraic iteration count must be a positive integer.")
+            coupling_residual = float(self.coupling_residual)
+            coupling_tolerance = float(self.coupling_tolerance)
+            if not np.isfinite(coupling_residual) or coupling_residual < 0.0 or not np.isfinite(coupling_tolerance) or coupling_tolerance <= 0.0:
+                raise ValueError("Coupled algebraic residual and tolerance must be finite and within valid domains.")
+            if self.accepted and coupling_residual > coupling_tolerance:
+                raise ValueError("An accepted coupled algebraic solution cannot exceed its coupling tolerance.")
+            object.__setattr__(self, "coupling_residual", coupling_residual)
+            object.__setattr__(self, "coupling_tolerance", coupling_tolerance)
         if self.component_injection_result is not None:
             result = self.component_injection_result
             if not isinstance(result, DynamicAlgebraicInjectionResult):
@@ -190,9 +209,11 @@ class AlgebraicNetworkSolution:
 ComponentContextProvider = Callable[[str, np.ndarray, float, Mapping[str, complex]], DynamicStageContext]
 
 
-NetworkSolver = Callable[
-    [np.ndarray, float],
-    Mapping[str, complex] | AlgebraicNetworkSolution,
+NetworkSolver = Callable[..., Mapping[str, complex] | AlgebraicNetworkSolution]
+
+ComponentInjectionProvider = Callable[
+    [np.ndarray, float, Mapping[str, complex]],
+    DynamicAlgebraicInjectionInput,
 ]
 
 MechanicalPowerMap = Mapping[
@@ -361,6 +382,11 @@ class DAESolver:
         integrator: Integrator,
         machine_connection_state: Callable[[str], bool] | None = None,
         component_context_provider: ComponentContextProvider | None = None,
+        component_injection_provider: ComponentInjectionProvider | None = None,
+        initial_bus_voltages_pu: Mapping[str, complex] | None = None,
+        coupling_tolerance: float = 1e-8,
+        coupling_max_iterations: int = 30,
+        coupling_relaxation: float = 0.5,
     ) -> None:
 
         if not isinstance(
@@ -411,8 +437,34 @@ class DAESolver:
         self.component_context_provider = component_context_provider
         if component_context_provider is not None and not callable(component_context_provider):
             raise DAEConfigurationError("component_context_provider must be callable when supplied.")
-        if self.machine_system.component_count and self.component_context_provider is None:
-            raise DAEConfigurationError("component_context_provider is required when contract-backed components are registered.")
+        self.component_injection_provider = component_injection_provider
+        if component_injection_provider is not None and not callable(component_injection_provider):
+            raise DAEConfigurationError("component_injection_provider must be callable when supplied.")
+        self.initial_bus_voltages_pu = {
+            str(bus_id): complex(value)
+            for bus_id, value in (initial_bus_voltages_pu or {}).items()
+        }
+        if any(not bus_id or not np.isfinite(value.real) or not np.isfinite(value.imag)
+               for bus_id, value in self.initial_bus_voltages_pu.items()):
+            raise DAEConfigurationError("Initial component-coupling Bus voltages must have exact identities and finite values.")
+        if self.machine_system.component_count:
+            if self.component_context_provider is None or self.component_injection_provider is None:
+                raise DAEConfigurationError(
+                    "Heterogeneous DAE execution requires both component_context_provider and component_injection_provider."
+                )
+            if not self.initial_bus_voltages_pu:
+                raise DAEConfigurationError(
+                    "Heterogeneous DAE execution requires a complete Power Flow Bus-voltage seed."
+                )
+        self.coupling_tolerance = float(coupling_tolerance)
+        if not np.isfinite(self.coupling_tolerance) or self.coupling_tolerance <= 0.0:
+            raise DAEConfigurationError("coupling_tolerance must be positive and finite.")
+        if isinstance(coupling_max_iterations, bool) or not isinstance(coupling_max_iterations, int) or coupling_max_iterations <= 0:
+            raise DAEConfigurationError("coupling_max_iterations must be a positive integer.")
+        self.coupling_max_iterations = coupling_max_iterations
+        self.coupling_relaxation = float(coupling_relaxation)
+        if not np.isfinite(self.coupling_relaxation) or not 0.0 < self.coupling_relaxation <= 1.0:
+            raise DAEConfigurationError("coupling_relaxation must be finite and in (0, 1].")
 
         self._validate_configuration()
 
@@ -441,15 +493,24 @@ class DAESolver:
         state: np.ndarray,
         time: float,
     ) -> AlgebraicNetworkSolution:
-        """Return voltages together with the callback's algebraic quality evidence."""
+        """Return a quality-checked network solution, including same-stage coupling when required."""
         state = self.machine_system.validate_global_state(state)
         time = self._validate_time(time)
+        if self.component_injection_provider is not None:
+            return self._solve_coupled_algebraic_result(state, time)
         try:
             result = self.network_solver(state, time)
         except Exception as exc:
             raise DAEAlgebraicError(
                 f"Algebraic network solution failed at t={time:.12g} s: {exc}"
             ) from exc
+        return self._coerce_algebraic_solution(result, time)
+
+    def _coerce_algebraic_solution(
+        self,
+        result: Mapping[str, complex] | AlgebraicNetworkSolution,
+        time: float,
+    ) -> AlgebraicNetworkSolution:
         if isinstance(result, AlgebraicNetworkSolution):
             solution = result
             if solution.simulation_time is not None and not np.isclose(
@@ -491,6 +552,83 @@ class DAESolver:
             )
         self._validate_required_buses(dict(solution.bus_voltages))
         return solution
+
+    def _solve_coupled_algebraic_result(
+        self,
+        state: np.ndarray,
+        time: float,
+    ) -> AlgebraicNetworkSolution:
+        """Solve component currents and Bus voltages to a bounded fixed-point tolerance.
+
+        Every iteration evaluates components at the current complete Bus-voltage
+        iterate, solves the algebraic network with those exact typed injections,
+        and compares the resulting Bus voltages with the iterate that generated
+        the injection. A stage is rejected if the bounded iteration does not
+        converge; no unconverged voltage/current pair reaches the integrator.
+        """
+        if self.component_injection_provider is None:
+            raise DAEConfigurationError("Component injection provider is unavailable.")
+        guess = dict(self.initial_bus_voltages_pu)
+        if not guess:
+            raise DAEConfigurationError("Component coupling has no Power Flow voltage seed.")
+        for iteration in range(1, self.coupling_max_iterations + 1):
+            try:
+                injection_input = self.component_injection_provider(
+                    state.copy(),
+                    time,
+                    MappingProxyType(dict(guess)),
+                )
+                if not isinstance(injection_input, DynamicAlgebraicInjectionInput):
+                    raise TypeError("Component injection provider returned an invalid typed input.")
+                if not np.isclose(injection_input.simulation_time, time, rtol=0.0, atol=1e-12):
+                    raise ValueError("Component injection input time does not match the DAE stage.")
+                raw_result = self.network_solver(state, time, injection_input)
+            except Exception as exc:
+                raise DAEAlgebraicError(
+                    f"Coupled component/network evaluation failed at t={time:.12g} s, iteration {iteration}: {exc}"
+                ) from exc
+            solution = self._coerce_algebraic_solution(raw_result, time)
+            if solution.component_injection_result is None:
+                raise DAEAlgebraicError(
+                    "Network solver did not return component-injection result evidence for the supplied stage input."
+                )
+            if solution.component_injection_result.input_fingerprint != injection_input.fingerprint:
+                raise DAEAlgebraicError(
+                    "Network solver component-injection result fingerprint does not match the exact stage input."
+                )
+            solved = dict(solution.bus_voltages)
+            if set(solved) != set(guess):
+                raise DAEAlgebraicError(
+                    "Coupled algebraic iteration changed the exact Bus identity set."
+                )
+            residual = max(
+                (
+                    abs(solved[bus_id] - guess[bus_id])
+                    / max(1.0, abs(solved[bus_id]), abs(guess[bus_id]))
+                    for bus_id in guess
+                ),
+                default=0.0,
+            )
+            if not np.isfinite(residual):
+                raise DAEAlgebraicError("Coupled algebraic voltage residual is non-finite.")
+            if residual <= self.coupling_tolerance:
+                return replace(
+                    solution,
+                    coupling_iterations=iteration,
+                    coupling_residual=float(residual),
+                    coupling_tolerance=self.coupling_tolerance,
+                )
+            relaxation = self.coupling_relaxation
+            guess = {
+                bus_id: (1.0 - relaxation) * guess[bus_id] + relaxation * solved[bus_id]
+                for bus_id in guess
+            }
+        raise DAEAlgebraicError(
+            f"Coupled component/network stage rejected at t={time:.12g} s: "
+            f"voltage-current iteration did not converge within {self.coupling_max_iterations} iterations "
+            f"(tolerance={self.coupling_tolerance:.6g}, last_residual={residual:.6g}). "
+            "The integrator step is not accepted."
+        )
 
     def solve_algebraic(
         self,
