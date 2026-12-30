@@ -26,6 +26,26 @@ def _freeze_metadata_value(value: Any) -> Any:
     return value
 
 
+def _freeze_dynamic_component_configuration(value: Any, path: str = "configuration") -> Any:
+    """Accept only deterministic JSON-compatible configuration values."""
+    if isinstance(value, Mapping):
+        normalized = {}
+        for key, item in value.items():
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError(f"{path} keys must be non-empty strings.")
+            normalized[key] = _freeze_dynamic_component_configuration(item, f"{path}.{key}")
+        return MappingProxyType(normalized)
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_dynamic_component_configuration(item, f"{path}[{index}]") for index, item in enumerate(value))
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"{path} numeric values must be finite.")
+        return value
+    raise TypeError(f"{path} contains unsupported non-JSON configuration value {type(value).__name__}.")
+
+
 @dataclass(frozen=True, slots=True)
 class DynamicMachineModelAssociation:
     """Immutable project-owned dynamic model binding for one machine identity."""
@@ -178,7 +198,7 @@ class DynamicComponentModelAssociation:
             raise ValueError("activation_generation must be a positive integer.")
         if not isinstance(self.configuration, Mapping):
             raise TypeError("Dynamic component configuration must be a mapping.")
-        object.__setattr__(self, "configuration", _freeze_metadata_value(self.configuration))
+        object.__setattr__(self, "configuration", _freeze_dynamic_component_configuration(self.configuration))
 
     @property
     def identity(self):
@@ -192,11 +212,9 @@ class DynamicComponentModelAssociation:
     def to_dict(self) -> dict[str, Any]:
         def thaw(value: Any) -> Any:
             if isinstance(value, Mapping):
-                return {str(key): thaw(item) for key, item in value.items()}
+                return {key: thaw(item) for key, item in value.items()}
             if isinstance(value, tuple):
                 return [thaw(item) for item in value]
-            if isinstance(value, frozenset):
-                return sorted(thaw(item) for item in value)
             return value
         return {
             "component_id": self.component_id,
